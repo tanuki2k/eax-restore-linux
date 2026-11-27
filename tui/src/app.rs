@@ -8,8 +8,9 @@ use nucleo_matcher::{Matcher, Utf32Str};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 
-/// The boxes Tab and Shift-Tab move between on the main screen. ↑/↓ always
-/// move the games list, whichever has focus; letters type into the search
+/// The boxes Tab and Shift-Tab move between on the main screen. ↑/↓ belong
+/// to the box with focus: they move the games list, scroll the details pane,
+/// and do nothing in the other boxes. Letters type into the search
 /// only when it has focus, and elsewhere sort by a column.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Focus {
@@ -1006,7 +1007,6 @@ impl App {
             return self.handle_zoom_key(key);
         }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         // In the search, letters, Backspace and Esc are the search's.
         if self.focus == Focus::Search && !ctrl {
             match key.code {
@@ -1052,10 +1052,6 @@ impl App {
             KeyCode::Char('f') if ctrl => {
                 return self.zoom = self.current().is_some() && self.layout != Layout::Table
             }
-            KeyCode::Up if shift => return self.scroll_pane(-1),
-            KeyCode::Down if shift => return self.scroll_pane(1),
-            KeyCode::PageUp if shift => return self.scroll_pane(-10),
-            KeyCode::PageDown if shift => return self.scroll_pane(10),
             KeyCode::Char('u') if ctrl => {
                 self.query.clear();
                 return self.refilter();
@@ -1072,26 +1068,23 @@ impl App {
                 }
                 return;
             }
-            // The details pane with focus scrolls, as on the details screen.
-            KeyCode::Up if self.focus == Focus::Card => return self.scroll_pane(-1),
-            KeyCode::Down if self.focus == Focus::Card => return self.scroll_pane(1),
-            KeyCode::PageUp if self.focus == Focus::Card => return self.scroll_pane(-10),
-            KeyCode::PageDown if self.focus == Focus::Card => return self.scroll_pane(10),
-            KeyCode::Home if self.focus == Focus::Card => return self.pane_scroll = 0,
-            KeyCode::End if self.focus == Focus::Card => {
-                return self.pane_scroll = self.pane_max.get()
-            }
-            // ↑/↓ and the page keys move the games list from every other box.
-            KeyCode::Up => return self.move_by(-1),
-            KeyCode::Down => return self.move_by(1),
-            KeyCode::PageUp => return self.move_by(-10),
-            KeyCode::PageDown => return self.move_by(10),
-            KeyCode::Home => return self.selected = 0,
-            KeyCode::End => return self.move_by(isize::MAX / 2),
             _ => {}
         }
-        // Keys for the box with focus.
+        // Keys for the box with focus. The arrows only work in a box that
+        // scrolls: the games list moves, the details pane scrolls.
         match (self.focus, key.code) {
+            (Focus::Games, KeyCode::Up) => self.move_by(-1),
+            (Focus::Games, KeyCode::Down) => self.move_by(1),
+            (Focus::Games, KeyCode::PageUp) => self.move_by(-10),
+            (Focus::Games, KeyCode::PageDown) => self.move_by(10),
+            (Focus::Games, KeyCode::Home) => self.selected = 0,
+            (Focus::Games, KeyCode::End) => self.move_by(isize::MAX / 2),
+            (Focus::Card, KeyCode::Up) => self.scroll_pane(-1),
+            (Focus::Card, KeyCode::Down) => self.scroll_pane(1),
+            (Focus::Card, KeyCode::PageUp) => self.scroll_pane(-10),
+            (Focus::Card, KeyCode::PageDown) => self.scroll_pane(10),
+            (Focus::Card, KeyCode::Home) => self.pane_scroll = 0,
+            (Focus::Card, KeyCode::End) => self.pane_scroll = self.pane_max.get(),
             (Focus::Views, KeyCode::Left) => self.set_view(self.view.prev()),
             (Focus::Views, KeyCode::Right) => self.set_view(self.view.next()),
             (Focus::Sort, KeyCode::Enter) => self.open_sort(),
@@ -1353,6 +1346,7 @@ mod tests {
     fn a_fresh_scan_keeps_the_query_and_the_selected_game() {
         let mut a = app();
         search(&mut a, "alpha");
+        a.handle_key(key(KeyCode::Enter)); // back to the games
         a.handle_key(key(KeyCode::Down));
         let mut fresh: Vec<Entry> = a.games.clone();
         fresh[0].status = Status::Installed;
@@ -1574,7 +1568,7 @@ mod tests {
     }
 
     #[test]
-    fn enter_on_the_view_bar_opens_the_game_and_the_arrows_always_move_the_list() {
+    fn enter_on_the_view_bar_opens_the_game_and_the_arrows_leave_the_list_alone() {
         let mut a = app();
         a.handle_key(key(KeyCode::BackTab)); // Filters
         a.handle_key(key(KeyCode::BackTab)); // Sort
@@ -1582,13 +1576,9 @@ mod tests {
         a.handle_key(key(KeyCode::BackTab)); // Views
         assert_eq!(a.focus, Focus::Views);
         a.handle_key(key(KeyCode::Down));
-        assert_eq!(a.selected, 1, "↓ moves the list from the view bar");
+        assert_eq!(a.selected, 0, "↓ doesn't move the list from the view bar");
         a.handle_key(key(KeyCode::Enter));
         assert!(a.details.is_some());
-    }
-
-    fn shift(code: KeyCode) -> KeyEvent {
-        KeyEvent::new(code, KeyModifiers::SHIFT)
     }
 
     #[test]
@@ -1602,36 +1592,63 @@ mod tests {
     }
 
     #[test]
-    fn shift_arrows_scroll_the_pane_but_never_past_its_ends() {
+    fn arrows_scroll_the_pane_with_focus_but_never_past_its_ends() {
         let mut a = app();
         a.pane_max.set(5);
+        a.focus = Focus::Card;
         for _ in 0..9 {
-            a.handle_key(shift(KeyCode::Down));
+            a.handle_key(key(KeyCode::Down));
         }
-        assert_eq!(a.pane_scroll, 5);
+        assert_eq!((a.selected, a.pane_scroll), (0, 5));
         // No hidden overshoot: one step up moves it at once.
-        a.handle_key(shift(KeyCode::Up));
+        a.handle_key(key(KeyCode::Up));
         assert_eq!(a.pane_scroll, 4);
-        a.handle_key(shift(KeyCode::PageUp));
+        a.handle_key(key(KeyCode::PageUp));
         assert_eq!(a.pane_scroll, 0);
-        a.handle_key(shift(KeyCode::Up));
+        a.handle_key(key(KeyCode::Up));
         assert_eq!(a.pane_scroll, 0);
+        a.handle_key(key(KeyCode::End));
+        assert_eq!(a.pane_scroll, 5);
     }
 
     #[test]
-    fn plain_arrows_still_move_the_selection_and_only_shift_scrolls() {
+    fn arrows_move_the_list_only_from_the_list() {
         let mut a = app();
         a.pane_max.set(5);
         a.handle_key(key(KeyCode::Down));
         assert_eq!((a.selected, a.pane_scroll), (1, 0));
+        a.handle_key(key(KeyCode::Home));
+        for f in [Focus::Views, Focus::Search, Focus::Sort, Focus::Filters] {
+            a.focus = f;
+            for k in [KeyCode::Down, KeyCode::PageDown, KeyCode::End] {
+                a.handle_key(key(k));
+            }
+            assert_eq!((a.selected, a.pane_scroll), (0, 0), "{f:?}");
+        }
+        a.focus = Focus::Games;
+        a.handle_key(key(KeyCode::Down));
+        a.handle_key(key(KeyCode::Down));
+        a.focus = Focus::Search;
+        a.handle_key(key(KeyCode::Home));
+        assert_eq!(a.selected, 2, "Home in the search doesn't jump the list");
+    }
+
+    #[test]
+    fn shift_arrows_no_longer_scroll_the_pane_from_the_list() {
+        let mut a = app();
+        a.pane_max.set(5);
+        a.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT));
+        assert_eq!(a.pane_scroll, 0);
     }
 
     #[test]
     fn another_game_starts_at_the_top_of_the_pane() {
         let mut a = app();
         a.pane_max.set(5);
-        a.handle_key(shift(KeyCode::Down));
+        a.focus = Focus::Card;
+        a.handle_key(key(KeyCode::Down));
         assert_eq!(a.pane_scroll, 1);
+        a.focus = Focus::Games;
         a.handle_key(key(KeyCode::Down));
         assert_eq!(a.pane_scroll, 0);
     }
@@ -1640,7 +1657,8 @@ mod tests {
     fn switching_panes_starts_at_the_top() {
         let mut a = app();
         a.pane_max.set(5);
-        a.handle_key(shift(KeyCode::Down));
+        a.focus = Focus::Card;
+        a.handle_key(key(KeyCode::Down));
         a.handle_key(key(KeyCode::Right));
         assert_eq!(a.pane_scroll, 0);
     }

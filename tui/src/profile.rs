@@ -388,17 +388,19 @@ fn game_lines(
     system: Vec<Item>,
     width: usize,
 ) -> Vec<Line<'static>> {
-    game_lines_on(g, only, system, None, width)
+    game_lines_on(g, only, system, None, true, width)
 }
 
 /// `game_lines` for a copy on this PC, which says under Status whether it's
 /// on the build a rollback leads to (`rolled_back`; `None` when its store
-/// can't tell).
+/// can't tell). `setting_lists` off leaves out the lists of audio and optional
+/// setting titles, for the details screen, whose Settings box beside it shows them.
 fn game_lines_on(
     g: &Game,
     only: Option<StoreKind>,
     system: Vec<Item>,
     rolled_back: Option<bool>,
+    setting_lists: bool,
     width: usize,
 ) -> Vec<Line<'static>> {
     let stores = stores_of(g, only);
@@ -674,8 +676,10 @@ fn game_lines_on(
         }
     }
     let titles = collect_titles(g, &stores);
-    setting_titles(&mut out, "Audio settings", &titles.audio, n, width);
-    setting_titles(&mut out, "Optional settings", &titles.optional, n, width);
+    if setting_lists {
+        setting_titles(&mut out, "Audio settings", &titles.audio, n, width);
+        setting_titles(&mut out, "Optional settings", &titles.optional, n, width);
+    }
     setting_titles(&mut out, "OpenAL settings", &titles.openal, n, width);
 
     // What the player does after installing; a setting more than one store offers shows once.
@@ -864,9 +868,30 @@ fn rolled_back(e: &Entry, g: &Game) -> Option<bool> {
 }
 
 pub fn lines(e: &Entry, width: usize, home: &Path, exe: Option<&FoundExe>) -> Vec<Line<'static>> {
+    lines_with(e, width, home, exe, true)
+}
+
+/// `lines` for the details screen's Game details box: the same, less the lists
+/// of audio and optional settings, which the Settings box beside it shows in full.
+pub fn details_lines(
+    e: &Entry,
+    width: usize,
+    home: &Path,
+    exe: Option<&FoundExe>,
+) -> Vec<Line<'static>> {
+    lines_with(e, width, home, exe, false)
+}
+
+fn lines_with(
+    e: &Entry,
+    width: usize,
+    home: &Path,
+    exe: Option<&FoundExe>,
+    setting_lists: bool,
+) -> Vec<Line<'static>> {
     let system = system_rows(e, home, exe);
     match &e.game {
-        Some(g) => game_lines_on(g, e.store, system, rolled_back(e, g), width),
+        Some(g) => game_lines_on(g, e.store, system, rolled_back(e, g), setting_lists, width),
         None => {
             let mut out = detail_lines(system, width);
             out.push(Line::raw(""));
@@ -1044,6 +1069,21 @@ mod tests {
         let t = text(&game_lines(&game(QUAKE), None, Vec::new(), 70));
         assert!(t.contains(" -> Audio settings:    2 on Steam\n                       1 on GOG\n"));
         assert!(t.contains(" -> Optional settings: 1\n"));
+    }
+
+    #[test]
+    fn the_details_screen_leaves_the_setting_lists_to_its_settings_box() {
+        let e = Entry::database_only(game(QUAKE));
+        let home = Path::new("/home/me");
+        let full = text(&lines(&e, 70, home, None));
+        let t = text(&details_lines(&e, 70, home, None));
+        assert!(
+            full.contains("\n  Audio settings:\n") && full.contains("\n  Optional settings:\n")
+        );
+        assert!(!t.contains("\n  Audio settings:\n") && !t.contains("\n  Optional settings:\n"));
+        // The counts stay, and so does the rest.
+        assert!(t.contains(" -> Audio settings: ") && t.contains(" -> Optional settings: "));
+        assert!(t.contains("  Before you play:") && t.contains("  Sources:"));
     }
 
     #[test]

@@ -317,7 +317,7 @@ fn draw_details(f: &mut Frame, app: &App, d: &crate::app::Details, area: Rect) {
     let left_block =
         focus_box(box_title("Game details".into(), d.at == 0), d.at == 0).padding(MARGIN);
     let width = usize::from(left_block.inner(left).width);
-    let lines = profile::lines(&d.entry, width, &app.home, app.exe_of(&d.entry).as_ref());
+    let lines = profile::details_lines(&d.entry, width, &app.home, app.exe_of(&d.entry).as_ref());
     scrolling(f, left, left_block, lines, d.scroll[0], &d.max[0]);
     let right_block = focus_box(box_title("Settings".into(), d.at == 1), d.at == 1).padding(MARGIN);
     let width = usize::from(right_block.inner(right).width);
@@ -2004,11 +2004,9 @@ mod tests {
         press(&mut app, ratatui::crossterm::event::KeyCode::Right);
         assert!(screen(&app, 100, 20).contains("Setting 0"));
         assert!(app.pane_max.get() > 0);
+        app.focus = crate::app::Focus::Card;
         for _ in 0..500 {
-            app.handle_key(ratatui::crossterm::event::KeyEvent::new(
-                ratatui::crossterm::event::KeyCode::Down,
-                ratatui::crossterm::event::KeyModifiers::SHIFT,
-            ));
+            press(&mut app, ratatui::crossterm::event::KeyCode::Down);
         }
         let end = screen(&app, 100, 20);
         assert!(end.contains("Setting 29"));

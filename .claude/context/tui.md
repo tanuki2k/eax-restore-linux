@@ -21,9 +21,9 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   global search: `/` jumps to the Search box, where letters type (Enter/Esc go back to the games);
   elsewhere a column's first letter sorts by it (`filters::Column::for_key`: N C S A E Y, each heading's first letter in `theme::key()`; the same
   letter again reverses, `filters::Sort::press`; the table heading shows ▲/▼; a search only narrows,
-  the sort order stays). ↑/↓ and the page keys move the games list from any box but the pane, which they scroll; Enter on the View
+  the sort order stays). ↑/↓ and the page keys work only in a box that scrolls: they move the games list when it has focus and scroll the pane when it has; in the other boxes they do nothing. Enter on the View
   bar or the list opens the game's details. ←/→ pick a view on the View bar, or switch the pane
-  between Profile and Settings beside the list; Shift-↑/↓ scrolls the pane from anywhere. F3 opens the Sort menu (`App::sort_menu`: the six columns, then up/down;
+  between Profile and Settings beside the list. F3 opens the Sort menu (`App::sort_menu`: the six columns, then up/down;
   Space picks, Enter picks and closes, Esc puts it back), F4 the
   Filters pop-up (`App::filter_menu`): tick boxes (`filters::Item`) for Compatibility, Store, Audio
   and EAX version, OR within a group and AND across groups, each store entry judged on its own
@@ -135,9 +135,10 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `detect_oracle.rs`'s `wine_launchers_match`.
 
 Enter on a game opens its details screen (`App::details`, `ui::draw_details`): the profile and
-the settings views side by side (`profile::lines`, `settings::lines`, unchanged), each scrolling,
+the settings views side by side (`profile::details_lines`: the profile less its lists of audio and optional
+setting titles, which the Settings box shows in full; `settings::lines`), each scrolling,
 and an Install (or Change or uninstall) button under them; pop-ups (help, settings, picker, notices, menus) all have the focused border (`ui::popup_box`);
-Tab goes round the three, F favourites, F4 stars, Esc back to the list; a rescan refreshes the entry it shows.
+Tab goes round the three, F favourites, Esc back to the list; a rescan refreshes the entry it shows.
 The game panel (`tui/src/panel/`, the user's Optiscaler-Client-style design): Enter on the details
 of a game with a folder opens its page, one column `view::LEFT_W` wide in a pop-up over the details screen,
 always `view::page_height` tall (the body less a row top and bottom), so its buttons sit on the row of the

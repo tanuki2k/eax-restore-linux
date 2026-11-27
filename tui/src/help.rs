@@ -10,11 +10,10 @@ const ROWS: &[(&str, &str)] = &[
     ("", "The basics"),
     ("/", "Go to the search and type part of a game's name, words in any order. Enter or Esc goes back to the games."),
     ("Tab", "Move to the next box: the views, the search, the filters, the games, the game's details. Shift-Tab goes back. The box you're in has a cyan border."),
-    ("↑/↓", "Move through the games. PgUp and PgDn jump ten at a time; Home and End go to the first and last. When the details pane has focus, these scroll it instead."),
+    ("↑/↓", "In the games, move up and down the list. PgUp and PgDn jump ten at a time, and Home and End go to the first and last. In the game's details, they scroll it. In View, Search, Sort and Filters, they do nothing."),
     ("F", "Add the game to Favourites, or take it off."),
     ("Enter", "Open the game's details, with its information and its settings side by side. Enter there opens the install page, where you install or uninstall the EAX fix and change its sound and game settings. If the game wasn't found on this PC, it asks for its folder first. In the filters box, Enter opens the filters instead."),
     ("←/→", "In the views, pick one. Beside the games, switch the game's details between its profile and its settings."),
-    ("Shift-↑/↓", "Scroll the game's details from anywhere; Shift-PgUp/PgDn a page at a time."),
     ("Esc", "Close the program (Ctrl-C too). In the search, Esc goes back to the games."),
     ("Mouse", "The program doesn't use it, so selecting text to copy it works as usual."),
     ("", "Sorting"),
@@ -106,25 +105,8 @@ mod tests {
     fn every_main_key_is_explained() {
         let t = text(&lines(80));
         for key in [
-            "F1",
-            "Enter",
-            "Tab",
-            "F2",
-            "F3",
-            "F4",
-            "F5",
-            "F6",
-            "F7",
-            "F8",
-            "F9",
-            "F10",
-            "Space",
-            "Ctrl-A",
-            "Ctrl-F",
-            "Ctrl-U",
-            "Shift-↑/↓",
-            "←/→",
-            "Esc",
+            "F1", "Enter", "Tab", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "Space",
+            "Ctrl-A", "Ctrl-F", "Ctrl-U", "←/→", "Esc",
         ] {
             assert!(t.contains(key), "help does not mention {key}");
         }
