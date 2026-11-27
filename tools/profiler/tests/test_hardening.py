@@ -1,9 +1,9 @@
-"""Profiler hardening: shared Heroic prefix, snapshot roots, session file, API key file."""
-import json, os, stat, sys, tempfile, threading, unittest
+"""Profiler hardening: shared Heroic prefix, API key file, ids, unfinished text."""
+import json, os, stat, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import ai, capture, cleanup, profiler  # noqa: E402
+import ai, cleanup, library  # noqa: E402
 
 
 def write(p, text="x"):
@@ -20,30 +20,10 @@ class Hardening(unittest.TestCase):
                                                     "defaultWinePrefixDir": f"{home}/Games/Heroic/Prefixes"}))
             shared = f"{home}/Games/Heroic/Prefixes/shared"
             write(f"{shared}/drive_c/x")
-            with mock.patch.object(capture, "HOME", home):
+            with mock.patch.object(library, "HOME", home):
                 self.assertIn(os.path.realpath(shared).lower(), cleanup.heroic_shared_prefixes())
                 with self.assertRaises(cleanup.Blocked):
                     cleanup.check_prefix_root(shared, "gog")
-
-    def test_snapshot_skips_user_folders_linked_outside_the_prefix(self):
-        with tempfile.TemporaryDirectory() as t:
-            pfx, game, real_docs = f"{t}/pfx", f"{t}/game", f"{t}/home/Documents"
-            os.makedirs(f"{game}"); os.makedirs(real_docs)
-            os.makedirs(f"{pfx}/drive_c/users/steamuser")
-            os.symlink(real_docs, f"{pfx}/drive_c/users/steamuser/Documents")
-            os.makedirs(f"{pfx}/drive_c/users/steamuser/AppData/Roaming")
-            g = {"dir": game, "prefix": pfx}
-            paths = [p for _, p in capture.roots(g)]
-            self.assertNotIn(f"{pfx}/drive_c/users/steamuser/Documents", paths)
-            self.assertIn(f"{pfx}/drive_c/users/steamuser/AppData/Roaming", paths)
-
-    def test_session_file_is_replaced_whole_and_survives_parallel_marks(self):
-        with tempfile.TemporaryDirectory() as t:
-            with mock.patch.object(profiler, "sdir", lambda sid: f"{t}/{sid}"):
-                threads = [threading.Thread(target=profiler.mark, args=("steam-1", f"s{i}")) for i in range(20)]
-                [x.start() for x in threads]; [x.join() for x in threads]
-                self.assertEqual(len(profiler.load_session("steam-1")["steps"]), 20)
-                self.assertFalse(os.path.exists(f"{t}/steam-1/session.json.tmp"))
 
     def test_api_key_file_is_owner_only_even_after_a_loose_leftover(self):
         with tempfile.TemporaryDirectory() as t:
@@ -64,11 +44,6 @@ class IdAndValues(unittest.TestCase):
         import dbio
         self.assertIsNotNone(dbio.ID_RE.match("abc"))
         self.assertIsNone(dbio.ID_RE.match("abc\n"))
-
-    def test_ai_alsoft_values_must_match_whole(self):
-        out = ai.clean_suggestions({"alsoft_ini": {"general": {"sources": "6\n"}, "reverb": {"boost": "3"}}})
-        self.assertNotIn("general", out["alsoft_ini"])
-        self.assertEqual(out["alsoft_ini"]["reverb"]["boost"], "3")
 
     def test_unfinished_todo_text_blocks_sending(self):
         import submit

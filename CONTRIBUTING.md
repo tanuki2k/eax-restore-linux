@@ -27,7 +27,7 @@ Open an issue and describe what you were trying to do. If it only matters for on
 
 ## Adding or fixing a game
 
-Game profiles are the JSON files under `data/games/` and `data/drafts/`. [Contributing a game](docs/database/contributing.md) covers the workflow, and the [game file reference](docs/database/game-file-reference.md) describes every field. You can also use the profile editor, `tools/profiler/eax-profiler`. It runs in your browser, and its Capture tab can find the config keys for you (see [its README](tools/profiler/README.md)).
+Game profiles are the JSON files under `data/games/` and `data/drafts/`. [Contributing a game](docs/database/contributing.md) covers the workflow, and the [game file reference](docs/database/game-file-reference.md) describes every field. You can also use the profile editor, `tools/profiler/eax-profiler`. It runs in your browser (see [its README](tools/profiler/README.md)).
 
 A new entry starts with no `compatibility`, which means Unknown. Before rating one, check each store ID against the store's own page. The editor marks IDs it found on your install as `local_install_verified`, but that only means they were seen locally.
 

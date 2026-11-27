@@ -51,6 +51,51 @@ class BuildState(unittest.TestCase):
             self.assertIn(g["build"]["state"], ("current", "changed", "new", "draft"))
 
 
+class NewStub(unittest.TestCase):
+    def test_stub_with_store_validates_and_slug_collides(self):
+        gid = "zz-profiler-test"
+        path = dbio._path("games", gid)
+        try:
+            r = dbio.new_stub(gid, "ZZ Test", "steam", 999999)
+            self.assertEqual(r["errors"], [])
+            self.assertEqual(dbio.load("games", gid)["stores"], {"steam": {"id": 999999, "id_source": "local_install_verified"}})
+            r2 = dbio.new_stub(gid, "ZZ Test", "gog", 5)
+            self.assertEqual(r2["id"], gid + "-5")
+            with self.assertRaises(ValueError):
+                dbio.new_stub(gid, "ZZ Test")
+        finally:
+            for g in (gid, gid + "-5"):
+                if os.path.exists(dbio._path("games", g)):
+                    os.remove(dbio._path("games", g))
+
+
+
+class Preview(unittest.TestCase):
+    def test_preview_empty_for_unchanged_and_one_line_for_a_rename(self):
+        g = dbio.load("games", "quake-4")
+        self.assertTrue(dbio.preview("games", "quake-4", g)["same"])
+        g["name"] = "Quake IV"
+        d = dbio.preview("games", "quake-4", g)
+        self.assertFalse(d["same"])
+        self.assertEqual([l for l in d["diff"].splitlines() if l[:1] in "+-" and l[:3] not in ("+++", "---")],
+                         ['-  "name": "Quake 4",', '+  "name": "Quake IV",'])
+        self.assertTrue(dbio.preview("games", "zz-not-there", {"name": "x", "stores": {}, "eax": {"api": "openal"}})["new_file"])
+
+
+class Existing(unittest.TestCase):
+    def test_every_game_file_validates(self):
+        bad = {}
+        for g in dbio.list_games():
+            e = dbio.validate(dbio.load(g["folder"], g["id"]))
+            if e:
+                bad[g["id"]] = e
+        self.assertEqual(bad, {})
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
 if __name__ == "__main__":
     unittest.main()
 

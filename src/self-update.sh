@@ -6,7 +6,7 @@
 # latest vX.Y release, a -dev build the rolling dev release) and offers to swap
 # it in and restart. Every failure is silent — being offline must not add
 # output or cost an answer — and the check is skipped when nobody is there to
-# answer (no terminal, or an answers file as the profiler's captures use).
+# answer (no terminal, or an answers file as the profiler's Manage installs uses).
 SELF_UPDATE_REPO="tanuki2k/eax-restore-linux"
 SELF_UPDATE_ATTEMPTED=""
 

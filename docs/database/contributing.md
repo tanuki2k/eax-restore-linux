@@ -12,12 +12,6 @@ Set `compatibility` only after you've played the game with the fix on a real ins
 
 The quickest route is the profile editor, `tools/profiler/eax-profiler`. It opens in your browser and edits a game file through forms, so there's no JSON to type.
 
-If you have the game installed through Steam or Heroic, the editor's Capture tab does most of the work:
-
-1. It saves a copy of the game's config files and the prefix's registry, installs the EAX fix without asking you anything, and launches the game.
-2. You switch the sound options on in the game and quit.
-3. It compares the files, ignores keys that look like the game's own bookkeeping (timestamps, window positions), and drafts a setting for you to review.
-
 With an `ANTHROPIC_API_KEY`, or after logging in to the `claude` command, the editor can also draft titles, descriptions and reasons. Every AI feature is off until you switch it on in the editor's Settings. Whatever it drafts, check it against the game, and check every store ID against the store's own page, before you open a PR. The [profiler README](https://github.com/tanuki2k/eax-restore-linux/blob/HEAD/tools/profiler/README.md) has the details.
 
 You can also do it by hand. Compare the game's config files before and after you switch its sound options on (for settings kept in the registry, compare the prefix's `user.reg` and `system.reg`), then write the keys that changed into the game's file as an audio setting.

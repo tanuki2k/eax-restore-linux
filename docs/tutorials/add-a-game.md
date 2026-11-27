@@ -30,16 +30,7 @@ The editor lists problems on the right as you go. The [game file reference](../d
 
 ## 4. Find the game's settings
 
-The Game settings tab lists the changes to the game's own config files, such as the ones that switch EAX on. You can write them by hand, or use Capture.
-
-Capture is experimental, so its tab is hidden until you turn on **Show the Capture tab** in Settings. It works in four moves:
-
-1. Open the game's Capture tab and press **Start capture**. The editor installs the fix and runs the game once by itself, so it can ignore options the game rewrites on its own.
-2. Press **Open the game**. Switch EAX on in the game's audio menu and press **Snapshot: changed options**. For each speaker setup the game offers, pick it in the game and press its button. Then press **Close the game**.
-3. Press **Build settings from the captures**. The editor drafts a setting for each difference.
-4. Untick anything that isn't a real setting and check the rest against the game.
-
-If you'd rather work by hand, compare the game's config files before and after you switch its sound options on. For settings kept in the registry, compare the prefix's `user.reg` and `system.reg`.
+The Game settings tab holds the changes to the game's own config files, such as the ones that switch EAX on. To find them, compare the game's config files before and after you switch its sound options on. For settings kept in the registry, compare the prefix's `user.reg` and `system.reg`. Then add each change on the Game settings tab.
 
 ## 5. Save and rebuild
 
@@ -54,9 +45,7 @@ Build the script and run it against your rebuilt database. `EAX_RESTORE_UNKNOWN_
 EAX_RESTORE_GAME_DATABASE_FILE="$PWD/game-database.json" EAX_RESTORE_UNKNOWN_GAMES=1 EAX_RESTORE_UNVERIFIED_SETTINGS=1 ./dist/eax-restore-linux.sh
 ```
 
-If you used Capture, the fix is already installed in the game. Run the script's uninstall for that game first, so you test a clean install.
-
-Press `S` to scan, pick your game, and read the profile on screen. It should say what you wrote. Go through the install, start the game and check that the EAX options and the settings you added work. Then run the uninstall and confirm it puts the files and settings back.
+Press `S` to scan, pick your game, and read the profile on screen. It should say what you wrote. Go through the install, start the game and check that the EAX options and the settings you added work. If you can't tell whether EAX is on, turn on **Tools → DSOAL logging**, play for a bit and read `dsoal.log` in the game folder, or hand it to an AI to read. The [troubleshooting page](../script/troubleshooting.md) explains what the log shows. Then run the uninstall and confirm it puts the files and settings back.
 
 To look at the profile on its own, run `tools/browse-game-database.sh game-database.json`. It opens the same browser as Tools, then Browse game profiles, and it needs `fzf`.
 

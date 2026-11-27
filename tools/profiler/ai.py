@@ -25,16 +25,7 @@ TASKS = {
                '"Enable 4.0 surround sound", "Enable 5.1 surround sound" or "Enable 7.1 surround sound" and the reason '
                '"Sets <Game>\'s mixer to <layout>." (e.g. "Sets <Game>\'s mixer to 5.1 surround sound.", or "to headphones."). '
                'Never describe what the game was set to before.',
-    "classify": 'Given changed config keys captured while the player switched sound options, return '
-                '{"changes": [{"i": <index given>, "keep": true|false, "reason": "<=12 words, why it is noise if keep is false"}]}. '
-                "keep=false only for the game's own bookkeeping: timestamps, window positions, run counters, last-used values.",
-    "suggest": 'From the game name and captured keys, return {"alsoft_ini": {"reverb": {"boost": "6"}, "general": {"sources": "256"}}, '
-               '"eax": {"api": "directsound3d|openal", "versions": ["3.0"]}, "reasons": {"alsoft_ini.reverb.boost": "short reason"}}. '
-               "Only include a value when the evidence supports it; omit everything else. Allowed alsoft_ini keys: reverb.boost (number), "
-               "general.sources, general.frequency (digits), general.default-reverb, general.resampler.",
 }
-# The capture draft's titles have their own switch, apart from the profile page's button.
-TASKS["capture_setting"] = TASKS["setting"]
 
 
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
@@ -99,8 +90,7 @@ def api_key():
 
 
 # One switch per task, all off until the player turns them on: nothing goes to Anthropic unasked.
-FEATURE_DEFAULTS = {"description": False, "notes": False, "setting": False, "research": False,
-                    "classify": False, "suggest": False, "capture_setting": False}
+FEATURE_DEFAULTS = {"description": False, "notes": False, "setting": False, "research": False}
 
 
 def settings():
@@ -298,29 +288,3 @@ def ask(task, context):
     text = _call(f"{TASKS[task]}\n\nContext (JSON):\n{json.dumps(context, indent=1)[:12000]}")
     a, b = text.find("{"), text.rfind("}")
     return json.loads(text[a:b + 1])
-
-
-ALLOWED_ALSOFT = {"reverb": {"boost": r"^-?[0-9]+(\.[0-9]+)?$"}, "general": {
-    "sources": r"^[0-9]+$", "frequency": r"^[0-9]+$", "default-reverb": r"^[A-Za-z0-9._ ()-]*$", "resampler": r"^[A-Za-z0-9._ ()-]*$"}}
-
-
-def clean_suggestions(raw):
-    """Keeps only what the schema allows, as strings; anything else is dropped."""
-    import re
-    out = {"alsoft_ini": {}, "eax": {}, "reasons": {}}
-    if not isinstance(raw, dict):
-        return out
-    for sec, keys in (raw.get("alsoft_ini") or {}).items() if isinstance(raw.get("alsoft_ini"), dict) else []:
-        for k, v in (keys.items() if isinstance(keys, dict) else []):
-            pat = ALLOWED_ALSOFT.get(sec, {}).get(k)
-            if pat and re.fullmatch(pat, str(v)):
-                out["alsoft_ini"].setdefault(sec, {})[k] = str(v)
-    eax = raw.get("eax") if isinstance(raw.get("eax"), dict) else {}
-    if eax.get("api") in ("directsound3d", "openal"):
-        out["eax"]["api"] = eax["api"]
-    vers = [v for v in (eax.get("versions") or []) if v in ("1.0", "2.0", "3.0", "4.0", "5.0")] if isinstance(eax.get("versions"), list) else []
-    if vers:
-        out["eax"]["versions"] = sorted(set(vers))
-    if isinstance(raw.get("reasons"), dict):
-        out["reasons"] = {str(k): str(v)[:200] for k, v in raw["reasons"].items()}
-    return out

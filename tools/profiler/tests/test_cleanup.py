@@ -1,7 +1,7 @@
 import json, os, sys, tempfile, unittest
 from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import capture, cleanup
+import cleanup, library
 
 
 def read(p):
@@ -47,7 +47,7 @@ class Cleanup(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.w = World(self.tmp.name)
-        self.p = mock.patch.object(capture, "HOME", self.tmp.name)
+        self.p = mock.patch.object(library, "HOME", self.tmp.name)
         self.p.start()
         self.q = mock.patch.object(cleanup, "running_reason", lambda *a, **k: None)
         self.q.start()
@@ -124,7 +124,7 @@ class Cleanup(unittest.TestCase):
     def test_running_game_blocks(self):
         self.q.stop()
         try:
-            with mock.patch.object(capture, "game_running", lambda exe: True), \
+            with mock.patch.object(library, "game_running", lambda exe: True), \
                     mock.patch.object(cleanup, "profile_info", lambda s, i: ("x", "Game.exe")):
                 with self.assertRaises(cleanup.Blocked):
                     cleanup.plan_reset_prefix(self.entries()["Live Game"])

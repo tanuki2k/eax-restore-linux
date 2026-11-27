@@ -2,8 +2,7 @@
 as a pre-filled GitHub page (without it).
 
 Nothing here touches the local clone's git state: the pull request is made on the player's
-fork through GitHub's API, from the saved profile. Captured snapshots (the player's config
-files and registry) never leave the machine; only the one game file does."""
+fork through GitHub's API, from the saved profile. Only the one game file leaves the machine."""
 import base64, getpass, json, os, re, shutil, subprocess, time
 from urllib.parse import quote
 

@@ -164,9 +164,9 @@ class Switches(Base):
 
     def test_tasks_need_turning_on(self):
         with self.assertRaises(ai.AIError):
-            ai.ask("capture_setting", {})
-        ai.save_settings({"features": {"capture_setting": True}})
-        self.assertEqual(ai.ask("capture_setting", {}), {"notes": "x"})
+            ai.ask("research", {})
+        ai.save_settings({"features": {"research": True}})
+        self.assertEqual(ai.ask("research", {}), {"notes": "x"})
 
     def test_bad_settings_are_refused(self):
         for bad in ({"enabled": "no"}, {"features": {"nope": True}}, {"features": {"notes": 1}}, {"features": []}, []):
@@ -183,20 +183,6 @@ class Switches(Base):
         self.assertFalse(ai.settings()["enabled"])
         self.assertEqual(stat.S_IMODE(os.stat(ai.CONFIG).st_mode), 0o600)
 
-    def test_capture_draft_runs_only_the_passes_that_are_on(self):
-        import classify
-        gc = {"audio_settings": [{"title": "t", "reason": "r", "changes": []}]}
-        self.assertIsNone(classify.ai_pass("G", gc, []))
-        self.assertEqual(self.asked, [])  # every pass starts off
-        ai.save_settings({"features": {"classify": True, "capture_setting": True, "setting": False}})
-        self.asked.clear()
-        classify.ai_pass("G", gc, [])
-        self.assertEqual(len(self.asked), 2)  # the profile page's switch doesn't gate the capture titles
-        ai.save_settings({"features": {"suggest": True, "capture_setting": False, "classify": False}})
-        self.asked.clear()
-        ai._call = lambda prompt: (self.asked.append(prompt), '{}')[1]
-        classify.ai_pass("G", gc, [])
-        self.assertEqual(len(self.asked), 1)  # only suggest
 
 
 if __name__ == "__main__":

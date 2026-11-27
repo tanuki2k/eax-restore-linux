@@ -2,7 +2,7 @@
 // Schema-driven editor: field types, enums, help text and limits come from data/schema.json at
 // runtime, so a new schema field shows up here without touching this file. Only the layout
 // (which fields sit in which section) is written out below.
-let SCHEMA, GAMES = [], STALE = [], AI = null, AIF = {}, CUR = null, GAME = null, DIRTY = false, SAVED = {}, ERRS = [], SECTION = "overview", validateTimer, CHOSEN_STORE = null;
+let SCHEMA, GAMES = [], STALE = [], AI = null, AIF = {}, CUR = null, GAME = null, DIRTY = false, SAVED = {}, ERRS = [], SECTION = "overview", validateTimer;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const LONG = /^(description|notes|reason|problem|fix|store_details|patches|follow_up)$/;
@@ -24,7 +24,6 @@ const SECTIONS = [
   ["stores", "Stores", ["stores"]],
   ["audio", "DSOAL settings", ["install"]],
   ["settings", "Game settings", ["game_config"]],
-  ["capture", "Capture", []],
 ];
 const human = (k) => LABELS[k] || (k.replace(/[_-]/g, " ").replace(/^./, (c) => c.toUpperCase()));
 
@@ -319,8 +318,7 @@ function fieldNode(schema, parent, key, path, label) {
     count();
     const extra = [counter];
     if (key === "exe") {
-      inp.addEventListener("input", () => syncSessionExe(inp.value.trim()));
-      extra.push(...exeBrowse((name) => { inp.value = name; set(name); syncSessionExe(name); }));
+      extra.push(...exeBrowse((name) => { inp.value = name; set(name); }));
     }
     if (key === "description") extra.push(aiButton("description", () => ({ name: GAME.name, released: GAME.released }), (r) => { set(r.description); inp.value = r.description || ""; }));
     if (key === "notes") extra.push(aiButton("notes", () => ({ game: prune(GAME) }), (r) => { set(r.notes); inp.value = r.notes || ""; }));
@@ -425,7 +423,7 @@ function cards(parent, key, itemSchema, path, onVerify = () => {}) {
       };
       d.addEventListener("input", edited); d.addEventListener("change", edited); refresh();
       return d;
-    }) : [el("div", { class: "empty-note" }, CAPTURE_ON ? "None yet. Capture the game to draft some, or add one by hand." : "None yet. Add one by hand.")]),
+    }) : [el("div", { class: "empty-note" }, "None yet. Add one by hand.")]),
       el("div", { class: "addrow" }, el("button", { type: "button", class: "btn", onclick: () => { arr().push({ title: "", reason: "", changes: {} }); changed(); draw(); } }, "+ Add a setting")));
   };
   draw(); return box;
@@ -570,7 +568,6 @@ function paneSettings() {
 }
 function renderPane() {
   const pane = $("#pane");
-  if (SECTION === "capture") { pane.replaceChildren(el("div", { id: "capturebox" })); renderCapture(); return; }
   const build = { overview: paneOverview, stores: paneStores, audio: paneAudio, settings: paneSettings }[SECTION];
   pane.replaceChildren(...build());
   markErrors(); markUnsaved();
@@ -578,13 +575,12 @@ function renderPane() {
 function drawNav() {
   const nav = $("#snav"); if (!nav) return;
   nav.setAttribute("role", "tablist");
-  nav.replaceChildren(...SECTIONS.filter(([id]) => id !== "capture" || CAPTURE_ON).map(([id, label]) => {
-    const n = id === "capture" ? 0 : ERRS.filter((e) => sectionOfPath(e.split(": ")[0]) === id).length;
+  nav.replaceChildren(...SECTIONS.map(([id, label]) => {
+    const n = ERRS.filter((e) => sectionOfPath(e.split(": ")[0]) === id).length;
     return el("button", { type: "button", role: "tab", "aria-selected": String(id === SECTION), class: id === SECTION ? "on" : "", onclick: () => setSection(id) }, label, n ? el("span", { class: "nb", title: `${n} problem${n === 1 ? "" : "s"} in this section` }, n) : null);
   }), el("span", { class: "sp" }), GACTIONS);
 }
-function setSection(id) { SECTION = id === "capture" && !CAPTURE_ON ? "overview" : id; drawNav(); renderPane(); $("#main").scrollTop = 0; }
-function showTab(t) { if (t === "capture") setSection("capture"); else if (SECTION === "capture") setSection("overview"); }
+function setSection(id) { SECTION = id; drawNav(); renderPane(); $("#main").scrollTop = 0; }
 
 // ---------------------------------------------------------------- header
 function drawHeadStatus() {
@@ -593,7 +589,6 @@ function drawHeadStatus() {
 }
 let GACTIONS = null;
 function renderEdit() {
-  if (SECTION === "capture" && !CAPTURE_ON) SECTION = "overview";
   $("#empty").hidden = true; $("#settings").hidden = true; $("#game").hidden = false;
   const rating = CUR.folder === "drafts" ? "drafts" : (GAME.compatibility || "unknown");
   $("#ghead").replaceChildren(el("div", { class: "gtop" },
@@ -687,7 +682,6 @@ async function submitClicked() {
     via.replaceChildren(info.gh_user && !useBrowser
       ? `This opens a pull request on ${info.upstream} from your GitHub account (${info.gh_user}), with just ${info.name}'s profile. `
       : `This opens GitHub in your browser with the profile filled in, ready for you to send. `,
-      "Your captured files stay on your computer.", " ",
       info.gh_user ? el("a", { href: "#", onclick: (e) => { e.preventDefault(); useBrowser = !useBrowser; drawVia(); } }, useBrowser ? "Use my GitHub login instead" : "Use the browser instead") : null);
   };
   drawVia();
@@ -807,7 +801,7 @@ async function openGame(folder, id) {
     if (choice === "save") { try { await save(); } catch { return; } }
   }
   const j = await api(`/api/game/${folder}/${id}`);
-  CUR = { folder, id }; GAME = j.game; SAVED = prune(GAME); CHOSEN_STORE = null; DIRTY = false; if (SECTION === "capture") SECTION = "overview";
+  CUR = { folder, id }; GAME = j.game; SAVED = prune(GAME); DIRTY = false;
   drawList(); showErrors(j.errors); renderEdit(); $("#main").scrollTop = 0;
   $("#preview").textContent = JSON.stringify(prune(GAME), null, 2);
 }
@@ -827,14 +821,6 @@ function setTheme(t) {
   try { if (t === "system") localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch { /* private window: applies for this tab only */ }
   if (t === "system") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = t;
 }
-// The Capture tab is experimental, so it's hidden until turned on in Settings; per browser like the theme.
-const CAPTURE_KEY = "eax-profiler-capture";
-let CAPTURE_ON = (() => { try { return localStorage.getItem(CAPTURE_KEY) === "1"; } catch { return false; } })();
-function setCaptureOn(v) {
-  CAPTURE_ON = v;
-  try { if (v) localStorage.setItem(CAPTURE_KEY, "1"); else localStorage.removeItem(CAPTURE_KEY); } catch { /* private window: applies for this tab only */ }
-}
-
 // The Settings view: appearance, AI sign-in (the claude command, or an Anthropic API key kept in a private file) and the AI switches.
 // In the order they come up in the editor: the Research button at the top, then the tabs left to right.
 const AI_FEATURES = [
@@ -842,11 +828,6 @@ const AI_FEATURES = [
   ["description", "Description", "Drafts the one-sentence description on the Overview tab."],
   ["notes", "Notes", "Drafts the notes on the Overview tab, shown on the game's profile."],
   ["setting", "Setting titles and reasons", "Drafts a title and reason for a setting when you press its ✨ button on the Game settings tab."],
-  ["classify", "Untick unrelated changes", "On the Capture tab, marks captured changes that look unrelated to sound, so they start unticked.", true],
-];
-const AI_EXPERIMENTAL = [
-  ["capture_setting", "Setting titles and reasons from captures", "Drafts a title and reason for every setting built from a capture.", true],
-  ["suggest", "Suggest values", "Suggests alsoft.ini values and EAX details from the captured changes.", true],
 ];
 let SETTINGS_TIMER;
 async function openSettings() {
@@ -871,8 +852,7 @@ async function drawSettings() {
     el("label", { for: id }, el("b", {}, title), el("span", { class: "muted" }, hint)));
   function draw() {
     const cli = st.cli, inUse = st.env_key ? "env" : st.in_use, s = st.settings, masterOff = !s.enabled;
-    // A capture-only switch is greyed out while the Capture tab is off.
-    const aiToggle = ([id, title, hint, forCapture]) => toggle("ai-" + id, title, hint, s.features[id], (v) => save({ features: { [id]: v } }), masterOff || (forCapture && !CAPTURE_ON));
+    const aiToggle = ([id, title, hint]) => toggle("ai-" + id, title, hint, s.features[id], (v) => save({ features: { [id]: v } }), masterOff);
     const using = masterOff ? "Off, so everything below is switched off." : st.env_key ? "On, using the ANTHROPIC_API_KEY variable" : st.in_use === "api" ? "On, using your saved API key"
       : st.in_use === "cli" ? "On, using your Claude sign-in" : "Off. Sign in or add an API key, then turn on the switches you want below";
     clearInterval(SETTINGS_TIMER);
@@ -887,11 +867,8 @@ async function drawSettings() {
       el("section", {}, el("h2", {}, "Appearance"),
         el("p", { class: "muted" }, "Saved in this browser."),
         el("div", { class: "airow", style: "gap:18px" }, radio("light", "Light"), radio("dark", "Dark"), radio("system", "Match system"))),
-      el("section", {}, el("h2", {}, "Capture"),
-        el("p", { class: "muted" }, "Still being worked on, so it's off until you turn it on. Saved in this browser."),
-        toggle("exp-capture", "Show the Capture tab", "The tab installs the fix for a game, records what its options change, and drafts the game's settings from that.", CAPTURE_ON, (v) => { setCaptureOn(v); draw(); })),
       el("section", {}, el("h2", {}, "AI"),
-        el("p", { class: "muted" }, "Lets the AI fill in text and EAX details (check them against a source) and spot captured changes that look unrelated to sound. To do that it sends Anthropic the game's name and, when drafting from captures, the file names, section names, keys and values of the changes you captured. Your home folder, user name and long numbers are hidden first."),
+        el("p", { class: "muted" }, "Lets the AI fill in text and EAX details, so check what it writes against a source. It sends Anthropic the game's name and the game's profile, with your home folder, user name and long numbers hidden first."),
         toggle("ai-enabled", "Use AI", "Turn this off to hide every ✨ button and send nothing to Anthropic.", s.enabled, (v) => save({ enabled: v })),
         el("div", { class: "aistatus " + (inUse && !masterOff ? "on" : "off"), style: "margin-top:12px" }, el("span", { class: "dot" }), using),
         card("Claude sign-in", inUse === "cli", "Uses your Claude subscription, through the claude command's own sign-in.",
@@ -909,10 +886,7 @@ async function drawSettings() {
           }) }, st.saved_key ? "Replace key" : "Save and check"))),
         el("h3", {}, "Drafting"),
         el("p", { class: "muted" }, "Choose what the AI does for you. Every switch is off until you turn it on."),
-        ...AI_FEATURES.map(aiToggle),
-        el("h3", {}, "Experimental"),
-        el("p", { class: "muted" }, "These work on captured changes and often get it wrong, so treat what they produce as a suggestion to check."),
-        ...AI_EXPERIMENTAL.map(aiToggle)));
+        ...AI_FEATURES.map(aiToggle)));
   }
   draw();
 }
@@ -950,7 +924,7 @@ async function openCleanup(game) {
       const acts = [];
       if (e.can_remove_install) acts.push(el("button", { type: "button", class: "btn sm", onclick: () => confirmClean(e, "remove"), title: e.state === "installed" ? "Run the script's uninstall for this game." : "The game is gone from your library, so the files the script left are removed directly." }, "Remove install"));
       if (e.prefix_exists) acts.push(el("button", { type: "button", class: "btn sm", disabled: !e.can_reset, onclick: () => confirmClean(e, "prefix"), title: e.can_reset ? "Delete this game's Wine prefix. The launcher makes a new one on the next launch." : (e.reset_blocked || "Can't be reset.") }, "Delete prefix"));
-      if (acts.length) acts.push(el("button", { type: "button", class: "btn sm primary", disabled: e.prefix_exists && !e.can_reset && !e.can_remove_install, onclick: () => confirmClean(e, "fresh"), title: "Uninstall the script from this game, delete its Wine prefix and clear its captured data, ready for a fresh test." }, "Start fresh"));
+      if (acts.length) acts.push(el("button", { type: "button", class: "btn sm primary", disabled: e.prefix_exists && !e.can_reset && !e.can_remove_install, onclick: () => confirmClean(e, "fresh"), title: `Uninstall the script from ${e.name} and delete its Wine prefix, ready for a fresh test.` }, "Start fresh"));
       const bits = [];
       if (e.files.length) bits.push(`${e.files_present} of ${e.files.length} files left` + (e.backups ? `, ${e.backups} backup${e.backups === 1 ? "" : "s"} to put back` : ""));
       bits.push(e.prefix_exists ? "has a Wine prefix" : "no Wine prefix");
@@ -978,7 +952,7 @@ async function openCleanup(game) {
     if (plan.blocked) return toast(plan.blocked, 8000);
     const body = plan.steps.map((s) => el("div", {}, el("h4", {}, s.title), (s.warnings || []).map((w) => el("div", { class: "warn" }, w)), el("ul", {}, s.items.map((i) => el("li", { class: i.startsWith("SKIP") ? "muted" : "" }, i)))));
     const go = el("button", { type: "button", class: "danger" }, { remove: "Remove install", prefix: "Delete prefix", fresh: "Start fresh" }[action]);
-    const c = dialog(el("h3", {}, plan.title), el("div", { class: "plan" }, body, plan.also_session ? el("p", { class: "muted" }, "The capture session for this game is reset too.") : null),
+    const c = dialog(el("h3", {}, plan.title), el("div", { class: "plan" }, body),
       el("div", { class: "btns" }, el("button", { type: "button", onclick: () => c.close() }, "Cancel"), go));
     go.onclick = async () => {
       go.disabled = true; go.textContent = "Working…";
@@ -986,93 +960,14 @@ async function openCleanup(game) {
       let st; do { await new Promise((r) => setTimeout(r, 700)); st = await api("/api/cleanup/status"); } while (st.state === "running");
       c.close();
       if (st.state === "error") toast("Problem: " + st.message, 12000); else toast(st.message.split("\n").join(" · "), 9000);
-      if (action === "fresh" || action === "prefix") { if (SESS && SESS.lib && String(SESS.lib.id) === String(e.id)) { SESS = null; clearInterval(POLL); } }
-      await reload(); if (SECTION === "capture") drawCapture();
+      await reload();
     };
   }
 }
 
-// ---------------------------------------------------------------- capture
-let LIB = [], SESS = null, POLL = null, DRAFT = null;
-const STEPS = [
-  ["pre", "Config files before the install"], ["installed", "After the install"], ["baseline", "Baseline run"],
-  ["audio", "Changed options"], ["optional", "Other options (older capture)"],
-];
-const stepTitle = (label) => (label.startsWith("spk-") ? runName(label) : (STEPS.find(([k]) => k === label) || [0, label])[1]);
-const tilde = (p) => (p || "").replace(/^\/home\/[^/]+/, "~");
-async function viewStep(label) {
-  const v = await api(`/api/session/${SESS.sid}/step/${label}`);
-  const body = [];
-  body.push(el("p", { class: "muted", style: "margin:0 0 8px" }, v.reference ? `Compared with: ${stepTitle(v.reference)}. Only keys that changed are listed.` : "This is the first snapshot, so there's nothing to compare it with. It lists the files being watched."));
-  const drafted = label === "audio" || label === "optional" || label.startsWith("spk-");
-  const why = (c) => (c.baseline ? "ignored: the baseline run shows the game rewrites this itself" : c.suspect_reason ? "left out: " + c.suspect_reason : c.expressible ? "kept" : "not allowed by the schema");
-  if (v.reference) {
-    if (!v.diffs.length) body.push(el("div", { class: "empty-note" }, "Nothing changed in the files the tool watches."));
-    for (const f of v.diffs) {
-      if (f.unparsed) body.push(el("p", {}, el("b", {}, f.file), ` changed, but no keys could be read from it (guessed format: ${f.format}).`));
-      else if (f.binary_offsets) body.push(el("p", {}, el("b", {}, f.file), " changed, but it isn't a file the tool can read key by key."));
-      else body.push(el("details", { class: "cfile", open: true }, el("summary", {}, `${f.file}  →  ${f.location || "(outside the known folders)"}  [${f.format}]`),
-        el("div", { class: "tblwrap" }, el("table", {}, el("tr", {}, ["Section", "Key", "Was", "Now", drafted ? "In the draft" : null].filter(Boolean).map((h) => el("th", {}, h))),
-          ...f.changes.map((c) => el("tr", {}, el("td", {}, categoryPicker(label, f, c, saveDrop)), el("td", {}, c.section), el("td", {}, c.key), el("td", { class: "muted" }, String(c.old)), el("td", {}, String(c.new)), drafted ? el("td", { class: (c.baseline || c.suspect_reason || !c.expressible) ? "muted" : "ok" }, why(c)) : null))))));
-    }
-    body.push(el("p", { class: "muted" }, (drafted ? "" : "This step isn't used for the draft; it shows what the install or the game does on its own. ") + "Some of Wine's own registry keys are hidden because they change on every run."));
-  }
-  body.push(el("details", {}, el("summary", {}, `Files watched (${v.files.length})`), el("ul", {}, v.files.map((f) => el("li", { style: "overflow-wrap:anywhere" }, tilde(f.path), f.location ? el("span", { class: "muted" }, `  (${f.location})`) : null)))));
-  const dlg = dialog(el("h3", {}, `${stepTitle(label)}: what it captured`), el("div", { style: "max-height:62vh;overflow:auto" }, body), el("div", { class: "btns" }, el("button", { type: "button", onclick: () => dlg.close() }, "Close")));
-  dlg.classList.add("wide");
-}
-const SPEAKERS = [
-  ["headphones", "Headphones"], ["matrix", "Pro Logic (matrix)"], ["quad", "4.0 (quad)"],
-  ["surround51", "5.1"], ["surround61", "6.1"], ["surround71", "7.1"], ["stereo", "Stereo"],
-];
-const runName = (label) => (label.startsWith("spk-") ? `${(SPEAKERS.find(([k]) => k === label.slice(4)) || [0, label])[1]} speaker run` : `${label === "audio" ? "options" : label} run`);
+// ---------------------------------------------------------------- installed games
+let LIB = [];
 async function ensureLib() { if (!LIB.length) LIB = (await api("/api/library")).games; return LIB; }
-// Every installed copy of the game (a game sold on Steam and GOG can have both); CHOSEN_STORE picks one.
-const libMatches = (g) => LIB.filter((l) => g && g.stores && g.stores[l.store] && g.stores[l.store].id === l.id);
-const libMatch = (g) => { const m = libMatches(g); return m.length > 1 ? m.find((l) => l.store === CHOSEN_STORE) || null : m[0]; };
-const STORE_NAMES = { steam: "Steam", gog: "GOG" };
-// Opening the tab brings back the game's saved steps; nothing runs until "Start capture".
-let STARTING = false;
-async function renderCapture() {
-  await ensureLib();
-  const mine = libMatch(GAME);
-  if (mine && (!SESS || SESS.lib !== mine) && !STARTING) { STARTING = true; try { await startCapture(mine); } finally { STARTING = false; } }
-  drawCapture();
-}
-function drawCapture() {
-  const box = $("#capturebox"); if (!box) return;
-  const copies = libMatches(GAME), mine = libMatch(GAME);
-  if (SESS && SESS.lib !== mine) { SESS = null; clearInterval(POLL); }
-  if (SESS && GAME && GAME.exe && !SESS.state.exe) setExe(GAME.exe).then(() => drawSteps());
-  const picker = copies.length > 1 && !SESS ? el("div", { class: "exerow" }, el("label", {}, "Capture which copy?"),
-    ...copies.map((l) => el("button", { type: "button", class: l.store === CHOSEN_STORE ? "primary" : "", onclick: async () => { CHOSEN_STORE = l.store; await startCapture(l); } }, STORE_NAMES[l.store] || l.store)),
-    el("span", { class: "muted" }, "Installed in both; each copy is captured separately.")) : null;
-  fill(box, picker,
-    !GAME ? el("div", { class: "empty-note" }, "Open a game on the left, or add an installed one.")
-      : !mine && copies.length > 1 ? el("div", { class: "empty-note" }, "Pick which copy to capture.")
-      : !mine ? el("div", { class: "empty-note" }, `${GAME.name} isn't installed in Steam or Heroic (matched by store ID), so it can't be captured here.`)
-      : null,
-    el("div", { id: "steps" }));
-  if (SESS) drawSteps();
-}
-async function captureCurrent() {
-  if (!GAME) return toast("Open a game first");
-  if (!CAPTURE_ON) return;
-  await ensureLib(); const g = libMatch(GAME);
-  if (!g && libMatches(GAME).length > 1) { setSection("capture"); return toast("Installed in both stores: pick which copy to capture", 6000); }
-  if (!g) return toast("Not installed in Steam or Heroic (matched by store ID)", 6000);
-  if (DIRTY) await save();
-  setSection("capture");
-}
-async function startCapture(g) {
-  SESS = { lib: g, sid: `${g.store}-${g.id}`, state: { steps: {} }, job: { state: "idle" } };
-  await refreshSession();
-  if (!SESS.state.exe && GAME && GAME.exe) {
-    try { await setExe(GAME.exe); } catch (e) { toast("Couldn't use this profile's exe name: " + e.message, 8000); }
-  }
-  DRAFT = SESS.state.draft || null; seedDrop(SESS.state.drop, SESS.state.cats);
-  startPoll(); drawCapture();
-}
 // Installed games with no profile yet (matched by store ID against every entry, drafts included).
 async function addInstalled() {
   await ensureLib();
@@ -1086,12 +981,11 @@ async function addInstalled() {
       try {
         const slug = l.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || String(l.id);
         const r = await api("/api/new", "POST", { id: slug, name: l.name, store: l.store, store_id: l.id });
-        await loadList(); await openGame("games", r.id); await captureCurrent();
+        await loadList(); await openGame("games", r.id);
       } catch (x) { toast(x.message, 6000); }
     } }, el("span", { class: "nm" }, l.name), el("span", { class: "tag" }, l.store))).concat(todo.length ? [] : [el("p", { class: "muted", style: "padding:12px" }, "Every installed game already has a profile.")])));
   q.oninput = draw; draw(); q.focus();
 }
-async function refreshSession() { const j = await api(`/api/session/${SESS.sid}`); SESS.state = j.session; SESS.job = j.job; SESS.live = j.live; }
 // The browser only reveals the picked file's name, which is all the exe fields hold.
 function exeBrowse(onPick) {
   const pick = el("input", { type: "file", accept: ".exe", hidden: true, onchange: () => {
@@ -1099,198 +993,6 @@ function exeBrowse(onPick) {
     onPick(f.name); pick.value = "";
   } });
   return [pick, el("button", { type: "button", class: "btn sm", title: "Choose the game's .exe file to fill in its file name", onclick: () => pick.click() }, "Browse…")];
-}
-// An exe typed into the profile reaches the open capture session too.
-let EXE_SYNC;
-function syncSessionExe(exe) {
-  if (!SESS) return;
-  clearTimeout(EXE_SYNC);
-  EXE_SYNC = setTimeout(async () => { if (SESS && SESS.state.exe !== exe) { await setExe(exe); drawSteps(); } }, 400);
-}
-async function setExe(exe) {
-  await api(`/api/session/${SESS.sid}/exe`, "POST", { exe });
-  if (exe && GAME && !GAME.exe) { GAME.exe = exe; changed(); }
-  await refreshSession();
-}
-function startPoll() { clearInterval(POLL); POLL = setInterval(async () => { if (!SESS) return; const was = SESS.job.state; await refreshSession(); if (was === "running" || SESS.job.state === "running" || SESS.live) drawSteps(); }, 2000); }
-const SPEAKER_SHORT = { headphones: "Headphones", matrix: "Pro Logic", quad: "4.0", surround51: "5.1", surround61: "6.1", surround71: "7.1", stereo: "Stereo" };
-// One card per stage of the capture: what the tool does by itself, what the player does in the game, and the review.
-function stage(num, done, title, desc, ...rest) {
-  return el("div", { class: "stage" + (done ? " done" : "") }, el("div", { class: "num" }, done ? "✓" : num),
-    el("div", { class: "sbody" }, el("div", { class: "shead" }, el("b", {}, title)), desc ? el("p", { class: "muted" }, desc) : null, ...rest));
-}
-function drawSteps() {
-  const box = $("#steps"); if (!box) return;
-  const st = SESS.state.steps, job = SESS.job, run = job.state === "running", live = SESS.live, exe = SESS.state.exe;
-  // What the install needs from the profile: its exe and API, so it deploys the right engine in the right folder.
-  const captureProfile = () => {
-    const store = SESS.sid.split("-")[0];
-    return { name: GAME.name, exe: GAME.exe || SESS.state.exe || "", api: GAME.eax && GAME.eax.api, versions: GAME.eax && GAME.eax.versions,
-      extra_exe_folders: GAME.stores && GAME.stores[store] && GAME.stores[store].extra_exe_folders };
-  };
-  const act = (action) => async () => { try { await api(`/api/session/${SESS.sid}/action`, "POST", { action, profile: captureProfile() }); await refreshSession(); drawSteps(); } catch (x) { toast(x.message, 8000); } };
-  const view = (k) => st[k] ? el("button", { type: "button", class: "btn sm", title: "Show what was captured at this step", onclick: () => viewStep(k).catch((x) => toast(x.message, 8000)) }, "View") : null;
-  const status = (a) => job.action === a && job.state !== "idle" ? el("div", { class: "status " + job.state }, `${job.state === "error" ? "Problem: " : ""}${job.message}`) : null;
-  const prepDone = !!(st.pre && st.installed);
-
-  // ---- 1. prepare
-  const prepRows = [["pre", "Config files recorded"], ["installed", "Fix installed with no prompts"], ["baseline", "Baseline run: the game starts and closes itself"]].map(([k, t]) =>
-    el("div", { class: "chk" + (st[k] ? " on" : "") }, el("span", { class: "tick" }, st[k] ? "✓" : "○"), el("span", {}, t), st[k] ? el("span", { class: "meta" }, `${st[k].files} files`) : null, view(k)));
-  const exeInput = el("input", { placeholder: "Game.exe", value: exe || "" });
-  const exeRow = el("div", { class: "exerow" }, el("label", {}, "Game executable"), exeInput,
-    ...exeBrowse(async (name) => { exeInput.value = name; await setExe(name); drawSteps(); }),
-    el("button", { type: "button", class: "btn sm", onclick: async () => { await setExe(exeInput.value.trim()); drawSteps(); } }, "Save"),
-    el("span", { class: "muted" }, exe ? "The tool watches for this to know when the game is open." : "Needed so the tool can tell when the game is running. The baseline run is skipped without it."));
-  const s1 = stage(1, prepDone, "Prepare", "Runs by itself, no input needed. It records the config files, installs the fix, then starts the game once and closes it to learn what the game rewrites on its own.",
-    exeRow, ...prepRows, status("prepare"),
-    el("div", { class: "barrow" }, el("button", { type: "button", class: prepDone ? "" : "primary", disabled: run, onclick: act("prepare") }, prepDone ? "Redo prepare" : "Start capture")));
-
-  // ---- 2. your turn
-  const snap = (label, text, title) => el("button", { type: "button", class: st[label] ? "" : "primary", disabled: !live || !!live.snap || (label.startsWith("spk-") && !st.audio), title, onclick: act("snap:" + label) }, st[label] ? `${text} ✓ again` : text);
-  const chips = SPEAKERS.map(([k]) => { const key = "spk-" + k; return el("span", { class: "chip" + (st[key] ? " on" : "") },
-    el("button", { type: "button", disabled: !live || !!live.snap || !st.audio, title: st.audio ? "Pick this speaker setup in the game, then press this." : "Take the audio snapshot first.", onclick: act("snap:" + key) }, (st[key] ? "✓ " : "") + SPEAKER_SHORT[k]),
-    st[key] ? el("button", { type: "button", class: "vw", title: "Show what was captured with this speaker layout", onclick: () => viewStep(key).catch((x) => toast(x.message, 8000)) }, "view") : null); });
-  const left = live && live.snap ? Math.max(0, Math.ceil(live.until - Date.now() / 1000)) : 0;
-  const s2body = !prepDone ? [el("p", { class: "muted" }, "Finish the preparation first.")]
-    : !live ? [status("live"), el("div", { class: "barrow" }, el("button", { type: "button", class: "primary", disabled: run, onclick: act("live") }, st.audio ? "Open the game again" : "Open the game"),
-        el("span", { class: "muted" }, "The game stays open while you take every snapshot below, so it starts once, not once per setting."))]
-    : [el("ol", { class: "todo" },
-        el("li", {}, "In the game, switch ON the EAX / hardware 3D audio options, and change any other options you want to offer (resolution, textures…). Then press ", snap("audio", "Snapshot: changed options", "Records the config files now and compares them with the baseline. You choose each change's category at the review.")),
-        el("li", { class: "opt" }, "Optional: for each speaker setup the game offers, pick it in the game and press its button. Layouts that change the same values are merged for you.", el("div", { class: "chips" }, ...chips)),
-        el("li", {}, "Done? ", el("button", { type: "button", onclick: act("stop"), title: "Ask the game to quit" }, "Close the game"))),
-      live.snap ? el("div", { class: "status running" }, `Taking the “${stepTitle(live.snap)}” snapshot. Wine saves its registry about every 30 seconds, so leave the game as it is for up to ${left || "a few"} s.`) : status("live")];
-  const keptRows = ["audio", "optional"].filter((k) => st[k] && !live).map((k) => el("div", { class: "chk on" }, el("span", { class: "tick" }, "✓"), el("span", {}, stepTitle(k)), el("span", { class: "meta" }, `${st[k].files} files`), view(k)));
-  const s2 = stage(2, !!st.audio, "Your turn", "The only manual part: change the options in the game.", ...s2body, ...keptRows);
-
-  // ---- 3. review
-  const s3 = stage(3, !!DRAFT, "Review", "Compares the snapshots and drafts the game's settings. You can untick anything before it goes into the entry.",
-    el("div", { class: "barrow" }, el("button", { type: "button", class: "primary", disabled: run || !st.audio || !!(live && live.snap), title: st.audio ? "" : "Take the audio snapshot first.", onclick: makeDraft }, DRAFT ? "Build again" : "Build settings from the captures")),
-    el("div", { id: "draftbox" }));
-  const hasData = Object.keys(st).length || DRAFT;
-  const clear = hasData ? el("div", { class: "barrow" }, el("span", { class: "sp" }), el("button", { type: "button", class: "danger-link", disabled: run || !!live,
-    title: live ? "Close the game first." : "Deletes this game's snapshots, draft and ticks. The game's profile and anything installed are left alone.",
-    onclick: clearCapture }, "Clear this game's captured data")) : null;
-  fill(box, clear, el("div", { class: "stages" }, s1, s2, s3));
-  if (DRAFT) showDraft();
-}
-async function clearCapture() {
-  if (!SESS || !(await askConfirm(`Delete all captured data for ${GAME.name || "this game"}?\n\nThis removes its snapshots, the drafted settings and your ticks. Its profile and anything installed are not touched.`, "Delete", true))) return;
-  try { await api(`/api/session/${SESS.sid}/reset`, "POST"); DRAFT = null; DROP.clear(); CAT.clear(); await refreshSession(); drawSteps(); toast("Captured data cleared."); }
-  catch (x) { toast(x.message, 8000); }
-}
-const DROP = new Set();
-// The Review table's category choice per change ("audio" / "optional"), where it differs from the tool's guess.
-const CAT = new Map();
-// Remembers the ticks and categories in the session, so they survive a reload. Used by the review and by the step viewer.
-const saveDrop = () => api(`/api/session/${SESS.sid}/drop`, "POST", { drop: [...DROP], cats: Object.fromEntries(CAT) }).catch(() => {});
-const dropKey = (f, c) => [f.file, f.format, c.section, c.key].join("\0");
-function seedDrop(saved, cats) {
-  DROP.clear(); CAT.clear();
-  for (const [k, v] of Object.entries(cats || {})) CAT.set(k, v);
-  if (Array.isArray(saved)) return saved.forEach((k) => DROP.add(k));
-  if (DRAFT) for (const list of Object.values(DRAFT.diffs)) for (const f of list) for (const c of f.changes) if (c.suspect_reason) DROP.add(dropKey(f, c));
-}
-async function makeDraft() {
-  const box = $("#draftbox"); box.textContent = "Working…";
-  DRAFT = await api(`/api/session/${SESS.sid}/draft`, "POST", { ai: true });
-  seedDrop(null); drawSteps();
-}
-function showDraft() {
-  const box = $("#draftbox"), d = DRAFT; if (!box || !d) return;
-  // Unticking a whole file first is quicker than unticking dozens when only a few settings matter.
-  const setFile = (f, keep) => { for (const c of f.changes) { const k = dropKey(f, c); keep ? DROP.delete(k) : DROP.add(k); } saveDrop(); showDraft(); };
-  fill(box, el("div", { class: "blockhead" }, el("h2", {}, "Captured changes"), helpIcon("Tick the changes to keep. Changes that look like the game's own housekeeping start unticked, with the reason shown.")),
-    ...Object.entries(d.diffs).flatMap(([label, list]) => [el("p", {}, el("b", {}, runName(label))), ...(list.length ? list.map((f) => el("details", { class: "cfile", open: true }, el("summary", {}, `${f.file}  →  ${f.location || "(outside known folders)"}  [${f.format}]`),
-      el("div", { class: "barrow" }, el("button", { type: "button", class: "btn sm", onclick: () => setFile(f, false) }, "Untick all in this file"), el("button", { type: "button", class: "btn sm", onclick: () => setFile(f, true) }, "Tick all in this file")),
-      el("div", { class: "tblwrap" }, el("table", {}, el("tr", {}, ["Keep", "Category", "Section", "Key", "Was", "Now", ""].map((h) => el("th", {}, h))), ...f.changes.map((c) => el("tr", {}, el("td", {}, el("input", { type: "checkbox", checked: c.expressible && !DROP.has(dropKey(f, c)), disabled: !c.expressible, title: "Keep this change when merging into the profile", onchange: (e) => { const k = dropKey(f, c); e.target.checked ? DROP.delete(k) : DROP.add(k); saveDrop(); } })), el("td", {}, c.section), el("td", {}, c.key), el("td", { class: "muted" }, String(c.old)), el("td", {}, String(c.new)), el("td", { class: c.expressible ? "muted" : "bad" }, c.expressible ? (c.suspect_reason ? "left out: " + c.suspect_reason : "") : "not allowed by schema"))))))) : [el("p", { class: "muted" }, "No changes.")])]),
-    ...(d.skipped.length ? [el("div", { class: "blockhead" }, el("h2", {}, "Needs a human")), el("ul", {}, d.skipped.map((x) => el("li", {}, x)))] : []),
-    d.ai && d.ai !== "ok" ? el("p", { class: "bad" }, d.ai) : null,
-    suggestionsBlock(d.suggestions),
-    el("div", { class: "barrow" }, el("button", { type: "button", class: "primary", onclick: () => merge(d.game_config, d.diffs) }, "Merge into the entry and review")));
-}
-// Speaker runs are always audio settings gated by speaker layout, so only the options run has a choice.
-function categoryPicker(label, f, c, saveDrop) {
-  if (label.startsWith("spk-")) return el("span", { class: "muted" }, "Audio");
-  const k = dropKey(f, c), sel = el("select", { title: "Audio: needed for the sound fix.\nOptional: offered to the player as an extra.", onchange: () => { sel.value === (c.category || "optional") ? CAT.delete(k) : CAT.set(k, sel.value); saveDrop(); } },
-    el("option", { value: "audio" }, "Audio"), el("option", { value: "optional" }, "Optional"));
-  sel.value = CAT.get(k) || c.category || "optional";
-  return sel;
-}
-function suggestionsBlock(sg) {
-  if (!sg) return null;
-  const items = [];
-  for (const [sec, keys] of Object.entries(sg.alsoft_ini || {})) for (const [k, v] of Object.entries(keys))
-    items.push([`alsoft.ini  [${sec}] ${k} = ${v}`, sg.reasons[`alsoft_ini.${sec}.${k}`], () => { GAME.install = GAME.install || {}; GAME.install.alsoft_ini = GAME.install.alsoft_ini || {}; (GAME.install.alsoft_ini[sec] = GAME.install.alsoft_ini[sec] || {})[k] = v; }]);
-  if (sg.eax && sg.eax.api) items.push([`EAX API: ${sg.eax.api}`, sg.reasons["eax.api"], () => { GAME.eax = GAME.eax || {}; GAME.eax.api = sg.eax.api; }]);
-  if (sg.eax && sg.eax.versions) items.push([`EAX versions: ${sg.eax.versions.join(", ")}`, sg.reasons["eax.versions"], () => { GAME.eax = GAME.eax || {}; GAME.eax.versions = sg.eax.versions; }]);
-  if (!items.length) return el("p", { class: "muted" }, "The AI had no extra suggestions.");
-  return el("div", {}, el("div", { class: "blockhead" }, el("h2", {}, "AI suggestions"), helpIcon("Check these against a source before using them. Nothing is applied until you press Apply.")), ...items.map(([t, r, apply]) => el("div", { class: "row" },
-    el("span", { style: "flex:1" }, t, r ? el("div", { class: "muted" }, r) : null), el("button", { type: "button", class: "btn sm", onclick: (e) => { apply(); changed(); e.currentTarget.disabled = true; e.currentTarget.textContent = "Applied"; toast("Applied. See the Audio & install tab."); } }, "Apply"))));
-}
-// Removes the changes the user unticked (DROP holds file/format/section/key).
-function applyDrops(gc) {
-  const out = JSON.parse(JSON.stringify(gc));
-  moveByCategory(out);
-  for (const kind of ["audio_settings", "optional_settings"]) {
-    if (!out[kind]) continue;
-    out[kind] = out[kind].filter((st) => {
-      for (const [file, body] of Object.entries(st.changes)) {
-        const fmt = (out.files[file] || {}).format;
-        const sectioned = ["ini", "ini_braces", "xml_attributes", "registry"].includes(fmt);
-        for (const [a, v] of Object.entries(body)) {
-          if (sectioned && v && typeof v === "object") { for (const k of Object.keys(v)) if (DROP.has([file, fmt, a, k].join("\0"))) delete v[k]; if (!Object.keys(v).length) delete body[a]; }
-          else if (DROP.has([file, fmt, "", a].join("\0"))) delete body[a];
-        }
-        if (!Object.keys(body).length) delete st.changes[file];
-      }
-      return Object.keys(st.changes).length;
-    });
-    if (!out[kind].length) delete out[kind];
-  }
-  const used = new Set(["audio_settings", "optional_settings"].flatMap((k) => (out[k] || []).flatMap((st) => Object.keys(st.changes))));
-  for (const f of Object.keys(out.files)) if (!used.has(f)) delete out.files[f];
-  return out;
-}
-// Moves each change whose category the player flipped to the other list (speaker-gated settings stay put).
-function moveByCategory(gc) {
-  const into = (kind) => {
-    gc[kind] = gc[kind] || [];
-    let st = gc[kind].find((x) => !x.only_if);
-    if (!st) gc[kind].push(st = { title: "TODO title", reason: "TODO reason", changes: {} });
-    return st;
-  };
-  for (const [from, to] of [["audio_settings", "optional"], ["optional_settings", "audio"]]) {
-    for (const st of (gc[from] || []).filter((x) => !x.only_if)) {
-      for (const [file, body] of Object.entries(st.changes)) {
-        const fmt = (gc.files[file] || {}).format, sectioned = ["ini", "ini_braces", "xml_attributes", "registry"].includes(fmt);
-        const move = (sec, key, val) => {
-          if (CAT.get([file, fmt, sec, key].join("\0")) !== to) return false;
-          const dest = into(to === "audio" ? "audio_settings" : "optional_settings").changes;
-          const t = dest[file] = dest[file] || {};
-          (sectioned && sec ? (t[sec] = t[sec] || {}) : t)[key] = val;
-          return true;
-        };
-        for (const [a, v] of Object.entries(body)) {
-          if (sectioned && v && typeof v === "object") { for (const [k, val] of Object.entries(v)) if (move(a, k, val)) delete v[k]; if (!Object.keys(v).length) delete body[a]; }
-          else if (move("", a, v)) delete body[a];
-        }
-        if (!Object.keys(body).length) delete st.changes[file];
-      }
-    }
-  }
-}
-async function merge(gc0) {
-  const gc = applyDrops(gc0);
-  if (!GAME) return toast("Open or create the game's entry first");
-  const r = await api("/api/merge-config", "POST", { existing: prune(GAME).game_config || {}, new: gc });
-  GAME.game_config = r.game_config;
-  const p = r.report, bits = [`Merged ${p.added.length} setting${p.added.length === 1 ? "" : "s"}.`];
-  if (p.skipped.length) bits.push(`Left out ${p.skipped.length} already in the entry: ${p.skipped.join(", ")}.`);
-  if (p.trimmed.length) bits.push(`${p.trimmed.join("; ")}.`);
-  if (p.conflicts.length) bits.push(`Check: ${p.conflicts.join("; ")}.`);
-  if (p.files_differ.length) bits.push(`Kept the entry's own definition of ${p.files_differ.join(", ")}.`);
-  bits.push(p.added.length ? "Check each title and reason, then Save." : "Nothing new to add.");
-  changed(); setSection("settings"); toast(bits.join(" "), 14000);
 }
 
 // Tells the server this page is still open (it can stop itself once pings stop) and handles the Quit button.
@@ -1338,10 +1040,8 @@ window.addEventListener("unhandledrejection", (e) => toast("Error: " + (e.reason
   const o = q.get("open");
   if (o) await openGame(...o.split("/"));
   if (q.get("section")) setSection(q.get("section"));
-  if (q.get("startcapture")) await captureCurrent();
   if (q.get("addsetting")) { GAME.game_config.audio_settings.push({ title: "", reason: "", changes: {} }); renderPane(); }
   if (q.get("click")) $$(q.get("click"))[+(q.get("n") || 0)].click();
-  if (q.get("viewstep")) await viewStep(q.get("viewstep"));
   if (q.get("adddlg")) await addInstalled();
   if (q.get("cleanup")) await openCleanup(GAME);
   if (q.get("tipsel")) showTip($$(q.get("tipsel"))[0]);

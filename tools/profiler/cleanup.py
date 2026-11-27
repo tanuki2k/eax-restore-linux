@@ -3,7 +3,7 @@ would do (dry run), and remove them. Nothing here trusts a path from the browser
 takes an entry id from a fresh scan, and every path it deletes is checked against that entry."""
 import glob, hashlib, json, os, re, shutil, subprocess, time
 
-import capture, dbio
+import dbio, library
 
 MANIFEST = ".eax-restore-manifest.txt"
 KEYWORD = re.compile(r"^(VCRUN|REGISTRY:|LAUNCHER:|CONFIG:)")
@@ -19,7 +19,7 @@ class Blocked(Exception):
 
 def parse_manifest(path):
     """-> {'marker': bool, 'files': [abs paths], 'keywords': {kind, ...}}."""
-    text = capture._rd(path, "r", errors="replace")
+    text = library._rd(path, "r", errors="replace")
     files, kinds = [], set()
     for ln in text.splitlines():
         if not ln.strip() or ln.startswith("#"):
@@ -46,14 +46,14 @@ def prefix_root_of(path, store=None):
 # ---------------------------------------------------------------- prefix safety
 
 def heroic_roots():
-    return [r for r in (capture.HOME + "/.config/heroic", capture.HOME + "/.var/app/com.heroicgameslauncher.hgl/config/heroic") if os.path.isdir(r)]
+    return [r for r in (library.HOME + "/.config/heroic", library.HOME + "/.var/app/com.heroicgameslauncher.hgl/config/heroic") if os.path.isdir(r)]
 
 
 def heroic_prefix_bases():
-    bases = [os.path.join(capture.HOME, "Games", "Heroic", "Prefixes")]
+    bases = [os.path.join(library.HOME, "Games", "Heroic", "Prefixes")]
     for r in heroic_roots():
         try:
-            d = json.loads(capture._rd(os.path.join(r, "config.json"))).get("defaultSettings", {}).get("winePrefix")
+            d = json.loads(library._rd(os.path.join(r, "config.json"))).get("defaultSettings", {}).get("winePrefix")
             if d:
                 bases.append(os.path.expanduser(d))
         except (OSError, ValueError):
@@ -67,7 +67,7 @@ def heroic_shared_prefixes():
     out = set()
     for r in heroic_roots():
         try:
-            c = json.loads(capture._rd(os.path.join(r, "config.json")))
+            c = json.loads(library._rd(os.path.join(r, "config.json")))
         except (OSError, ValueError):
             continue
         if not isinstance(c, dict):
@@ -89,7 +89,7 @@ def heroic_prefix_users(root):
     for r in heroic_roots():
         for fn in glob.glob(os.path.join(r, "GamesConfig", "*.json")):
             try:
-                for k, v in json.loads(capture._rd(fn)).items():
+                for k, v in json.loads(library._rd(fn)).items():
                     if isinstance(v, dict) and str(v.get("winePrefix", "")).rstrip("/").lower() == root.rstrip("/").lower():
                         n += 1
             except (OSError, ValueError):
@@ -106,7 +106,7 @@ def check_prefix_root(root, store):
     real = os.path.realpath(root)
     if store == "steam":
         m = STEAM_ROOT_RE.match(real)
-        libs = [os.path.realpath(x) for x in capture.steam_libs()]
+        libs = [os.path.realpath(x) for x in library.steam_libs()]
         if not m or m.group(1) != real or os.path.dirname(os.path.dirname(real)) not in libs:
             raise Blocked("That folder isn't a Steam compatdata/<AppID> folder inside one of your Steam libraries.")
     else:
@@ -121,12 +121,12 @@ def check_prefix_root(root, store):
 
 def running_reason(store, gid, root, exe=None):
     """A reason the game or its prefix is in use right now, or None."""
-    if exe and capture.game_running(exe):
+    if exe and library.game_running(exe):
         return f"{exe} is running. Quit the game first."
-    if root and capture.wineserver_running(root):
+    if root and library.wineserver_running(root):
         return "Wine is still running for this prefix. Quit the game and wait a moment."
     if store == "steam":
-        for pid, c in capture._cmdlines():
+        for pid, c in library._cmdlines():
             if "SteamLaunch" in c and re.search(rf"AppId={gid}(\s|$)", c):
                 return "Steam is running this game. Quit it first."
     return None
@@ -180,7 +180,7 @@ def _eid(*parts):
 def find_entries():
     """Everything cleanable: installs of the script (live, left behind by a removed game, or
     emptied), plus prefixes of profiled games that have no install."""
-    lib = capture.library()
+    lib = library.library()
     steam_by_dir = {os.path.realpath(g["dir"]): g for g in lib if g["store"] == "steam"}
     steam_by_id = {g["id"]: g for g in lib if g["store"] == "steam"}
     known_ids = set()
@@ -205,13 +205,13 @@ def find_entries():
 
     # --- manifests under every Steam library's common/ and Heroic's install folders
     steam_acf = {}
-    for libdir in capture.steam_libs():
+    for libdir in library.steam_libs():
         for fn in os.listdir(libdir):
             m = re.match(r"appmanifest_(\d+)\.acf$", fn)
             if m:
-                f = capture._vdf_fields(capture._rd(os.path.join(libdir, fn), "r", errors="replace"))
+                f = library._vdf_fields(library._rd(os.path.join(libdir, fn), "r", errors="replace"))
                 steam_acf[(os.path.realpath(os.path.join(libdir, "common", f.get("installdir", "-"))))] = (int(m.group(1)), f.get("name", ""))
-    for libdir in capture.steam_libs():
+    for libdir in library.steam_libs():
         common = os.path.join(libdir, "common")
         for mpath in _walk_manifests(common):
             gdir = os.path.dirname(mpath)
@@ -221,12 +221,12 @@ def find_entries():
     heroic_installed = []
     for r in heroic_roots():
         try:
-            for g in json.loads(capture._rd(os.path.join(r, "gog_store", "installed.json")))["installed"]:
+            for g in json.loads(library._rd(os.path.join(r, "gog_store", "installed.json")))["installed"]:
                 heroic_installed.append(g)
         except (OSError, ValueError, KeyError):
             pass
     heroic_dirs = {os.path.realpath(g.get("install_path", "")): g for g in heroic_installed if g.get("install_path")}
-    search = set(heroic_dirs) | {os.path.realpath(os.path.join(capture.HOME, "Games", "Heroic"))}
+    search = set(heroic_dirs) | {os.path.realpath(os.path.join(library.HOME, "Games", "Heroic"))}
     seen = set()
     for base in sorted(search):
         for mpath in _walk_manifests(base):
@@ -246,7 +246,7 @@ def find_entries():
             add({"eid": _eid("lib", g["store"], g["id"]), "kind": "prefix", "store": g["store"], "id": g["id"], "name": g["name"],
                  "state": "clean", "dir": g["dir"], "files": [], "backups": 0, "prefix_root": g["prefix_root"], "installed": True})
     # --- prefixes of profiled Steam games that are gone from Steam
-    for libdir in capture.steam_libs():
+    for libdir in library.steam_libs():
         cd = os.path.join(libdir, "compatdata")
         if not os.path.isdir(cd):
             continue
@@ -277,7 +277,7 @@ def _manifest_entry(mpath, store, owner, steam_by_id):
             gid = int(gid)
         except (TypeError, ValueError):
             pass
-        for g in capture.heroic_games():
+        for g in library.heroic_games():
             if g["id"] == gid and g.get("prefix_root"):
                 root = g["prefix_root"]
     elif store == "steam" and root:
@@ -343,7 +343,7 @@ def plan_remove(e):
     for f in e["files"]:
         if f["exists"]:
             ok = e["state"] == "installed" or _safe_orphan_path(f["path"], e)
-            plan["items"].append(("Delete " if ok else "SKIP (outside the game and prefix folders) ") + capture_tilde(f["path"]))
+            plan["items"].append(("Delete " if ok else "SKIP (outside the game and prefix folders) ") + tilde(f["path"]))
     if e["backups"]:
         plan["items"].append(f"Puts back {e['backups']} backed-up original file(s).")
     if e["state"] == "orphan":
@@ -351,8 +351,8 @@ def plan_remove(e):
     return plan
 
 
-def capture_tilde(p):
-    return p.replace(capture.HOME, "~", 1) if p.startswith(capture.HOME) else p
+def tilde(p):
+    return p.replace(library.HOME, "~", 1) if p.startswith(library.HOME) else p
 
 
 def uninstall_answers(game_dir, store, remove_override):
@@ -371,15 +371,15 @@ def remove_install(e, script, session_dir):
     if e["state"] == "installed":
         empty_db = os.path.join(session_dir, "empty-db.json")
         os.makedirs(session_dir, exist_ok=True)
-        capture._wr(empty_db, '{"schema_version": 3, "games": []}')
+        library._wr(empty_db, '{"schema_version": 3, "games": []}')
         answers = os.path.join(session_dir, "uninstall-answers.txt")
-        capture._wr(answers, "\n".join(uninstall_answers(e["dir"], e["store"], not launcher_running(e["store"]))) + "\n")
+        library._wr(answers, "\n".join(uninstall_answers(e["dir"], e["store"], not launcher_running(e["store"]))) + "\n")
         env = dict(os.environ, EAX_RESTORE_SKIP_PREFLIGHT="1", EAX_RESTORE_SKIP_CACHE_CHECK="1",
                    EAX_RESTORE_GAME_DATABASE_FILE=empty_db, EAX_RESTORE_ANSWERS_FILE=answers)
         log = os.path.join(session_dir, "uninstall.log")
         with open(log, "w") as lf:
             r = subprocess.run([script], env=env, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT, timeout=900)
-        text = capture._rd(log, "r", errors="replace")
+        text = library._rd(log, "r", errors="replace")
         if "UNINSTALL COMPLETE" not in text:
             raise RuntimeError("The script's uninstall didn't finish:\n" + text[-2500:])
         return ["Ran the script's uninstall for " + e["name"] + "."]
@@ -389,7 +389,7 @@ def remove_install(e, script, session_dir):
         if not os.path.lexists(p):
             continue
         if not _safe_orphan_path(p, e):
-            msgs.append("Skipped " + capture_tilde(p) + " (outside the game and prefix folders).")
+            msgs.append("Skipped " + tilde(p) + " (outside the game and prefix folders).")
             continue
         baks = sorted(glob.glob(glob.escape(p) + ".bak*"), key=os.path.getmtime)
         if os.path.isdir(p) and not os.path.islink(p):
@@ -403,12 +403,12 @@ def remove_install(e, script, session_dir):
             msgs.append("Restored the original " + os.path.basename(p) + ".")
     os.remove(e["manifest"])
     d, stop = e["dir"], None
-    for libdir in capture.steam_libs():
+    for libdir in library.steam_libs():
         if _inside(e["dir"], os.path.join(libdir, "common")):
             stop = os.path.join(libdir, "common")
     while d and stop and _inside(d, stop) and os.path.isdir(d) and not os.listdir(d):
         os.rmdir(d)
-        msgs.append("Removed the empty folder " + capture_tilde(d) + ".")
+        msgs.append("Removed the empty folder " + tilde(d) + ".")
         d = os.path.dirname(d)
     msgs.append("Removed what the script installed in " + e["name"] + ".")
     return msgs
@@ -426,8 +426,8 @@ def plan_reset_prefix(e):
     if why:
         raise Blocked(why)
     size = tree_size(root)
-    return {"title": f"Delete {e['name']}'s Wine prefix", "size": size, "path": capture_tilde(root),
-            "items": [f"Deletes {capture_tilde(root)} ({size / 1e6:.0f} MB).",
+    return {"title": f"Delete {e['name']}'s Wine prefix", "size": size, "path": tilde(root),
+            "items": [f"Deletes {tilde(root)} ({size / 1e6:.0f} MB).",
                       f"{'Steam' if e['store'] == 'steam' else 'Heroic'} creates a fresh one the next time the game is launched.",
                       "Game saves kept inside the prefix are lost. Saves and settings in the game's own folder are not touched."],
             "warnings": []}
@@ -437,7 +437,7 @@ def reset_prefix(e):
     plan_reset_prefix(e)  # raises Blocked
     root = e["prefix_root"]
     shutil.rmtree(root)
-    msgs = [f"Deleted {capture_tilde(root)}."]
+    msgs = [f"Deleted {tilde(root)}."]
     mp = e.get("manifest")
     if mp and os.path.isfile(mp):
         mf = parse_manifest(mp)
@@ -450,23 +450,13 @@ def reset_prefix(e):
                     continue
                 else:
                     keep.append(ln)
-            capture._wr(mp, "\n".join(keep) + "\n")
+            library._wr(mp, "\n".join(keep) + "\n")
             msgs.append("Took the prefix's entries out of the install record.")
     return msgs
 
 
 def _inside_str(path, base):
     return path == base or path.startswith(base.rstrip("/") + "/")
-
-
-def reset_session(e):
-    if e.get("id") is None:
-        return []
-    d = os.path.join(capture.STATE, f"{e['store']}-{e['id']}")
-    if os.path.isdir(d):
-        shutil.rmtree(d, ignore_errors=True)
-        return ["Reset the capture session for " + e["name"] + "."]
-    return []
 
 
 if __name__ == "__main__":
