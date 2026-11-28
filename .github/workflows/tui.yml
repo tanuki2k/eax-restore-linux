@@ -2,6 +2,8 @@ name: TUI
 
 on:
   push:
+    # A push to dev runs these checks in Dev Build, before it publishes.
+    branches-ignore: [dev]
     paths:
       - "tui/**"
       - "src/**"

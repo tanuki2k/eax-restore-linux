@@ -419,11 +419,17 @@ fn heroic() {
 }
 
 #[test]
-fn reinstalls_carry_the_last_install_over() {
+fn a_reinstall_of_the_same_install_carries_it_over() {
     compare(Kind {
         before: Some("install_answers"),
         ..kind("Steam, the same install again")
     });
+}
+
+// One test each, so they run at once: each waits out a second or two for
+// backup names.
+#[test]
+fn a_reinstall_with_game_settings_carries_it_over() {
     compare(Kind {
         make: "make_profile_world",
         install: "profile_install_answers",
@@ -431,7 +437,10 @@ fn reinstalls_carry_the_last_install_over() {
         profile: true,
         ..kind("Steam, game settings again")
     });
-    // The launcher first, then the registry: the launcher record stays.
+}
+
+#[test]
+fn the_registry_over_launch_options_keeps_the_launcher_record() {
     compare(Kind {
         make: "make_world; reg() { OVERRIDE_CHOICE=2 install_answers \"$@\"; }",
         install: "reg",
@@ -439,7 +448,10 @@ fn reinstalls_carry_the_last_install_over() {
         registry: true,
         ..kind("Steam, launch options then registry")
     });
-    // The registry first, then the launcher: the registry records stay.
+}
+
+#[test]
+fn launch_options_over_the_registry_keep_the_registry_records() {
     compare(Kind {
         make: "make_world; reg() { OVERRIDE_CHOICE=2 install_answers \"$@\"; }",
         before: Some("reg"),

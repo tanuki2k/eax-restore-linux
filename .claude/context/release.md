@@ -38,7 +38,8 @@ stamps the version `<base>-dev` (base from `src/globals.sh`, triggered by
 the workflow updates the single `nightly`-tagged release (named so it can't be confused with the `dev` branch) in place
 with `dist/eax-restore-linux.sh` and its `.sha256` attached, but only after `bash -n`,
 `shellcheck --severity=error`, the bats suites, the profiler's Python tests and
-`jq empty game-database.json` pass. It's marked `--prerelease` so
+`jq empty game-database.json` pass. A push to `dev` runs no other test workflow:
+`test.yml` and `tui.yml` skip it, so `dev-tui` runs the format, Clippy and Rust tests. It's marked `--prerelease` so
 `releases/latest` keeps resolving to the stable `vX.Y`, and the workflow fails if that
 ever stops holding. The `dev` prerelease never carries the `.desktop` launcher (the
 launcher hardcodes `releases/latest`). Its `dev-tui` job adds the TUI binary, its `.sha256` and

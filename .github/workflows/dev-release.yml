@@ -96,7 +96,7 @@ jobs:
 
       - name: Install Rust
         run: |
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
           rustup default stable
           rustup target add x86_64-unknown-linux-musl
 
@@ -108,6 +108,11 @@ jobs:
             tui/target
           key: tui-dev-${{ runner.os }}-${{ hashFiles('tui/Cargo.lock') }}
           restore-keys: tui-dev-${{ runner.os }}-
+
+      # tui.yml skips pushes to dev, so its checks run here.
+      - name: Format and Clippy
+        working-directory: tui
+        run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
 
       - name: Tests
         working-directory: tui
