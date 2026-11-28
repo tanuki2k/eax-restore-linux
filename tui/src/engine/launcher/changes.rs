@@ -480,6 +480,40 @@ pub fn log_state(t: &Target) -> LogState {
     }
 }
 
+/// Puts back a sound log read with [`log_state`], after something else took
+/// it out. False when it didn't save.
+pub fn restore_log(t: &Target, log: &LogState) -> bool {
+    let values = [
+        &log.dsoal_level,
+        &log.dsoal_file,
+        &log.alsoft_level,
+        &log.alsoft_file,
+    ];
+    let saved = match t.launcher {
+        Launcher::Steam => {
+            let opts = t.get().or_empty();
+            let new = if log.alsoft_level.is_empty() {
+                options::with_dsoal_log(&opts, &log.dsoal_level, &log.dsoal_file)
+            } else {
+                options::with_sound_log(
+                    &opts,
+                    &log.dsoal_level,
+                    &log.dsoal_file,
+                    &log.alsoft_level,
+                    &log.alsoft_file,
+                )
+            };
+            t.set(Some(&new)).is_ok()
+        }
+        Launcher::Heroic => LOG_VARS
+            .iter()
+            .zip(values)
+            .filter(|(_, v)| !v.is_empty())
+            .all(|(var, v)| t.set_env(var, Some(v)).is_ok()),
+    };
+    saved && log_state(t) == *log
+}
+
 /// How much DSOAL logs: 3 traces startup and the API calls, 4 adds every
 /// EAX property call, which shows which EAX version a game uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

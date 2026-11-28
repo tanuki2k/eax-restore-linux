@@ -96,6 +96,15 @@ heroic_keys() {
     [ "$(heroic_keys)" == "FOO" ] || { tail -30 "$OUT"; false; }
 }
 
+@test "uninstall keeps the sound log when asked, even with the override coming out" {
+    EAX_RESTORE_DSOAL_LOG=1 install_heroic
+    # Every default, but No to turning the log off.
+    answers "$BATS_TEST_TMPDIR/un" u 1 "" "" "" "" n ""
+    run_script "$BATS_TEST_TMPDIR/un"
+    [ "$(heroic_keys | tr , '\n' | sort | paste -sd,)" == "ALSOFT_LOGFILE,ALSOFT_LOGLEVEL,DSOAL_LOGFILE,DSOAL_LOGLEVEL,FOO" ] \
+        || { heroic_keys; tail -40 "$OUT"; false; }
+}
+
 @test "uninstall leaves an unrecorded override when the game's own DLL goes back" {
     install_unrecorded
     uninstall_heroic

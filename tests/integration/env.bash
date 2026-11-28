@@ -130,8 +130,9 @@ install_answers() {
 
 # Usage: uninstall_answers <file>
 # Main menu [U]ninstall, the one installed game, every default accepted.
+# The spare Enter at the end is for the sound log's question, when it's on.
 uninstall_answers() {
-    answers "$1" u 1 "" "" "" "" "" ""
+    answers "$1" u 1 "" "" "" "" "" "" ""
 }
 
 # The same install for a game that has a profile in the fixture database:
@@ -221,5 +222,5 @@ heroic_install_answers() {
 
 # Uninstall of the Heroic game: prefix identification takes two answers.
 heroic_uninstall_answers() {
-    answers "$1" u 1 "" "" "" "" ""
+    answers "$1" u 1 "" "" "" "" "" ""
 }

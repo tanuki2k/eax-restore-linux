@@ -611,6 +611,41 @@ sound_log_is_on() {
     return 1
 }
 
+# Usage: sound_log_save / sound_log_restore
+# Note the current target's sound logging in SOUND_LOG_SAVED, and put it back
+# after something else took it out (the override coming out does).
+sound_log_save() {
+    local opts var
+    SOUND_LOG_SAVED=()
+    for var in DSOAL_LOGLEVEL DSOAL_LOGFILE ALSOFT_LOGLEVEL ALSOFT_LOGFILE; do
+        if [ "$OVERRIDE_LAUNCHER" == "steam" ]; then
+            opts="$(launcher_override_get)"
+            SOUND_LOG_SAVED+=("$(launch_options_log_value "$opts" "${var%%_*}" "${var##*_LOG}")")
+        else
+            opts="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var")"
+            [[ "$opts" == __*__ ]] && opts=""
+            SOUND_LOG_SAVED+=("$opts")
+        fi
+    done
+}
+sound_log_restore() {
+    local opts i
+    local -a names=(DSOAL_LOGLEVEL DSOAL_LOGFILE ALSOFT_LOGLEVEL ALSOFT_LOGFILE) v=("${SOUND_LOG_SAVED[@]}")
+    if [ "$OVERRIDE_LAUNCHER" == "steam" ]; then
+        opts="$(launcher_override_get)"
+        [ "$opts" == "__ABSENT__" ] && opts=""
+        if [ -z "${v[2]}" ]; then opts="$(launch_options_with_dsoal_log "$opts" "${v[0]}" "${v[1]}")"
+        else opts="$(launch_options_with_sound_log "$opts" "${v[0]}" "${v[1]}" "${v[2]}" "${v[3]}")"; fi
+        launcher_override_set "$opts" || return 1
+    else
+        for i in "${!names[@]}"; do
+            [ -n "${v[$i]}" ] || continue
+            heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "${names[$i]}" "${v[$i]}" || return 1
+        done
+    fi
+    sound_log_is_on
+}
+
 # Usage: sound_log_remove
 # Takes the sound logging variables out of the current target.
 sound_log_remove() {

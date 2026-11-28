@@ -7,8 +7,8 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
     # install record is the exception: a killed install's is merged back, and
     # one with nothing left to act on is marked finished.)
     # Both phases also look in the game's launcher settings for what the
-    # manifest doesn't record: the sound log, always turned off, and the
-    # install's own override when its record is missing.
+    # manifest doesn't record: the sound log, turned off unless the player
+    # keeps it, and the install's own override when its record is missing.
     # Fixed step count for Phase 1 (1-7) — read by print_step via the
     # STEP_TOTAL global so headers show "N/7. Label" instead of just "N. Label".
     # Step 7 ("Game Settings") only appears when the install changed any.
@@ -217,6 +217,7 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
     # sound log, and an override whose record was lost (an install that finds
     # it already set writes none).
     SOUND_LOG=0
+    SOUND_LOG_KEEP=0
     if launcher_override_target; then
         SOUND_LOG_TARGET=("$OVERRIDE_LAUNCHER" "$OVERRIDE_FILE" "$OVERRIDE_ID")
         sound_log_is_on && SOUND_LOG=1
@@ -262,7 +263,7 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
     done
     if [ "$SOUND_LOG" -eq 1 ]; then
         OVERRIDE_LAUNCHER="${SOUND_LOG_TARGET[0]}"; OVERRIDE_ID="${SOUND_LOG_TARGET[2]}"
-        print_status "Launcher: sound logging in $(launcher_override_where), which will be turned off" ""
+        print_status "Launcher: sound logging is on in $(launcher_override_where)" ""
     fi
     for line in "${LAUNCHER_ENV_LINES[@]}"; do
         mapfile -t -d $'\t' f_fields < <(printf '%s' "${line#LAUNCHERENV:}")
@@ -412,6 +413,15 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
         done
     fi
 
+    if [ "$SOUND_LOG" -eq 1 ]; then
+        OVERRIDE_LAUNCHER="${SOUND_LOG_TARGET[0]}"; OVERRIDE_ID="${SOUND_LOG_TARGET[2]}"
+        where="$(launcher_override_where)"
+        if ! confirm "Turn off sound logging in ${where}?" Y; then
+            SOUND_LOG=0; SOUND_LOG_KEEP=1
+            print_status "Sound logging will stay on in ${where}." "$YELLOW"
+        fi
+    fi
+
     if [ "$MANIFEST_FOUND" -eq 1 ]; then
         if [[ "$REG_HAS_COM" == "y" || "$REG_HAS_OVERRIDE" == "y" ]]; then
             print_status "Registry: ${reg_what} will be removed" ""
@@ -539,13 +549,26 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
         fi
     fi
 
+    if [ "$SOUND_LOG_KEEP" -eq 1 ]; then
+        OVERRIDE_LAUNCHER="${SOUND_LOG_TARGET[0]}"; OVERRIDE_FILE="${SOUND_LOG_TARGET[1]}"; OVERRIDE_ID="${SOUND_LOG_TARGET[2]}"
+        sound_log_save
+    fi
+
     LAUNCHER_LINES_KEPT=()
     if [ ${#LAUNCHER_LINES[@]} -gt 0 ]; then
         [ "$LAUNCHER_WORK" -eq 1 ] && print_phase_task "Removing the DLL override from the launcher"
         revert_launcher_overrides
     fi
     revert_launcher_env
-    # Whatever happened to the override, the log is no use without the fix.
+    # Taking the override out takes the sound log with it. The launcher is
+    # still closed then.
+    if [ "$SOUND_LOG_KEEP" -eq 1 ]; then
+        OVERRIDE_LAUNCHER="${SOUND_LOG_TARGET[0]}"; OVERRIDE_FILE="${SOUND_LOG_TARGET[1]}"; OVERRIDE_ID="${SOUND_LOG_TARGET[2]}"
+        if ! sound_log_is_on && ! sound_log_restore; then
+            print_warning_arrow "Removing the DLL override turned off sound logging in $(launcher_override_where), and it couldn't be turned back on."
+        fi
+    fi
+    # Whatever happened to the override.
     if [ "$SOUND_LOG" -eq 1 ]; then
         OVERRIDE_LAUNCHER="${SOUND_LOG_TARGET[0]}"; OVERRIDE_FILE="${SOUND_LOG_TARGET[1]}"; OVERRIDE_ID="${SOUND_LOG_TARGET[2]}"
         print_phase_task "Turning off sound logging"

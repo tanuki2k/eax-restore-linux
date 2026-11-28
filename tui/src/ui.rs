@@ -93,14 +93,29 @@ fn grown(r: Rect, t: f32) -> Rect {
 pub fn draw(f: &mut Frame, app: &App) {
     TOP_POPUP.set(None);
     draw_screen(f, app);
-    // A pop-up just opened: only its frame shows, growing from the middle.
-    // The text waits for full size, so it never rewraps on the way.
-    if let (Some(t), Some((area, under))) = (app.popup_zoom(), TOP_POPUP.take()) {
-        *f.buffer_mut() = under;
-        let frame = grown(area, t);
-        f.render_widget(Clear, frame);
-        f.render_widget(focus_box(Line::default(), true), frame);
-    }
+    let top = TOP_POPUP.take();
+    app.top_popup.set(top.as_ref().map(|(area, _)| *area));
+    // Only a pop-up's frame shows while it grows from the middle or shrinks
+    // back. The text waits for full size, so it never rewraps on the way.
+    let Some((size, closing)) = app.popup_zoom() else {
+        return;
+    };
+    let area = match (closing, top) {
+        // It's gone: its frame goes over what's left, which stays grey
+        // until the frame has too.
+        (Some(was), _) => {
+            recede(f.buffer_mut());
+            was.intersection(f.area())
+        }
+        (None, Some((area, under))) => {
+            *f.buffer_mut() = under;
+            area
+        }
+        (None, None) => return,
+    };
+    let frame = grown(area, size);
+    f.render_widget(Clear, frame);
+    f.render_widget(focus_box(Line::default(), true), frame);
 }
 
 fn draw_screen(f: &mut Frame, app: &App) {

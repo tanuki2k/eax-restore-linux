@@ -183,6 +183,7 @@ pub enum Button {
     Back,
     KeepSettings,
     KeepOverride,
+    SoundLogOff,
     RemoveVcrun,
 }
 
@@ -219,6 +220,7 @@ pub struct UninstallView {
     pub survey: Box<uninstall::Survey>,
     pub put_back_settings: bool,
     pub keep_override: bool,
+    pub turn_off_sound_log: bool,
     pub remove_vcrun: bool,
 }
 
@@ -1203,6 +1205,9 @@ impl Panel {
                 if !u.survey.launcher_lines().is_empty() {
                     out.push(Item::Button(Button::KeepOverride));
                 }
+                if u.survey.sound_log.is_some() {
+                    out.push(Item::Button(Button::SoundLogOff));
+                }
                 if u.survey.vcrun_present {
                     out.push(Item::Button(Button::RemoveVcrun));
                 }
@@ -1262,7 +1267,10 @@ impl Panel {
             KeyCode::Char(' ') => match self.focused() {
                 Some(Item::Setting(i)) => self.toggle(i),
                 Some(Item::Button(
-                    b @ (Button::KeepSettings | Button::KeepOverride | Button::RemoveVcrun),
+                    b @ (Button::KeepSettings
+                    | Button::KeepOverride
+                    | Button::SoundLogOff
+                    | Button::RemoveVcrun),
                 )) => self.button(b),
                 _ => {}
             },
@@ -1473,6 +1481,7 @@ impl Panel {
                         } else {
                             Vec::new()
                         },
+                        keep_sound_log: !u.turn_off_sound_log,
                         registry_without_manifest: false,
                         remove_vcrun: u.remove_vcrun,
                         companion_vcrun: if u.remove_vcrun {
@@ -1498,11 +1507,15 @@ impl Panel {
                 }
                 _ => self.focus = 0,
             },
-            Button::KeepSettings | Button::KeepOverride | Button::RemoveVcrun => {
+            Button::KeepSettings
+            | Button::KeepOverride
+            | Button::SoundLogOff
+            | Button::RemoveVcrun => {
                 if let Screen::Uninstall(u) = &mut self.screen {
                     match b {
                         Button::KeepSettings => u.put_back_settings = !u.put_back_settings,
                         Button::KeepOverride => u.keep_override = !u.keep_override,
+                        Button::SoundLogOff => u.turn_off_sound_log = !u.turn_off_sound_log,
                         _ => u.remove_vcrun = !u.remove_vcrun,
                     }
                 }
@@ -1530,6 +1543,7 @@ impl Panel {
                 survey: s,
                 put_back_settings: true,
                 keep_override: false,
+                turn_off_sound_log: true,
                 remove_vcrun: false,
             });
             self.focus = 0;

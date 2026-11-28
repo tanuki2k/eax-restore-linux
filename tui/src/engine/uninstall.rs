@@ -250,6 +250,8 @@ pub struct Choices {
     pub remove: Vec<PathBuf>,
     /// `LAUNCHER:` lines whose DLL override the player keeps.
     pub keep_launcher: Vec<String>,
+    /// Leaves the sound log on ([`Survey::sound_log`]).
+    pub keep_sound_log: bool,
     /// With no manifest to say, whether to clear the DLL override and COM
     /// keys from the registry anyway.
     pub registry_without_manifest: bool,
@@ -318,7 +320,7 @@ impl Survey {
             || (self.vcrun_present && c.remove_vcrun)
             || self.recorded.eax_unified
             || !c.revert.is_empty()
-            || self.sound_log.is_some()
+            || (self.sound_log.is_some() && !c.keep_sound_log)
             || companion_work
     }
 }
@@ -448,6 +450,14 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
         closed
     };
 
+    // Taking the override out takes the sound log with it, so one the player
+    // keeps is noted first and put back.
+    let kept_log = s
+        .sound_log
+        .as_ref()
+        .filter(|_| c.keep_sound_log)
+        .map(|t| (t, changes::log_state(t)));
+
     // The launchers' DLL overrides.
     if s.launcher_lines()
         .iter()
@@ -529,9 +539,22 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
         }
     }
 
-    // Not in the manifest, and no use without the fix, so it goes whatever
-    // happens to the override. Read again: putting that back may have done it.
-    if let Some(t) = s.sound_log.as_ref().filter(|t| changes::log_state(t).on()) {
+    if let Some((t, log)) = &kept_log {
+        if !changes::log_state(t).on() && !changes::restore_log(t, log) {
+            host.warning(&format!(
+                "Removing the DLL override turned off sound logging in {}, and it couldn't be turned back on.",
+                t.launcher.label()
+            ));
+        }
+    }
+    // Not in the manifest, so it's turned off unless the player keeps it,
+    // whatever happens to the override. Read again: putting that back may
+    // have done it.
+    if let Some(t) = s
+        .sound_log
+        .as_ref()
+        .filter(|t| !c.keep_sound_log && changes::log_state(t).on())
+    {
         host.step("Turning off sound logging");
         let label = t.launcher.label();
         if !closed(host, t) {
@@ -1183,6 +1206,28 @@ mod tests {
         execute(&s, &choices, &mut host, "now");
         assert!(!changes::log_state(&t).on());
         assert_eq!(t.get().or_empty(), "d3d9=n;dsound=n,b");
+    }
+
+    #[test]
+    fn a_kept_sound_log_survives_the_override_coming_out() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (game, t) = unrecorded_heroic(tmp.path());
+        let before = changes::log_state(&t);
+        let s = found(survey(&Location {
+            launcher: Some(&t),
+            ..at(&game)
+        }));
+        let choices = Choices {
+            keep_sound_log: true,
+            ..remove_all(&s)
+        };
+        let mut host = Quiet {
+            closed: true,
+            asked: 0,
+        };
+        execute(&s, &choices, &mut host, "now");
+        assert_eq!(changes::log_state(&t), before);
+        assert_eq!(t.get().or_empty(), "d3d9=n");
     }
 
     #[test]

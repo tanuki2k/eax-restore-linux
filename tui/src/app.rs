@@ -7,6 +7,7 @@ use crate::picker::{self, Picker};
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Matcher, Utf32Str};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -231,14 +232,18 @@ pub struct App {
     pub quit: bool,
     /// The pop-ups open at the last frame, a bit each ([`App::open_layers`]).
     layers: u16,
-    /// When the newest pop-up started zooming in. Only the main loop sets it
-    /// (through [`App::watch_popups`]), so a test draws pop-ups full size.
-    zoom_in: Option<Instant>,
+    /// When a pop-up started zooming, and for one zooming out, where it was.
+    /// Only the main loop sets it (through [`App::watch_popups`]), so a test
+    /// draws pop-ups full size.
+    popup_anim: Option<(Instant, Option<Rect>)>,
+    /// The topmost pop-up in the last frame, set by `draw`: once it's closed,
+    /// nothing else says how big it was.
+    pub top_popup: std::cell::Cell<Option<Rect>>,
     matcher: Matcher,
 }
 
-/// How long a pop-up takes to zoom in.
-const ZOOM_IN: Duration = Duration::from_millis(140);
+/// How long a pop-up takes to zoom in or out.
+const ZOOM: Duration = Duration::from_millis(140);
 
 impl App {
     pub fn new(mut games: Vec<Entry>) -> Self {
@@ -282,7 +287,8 @@ impl App {
             selected: 0,
             quit: false,
             layers: 0,
-            zoom_in: None,
+            popup_anim: None,
+            top_popup: Default::default(),
             matcher: Matcher::default(),
         };
         app.find_both_stores();
@@ -722,30 +728,37 @@ impl App {
     }
 
     /// Called before each frame: a window that wasn't open at the last one
-    /// zooms in. Closing one never does.
+    /// zooms in, and one that has closed zooms out. When one replaces
+    /// another, only the new one zooms.
     pub fn watch_popups(&mut self, now: Instant) {
         let layers = self.open_layers();
         if layers & !self.layers != 0 {
-            self.zoom_in = Some(now);
+            self.popup_anim = Some((now, None));
+        } else if self.layers & !layers != 0 {
+            self.popup_anim = self.top_popup.get().map(|r| (now, Some(r)));
         } else if self
-            .zoom_in
-            .is_some_and(|t| now.duration_since(t) >= ZOOM_IN)
+            .popup_anim
+            .is_some_and(|(t, _)| now.duration_since(t) >= ZOOM)
         {
-            self.zoom_in = None;
+            self.popup_anim = None;
         }
         self.layers = layers;
     }
 
     /// A zoom isn't finished until the frame that shows its end is drawn.
     pub fn zooming(&self) -> bool {
-        self.zoom_in.is_some()
+        self.popup_anim.is_some()
     }
 
-    /// How far the newest pop-up has zoomed in, 0 to 1, easing out; `None`
-    /// once it's full size.
-    pub fn popup_zoom(&self) -> Option<f32> {
-        let t = self.zoom_in?.elapsed().as_secs_f32() / ZOOM_IN.as_secs_f32();
-        (t < 1.0).then_some(1.0 - (1.0 - t) * (1.0 - t))
+    /// The zoom under way: the size to draw at, 0 to 1, easing out (falling
+    /// for a pop-up that's closing, which also gives where it was). `None`
+    /// once it's over.
+    pub fn popup_zoom(&self) -> Option<(f32, Option<Rect>)> {
+        let (start, closing) = self.popup_anim?;
+        let t = start.elapsed().as_secs_f32() / ZOOM.as_secs_f32();
+        let left = (1.0 - t) * (1.0 - t);
+        let size = if closing.is_some() { left } else { 1.0 - left };
+        (t < 1.0).then_some((size, closing))
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) {
@@ -1268,19 +1281,26 @@ mod tests {
     }
 
     #[test]
-    fn a_new_window_zooms_in_and_closing_one_does_not() {
+    fn a_window_zooms_in_when_it_opens_and_out_when_it_closes() {
         let mut a = app();
         let t = Instant::now();
         a.watch_popups(t);
         assert!(!a.zooming());
         a.handle_key(key(KeyCode::F(1)));
         a.watch_popups(t);
-        assert!(a.zooming());
-        a.watch_popups(t + ZOOM_IN);
+        assert!(matches!(a.popup_zoom(), Some((_, None))), "in");
+        a.watch_popups(t + ZOOM);
         assert!(!a.zooming(), "finished");
+        let was = Rect::new(2, 2, 20, 10);
+        a.top_popup.set(Some(was));
         a.handle_key(key(KeyCode::Esc));
-        a.watch_popups(t + ZOOM_IN);
-        assert!(!a.zooming(), "closing never zooms");
+        a.watch_popups(Instant::now());
+        assert!(
+            matches!(a.popup_zoom(), Some((_, Some(r))) if r == was),
+            "out"
+        );
+        a.watch_popups(Instant::now() + ZOOM);
+        assert!(!a.zooming(), "finished");
     }
 
     /// `/` to the search, then the text.

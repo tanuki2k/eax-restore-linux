@@ -843,14 +843,6 @@ fn uninstall_lines(p: &Panel, u: &super::UninstallView) -> Vec<Line<'static>> {
             text.push(Line::from(format!("  {}", short_path(p, r))));
         }
     }
-    if let Some(t) = &u.survey.sound_log {
-        text.push(Line::from(""));
-        text.push(Line::from("Uninstalling also turns off:"));
-        text.push(Line::from(format!(
-            "  Sound logging in {}'s settings",
-            t.launcher.label()
-        )));
-    }
     if !u.survey.shared_with.is_empty() {
         text.push(Line::from(""));
         let n = u.survey.shared_with.len();
@@ -890,6 +882,13 @@ fn uninstall_lines(p: &Panel, u: &super::UninstallView) -> Vec<Line<'static>> {
             Button::KeepOverride,
             u.keep_override,
             "Keep the DLL override in the launcher".into(),
+        );
+    }
+    if let Some(t) = &u.survey.sound_log {
+        toggle(
+            Button::SoundLogOff,
+            u.turn_off_sound_log,
+            format!("Turn off sound logging in {}", t.launcher.label()),
         );
     }
     if u.survey.vcrun_present {
@@ -1041,7 +1040,9 @@ pub fn button_label(p: &Panel, b: Button) -> &'static str {
             Screen::Run(_) => "Back to the game",
             _ => "Cancel",
         },
-        Button::KeepSettings | Button::KeepOverride | Button::RemoveVcrun => "",
+        Button::KeepSettings | Button::KeepOverride | Button::SoundLogOff | Button::RemoveVcrun => {
+            ""
+        }
     }
 }
 

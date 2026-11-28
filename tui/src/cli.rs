@@ -76,7 +76,7 @@ Install options (the defaults are the script's):
   --allow-unverified           (install a build GitHub publishes no checksum for)
 
 Uninstall options:
-  --keep-settings   --keep-launcher   --remove-vcrun
+  --keep-settings   --keep-launcher   --keep-sound-log   --remove-vcrun
 ";
 
 /// Options that take a value, and switches.
@@ -95,7 +95,7 @@ const VALUED: [&str; 13] = [
     "--on",
     "--off",
 ];
-const SWITCHES: [&str; 13] = [
+const SWITCHES: [&str; 14] = [
     "--yes",
     "--close-launcher",
     "--unverified",
@@ -107,6 +107,7 @@ const SWITCHES: [&str; 13] = [
     "--allow-unverified",
     "--keep-settings",
     "--keep-launcher",
+    "--keep-sound-log",
     "--remove-vcrun",
     "--help",
 ];
@@ -1266,6 +1267,7 @@ fn uninstall(
         } else {
             Vec::new()
         },
+        keep_sound_log: args.on("--keep-sound-log"),
         registry_without_manifest: false,
         remove_vcrun: args.on("--remove-vcrun"),
         companion_vcrun: if args.on("--remove-vcrun") {
@@ -1309,7 +1311,7 @@ fn uninstall(
             say("  Remove:        the DLL override from the launcher");
         }
     }
-    if let Some(t) = &s.sound_log {
+    if let Some(t) = s.sound_log.as_ref().filter(|_| !choices.keep_sound_log) {
         say(format!(
             "  Turn off:      sound logging in {}",
             t.launcher.label()
