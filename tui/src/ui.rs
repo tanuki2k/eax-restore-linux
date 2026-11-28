@@ -12,6 +12,7 @@ use crate::help;
 use crate::profile;
 use crate::settings::{self, wrap};
 use crate::theme;
+use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
@@ -19,13 +20,90 @@ use ratatui::widgets::{
     Block, BorderType, Clear, HighlightSpacing, List, ListItem, ListState, Padding, Paragraph, Wrap,
 };
 use ratatui::Frame;
+use std::cell::RefCell;
 use std::collections::HashSet;
 
 /// Below this many rows the title goes and the view bar and the Filters box
 /// lose their borders, so the list keeps room.
 const COMPACT_BELOW: u16 = 24;
 
+thread_local! {
+    /// The topmost pop-up's area, and the screen as it was just before it.
+    static TOP_POPUP: RefCell<Option<(Rect, Buffer)>> = const { RefCell::new(None) };
+}
+
+/// Starts a pop-up: the cyan outlines already drawn go grey, since only the
+/// window with the keys has one, then its area is cleared.
+pub(crate) fn open_popup(f: &mut Frame, area: Rect) {
+    recede(f.buffer_mut());
+    TOP_POPUP.set(Some((area, f.buffer_mut().clone())));
+    f.render_widget(Clear, area);
+}
+
+fn is_cyan(buf: &Buffer, x: u16, y: u16) -> bool {
+    buf[(x, y)].fg == Color::LightCyan
+}
+
+fn is_outline(symbol: &str) -> bool {
+    symbol
+        .chars()
+        .next()
+        .is_some_and(|c| ('\u{2500}'..='\u{257f}').contains(&c))
+}
+
+fn grey(buf: &mut Buffer, x: u16, y: u16) {
+    let cell = &mut buf[(x, y)];
+    cell.fg = if is_outline(cell.symbol()) {
+        theme::BORDER
+    } else {
+        theme::LABEL
+    };
+    cell.modifier.remove(Modifier::BOLD);
+}
+
+/// Greys every cyan outline, and the title in the top edge of each box that
+/// had one. Other cyan text (key names, the lit tab) stays.
+fn recede(buf: &mut Buffer) {
+    let area = buf.area;
+    for y in area.top()..area.bottom() {
+        let mut in_top_edge = false;
+        for x in area.left()..area.right() {
+            let cyan = is_cyan(buf, x, y);
+            let symbol = buf[(x, y)].symbol();
+            let closes = symbol == "╮";
+            in_top_edge |= cyan && symbol == "╭";
+            if cyan && (in_top_edge || is_outline(symbol)) {
+                grey(buf, x, y);
+            }
+            in_top_edge &= !closes;
+        }
+    }
+}
+
+/// `r` at `t` of its size (0 to 1, from 30%), about the same centre.
+fn grown(r: Rect, t: f32) -> Rect {
+    let side = |full: u16| {
+        let part = (f32::from(full) * (0.3 + 0.7 * t)).round() as u16;
+        part.max(2).min(full)
+    };
+    let (w, h) = (side(r.width), side(r.height));
+    Rect::new(r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h)
+}
+
 pub fn draw(f: &mut Frame, app: &App) {
+    TOP_POPUP.set(None);
+    draw_screen(f, app);
+    // A pop-up just opened: only its frame shows, growing from the middle.
+    // The text waits for full size, so it never rewraps on the way.
+    if let (Some(t), Some((area, under))) = (app.popup_zoom(), TOP_POPUP.take()) {
+        *f.buffer_mut() = under;
+        let frame = grown(area, t);
+        f.render_widget(Clear, frame);
+        f.render_widget(focus_box(Line::default(), true), frame);
+    }
+}
+
+fn draw_screen(f: &mut Frame, app: &App) {
     let screen = f.area();
     let hint_height = bar_rows(app, screen.width);
     let fkeys = if main_screen(app) {
@@ -178,7 +256,7 @@ fn draw_notice(f: &mut Frame, n: &crate::app::Notice, area: Rect) {
         w,
         h,
     );
-    f.render_widget(Clear, popup);
+    open_popup(f, popup);
     f.render_widget(
         Paragraph::new(lines).block(popup_box(title).padding(MARGIN)),
         popup,
@@ -529,7 +607,7 @@ fn draw_sort_menu(f: &mut Frame, app: &App, m: &crate::app::SortMenu, area: Rect
         w,
         h,
     );
-    f.render_widget(Clear, popup);
+    open_popup(f, popup);
     f.render_widget(
         Paragraph::new(lines).block(popup_box("Sort").padding(MARGIN)),
         popup,
@@ -631,7 +709,7 @@ fn draw_filter_menu(f: &mut Frame, app: &App, m: &crate::app::FilterMenu, area: 
     // Taller than the screen: scrolled to keep the highlighted row in view.
     let room = usize::from(h.saturating_sub(4)).max(1);
     let top = u16::try_from(lit_line.saturating_sub(room - 1)).unwrap_or(0);
-    f.render_widget(Clear, popup);
+    open_popup(f, popup);
     f.render_widget(
         Paragraph::new(lines)
             .scroll((top, 0))
@@ -933,7 +1011,8 @@ fn draw_pane(f: &mut Frame, app: &App, area: Rect, zoomed: bool) {
         settings,
         current.filter(|_| zoomed).map(|e| e.name.as_str()),
     );
-    let focused = app.focus == Focus::Card && !zoomed;
+    // Full screen, it's the only window, so it's the active one.
+    let focused = zoomed || app.focus == Focus::Card;
     let block = focus_box(title, focused).padding(MARGIN);
     let width = usize::from(block.inner(area).width);
 
@@ -1105,7 +1184,7 @@ fn draw_help(f: &mut Frame, app: &App, area: Rect) {
     let lines = help::lines(usize::from(w.saturating_sub(6)));
     let text_rows = lines.iter().skip_while(|l| is_blank(l)).count();
     let popup = centred_popup(area, text_rows);
-    f.render_widget(Clear, popup);
+    open_popup(f, popup);
     scrolling(
         f,
         popup,
@@ -1322,7 +1401,7 @@ fn draw_picker(f: &mut Frame, p: &crate::picker::Picker, area: Rect) {
         w,
         h,
     );
-    f.render_widget(Clear, popup);
+    open_popup(f, popup);
     let title = match &p.game {
         Some(g) => format!("Choose the folder with {}'s .exe", g.name),
         None => "Choose the folder with the game's .exe".to_string(),
@@ -2306,6 +2385,56 @@ mod tests {
         t.backend().buffer().clone()
     }
 
+    /// The rows and columns of every cyan top-left box corner.
+    fn cyan_corners(buf: &ratatui::buffer::Buffer) -> Vec<(u16, u16)> {
+        let mut out = Vec::new();
+        for y in 0..buf.area.height {
+            for x in 0..buf.area.width {
+                if buf[(x, y)].symbol() == "╭" && is_cyan(buf, x, y) {
+                    out.push((x, y));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn only_the_top_window_has_a_cyan_outline() {
+        let mut app = long_settings_app();
+        let main = cyan_corners(&drawn(&app, 120, 40));
+        assert_eq!(main.len(), 1, "the focused box");
+        app.help = true;
+        let help = cyan_corners(&drawn(&app, 120, 40));
+        assert_eq!(help.len(), 1, "{help:?}");
+        assert_ne!(help, main, "the help's, not the box under it");
+    }
+
+    #[test]
+    fn a_zoom_grows_from_the_middle_to_the_full_size() {
+        let r = Rect::new(10, 4, 80, 20);
+        assert_eq!(grown(r, 1.0), r);
+        let small = grown(r, 0.0);
+        assert_eq!((small.width, small.height), (24, 6));
+        assert_eq!((small.x, small.y), (38, 11));
+    }
+
+    #[test]
+    fn a_dropdown_over_the_game_page_takes_its_cyan_outline() {
+        use ratatui::crossterm::event::KeyCode;
+        let (_home, mut app) = app_with_a_page_open(120);
+        let page = cyan_corners(&drawn(&app, 120, 40));
+        assert_eq!(
+            page.len(),
+            1,
+            "the page, not the details under it: {page:?}"
+        );
+        press(&mut app, KeyCode::Enter);
+        assert!(app.panel.as_ref().unwrap().list.is_some(), "no dropdown");
+        let list = cyan_corners(&drawn(&app, 120, 40));
+        assert_eq!(list.len(), 1, "{list:?}");
+        assert_ne!(list, page, "the dropdown's");
+    }
+
     /// A settings list far longer than any box.
     fn long_settings_app() -> App {
         let many: String = (0..40)
@@ -2409,7 +2538,9 @@ mod tests {
         assert_eq!(*end.last().unwrap(), 21, "ends at the bottom of the box");
         assert_eq!(end.len(), top.len(), "the same size at both ends");
         // The border itself is in the next column and is not mistaken for the bar.
-        assert!(thumb_rows(&app, 100, 24, 99).len() >= 21);
+        // Full screen, the pane is the active window, so that border is cyan.
+        let buf = drawn(&app, 100, 24);
+        assert!((1..=21).all(|y| buf[(99, y)].symbol() == "│" && is_cyan(&buf, 99, y)));
     }
 
     #[test]

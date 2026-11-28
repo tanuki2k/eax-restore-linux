@@ -50,6 +50,8 @@ pub struct Location<'a> {
     pub installed_dirs: &'a [PathBuf],
     /// A Steam AppID is known for the game.
     pub has_app_id: bool,
+    /// The game's launcher settings, when it has them.
+    pub launcher: Option<&'a Target>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,6 +68,8 @@ pub struct Survey {
     /// The VC++ runtime is in the prefix (recorded, or found there).
     pub vcrun_present: bool,
     pub settings: Vec<RevertGroup>,
+    /// The launcher the sound log is on in.
+    pub sound_log: Option<Target>,
     prefix: Option<PathBuf>,
     has_app_id: bool,
 }
@@ -158,6 +162,15 @@ pub fn survey(at: &Location) -> Surveyed {
         }
     }
 
+    if manifest_found {
+        if let Some(rec) = at
+            .launcher
+            .and_then(|t| left_over(at, t, &recorded, &paths))
+        {
+            recorded.launcher.push(rec.to_line().into_bytes());
+        }
+    }
+
     let files = paths
         .into_iter()
         .map(|path| Removal {
@@ -198,9 +211,36 @@ pub fn survey(at: &Location) -> Surveyed {
         shared_with,
         vcrun_present,
         settings,
+        sound_log: at.launcher.filter(|t| changes::log_state(t).on()).cloned(),
         prefix: at.prefix.map(Path::to_path_buf),
         has_app_id: at.has_app_id,
     }))
+}
+
+/// The install's override when the launcher still has it and nothing records
+/// it. Not after a registry override (the launcher's is the player's own),
+/// nor when the game's own DLL of that name goes back, as it may need it.
+fn left_over(
+    at: &Location,
+    t: &Target,
+    recorded: &Recorded,
+    paths: &[PathBuf],
+) -> Option<LauncherRecord> {
+    let covered = recorded.launcher.iter().any(|l| {
+        LauncherRecord::parse(&String::from_utf8_lossy(l))
+            .is_some_and(|r| r.file == t.file && r.id == t.id)
+    });
+    if covered || recorded.registry_override.is_some() {
+        return None;
+    }
+    let (file, dll) = [("dsound.dll", "dsound"), ("OpenAL32.dll", "openal32")]
+        .into_iter()
+        .map(|(file, dll)| (at.game_dir.join(file), dll))
+        .find(|(file, _)| paths.contains(file))?;
+    if files::original_backup(&file).is_some() {
+        return None;
+    }
+    changes::unrecorded_override(t, dll)
 }
 
 /// Phase 1's answers.
@@ -278,6 +318,7 @@ impl Survey {
             || (self.vcrun_present && c.remove_vcrun)
             || self.recorded.eax_unified
             || !c.revert.is_empty()
+            || self.sound_log.is_some()
             || companion_work
     }
 }
@@ -485,6 +526,24 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
             }
             changes::Reverted::Failed => r.launcher_left.push(line),
             changes::Reverted::ChangedSince | changes::Reverted::NoFile => {}
+        }
+    }
+
+    // Not in the manifest, and no use without the fix, so it goes whatever
+    // happens to the override. Read again: putting that back may have done it.
+    if let Some(t) = s.sound_log.as_ref().filter(|t| changes::log_state(t).on()) {
+        host.step("Turning off sound logging");
+        let label = t.launcher.label();
+        if !closed(host, t) {
+            host.warning(&format!(
+                "{label} stayed open, so sound logging is still on in {label}."
+            ));
+        } else if changes::set_sound_log(t, "", false, None) {
+            host.detail(&format!("Turned off sound logging in {label}"));
+        } else {
+            host.warning(&format!(
+                "Couldn't turn sound logging off in {label}, so it's still on."
+            ));
         }
     }
 
@@ -787,6 +846,7 @@ mod tests {
             extra_dirs: &[],
             installed_dirs: &installed,
             has_app_id: true,
+            launcher: None,
         };
         let s = found(survey(&at));
         assert_eq!(s.shared_with, vec![other.clone()]);
@@ -835,6 +895,7 @@ mod tests {
             extra_dirs: &[],
             installed_dirs: &[],
             has_app_id: false,
+            launcher: None,
         };
         assert!(matches!(survey(&at), Surveyed::Nothing));
         assert!(manifest::is_uninstalled(&m));
@@ -856,6 +917,7 @@ mod tests {
             extra_dirs: &[],
             installed_dirs: &[],
             has_app_id: false,
+            launcher: None,
         };
         assert!(matches!(survey(&at), Surveyed::Nothing));
         // A game's own dsound.dll isn't taken for ours.
@@ -887,6 +949,7 @@ mod tests {
             extra_dirs: &[],
             installed_dirs: &[],
             has_app_id: false,
+            launcher: None,
         };
         let s = found(survey(&at));
         assert!(!s.has_work(&Choices::default()));
@@ -988,6 +1051,7 @@ mod tests {
             extra_dirs: &[],
             installed_dirs: &[],
             has_app_id: false,
+            launcher: None,
         }
     }
 
@@ -1046,6 +1110,94 @@ mod tests {
         let r = execute(&s, &choices, &mut host, "now");
         assert!(!cfg.exists());
         assert!(r.fully_uninstalled);
+    }
+
+    /// A Heroic game holding the override and the sound log, with a manifest
+    /// that records only the DLL.
+    fn unrecorded_heroic(root: &Path) -> (PathBuf, Target) {
+        let game = root.join("G");
+        let file = root.join("1.json");
+        touch(&game.join("dsound.dll"), "DSOAL");
+        touch(&file, r#"{"1":{"enviromentOptions":[]}}"#);
+        let t = Target {
+            launcher: Launcher::Heroic,
+            file,
+            id: "1".into(),
+        };
+        t.set(Some("d3d9=n;dsound=n,b")).unwrap();
+        assert!(changes::set_sound_log(
+            &t,
+            "/g",
+            true,
+            Some(changes::LogLevel::Full)
+        ));
+        touch(
+            &manifest::path_in(&game),
+            &format!("{}\n{}/dsound.dll\n", manifest::HEADER, game.display()),
+        );
+        (game, t)
+    }
+
+    fn remove_all(s: &Survey) -> Choices {
+        Choices {
+            remove: s.files.iter().map(|f| f.path.clone()).collect(),
+            ..Choices::default()
+        }
+    }
+
+    #[test]
+    fn an_unrecorded_override_and_the_sound_log_go_with_the_uninstall() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (game, t) = unrecorded_heroic(tmp.path());
+        let s = found(survey(&Location {
+            launcher: Some(&t),
+            ..at(&game)
+        }));
+        assert_eq!(s.launcher_lines().len(), 1);
+        let mut host = Quiet {
+            closed: true,
+            asked: 0,
+        };
+        let r = execute(&s, &remove_all(&s), &mut host, "now");
+        assert!(!changes::log_state(&t).on());
+        assert_eq!(t.get().or_empty(), "d3d9=n");
+        assert!(r.fully_uninstalled);
+    }
+
+    #[test]
+    fn a_kept_override_still_loses_the_sound_log() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (game, t) = unrecorded_heroic(tmp.path());
+        let s = found(survey(&Location {
+            launcher: Some(&t),
+            ..at(&game)
+        }));
+        let choices = Choices {
+            keep_launcher: s.launcher_lines(),
+            ..remove_all(&s)
+        };
+        let mut host = Quiet {
+            closed: true,
+            asked: 0,
+        };
+        execute(&s, &choices, &mut host, "now");
+        assert!(!changes::log_state(&t).on());
+        assert_eq!(t.get().or_empty(), "d3d9=n;dsound=n,b");
+    }
+
+    #[test]
+    fn the_override_stays_when_the_game_s_own_dll_goes_back() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (game, t) = unrecorded_heroic(tmp.path());
+        touch(
+            &game.join("dsound.dll.bak.20200101_000000"),
+            "the game's own",
+        );
+        let s = found(survey(&Location {
+            launcher: Some(&t),
+            ..at(&game)
+        }));
+        assert!(s.launcher_lines().is_empty());
     }
 
     #[test]

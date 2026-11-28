@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Clear, Paragraph, Wrap};
+use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 use std::path::PathBuf;
 
@@ -263,6 +263,16 @@ impl PrefsScreen {
         }
     }
 
+    /// A row's dropdown is open over the screen.
+    pub fn list_open(&self) -> bool {
+        self.list.is_some()
+    }
+
+    /// The Reset question is up.
+    pub fn asking(&self) -> bool {
+        self.asking
+    }
+
     pub fn waiting(&self) -> bool {
         self.builds_rx.is_some()
     }
@@ -456,7 +466,7 @@ impl PrefsScreen {
             lines.push(Line::from(Span::styled(e.clone(), theme::label())));
         }
         let popup = crate::ui::centred_popup(area, lines.len());
-        f.render_widget(Clear, popup);
+        crate::ui::open_popup(f, popup);
         let block = crate::ui::popup_box("Settings").padding(MARGIN);
         let inner = block.inner(popup);
         f.render_widget(block, popup);

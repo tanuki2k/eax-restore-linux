@@ -16,7 +16,7 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Clear, Paragraph, Widget, Wrap};
+use ratatui::widgets::{Paragraph, Widget, Wrap};
 use ratatui::Frame;
 
 /// The page's width, border included: fixed, and wide enough that the
@@ -72,7 +72,7 @@ pub fn page_height(area: Rect) -> u16 {
 /// Draws the page as a pop-up over `area`, the whole body.
 pub fn draw(f: &mut Frame, p: &Panel, area: Rect) {
     let page = page_area(p, area);
-    f.render_widget(Clear, page);
+    crate::ui::open_popup(f, page);
     draw_middle(f, p, page);
     if p.list.is_some() {
         draw_list(f, p, area);
@@ -99,7 +99,8 @@ pub fn draw(f: &mut Frame, p: &Panel, area: Rect) {
 /// confirm and uninstall screens), a line of help for what has focus, and the
 /// buttons.
 fn draw_middle(f: &mut Frame, p: &Panel, area: Rect) {
-    let block = boxed_line(title(p));
+    // Cyan while it's the top layer; a pop-up over it greys it.
+    let block = boxed_line(title(p)).border_style(theme::key());
     let inner = block.inner(area);
     f.render_widget(block, area);
     let status = status_card_lines(p, usize::from(inner.width.saturating_sub(2)));
@@ -842,6 +843,14 @@ fn uninstall_lines(p: &Panel, u: &super::UninstallView) -> Vec<Line<'static>> {
             text.push(Line::from(format!("  {}", short_path(p, r))));
         }
     }
+    if let Some(t) = &u.survey.sound_log {
+        text.push(Line::from(""));
+        text.push(Line::from("Uninstalling also turns off:"));
+        text.push(Line::from(format!(
+            "  Sound logging in {}'s settings",
+            t.launcher.label()
+        )));
+    }
     if !u.survey.shared_with.is_empty() {
         text.push(Line::from(""));
         let n = u.survey.shared_with.len();
@@ -1206,7 +1215,7 @@ pub fn draw_dropdown(
     let (first, last) = spans.get(sel).copied().unwrap_or((0, 0));
     let at = list_window(top.get(), first, last, viewport, total);
     top.set(at);
-    f.render_widget(Clear, r);
+    crate::ui::open_popup(f, r);
     f.render_widget(
         Paragraph::new(lines)
             .scroll((u16::try_from(at).unwrap_or(u16::MAX), 0))
@@ -1335,11 +1344,13 @@ fn draw_popup(
         .sum();
     let rows = rows + usize::from(footer.is_some());
     let r = popup(area, w, rows as u16 + 2);
-    f.render_widget(Clear, r);
+    crate::ui::open_popup(f, r);
     f.render_widget(
-        Paragraph::new(lines)
-            .wrap(Wrap { trim: true })
-            .block(plain().padding(ratatui::widgets::Padding::horizontal(1))),
+        Paragraph::new(lines).wrap(Wrap { trim: true }).block(
+            plain()
+                .border_style(theme::key())
+                .padding(ratatui::widgets::Padding::horizontal(1)),
+        ),
         r,
     );
 }

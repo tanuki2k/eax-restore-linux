@@ -78,6 +78,24 @@ impl LauncherRecord {
     }
 }
 
+/// A record for an override the launcher holds but no manifest line covers:
+/// an install that found it already set records nothing, so a record lost
+/// once would leave it behind for good.
+pub fn unrecorded_override(t: &Target, dll: &str) -> Option<LauncherRecord> {
+    if t.get() == Held::NoApp {
+        return None;
+    }
+    let new = current_override(t);
+    let old = options::without_override(&new, dll, t.launcher == Launcher::Steam)?;
+    Some(LauncherRecord {
+        launcher: t.launcher.key().into(),
+        file: t.file.clone(),
+        id: t.id.clone(),
+        old,
+        new,
+    })
+}
+
 /// The last install's launcher lines that none of this one's replaced and
 /// whose setting is still in place: after another override method, a launcher
 /// left open or a failed save, they're what lets uninstall put it back. The
@@ -481,8 +499,8 @@ impl LogLevel {
 
 /// Turns the sound logs on (`Some`) or off (`None`). OpenAL Soft's log is
 /// always set; DSOAL's only when `has_dsoal` (DSOAL is the game's dsound.dll).
-/// Returns false when the change didn't save. Not recorded in the manifest:
-/// turning it off again is this, and an uninstall drops the variables.
+/// Returns false when the change didn't save. Not recorded in the manifest,
+/// so an uninstall looks in the launcher for the variables.
 pub fn set_sound_log(t: &Target, game_dir: &str, has_dsoal: bool, level: Option<LogLevel>) -> bool {
     let dsoal_wine = options::dsoal_log_path_for_wine(game_dir);
     let alsoft_wine = options::alsoft_log_path_for_wine(game_dir);

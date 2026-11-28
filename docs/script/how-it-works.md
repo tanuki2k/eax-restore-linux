@@ -44,6 +44,8 @@ Now the script does the work. It puts the files in the game folder and the Wine 
 
 The manifest is what makes the uninstall safe. The script removes only what is listed there and restores your backups. If a game update or your launcher's file check has since replaced one of those files, the script leaves it alone. If you changed a game setting yourself after the install, it leaves that alone. For an install that predates the manifest, the script falls back to looking for its known file names and only offers to remove files whose contents match what it installs. Running the uninstall twice on the same game does nothing the second time.
 
+Uninstall also looks at the game's Steam launch options or Heroic environment variables, and turns off sound logging if it's on. If the manifest has no record of a DLL override the install added, uninstall can still find it and offer to remove it, just as it does for a recorded one. It won't offer this if you used the registry override, or if it's putting back the game's own copy of that DLL.
+
 ## Tools
 
 The main menu has a Tools submenu for after the install.

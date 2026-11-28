@@ -8,6 +8,7 @@ use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Matcher, Utf32Str};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 /// The boxes Tab and Shift-Tab move between on the main screen. ↑/↓ belong
 /// to the box with focus: they move the games list, scroll the details pane,
@@ -228,8 +229,16 @@ pub struct App {
     pub visible: Vec<usize>,
     pub selected: usize,
     pub quit: bool,
+    /// The pop-ups open at the last frame, a bit each ([`App::open_layers`]).
+    layers: u16,
+    /// When the newest pop-up started zooming in. Only the main loop sets it
+    /// (through [`App::watch_popups`]), so a test draws pop-ups full size.
+    zoom_in: Option<Instant>,
     matcher: Matcher,
 }
+
+/// How long a pop-up takes to zoom in.
+const ZOOM_IN: Duration = Duration::from_millis(140);
 
 impl App {
     pub fn new(mut games: Vec<Entry>) -> Self {
@@ -272,6 +281,8 @@ impl App {
             visible: Vec::new(),
             selected: 0,
             quit: false,
+            layers: 0,
+            zoom_in: None,
             matcher: Matcher::default(),
         };
         app.find_both_stores();
@@ -688,6 +699,55 @@ impl App {
     }
 
     /// Moving to another game starts its pane at the top.
+    /// What's open on top of the screen, a bit for each kind of window.
+    fn open_layers(&self) -> u16 {
+        let panel = self.panel.as_ref();
+        let prefs = self.prefs.as_ref();
+        [
+            self.help,
+            self.notice.is_some(),
+            self.sort_menu.is_some(),
+            self.filter_menu.is_some(),
+            self.picker.is_some(),
+            prefs.is_some(),
+            prefs.is_some_and(|s| s.list_open()),
+            prefs.is_some_and(|s| s.asking()),
+            panel.is_some(),
+            panel.is_some_and(|p| p.list.is_some()),
+            panel.is_some_and(|p| p.question.is_some()),
+        ]
+        .iter()
+        .enumerate()
+        .fold(0, |bits, (i, &open)| bits | (u16::from(open) << i))
+    }
+
+    /// Called before each frame: a window that wasn't open at the last one
+    /// zooms in. Closing one never does.
+    pub fn watch_popups(&mut self, now: Instant) {
+        let layers = self.open_layers();
+        if layers & !self.layers != 0 {
+            self.zoom_in = Some(now);
+        } else if self
+            .zoom_in
+            .is_some_and(|t| now.duration_since(t) >= ZOOM_IN)
+        {
+            self.zoom_in = None;
+        }
+        self.layers = layers;
+    }
+
+    /// A zoom isn't finished until the frame that shows its end is drawn.
+    pub fn zooming(&self) -> bool {
+        self.zoom_in.is_some()
+    }
+
+    /// How far the newest pop-up has zoomed in, 0 to 1, easing out; `None`
+    /// once it's full size.
+    pub fn popup_zoom(&self) -> Option<f32> {
+        let t = self.zoom_in?.elapsed().as_secs_f32() / ZOOM_IN.as_secs_f32();
+        (t < 1.0).then_some(1.0 - (1.0 - t) * (1.0 - t))
+    }
+
     pub fn handle_key(&mut self, key: KeyEvent) {
         let before = self.visible.get(self.selected).copied();
         self.handle_key_inner(key);
@@ -1205,6 +1265,22 @@ mod tests {
 
     fn key(c: KeyCode) -> KeyEvent {
         KeyEvent::new(c, KeyModifiers::NONE)
+    }
+
+    #[test]
+    fn a_new_window_zooms_in_and_closing_one_does_not() {
+        let mut a = app();
+        let t = Instant::now();
+        a.watch_popups(t);
+        assert!(!a.zooming());
+        a.handle_key(key(KeyCode::F(1)));
+        a.watch_popups(t);
+        assert!(a.zooming());
+        a.watch_popups(t + ZOOM_IN);
+        assert!(!a.zooming(), "finished");
+        a.handle_key(key(KeyCode::Esc));
+        a.watch_popups(t + ZOOM_IN);
+        assert!(!a.zooming(), "closing never zooms");
     }
 
     /// `/` to the search, then the text.

@@ -721,14 +721,27 @@ impl Worker {
                     let log = self.out.log_path();
                     let mut on_step = sender(self.out.clone());
                     let me = std::cell::RefCell::new(&mut *self);
-                    let mut close = |t: &Target| {
-                        me.borrow_mut().launcher_closed(
-                            t,
-                            &name,
+                    // With no override to take out, it's only for the sound log.
+                    let words = if survey
+                        .launcher_lines()
+                        .iter()
+                        .any(|l| !choices.keep_launcher.contains(l))
+                    {
+                        (
                             "the DLL override can't be removed from",
                             "remove it",
                             "leave the DLL override where it is",
                         )
+                    } else {
+                        (
+                            "sound logging can't be turned off in",
+                            "turn sound logging off",
+                            "leave sound logging on",
+                        )
+                    };
+                    let mut close = |t: &Target| {
+                        me.borrow_mut()
+                            .launcher_closed(t, &name, words.0, words.1, words.2)
                     };
                     let mut h = host(facts, game, &mut net, &mut close, &mut on_step, &cache, log);
                     uninstall::execute(&survey, &choices, &mut h, &when)

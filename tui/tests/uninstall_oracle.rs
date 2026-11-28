@@ -250,6 +250,13 @@ fn compare(kind: Kind) {
         .into_iter()
         .collect();
     let root = game_install_root(&b.game, None, &[]);
+    // The ids tests/integration/env.bash gives the fake game.
+    let launcher = if kind.steam {
+        Target::steam(&b.home, None, "424242")
+    } else {
+        Target::heroic(&b.home.join(".config/heroic"), "987654321")
+    };
+    assert!(launcher.is_some(), "{}: no launcher settings", kind.name);
     let at = Location {
         game_dir: &b.game,
         install_root: &root,
@@ -257,6 +264,7 @@ fn compare(kind: Kind) {
         extra_dirs: &[],
         installed_dirs: &installed,
         has_app_id: kind.steam,
+        launcher: launcher.as_ref(),
     };
     let Surveyed::Found(s) = survey(&at) else {
         panic!("{}: the Rust survey found nothing to uninstall", kind.name);
@@ -327,6 +335,19 @@ fn heroic_install() {
         install: "heroic_install_answers",
         uninstall: "heroic_uninstall_answers",
         after_install: "",
+        steam: false,
+    });
+}
+
+#[test]
+fn the_sound_log_and_a_lost_launcher_record() {
+    compare(Kind {
+        name: "Heroic, sound log on and no LAUNCHER: line",
+        make: "make_heroic_world; export EAX_RESTORE_DSOAL_LOG=1",
+        install: "heroic_install_answers",
+        uninstall: "heroic_uninstall_answers",
+        // Without the game's own dsound.dll to put back, the override goes too.
+        after_install: "sed -i '/^LAUNCHER:/d' \"$GAME/.eax-restore-manifest.txt\"; rm \"$GAME\"/dsound.dll.bak.*",
         steam: false,
     });
 }

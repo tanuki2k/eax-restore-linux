@@ -117,6 +117,40 @@ pub fn merge_dll_override(list: &str, dll: &str) -> String {
     out.join(";")
 }
 
+/// The value with the install's own `<dll>=n,b` taken back out, as a manifest
+/// spells an old value, or `None` when that exact entry isn't there. `steam`:
+/// `value` is the whole launch options, else just the override list.
+pub fn without_override(value: &str, dll: &str, steam: bool) -> Option<String> {
+    let found = if steam {
+        Some(find_assignment(value, &["WINEDLLOVERRIDES"], false)?)
+    } else {
+        None
+    };
+    let list = found.as_ref().map_or(value, |f| f.value.as_str());
+    let ours = format!("{dll}=n,b");
+    let mut entries: Vec<&str> = list.split(';').filter(|e| !e.is_empty()).collect();
+    let before = entries.len();
+    entries.retain(|e| *e != ours);
+    if entries.len() == before {
+        return None;
+    }
+    let rest = entries.join(";");
+    let out = match found {
+        None => rest,
+        Some(_) if rest.is_empty() => without_env(value, "WINEDLLOVERRIDES"),
+        Some(f) => format!(
+            "{}WINEDLLOVERRIDES=\"{rest}\"{}",
+            &value[..f.name],
+            &value[f.end..]
+        ),
+    };
+    Some(if out.is_empty() || out == "%command%" {
+        "__ABSENT__".into()
+    } else {
+        out
+    })
+}
+
 fn blank(s: &str) -> bool {
     s.chars().all(is_space)
 }
@@ -303,6 +337,21 @@ mod tests {
         );
         assert_eq!(o(""), "WINEDLLOVERRIDES=\"dsound=n,b\" %command%");
         assert_eq!(o("-fps"), "WINEDLLOVERRIDES=\"dsound=n,b\" %command% -fps");
+    }
+
+    #[test]
+    fn our_override_comes_out_and_nothing_else_does() {
+        let steam = |v| without_override(v, "dsound", true);
+        assert_eq!(
+            steam("WINEDLLOVERRIDES=\"dsound=n,b\" %command%").as_deref(),
+            Some("__ABSENT__")
+        );
+        assert_eq!(
+            steam("WINEDLLOVERRIDES=\"d3d9=n;dsound=n,b\" %command% -x").as_deref(),
+            Some("WINEDLLOVERRIDES=\"d3d9=n\" %command% -x")
+        );
+        assert_eq!(steam("-x"), None);
+        assert_eq!(without_override("dsound,d3d9=n", "dsound", false), None);
     }
 
     #[test]

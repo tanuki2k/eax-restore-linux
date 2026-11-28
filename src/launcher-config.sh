@@ -266,6 +266,32 @@ launch_options_with_override() {
     fi
 }
 
+# Usage: launcher_value_without_override <value> <dll> <steam|heroic>
+# The value with the install's own <dll>=n,b taken back out, spelled as a
+# manifest spells an old value. Returns 1 when that exact entry isn't there.
+# For Steam <value> is the whole launch options, else just the override list.
+launcher_value_without_override() {
+    local value="$1" ours="$2=n,b" list="$1" re match="" lead="" entry rest="" found=0 out
+    local -a entries
+    if [ "$3" == "steam" ]; then
+        re='(^|[[:space:]])WINEDLLOVERRIDES=("([^"]*)"|'"'"'([^'"'"']*)'"'"'|([^[:space:]]*))'
+        [[ "$value" =~ $re ]] || return 1
+        match="${BASH_REMATCH[0]}"; lead="${BASH_REMATCH[1]}"
+        list="${BASH_REMATCH[3]}${BASH_REMATCH[4]}${BASH_REMATCH[5]}"
+    fi
+    IFS=';' read -ra entries <<< "$list"
+    for entry in "${entries[@]}"; do
+        [ -n "$entry" ] || continue
+        if [ "$entry" == "$ours" ]; then found=1; else rest+="${rest:+;}$entry"; fi
+    done
+    [ "$found" -eq 1 ] || return 1
+    if [ -z "$match" ]; then out="$rest"
+    elif [ -z "$rest" ]; then out="$(launch_options_without_env "$value" WINEDLLOVERRIDES)"
+    else out="${value%%"$match"*}${lead}WINEDLLOVERRIDES=\"$rest\"${value#*"$match"}"; fi
+    [[ -z "$out" || "$out" == "%command%" ]] && out="__ABSENT__"
+    printf '%s\n' "$out"
+}
+
 # Usage: launch_options_without_dsoal_log <Steam launch options>
 # The launch options with any DSOAL_LOGLEVEL=… / DSOAL_LOGFILE=… and
 # ALSOFT_LOGLEVEL=… / ALSOFT_LOGFILE=… removed (bare, "…" or '…' values),
@@ -564,6 +590,44 @@ launcher_override_where() {
         echo "Steam's launch options for $(companion_name_for_id "$OVERRIDE_ID")"
     elif [ "$OVERRIDE_LAUNCHER" == "steam" ]; then echo "Steam's launch options for $GAME_NAME"
     else echo "Heroic's environment variables for $GAME_NAME"; fi
+}
+
+# Usage: sound_log_is_on
+# Whether the current target (OVERRIDE_LAUNCHER / _FILE / _ID) has the sound
+# logging variables.
+sound_log_is_on() {
+    local opts var
+    if [ "$OVERRIDE_LAUNCHER" == "steam" ]; then
+        opts="$(launcher_override_get)"
+        [ -n "$(launch_options_log_value "$opts" DSOAL LEVEL)$(launch_options_log_value "$opts" ALSOFT LEVEL)" ]
+        return
+    fi
+    for var in DSOAL_LOGLEVEL ALSOFT_LOGLEVEL; do
+        case "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var")" in
+            __ABSENT__|__NOAPP__|"") ;;
+            *) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+# Usage: sound_log_remove
+# Takes the sound logging variables out of the current target.
+sound_log_remove() {
+    local new var ok=0
+    if [ "$OVERRIDE_LAUNCHER" == "steam" ]; then
+        new="$(launch_options_without_dsoal_log "$(launcher_override_get)")"
+        case "${new//[[:space:]]/}" in ""|"%command%") new="__DELETE__" ;; esac
+        launcher_override_set "$new" || return 1
+    else
+        for var in DSOAL_LOGLEVEL DSOAL_LOGFILE ALSOFT_LOGLEVEL ALSOFT_LOGFILE; do
+            case "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var")" in
+                __ABSENT__|__NOAPP__) ;;
+                *) heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var" __DELETE__ || ok=1 ;;
+            esac
+        done
+    fi
+    [ "$ok" -eq 0 ] && ! sound_log_is_on
 }
 
 # Usage: wait_for_launcher_closed <steam|heroic> <add|remove> <what to type to give up>
@@ -978,9 +1042,6 @@ revert_launcher_overrides() {
             LAUNCHER_LINES_KEPT+=("$line")
         fi
     done
-    # Once, after every line, so a launcher with several lines is only
-    # closed and reopened once.
-    reopen_launchers
 }
 
 # Usage: choose_override_method

@@ -1244,6 +1244,7 @@ fn uninstall(
         extra_dirs: &facts.extra_dirs,
         installed_dirs: &installed,
         has_app_id: facts.store == Some(Store::Steam),
+        launcher: facts.launcher.as_ref(),
     };
     let s = match uninstall::survey(&at) {
         Surveyed::AlreadyUninstalled => {
@@ -1307,6 +1308,12 @@ fn uninstall(
         if !choices.keep_launcher.contains(&l) {
             say("  Remove:        the DLL override from the launcher");
         }
+    }
+    if let Some(t) = &s.sound_log {
+        say(format!(
+            "  Turn off:      sound logging in {}",
+            t.launcher.label()
+        ));
     }
     if s.registry_work(&choices).is_some() {
         say("  Remove:        the registry changes");

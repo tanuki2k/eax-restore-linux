@@ -72,3 +72,32 @@ install_heroic() {
     install_heroic
     [ "$(jq -r --arg a "$HEROIC_ID" '[.[$a].enviromentOptions[] | select(.key|test("^(DSOAL|ALSOFT)_LOG"))] | length' "$CONF")" == "0" ]
 }
+
+# An install that lost its LAUNCHER: line, with the sound log on: what an
+# uninstall can only find by looking in Heroic's settings.
+install_unrecorded() {
+    EAX_RESTORE_DSOAL_LOG=1 install_heroic
+    sed -i '/^LAUNCHER:/d' "$GAME/.eax-restore-manifest.txt"
+}
+
+uninstall_heroic() {
+    heroic_uninstall_answers "$BATS_TEST_TMPDIR/un"
+    run_script "$BATS_TEST_TMPDIR/un"
+}
+
+heroic_keys() {
+    jq -r --arg a "$HEROIC_ID" '[.[$a].enviromentOptions[].key] | join(",")' "$CONF"
+}
+
+@test "uninstall removes an unrecorded override and the sound log" {
+    install_unrecorded
+    rm "$GAME"/dsound.dll.bak.*
+    uninstall_heroic
+    [ "$(heroic_keys)" == "FOO" ] || { tail -30 "$OUT"; false; }
+}
+
+@test "uninstall leaves an unrecorded override when the game's own DLL goes back" {
+    install_unrecorded
+    uninstall_heroic
+    [ "$(heroic_keys)" == "FOO,WINEDLLOVERRIDES" ] || { tail -30 "$OUT"; false; }
+}

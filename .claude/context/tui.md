@@ -76,7 +76,9 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `control.rs` sees, closes and reopens a launcher from `/proc`. Asking the player
   whether to close a launcher is the caller's. Checked by `tui/tests/launcher_oracle.rs`.
   Stage 5 (engine only): `engine/uninstall.rs` is `src/uninstall-flow.sh` without its
-  questions: `survey` (Phase 1's findings: the manifest's files and their oldest
+  questions (both also look in the game's launcher settings for what no manifest line
+  covers: the sound log, which is always turned off, and the install's own override
+  when its record is missing): `survey` (Phase 1's findings: the manifest's files and their oldest
   backups, or the scan when there's no manifest, a prefix shared with another install,
   the VC++ runtime), `Choices` (its answers) and `execute` (Phase 2, then the manifest
   rewrite or the "uninstalled" marker). The registry keys, VC++, EAX Unified, companion
@@ -141,7 +143,7 @@ setting lists and Before you play, which the Settings box shows in full; `settin
 setting that has a follow-up with it, under a yellow Before you play header). Both on-screen profiles (this one and
 the pane beside the list) have a "Restore EAX with" row under Audio API and put Description, Status and the fix steps
 above the store details (`profile::Shape`); `--profile` keeps the script's order, each scrolling,
-and an Install (or Change or uninstall) button under them; pop-ups (help, settings, picker, notices, menus) all have the focused border (`ui::popup_box`);
+and an Install (or Change or uninstall) button under them; only the top window has a cyan outline: every pop-up (help, settings, picker, notices, menus, the game page, its dropdowns and questions) opens through `ui::open_popup`, which greys the outlines drawn before it, so draw bottom to top. A new one also zooms in over 140 ms (an empty frame growing, then the text): add its bit to `App::open_layers`; only the main loop's `App::watch_popups` starts the timer, so tests draw full size;
 Tab goes round the three, F favourites, Esc back to the list; a rescan refreshes the entry it shows.
 The game panel (`tui/src/panel/`, the user's Optiscaler-Client-style design): Enter on the details
 of a game with a folder opens its page, one column `view::LEFT_W` wide in a pop-up over the details screen,

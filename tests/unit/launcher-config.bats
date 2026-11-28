@@ -337,3 +337,14 @@ pgrep_shows() {
     ! wait_for_launcher_closed heroic remove "type 's'"
     [ "$(wc -l < "$BATS_TEST_TMPDIR/asked")" -eq 1 ]
 }
+
+# ---- launcher_value_without_override ----------------------------------------
+
+@test "without override: only the install's own entry comes out" {
+    [ "$(launcher_value_without_override 'WINEDLLOVERRIDES="dsound=n,b" %command%' dsound steam)" == "__ABSENT__" ]
+    [ "$(launcher_value_without_override 'WINEDLLOVERRIDES="d3d9=n;dsound=n,b" %command% -x' dsound steam)" \
+        == 'WINEDLLOVERRIDES="d3d9=n" %command% -x' ]
+    [ "$(launcher_value_without_override 'd3d9=n;dsound=n,b' dsound heroic)" == "d3d9=n" ]
+    run launcher_value_without_override 'dsound,d3d9=n' dsound heroic
+    [ "$status" -eq 1 ]
+}

@@ -201,13 +201,18 @@ fn run(
     // F5's database, while it's on its way: a download can take a while.
     let mut db_rx: Option<std::sync::mpsc::Receiver<Result<_>>> = None;
     while !app.quit {
+        app.watch_popups(std::time::Instant::now());
         terminal.draw(|f| ui::draw(f, app))?;
         // While something on the page moves by itself (the work's progress,
         // the build lists on their way), redraw between keys.
         let wait = app
-            .panel
-            .as_ref()
-            .and_then(|p| p.animating().then_some(150))
+            .zooming()
+            .then_some(16)
+            .or_else(|| {
+                app.panel
+                    .as_ref()
+                    .and_then(|p| p.animating().then_some(150))
+            })
             .or_else(|| app.prefs.as_ref().filter(|s| s.waiting()).map(|_| 150))
             // The update check's answer, or a page closing with one waiting.
             .or_else(|| (app.update_rx.is_some() || app.update_waiting.is_some()).then_some(250))

@@ -1523,6 +1523,7 @@ impl Panel {
             extra_dirs: &f.extra_dirs,
             installed_dirs: &installed,
             has_app_id: f.store == Some(crate::engine::identify::Store::Steam),
+            launcher: f.launcher.as_ref(),
         };
         if let Surveyed::Found(s) = uninstall::survey(&at) {
             self.screen = Screen::Uninstall(UninstallView {
