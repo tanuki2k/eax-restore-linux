@@ -1,5 +1,6 @@
 //! Screen state and key handling. No drawing here, so it can be tested.
 
+use crate::fetch::DbSource;
 use crate::filters::{Column, Filters, Item, View};
 use crate::games::{Entry, Status};
 use crate::picker::{self, Picker};
@@ -184,9 +185,13 @@ pub struct App {
     pub filter_menu: Option<FilterMenu>,
     /// The Sort menu (F3), while it is open.
     pub sort_menu: Option<SortMenu>,
-    /// F5 asked for a fresh look at the libraries; the message says what it
-    /// found once it's done.
-    rescanning: bool,
+    /// F5 wants the database fetched again; `main` takes this and does it.
+    pub db_wanted: bool,
+    /// An F5 is on its way, so another one does nothing.
+    refreshing: bool,
+    /// What became of the database F5 fetched, for the message once the
+    /// fresh scan is in.
+    db_news: Option<&'static str>,
     /// The game details screen, while it is open.
     pub details: Option<Details>,
     /// Which box on the main screen the keys go to.
@@ -245,7 +250,9 @@ impl App {
             prefs: None,
             filter_menu: None,
             sort_menu: None,
-            rescanning: false,
+            db_wanted: false,
+            refreshing: false,
+            db_news: None,
             details: None,
             focus: Focus::Games,
             favorites: Default::default(),
@@ -292,6 +299,29 @@ impl App {
             .entry(dir.clone())
             .or_insert_with(|| crate::profile::find_exe(dir, e))
             .clone()
+    }
+
+    fn start_refresh(&mut self) {
+        self.db_wanted |= !self.refreshing;
+        self.refreshing = true;
+        self.message = "Getting the game database…".into();
+    }
+
+    /// F5's database fetch is over (`None`: the loaded one stays), so the
+    /// games can be looked for again.
+    pub fn database_refreshed(&mut self, got: Option<DbSource>, own_file: bool) {
+        self.db_news = Some(match got {
+            Some(DbSource::Downloaded) => "The game database is up to date.",
+            Some(DbSource::SavedCopy) => {
+                "Couldn't download the game database, so the saved copy is used."
+            }
+            Some(DbSource::OwnFile) => "Reloaded your game database file.",
+            None if own_file => {
+                "Couldn't read your game database file, so the one already loaded is still used."
+            }
+            None => "Couldn't download the game database, so the one already loaded is still used.",
+        });
+        self.rescan = true;
     }
 
     fn find_both_stores(&mut self) {
@@ -386,16 +416,17 @@ impl App {
                 self.selected = pos;
             }
         }
-        // F5's message says what the fresh look found, so it doesn't read as
-        // still looking.
-        if std::mem::take(&mut self.rescanning) {
+        // F5's message says what the refresh got and found, so it doesn't read
+        // as still going.
+        if let Some(news) = self.db_news.take() {
+            self.refreshing = false;
             let here = self
                 .games
                 .iter()
                 .filter(|e| e.status != Status::NotOnThisPc)
                 .count();
             self.message = format!(
-                "Found {here} game{} on this PC.",
+                "{news} Found {here} game{} on this PC.",
                 if here == 1 { "" } else { "s" }
             );
         }
@@ -1031,12 +1062,7 @@ impl App {
             KeyCode::F(2) => return self.open_prefs(),
             KeyCode::F(3) => return self.open_sort(),
             KeyCode::F(4) => return self.open_filters(),
-            KeyCode::F(5) => {
-                self.rescan = true;
-                self.rescanning = true;
-                self.message = "Looking for your games again…".into();
-                return;
-            }
+            KeyCode::F(5) => return self.start_refresh(),
             KeyCode::F(6) => return self.set_view(self.view.next()),
             KeyCode::F(7) => return self.open_add_picker(),
             KeyCode::F(8) => return self.next_layout(),
@@ -1837,8 +1863,35 @@ mod sort_tests {
         a.handle_key(KeyEvent::from(KeyCode::Down));
         assert_eq!(a.selected, 1);
         a.handle_key(KeyEvent::from(KeyCode::F(5)));
-        assert!(a.rescan && a.message.contains("Looking"));
+        assert!(std::mem::take(&mut a.db_wanted) && !a.rescan);
+        assert_eq!(a.message, "Getting the game database…");
+        a.handle_key(KeyEvent::from(KeyCode::F(5)));
+        assert!(!a.db_wanted, "one fetch at a time");
+        // A rescan after an install, with the fetch still going, says nothing.
+        a.message.clear();
+        a.replace_games(games.clone());
+        assert_eq!(a.message, "");
+        a.database_refreshed(Some(DbSource::Downloaded), false);
+        assert!(a.rescan);
         a.replace_games(games);
-        assert_eq!(a.message, "Found 0 games on this PC.");
+        assert_eq!(
+            a.message,
+            "The game database is up to date. Found 0 games on this PC."
+        );
+        a.handle_key(KeyEvent::from(KeyCode::F(5)));
+        assert!(a.db_wanted, "and again once it's over");
+    }
+
+    #[test]
+    fn a_failed_refresh_says_the_loaded_database_stays() {
+        let mut a = App::new(Vec::new());
+        for (own_file, start) in [
+            (false, "Couldn't download the game database"),
+            (true, "Couldn't read your game database file"),
+        ] {
+            a.database_refreshed(None, own_file);
+            a.replace_games(Vec::new());
+            assert!(a.message.starts_with(start), "{}", a.message);
+        }
     }
 }

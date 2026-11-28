@@ -78,7 +78,20 @@ pub fn draw(f: &mut Frame, p: &Panel, area: Rect) {
         draw_list(f, p, area);
     }
     if let Some(q) = &p.question {
-        draw_question(f, &q.text, &q.ask, q.yes, area);
+        match q.kind {
+            super::Ask::YesNo => draw_question(f, &q.text, &q.ask, q.yes, area),
+            super::Ask::Countdown(at) => {
+                // Rounded up, so it starts at 25 and never shows 0.
+                let left = at.saturating_duration_since(std::time::Instant::now());
+                let secs = left.as_millis().div_ceil(1000).max(1);
+                let footer = format!("Yes in {secs}s");
+                let buttons = [("Yes", q.yes), ("No", !q.yes)];
+                draw_popup(f, &q.text, &q.ask, &buttons, Some(&footer), area);
+            }
+            super::Ask::Waiting => {
+                draw_popup(f, &q.text, &q.ask, &[("Skip", true)], None, area);
+            }
+        }
     }
 }
 
@@ -887,6 +900,8 @@ fn run_lines(r: &super::run::RunView, width: usize) -> Vec<Line<'static>> {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis() / 150) as usize;
             Span::styled(format!(" {} ", SPINNER[tick % 4]), theme::key())
+        } else if r.warned.contains(&i) {
+            Span::styled(" ! ", theme::label())
         } else {
             Span::styled(" ✓ ", theme::green())
         };
@@ -1071,7 +1086,9 @@ fn help_text(p: &Panel) -> String {
 
 /// The page's keys, for the browser's key bar.
 pub fn keys(p: &Panel) -> Vec<(&'static str, &'static str)> {
-    if p.question.is_some() {
+    if matches!(&p.question, Some(q) if matches!(q.kind, super::Ask::Waiting)) {
+        vec![("Enter/s/Esc", "skip")]
+    } else if p.question.is_some() {
         QUESTION_KEYS.to_vec()
     } else if p.list.is_some() {
         vec![("↑/↓", "move"), ("Enter", "pick"), ("Esc", "keep")]
@@ -1260,6 +1277,19 @@ fn option_lines(o: &super::Opt, chosen: bool, on: bool, text_w: usize) -> Vec<Li
 /// A yes/no question in a pop-up, with Yes and No buttons; `yes` is the
 /// highlighted one.
 pub(crate) fn draw_question(f: &mut Frame, text: &str, ask: &str, yes: bool, area: Rect) {
+    draw_popup(f, text, ask, &[("Yes", yes), ("No", !yes)], None, area);
+}
+
+/// `draw_question` with any buttons (the highlighted one marked), and a dim
+/// line under them.
+fn draw_popup(
+    f: &mut Frame,
+    text: &str,
+    ask: &str,
+    buttons: &[(&str, bool)],
+    footer: Option<&str>,
+    area: Rect,
+) {
     let w = (text.chars().count().max(ask.chars().count()) + 6).min(70) as u16;
     let button = |label: &str, sel: bool| {
         let style = if sel {
@@ -1272,23 +1302,29 @@ pub(crate) fn draw_question(f: &mut Frame, text: &str, ask: &str, yes: bool, are
         };
         Span::styled(format!("[ {label} ]"), style)
     };
-    let lines = vec![
+    let mut row = Vec::new();
+    for (label, sel) in buttons {
+        if !row.is_empty() {
+            row.push(Span::raw("  "));
+        }
+        row.push(button(label, *sel));
+    }
+    let mut lines = vec![
         Line::from(text.to_string()),
         Line::from(""),
         Line::from(Span::styled(ask.to_string(), theme::white())),
         Line::from(""),
-        Line::from(vec![
-            button("Yes", yes),
-            Span::raw("  "),
-            button("No", !yes),
-        ])
-        .centered(),
+        Line::from(row).centered(),
     ];
+    if let Some(footer) = footer {
+        lines.push(Line::from(Span::styled(footer.to_string(), theme::dim())).centered());
+    }
     let inner_w = usize::from(w.saturating_sub(4)).max(1);
     let rows: usize = [text, "", ask, "", ""]
         .iter()
         .map(|l| l.chars().count().div_ceil(inner_w).max(1))
         .sum();
+    let rows = rows + usize::from(footer.is_some());
     let r = popup(area, w, rows as u16 + 2);
     f.render_widget(Clear, r);
     f.render_widget(
@@ -1364,6 +1400,23 @@ mod tests {
             .iter()
             .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
             .collect()
+    }
+
+    #[test]
+    fn a_step_that_raised_a_warning_is_not_ticked() {
+        let steps = ["Writing alsoft.ini", "Setting the DLL override in Heroic"];
+        let mut r = crate::panel::run::RunView::finished_with(
+            steps.map(|s| (s.to_string(), Vec::new())).to_vec(),
+            vec!["Heroic stayed open.".into()],
+            Default::default(),
+        );
+        r.warned.insert(1);
+        let lines: Vec<String> = run_lines(&r, 80)
+            .iter()
+            .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
+            .collect();
+        assert_eq!(lines[0], " ✓ Writing alsoft.ini");
+        assert_eq!(lines[1], " ! Setting the DLL override in Heroic");
     }
 
     #[test]

@@ -153,7 +153,14 @@ fn main() -> Result<()> {
 
     // init() also installs a panic hook that puts the terminal back.
     let mut terminal = ratatui::init();
-    let result = run(&mut terminal, &mut app, &db, &home, &state_file);
+    let result = run(
+        &mut terminal,
+        &mut app,
+        db,
+        chosen.as_deref(),
+        &home,
+        &state_file,
+    );
     ratatui::restore();
     result
 }
@@ -182,10 +189,14 @@ fn update_and_restart(terminal: &mut ratatui::DefaultTerminal, app: &mut app::Ap
 fn run(
     terminal: &mut ratatui::DefaultTerminal,
     app: &mut app::App,
-    db: &db::Database,
+    mut db: db::Database,
+    // The database file named at startup, which F5 reads again.
+    own_file: Option<&std::path::Path>,
     home: &std::path::Path,
     state_file: &std::path::Path,
 ) -> Result<()> {
+    // F5's database, while it's on its way: a download can take a while.
+    let mut db_rx: Option<std::sync::mpsc::Receiver<Result<_>>> = None;
     while !app.quit {
         terminal.draw(|f| ui::draw(f, app))?;
         // While something on the page moves by itself (the work's progress,
@@ -196,7 +207,8 @@ fn run(
             .and_then(|p| p.animating().then_some(150))
             .or_else(|| app.prefs.as_ref().filter(|s| s.waiting()).map(|_| 150))
             // The update check's answer, or a page closing with one waiting.
-            .or_else(|| (app.update_rx.is_some() || app.update_waiting.is_some()).then_some(250));
+            .or_else(|| (app.update_rx.is_some() || app.update_waiting.is_some()).then_some(250))
+            .or_else(|| db_rx.is_some().then_some(250));
         let key_waiting = match wait {
             None => true,
             Some(ms) => event::poll(std::time::Duration::from_millis(ms))?,
@@ -218,9 +230,29 @@ fn run(
         if let Some(build) = app.update_now.take() {
             update_and_restart(terminal, app, build);
         }
+        if std::mem::take(&mut app.db_wanted) {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (own_file, home) = (own_file.map(PathBuf::from), home.to_path_buf());
+            std::thread::spawn(move || {
+                let _ = tx.send(fetch::reload(own_file.as_deref(), &home));
+            });
+            db_rx = Some(rx);
+        }
+        if let Some(got) = db_rx.as_ref().and_then(|rx| match rx.try_recv() {
+            Err(std::sync::mpsc::TryRecvError::Empty) => None,
+            // A thread that died without an answer counts as a failure.
+            answer => Some(answer.ok().and_then(Result::ok)),
+        }) {
+            db_rx = None;
+            let source = got.map(|(fresh, source)| {
+                db = fresh;
+                source
+            });
+            app.database_refreshed(source, own_file.is_some());
+        }
         if app.rescan && app.panel.is_none() {
             app.rescan = false;
-            app.replace_games(games::build(db, home, state_file));
+            app.replace_games(games::build(&db, home, state_file));
         }
     }
     Ok(())

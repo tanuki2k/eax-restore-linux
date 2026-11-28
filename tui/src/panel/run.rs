@@ -22,13 +22,19 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-pub enum Msg {
+pub(super) enum Msg {
     Step(String),
     /// One thing the current step did.
     Detail(String),
     /// Something that went wrong, or that the player should know.
     Note(String),
-    Question(String, String),
+    /// A yes/no question; `true` for one that answers Yes by itself.
+    Question(String, String, bool),
+    /// The work is waiting for the player to close a launcher: what's in
+    /// the way, and what to do about it.
+    Waiting(String, String),
+    /// The launcher closed, so there's nothing left to wait for.
+    WaitOver,
     Done(Finish),
 }
 
@@ -67,8 +73,9 @@ impl Out {
                 Msg::Step(s) => log.step(s),
                 Msg::Detail(s) => log.detail(s),
                 Msg::Note(s) => log.warning(s),
+                Msg::Waiting(text, ask) => log.warning(&format!("{text} {ask}")),
                 // A question goes in with its answer; the finish with the summary.
-                Msg::Question(..) | Msg::Done(_) => {}
+                Msg::Question(..) | Msg::WaitOver | Msg::Done(_) => {}
             }
         }
         let _ = self.tx.send(m);
@@ -105,10 +112,13 @@ pub struct RunView {
     /// Each step and what it did; the last one is still running.
     pub steps: Vec<(String, Vec<String>)>,
     pub notes: Vec<String>,
+    /// The steps (by place in `steps`) that raised a warning, so they aren't
+    /// ticked off as done.
+    pub warned: std::collections::BTreeSet<usize>,
     /// Set when the work is over.
     pub result: Option<Finish>,
     rx: Receiver<Msg>,
-    answers: Sender<bool>,
+    answers: Sender<Answer>,
 }
 
 impl RunView {
@@ -116,8 +126,9 @@ impl RunView {
         self.result.is_some()
     }
 
-    /// Takes the worker's messages; a question it asks comes back.
-    pub fn poll(&mut self) -> Option<(String, String)> {
+    /// Takes the worker's messages; one that opens or closes a pop-up comes
+    /// back.
+    pub(super) fn poll(&mut self) -> Option<Msg> {
         while let Ok(m) = self.rx.try_recv() {
             match m {
                 Msg::Step(s) => self.steps.push((s, Vec::new())),
@@ -125,8 +136,11 @@ impl RunView {
                     Some((_, details)) => details.push(d),
                     None => self.steps.push((d, Vec::new())),
                 },
-                Msg::Note(n) => self.notes.push(n),
-                Msg::Question(text, ask) => return Some((text, ask)),
+                Msg::Note(n) => {
+                    self.warned.extend(self.steps.len().checked_sub(1));
+                    self.notes.push(n);
+                }
+                m @ (Msg::Question(..) | Msg::Waiting(..) | Msg::WaitOver) => return Some(m),
                 Msg::Done(f) => self.result = Some(f),
             }
         }
@@ -145,15 +159,57 @@ impl RunView {
         RunView {
             steps,
             notes,
+            warned: Default::default(),
             result: Some(finish),
             rx,
             answers,
         }
     }
 
-    pub fn answer(&mut self, yes: bool) {
-        let _ = self.answers.send(yes);
+    pub fn answer(&mut self, answer: Answer) {
+        let _ = self.answers.send(answer);
     }
+
+    /// A run still going, with the worker's ends of its channels.
+    #[cfg(test)]
+    pub(super) fn fake() -> (Self, Sender<Msg>, Receiver<Answer>) {
+        let (tx, rx) = mpsc::channel();
+        let (answers, answer_rx) = mpsc::channel();
+        let view = RunView {
+            steps: Vec::new(),
+            notes: Vec::new(),
+            warned: Default::default(),
+            result: None,
+            rx,
+            answers,
+        };
+        (view, tx, answer_rx)
+    }
+}
+
+/// What the player said to a pop-up. On the waiting one, `No` is Skip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answer {
+    Yes,
+    No,
+    /// The countdown ran out, which counts as Yes.
+    TimedOut,
+}
+
+/// Looks every `every` until `running` says the launcher has gone, or the
+/// player skips. A page that has gone counts as a skip.
+fn wait_until_closed(
+    mut running: impl FnMut() -> bool,
+    answers: &Receiver<Answer>,
+    every: Duration,
+) -> bool {
+    while running() {
+        match answers.recv_timeout(every) {
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            _ => return false,
+        }
+    }
+    true
 }
 
 /// Starts the jobs on a worker thread.
@@ -200,7 +256,7 @@ pub fn start(
                 }
             }
         }
-        w.reopen_launchers();
+        lines.extend(w.reopen_launchers());
         let title = match w.title {
             Some(t) if ok => t,
             _ if ok => titles.0,
@@ -233,6 +289,7 @@ pub fn start(
     RunView {
         steps: Vec::new(),
         notes: Vec::new(),
+        warned: Default::default(),
         result: None,
         rx,
         answers,
@@ -273,7 +330,7 @@ fn titles(jobs: &[Job]) -> (&'static str, &'static str) {
 
 struct Worker {
     out: Out,
-    answers: Receiver<bool>,
+    answers: Receiver<Answer>,
     home: PathBuf,
     reopen: Vec<(String, Vec<String>)>,
     /// The finish box's numbered steps and changed settings.
@@ -294,16 +351,40 @@ impl Worker {
     fn note(&self, s: String) {
         self.out.send(Msg::Note(s));
     }
-    fn ask(&self, text: String, ask: String) -> bool {
-        self.out.send(Msg::Question(text.clone(), ask.clone()));
-        let yes = self.answers.recv().unwrap_or(false);
-        self.out.answered(&text, &ask, yes);
-        yes
+    fn ask(&self, text: String, ask: String) -> Answer {
+        // An answer to a pop-up that has since gone isn't one to this.
+        while self.answers.try_recv().is_ok() {}
+        self.out
+            .send(Msg::Question(text.clone(), ask.clone(), true));
+        let answer = self.answers.recv().unwrap_or(Answer::No);
+        self.out.answered(&text, &ask, answer != Answer::No);
+        answer
     }
 
-    /// Closes a running launcher before its settings change, when the
-    /// player agrees, and remembers how to start it again.
-    fn launcher_closed(&mut self, t: &Target, game: &str, blocked: &str, yes_does: &str) -> bool {
+    /// For a launcher that can't be closed for the player: waits for them to
+    /// close it, as the script's `wait_for_launcher_closed` does.
+    fn wait_for_close(&self, c: &Control, text: String, ask: String) -> bool {
+        while self.answers.try_recv().is_ok() {}
+        self.out.send(Msg::Waiting(text, ask));
+        let closed = wait_until_closed(|| c.running(), &self.answers, Duration::from_secs(1));
+        if closed {
+            self.out.send(Msg::WaitOver);
+            self.detail(&format!("{} is closed.", c.launcher.label()));
+        }
+        closed
+    }
+
+    /// Gets a running launcher closed before its settings change. When the
+    /// player agrees it's closed here and reopened after; when that can't be
+    /// done, they're asked to close it and the work waits.
+    fn launcher_closed(
+        &mut self,
+        t: &Target,
+        game: &str,
+        blocked: &str,
+        yes_does: &str,
+        skip_does: &str,
+    ) -> bool {
         let c = Control::for_target(t, &self.home);
         if !c.running() {
             return true;
@@ -313,46 +394,65 @@ impl Worker {
             Launcher::Steam => format!("Steam's launch options for {game}"),
             Launcher::Heroic => format!("Heroic's environment variables for {game}"),
         };
-        if c.game_running() {
-            self.note(format!("A game is running from {label}, so {label} can't be closed and {what} were left alone."));
-            return false;
-        }
-        let Some(cmd) = c.launch_command() else {
-            self.note(format!("{label} is running and can't be started again afterwards, so {what} were left alone."));
-            return false;
-        };
-        let yes = self.ask(
-            format!("{label} is running, so {blocked} {what}."),
-            format!("Close {label}, {yes_does}, then reopen {label}?"),
-        );
-        if !yes {
-            self.note(format!("{what} were left alone."));
-            return false;
-        }
-        self.step(&format!("Waiting for {label} to close"));
-        if c.close_and_wait(Duration::from_secs(30)) {
-            if !self.reopen.iter().any(|(l, _)| l == label) {
-                self.reopen.push((label.to_string(), cmd));
+        let skip = format!("Choose Skip to {skip_does}.");
+        let close_it = format!("Close {label} and this will carry on by itself. {skip}");
+        let left_alone = format!("{what} were left alone.");
+        let closed = if c.game_running() {
+            self.wait_for_close(
+                &c,
+                format!("A game is running from {label}, so {label} can't be closed for you, and {blocked} {what} yet."),
+                format!("Close the game and {label}, and this will carry on by itself. {skip}"),
+            )
+        } else if let Some(cmd) = c.launch_command() {
+            let answer = self.ask(
+                format!("{label} is running, so {blocked} {what}."),
+                format!("Close {label}, {yes_does}, then reopen {label}?"),
+            );
+            if answer == Answer::No {
+                self.note(left_alone);
+                return false;
             }
-            true
+            // A detail, so a warning that follows marks the step being done.
+            self.detail(&format!("Waiting for {label} to close"));
+            if answer == Answer::TimedOut {
+                self.detail(&format!(
+                    "No answer after {} seconds, so closing {label}.",
+                    super::COUNTDOWN.as_secs()
+                ));
+            }
+            if c.close_and_wait(Duration::from_secs(30)) {
+                if !self.reopen.iter().any(|(l, _)| l == label) {
+                    self.reopen.push((label.to_string(), cmd));
+                }
+                return true;
+            }
+            self.wait_for_close(&c, format!("{label} didn't close in time."), close_it)
         } else {
-            self.note(format!(
-                "{label} didn't close in time, so {what} were left alone."
-            ));
-            false
+            self.wait_for_close(
+                &c,
+                format!("{label} is running, so {blocked} {what}."),
+                close_it,
+            )
+        };
+        if !closed {
+            self.note(left_alone);
         }
+        closed
     }
 
-    fn reopen_launchers(&mut self) {
+    /// Reopens the launchers this run closed, and says which for the finish.
+    fn reopen_launchers(&mut self) -> Vec<String> {
+        let mut reopened = Vec::new();
         for (label, cmd) in std::mem::take(&mut self.reopen) {
             if control::reopen(&cmd) {
-                self.note(format!("Reopened {label}."));
+                reopened.push(format!("Reopened {label}."));
             } else {
                 self.note(format!(
                     "Couldn't reopen {label}, so you'll need to start it yourself."
                 ));
             }
         }
+        reopened
     }
 
     fn run(
@@ -390,8 +490,8 @@ impl Worker {
                         "GitHub publishes no checksum for {label}, so the download can't be checked."
                     );
                     let ask = "Install it anyway?";
-                    out.send(Msg::Question(text.clone(), ask.into()));
-                    let yes = answers.recv().unwrap_or(false);
+                    out.send(Msg::Question(text.clone(), ask.into(), false));
+                    let yes = answers.recv().is_ok_and(|a| a != Answer::No);
                     out.answered(&text, ask, yes);
                     yes
                 };
@@ -441,6 +541,7 @@ impl Worker {
                             &name,
                             "the DLL override can't be added to",
                             "add the override",
+                            "add the override yourself instead",
                         )
                     };
                     let mut h = host(facts, game, &mut net, &mut close, &mut on_step, &cache, log);
@@ -579,7 +680,8 @@ impl Worker {
                 } else {
                     ("the sound log can't be turned off in", "turn it off")
                 };
-                if !self.launcher_closed(&t, &name, blocked, yes_does) {
+                let skip_does = "leave the sound log as it is";
+                if !self.launcher_closed(&t, &name, blocked, yes_does, skip_does) {
                     return Err("Nothing was changed.".into());
                 }
                 self.step(if level.is_some() {
@@ -617,6 +719,7 @@ impl Worker {
                             &name,
                             "the DLL override can't be removed from",
                             "remove it",
+                            "leave the DLL override where it is",
                         )
                     };
                     let mut h = host(facts, game, &mut net, &mut close, &mut on_step, &cache, log);
@@ -717,4 +820,52 @@ fn mid_sentence(label: &str) -> String {
     c.next()
         .map(|f| f.to_lowercase().chain(c).collect())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod wait_tests {
+    use super::*;
+    use std::time::Duration;
+
+    const TICK: Duration = Duration::from_millis(1);
+
+    #[test]
+    fn the_wait_carries_on_once_the_launcher_is_closed() {
+        let (_tx, answers) = mpsc::channel();
+        let mut looks = 0;
+        let closed = wait_until_closed(
+            || {
+                looks += 1;
+                looks < 3
+            },
+            &answers,
+            TICK,
+        );
+        assert!(closed);
+        assert_eq!(looks, 3);
+    }
+
+    #[test]
+    fn a_step_that_raised_a_warning_is_remembered() {
+        let (mut view, tx, _answers) = RunView::fake();
+        for m in [
+            Msg::Step("Writing alsoft.ini".into()),
+            Msg::Step("Setting the DLL override in Heroic".into()),
+            Msg::Note("Heroic stayed open.".into()),
+            Msg::Step("Changing the game's settings".into()),
+        ] {
+            tx.send(m).unwrap();
+        }
+        view.poll();
+        assert_eq!(view.warned.iter().copied().collect::<Vec<_>>(), [1]);
+    }
+
+    #[test]
+    fn skip_ends_the_wait_and_so_does_a_page_that_has_gone() {
+        let (tx, answers) = mpsc::channel();
+        tx.send(Answer::No).unwrap();
+        assert!(!wait_until_closed(|| true, &answers, TICK));
+        drop(tx);
+        assert!(!wait_until_closed(|| true, &answers, TICK));
+    }
 }

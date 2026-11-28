@@ -23,7 +23,7 @@ const ROWS: &[(&str, &str)] = &[
     ("F2", "Opens Settings, where you choose which view the list starts on and your defaults for new installs (the builds, the DLL override, speakers and the VC++ runtime). They're kept for next time."),
     ("F3", "Open the sort menu: the column to sort by, and up or down."),
     ("F4", "Open the filters."),
-    ("F5", "Look for your games again, after you've installed or moved one."),
+    ("F5", "Get the latest game database and look for your games again, such as after you've installed or moved one."),
     ("F6", "Show the next view: All games → My library → Patched → Favourites. My library is the games found in your Steam, Heroic, Lutris, Bottles or Faugus libraries, plus any you added yourself; Patched is the ones with the EAX fix."),
     ("F7", "Add a game that isn't in the list: choose its folder (Ctrl-A too)."),
     ("F8", "Change the layout: the games as a table with a column for each detail, as a list beside the game's details, or as a table above them. The details go under the table by themselves when the window is too narrow for them beside the list."),

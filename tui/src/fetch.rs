@@ -47,12 +47,14 @@ fn is_usable_database(bytes: &[u8]) -> bool {
 
 /// Fetches a fresh database into `cache`. A download that fails or isn't a
 /// database leaves the saved copy as it was, which is used instead; with
-/// neither there is nothing to show.
+/// neither there is nothing to show. The flag says whether the download was
+/// a usable database, so F5 can tell the player which one they got.
 pub fn refresh_database(
     download: &dyn Fn(&str) -> Result<Vec<u8>>,
     url: &str,
     cache: &Path,
-) -> Result<PathBuf> {
+) -> Result<(PathBuf, bool)> {
+    let mut fresh = false;
     if let Some(bytes) = download(url).ok().filter(|b| is_usable_database(b)) {
         let saved = cache.parent().map(fs::create_dir_all).transpose().is_ok() && {
             let tmp = cache.with_extension(format!("part{}", std::process::id()));
@@ -63,12 +65,13 @@ pub fn refresh_database(
             ok
         };
         if saved {
+            fresh = true;
             // The script's etag was for the copy that was just replaced.
             let _ = fs::remove_file(cache.with_extension("json.etag"));
         }
     }
     if fs::read(cache).is_ok_and(|b| is_usable_database(&b)) {
-        return Ok(cache.to_path_buf());
+        return Ok((cache.to_path_buf(), fresh));
     }
     bail!("Couldn't download the game database, and there's no saved copy to use instead, so check your internet connection and try again.")
 }
@@ -79,7 +82,42 @@ pub fn ensure_database() -> Result<PathBuf> {
         .map(PathBuf::from)
         .ok_or_else(|| anyhow!("Couldn't find your home folder."))?;
     eprintln!("Updating the game database...");
-    refresh_database(&curl_database, DATABASE_URL, &database_cache(&home))
+    refresh_database(&curl_database, DATABASE_URL, &database_cache(&home)).map(|(path, _)| path)
+}
+
+/// Where the database F5 got came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DbSource {
+    Downloaded,
+    SavedCopy,
+    OwnFile,
+}
+
+/// F5's fresh copy of the database: the file named at startup read again, or
+/// else a new download. An error means the one already loaded should stay.
+pub fn reload_database(
+    own_file: Option<&Path>,
+    download: &dyn Fn(&str) -> Result<Vec<u8>>,
+    home: &Path,
+) -> Result<(Database, DbSource)> {
+    let (path, source) = match own_file {
+        Some(p) => (p.to_path_buf(), DbSource::OwnFile),
+        // Not `ensure_database`: what it prints would draw over the screen.
+        None => match refresh_database(download, DATABASE_URL, &database_cache(home))? {
+            (path, true) => (path, DbSource::Downloaded),
+            (path, false) => (path, DbSource::SavedCopy),
+        },
+    };
+    let db = Database::load(&path)?;
+    if db.games.is_empty() {
+        bail!("The game database has no games.");
+    }
+    Ok((db, source))
+}
+
+/// [`reload_database`] with curl, as the TUI runs it.
+pub fn reload(own_file: Option<&Path>, home: &Path) -> Result<(Database, DbSource)> {
+    reload_database(own_file, &curl_database, home)
 }
 
 #[cfg(test)]
@@ -133,7 +171,8 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let cache = db_in(d.path(), DB_OLD);
         for junk in ["<html>rate limited</html>", r#"{"games":[]}"#] {
-            let got = refresh_database(&serve_db(junk), "u", &cache).unwrap();
+            let (got, fresh) = refresh_database(&serve_db(junk), "u", &cache).unwrap();
+            assert!(!fresh);
             assert_eq!(
                 (got.as_path(), fs::read_to_string(&cache).unwrap().as_str()),
                 (cache.as_path(), DB_OLD)
@@ -149,7 +188,10 @@ mod tests {
         let e = refresh_database(&down, "u", &cache).unwrap_err();
         assert!(e.to_string().contains("no saved copy"));
         fs::write(&cache, DB_OLD).unwrap();
-        assert_eq!(refresh_database(&down, "u", &cache).unwrap(), cache);
+        assert_eq!(
+            refresh_database(&down, "u", &cache).unwrap(),
+            (cache.clone(), false)
+        );
     }
 
     #[test]
@@ -158,5 +200,34 @@ mod tests {
             database_cache(Path::new("/h")),
             Path::new("/h/.local/share/eax-restore-linux/game-database.v3.json")
         );
+    }
+
+    #[test]
+    fn a_reload_says_whether_it_downloaded_or_used_the_saved_copy() {
+        let home = tempfile::tempdir().unwrap();
+        let (db, from) = reload_database(None, &serve_db(DB_NEW), home.path()).unwrap();
+        assert_eq!(
+            (db.games[0].id.as_str(), from),
+            ("new", DbSource::Downloaded)
+        );
+        let down = |_: &str| -> Result<Vec<u8>> { bail!("offline") };
+        let (db, from) = reload_database(None, &down, home.path()).unwrap();
+        assert_eq!(
+            (db.games[0].id.as_str(), from),
+            ("new", DbSource::SavedCopy)
+        );
+    }
+
+    #[test]
+    fn a_reload_of_a_named_file_reads_it_again_without_downloading() {
+        let d = tempfile::tempdir().unwrap();
+        let file = db_in(d.path(), DB_OLD);
+        let never = |_: &str| -> Result<Vec<u8>> { panic!("downloaded") };
+        let (db, from) = reload_database(Some(&file), &never, d.path()).unwrap();
+        assert_eq!((db.games[0].id.as_str(), from), ("old", DbSource::OwnFile));
+        for junk in ["{", r#"{"games":[]}"#] {
+            fs::write(&file, junk).unwrap();
+            assert!(reload_database(Some(&file), &never, d.path()).is_err());
+        }
     }
 }

@@ -248,8 +248,14 @@ fn push_setting(out: &mut Vec<Line<'static>>, s: &Setting, game: &Game, width: u
             out.extend(wrap(&note, width, "    ").into_iter().map(dim));
         }
     }
+    // What the player still has to do, set apart from the values by its own
+    // header so it isn't lost among them.
     if let Some(follow) = s.follow_up.as_deref().filter(|f| !f.is_empty()) {
-        out.push(dim("    Afterwards:"));
+        out.push(Line::raw(""));
+        out.push(Line::from(vec![
+            Span::raw("    "),
+            Span::styled("Before you play", theme::label()),
+        ]));
         out.extend(wrap(follow, width, "    ").into_iter().map(Line::from));
     }
 }
@@ -407,11 +413,28 @@ mod tests {
     }
 
     #[test]
-    fn booleans_and_removals_read_as_words_and_a_follow_up_keeps_its_line_break() {
+    fn booleans_and_removals_read_as_words() {
         let t = text(&lines(&game(QUAKE), 60));
         assert!(t.contains("com_skipIntro  → on"));
         assert!(t.contains("old_key        → (removed)"));
-        assert!(t.contains("    Afterwards:\n    Restart the game.\n    Then load a save."));
+    }
+
+    #[test]
+    fn a_follow_up_sits_under_its_own_setting_below_a_yellow_header() {
+        let l = lines(&game(QUAKE), 60);
+        let t = text(&l);
+        assert!(t.starts_with("Audio settings for Quake 4:"), "{t}");
+        assert!(
+            t.contains("old_key        → (removed)\n\n    Before you play\n    Restart the game.\n    Then load a save."),
+            "{t}"
+        );
+        let header = l
+            .iter()
+            .flat_map(|x| &x.spans)
+            .find(|x| x.content == "Before you play")
+            .unwrap();
+        assert_eq!(header.style, theme::label());
+        assert_eq!(t.matches("Before you play").count(), 1);
     }
 
     #[test]

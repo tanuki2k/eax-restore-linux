@@ -388,19 +388,31 @@ fn game_lines(
     system: Vec<Item>,
     width: usize,
 ) -> Vec<Line<'static>> {
-    game_lines_on(g, only, system, None, true, width)
+    game_lines_on(g, only, system, None, Shape::Printed, width)
+}
+
+/// Which profile is being laid out. `--profile` keeps the script's order; the
+/// cards on screen put what a player looks for first near the top.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    Printed,
+    /// The pane beside the games list.
+    Pane,
+    /// The details screen's Game details box. It leaves out the audio,
+    /// optional and OpenAL setting lists and Before you play, which the
+    /// Settings box beside it shows.
+    Details,
 }
 
 /// `game_lines` for a copy on this PC, which says under Status whether it's
 /// on the build a rollback leads to (`rolled_back`; `None` when its store
-/// can't tell). `setting_lists` off leaves out the lists of audio and optional
-/// setting titles, for the details screen, whose Settings box beside it shows them.
+/// can't tell).
 fn game_lines_on(
     g: &Game,
     only: Option<StoreKind>,
     system: Vec<Item>,
     rolled_back: Option<bool>,
-    setting_lists: bool,
+    shape: Shape,
     width: usize,
 ) -> Vec<Line<'static>> {
     let stores = stores_of(g, only);
@@ -422,6 +434,16 @@ fn game_lines_on(
     let problems: Vec<&str> = keys.iter().map(|k| g.problem(*k)).collect();
     let all_unsupported = compats.iter().all(|c| *c == Compat::Unsupported);
     let any_rollback = keys.iter().any(|k| g.has_rollback(*k));
+    let card = shape != Shape::Printed;
+    let setting_lists = shape != Shape::Details;
+    let restore = any_rollback || all_unsupported;
+    let solution = |api: &str| {
+        if api == "openal" {
+            "OpenAL Soft"
+        } else {
+            "DSOAL + OpenAL Soft"
+        }
+    };
 
     let mut items = vec![Item::Heading("Game details")];
     items.push(row(
@@ -526,6 +548,25 @@ fn game_lines_on(
                 .collect(),
         )
     });
+    if card && !restore && !g.eax.built_in {
+        items.push(if all_same(&apis) {
+            row("Restore EAX with", vec![white(solution(apis[0]))])
+        } else {
+            lined(
+                "Restore EAX with",
+                stores
+                    .iter()
+                    .zip(&apis)
+                    .map(|((k, _), a)| {
+                        vec![
+                            white(solution(a)),
+                            Span::raw(format!(" on {}", label_of(*k))),
+                        ]
+                    })
+                    .collect(),
+            )
+        });
+    }
     if g.eax.sound_system.as_deref() == Some("miles") {
         items.push(row("Sound system", vec![white("Miles Sound System")]));
     }
@@ -622,26 +663,30 @@ fn game_lines_on(
             None => {}
         }
     }
-    // What the stores share is said once, under both names.
-    let details: Vec<&str> = stores
-        .iter()
-        .map(|(_, s)| s.store_details.as_str())
-        .collect();
-    if n > 1 && !details[0].is_empty() && all_same(&details) {
-        let names: Vec<_> = stores.iter().map(|(k, _)| label_of(*k)).collect();
-        subheading(&mut out, &format!("{} details", names.join(" and ")));
-        prose(&mut out, details[0], width);
-    } else {
-        for ((k, _), d) in stores.iter().zip(&details) {
-            if !d.is_empty() {
-                subheading(&mut out, &format!("{} details", label_of(*k)));
-                prose(&mut out, d, width);
+    let store_details = |out: &mut Vec<Line<'static>>| {
+        // What the stores share is said once, under both names.
+        let details: Vec<&str> = stores
+            .iter()
+            .map(|(_, s)| s.store_details.as_str())
+            .collect();
+        if n > 1 && !details[0].is_empty() && all_same(&details) {
+            let names: Vec<_> = stores.iter().map(|(k, _)| label_of(*k)).collect();
+            subheading(out, &format!("{} details", names.join(" and ")));
+            prose(out, details[0], width);
+        } else {
+            for ((k, _), d) in stores.iter().zip(&details) {
+                if !d.is_empty() {
+                    subheading(out, &format!("{} details", label_of(*k)));
+                    prose(out, d, width);
+                }
             }
         }
+    };
+    if !card {
+        store_details(&mut out);
     }
     // The fix follows the problem, before the settings: the way back for a
     // build the stores sell without EAX, else any steps to take.
-    let restore = any_rollback || all_unsupported;
     if restore {
         fix_sections(&mut out, g, &stores, "Restore EAX", "Restore on", width);
     } else {
@@ -654,14 +699,9 @@ fn game_lines_on(
             width,
         );
     }
-    if !restore && !g.eax.built_in {
-        let solution = |api: &str| {
-            if api == "openal" {
-                "OpenAL Soft"
-            } else {
-                "DSOAL + OpenAL Soft"
-            }
-        };
+    if card {
+        store_details(&mut out);
+    } else if !restore && !g.eax.built_in {
         subheading(&mut out, "Restoring EAX with");
         if all_same(&apis) {
             strong(&mut out, solution(apis[0]), width);
@@ -679,12 +719,13 @@ fn game_lines_on(
     if setting_lists {
         setting_titles(&mut out, "Audio settings", &titles.audio, n, width);
         setting_titles(&mut out, "Optional settings", &titles.optional, n, width);
+        setting_titles(&mut out, "OpenAL settings", &titles.openal, n, width);
     }
-    setting_titles(&mut out, "OpenAL settings", &titles.openal, n, width);
 
     // What the player does after installing; a setting more than one store offers shows once.
     let mut seen: Vec<&str> = Vec::new();
-    for (k, _) in &stores {
+    let follow_stores = if setting_lists { &stores[..] } else { &[] };
+    for (k, _) in follow_stores {
         let settings = g
             .game_config
             .audio_settings
@@ -868,18 +909,18 @@ fn rolled_back(e: &Entry, g: &Game) -> Option<bool> {
 }
 
 pub fn lines(e: &Entry, width: usize, home: &Path, exe: Option<&FoundExe>) -> Vec<Line<'static>> {
-    lines_with(e, width, home, exe, true)
+    lines_with(e, width, home, exe, Shape::Pane)
 }
 
-/// `lines` for the details screen's Game details box: the same, less the lists
-/// of audio and optional settings, which the Settings box beside it shows in full.
+/// `lines` for the details screen's Game details box: the same, less the
+/// setting lists and Before you play, which the Settings box beside it shows in full.
 pub fn details_lines(
     e: &Entry,
     width: usize,
     home: &Path,
     exe: Option<&FoundExe>,
 ) -> Vec<Line<'static>> {
-    lines_with(e, width, home, exe, false)
+    lines_with(e, width, home, exe, Shape::Details)
 }
 
 fn lines_with(
@@ -887,11 +928,11 @@ fn lines_with(
     width: usize,
     home: &Path,
     exe: Option<&FoundExe>,
-    setting_lists: bool,
+    shape: Shape,
 ) -> Vec<Line<'static>> {
     let system = system_rows(e, home, exe);
     match &e.game {
-        Some(g) => game_lines_on(g, e.store, system, rolled_back(e, g), setting_lists, width),
+        Some(g) => game_lines_on(g, e.store, system, rolled_back(e, g), shape, width),
         None => {
             let mut out = detail_lines(system, width);
             out.push(Line::raw(""));
@@ -1073,7 +1114,12 @@ mod tests {
 
     #[test]
     fn the_details_screen_leaves_the_setting_lists_to_its_settings_box() {
-        let e = Entry::database_only(game(QUAKE));
+        let json = QUAKE.replacen(
+            r#""eax":"#,
+            r#""install":{"alsoft_ini":{"reverb":{"boost":6}}},"eax":"#,
+            1,
+        );
+        let e = Entry::database_only(game(&json));
         let home = Path::new("/home/me");
         let full = text(&lines(&e, 70, home, None));
         let t = text(&details_lines(&e, 70, home, None));
@@ -1081,9 +1127,51 @@ mod tests {
             full.contains("\n  Audio settings:\n") && full.contains("\n  Optional settings:\n")
         );
         assert!(!t.contains("\n  Audio settings:\n") && !t.contains("\n  Optional settings:\n"));
+        // The Settings box shows these too.
+        assert!(full.contains("  Before you play:") && full.contains("  OpenAL settings:"));
+        assert!(!t.contains("Before you play") && !t.contains("OpenAL settings:"));
         // The counts stay, and so does the rest.
         assert!(t.contains(" -> Audio settings: ") && t.contains(" -> Optional settings: "));
-        assert!(t.contains("  Before you play:") && t.contains("  Sources:"));
+        assert!(t.contains("  Sources:"));
+    }
+
+    #[test]
+    fn the_cards_put_the_description_then_the_status_and_the_fix() {
+        let json = QUAKE.replacen(
+            r#""eax":{"#,
+            r#""notes":"n","eax":{"problem":"p","fix":"f","#,
+            1,
+        );
+        let e = Entry::database_only(game(&json));
+        let home = Path::new("/home/me");
+        for card in [
+            text(&lines(&e, 70, home, None)),
+            text(&details_lines(&e, 70, home, None)),
+        ] {
+            assert!(
+                card.contains(
+                    " -> Audio API:         OpenAL\n -> Restore EAX with:  OpenAL Soft\n"
+                ),
+                "{card}"
+            );
+            assert!(!card.contains("Restoring EAX with"));
+            let at = |s: &str| card.find(s).unwrap_or_else(|| panic!("missing {s}"));
+            let order = [
+                "System details:",
+                "  Description:",
+                "  Status:\n",
+                "  Additional steps:",
+                "  Notes:",
+                "  Sources:",
+            ];
+            for pair in order.windows(2) {
+                assert!(at(pair[0]) < at(pair[1]), "{} before {}", pair[0], pair[1]);
+            }
+        }
+        // `--profile` keeps the script's order.
+        let printed = text(&database_lines(&game(&json), 70));
+        assert!(printed.find("  Description:") < printed.find("  Status:\n"));
+        assert!(printed.contains("  Restoring EAX with:") && !printed.contains("Restore EAX with"));
     }
 
     #[test]

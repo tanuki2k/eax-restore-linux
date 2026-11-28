@@ -1216,7 +1216,7 @@ const FKEYS: [(&str, &str); 10] = [
     ("F2", "Settings"),
     ("F3", "Sort"),
     ("F4", "Filters"),
-    ("F5", "Rescan"),
+    ("F5", "Refresh"),
     ("F6", "View"),
     ("F7", "Add"),
     ("F8", "Layout"),

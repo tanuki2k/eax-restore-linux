@@ -15,7 +15,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   Profile/Settings pane, a full-width table with Compatibility, Store, Audio, EAX and Year
   columns that drop from the right when narrow, or that table above the pane; the table is the default, and F8 cycles
   `app::Layout` Table → Side → Stacked, and a window under 104 columns stacks Side by itself), a centred hint line for the
-  focused box and a centred F-key bar (F1 Help, F2 Settings, F3 Sort, F4 Filters, F5 Rescan, F6 View, F7 Add, F8 Layout, F9 Details, F10 Quit). Below 24 rows the title goes and the View
+  focused box and a centred F-key bar (F1 Help, F2 Settings, F3 Sort, F4 Filters, F5 Refresh, F6 View, F7 Add, F8 Layout, F9 Details, F10 Quit). Below 24 rows the title goes and the View
   bar and Filters box lose their borders. Tab/Shift-Tab move focus (`app::Focus`: Views → Search → Sort → Filters
   → Games → Card; the focused rounded box's border and title are in `theme::key()`). There is no
   global search: `/` jumps to the Search box, where letters type (Enter/Esc go back to the games);
@@ -30,11 +30,12 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   store's rating/API/delisted flag, nothing ticked = everything; one column under group headings,
   scrolling when short; Space ticks, Enter ticks and closes, Esc puts the filters back. the letter F adds a game to
   Favourites or takes it off (`Prefs::favorites`, by database id, else folder; no column starts
-  with F), F5 rescans (the message then says how many games it found on this PC), F6 next view, F7 add a game (also
+  with F), F5 refreshes (`fetch::reload` on a thread: a new download of the database, else the saved copy, or the file named on the command line or in `EAX_RESTORE_GAME_DATABASE_FILE` read again; one that can't be read leaves the loaded one in place. Then `App::database_refreshed` has the games scanned again, and the message says which database it got and how many games are on this PC; the rescan after an install doesn't download), F6 next view, F7 add a game (also
   Ctrl-A), F9 full screen (also Ctrl-F; in the table it opens the details), F10 quits; `--list`, `--settings NAME` and `--profile NAME`
   print the game list, one game's settings view or its profile without the TUI, which is
   how the Rust views are compared with the Bash browser's `print_game_settings_details`
-  and `print_game_profile_stores` (word for word, for every game). The Games list keeps its window between redraws (`App::list_offset`) and moves it only
+  and `print_game_profile_stores` (word for word, for every game, except that
+  a setting's follow-up is headed "Before you play" here and "Afterwards:" in Bash). The Games list keeps its window between redraws (`App::list_offset`) and moves it only
   when the highlight is within 3 rows of an edge, like fzf's `--scroll-off`. `EAX_RESTORE_CHANNEL=dev` at build
   time makes a dev build (`fetch::CHANNEL`: the update check, `tui-logs/dev/`). The engine is moving into Rust a stage at a time under
   `tui/src/engine/` (no TUI types in there; the crate is a library, `src/lib.rs`, plus
@@ -135,8 +136,11 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `detect_oracle.rs`'s `wine_launchers_match`.
 
 Enter on a game opens its details screen (`App::details`, `ui::draw_details`): the profile and
-the settings views side by side (`profile::details_lines`: the profile less its lists of audio and optional
-setting titles, which the Settings box shows in full; `settings::lines`), each scrolling,
+the settings views side by side (`profile::details_lines`: the profile less its audio, optional and OpenAL
+setting lists and Before you play, which the Settings box shows in full; `settings::lines`, which ends a
+setting that has a follow-up with it, under a yellow Before you play header). Both on-screen profiles (this one and
+the pane beside the list) have a "Restore EAX with" row under Audio API and put Description, Status and the fix steps
+above the store details (`profile::Shape`); `--profile` keeps the script's order, each scrolling,
 and an Install (or Change or uninstall) button under them; pop-ups (help, settings, picker, notices, menus) all have the focused border (`ui::popup_box`);
 Tab goes round the three, F favourites, Esc back to the list; a rescan refreshes the entry it shows.
 The game panel (`tui/src/panel/`, the user's Optiscaler-Client-style design): Enter on the details
@@ -198,7 +202,11 @@ holds state and keys, `view.rs` draws, `run.rs` runs the jobs on a worker thread
 details and warnings come back over a channel (`Host::step`/`detail`/`warning`, which the
 install, uninstall and `ops` call as the script prints its phase tasks and results), questions
 (closing a launcher, a build with no checksum) open a y/n popup and the answer goes back over
-a second channel. The run ends with a `Finish`: a title, numbered next steps
+a second channel. Closing a launcher works as the script's `offer_close_launcher` / `wait_for_launcher_closed`
+do: the question answers Yes after `panel::COUNTDOWN` (25 s) unless a key is pressed, and when the launcher can't be
+closed for the player (a game running from it, no way to reopen it, or it didn't close in 30 s) a pop-up with only
+Skip waits, looking every second, and goes once it's closed. A step that raised a warning shows ! rather than ✓
+(`RunView::warned`), so a skipped override isn't ticked off. The headless commands don't wait. The run ends with a `Finish`: a title, numbered next steps
 (`install::next_steps`, shared with the CLI), the settings changed with their follow-ups, and
 every warning recapped. Install shows `Plan::summary` (shared with `eax-restore install`) on
 the confirm screen before it starts. On an installed game Apply lists the changes first and only

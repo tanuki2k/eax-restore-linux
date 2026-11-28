@@ -237,12 +237,26 @@ pub enum Screen {
     Run(run::RunView),
 }
 
-/// A yes/no question asked over the panel.
+/// How long the question about closing a launcher waits before it answers
+/// Yes, as the script's does.
+pub const COUNTDOWN: std::time::Duration = std::time::Duration::from_secs(25);
+
+/// What a pop-up over the panel takes for an answer.
+pub enum Ask {
+    YesNo,
+    /// Yes or No, and Yes by itself at this time unless a key is pressed.
+    Countdown(std::time::Instant),
+    /// Only Skip: the work carries on once a launcher is closed.
+    Waiting,
+}
+
+/// A question asked over the panel.
 pub struct Question {
     pub text: String,
     pub ask: String,
     /// Yes is the highlighted button, rather than No.
     pub yes: bool,
+    pub kind: Ask,
     /// Where the answer goes: the worker, or the panel itself.
     pub to: Asker,
 }
@@ -1287,6 +1301,7 @@ impl Panel {
                         text: "Your changes for this game haven't been applied.".into(),
                         ask: "Leave without applying them?".into(),
                         yes: true,
+                        kind: Ask::YesNo,
                         to: Asker::Leave,
                     });
                 } else {
@@ -1348,7 +1363,18 @@ impl Panel {
         let Some(q) = self.question.as_mut() else {
             return;
         };
-        let Some(answer) = view::question_key(key.code, &mut q.yes) else {
+        let answer = if matches!(q.kind, Ask::Waiting) {
+            matches!(
+                key.code,
+                KeyCode::Enter | KeyCode::Esc | KeyCode::Char('s' | 'S')
+            )
+            .then_some(false)
+        } else {
+            // Any key stops the countdown: someone is there to answer.
+            q.kind = Ask::YesNo;
+            view::question_key(key.code, &mut q.yes)
+        };
+        let Some(answer) = answer else {
             return;
         };
         let Some(q) = self.question.take() else {
@@ -1362,7 +1388,11 @@ impl Panel {
             }
             Asker::Worker => {
                 if let Screen::Run(r) = &mut self.screen {
-                    r.answer(answer);
+                    r.answer(if answer {
+                        run::Answer::Yes
+                    } else {
+                        run::Answer::No
+                    });
                 }
             }
         }
@@ -1706,14 +1736,43 @@ impl Panel {
             }
         }
         if let Screen::Run(r) = &mut self.screen {
-            if let Some((text, ask)) = r.poll() {
-                self.question = Some(Question {
-                    text,
-                    ask,
-                    yes: true,
-                    to: Asker::Worker,
-                });
-            }
+            let (text, ask, kind) = match r.poll() {
+                Some(run::Msg::Question(text, ask, timed)) => {
+                    let kind = if timed {
+                        Ask::Countdown(std::time::Instant::now() + COUNTDOWN)
+                    } else {
+                        Ask::YesNo
+                    };
+                    (text, ask, kind)
+                }
+                Some(run::Msg::Waiting(text, ask)) => (text, ask, Ask::Waiting),
+                Some(run::Msg::WaitOver) => {
+                    if matches!(&self.question, Some(q) if matches!(q.kind, Ask::Waiting)) {
+                        self.question = None;
+                    }
+                    return;
+                }
+                _ => return self.end_countdown(),
+            };
+            self.question = Some(Question {
+                text,
+                ask,
+                yes: true,
+                kind,
+                to: Asker::Worker,
+            });
+        }
+    }
+
+    /// Answers the question whose countdown has run out.
+    fn end_countdown(&mut self) {
+        let over = matches!(&self.question, Some(Question { kind: Ask::Countdown(at), .. }) if std::time::Instant::now() >= *at);
+        if !over {
+            return;
+        }
+        self.question = None;
+        if let Screen::Run(r) = &mut self.screen {
+            r.answer(run::Answer::TimedOut);
         }
     }
 
@@ -1840,6 +1899,77 @@ mod tests {
         p.handle_key(key(KeyCode::Esc));
         p.handle_key(key(KeyCode::Char('y')));
         assert!(p.closed);
+    }
+
+    /// A page in the middle of a run, with both ends of the worker's channels.
+    fn running_page() -> (
+        tempfile::TempDir,
+        Panel,
+        std::sync::mpsc::Sender<run::Msg>,
+        Receiver<run::Answer>,
+    ) {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let game = steam_game(&home);
+        let mut p = Panel::open("Test Game", &game, None, &home);
+        let (view, tx, answers) = run::RunView::fake();
+        p.screen = Screen::Run(view);
+        (tmp, p, tx, answers)
+    }
+
+    #[test]
+    fn the_close_question_answers_yes_by_itself_unless_a_key_stops_it() {
+        let (_tmp, mut p, tx, answers) = running_page();
+        let ask = || run::Msg::Question("Steam is running.".into(), "Close it?".into(), true);
+        tx.send(ask()).unwrap();
+        p.tick();
+        let shown = screen(&p, 160, 50);
+        assert!(shown.iter().any(|r| r.contains("Yes in 25s")), "{shown:#?}");
+        p.question.as_mut().unwrap().kind = Ask::Countdown(std::time::Instant::now());
+        p.tick();
+        assert!(p.question.is_none());
+        assert_eq!(answers.try_recv(), Ok(run::Answer::TimedOut));
+        // Moving between the buttons stops the countdown.
+        tx.send(ask()).unwrap();
+        p.tick();
+        p.handle_key(key(KeyCode::Right));
+        assert!(matches!(p.question.as_ref().unwrap().kind, Ask::YesNo));
+        p.handle_key(key(KeyCode::Enter));
+        assert_eq!(answers.try_recv(), Ok(run::Answer::No));
+        // A question with no countdown shows none.
+        tx.send(run::Msg::Question(
+            "No checksum.".into(),
+            "Install?".into(),
+            false,
+        ))
+        .unwrap();
+        p.tick();
+        assert!(!screen(&p, 160, 50).iter().any(|r| r.contains("Yes in")));
+    }
+
+    #[test]
+    fn the_wait_pop_up_offers_only_skip_and_goes_once_the_launcher_closes() {
+        let (_tmp, mut p, tx, answers) = running_page();
+        let waiting = || run::Msg::Waiting("A game is running.".into(), "Close Heroic.".into());
+        tx.send(waiting()).unwrap();
+        p.tick();
+        let shown = screen(&p, 160, 50);
+        assert!(shown.iter().any(|r| r.contains("[ Skip ]")), "{shown:#?}");
+        assert!(!shown.iter().any(|r| r.contains("[ Yes ]")));
+        // y and n are no answer to it.
+        p.handle_key(key(KeyCode::Char('y')));
+        p.handle_key(key(KeyCode::Char('n')));
+        assert!(p.question.is_some() && answers.try_recv().is_err());
+        tx.send(run::Msg::WaitOver).unwrap();
+        p.tick();
+        assert!(p.question.is_none() && answers.try_recv().is_err());
+        for code in [KeyCode::Enter, KeyCode::Esc, KeyCode::Char('s')] {
+            tx.send(waiting()).unwrap();
+            p.tick();
+            p.handle_key(key(code));
+            assert!(p.question.is_none());
+            assert_eq!(answers.try_recv(), Ok(run::Answer::No));
+        }
     }
 
     #[test]
