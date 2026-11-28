@@ -404,6 +404,7 @@ EOF
     # variables. Drops back to manual instructions if it can't be written.
     CPU_LIMIT_SET=""
     apply_launcher_override
+    carry_launcher_lines
 
     # Files from the last install that this one didn't write again (another
     # engine, say) are still ours and still in the folder, so they stay in the

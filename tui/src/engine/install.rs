@@ -18,7 +18,7 @@ use super::files;
 use super::game_settings::PlanRow;
 use super::launcher::changes::{self, Written};
 use super::launcher::options;
-use super::launcher::target::{Held, Launcher, Target};
+use super::launcher::target::{Launcher, Target};
 use super::manifest;
 use super::prefix::{self, RegStatus};
 use super::speakers::Speakers;
@@ -112,8 +112,6 @@ pub struct Plan {
     /// Crash markers by config file name, from the profile.
     pub crash_markers: HashMap<String, String>,
     pub companions: Vec<Companion>,
-    /// EAX_RESTORE_DSOAL_LOG: turn the sound logs on at their fullest.
-    pub sound_log: bool,
 }
 
 /// What an install needs from outside: the [`Host`] checks, closing a
@@ -345,47 +343,6 @@ fn launcher_override(
 fn cpu_env(plan: &Plan) -> Option<(&'static str, &'static str)> {
     plan.cpu_limit
         .then_some((options::CPU_LIMIT_VAR, options::CPU_LIMIT_VALUE))
-}
-
-/// EAX_RESTORE_DSOAL_LOG: the sound logs on at their fullest (DSOAL's at 4
-/// when it's installed, OpenAL Soft's at 3). Not recorded: uninstall drops
-/// the variables with the DLL override.
-fn sound_log_on(t: &Target, plan: &Plan) -> bool {
-    let game_dir = plan.game_dir.display().to_string();
-    let dsoal = if plan.engine == Engine::Dsoal {
-        "4"
-    } else {
-        ""
-    };
-    let dsoal_log = options::dsoal_log_path_for_wine(&game_dir);
-    let alsoft_log = options::alsoft_log_path_for_wine(&game_dir);
-    let mut bak = t.file.as_os_str().to_owned();
-    bak.push(".eax-restore.bak");
-    let backup = |file: &Path| {
-        if !Path::new(&bak).exists() {
-            let _ = std::fs::copy(file, &bak);
-        }
-    };
-    match t.launcher {
-        Launcher::Steam => {
-            let opts = t.get().or_empty();
-            let new = options::with_sound_log(&opts, dsoal, &dsoal_log, "3", &alsoft_log);
-            if new == opts {
-                return true;
-            }
-            backup(&t.file);
-            t.set(Some(&new)).is_ok() && t.get() == Held::Set(new)
-        }
-        Launcher::Heroic => {
-            backup(&t.file);
-            (dsoal.is_empty()
-                || (t.set_env("DSOAL_LOGLEVEL", Some(dsoal)).is_ok()
-                    && t.set_env("DSOAL_LOGFILE", Some(&dsoal_log)).is_ok()))
-                && t.set_env("ALSOFT_LOGLEVEL", Some("3")).is_ok()
-                && t.set_env("ALSOFT_LOGFILE", Some(&alsoft_log)).is_ok()
-                && t.env("ALSOFT_LOGLEVEL") == Held::Set("3".into())
-        }
-    }
 }
 
 /// Runs the install. `eax_unified` names the installer and its checksums.
@@ -674,8 +631,11 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
         r.eax_unified = Some(o);
     }
 
+    manifest::recover_set_aside(&m);
     let prev = read_previous(&m);
     let prev_manifest = manifest::start(&m, true).ok().flatten();
+    // Held to the end of the install.
+    let _running = prev_manifest.as_deref().and_then(manifest::hold);
     for line in manifest::version_lines(plan.engine, &plan.dsoal_version, &plan.openal_version) {
         append(&m, line.as_bytes());
     }
@@ -869,16 +829,6 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
             }
         }
     }
-    if plan.sound_log {
-        if let Some(t) = match (&plan.over, &over) {
-            (Override::Launcher(t), _) => Some(t),
-            _ => None,
-        } {
-            if host.launcher_closed(t) {
-                sound_log_on(t, plan);
-            }
-        }
-    }
     if plan.cpu_limit && r.cpu_limit_set {
         host.detail("CPU thread limit added beside it");
     } else if plan.cpu_limit {
@@ -889,6 +839,11 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
         ));
     }
     r.over = Some(over);
+
+    let now = std::fs::read(&m).unwrap_or_default();
+    for line in changes::carried_over(&prev.launcher, &now) {
+        append(&m, line.as_bytes());
+    }
 
     // Files from the last install that this one didn't write again are still
     // ours and still in the folder, so they stay recorded.

@@ -206,7 +206,12 @@ a second channel. Closing a launcher works as the script's `offer_close_launcher
 do: the question answers Yes after `panel::COUNTDOWN` (25 s) unless a key is pressed, and when the launcher can't be
 closed for the player (a game running from it, no way to reopen it, or it didn't close in 30 s) a pop-up with only
 Skip waits, looking every second, and goes once it's closed. A step that raised a warning shows ! rather than ✓
-(`RunView::warned`), so a skipped override isn't ticked off. The headless commands don't wait. The run ends with a `Finish`: a title, numbered next steps
+(`RunView::warned`), so a skipped override isn't ticked off. The headless commands don't wait. An uninstall asks about a launcher left open only once. `comet`, Heroic's
+GOG helper, doesn't count as Heroic. The program refuses to run as root. `manifest::recover_set_aside` merges back a
+`.prev` manifest left by an install that was cut short (the script does it on exit), before an install, uninstall or
+installed-game read. A running install holds a lock on its `.prev` (`manifest::hold`; the script's `flock` in
+`start_manifest`), and a locked one is left alone. A reinstall keeps the last install's `LAUNCHER:` lines it didn't replace while their value is
+still there (`changes::carried_over`; the script's `carry_launcher_lines`). The run ends with a `Finish`: a title, numbered next steps
 (`install::next_steps`, shared with the CLI), the settings changed with their follow-ups, and
 every warning recapped. Install shows `Plan::summary` (shared with `eax-restore install`) on
 the confirm screen before it starts. On an installed game Apply lists the changes first and only

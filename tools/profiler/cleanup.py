@@ -7,6 +7,8 @@ import dbio, library
 
 MANIFEST = ".eax-restore-manifest.txt"
 KEYWORD = re.compile(r"^(VCRUN|REGISTRY:|LAUNCHER:|CONFIG:)")
+# The end of a backup's name, as the script and the TUI make them.
+BACKUP_STAMP_RE = re.compile(r"\.bak\.\d.*_\d")
 STEAM_ROOT_RE = re.compile(r"^(.*/steamapps/compatdata/\d+)(/|$)")
 MAX_DEPTH = 5
 
@@ -260,11 +262,17 @@ def find_entries():
     return entries
 
 
+def backups_of(path):
+    """The backups an install made of `path`, oldest first by the stamp in the name: file dates
+    don't say which came first, and other files that merely start with ".bak" aren't ours."""
+    return sorted(b for b in glob.glob(glob.escape(path) + ".bak.*") if BACKUP_STAMP_RE.match(b[len(path):]))
+
+
 def _manifest_entry(mpath, store, owner, steam_by_id):
     gdir = os.path.dirname(mpath)
     mf = parse_manifest(mpath)
     files = [{"path": p, "exists": os.path.lexists(p)} for p in mf["files"]]
-    backups = sum(len(glob.glob(glob.escape(p) + ".bak*")) for p in mf["files"])
+    backups = sum(len(backups_of(p)) for p in mf["files"])
     gid, name = None, os.path.basename(gdir) if os.path.basename(gdir).lower() != "system" else os.path.basename(os.path.dirname(gdir))
     root = next((prefix_root_of(p) for p in mf["files"] if prefix_root_of(p)), None)
     if store == "steam" and owner:
@@ -391,7 +399,7 @@ def remove_install(e, script, session_dir):
         if not _safe_orphan_path(p, e):
             msgs.append("Skipped " + tilde(p) + " (outside the game and prefix folders).")
             continue
-        baks = sorted(glob.glob(glob.escape(p) + ".bak*"), key=os.path.getmtime)
+        baks = backups_of(p)
         if os.path.isdir(p) and not os.path.islink(p):
             shutil.rmtree(p)
         else:

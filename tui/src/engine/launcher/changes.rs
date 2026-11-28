@@ -78,6 +78,59 @@ impl LauncherRecord {
     }
 }
 
+/// The last install's launcher lines that none of this one's replaced and
+/// whose setting is still in place: after another override method, a launcher
+/// left open or a failed save, they're what lets uninstall put it back. The
+/// script's `carry_launcher_lines`.
+pub fn carried_over(previous: &[String], manifest: &[u8]) -> Vec<String> {
+    let written = String::from_utf8_lossy(manifest);
+    previous
+        .iter()
+        .filter(|line| {
+            let Some(key) = record_key(line) else {
+                return false;
+            };
+            !written.lines().any(|l| record_key(l) == Some(key)) && still_in_place(line)
+        })
+        .cloned()
+        .collect()
+}
+
+/// What a launcher line is about: everything before its old and new values.
+fn record_key(line: &str) -> Option<&str> {
+    if !line.starts_with("LAUNCHER:") && !line.starts_with("LAUNCHERENV:") {
+        return None;
+    }
+    let before_new = line.rsplit_once('\t')?.0;
+    Some(before_new.rsplit_once('\t')?.0)
+}
+
+fn still_in_place(line: &str) -> bool {
+    let target = |launcher: &str, file: &Path, id: &str| Target {
+        launcher: Launcher::from_key(launcher).unwrap_or(Launcher::Heroic),
+        file: file.to_path_buf(),
+        id: id.to_string(),
+    };
+    if let Some(r) = LauncherRecord::parse(line) {
+        let t = target(&r.launcher, &r.file, &r.id);
+        r.file.is_file() && current_override(&t) == r.new
+    } else if let Some(r) = LauncherEnvRecord::parse(line) {
+        let t = target(&r.launcher, &r.file, &r.id);
+        r.file.is_file() && t.env(&r.var) == Held::Set(r.new)
+    } else {
+        false
+    }
+}
+
+/// The override as a record compares it: Steam's without the sound logs.
+fn current_override(t: &Target) -> String {
+    let current = t.get().manifest_text();
+    match t.launcher {
+        Launcher::Steam => options::without_log(&current),
+        Launcher::Heroic => current,
+    }
+}
+
 /// Adds `<dll>=n,b` to the game's WINEDLLOVERRIDES in the launcher. Steam's
 /// sound-log variables are set aside while the override is merged and put
 /// back after it, since they aren't part of what the manifest records.
@@ -162,6 +215,17 @@ pub fn write_override(
     if t.set(Some(&written)).is_err() || t.get() != Held::Set(written.clone()) {
         return Written::Failed;
     }
+    // On top of the last install's value, what was there before that one is
+    // the original; recording ours would have uninstall "put it back".
+    let first = previous
+        .iter()
+        .filter_map(|l| LauncherRecord::parse(l))
+        .find(|r| {
+            r.launcher == t.launcher.key() && r.file == t.file && r.id == t.id && r.new == old
+        });
+    if let Some(first) = first {
+        old = first.old;
+    }
     Written::Set(
         LauncherRecord {
             launcher: t.launcher.key().into(),
@@ -236,6 +300,17 @@ pub fn write_env(t: &Target, var: &str, value: &str, previous: &[String]) -> Wri
     if t.set_env(var, Some(value)).is_err() || t.env(var) != Held::Set(value.to_string()) {
         return Written::Failed;
     }
+    let old = previous
+        .iter()
+        .filter_map(|l| LauncherEnvRecord::parse(l))
+        .find(|r| {
+            r.launcher == t.launcher.key()
+                && r.file == t.file
+                && r.id == t.id
+                && r.var == var
+                && r.new == old
+        })
+        .map_or(old, |r| r.old);
     Written::Set(
         LauncherEnvRecord {
             launcher: t.launcher.key().into(),
@@ -310,11 +385,7 @@ pub fn revert_override(line: &str) -> Reverted {
         file: r.file.clone(),
         id: r.id.clone(),
     };
-    let mut current = t.get().manifest_text();
-    if launcher == Launcher::Steam {
-        current = options::without_log(&current);
-    }
-    if current != r.new {
+    if current_override(&t) != r.new {
         return Reverted::ChangedSince;
     }
     if launcher == Launcher::Heroic {
@@ -460,5 +531,59 @@ pub fn set_sound_log(t: &Target, game_dir: &str, has_dsoal: bool, level: Option<
                 ok
             }
         },
+    }
+}
+
+#[cfg(test)]
+mod carry_tests {
+    use super::*;
+
+    /// A Heroic game whose override an earlier install set from nothing.
+    fn after_an_install(value: &str) -> (tempfile::TempDir, Target, String) {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("1.json");
+        std::fs::write(
+            &file,
+            format!(r#"{{"1":{{"enviromentOptions":[{{"key":"WINEDLLOVERRIDES","value":"{value}"}}]}}}}"#),
+        )
+        .unwrap();
+        let t = Target {
+            launcher: Launcher::Heroic,
+            file,
+            id: "1".into(),
+        };
+        let line = format!(
+            "LAUNCHER:heroic\t{}\t1\t__ABSENT__\tdsound=n,b",
+            t.file.display()
+        );
+        (tmp, t, line)
+    }
+
+    #[test]
+    fn an_override_changed_on_top_of_the_last_one_records_the_first_original() {
+        let (_tmp, t, last) = after_an_install("dsound=n,b");
+        let Written::Set(line) = write_override(&t, "openal32", None, &[last], "/g") else {
+            panic!("not written");
+        };
+        let r = LauncherRecord::parse(&line).unwrap();
+        assert_eq!(
+            (r.old.as_str(), r.new.as_str()),
+            ("__ABSENT__", "dsound=n,b;openal32=n,b")
+        );
+    }
+
+    #[test]
+    fn a_record_still_in_the_launcher_is_carried_over_unless_written_again() {
+        let (_tmp, _t, last) = after_an_install("dsound=n,b");
+        let previous = [last.clone()];
+        assert_eq!(carried_over(&previous, b"# header\n"), previous);
+        let newer = format!("{last};openal32=n,b\n");
+        assert!(carried_over(&previous, newer.as_bytes()).is_empty());
+    }
+
+    #[test]
+    fn a_record_the_player_has_since_changed_is_dropped() {
+        let (_tmp, _t, last) = after_an_install("mine=n");
+        assert!(carried_over(&[last], b"").is_empty());
     }
 }

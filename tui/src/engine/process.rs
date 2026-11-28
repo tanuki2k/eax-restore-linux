@@ -89,9 +89,34 @@ fn exe_running_in(proc_root: &Path, me: u32, exe: &str) -> bool {
     })
 }
 
+/// Whether `/proc/<pid>/status` text names root as the effective user, the
+/// second number on its `Uid:` line.
+fn status_says_root(status: &str) -> bool {
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("Uid:"))
+        .and_then(|ids| ids.split_whitespace().nth(1))
+        == Some("0")
+}
+
+/// Wine and Protontricks run as root leave files in the prefix the player
+/// can't change afterwards, so nothing here runs that way.
+pub fn running_as_root() -> bool {
+    std::fs::read_to_string("/proc/self/status").is_ok_and(|s| status_says_root(&s))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn root_is_told_by_the_effective_user_id() {
+        assert!(status_says_root("Name:\tx\nUid:\t1000\t0\t0\t0\n"));
+        assert!(!status_says_root(
+            "Name:\tx\nUid:\t1000\t1000\t1000\t1000\n"
+        ));
+        assert!(!status_says_root(""));
+    }
 
     #[test]
     fn exe_names() {

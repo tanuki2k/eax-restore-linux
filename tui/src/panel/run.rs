@@ -386,11 +386,23 @@ impl Worker {
         skip_does: &str,
     ) -> bool {
         let c = Control::for_target(t, &self.home);
+        self.close_or_wait(&c, game, blocked, yes_does, skip_does)
+    }
+
+    /// [`Worker::launcher_closed`] for the launcher `c` looks after.
+    fn close_or_wait(
+        &mut self,
+        c: &Control,
+        game: &str,
+        blocked: &str,
+        yes_does: &str,
+        skip_does: &str,
+    ) -> bool {
         if !c.running() {
             return true;
         }
-        let label = t.launcher.label();
-        let what = match t.launcher {
+        let label = c.launcher.label();
+        let what = match c.launcher {
             Launcher::Steam => format!("Steam's launch options for {game}"),
             Launcher::Heroic => format!("Heroic's environment variables for {game}"),
         };
@@ -399,7 +411,7 @@ impl Worker {
         let left_alone = format!("{what} were left alone.");
         let closed = if c.game_running() {
             self.wait_for_close(
-                &c,
+                c,
                 format!("A game is running from {label}, so {label} can't be closed for you, and {blocked} {what} yet."),
                 format!("Close the game and {label}, and this will carry on by itself. {skip}"),
             )
@@ -426,10 +438,10 @@ impl Worker {
                 }
                 return true;
             }
-            self.wait_for_close(&c, format!("{label} didn't close in time."), close_it)
+            self.wait_for_close(c, format!("{label} didn't close in time."), close_it)
         } else {
             self.wait_for_close(
-                &c,
+                c,
                 format!("{label} is running, so {blocked} {what}."),
                 close_it,
             )
@@ -867,5 +879,100 @@ mod wait_tests {
         assert!(!wait_until_closed(|| true, &answers, TICK));
         drop(tx);
         assert!(!wait_until_closed(|| true, &answers, TICK));
+    }
+}
+
+#[cfg(test)]
+mod launcher_choice_tests {
+    use super::*;
+    use std::path::Path;
+
+    /// One process in a stand-in `/proc`.
+    fn process(proc_root: &Path, pid: u32, name: &str, cmdline: &str) {
+        let dir = proc_root.join(pid.to_string());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("stat"), format!("{pid} ({name}) S 1 0 0")).unwrap();
+        std::fs::write(dir.join("cmdline"), cmdline.replace(' ', "\0")).unwrap();
+    }
+
+    fn worker() -> (Worker, Receiver<Msg>, Sender<Answer>) {
+        let (tx, rx) = mpsc::channel();
+        let (answers, answer_rx) = mpsc::channel();
+        let w = Worker {
+            out: Out {
+                tx,
+                log: None,
+                last_step: Arc::default(),
+            },
+            answers: answer_rx,
+            home: PathBuf::from("/nonexistent"),
+            reopen: Vec::new(),
+            next: Vec::new(),
+            settings: Vec::new(),
+            title: None,
+        };
+        (w, rx, answers)
+    }
+
+    /// Runs the choice on another thread, as the page does, and hands each
+    /// message to `on`.
+    fn choose(proc_root: &Path, mut on: impl FnMut(&Msg, &Sender<Answer>)) -> bool {
+        let (mut w, rx, answers) = worker();
+        let c = Control::watching(Launcher::Steam, proc_root);
+        let t = std::thread::spawn(move || {
+            w.close_or_wait(&c, "G", "it can't be added to", "add it", "skip it")
+        });
+        while let Ok(m) = rx.recv_timeout(Duration::from_secs(10)) {
+            on(&m, &answers);
+        }
+        // A worker still waiting for an answer gets a closed channel, so a
+        // wrong turn fails the test rather than hanging it.
+        drop(answers);
+        t.join().unwrap()
+    }
+
+    fn a_game_running() -> tempfile::TempDir {
+        let tmp = tempfile::tempdir().unwrap();
+        process(tmp.path(), 10, "steam", "/usr/bin/steam");
+        process(tmp.path(), 11, "reaper", "reaper SteamLaunch AppId=1 -- g");
+        tmp
+    }
+
+    #[test]
+    fn a_launcher_that_is_not_running_needs_nothing_said() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(choose(tmp.path(), |_, _| panic!("something was said")));
+    }
+
+    #[test]
+    fn with_a_game_running_it_waits_and_skip_leaves_the_settings_alone() {
+        let tmp = a_game_running();
+        let (mut waited, mut left_alone) = (false, false);
+        let closed = choose(tmp.path(), |m, answers| match m {
+            Msg::Waiting(text, _) => {
+                waited = text.starts_with("A game is running from Steam");
+                answers.send(Answer::No).unwrap();
+            }
+            Msg::Question(..) => panic!("offered to close it under a running game"),
+            Msg::Note(n) => left_alone = n.ends_with("were left alone."),
+            _ => {}
+        });
+        assert!(!closed && waited && left_alone);
+    }
+
+    #[test]
+    fn with_a_game_running_it_carries_on_once_the_player_closes_both() {
+        let tmp = a_game_running();
+        let mut over = false;
+        let closed = choose(tmp.path(), |m, _| match m {
+            Msg::Waiting(..) => {
+                for pid in ["10", "11"] {
+                    std::fs::remove_dir_all(tmp.path().join(pid)).unwrap();
+                }
+            }
+            Msg::WaitOver => over = true,
+            _ => {}
+        });
+        assert!(closed && over);
     }
 }

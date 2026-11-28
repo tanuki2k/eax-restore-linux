@@ -88,9 +88,11 @@ fn has_genuine_vcrun(prefix: &Path) -> bool {
     })
 }
 
-/// Phase 1: what the install left, as it is now. Changes nothing.
+/// Phase 1: what the install left, as it is now. Changes nothing, beyond
+/// first putting back the records of an install that was cut short.
 pub fn survey(at: &Location) -> Surveyed {
     let manifest_path = manifest::path_in(at.game_dir);
+    manifest::recover_set_aside(&manifest_path);
     let data = std::fs::read(&manifest_path).unwrap_or_default();
     if !data.is_empty() && manifest::is_uninstalled(&manifest_path) {
         return Surveyed::AlreadyUninstalled;
@@ -374,6 +376,16 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
         .collect();
     let _ = manifest::forget(&s.manifest, &removed_lines);
 
+    // The settings files of launchers left open: asked about once each.
+    let mut left_open: HashSet<PathBuf> = HashSet::new();
+    let mut closed = |host: &mut dyn UninstallHost, t: &Target| {
+        let closed = !left_open.contains(&t.file) && host.launcher_closed(t);
+        if !closed {
+            left_open.insert(t.file.clone());
+        }
+        closed
+    };
+
     // The launchers' DLL overrides.
     if s.launcher_lines()
         .iter()
@@ -402,7 +414,7 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
             file: rec.file.clone(),
             id: rec.id.clone(),
         };
-        if !host.launcher_closed(&t) {
+        if !closed(host, &t) {
             host.warning(&format!(
                 "{} stayed open, so the DLL override is still in {where_}.",
                 launcher.label()
@@ -442,7 +454,7 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
             file: rec.file.clone(),
             id: rec.id.clone(),
         };
-        if !host.launcher_closed(&t) {
+        if !closed(host, &t) {
             r.launcher_left.push(line);
             continue;
         }
@@ -828,6 +840,8 @@ mod tests {
     /// launcher: `closed` is whether the launcher could be closed.
     struct Quiet {
         closed: bool,
+        /// How often a launcher was asked to be closed.
+        asked: u32,
     }
     impl Host for Quiet {
         fn game_running(&mut self) -> bool {
@@ -839,6 +853,7 @@ mod tests {
     }
     impl UninstallHost for Quiet {
         fn launcher_closed(&mut self, _: &Target) -> bool {
+            self.asked += 1;
             self.closed
         }
         fn remove_registry(&mut self, _: &RegistryWork) -> bool {
@@ -888,6 +903,34 @@ mod tests {
     }
 
     #[test]
+    fn a_launcher_left_open_is_not_asked_about_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (game, launcher) = steam_install(tmp.path());
+        // A second record in the same launcher file: the CPU thread limit.
+        let vdf = tmp.path().join("localconfig.vdf");
+        let env = format!(
+            "LAUNCHERENV:heroic\t{}\t20530\tVAR\t__ABSENT__\t8",
+            vdf.display()
+        );
+        let m = manifest::path_in(&game);
+        let text = std::fs::read_to_string(&m).unwrap();
+        touch(&m, &format!("{text}{env}\n"));
+        let s = found(survey(&at(&game)));
+        let choices = Choices {
+            remove: s.files.iter().map(|f| f.path.clone()).collect(),
+            ..Choices::default()
+        };
+        let mut host = Quiet {
+            closed: false,
+            asked: 0,
+        };
+        execute(&s, &choices, &mut host, "now");
+        assert_eq!(host.asked, 1);
+        let left = std::fs::read_to_string(&m).unwrap();
+        assert!(left.contains(&launcher) && left.contains(&env), "{left}");
+    }
+
+    #[test]
     fn keeping_the_dll_override_is_a_partial_uninstall_not_a_failure() {
         let tmp = tempfile::tempdir().unwrap();
         let (game, launcher) = steam_install(tmp.path());
@@ -898,7 +941,15 @@ mod tests {
             keep_launcher: s.launcher_lines(),
             ..Choices::default()
         };
-        let r = execute(&s, &choices, &mut Quiet { closed: true }, "now");
+        let r = execute(
+            &s,
+            &choices,
+            &mut Quiet {
+                closed: true,
+                asked: 0,
+            },
+            "now",
+        );
         assert!(!game.join("dsound.dll").exists());
         assert!(!r.fully_uninstalled);
         assert!(r.partly_uninstalled);
@@ -927,7 +978,15 @@ mod tests {
             ..Choices::default()
         };
         // Steam stayed open, so the override couldn't come out.
-        let r = execute(&s, &choices, &mut Quiet { closed: false }, "now");
+        let r = execute(
+            &s,
+            &choices,
+            &mut Quiet {
+                closed: false,
+                asked: 0,
+            },
+            "now",
+        );
         assert!(!r.fully_uninstalled);
         assert!(!r.partly_uninstalled);
         assert!(r.launcher_kept.is_empty());

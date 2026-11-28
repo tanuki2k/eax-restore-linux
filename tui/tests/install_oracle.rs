@@ -223,7 +223,6 @@ fn plan(kind: &Kind, w: &World) -> Plan {
         game_settings,
         crash_markers: HashMap::new(),
         companions: Vec::new(),
-        sound_log: false,
     }
 }
 
@@ -431,6 +430,14 @@ fn reinstalls_carry_the_last_install_over() {
         before: Some("profile_install_answers"),
         profile: true,
         ..kind("Steam, game settings again")
+    });
+    // The launcher first, then the registry: the launcher record stays.
+    compare(Kind {
+        make: "make_world; reg() { OVERRIDE_CHOICE=2 install_answers \"$@\"; }",
+        install: "reg",
+        before: Some("install_answers"),
+        registry: true,
+        ..kind("Steam, launch options then registry")
     });
     // The registry first, then the launcher: the registry records stay.
     compare(Kind {

@@ -80,6 +80,26 @@ class Cleanup(unittest.TestCase):
         self.assertEqual(read(self.w.outside), "keep me")
         self.assertTrue(os.path.isdir(self.w.orphan))  # not empty: the restored original is there
 
+    def test_orphan_removal_leaves_other_bak_files_alone(self):
+        o = next(e for e in self.entries().values() if e["state"] == "orphan")
+        # A mod's own copies: not a name this project gives a backup, and older.
+        theirs = [f"{self.w.orphan}/dsound.dll.bak", f"{self.w.orphan}/alsoft.ini.bakery"]
+        for p in theirs:
+            write(p, "theirs")
+            os.utime(p, (1, 1))
+        cleanup.remove_install(o, "/nonexistent", self.tmp.name + "/s")
+        self.assertEqual(read(f"{self.w.orphan}/dsound.dll"), "original")
+        self.assertEqual([read(p) for p in theirs], ["theirs", "theirs"])
+        self.assertFalse(os.path.exists(f"{self.w.orphan}/alsoft.ini"))
+
+    def test_the_oldest_backup_is_by_the_stamp_in_its_name(self):
+        o = next(e for e in self.entries().values() if e["state"] == "orphan")
+        newer = f"{self.w.orphan}/dsound.dll.bak.20260202_000000"
+        write(newer, "ours, from a reinstall")
+        os.utime(newer, (1, 1))
+        cleanup.remove_install(o, "/nonexistent", self.tmp.name + "/s")
+        self.assertEqual(read(f"{self.w.orphan}/dsound.dll"), "original")
+
     def test_dry_run_changes_nothing(self):
         before = sorted(os.path.join(d, f) for d, _, fs in os.walk(self.tmp.name) for f in fs)
         for e in self.entries().values():

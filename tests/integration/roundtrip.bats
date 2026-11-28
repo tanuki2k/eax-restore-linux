@@ -132,6 +132,23 @@ setup() {
     [ ! -e "$GAME/.eax-restore-manifest.txt.prev" ]
 }
 
+@test "a reinstall with the registry keeps the launcher record, and uninstall restores the tree" {
+    # The fake builds carry the marks a reinstall knows its own files by;
+    # without them it backs them up as the game's own.
+    local dll
+    while IFS= read -r dll; do echo 'DSOAL OpenAL Soft' >> "$dll"; done \
+        < <(find "$HOME/.local/share/eax-restore-linux" -name '*.dll')
+    snapshot "$BATS_TEST_TMPDIR/before"
+    install_answers "$BATS_TEST_TMPDIR/in"; run_script "$BATS_TEST_TMPDIR/in"
+    OVERRIDE_CHOICE=2 install_answers "$BATS_TEST_TMPDIR/in2"; run_script "$BATS_TEST_TMPDIR/in2"
+    grep -q 'INSTALLATION COMPLETE' "$OUT" || { tail -30 "$OUT"; false; }
+    [ "$(grep -c '^LAUNCHER:steam' "$GAME/.eax-restore-manifest.txt")" -eq 1 ]
+    uninstall_answers "$BATS_TEST_TMPDIR/un"; run_script "$BATS_TEST_TMPDIR/un"
+    snapshot "$BATS_TEST_TMPDIR/after"
+    ! grep -q '"dsound"=' "$PREFIX/user.reg"
+    diff <(grep -v 'pfx/user.reg' "$BATS_TEST_TMPDIR/before") <(grep -v 'pfx/user.reg' "$BATS_TEST_TMPDIR/after") || { tail -25 "$OUT"; false; }
+}
+
 @test "a reinstall keeps the registry record of the last install" {
     OVERRIDE_CHOICE=2 install_answers "$BATS_TEST_TMPDIR/in"; run_script "$BATS_TEST_TMPDIR/in"
     grep -q '^REGISTRY:OVERRIDE:dsound' "$GAME/.eax-restore-manifest.txt"

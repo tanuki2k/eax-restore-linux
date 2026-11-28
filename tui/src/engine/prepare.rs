@@ -441,7 +441,6 @@ impl Facts {
                     })
                 })
                 .collect(),
-            sound_log: false,
         }
     }
 

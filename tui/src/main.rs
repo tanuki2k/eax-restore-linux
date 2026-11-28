@@ -73,6 +73,9 @@ fn main() -> Result<()> {
         println!("eax-restore {}", eax_restore::build_info::label());
         return Ok(());
     }
+    if eax_restore::engine::process::running_as_root() {
+        anyhow::bail!("Running Wine or Protontricks as root will permanently break your prefix permissions, so run eax-restore as your normal user, without sudo.");
+    }
     if args.first().is_some_and(|a| a == "config") {
         return config_command(&args[1..]);
     }

@@ -496,6 +496,11 @@ start_manifest() {
     # finish_run_log merges them back instead of losing them.
     if [ -n "${2:-}" ] && [ -s "$1" ] && ! manifest_is_uninstalled "$1" && cp -p "$1" "$1.prev" 2>/dev/null; then
         MANIFEST_PREV="$1.prev"
+        # Locked until the script ends, however it ends: the TUI merges back a
+        # set-aside copy it finds unlocked, taking its run to have been cut short.
+        if command -v flock >/dev/null 2>&1 && exec {MANIFEST_LOCK_FD}<"$MANIFEST_PREV"; then
+            flock -n "$MANIFEST_LOCK_FD" || true
+        fi
     fi
     printf '%s\n' "$MANIFEST_HEADER" > "$1"
 }

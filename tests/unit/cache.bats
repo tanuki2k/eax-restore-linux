@@ -121,3 +121,14 @@ PY
     [ "$MANIFEST_PREV" == "$m.prev" ] && grep -q '^CONFIG:x' "$m.prev"
     [ "$(cat "$m")" == "$MANIFEST_HEADER" ]
 }
+
+@test "start_manifest locks the set-aside copy while the install runs, so the TUI leaves it alone" {
+    command -v flock >/dev/null 2>&1 || skip "flock isn't installed"
+    load_script_functions
+    load_src cache
+    local m="$BATS_TEST_TMPDIR/manifest"
+    printf 'CONFIG:old\n' > "$m"
+    start_manifest "$m" keep_previous
+    ! flock -n "$m.prev" true
+}
+

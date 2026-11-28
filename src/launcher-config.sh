@@ -35,6 +35,13 @@ launcher_kind() {
     esac
 }
 
+# Usage: heroic_pids
+# Heroic's processes, less its comet helper (GOG's overlay and achievements):
+# comet stays on after Heroic's window is closed for as long as a game runs.
+heroic_pids() {
+    pgrep -af "$HEROIC_PROC_RE" 2>/dev/null | awk '$2 !~ /(^|\/)comet$/ { print $1 }'
+}
+
 # Usage: launcher_native_pids <steam|heroic>
 # The launcher's processes outside any Flatpak sandbox: a sandboxed Steam is
 # also a process called "steam", so a plain pgrep can't tell the two apart,
@@ -43,7 +50,7 @@ launcher_native_pids() {
     local pid
     while read -r pid; do
         grep -q 'app-flatpak-' "/proc/$pid/cgroup" 2>/dev/null || echo "$pid"
-    done < <(if [ "$1" == "steam" ]; then pgrep -x steam; else pgrep -f "$HEROIC_PROC_RE"; fi 2>/dev/null)
+    done < <(if [ "$1" == "steam" ]; then pgrep -x steam; else heroic_pids; fi 2>/dev/null)
 }
 
 # Usage: launcher_running <steam|heroic>
@@ -52,7 +59,7 @@ launcher_running() {
         *:flatpak) flatpak ps --columns=application 2>/dev/null | grep -qx "$(launcher_flatpak_id "$1")" ;;
         *:native) [ -n "$(launcher_native_pids "$1")" ] ;;
         steam:) pgrep -x steam >/dev/null 2>&1 ;;
-        heroic:) pgrep -f "$HEROIC_PROC_RE" >/dev/null 2>&1 ;;
+        heroic:) [ -n "$(heroic_pids)" ] ;;
         *) return 1 ;;
     esac
 }
@@ -90,7 +97,7 @@ launcher_game_running() {
         return
     fi
     local roots
-    roots="$(pgrep -f "$HEROIC_PROC_RE" 2>/dev/null | tr '\n' ' ')"
+    roots="$(heroic_pids | tr '\n' ' ')"
     [ -n "$roots" ] || return 1
     # This script's own processes are left out: a command line that happens
     # to mention Heroic, or this check's own pattern, isn't a game.
@@ -203,7 +210,9 @@ reopen_launchers() {
     for entry in "${LAUNCHERS_TO_REOPEN[@]}"; do
         label="${entry%%$'\x1f'*}"
         IFS=$'\x1f' read -r -a cmd <<< "${entry#*$'\x1f'}"
-        if setsid -f "${cmd[@]}" >/dev/null 2>&1 </dev/null; then
+        # A launcher left holding the install's lock would hold it until it quits.
+        if ( [ -z "${MANIFEST_LOCK_FD:-}" ] || exec {MANIFEST_LOCK_FD}<&-
+             setsid -f "${cmd[@]}" >/dev/null 2>&1 </dev/null ); then
             print_status "Reopened ${label}." "$GREEN"
         else
             print_warning_arrow "Couldn't reopen ${label}, so you'll need to start it yourself."
@@ -564,6 +573,16 @@ launcher_override_where() {
 # wait for the player to close it, carrying on by itself once it's gone (piped
 # input still presses Enter). Returns 1 if the player skipped.
 wait_for_launcher_closed() {
+    launcher_running "$1" || return 0
+    # Once skipped, the rest of the run leaves that launcher's file alone too,
+    # rather than putting the same question again.
+    local which="$1:${OVERRIDE_FILE:-}"
+    [ -z "${LAUNCHER_SKIPPED[$which]:-}" ] || return 1
+    _wait_for_launcher_closed "$@" && return 0
+    LAUNCHER_SKIPPED[$which]=1
+    return 1
+}
+_wait_for_launcher_closed() {
     local label answer asked key rest rc
     label="$(launcher_label "$1")"
     launcher_running "$1" || return 0
@@ -697,6 +716,56 @@ _apply_dsoal_log_env() {
     LAUNCHER_CHANGE=""
 }
 
+# Usage: previous_launcher_old <record key> <value in place now>
+# When the value in place is one the last install set, prints what was there
+# before it: a record written on top must keep that, or uninstall would "put
+# back" this script's own earlier change. A record key is a manifest line's
+# fields up to its old value, ending in a tab.
+previous_launcher_old() {
+    local line rest
+    for line in "${PREV_LAUNCHER_LINES[@]}"; do
+        [[ "$line" == "$1"* ]] || continue
+        rest="${line#"$1"}"
+        [ "${rest#*$'\t'}" == "$2" ] || continue
+        printf '%s' "${rest%%$'\t'*}"
+        return 0
+    done
+    return 1
+}
+
+# Usage: carry_launcher_lines
+# After the launcher step: a reinstall that didn't write over one of the last
+# install's launcher settings (another override method, a launcher left open,
+# a failed save) keeps that record while the setting is still in place, so
+# uninstall can still put it back.
+carry_launcher_lines() {
+    local line key have written current
+    local -a f
+    for line in "${PREV_LAUNCHER_LINES[@]}"; do
+        mapfile -t -d $'\t' f < <(printf '%s' "${line#*:}")
+        local OVERRIDE_LAUNCHER="${f[0]}" OVERRIDE_FILE="${f[1]}" OVERRIDE_ID="${f[2]}"
+        [ -f "$OVERRIDE_FILE" ] || continue
+        if [[ "$line" == LAUNCHERENV:* ]]; then
+            key="LAUNCHERENV:${f[0]}"$'\t'"${f[1]}"$'\t'"${f[2]}"$'\t'"${f[3]}"$'\t'
+        else
+            key="LAUNCHER:${f[0]}"$'\t'"${f[1]}"$'\t'"${f[2]}"$'\t'
+        fi
+        written=0
+        while IFS= read -r have; do
+            [[ "$have" == "$key"* ]] && { written=1; break; }
+        done < "$INSTALL_MANIFEST"
+        [ "$written" -eq 0 ] || continue
+        if [[ "$line" == LAUNCHERENV:* ]]; then
+            [ "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "${f[3]}")" == "${f[5]}" ] || continue
+        else
+            current="$(launcher_override_get)"
+            [ "$OVERRIDE_LAUNCHER" == "steam" ] && current="$(launch_options_without_dsoal_log "$current")"
+            [ "$current" == "${f[4]}" ] || continue
+        fi
+        printf '%s\n' "$line" >> "$INSTALL_MANIFEST"
+    done
+}
+
 # Usage: _write_launcher_override
 # Writes the override into the current target (OVERRIDE_LAUNCHER / _FILE /
 # _ID), reads it back and records it in the manifest. Returns 1 when it
@@ -761,7 +830,9 @@ _write_launcher_override() {
         DEPLOY_FAILURES=$(( ${DEPLOY_FAILURES:-0} + 1 ))
         return 1
     fi
-    printf 'LAUNCHER:%s\t%s\t%s\t%s\t%s\n' "$OVERRIDE_LAUNCHER" "$OVERRIDE_FILE" "$OVERRIDE_ID" "$old" "$new" >> "$INSTALL_MANIFEST"
+    local first
+    first="$(previous_launcher_old "LAUNCHER:${OVERRIDE_LAUNCHER}"$'\t'"${OVERRIDE_FILE}"$'\t'"${OVERRIDE_ID}"$'\t' "$old")" || first="$old"
+    printf 'LAUNCHER:%s\t%s\t%s\t%s\t%s\n' "$OVERRIDE_LAUNCHER" "$OVERRIDE_FILE" "$OVERRIDE_ID" "$first" "$new" >> "$INSTALL_MANIFEST"
     log_cmd "launcher override: $OVERRIDE_FILE [$OVERRIDE_ID] '$old' -> '$new'"
     print_status "Set: WINEDLLOVERRIDES in $(launcher_override_where)"
 }
@@ -819,7 +890,9 @@ _write_launcher_env() {
         || [ "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var")" != "$val" ]; then
         return 1
     fi
-    printf 'LAUNCHERENV:heroic\t%s\t%s\t%s\t%s\t%s\n' "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var" "$old" "$val" >> "$INSTALL_MANIFEST"
+    local first
+    first="$(previous_launcher_old "LAUNCHERENV:heroic"$'\t'"${OVERRIDE_FILE}"$'\t'"${OVERRIDE_ID}"$'\t'"${var}"$'\t' "$old")" || first="$old"
+    printf 'LAUNCHERENV:heroic\t%s\t%s\t%s\t%s\t%s\n' "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var" "$first" "$val" >> "$INSTALL_MANIFEST"
     log_cmd "launcher env: $OVERRIDE_FILE [$OVERRIDE_ID] $var '$old' -> '$val'"
 }
 

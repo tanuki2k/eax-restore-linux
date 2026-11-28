@@ -238,6 +238,7 @@ impl Installed {
     /// `None` when the folder holds no live install.
     pub fn read(game_dir: &Path, home: &Path) -> Option<Self> {
         let manifest_path = manifest::path_in(game_dir);
+        manifest::recover_set_aside(&manifest_path);
         if !manifest::is_live(&manifest_path) {
             return None;
         }

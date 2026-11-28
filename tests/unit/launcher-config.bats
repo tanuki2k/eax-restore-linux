@@ -270,3 +270,70 @@ make_heroic() {
     vdf_set_launch_options "$f" 7 "$v"
     grep -qF '"a\tb\\c"' "$f"
 }
+
+# ---- records across a reinstall ---------------------------------------------
+
+# A Heroic game whose override is the one an earlier install set from nothing.
+heroic_after_an_install() {
+    log_cmd() { :; }   # logging.sh redirects all output when sourced
+    OVERRIDE_LAUNCHER=heroic OVERRIDE_ID=1 OVERRIDE_FILE="$BATS_TEST_TMPDIR/1.json"
+    GAME_DIR="$BATS_TEST_TMPDIR" GAME_NAME=G INSTALL_MANIFEST="$BATS_TEST_TMPDIR/manifest"
+    printf '{"1":{"enviromentOptions":[{"key":"WINEDLLOVERRIDES","value":"dsound=n,b"}]}}' > "$OVERRIDE_FILE"
+    : > "$INSTALL_MANIFEST"
+    PREV_LAUNCHER_LINES=("LAUNCHER:heroic"$'\t'"$OVERRIDE_FILE"$'\t'"1"$'\t'"__ABSENT__"$'\t'"dsound=n,b")
+}
+
+@test "reinstall: an override changed on top of the last one still records the first original" {
+    heroic_after_an_install
+    PRIMARY_DLL_NAME=openal32
+    _write_launcher_override
+    [ "$(cut -f4 "$INSTALL_MANIFEST")" == "__ABSENT__" ] || { cat "$INSTALL_MANIFEST"; false; }
+    [ "$(cut -f5 "$INSTALL_MANIFEST")" == "dsound=n,b;openal32=n,b" ]
+}
+
+@test "reinstall: a last-install record still in the launcher is carried over once" {
+    heroic_after_an_install
+    carry_launcher_lines
+    carry_launcher_lines
+    [ "$(cat "$INSTALL_MANIFEST")" == "${PREV_LAUNCHER_LINES[0]}" ]
+}
+
+@test "reinstall: a record the player has since changed isn't carried over" {
+    heroic_after_an_install
+    printf '{"1":{"enviromentOptions":[{"key":"WINEDLLOVERRIDES","value":"mine=n"}]}}' > "$OVERRIDE_FILE"
+    carry_launcher_lines
+    [ ! -s "$INSTALL_MANIFEST" ]
+}
+
+# ---- what counts as Heroic running -----------------------------------------
+
+# Stands in for pgrep -a: the given "pid command line" rows.
+pgrep_shows() {
+    PGREP_ROWS="$(printf '%s\n' "$@")"
+    pgrep() { [[ "$1" == *a* ]] && printf '%s\n' "$PGREP_ROWS" || printf '%s\n' "$PGREP_ROWS" | awk '{ print $1 }'; }
+}
+
+@test "heroic running: its comet helper, left after the window closes, doesn't count" {
+    pgrep_shows "7 /usr/lib/heroic-games-launcher/app.asar.unpacked/build/bin/x64/linux/comet --from-heroic --quit"
+    OVERRIDE_FILE=""
+    ! launcher_running heroic
+}
+
+@test "heroic running: Heroic itself counts, beside comet" {
+    pgrep_shows "7 /usr/lib/heroic-games-launcher/x/comet --from-heroic" "8 /usr/lib/electron/electron /usr/lib/heroic-games-launcher/app.asar"
+    OVERRIDE_FILE=""
+    launcher_running heroic
+    [ "$(heroic_pids)" == "8" ]
+}
+
+# ---- skipping the wait ------------------------------------------------------
+
+@test "a skipped launcher isn't asked about again" {
+    OVERRIDE_FILE="$BATS_TEST_TMPDIR/1.json"
+    launcher_running() { return 0; }
+    # The player says No to closing it.
+    offer_close_launcher() { echo asked >> "$BATS_TEST_TMPDIR/asked"; LAUNCHER_CLOSE_DECLINED=1; return 1; }
+    ! wait_for_launcher_closed heroic remove "type 's'"
+    ! wait_for_launcher_closed heroic remove "type 's'"
+    [ "$(wc -l < "$BATS_TEST_TMPDIR/asked")" -eq 1 ]
+}

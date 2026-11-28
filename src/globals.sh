@@ -70,6 +70,7 @@ EAX_UNIFIED_PRODUCT_CODE="{89661B04-C646-4412-B6D3-5E19F02F1F37}"
 # function" that's simply missing from Wine's builtin, despite the genuine
 # DLL being correctly installed and verified present.
 MANIFEST_PREV=""    # the previous manifest set aside by start_manifest during an install
+MANIFEST_LOCK_FD="" # the lock on it, which says the install is still running
 TEMP_FILES_AT_EXIT=()   # temp files (.reg patches, the visible database) removed at exit if still there
 VCRUN_DLL_NAMES=("concrt140" "msvcp140" "msvcp140_1" "msvcp140_2" "msvcp140_atomic_wait" "msvcp140_codecvt_ids" "vcamp140" "vccorlib140" "vcomp140" "vcruntime140" "vcruntime140_1")
 
@@ -288,3 +289,6 @@ BROWSE_STACK_COLUMNS=104
 declare -A EAX_IMPOSSIBLE_FALLBACK_STEAM=(
     [70]=1
 )
+
+# Launchers (name:settings file) the player skipped waiting for this run.
+declare -gA LAUNCHER_SKIPPED=()

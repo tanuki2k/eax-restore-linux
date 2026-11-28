@@ -57,6 +57,12 @@ fn processes(proc_root: &Path) -> Vec<Proc> {
 
 /// `heroic-games-launcher|com\.heroicgameslauncher\.hgl|/heroic/heroic|Heroic[^/]*\.AppImage`
 fn is_heroic(args: &str) -> bool {
+    // Heroic's comet helper (GOG's overlay and achievements) stays on after
+    // its window is closed for as long as a game runs.
+    let program = args.split(' ').next().unwrap_or_default();
+    if program.rsplit('/').next() == Some("comet") {
+        return false;
+    }
     if args.contains("heroic-games-launcher")
         || args.contains("com.heroicgameslauncher.hgl")
         || args.contains("/heroic/heroic")
@@ -111,6 +117,16 @@ impl Control {
             // running on the machine is never seen, closed or reopened.
             proc_root: std::env::var_os("EAX_RESTORE_PROC_ROOT")
                 .map_or_else(|| PathBuf::from("/proc"), PathBuf::from),
+        }
+    }
+
+    /// A native launcher among the processes under `proc_root`.
+    #[cfg(test)]
+    pub(crate) fn watching(launcher: Launcher, proc_root: &Path) -> Self {
+        Control {
+            launcher,
+            flatpak: false,
+            proc_root: proc_root.to_path_buf(),
         }
     }
 
@@ -309,6 +325,10 @@ mod tests {
         assert!(is_heroic("/home/u/Apps/Heroic-2.15.AppImage"));
         assert!(!is_heroic("/home/u/Heroic/x.AppImage"));
         assert!(!is_heroic("/usr/bin/steam"));
+        // Heroic's helper stays on after the window closes, while a game runs.
+        assert!(!is_heroic(
+            "/usr/lib/heroic-games-launcher/app.asar.unpacked/build/bin/x64/linux/comet --from-heroic --quit"
+        ));
     }
 
     #[test]

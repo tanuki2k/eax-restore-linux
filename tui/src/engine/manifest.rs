@@ -330,16 +330,69 @@ fn joined<'a>(kept: impl Iterator<Item = &'a [u8]>) -> Vec<u8> {
     out
 }
 
+fn set_aside_path(manifest: &Path) -> PathBuf {
+    let mut name = manifest.as_os_str().to_owned();
+    name.push(".prev");
+    PathBuf::from(name)
+}
+
+/// An install cut short (a closed terminal, a crash) never carried the last
+/// manifest's records over: puts them back after what that run wrote, as the
+/// script's `finish_run_state` does on its way out. It can't be left to the
+/// way out here, so whatever next reads the install calls this first.
+pub fn recover_set_aside(manifest: &Path) {
+    let prev = set_aside_path(manifest);
+    let Ok(mut file) = std::fs::File::open(&prev) else {
+        return;
+    };
+    // Locked: its install is still running, here or in another program.
+    if matches!(file.try_lock(), Err(std::fs::TryLockError::WouldBlock)) {
+        return;
+    }
+    let mut old = Vec::new();
+    if std::io::Read::read_to_end(&mut file, &mut old).is_err() {
+        return;
+    }
+    let new = std::fs::read(manifest).unwrap_or_default();
+    // Nothing to merge into a manifest that says it was uninstalled since.
+    if !is_uninstalled(manifest) {
+        let mut seen = std::collections::HashSet::new();
+        let carried = old
+            .split(|&b| b == b'\n')
+            .filter(|l| !l.starts_with(b"#") || new.is_empty());
+        let merged = joined(
+            new.split(|&b| b == b'\n')
+                .chain(carried)
+                .filter(|l| !l.is_empty() && seen.insert(l.to_vec())),
+        );
+        // Kept for another go when it can't be written.
+        if replace(manifest, &merged).is_err() {
+            return;
+        }
+    }
+    let _ = std::fs::remove_file(prev);
+}
+
+/// Locks the manifest [`start`] set aside for as long as the result lives,
+/// so [`recover_set_aside`] leaves a running install's alone. A program that
+/// ends, however it ends, lets go of it. The script takes the same lock.
+pub fn hold(set_aside: &Path) -> Option<std::fs::File> {
+    let file = std::fs::File::open(set_aside).ok()?;
+    file.try_lock().ok()?;
+    Some(file)
+}
+
 /// Starts a new manifest with the format header. With `keep_previous` the
 /// old one is set aside first as `<manifest>.prev` (returned): an install
 /// carries its records over only near the end, so a run that is cut short
 /// can merge them back instead of losing them.
 pub fn start(manifest: &Path, keep_previous: bool) -> Result<Option<PathBuf>> {
     let mut prev = None;
+    // One still there is from a run that was cut short: copying over it
+    // would lose its records for good.
+    recover_set_aside(manifest);
     if keep_previous && is_live(manifest) {
-        let mut name = manifest.as_os_str().to_owned();
-        name.push(".prev");
-        let path = PathBuf::from(name);
+        let path = set_aside_path(manifest);
         if std::fs::copy(manifest, &path).is_ok() {
             prev = Some(path);
         }
@@ -631,5 +684,67 @@ mod tests {
         std::fs::write(&m, uninstalled_marker("2026-11-13T00:00:00Z")).unwrap();
         assert!(is_uninstalled(&m) && !is_live(&m));
         assert_eq!(start(&m, true).unwrap(), None);
+    }
+}
+
+#[cfg(test)]
+mod set_aside_tests {
+    use super::*;
+
+    #[test]
+    fn what_a_cut_short_install_set_aside_is_merged_back() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = path_in(tmp.path());
+        let prev = tmp.path().join(".eax-restore-manifest.txt.prev");
+        // As `start` and the first copy leave it, with the old one beside it.
+        std::fs::write(&m, format!("{HEADER}\n/g/dsound.dll\n")).unwrap();
+        std::fs::write(
+            &prev,
+            format!("{HEADER}\n/g/dsound.dll\nLAUNCHER:x\nCONFIG:y\n"),
+        )
+        .unwrap();
+        recover_set_aside(&m);
+        assert_eq!(
+            std::fs::read_to_string(&m).unwrap(),
+            format!("{HEADER}\n/g/dsound.dll\nLAUNCHER:x\nCONFIG:y\n")
+        );
+        assert!(!prev.exists());
+    }
+
+    #[test]
+    fn a_running_installs_set_aside_is_left_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = path_in(tmp.path());
+        std::fs::write(&m, format!("{HEADER}\nCONFIG:old\n")).unwrap();
+        let prev = start(&m, true).unwrap().unwrap();
+        let running = hold(&prev);
+        recover_set_aside(&m);
+        assert!(prev.exists());
+        assert!(!std::fs::read_to_string(&m).unwrap().contains("CONFIG:old"));
+        // Over, however it ended: now it's there to be recovered.
+        drop(running);
+        recover_set_aside(&m);
+        assert!(!prev.exists());
+        assert!(std::fs::read_to_string(&m).unwrap().contains("CONFIG:old"));
+    }
+
+    #[test]
+    fn nothing_set_aside_leaves_the_manifest_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = path_in(tmp.path());
+        recover_set_aside(&m);
+        assert!(!m.exists());
+    }
+
+    #[test]
+    fn a_next_install_does_not_write_over_what_was_set_aside() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = path_in(tmp.path());
+        std::fs::write(&m, format!("{HEADER}\nCONFIG:old\n")).unwrap();
+        start(&m, true).unwrap();
+        // Cut short here, then installed again.
+        start(&m, true).unwrap();
+        recover_set_aside(&m);
+        assert!(std::fs::read_to_string(&m).unwrap().contains("CONFIG:old"));
     }
 }
