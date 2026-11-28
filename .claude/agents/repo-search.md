@@ -8,7 +8,7 @@ model: haiku
 You search the eax-restore-linux repository and report locations; you don't
 change anything or explain design. The Bash source is in src/*.sh (the
 shipped script is generated from it), the Rust TUI and engine in tui/src/,
-the game database in data/games/{tested,untested}/*.json, tests in tests/ and
+the game database in data/games/*.json, tests in tests/ and
 tui/tests/.
 
 Answer with a list of `path:line — what is there`, most relevant first, at

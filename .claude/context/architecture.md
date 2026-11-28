@@ -59,11 +59,11 @@ launcher).
   branch (the release workflow's dry run uses `stable`) — handy locally; the `dev` workflow no longer needs them.
 - **Syntax-check after any edit:** `bash -n dist/eax-restore-linux.sh`
 - **Shellcheck (if installed):** `shellcheck dist/eax-restore-linux.sh`
-- **After editing the database** (`data/games/{tested,untested}/*.json` or
+- **After editing the database** (`data/games/*.json` or
   `data/drafts/*.json`, never `game-database.json` directly): `tools/format-game-database.sh` (canonical key order, empty/default fields
   dropped), then `tools/build-game-database.sh` (regenerates `game-database.json`).
   CI (`.github/workflows/game-database.yml`) runs `check-jsonschema --schemafile
-  data/schema.json` over all three folders plus both scripts' `--check` modes; the build
+  data/schema.json` over both folders plus both scripts' `--check` modes; the build
   also fails if a game's file name is in more than one folder.
   To find what a new game setting should change, compare the game's config files
   (and the prefix's registry files) before and after switching its sound options

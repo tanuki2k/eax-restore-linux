@@ -18,7 +18,7 @@ edit the eleven config formats (`ini`, `ini_braces`, `set_commands`, `key_value`
 
 - `dist/eax-restore-linux.sh` is built from `src/*.sh` by `./build.sh` (order in
   its `COMPONENTS` array). Edit `src/`, then rebuild.
-- `game-database.json` is built from `data/games/{tested,untested}/<id>.json`
+- `game-database.json` is built from `data/games/<id>.json`
   (`data/drafts/` never ships). Edit those, then run
   `tools/format-game-database.sh` and `tools/build-game-database.sh`.
 
