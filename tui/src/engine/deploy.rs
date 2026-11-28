@@ -74,6 +74,9 @@ pub fn deploy_copy(src: &Path, dest: &Path, manifest_path: &Path) -> bool {
         let _ = manifest::append(manifest_path, dest.as_os_str().as_bytes());
         return true;
     }
+    // Anything there now is a part of the copy ([`handle_conflict`] cleared
+    // it).
+    let _ = std::fs::remove_file(dest);
     // The newest backup, as the script's glob loop leaves it.
     if dest.symlink_metadata().is_err() {
         if let Some(last) = files::backups(dest).pop() {
@@ -112,6 +115,8 @@ mod tests {
 
         // A copy from nowhere fails and puts the newest backup back.
         std::fs::write(d.join("dsound.dll.bak.20250101_000000"), "older").unwrap();
+        // A part of the copy left behind, as a full disk leaves one.
+        std::fs::write(&target, "PART").unwrap();
         assert!(!deploy_copy(&d.join("missing"), &target, &m));
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "the game's");
     }

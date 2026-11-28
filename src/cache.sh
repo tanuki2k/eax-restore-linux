@@ -486,6 +486,32 @@ check_target_writable() {
     exit 1
 }
 
+# Usage: recover_set_aside <manifest file>
+# Merges back the copy start_manifest set aside, left by a run that never got
+# to its exit work (a forced kill, a power cut). Returns 1, leaving it, while
+# its install still holds the lock, or when it can't be merged.
+recover_set_aside() {
+    local prev="$1.prev"
+    [ -f "$prev" ] || return 0
+    if command -v flock >/dev/null 2>&1; then flock -n "$prev" true || return 1; fi
+    merge_set_aside "$1"
+}
+
+# Usage: merge_set_aside <manifest file>
+# recover_set_aside without the lock check, for the run that holds it.
+merge_set_aside() {
+    local prev="$1.prev"
+    # Nothing to merge into a manifest that says it was uninstalled since.
+    if ! manifest_is_uninstalled "$1"; then
+        { [ -f "$1" ] && cat "$1"
+          # An empty or missing manifest takes the old one's header too.
+          if [ -s "$1" ]; then grep -v '^#' "$prev"; else cat "$prev"; fi
+        } | awk 'NF && !seen[$0]++' > "$prev.merged" && mv -f "$prev.merged" "$1" \
+            || { rm -f "$prev.merged"; return 1; }
+    fi
+    rm -f "$prev"
+}
+
 # Usage: start_manifest <manifest file>
 # Starts a manifest afresh: empties it and writes MANIFEST_HEADER as its
 # first line.
@@ -494,7 +520,10 @@ start_manifest() {
     # With a second argument the old manifest is set aside first: an install
     # carries its records over only near the end, so if the run is cut short
     # finish_run_log merges them back instead of losing them.
-    if [ -n "${2:-}" ] && [ -s "$1" ] && ! manifest_is_uninstalled "$1" && cp -p "$1" "$1.prev" 2>/dev/null; then
+    # Returns 1, changing nothing, when that copy can't be made.
+    if [ -n "${2:-}" ]; then recover_set_aside "$1" || return 1; fi
+    if [ -n "${2:-}" ] && [ -s "$1" ] && ! manifest_is_uninstalled "$1"; then
+        cp -p "$1" "$1.prev" 2>/dev/null || { rm -f "$1.prev" 2>/dev/null; return 1; }
         MANIFEST_PREV="$1.prev"
         # Locked until the script ends, however it ends: the TUI merges back a
         # set-aside copy it finds unlocked, taking its run to have been cut short.
@@ -538,6 +567,8 @@ deploy_copy() {
     record_deploy_failure "$2"
     # The copy failed after the original was moved aside: put it back, so the
     # game isn't left without its file (and with nothing for uninstall to find).
+    # Anything there now is a part of our copy (handle_conflict cleared it).
+    rm -f "$2" 2>/dev/null
     local b last=""
     for b in "$2".bak.[0-9]*_[0-9]*; do [ -e "$b" ] && last="$b"; done
     if [ ! -e "$2" ] && [ -n "$last" ] && mv "$last" "$2"; then

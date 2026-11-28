@@ -156,7 +156,8 @@ their execution order in the assembled script):
    `is_genuine_dll`, `parse_selection`, `is_steamos`, `install_packages` (apt /
    pacman / dnf via sudo; pre-flight and the fzf offer), and the manifest-trust and
    backup helpers (`manifest_file_is_ours`, `looks_like_our_file`,
-   `manifest_is_uninstalled`, `oldest_backup`, `swap_in`).
+   `manifest_is_uninstalled`, `original_backup`, `manifest_records_config`,
+   `config_file_is_bare`, `swap_in`).
 6. **`guards.sh`** — refuses root / Steam Gaming Mode, runs before any real work
    starts.
    `logging.sh` (also before `detection.sh`) writes the per-run timestamped log
@@ -319,7 +320,9 @@ download only on change, verify integrity (`unzip -tq` + the pinned SHA256 via
 `verify_checksum`, or a live GitHub-published digest via `verify_or_confirm`), and keep
 the existing cache on a failed download. Stable DSOAL is the pinned
 `DSOAL_PINNED_REV` (`src/globals.sh`): advancing it after testing a newer archive build
-is part of the release routine. `game-database.json` is fetched separately (from the
+is part of the release routine. Check a new build's `dsound.dll` still contains
+"DSOAL" (and its OpenAL Soft DLL "OpenAL Soft" or "ALSOFT_"): uninstall only
+deletes files that do (`looks_like_our_file`). `game-database.json` is fetched separately (from the
 branch `DATA_BRANCH` names: `main` in a stable build, `dev` in a dev build, which `build.sh`
 stamps like the version; cached as `game-database.v3.json`, named for the schema) by
 `ensure_game_database()` (called on demand from step 1's scan and several other call
@@ -339,6 +342,18 @@ mechanism), uninstall falls back to a scan for known filenames (`dsound.dll`,
 `dsoal-aldrv.dll`, `OpenAL32.dll`, etc.) that lists only files whose content is what
 this script puts there (`looks_like_our_file`) — a last resort that's less precise
 than the manifest path, so avoid removing/renaming the manifest mechanism itself.
+Even with a manifest, a listed file is only removed while `looks_like_our_file`
+still holds: a game update's file in its place is left, with its backups. The
+backup put back is the newest that isn't this script's own output, else the
+oldest (`original_backup`), and only backups of our own output are deleted.
+A config file's own path is listed when the install created it (there's a
+`CONFIG:` line for it too); uninstall removes it after reverting, if only blank
+lines, headers and braces are left. In a prefix shared with another game, its
+`drive_c/windows` files and registry keys stay; `games_sharing_prefix` ignores a
+game listing nothing else, so what's left can be removed by uninstalling that
+game again. A record with only gone or replaced files becomes the
+"uninstalled" marker. A reinstall first merges back a `.prev` copy a killed run
+left (`recover_set_aside`), and stops if it can't set the old manifest aside.
 Uninstall drops what it removed from the manifest as it goes (`manifest_forget_paths`)
 and rewrites the rest at the very end; a reinstall carries the last install's
 registry, VC++ and file records over (`manifest_dedupe` removes repeats).

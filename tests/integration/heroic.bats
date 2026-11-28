@@ -19,8 +19,8 @@ install_heroic() {
 
 @test "install deploys to the game folder and the prefix Heroic uses" {
     install_heroic
-    [ "$(cat "$GAME/dsoal-aldrv.dll")" == "fake soft_oal 32" ]
-    [ "$(cat "$PREFIX/drive_c/windows/syswow64/dsound.dll")" == "fake dsound Win32" ]
+    [ "$(cat "$GAME/dsoal-aldrv.dll")" == "fake OpenAL Soft 32" ]
+    [ "$(cat "$PREFIX/drive_c/windows/syswow64/dsound.dll")" == "fake DSOAL dsound Win32" ]
     grep -q "dsoal-aldrv.dll" "$GAME/.eax-restore-manifest.txt"
 }
 

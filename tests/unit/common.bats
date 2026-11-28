@@ -95,13 +95,28 @@ setup() { load_script_functions; F="$BATS_TEST_TMPDIR/file"; }
     ! looks_like_our_file "$BATS_TEST_TMPDIR/g/alsoft.ini"
 }
 
-@test "oldest_backup: by the timestamp in the name, ignoring other .bak files" {
+@test "original_backup: the newest backup that isn't this script's own output" {
     f="$BATS_TEST_TMPDIR/dsound.dll"
-    : > "$f.bak.20240102_000000"; : > "$f.bak.20230101_000000"; : > "$f.bak-mine"
-    touch -d '2020-01-01' "$f.bak.20240102_000000"
-    [ "$(oldest_backup "$f")" == "$f.bak.20230101_000000" ]
+    echo v1 > "$f.bak.20230101_000000"; echo "DSOAL" > "$f.bak.20240102_000000"; : > "$f.bak-mine"
+    [ "$(original_backup "$f")" == "$f.bak.20230101_000000" ]
+    # A game update, backed up by a reinstall, is the file to put back.
+    echo v2 > "$f.bak.20250101_000000"
+    [ "$(original_backup "$f")" == "$f.bak.20250101_000000" ]
+}
+
+@test "original_backup: the oldest when every backup looks like ours" {
+    f="$BATS_TEST_TMPDIR/dsound.dll"
+    echo "DSOAL a" > "$f.bak.20230101_000000"; echo "DSOAL b" > "$f.bak.20240102_000000"
+    [ "$(original_backup "$f")" == "$f.bak.20230101_000000" ]
     rm "$f".bak.2*
-    ! oldest_backup "$f"
+    ! original_backup "$f"
+}
+
+@test "looks_like_our_file: the empty dsound.vxd older releases made, and a backup judged by another name" {
+    : > "$BATS_TEST_TMPDIR/dsound.vxd"
+    looks_like_our_file "$BATS_TEST_TMPDIR/dsound.vxd"
+    echo DSOAL > "$BATS_TEST_TMPDIR/x.bak.1"
+    looks_like_our_file "$BATS_TEST_TMPDIR/x.bak.1" dsound.dll
 }
 
 @test "swap_in writes through a symlink and keeps it a symlink" {
@@ -156,4 +171,16 @@ sel() { parse_selection "$1" "$2"; local i out=""; for ((i = 1; i <= $1; i++)); 
 
 @test "parse_selection: unrecognised tokens are ignored" {
     [ "$(sel 3 "banana 2")" == "010" ]
+}
+
+@test "parse_selection: y, yes and all mean everything" {
+    for a in y Y yes all; do [ "$(sel 3 "$a")" == "111" ]; done
+}
+
+@test "parse_selection: an answer with nothing it understands fails and selects nothing" {
+    local rc=0; parse_selection 3 "nope" || rc=$?
+    [ "$rc" -eq 1 ]
+    [ "${SELECTED[*]}" == "0 0 0" ]
+    parse_selection 3 "^2"
+    parse_selection 3 "banana 2"
 }

@@ -25,7 +25,7 @@ uninstall_rest() { uninstall_answers "$BATS_TEST_TMPDIR/full"; tail -n +3 "$BATS
     grep -q "INSTALLATION COMPLETE" "$OUT" || { tail -30 "$OUT"; false; }
     ! plain | grep -q "SELECT OPERATION"
     ! plain | grep -q "Enter the full path"
-    [ "$(cat "$GAME/dsound.dll")" == "fake dsound Win32" ]
+    [ "$(cat "$GAME/dsound.dll")" == "fake DSOAL dsound Win32" ]
 }
 
 @test "ACTION=uninstall with GAME_DIR puts everything back, with no installed-games list" {

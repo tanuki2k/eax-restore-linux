@@ -568,6 +568,28 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
         .as_ref()
         .filter(|p| !p.path.as_os_str().is_empty() && p.path.join("drive_c/windows").is_dir());
 
+    // Before the runtimes, so a stop here has changed nothing and a run cut
+    // short during one still has the last record.
+    manifest::recover_set_aside(&m);
+    let prev = read_previous(&m);
+    let prev_manifest = match manifest::start(&m, true) {
+        Ok(prev) => prev,
+        Err(_) => {
+            host.warning(
+                "Couldn't save a copy of what the last install changed, so nothing was changed. Check that the drive has free space and that no other install of this game is still running.",
+            );
+            r.failures.push(m.display().to_string());
+            return r;
+        }
+    };
+    // Held to the end of the install.
+    let _running = prev_manifest.as_deref().and_then(manifest::hold);
+    for line in manifest::version_lines(plan.engine, &plan.dsoal_version, &plan.openal_version) {
+        append(&m, line.as_bytes());
+    }
+    for line in &prev.state {
+        append(&m, line);
+    }
     if let Some(p) = &plan.prefix {
         host.step("Installing Creative's OpenAL runtime into the prefix");
         r.openal_runtime = p.install_openal_runtime();
@@ -631,17 +653,6 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
         r.eax_unified = Some(o);
     }
 
-    manifest::recover_set_aside(&m);
-    let prev = read_previous(&m);
-    let prev_manifest = manifest::start(&m, true).ok().flatten();
-    // Held to the end of the install.
-    let _running = prev_manifest.as_deref().and_then(manifest::hold);
-    for line in manifest::version_lines(plan.engine, &plan.dsoal_version, &plan.openal_version) {
-        append(&m, line.as_bytes());
-    }
-    for line in &prev.state {
-        append(&m, line);
-    }
     if let Some(line) = vcrun_record {
         append(&m, line);
     }

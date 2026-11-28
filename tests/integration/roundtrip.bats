@@ -13,10 +13,10 @@ setup() {
     install_answers "$BATS_TEST_TMPDIR/in"
     run_script "$BATS_TEST_TMPDIR/in"
     grep -q "INSTALLATION COMPLETE" "$OUT" || { tail -30 "$OUT"; false; }
-    [ "$(cat "$GAME/dsoal-aldrv.dll")" == "fake soft_oal 32" ]
-    [ "$(cat "$GAME/dsound.dll")" == "fake dsound Win32" ]
+    [ "$(cat "$GAME/dsoal-aldrv.dll")" == "fake OpenAL Soft 32" ]
+    [ "$(cat "$GAME/dsound.dll")" == "fake DSOAL dsound Win32" ]
     ls "$GAME"/dsound.dll.bak.* >/dev/null
-    [ "$(cat "$PREFIX/drive_c/windows/syswow64/dsound.dll")" == "fake dsound Win32" ]
+    [ "$(cat "$PREFIX/drive_c/windows/syswow64/dsound.dll")" == "fake DSOAL dsound Win32" ]
     [ -f "$GAME/.eax-restore-manifest.txt" ]
     grep -q "dsoal-aldrv.dll" "$GAME/.eax-restore-manifest.txt"
 }
@@ -52,9 +52,9 @@ setup() {
     install_answers "$BATS_TEST_TMPDIR/in"
     run_script "$BATS_TEST_TMPDIR/in"
     grep -q "Detected Architecture: 64-bit" <(sed 's/\x1b\[[0-9;]*m//g' "$OUT") || { tail -30 "$OUT"; false; }
-    [ "$(cat "$GAME/dsound.dll")" == "fake dsound Win64" ]
-    [ "$(cat "$GAME/dsoal-aldrv.dll")" == "fake soft_oal 64" ]
-    [ "$(cat "$PREFIX/drive_c/windows/system32/dsound.dll")" == "fake dsound Win64" ]
+    [ "$(cat "$GAME/dsound.dll")" == "fake DSOAL dsound Win64" ]
+    [ "$(cat "$GAME/dsoal-aldrv.dll")" == "fake OpenAL Soft 64" ]
+    [ "$(cat "$PREFIX/drive_c/windows/system32/dsound.dll")" == "fake DSOAL dsound Win64" ]
 }
 
 @test "registry route: the override lands in the prefix's user.reg, not in Steam's options" {
@@ -186,9 +186,9 @@ make_side_by_side_world() {
     install_answers "$BATS_TEST_TMPDIR/in"; echo "" >> "$BATS_TEST_TMPDIR/in"
     run_script "$BATS_TEST_TMPDIR/in"
     grep -q "INSTALLATION COMPLETE" "$OUT" || { tail -40 "$OUT"; false; }
-    [ "$(cat "$ROOT/bin/dsound.dll")" == "fake dsound Win32" ]
-    [ "$(cat "$ROOT/bin_Crossplay/dsound.dll")" == "fake dsound Win32" ]
-    [ "$(cat "$ROOT/bin_Crossplay/dsoal-aldrv.dll")" == "fake soft_oal 32" ]
+    [ "$(cat "$ROOT/bin/dsound.dll")" == "fake DSOAL dsound Win32" ]
+    [ "$(cat "$ROOT/bin_Crossplay/dsound.dll")" == "fake DSOAL dsound Win32" ]
+    [ "$(cat "$ROOT/bin_Crossplay/dsoal-aldrv.dll")" == "fake OpenAL Soft 32" ]
     grep -qF "$ROOT/bin_Crossplay/dsound.dll" "$ROOT/bin/.eax-restore-manifest.txt"
     uninstall_answers "$BATS_TEST_TMPDIR/un"; run_script "$BATS_TEST_TMPDIR/un"
     snapshot "$BATS_TEST_TMPDIR/after"
@@ -222,4 +222,64 @@ make_side_by_side_world() {
     grep -q 'DSOAL_LOGLEVEL=4' "$VDF"
     ! grep -q 'WINEDLLOVERRIDES' "$VDF"
     grep -q "Turning on sound logging" "$OUT"
+}
+
+@test "uninstall leaves a file a game update replaced, and keeps its backup" {
+    install_answers "$BATS_TEST_TMPDIR/in"; run_script "$BATS_TEST_TMPDIR/in"
+    printf 'updated by the game\n' > "$GAME/dsound.dll"
+    uninstall_answers "$BATS_TEST_TMPDIR/un"; run_script "$BATS_TEST_TMPDIR/un"
+    [ "$(cat "$GAME/dsound.dll")" == "updated by the game" ] || { tail -30 "$OUT"; false; }
+    [ "$(cat "$GAME"/dsound.dll.bak.*)" == "original dsound" ]
+    [ ! -e "$GAME/dsoal-aldrv.dll" ]
+    grep -q "uninstalled" "$GAME/.eax-restore-manifest.txt"
+}
+
+@test "uninstall asks again when the file answer makes no sense" {
+    install_answers "$BATS_TEST_TMPDIR/in"; run_script "$BATS_TEST_TMPDIR/in"
+    answers "$BATS_TEST_TMPDIR/un" u 1 "" "" "" nope y "" ""
+    run_script "$BATS_TEST_TMPDIR/un"
+    grep -q "not a valid option" "$OUT" || { tail -30 "$OUT"; false; }
+    [ ! -e "$GAME/dsoal-aldrv.dll" ]
+}
+
+@test "uninstall marks a record done when only restored files are left on it" {
+    install_answers "$BATS_TEST_TMPDIR/in"; run_script "$BATS_TEST_TMPDIR/in"
+    # What an uninstall leaves once the other game sharing the prefix is gone:
+    # a line whose file is the original again.
+    printf 'wine original\n' > "$PREFIX/drive_c/windows/syswow64/dsound.dll"
+    rm "$PREFIX"/drive_c/windows/syswow64/dsound.dll.bak.* 2>/dev/null || true
+    printf '%s\n' '# EAX Restore manifest, format 2' "$PREFIX/drive_c/windows/syswow64/dsound.dll" > "$GAME/.eax-restore-manifest.txt"
+    answers "$BATS_TEST_TMPDIR/un" u 1 "" "" "" "" ""
+    run_script "$BATS_TEST_TMPDIR/un" || true
+    head -n 1 "$GAME/.eax-restore-manifest.txt" | grep -q uninstalled || { tail -30 "$OUT"; false; }
+    [ "$(cat "$PREFIX/drive_c/windows/syswow64/dsound.dll")" == "wine original" ]
+}
+
+@test "uninstall names every game sharing the prefix, with the grammar to match" {
+    install_answers "$BATS_TEST_TMPDIR/in"; run_script "$BATS_TEST_TMPDIR/in"
+    local g
+    for g in "Other One" "Other Two"; do
+        mkdir -p "$STEAM/steamapps/common/$g"
+        printf '%s\n' "$STEAM/steamapps/common/$g/dsound.dll" "$PREFIX/drive_c/windows/syswow64/dsound.dll" \
+            > "$STEAM/steamapps/common/$g/.eax-restore-manifest.txt"
+    done
+    uninstall_answers "$BATS_TEST_TMPDIR/un"; run_script "$BATS_TEST_TMPDIR/un" || true
+    sed 's/\x1b\[[0-9;]*m//g' "$OUT" | tr '\n' ' ' | tr -s ' ' | grep -q "Other One and Other Two also use this prefix" || { tail -40 "$OUT"; false; }
+    [ -f "$PREFIX/drive_c/windows/syswow64/dsound.dll" ]
+    [ ! -e "$GAME/dsoal-aldrv.dll" ]
+}
+
+@test "a reinstall that can't set the last record aside stops before it changes anything" {
+    command -v flock >/dev/null 2>&1 || skip "flock isn't installed"
+    install_answers "$BATS_TEST_TMPDIR/in"; run_script "$BATS_TEST_TMPDIR/in"
+    # A set-aside copy another run still holds.
+    echo VCRUN > "$GAME/.eax-restore-manifest.txt.prev"
+    exec {held}<"$GAME/.eax-restore-manifest.txt.prev"; flock -n "$held"
+    snapshot "$BATS_TEST_TMPDIR/before"; : > "$STUB_LOG"
+    run_script "$BATS_TEST_TMPDIR/in" || true
+    exec {held}<&-
+    grep -q "couldn't save a copy" "$OUT" || { tail -30 "$OUT"; false; }
+    [ "$(grep -c 'openal' "$STUB_LOG")" -eq 0 ] || { cat "$STUB_LOG"; false; }
+    snapshot "$BATS_TEST_TMPDIR/after"
+    diff "$BATS_TEST_TMPDIR/before" "$BATS_TEST_TMPDIR/after"
 }

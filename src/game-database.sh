@@ -232,11 +232,17 @@ find_installed_game_dirs() {
 # Usage: games_sharing_prefix <prefix> <game folder to leave out>
 # The other games this script is installed in whose manifests put files in the
 # same Wine prefix (Heroic can share one between games), one folder per line.
+# A game listing nothing but the prefix's drive_c/windows doesn't count: that
+# is what's left of one uninstalled while sharing, and counting it would keep
+# the prefix's files for good. Not judged by its own folder, which the list of
+# installed games may spell differently (a symlinked library).
 games_sharing_prefix() {
     local d
     while IFS= read -r d; do
         [ "$d" == "$2" ] && continue
-        grep -qF -- "$1/" "$d/.eax-restore-manifest.txt" 2>/dev/null && printf '%s\n' "$d"
+        grep -qF -- "$1/" "$d/.eax-restore-manifest.txt" 2>/dev/null || continue
+        WIN="$1/drive_c/windows/" awk '/^\// && index($0, ENVIRON["WIN"]) != 1 { own = 1; exit } END { exit !own }' \
+            "$d/.eax-restore-manifest.txt" && printf '%s\n' "$d"
     done < <(find_installed_game_dirs)
 }
 

@@ -42,7 +42,7 @@ Now the script does the work. It puts the files in the game folder and the Wine 
 
 ## Uninstalling
 
-The manifest is what makes the uninstall safe. The script removes only what is listed there and restores your backups. If you changed a game setting yourself after the install, it leaves that alone. For an install that predates the manifest, the script falls back to looking for its known file names and only offers to remove files whose contents match what it installs. Running the uninstall twice on the same game does nothing the second time.
+The manifest is what makes the uninstall safe. The script removes only what is listed there and restores your backups. If a game update or your launcher's file check has since replaced one of those files, the script leaves it alone. If you changed a game setting yourself after the install, it leaves that alone. For an install that predates the manifest, the script falls back to looking for its known file names and only offers to remove files whose contents match what it installs. Running the uninstall twice on the same game does nothing the second time.
 
 ## Tools
 

@@ -32,7 +32,7 @@ openal_answers() {
     run_script "$BATS_TEST_TMPDIR/in"
     grep -q "INSTALLATION COMPLETE" "$OUT" || { tail -40 "$OUT"; false; }
     ! grep -q "What would you like to do" "$OUT"
-    [ "$(cat "$GAME/OpenAL32.dll")" == "fake soft_oal 32" ]
+    [ "$(cat "$GAME/OpenAL32.dll")" == "fake OpenAL Soft 32" ]
     [ "$(cat "$GAME"/OpenAL32.dll.bak.*)" == "game own openal" ]
     uninstall_answers "$BATS_TEST_TMPDIR/un"
     run_script "$BATS_TEST_TMPDIR/un"

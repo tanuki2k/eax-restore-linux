@@ -21,13 +21,28 @@ setup() {
 }
 
 @test "games_sharing_prefix: other installs with files in the same prefix" {
+    local g
     mkdir -p "$BATS_TEST_TMPDIR/a" "$BATS_TEST_TMPDIR/b" "$BATS_TEST_TMPDIR/c"
-    printf '%s\n' "/p/pfx/drive_c/windows/syswow64/dsound.dll" > "$BATS_TEST_TMPDIR/a/.eax-restore-manifest.txt"
-    printf '%s\n' "/p/pfx/drive_c/windows/syswow64/dsound.dll" > "$BATS_TEST_TMPDIR/b/.eax-restore-manifest.txt"
-    printf '%s\n' "/q/pfx/drive_c/windows/syswow64/dsound.dll" > "$BATS_TEST_TMPDIR/c/.eax-restore-manifest.txt"
+    for g in a b c; do
+        printf '%s\n' "$BATS_TEST_TMPDIR/$g/dsound.dll" "/p/pfx/drive_c/windows/syswow64/dsound.dll" > "$BATS_TEST_TMPDIR/$g/.eax-restore-manifest.txt"
+    done
+    sed -i 's|^/p/|/q/|' "$BATS_TEST_TMPDIR/c/.eax-restore-manifest.txt"
     find_installed_game_dirs() { printf '%s\n' "$BATS_TEST_TMPDIR/a" "$BATS_TEST_TMPDIR/b" "$BATS_TEST_TMPDIR/c"; }
     run games_sharing_prefix /p/pfx "$BATS_TEST_TMPDIR/a"
     [ "$output" == "$BATS_TEST_TMPDIR/b" ]
+}
+
+@test "games_sharing_prefix: a game already uninstalled but for the prefix's files no longer counts" {
+    mkdir -p "$BATS_TEST_TMPDIR/a" "$BATS_TEST_TMPDIR/b"
+    # What a's uninstall left while b shared the prefix.
+    printf '%s\n' "/p/pfx/drive_c/windows/syswow64/dsound.dll" REGISTRY:COM > "$BATS_TEST_TMPDIR/a/.eax-restore-manifest.txt"
+    # A game installed inside the prefix's drive still counts through its own files.
+    find_installed_game_dirs() { printf '%s\n' "$BATS_TEST_TMPDIR/a" "$BATS_TEST_TMPDIR/b"; }
+    run games_sharing_prefix /p/pfx "$BATS_TEST_TMPDIR/b"
+    [ "$output" == "" ]
+    printf '%s\n' "/p/pfx/drive_c/GOG/Game/dsound.dll" > "$BATS_TEST_TMPDIR/a/.eax-restore-manifest.txt"
+    run games_sharing_prefix /p/pfx "$BATS_TEST_TMPDIR/b"
+    [ "$output" == "$BATS_TEST_TMPDIR/a" ]
 }
 
 @test "steam_library_dirs: a symlinked Steam root isn't listed twice" {

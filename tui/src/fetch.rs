@@ -14,13 +14,31 @@ pub const CHANNEL: &str = match option_env!("EAX_RESTORE_CHANNEL") {
     None => "stable",
 };
 
-/// The same file the script fetches (`GAME_DATABASE_URL` in src/globals.sh).
+/// What a dev build of the script fetches (`GAME_DATABASE_URL` in src/globals.sh).
 const DATABASE_URL: &str =
     "https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/dev/game-database.json";
 
-/// The script's own cache file, so there is one saved copy on the machine.
+/// The TUI's own cache file, beside the script's: [`DATABASE_URL`] is dev's
+/// copy, which a stable script mustn't fall back to when it's offline.
 pub fn database_cache(home: &Path) -> PathBuf {
-    home.join(".local/share/eax-restore-linux/game-database.v3.json")
+    home.join(".local/share/eax-restore-linux/game-database.tui.v3.json")
+}
+
+/// [`refresh_database`] into the TUI's cache under `home`. With no download
+/// and no copy of its own yet, the script's saved copy is read (never
+/// written), so the first offline run still has a database.
+fn refresh_cached(
+    download: &dyn Fn(&str) -> Result<Vec<u8>>,
+    home: &Path,
+) -> Result<(PathBuf, bool)> {
+    let cache = database_cache(home);
+    refresh_database(download, DATABASE_URL, &cache).or_else(|e| {
+        let scripts = cache.with_file_name("game-database.v3.json");
+        match fs::read(&scripts) {
+            Ok(b) if is_usable_database(&b) => Ok((scripts, false)),
+            _ => Err(e),
+        }
+    })
 }
 
 pub fn curl_database(url: &str) -> Result<Vec<u8>> {
@@ -66,8 +84,6 @@ pub fn refresh_database(
         };
         if saved {
             fresh = true;
-            // The script's etag was for the copy that was just replaced.
-            let _ = fs::remove_file(cache.with_extension("json.etag"));
         }
     }
     if fs::read(cache).is_ok_and(|b| is_usable_database(&b)) {
@@ -82,7 +98,7 @@ pub fn ensure_database() -> Result<PathBuf> {
         .map(PathBuf::from)
         .ok_or_else(|| anyhow!("Couldn't find your home folder."))?;
     eprintln!("Updating the game database...");
-    refresh_database(&curl_database, DATABASE_URL, &database_cache(&home)).map(|(path, _)| path)
+    refresh_cached(&curl_database, &home).map(|(path, _)| path)
 }
 
 /// Where the database F5 got came from.
@@ -103,7 +119,7 @@ pub fn reload_database(
     let (path, source) = match own_file {
         Some(p) => (p.to_path_buf(), DbSource::OwnFile),
         // Not `ensure_database`: what it prints would draw over the screen.
-        None => match refresh_database(download, DATABASE_URL, &database_cache(home))? {
+        None => match refresh_cached(download, home)? {
             (path, true) => (path, DbSource::Downloaded),
             (path, false) => (path, DbSource::SavedCopy),
         },
@@ -148,13 +164,11 @@ mod tests {
     }
 
     #[test]
-    fn a_fresh_database_replaces_the_saved_one_and_drops_its_etag() {
+    fn a_fresh_database_replaces_the_saved_one() {
         let d = tempfile::tempdir().unwrap();
         let cache = db_in(d.path(), DB_OLD);
-        fs::write(d.path().join("game-database.v3.json.etag"), "\"abc\"").unwrap();
         refresh_database(&serve_db(DB_NEW), "u", &cache).unwrap();
         assert_eq!(fs::read_to_string(&cache).unwrap(), DB_NEW);
-        assert!(!d.path().join("game-database.v3.json.etag").exists());
         assert_eq!(leftovers(d.path()), ["game-database.v3.json"]);
     }
 
@@ -195,11 +209,28 @@ mod tests {
     }
 
     #[test]
-    fn the_cache_is_the_scripts_own_file() {
+    fn the_cache_is_not_the_scripts_file() {
         assert_eq!(
             database_cache(Path::new("/h")),
-            Path::new("/h/.local/share/eax-restore-linux/game-database.v3.json")
+            Path::new("/h/.local/share/eax-restore-linux/game-database.tui.v3.json")
         );
+    }
+
+    #[test]
+    fn offline_with_no_copy_of_its_own_the_scripts_is_read() {
+        let home = tempfile::tempdir().unwrap();
+        let share = home.path().join(".local/share/eax-restore-linux");
+        fs::create_dir_all(&share).unwrap();
+        let scripts = db_in(&share, DB_OLD);
+        let down = |_: &str| -> Result<Vec<u8>> { bail!("offline") };
+        let (db, from) = reload_database(None, &down, home.path()).unwrap();
+        assert_eq!(
+            (db.games[0].id.as_str(), from),
+            ("old", DbSource::SavedCopy)
+        );
+        // A download goes to the TUI's own file.
+        reload_database(None, &serve_db(DB_NEW), home.path()).unwrap();
+        assert_eq!(fs::read_to_string(scripts).unwrap(), DB_OLD);
     }
 
     #[test]

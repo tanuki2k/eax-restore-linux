@@ -132,3 +132,43 @@ PY
     ! flock -n "$m.prev" true
 }
 
+
+@test "start_manifest: merges back the copy a killed install left before replacing it" {
+    local m="$BATS_TEST_TMPDIR/m.txt"
+    printf '%s\n' "$MANIFEST_HEADER" LAUNCHER:original > "$m.prev"
+    printf '%s\n' "$MANIFEST_HEADER" /g/dsound.dll > "$m"
+    start_manifest "$m" keep_previous
+    grep -qx LAUNCHER:original "$m.prev"
+    grep -qx /g/dsound.dll "$m.prev"
+}
+
+@test "start_manifest: leaves the record alone when it can't save a copy of it" {
+    local m="$BATS_TEST_TMPDIR/m.txt"
+    printf '%s\n' "$MANIFEST_HEADER" LAUNCHER:original > "$m"
+    cp() { printf PART > "${@: -1}"; return 1; }
+    local rc=0; start_manifest "$m" keep_previous || rc=$?
+    [ "$rc" -eq 1 ]
+    grep -qx LAUNCHER:original "$m"
+    [ ! -e "$m.prev" ]
+}
+
+@test "recover_set_aside: leaves a running install's copy alone" {
+    command -v flock >/dev/null 2>&1 || skip "flock isn't installed"
+    local m="$BATS_TEST_TMPDIR/m.txt"
+    echo VCRUN > "$m.prev"; echo "$MANIFEST_HEADER" > "$m"
+    exec {fd}<"$m.prev"; flock -n "$fd"
+    local rc=0; recover_set_aside "$m" || rc=$?
+    [ "$rc" -eq 1 ]
+    [ -f "$m.prev" ]
+    exec {fd}<&-
+    recover_set_aside "$m"
+    [ ! -e "$m.prev" ] && grep -qx VCRUN "$m"
+}
+
+@test "deploy_copy: a copy that fails part way removes the partial file and puts the original back" {
+    INSTALL_MANIFEST="$BATS_TEST_TMPDIR/m.txt"
+    echo ORIGINAL > "$DIR/dsound.dll.bak.20260101_000000"
+    cp() { printf PART > "${@: -1}"; return 1; }
+    ! deploy_copy /src "$DIR/dsound.dll" Copied
+    [ "$(cat "$DIR/dsound.dll")" == ORIGINAL ]
+}

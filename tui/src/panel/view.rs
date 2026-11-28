@@ -833,13 +833,22 @@ fn uninstall_lines(p: &Panel, u: &super::UninstallView) -> Vec<Line<'static>> {
         }
         text.push(Line::from(line));
     }
+    if !u.survey.replaced.is_empty() {
+        text.push(Line::from(""));
+        text.push(Line::from(
+            "Left as they are, because they're no longer the files the install added:",
+        ));
+        for r in &u.survey.replaced {
+            text.push(Line::from(format!("  {}", short_path(p, r))));
+        }
+    }
     if !u.survey.shared_with.is_empty() {
         text.push(Line::from(""));
         let n = u.survey.shared_with.len();
         text.push(Line::from(if n == 1 {
-            "1 other game uses the same prefix, so the prefix's files stay until it's uninstalled too.".to_string()
+            "1 other game uses the same prefix, so the prefix's files stay for now. Once it's uninstalled, uninstall this game again to remove them.".to_string()
         } else {
-            format!("{n} other games use the same prefix, so the prefix's files stay until the last of them is uninstalled.")
+            format!("{n} other games use the same prefix, so the prefix's files stay for now. Once they're all uninstalled, uninstall this game again to remove them.")
         }));
     }
     text.push(Line::from(""));

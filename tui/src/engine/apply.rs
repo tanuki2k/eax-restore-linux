@@ -287,6 +287,19 @@ pub fn apply(plan: &[PlanRow], ctx: &Settings, host: &mut dyn Host) -> Report {
             r.fail(ctx.manifest);
         }
     }
+    // A file the last install created keeps its own line while a setting in
+    // it is recorded, so uninstall can still remove it.
+    let now = std::fs::read(ctx.manifest).unwrap_or_default();
+    let listed: HashSet<&[u8]> = now.split(|&b| b == b'\n').collect();
+    for path in manifest::config_paths(&now) {
+        if ctx.previous_files.contains(path)
+            && !listed.contains(path)
+            && !super::files::file_is_ours(Path::new(OsStr::from_bytes(path)))
+            && manifest::append(ctx.manifest, path).is_err()
+        {
+            r.fail(ctx.manifest);
+        }
+    }
     r
 }
 

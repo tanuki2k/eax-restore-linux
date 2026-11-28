@@ -3,7 +3,9 @@
 # ==============================================================================
 if [ "$SCRIPT_ACTION" == "u" ]; then
     # Two phases, like the install: Phase 1 (steps 1-7) asks every question
-    # and changes nothing; Phase 2 does all of it after one "Proceed?".
+    # and changes nothing; Phase 2 does all of it after one "Proceed?". (The
+    # install record is the exception: a killed install's is merged back, and
+    # one with nothing left to act on is marked finished.)
     # Fixed step count for Phase 1 (1-7) — read by print_step via the
     # STEP_TOTAL global so headers show "N/7. Label" instead of just "N. Label".
     # Step 7 ("Game Settings") only appears when the install changed any.
@@ -40,7 +42,11 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
     # isn't one of ours); dropped in Phase 2 so they can't keep the manifest
     # from ever reading as uninstalled.
     STALE_MANIFEST_LINES=()
+    # Config files the install created, dealt with once their settings are back.
+    CREATED_CONFIGS=()
+    MANIFEST_REFUSED=0
     INSTALL_MANIFEST="$GAME_DIR/.eax-restore-manifest.txt"
+    recover_set_aside "$INSTALL_MANIFEST"
     MANIFEST_FOUND=0
     REG_HAS_COM="n"
     REG_HAS_OVERRIDE="n"
@@ -114,17 +120,32 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
                 legacy_dir=1
                 if [ -L "$manifest_entry" ] || { [ -e "$manifest_entry" ] && [ ! -d "$manifest_entry" ]; }; then legacy_dir=2; fi
             fi
+            if [[ "$manifest_entry" == /* && "/$manifest_entry/" != *"/../"* ]] && ! manifest_file_is_ours "$manifest_entry" \
+                && manifest_path_in_scope "$manifest_entry" "$manifest_scope" \
+                && manifest_records_config "$INSTALL_MANIFEST" "$manifest_entry"; then
+                CREATED_CONFIGS+=("$manifest_entry")
+                continue
+            fi
             if [[ "$manifest_entry" != /* || "/$manifest_entry/" == *"/../"* ]] \
                 || { [ "$legacy_dir" -ne 1 ] && ! manifest_file_is_ours "$manifest_entry"; } \
                 || ! manifest_path_in_scope "$manifest_entry" "$manifest_scope"; then
                 print_warning_arrow "Skipped ${manifest_entry} because it isn't one of the files this script installed."
                 STALE_MANIFEST_LINES+=("$manifest_entry")
+                MANIFEST_REFUSED=1
                 continue
             fi
             [ -n "${manifest_seen[$manifest_entry]:-}" ] && continue
             manifest_seen["$manifest_entry"]=1
-            if [ -e "$manifest_entry" ] || [ -L "$manifest_entry" ]; then FILES_TO_REMOVE+=("$manifest_entry")
-            else STALE_MANIFEST_LINES+=("$manifest_entry"); fi
+            if [ ! -e "$manifest_entry" ] && [ ! -L "$manifest_entry" ]; then
+                STALE_MANIFEST_LINES+=("$manifest_entry")
+            # A game update or the launcher's file check may have put its own
+            # file where ours was.
+            elif [ "$legacy_dir" -eq 0 ] && ! looks_like_our_file "$manifest_entry"; then
+                print_warning_arrow "Left $(tilde_path "$manifest_entry") as it is, because it's no longer the file this script installed."
+                STALE_MANIFEST_LINES+=("$manifest_entry")
+            else
+                FILES_TO_REMOVE+=("$manifest_entry")
+            fi
         done < "$INSTALL_MANIFEST"
     else
         print_task "Scanning for EAX files"
@@ -176,17 +197,22 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
         shared_games="$SCAN_RESULT"
         if [ -n "$shared_games" ]; then
             PREFIX_SHARED=1
-            shared_names="$(while IFS= read -r d; do basename "$d"; done <<< "$shared_games" | paste -sd, | sed 's/,/, /g')"
-            print_warning_arrow "${shared_names} also uses this prefix, so the files and registry keys in it stay until ${shared_names} is uninstalled too."
+            # "A", "A and B", "A, B and C", with the verbs to match.
+            shared_names="$(while IFS= read -r d; do basename "$d"; done <<< "$shared_games" \
+                | awk '{ n[NR] = $0 } END { for (i = 1; i <= NR; i++) printf "%s%s", (i == 1 ? "" : i == NR ? " and " : ", "), n[i] }')"
+            shared_use="uses"; shared_be="is"
+            if [[ "$shared_games" == *$'\n'* ]]; then shared_use="use"; shared_be="are"; fi
+            print_warning_arrow "${shared_names} also ${shared_use} this prefix, so the files and registry keys in it stay for now." \
+                "Once ${shared_names} ${shared_be} uninstalled, uninstall ${GAME_NAME:-this game} again to remove them."
             kept_files=()
-            for f in "${FILES_TO_REMOVE[@]}"; do [[ "$f" == "$PREFIX_PATH/"* ]] || kept_files+=("$f"); done
+            for f in "${FILES_TO_REMOVE[@]}"; do [[ "$f" == "$PREFIX_PATH/drive_c/windows/"* ]] || kept_files+=("$f"); done
             FILES_TO_REMOVE=("${kept_files[@]}")
         fi
     fi
 
     # What was found, one line each — the steps below act on it.
     bak_count=0
-    for f in "${FILES_TO_REMOVE[@]}"; do oldest_backup "$f" >/dev/null && bak_count=$((bak_count + 1)); done
+    for f in "${FILES_TO_REMOVE[@]}"; do original_backup "$f" >/dev/null && bak_count=$((bak_count + 1)); done
     if [ ${#FILES_TO_REMOVE[@]} -eq 0 ]; then
         if [ "$MANIFEST_FOUND" -eq 1 ]; then print_status "Game files: none left to remove" ""
         else print_status "Game files: none found" ""; fi
@@ -225,6 +251,14 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
 
     if [ ${#FILES_TO_REMOVE[@]} -eq 0 ] && [ "$REG_HAS_COM" == "n" ] && [ "$REG_HAS_OVERRIDE" == "n" ] && [ "$VCRUN_PRESENT" == "n" ] && [ "$EAX_UNIFIED_INSTALLED" == "n" ] && [ ${#CONFIG_LINES[@]} -eq 0 ] && [ ${#LAUNCHER_LINES[@]} -eq 0 ] && [ ${#LAUNCHER_ENV_LINES[@]} -eq 0 ] \
         && [ ${#COMPANION_IDS[@]} -eq 0 ]; then
+        # A record listing only files that are gone or replaced is finished
+        # with, or the game would show as installed for good. Not while the
+        # prefix is shared (its lines are still to do), nor after a refused
+        # line, which may mean the record was read against the wrong folder.
+        if [ "$MANIFEST_FOUND" -eq 1 ] && [ "$PREFIX_SHARED" -eq 0 ] && [ "$MANIFEST_REFUSED" -eq 0 ] \
+            && [ ${#STALE_MANIFEST_LINES[@]} -gt 0 ]; then
+            echo "# EAX Restore: uninstalled on $(date -u +"%Y-%m-%dT%H:%M:%SZ"). Nothing left to remove." > "$INSTALL_MANIFEST"
+        fi
         print_status "Nothing from this script was found in the game folder or prefix, so there's nothing to remove." ""
         exit 0
     fi
@@ -245,15 +279,10 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
         RESTORE_TARGETS=()
         RESTORE_SOURCES=()
         for f in "${FILES_TO_REMOVE[@]}"; do
-            # The OLDEST backup, not the newest: if a reinstall ever created
-            # a redundant backup of our own previous output (cache.sh no
-            # longer does, but older installs may have left these behind),
-            # the earliest one is the one most likely to actually be the
-            # genuine original.
-            OLDEST_BAK=$(oldest_backup "$f")
-            if [ -n "$OLDEST_BAK" ]; then
+            BACKUP=$(original_backup "$f")
+            if [ -n "$BACKUP" ]; then
                 RESTORE_TARGETS+=("$f")
-                RESTORE_SOURCES+=("$OLDEST_BAK")
+                RESTORE_SOURCES+=("$BACKUP")
             fi
         done
 
@@ -284,12 +313,19 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
             printf "  %-9s  %s\n" "Enter" "remove it"
             printf "  %-9s  %s\n" "n" "keep it"
         fi
-        echo -e -n "> "
-        read_answer CONFIRM_UNINSTALL
+        while true; do
+            echo -e -n "> "
+            read_answer CONFIRM_UNINSTALL || break
+            [[ "$CONFIRM_UNINSTALL" =~ $NO_RE ]] && break
+            parse_selection "${#FILES_TO_REMOVE[@]}" "$CONFIRM_UNINSTALL" && break
+            if [ ${#FILES_TO_REMOVE[@]} -gt 1 ]; then
+                print_result "That's not a valid option — press Enter, type numbers such as 1 2 3, or type n." "$YELLOW"
+            else
+                print_result "That's not a valid option — press Enter to remove it, or type n to keep it." "$YELLOW"
+            fi
+        done
 
         if [[ ! "$CONFIRM_UNINSTALL" =~ $NO_RE ]]; then
-            parse_selection "${#FILES_TO_REMOVE[@]}" "$CONFIRM_UNINSTALL"
-
             idx=1
             for f in "${FILES_TO_REMOVE[@]}"; do
                 if [ "${SELECTED[$idx]}" == "1" ]; then
@@ -355,7 +391,7 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
         fi
     fi
     if [ "$PREFIX_SHARED" -eq 1 ] && [[ "$REMOVE_REG" =~ $YES_RE ]]; then
-        print_status "Left the Wine registry changes in place, because ${shared_names} also uses this prefix." ""
+        print_status "Left the Wine registry changes in place, because ${shared_names} also ${shared_use} this prefix." ""
         REMOVE_REG="n"
     fi
     if [[ "$REMOVE_REG" =~ $YES_RE ]] && [ -z "$APPID" ] && [ ! -d "$PREFIX_PATH/drive_c" ]; then
@@ -445,13 +481,13 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
         for i in "${!FINAL_RESTORE_TARGETS[@]}"; do
             if mv "${FINAL_RESTORE_SOURCES[$i]}" "${FINAL_RESTORE_TARGETS[$i]}"; then
                 print_status "Restored original $(basename "${FINAL_RESTORE_TARGETS[$i]}") in $(dirname "${FINAL_RESTORE_TARGETS[$i]}")"
-                # Any other timestamped backups of this target are leftover
-                # junk — most likely backups of our own prior output from
-                # before reinstalls were handled correctly, not additional
-                # genuine originals — so there's nothing left worth keeping
-                # them for. Only after the original is back: a failed
-                # restore must not cost the player their backups.
-                rm -f "${FINAL_RESTORE_TARGETS[$i]}".bak.[0-9]*_[0-9]* 2>/dev/null
+                # Backups of our own output (older versions made them on a
+                # reinstall) are junk; any other is someone's file and stays.
+                # Only after the original is back: a failed restore must not
+                # cost the player their backups.
+                for b in "${FINAL_RESTORE_TARGETS[$i]}".bak.[0-9]*_[0-9]*; do
+                    looks_like_our_file "$b" "${FINAL_RESTORE_TARGETS[$i]##*/}" && rm -f "$b"
+                done
             else
                 print_warning_arrow "Couldn't put back $(basename "${FINAL_RESTORE_TARGETS[$i]}"), so its backup was kept at $(tilde_path "${FINAL_RESTORE_SOURCES[$i]}")."
             fi
@@ -512,6 +548,19 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
         print_phase_task "Putting back game settings"
         revert_game_settings
     fi
+
+    # A config file the install created goes once its settings are back and
+    # nothing else is in it; one with a setting the player kept stays recorded.
+    for f in "${CREATED_CONFIGS[@]}"; do
+        printf '%s\n' "${GAME_SETTINGS_KEPT[@]}" | grep -qF -- $'\t'"$f"$'\t' && continue
+        if config_file_is_bare "$f"; then
+            rm -f "$f" && print_status "Removed $(basename "$f"), which the install created."
+        elif [ -f "$f" ]; then
+            print_status "Left $(basename "$f") in place, because it has other settings in it now."
+        fi
+        # One that couldn't be removed stays recorded.
+        if [ ! -e "$f" ] || ! config_file_is_bare "$f"; then STALE_MANIFEST_LINES+=("$f"); fi
+    done
 
     # Last of all, so an uninstall that stops part way (Ctrl-C, a failed
     # registry cleanup) still has the manifest to go on. What was done is

@@ -54,6 +54,57 @@
         check_target_writable "${COMPANION_PREFIXES[$i]}/drive_c/windows/system32" "${COMPANION_NAMES[$i]}'s Proton prefix"
     done
 
+    # Manifest of everything THIS run actually deploys, so uninstall only ever
+    # touches files the script itself put there (never a pre-existing file,
+    # which handle_conflict backs up for uninstall to put back).
+    INSTALL_MANIFEST="$GAME_DIR/.eax-restore-manifest.txt"
+
+    # On a reinstall, files this script placed last time (e.g. dsound.dll)
+    # are still sitting there and will look like a "conflict" to
+    # handle_conflict() below — but they're not a genuine original worth
+    # backing up, they're just our own previous output. Capture the old
+    # manifest's file list BEFORE truncating it so conflict handling can
+    # tell the two apart and skip a backup that would otherwise bury the
+    # real original (if one exists) under a backup of our own DLL.
+    # Its CONFIG: lines (game settings changed last time) are kept too, so
+    # apply_game_settings can keep each setting's original value and carry
+    # over the ones still in effect.
+    declare -A PREV_MANIFEST_FILES
+    PREV_CONFIG_LINES=()
+    # And its LAUNCHER: lines, for an override that's still in place: the
+    # launcher step finds it "already set" and keeps the line, so uninstall
+    # can still put back what was there before the first install.
+    PREV_LAUNCHER_LINES=()
+    # Its registry, VC++ and companion records, and its files, are carried over
+    # too (below): a reinstall that chooses differently (another engine or
+    # override method) doesn't undo what the last one put down, so uninstall
+    # still has to know about it.
+    PREV_STATE_LINES=()
+    PREV_FILE_LINES=()
+    # First, so what a killed install recorded is read below too.
+    recover_set_aside "$INSTALL_MANIFEST"
+    if [ -s "$INSTALL_MANIFEST" ]; then
+        while IFS= read -r line; do
+            [[ "$line" == /* ]] && { PREV_MANIFEST_FILES["$line"]=1; PREV_FILE_LINES+=("$line"); }
+            [[ "$line" == REGISTRY:* || "$line" == VCRUN || "$line" == VCRUN:* || "$line" == VCRUN$'\t'* || "$line" == EAXUNIFIED ]] && PREV_STATE_LINES+=("$line")
+            [[ "$line" == CONFIG:* ]] && { upgrade_config_line "$line"; PREV_CONFIG_LINES+=("$UPGRADED_LINE"); }
+            [[ "$line" == LAUNCHER:* || "$line" == LAUNCHERENV:* ]] && PREV_LAUNCHER_LINES+=("$line")
+        done < "$INSTALL_MANIFEST"
+    fi
+
+    # Before the runtimes below, so a stop here has changed nothing and a run
+    # cut short during one still has the last record.
+    if ! start_manifest "$INSTALL_MANIFEST" keep_previous; then
+        print_error "The script couldn't save a copy of what the last install changed, so it stopped" \
+            "before changing anything."
+        print_paragraph "Check that the drive has free space and that no other install of ${GAME_NAME:-the game} is" \
+            "still running, then try again."
+        exit 1
+    fi
+    # Which builds went in, as comments every reader skips; the TUI shows them.
+    [ "$ENGINE_CHOICE" == "1" ] && [ -n "$DSOAL_SELECTED_LABEL" ] && echo "# DSOAL: ${DSOAL_SELECTED_LABEL//$'\n'/ }" >> "$INSTALL_MANIFEST"
+    [ -n "$OAL_SELECTED_LABEL" ] && echo "# OpenAL Soft: ${OAL_SELECTED_LABEL//$'\n'/ }" >> "$INSTALL_MANIFEST"
+    [ ${#PREV_STATE_LINES[@]} -gt 0 ] && printf '%s\n' "${PREV_STATE_LINES[@]}" >> "$INSTALL_MANIFEST"
     # One bar step per STATUS: header below: OpenAL runtime, game folder,
     # configurations, plus VC++ (installing it, or setting up one that's
     # already there), the prefix copy and game settings when those run.
@@ -96,54 +147,13 @@
         install_eax_unified && EAX_UNIFIED_INSTALLED_THIS_RUN="1"
     fi
 
-    # Manifest of everything THIS run actually deploys, so uninstall only ever
-    # touches files the script itself put there (never a pre-existing file,
-    # which handle_conflict backs up for uninstall to put back).
-    INSTALL_MANIFEST="$GAME_DIR/.eax-restore-manifest.txt"
-
-    # On a reinstall, files this script placed last time (e.g. dsound.dll)
-    # are still sitting there and will look like a "conflict" to
-    # handle_conflict() below — but they're not a genuine original worth
-    # backing up, they're just our own previous output. Capture the old
-    # manifest's file list BEFORE truncating it so conflict handling can
-    # tell the two apart and skip a backup that would otherwise bury the
-    # real original (if one exists) under a backup of our own DLL.
-    # Its CONFIG: lines (game settings changed last time) are kept too, so
-    # apply_game_settings can keep each setting's original value and carry
-    # over the ones still in effect.
-    declare -A PREV_MANIFEST_FILES
-    PREV_CONFIG_LINES=()
-    # And its LAUNCHER: lines, for an override that's still in place: the
-    # launcher step finds it "already set" and keeps the line, so uninstall
-    # can still put back what was there before the first install.
-    PREV_LAUNCHER_LINES=()
-    # Its registry, VC++ and companion records, and its files, are carried over
-    # too (below): a reinstall that chooses differently (another engine or
-    # override method) doesn't undo what the last one put down, so uninstall
-    # still has to know about it.
-    PREV_STATE_LINES=()
-    PREV_FILE_LINES=()
-    if [ -s "$INSTALL_MANIFEST" ]; then
-        while IFS= read -r line; do
-            [[ "$line" == /* ]] && { PREV_MANIFEST_FILES["$line"]=1; PREV_FILE_LINES+=("$line"); }
-            [[ "$line" == REGISTRY:* || "$line" == VCRUN || "$line" == VCRUN:* || "$line" == VCRUN$'\t'* || "$line" == EAXUNIFIED ]] && PREV_STATE_LINES+=("$line")
-            [[ "$line" == CONFIG:* ]] && { upgrade_config_line "$line"; PREV_CONFIG_LINES+=("$UPGRADED_LINE"); }
-            [[ "$line" == LAUNCHER:* || "$line" == LAUNCHERENV:* ]] && PREV_LAUNCHER_LINES+=("$line")
-        done < "$INSTALL_MANIFEST"
-    fi
-
-    DEPLOY_FAILURES=0
-
-    start_manifest "$INSTALL_MANIFEST" keep_previous
-    # Which builds went in, as comments every reader skips; the TUI shows them.
-    [ "$ENGINE_CHOICE" == "1" ] && [ -n "$DSOAL_SELECTED_LABEL" ] && echo "# DSOAL: ${DSOAL_SELECTED_LABEL//$'\n'/ }" >> "$INSTALL_MANIFEST"
-    [ -n "$OAL_SELECTED_LABEL" ] && echo "# OpenAL Soft: ${OAL_SELECTED_LABEL//$'\n'/ }" >> "$INSTALL_MANIFEST"
-    [ ${#PREV_STATE_LINES[@]} -gt 0 ] && printf '%s\n' "${PREV_STATE_LINES[@]}" >> "$INSTALL_MANIFEST"
     # "VCRUN:OVERRIDES" when only the overrides were set and the runtime was
     # there already, so uninstall doesn't say this script installed it.
     [ "$VCRUN_INSTALLED_THIS_RUN" == "1" ] && echo "VCRUN" >> "$INSTALL_MANIFEST"
     [ "$VCRUN_INSTALLED_THIS_RUN" == "2" ] && echo "VCRUN:OVERRIDES" >> "$INSTALL_MANIFEST"
     [ "$EAX_UNIFIED_INSTALLED_THIS_RUN" == "1" ] && echo "EAXUNIFIED" >> "$INSTALL_MANIFEST"
+
+    DEPLOY_FAILURES=0
 
     print_phase_task "Deploying files to local game folder"
 

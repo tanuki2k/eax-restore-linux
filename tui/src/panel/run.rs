@@ -716,11 +716,7 @@ impl Worker {
                 }
             }
             Job::Uninstall { survey, choices } => {
-                let when = std::process::Command::new("date")
-                    .args(["-u", "+%Y-%m-%dT%H:%M:%SZ"])
-                    .output()
-                    .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-                    .unwrap_or_default();
+                let when = uninstall::utc_now();
                 let r = {
                     let log = self.out.log_path();
                     let mut on_step = sender(self.out.clone());

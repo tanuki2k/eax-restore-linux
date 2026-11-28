@@ -33,8 +33,7 @@ const PREFIX_FILES: [&str; 3] = ["dsound.dll", "dsoal-aldrv.dll", "OpenAL32.dll"
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Removal {
     pub path: PathBuf,
-    /// The oldest timestamped backup: the one most likely to be the
-    /// player's own original.
+    /// The timestamped backup to put back ([`files::original_backup`]).
     pub backup: Option<PathBuf>,
 }
 
@@ -59,6 +58,8 @@ pub struct Survey {
     pub manifest_found: bool,
     pub recorded: Recorded,
     pub files: Vec<Removal>,
+    /// Recorded files left alone, since something else is in them now.
+    pub replaced: Vec<PathBuf>,
     /// Other games installed into the same prefix: the prefix's files and
     /// registry keys stay until the last of them is uninstalled.
     pub shared_with: Vec<PathBuf>,
@@ -88,7 +89,8 @@ fn has_genuine_vcrun(prefix: &Path) -> bool {
     })
 }
 
-/// Phase 1: what the install left, as it is now. Changes nothing, beyond
+/// Phase 1: what the install left, as it is now. Changes nothing but the
+/// install record: one with nothing left to act on is marked finished, after
 /// first putting back the records of an install that was cut short.
 pub fn survey(at: &Location) -> Surveyed {
     let manifest_path = manifest::path_in(at.game_dir);
@@ -127,6 +129,19 @@ pub fn survey(at: &Location) -> Surveyed {
         (Recorded::default(), found)
     };
 
+    // A game update or the launcher's file check may have put its own file
+    // where ours was.
+    let (replaced, kept): (Vec<PathBuf>, Vec<PathBuf>) = paths.into_iter().partition(|p| {
+        manifest_found
+            && !files::is_legacy_hrtf_dir(p.as_os_str().as_bytes())
+            && !files::looks_like_our_file(p)
+    });
+    paths = kept;
+    let mut recorded = recorded;
+    recorded
+        .stale
+        .extend(replaced.iter().map(|p| p.as_os_str().as_bytes().to_vec()));
+
     let vcrun_present =
         recorded.vcrun || recorded.vcrun_overrides || at.prefix.is_some_and(has_genuine_vcrun);
 
@@ -135,19 +150,10 @@ pub fn survey(at: &Location) -> Surveyed {
         let touches_prefix =
             !paths.is_empty() || recorded.registry_com || recorded.registry_override.is_some();
         if touches_prefix {
-            let needle = [pfx.as_os_str().as_bytes(), b"/"].concat();
-            shared_with = at
-                .installed_dirs
-                .iter()
-                .filter(|d| d.as_path() != at.game_dir)
-                .filter(|d| {
-                    std::fs::read(manifest::path_in(d))
-                        .is_ok_and(|m| m.windows(needle.len()).any(|w| w == needle))
-                })
-                .cloned()
-                .collect();
+            shared_with = games_sharing_prefix(pfx, at.game_dir, at.installed_dirs);
             if !shared_with.is_empty() {
-                paths.retain(|p| !p.as_os_str().as_bytes().starts_with(&needle));
+                let windows = pfx.join("drive_c/windows");
+                paths.retain(|p| !p.starts_with(&windows));
             }
         }
     }
@@ -155,7 +161,7 @@ pub fn survey(at: &Location) -> Surveyed {
     let files = paths
         .into_iter()
         .map(|path| Removal {
-            backup: files::oldest_backup(&path),
+            backup: files::original_backup(&path),
             path,
         })
         .collect::<Vec<_>>();
@@ -170,6 +176,17 @@ pub fn survey(at: &Location) -> Surveyed {
         && recorded.launcher.is_empty()
         && recorded.companions.is_empty();
     if nothing {
+        // A record listing only files that are gone or replaced is finished
+        // with, or the game would show as installed for good. Not while the
+        // prefix is shared (its lines are still to do), nor after a refused
+        // line, which may mean the record was read against the wrong folder.
+        if manifest_found
+            && shared_with.is_empty()
+            && recorded.refused.is_empty()
+            && !recorded.stale.is_empty()
+        {
+            let _ = std::fs::write(&manifest_path, manifest::uninstalled_marker(&utc_now()));
+        }
         return Surveyed::Nothing;
     }
     Surveyed::Found(Box::new(Survey {
@@ -177,6 +194,7 @@ pub fn survey(at: &Location) -> Surveyed {
         manifest_found,
         recorded,
         files,
+        replaced,
         shared_with,
         vcrun_present,
         settings,
@@ -299,12 +317,13 @@ pub struct Report {
     pub settings_kept: Vec<String>,
 }
 
-/// Every timestamped backup of `target`, removed once its original is back:
-/// any others are leftovers of an older install's own output.
-fn remove_other_backups(target: &Path) {
-    for b in files::backups(target) {
-        let _ = std::fs::remove_file(b);
-    }
+/// The time now, as the "uninstalled" marker writes it.
+pub fn utc_now() -> String {
+    std::process::Command::new("date")
+        .args(["-u", "+%Y-%m-%dT%H:%M:%SZ"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
 }
 
 /// `when` is the UTC time for the "uninstalled" marker.
@@ -341,7 +360,9 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
     for f in &chosen {
         let Some(bak) = &f.backup else { continue };
         if std::fs::rename(bak, &f.path).is_ok() {
-            remove_other_backups(&f.path);
+            // Only after the original is back: a failed restore must not
+            // cost the player their backups.
+            files::remove_our_backups(&f.path);
             r.restored.push(f.path.clone());
         } else {
             r.restore_failed.push((f.path.clone(), bak.clone()));
@@ -541,9 +562,37 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
         }
     }
 
+    // A config file the install created goes once its settings are back and
+    // nothing else is in it; one with a setting the player kept stays
+    // recorded.
+    let mut stale = s.recorded.stale.clone();
+    for p in &s.recorded.created {
+        let line = p.as_os_str().as_bytes();
+        let field = [b"\t".as_slice(), line, b"\t"].concat();
+        if settings_kept
+            .iter()
+            .any(|k| k.windows(field.len()).any(|w| w == field))
+        {
+            continue;
+        }
+        if files::config_file_is_bare(p) {
+            if std::fs::remove_file(p).is_ok() {
+                host.detail(&format!("Removed {}, which the install created", name(p)));
+            }
+        } else if p.is_file() {
+            host.detail(&format!(
+                "Left {} in place, because it has other settings in it now",
+                name(p)
+            ));
+        }
+        // One that couldn't be removed stays recorded.
+        if !p.exists() || !files::config_file_is_bare(p) {
+            stale.push(line.to_vec());
+        }
+    }
+
     // Last of all, so an uninstall that stops part way still has the
     // manifest to go on: what was done is dropped from it.
-    let stale = s.recorded.stale.clone();
     let _ = manifest::forget(&s.manifest, &stale);
     let kept: Vec<Vec<u8>> = settings_kept
         .into_iter()
@@ -674,16 +723,22 @@ fn rewrite_manifest(
 }
 
 /// Every game folder with a live install whose manifest names `prefix`,
-/// other than `game_dir`.
+/// other than `game_dir`. A game listing nothing but the prefix's
+/// `drive_c/windows` doesn't count: that is what's left of one uninstalled
+/// while sharing, and counting it would keep the prefix's files for good.
 pub fn games_sharing_prefix(prefix: &Path, game_dir: &Path, installed: &[PathBuf]) -> Vec<PathBuf> {
     let needle = [prefix.as_os_str().as_bytes(), b"/"].concat();
+    let windows = [needle.as_slice(), b"drive_c/windows/"].concat();
     let mut seen = HashSet::new();
     installed
         .iter()
         .filter(|d| d.as_path() != game_dir && seen.insert(d.as_path()))
         .filter(|d| {
-            std::fs::read(manifest::path_in(d))
-                .is_ok_and(|m| m.windows(needle.len()).any(|w| w == needle))
+            std::fs::read(manifest::path_in(d)).is_ok_and(|m| {
+                m.windows(needle.len()).any(|w| w == needle)
+                    && m.split(|&b| b == b'\n')
+                        .any(|l| l.starts_with(b"/") && !l.starts_with(&windows))
+            })
         })
         .cloned()
         .collect()
@@ -712,8 +767,8 @@ mod tests {
         let other = tmp.path().join("B");
         let pfx = tmp.path().join("pfx");
         let sys = pfx.join("drive_c/windows/syswow64/dsound.dll");
-        touch(&game.join("dsound.dll"), "x");
-        touch(&sys, "x");
+        touch(&game.join("dsound.dll"), "DSOAL");
+        touch(&sys, "DSOAL");
         let lines = |dir: &Path| {
             format!(
                 "{}\n{}/dsound.dll\n{}\nREGISTRY:COM\n",
@@ -739,6 +794,16 @@ mod tests {
         assert_eq!(paths, vec![game.join("dsound.dll")]);
         assert_eq!(s.registry_work(&Choices::default()), None);
 
+        // What uninstalling this game leaves: only the prefix's lines. The
+        // other game then no longer counts it, so can take them out.
+        let left = format!("{}\n{}\nREGISTRY:COM\n", manifest::HEADER, sys.display());
+        touch(&manifest::path_in(&game), &left);
+        assert_eq!(
+            games_sharing_prefix(&pfx, &other, &installed),
+            Vec::<PathBuf>::new()
+        );
+        touch(&manifest::path_in(&game), &lines(&game));
+
         // Alone in the prefix, both go.
         let alone = vec![game.clone()];
         let s = found(survey(&Location {
@@ -752,6 +817,30 @@ mod tests {
                 com: true,
                 dll: None
             })
+        );
+    }
+
+    #[test]
+    fn a_replaced_file_is_left_and_a_record_of_only_those_is_finished() {
+        let tmp = tempfile::tempdir().unwrap();
+        let game = tmp.path().join("G");
+        let dll = game.join("dsound.dll");
+        touch(&dll, "updated by the game");
+        let m = manifest::path_in(&game);
+        touch(&m, &format!("{}\n{}\n", manifest::HEADER, dll.display()));
+        let at = Location {
+            game_dir: &game,
+            install_root: &game,
+            prefix: None,
+            extra_dirs: &[],
+            installed_dirs: &[],
+            has_app_id: false,
+        };
+        assert!(matches!(survey(&at), Surveyed::Nothing));
+        assert!(manifest::is_uninstalled(&m));
+        assert_eq!(
+            std::fs::read_to_string(&dll).unwrap(),
+            "updated by the game"
         );
     }
 
@@ -783,7 +872,7 @@ mod tests {
     fn choosing_nothing_changes_nothing() {
         let tmp = tempfile::tempdir().unwrap();
         let game = tmp.path().join("G");
-        touch(&game.join("dsound.dll"), "x");
+        touch(&game.join("dsound.dll"), "DSOAL");
         let text = format!(
             "{}\n{}/dsound.dll\n{}/gone.dll\n",
             manifest::HEADER,
@@ -874,7 +963,7 @@ mod tests {
     fn steam_install(root: &Path) -> (PathBuf, String) {
         let game = root.join("G");
         let vdf = root.join("localconfig.vdf");
-        touch(&game.join("dsound.dll"), "x");
+        touch(&game.join("dsound.dll"), "DSOAL");
         touch(&vdf, "\"UserLocalConfigStore\"\n{\n}\n");
         let launcher = format!(
             "LAUNCHER:steam\t{}\t20530\t__ABSENT__\tWINEDLLOVERRIDES=\"dsound=n,b\" %command%",
@@ -900,6 +989,63 @@ mod tests {
             installed_dirs: &[],
             has_app_id: false,
         }
+    }
+
+    #[test]
+    fn a_created_config_survives_a_reinstall_s_record_and_goes_with_the_uninstall() {
+        use crate::engine::{apply, config::Format, config::Value, game_settings};
+        let tmp = tempfile::tempdir().unwrap();
+        let game = tmp.path().join("G");
+        std::fs::create_dir_all(&game).unwrap();
+        let cfg = game.join("autoexec.cfg");
+        let m = manifest::path_in(&game);
+        let plan = vec![game_settings::PlanRow {
+            category: game_settings::Category::Audio,
+            title: "Enable EAX".into(),
+            path: cfg.clone(),
+            format: Format::SetCommands,
+            section: String::new(),
+            key: "s_useEAX".into(),
+            new: Value::text("1"),
+            file: "autoexec.cfg".into(),
+            old: Value::Absent,
+            create: true,
+        }];
+        let mut host = Quiet {
+            closed: true,
+            asked: 0,
+        };
+        let mut previous: Vec<Vec<u8>> = Vec::new();
+        let mut previous_files = HashSet::new();
+        // The install, then a reinstall over it.
+        for _ in 0..2 {
+            std::fs::write(&m, format!("{}\n", manifest::HEADER)).unwrap();
+            apply::apply(
+                &plan,
+                &apply::Settings {
+                    manifest: &m,
+                    previous: &previous,
+                    previous_files: &previous_files,
+                    crash_markers: &Default::default(),
+                },
+                &mut host,
+            );
+            let data = std::fs::read(&m).unwrap();
+            previous = manifest::read(&data, &game).config;
+            previous_files = [cfg.as_os_str().as_bytes().to_vec()].into();
+        }
+        let text = std::fs::read_to_string(&m).unwrap();
+        assert!(text.lines().any(|l| Path::new(l) == cfg), "{text}");
+
+        let s = found(survey(&at(&game)));
+        assert!(s.recorded.refused.is_empty());
+        let choices = Choices {
+            revert: s.settings.clone(),
+            ..Choices::default()
+        };
+        let r = execute(&s, &choices, &mut host, "now");
+        assert!(!cfg.exists());
+        assert!(r.fully_uninstalled);
     }
 
     #[test]

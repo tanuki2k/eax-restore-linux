@@ -37,6 +37,9 @@ class AIError(Exception):
 KEY_RE = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,}$")
 
 
+SYSTEM_PATHS = ("/usr/local/bin/claude", "/opt/homebrew/bin/claude")
+
+
 def claude_path():
     """The claude command. An editor started from the app menu gets the desktop session's PATH,
     which often leaves out ~/.local/bin where Claude Code installs itself, so look there too."""
@@ -48,7 +51,7 @@ def claude_path():
         p = os.path.join(home, rel)
         if os.path.isfile(p) and os.access(p, os.X_OK):
             return p
-    for p in ("/usr/local/bin/claude", "/opt/homebrew/bin/claude"):
+    for p in SYSTEM_PATHS:
         if os.path.isfile(p) and os.access(p, os.X_OK):
             return p
     return None

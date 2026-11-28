@@ -205,7 +205,7 @@ fn content_checks_match() {
 }
 
 #[test]
-fn oldest_backup_matches() {
+fn original_backup_matches() {
     let tmp = tempfile::tempdir().unwrap();
     let d = tmp.path();
     for name in [
@@ -223,6 +223,15 @@ fn oldest_backup_matches() {
     ] {
         std::fs::write(d.join(name), b"x").unwrap();
     }
+    // Which one is restored goes by content too: ours, theirs, ours.
+    for (stamp, text) in [
+        ("20230101_000000", "theirs"),
+        ("20240101_000000", "DSOAL"),
+        ("20250101_000000", "theirs, updated"),
+        ("20260101_000000", "DSOAL"),
+    ] {
+        std::fs::write(d.join(format!("dsound.dll.bak.{stamp}")), text).unwrap();
+    }
     // Only a dangling link: no backup at all.
     symlink(d.join("nowhere"), d.join("d.dll.bak.20200101_000000")).unwrap();
     let targets: Vec<String> = [
@@ -232,21 +241,22 @@ fn oldest_backup_matches() {
         "d.dll",
         "e.dll",
         "With Space.dll",
+        "dsound.dll",
     ]
     .iter()
     .map(|n| d.join(n).display().to_string())
     .collect();
     std::fs::write(d.join("cases"), targets.join("\n") + "\n").unwrap();
     let out = bash(
-        "while IFS= read -r line; do oldest_backup \"$line\" || printf none; echo; done < \"$1/cases\"",
+        "while IFS= read -r line; do original_backup \"$line\" || printf none; echo; done < \"$1/cases\"",
         d,
     );
     let bash: Vec<&str> = out.lines().collect();
     assert_eq!(bash.len(), targets.len());
     for (target, bash) in targets.iter().zip(bash) {
-        let rust = files::oldest_backup(Path::new(target))
+        let rust = files::original_backup(Path::new(target))
             .map_or("none".to_string(), |p| p.display().to_string());
-        assert_eq!(bash, rust, "oldest_backup {target}");
+        assert_eq!(bash, rust, "original_backup {target}");
     }
 }
 

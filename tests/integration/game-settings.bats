@@ -166,3 +166,34 @@ two_copies_world() {
     EAX_RESTORE_ACTION=optional-settings EAX_RESTORE_GAME_DIR="$GAME" run_script "$BATS_TEST_TMPDIR/in"
     plain | grep -q "GAME SETTINGS"
 }
+
+# $1: what the fixture's settings.ini is replaced with before uninstall.
+created_config_world() {
+    rm "$GAME/settings.ini"
+    jq '.games[0].game_config.files["settings.ini"].if_missing = "create"' "$DB_FILE" > "$BATS_TEST_TMPDIR/create-db.json"
+    DB_FILE="$BATS_TEST_TMPDIR/create-db.json"
+}
+
+@test "uninstall removes a config file the install created" {
+    created_config_world
+    snapshot "$BATS_TEST_TMPDIR/before"
+    install_profile
+    [ -f "$GAME/settings.ini" ]
+    uninstall_profile_answers "$BATS_TEST_TMPDIR/un"
+    run_script "$BATS_TEST_TMPDIR/un"
+    snapshot "$BATS_TEST_TMPDIR/after"
+    diff "$BATS_TEST_TMPDIR/before" "$BATS_TEST_TMPDIR/after" || { tail -25 "$OUT"; false; }
+    [ "$(plain | grep -c "isn't one of the files")" -eq 0 ]
+}
+
+@test "a reinstall still knows it created the config file, and uninstall keeps one the game added to" {
+    created_config_world
+    install_profile
+    install_profile
+    grep -qxF "$GAME/settings.ini" "$GAME/.eax-restore-manifest.txt"
+    printf 'Added=1\n' >> "$GAME/settings.ini"
+    uninstall_profile_answers "$BATS_TEST_TMPDIR/un"
+    run_script "$BATS_TEST_TMPDIR/un"
+    grep -q '^Added=1' "$GAME/settings.ini" || { tail -25 "$OUT"; false; }
+    grep -q "uninstalled" "$GAME/.eax-restore-manifest.txt"
+}

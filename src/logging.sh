@@ -137,11 +137,8 @@ finish_run_state() {
     # An install cut short before it carried the last manifest's records over:
     # put them back next to what this run wrote.
     if [ -n "${MANIFEST_PREV:-}" ] && [ -f "$MANIFEST_PREV" ]; then
-        if [ -z "${MANIFEST_PREV_DONE:-}" ] && [ -f "$INSTALL_MANIFEST" ]; then
-            { cat "$INSTALL_MANIFEST"; grep -v '^#' "$MANIFEST_PREV"; } | awk '!seen[$0]++' > "$MANIFEST_PREV.merged" \
-                && mv -f "$MANIFEST_PREV.merged" "$INSTALL_MANIFEST"
-        fi
-        rm -f "$MANIFEST_PREV" "$MANIFEST_PREV.merged" 2>/dev/null
+        if [ -n "${MANIFEST_PREV_DONE:-}" ]; then rm -f "$MANIFEST_PREV"
+        else merge_set_aside "${MANIFEST_PREV%.prev}"; fi
     fi
     # .reg files an interrupted run didn't get to delete.
     [ ${#TEMP_FILES_AT_EXIT[@]} -gt 0 ] && rm -f "${TEMP_FILES_AT_EXIT[@]}" 2>/dev/null

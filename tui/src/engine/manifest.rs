@@ -191,6 +191,9 @@ pub struct Recorded {
     /// The refused lines among `stale`, for the "Skipped …" warning: not one
     /// of the files an install deploys, or outside the game and its prefix.
     pub refused: Vec<Vec<u8>>,
+    /// Config files the install created (a file line some `CONFIG:` line
+    /// changed), dealt with once their settings are back.
+    pub created: Vec<PathBuf>,
     pub registry_com: bool,
     pub registry_override: Option<String>,
     pub vcrun: bool,
@@ -249,6 +252,7 @@ pub fn read(data: &[u8], install_root: &Path) -> Recorded {
     let root = install_root.as_os_str().as_bytes();
     let mut r = Recorded::default();
     let mut seen: HashSet<&[u8]> = HashSet::new();
+    let configured = config_paths(data);
     for line in lines(data) {
         if line.is_empty() || line.starts_with(b"#") {
             continue;
@@ -286,7 +290,14 @@ pub fn read(data: &[u8], install_root: &Path) -> Recorded {
                     && (path.is_dir() || !path.exists());
                 let dotdot = [b"/", entry, b"/"].concat();
                 let dotdot = dotdot.windows(4).any(|w| w == b"/../");
-                if !entry.starts_with(b"/")
+                if entry.starts_with(b"/")
+                    && !dotdot
+                    && !files::file_is_ours(path)
+                    && files::path_in_scope(entry, root)
+                    && configured.contains(entry)
+                {
+                    r.created.push(path.to_path_buf());
+                } else if !entry.starts_with(b"/")
                     || dotdot
                     || !(legacy_dir || files::file_is_ours(path))
                     || !files::path_in_scope(entry, root)
@@ -304,6 +315,15 @@ pub fn read(data: &[u8], install_root: &Path) -> Recorded {
         }
     }
     r
+}
+
+/// The files the manifest's `CONFIG:` lines changed. The install lists such
+/// a file's own path only when it created it.
+pub fn config_paths(data: &[u8]) -> HashSet<&[u8]> {
+    lines(data)
+        .filter(|l| l.starts_with(b"CONFIG:"))
+        .filter_map(|l| l.split(|&b| b == b'\t').nth(2))
+        .collect()
 }
 
 // ---- writing ---------------------------------------------------------------
@@ -391,9 +411,18 @@ pub fn start(manifest: &Path, keep_previous: bool) -> Result<Option<PathBuf>> {
     // One still there is from a run that was cut short: copying over it
     // would lose its records for good.
     recover_set_aside(manifest);
-    if keep_previous && is_live(manifest) {
+    if keep_previous {
         let path = set_aside_path(manifest);
-        if std::fs::copy(manifest, &path).is_ok() {
+        // Still there: another install holds it, or it couldn't be merged.
+        if path.exists() {
+            anyhow::bail!("{} is still in use", path.display());
+        }
+        if is_live(manifest) {
+            if let Err(e) = std::fs::copy(manifest, &path) {
+                // A part of it mustn't be merged back by a later run.
+                let _ = std::fs::remove_file(&path);
+                return Err(e).with_context(|| format!("can't copy {}", manifest.display()));
+            }
             prev = Some(path);
         }
     }
@@ -746,5 +775,16 @@ mod set_aside_tests {
         start(&m, true).unwrap();
         recover_set_aside(&m);
         assert!(std::fs::read_to_string(&m).unwrap().contains("CONFIG:old"));
+    }
+
+    #[test]
+    fn a_record_that_cannot_be_copied_aside_is_left_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = tmp.path().join("manifest");
+        std::fs::write(&m, "LAUNCHER:original\n").unwrap();
+        // Something in the way of the copy.
+        std::fs::create_dir(set_aside_path(&m)).unwrap();
+        assert!(start(&m, true).is_err());
+        assert_eq!(std::fs::read_to_string(&m).unwrap(), "LAUNCHER:original\n");
     }
 }

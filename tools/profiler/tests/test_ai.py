@@ -1,4 +1,4 @@
-import json, os, stat, sys, tempfile, time, unittest
+import json, os, shutil, stat, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import ai
 
@@ -18,13 +18,17 @@ class Base(unittest.TestCase):
         self.old = (ai.CONFIG, dict(os.environ))
         ai.CONFIG = os.path.join(self.d, "cfg", "profiler.json")
         os.environ.pop("ANTHROPIC_API_KEY", None)
-        os.environ["PATH"] = self.d + os.pathsep + "/usr/bin:/bin"  # no real claude on it
+        # Nothing but this folder, so no real claude is found; the fake ones need these.
+        os.environ["PATH"] = self.d
+        for tool in ("sleep", "cat"):
+            os.symlink(shutil.which(tool, path="/usr/bin:/bin"), os.path.join(self.d, tool))
+        self.system_paths, ai.SYSTEM_PATHS = ai.SYSTEM_PATHS, ()
         os.environ["HOME"] = self.d  # nor in ~/.local/bin
         self._check = ai.check_key
         ai.check_key = lambda key: (True, "")
 
     def tearDown(self):
-        ai.CONFIG = self.old[0]
+        ai.CONFIG, ai.SYSTEM_PATHS = self.old[0], self.system_paths
         ai.check_key = self._check
         os.environ.clear(); os.environ.update(self.old[1])
         if ai._LOGIN["proc"] and ai._LOGIN["proc"].poll() is None:
@@ -101,7 +105,6 @@ class Cli(Base):
         with open(os.path.join(self.d, ".local", "bin", "claude"), "w") as f:
             f.write(FAKE_CLAUDE)
         os.chmod(os.path.join(self.d, ".local", "bin", "claude"), 0o755)
-        os.environ["PATH"] = "/usr/bin:/bin"
         self.assertEqual(ai.claude_path(), os.path.join(self.d, ".local", "bin", "claude"))
         self.assertTrue(ai.cli_status()["logged_in"])
         self.assertEqual(ai.available(), "cli")

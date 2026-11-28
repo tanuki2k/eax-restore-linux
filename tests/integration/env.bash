@@ -65,14 +65,14 @@ VDF
     for a in Win32 Win64; do
         mkdir -p "$share/dsoal/pinned/DSOAL/$a" "$share/dsoal/pinned/DSOAL+HRTF/$a"
         for d in "$share/dsoal/pinned/DSOAL/$a" "$share/dsoal/pinned/DSOAL+HRTF/$a"; do
-            printf 'fake dsound %s\n' "$a" > "$d/dsound.dll"
-            printf 'fake aldrv %s\n' "$a" > "$d/dsoal-aldrv.dll"
+            printf 'fake DSOAL dsound %s\n' "$a" > "$d/dsound.dll"
+            printf 'fake OpenAL Soft aldrv %s\n' "$a" > "$d/dsoal-aldrv.dll"
             printf '[general]\nchannels = stereo\n' > "$d/alsoft.ini"
         done
     done
     mkdir -p "$share/openal-soft/official/openal-soft-test-bin/bin/Win32" "$share/openal-soft/official/openal-soft-test-bin/bin/Win64"
-    printf 'fake soft_oal 32\n' > "$share/openal-soft/official/openal-soft-test-bin/bin/Win32/soft_oal.dll"
-    printf 'fake soft_oal 64\n' > "$share/openal-soft/official/openal-soft-test-bin/bin/Win64/soft_oal.dll"
+    printf 'fake OpenAL Soft 32\n' > "$share/openal-soft/official/openal-soft-test-bin/bin/Win32/soft_oal.dll"
+    printf 'fake OpenAL Soft 64\n' > "$share/openal-soft/official/openal-soft-test-bin/bin/Win64/soft_oal.dll"
     echo "test" > "$share/openal-soft/updated_at.txt"
     export PATH="$REPO_ROOT/tests/fixtures/bin:$PATH"
     export EAX_RESTORE_SKIP_PREFLIGHT=1 EAX_RESTORE_SKIP_CACHE_CHECK=1 EAX_RESTORE_NO_LOG=1 EAX_RESTORE_SKIP_UPDATE_CHECK=1

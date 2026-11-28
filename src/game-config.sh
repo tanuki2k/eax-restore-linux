@@ -1958,6 +1958,13 @@ _apply_carry_over_config_lines() {
         config_values_equal "${f[3]}" "$(config_get_key "${f[2]}" "${f[3]}" "${f[4]}" "${f[5]}")" "${f[7]}" \
             && echo "$line" >> "$INSTALL_MANIFEST"
     done
+    # A file the last install created keeps its own line while a setting in it
+    # is recorded, so uninstall can still remove it.
+    for line in "${!PREV_MANIFEST_FILES[@]}"; do
+        manifest_file_is_ours "$line" && continue
+        manifest_records_config "$INSTALL_MANIFEST" "$line" && ! grep -qxF -- "$line" "$INSTALL_MANIFEST" \
+            && echo "$line" >> "$INSTALL_MANIFEST"
+    done
 }
 
 # Usage: apply_game_settings

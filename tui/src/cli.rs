@@ -1294,6 +1294,12 @@ fn uninstall(
             library::tilde(&f.path, home)
         ));
     }
+    for p in &s.replaced {
+        say(format!(
+            "  Kept:          {} (no longer the file the install added)",
+            library::tilde(p, home)
+        ));
+    }
     if !s.shared_with.is_empty() {
         say("  Kept:          the prefix's files and registry keys, since another game uses the prefix");
     }
@@ -1323,11 +1329,7 @@ fn uninstall(
     let mut close = |t: &Target| launchers.closed(t);
     let mut steps = print_step;
     let mut h = host(facts, game, &mut net, &mut close, &mut steps, home);
-    let when = std::process::Command::new("date")
-        .args(["-u", "+%Y-%m-%dT%H:%M:%SZ"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
+    let when = uninstall::utc_now();
     let r = uninstall::execute(&s, &choices, &mut h, &when);
     for p in &r.restored {
         say(format!(
