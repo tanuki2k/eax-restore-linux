@@ -4,12 +4,17 @@
   "description": "Star Wars Jedi Knight: Jedi Academy is a singleplayer and multiplayer first- and third-person shooter and action game and the fourth in the Star Wars: Jedi Knight series.",
   "released": "2003-09-16",
   "exe": "jasp.exe",
-  "compatibility": "verified",
+  "compatibility": "playable",
   "stores": {
     "steam": { "id": 6020 },
     "gog": { "id": 1428935726 }
   },
-  "eax": { "api": "openal", "versions": ["1.0", "2.0", "3.0", "4.0"] },
+  "eax": {
+    "api": "openal",
+    "versions": ["1.0", "2.0", "3.0", "4.0"],
+    "problem": "After restoring EAX Jedi Academy's in-game music stops working.",
+    "fix": "At the start of each play session, open the console with Shift + ~, type snd_restart and press Enter to restore music. Please note: Jedi Academy has no music in its main menu."
+  },
   "game_config": {
     "files": {
       "jaconfig.cfg": { "format": "set_commands", "locations": ["game_exe:base/jaconfig.cfg"] },
@@ -27,7 +32,7 @@
           "jaconfig.cfg": { "s_UseOpenAL": "1" },
           "jampconfig.cfg": { "s_UseOpenAL": "1" }
         },
-        "follow_up": "If there's no music when Jedi Academy starts, open the console with Shift + ~, type snd_restart and press Enter. Please note: Jedi Academy has no music in its main menu.",
+        "follow_up": "At the start of each play session, open the console with Shift + ~, type snd_restart and press Enter to restore music. Please note: Jedi Academy has no music in its main menu.",
         "verified": true
       }
     ]

@@ -27,7 +27,8 @@
               "UseSpatial": "True"
             }
           }
-        }
+        },
+        "verified": true
       }
     ],
     "optional_settings": [

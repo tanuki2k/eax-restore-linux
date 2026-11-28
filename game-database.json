@@ -3992,19 +3992,22 @@
       "description": "Soldier of Fortune II: Double Helix is a singleplayer and multiplayer first-person shooter game and the second in the Soldier of Fortune series.",
       "released": "2002-05-21",
       "exe": "SoF2.exe",
-      "compatibility": "verified",
+      "compatibility": "playable",
       "stores": {
         "gog": {
           "id": 1228964594,
           "store_details": "Sold as the 'Gold Edition'.",
-          "compatibility": "verified"
+          "compatibility": "playable",
+          "problem": "After restoring EAX Soldier of Fortune II's in-game music stops working."
         }
       },
       "eax": {
         "api": "openal",
         "versions": [
           "3.0"
-        ]
+        ],
+        "problem": "After restoring EAX Soldier of Fortune II's in-game music stops working.",
+        "fix": "At the start of each play session, open the console with Shift + ~, type snd_restart and press Enter to restore music."
       },
       "game_config": {
         "files": {
@@ -4085,10 +4088,11 @@
       "name": "Star Trek: Bridge Commander",
       "description": "Star Trek: Bridge Commander is a singleplayer and multiplayer space combat simulation game in the Star Trek series.",
       "released": "2002-02-28",
+      "compatibility": "verified",
       "stores": {
         "gog": {
           "id": 1478736295,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         }
       },
       "eax": {
@@ -4098,8 +4102,7 @@
           "2.0"
         ]
       },
-      "notes": "Also supports A3D, per the Vogons Wiki citation for this title.",
-      "tested": false
+      "notes": "Also supports A3D, per the Vogons Wiki citation for this title."
     },
     {
       "id": "star-trek-elite-force-ii",
@@ -4231,15 +4234,17 @@
       "description": "Star Wars Jedi Knight II: Jedi Outcast is a singleplayer and multiplayer first- and third-person shooter and action game and the third in the Star Wars: Jedi Knight series.",
       "released": "2002-03-28",
       "exe": "jk2sp.exe",
-      "compatibility": "verified",
+      "compatibility": "playable",
       "stores": {
         "steam": {
           "id": 6030,
-          "compatibility": "verified"
+          "compatibility": "playable",
+          "problem": "After restoring EAX Jedi Outcast's in-game music stops working."
         },
         "gog": {
           "id": 1428935917,
-          "compatibility": "verified"
+          "compatibility": "playable",
+          "problem": "After restoring EAX Jedi Outcast's in-game music stops working."
         }
       },
       "eax": {
@@ -4248,7 +4253,9 @@
           "1.0",
           "2.0",
           "3.0"
-        ]
+        ],
+        "problem": "After restoring EAX Jedi Outcast's in-game music stops working.",
+        "fix": "At the start of each play session, open the console with Shift + ~, type snd_restart and press Enter to restore music."
       },
       "game_config": {
         "files": {
@@ -4278,7 +4285,7 @@
                 "s_UseOpenAL": "1"
               }
             },
-            "follow_up": "If there's no music when Jedi Outcast starts, open the console with Shift + ~, type snd_restart and press Enter.",
+            "follow_up": "At the start of each play session, open the console with Shift + ~, type snd_restart and press Enter to restore music.",
             "verified": true,
             "tested": true
           }
@@ -4291,15 +4298,17 @@
       "description": "Star Wars Jedi Knight: Jedi Academy is a singleplayer and multiplayer first- and third-person shooter and action game and the fourth in the Star Wars: Jedi Knight series.",
       "released": "2003-09-16",
       "exe": "jasp.exe",
-      "compatibility": "verified",
+      "compatibility": "playable",
       "stores": {
         "steam": {
           "id": 6020,
-          "compatibility": "verified"
+          "compatibility": "playable",
+          "problem": "After restoring EAX Jedi Academy's in-game music stops working."
         },
         "gog": {
           "id": 1428935726,
-          "compatibility": "verified"
+          "compatibility": "playable",
+          "problem": "After restoring EAX Jedi Academy's in-game music stops working."
         }
       },
       "eax": {
@@ -4309,7 +4318,9 @@
           "2.0",
           "3.0",
           "4.0"
-        ]
+        ],
+        "problem": "After restoring EAX Jedi Academy's in-game music stops working.",
+        "fix": "At the start of each play session, open the console with Shift + ~, type snd_restart and press Enter to restore music. Please note: Jedi Academy has no music in its main menu."
       },
       "game_config": {
         "files": {
@@ -4339,7 +4350,7 @@
                 "s_UseOpenAL": "1"
               }
             },
-            "follow_up": "If there's no music when Jedi Academy starts, open the console with Shift + ~, type snd_restart and press Enter. Please note: Jedi Academy has no music in its main menu.",
+            "follow_up": "At the start of each play session, open the console with Shift + ~, type snd_restart and press Enter to restore music. Please note: Jedi Academy has no music in its main menu.",
             "verified": true,
             "tested": true
           }
@@ -4786,7 +4797,9 @@
                   "UseSpatial": "True"
                 }
               }
-            }
+            },
+            "verified": true,
+            "tested": true
           }
         ],
         "optional_settings": [

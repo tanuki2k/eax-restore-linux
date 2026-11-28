@@ -301,7 +301,8 @@ function fieldNode(schema, parent, key, path, label) {
   }, "", "Add a source", "source"), { wide: true });
 
   if (s.enum) {
-    const sel = el("select", { onchange: () => set(sel.value) }, [el("option", { value: "" }, s.default ? `Default (${s.default})` : "Not set"), ...s.enum.map((o) => el("option", { selected: o === cur }, o))]);
+    const none = path === "compatibility" ? "Unknown (not checked yet)" : /^stores\.\w+\.compatibility$/.test(path) ? "Same as Overview" : s.default ? `Default (${s.default})` : "Not set";
+    const sel = el("select", { onchange: () => set(sel.value) }, [el("option", { value: "" }, none), ...s.enum.map((o) => el("option", { selected: o === cur }, o))]);
     return F(sel);
   }
   if (s.type === "boolean") return F(el("label", { class: "switch" }, el("input", { type: "checkbox", checked: !!cur, onchange: (e) => set(e.target.checked || undefined) }), el("span", { class: "muted" }, "Yes")));
@@ -512,6 +513,7 @@ function hint(f, text) { f.append(el("div", { class: "hint" }, text)); return f;
 function paneOverview() {
   const d = node(P().description, GAME, "description", "description"), n = node(P().notes, GAME, "notes", "notes");
   const rel = node(P().released, GAME, "released", "released"), exe = node(P().exe, GAME, "exe", "exe");
+  const cmp = node(P().compatibility, GAME, "compatibility", "compatibility");
   const src = node(P().sources, GAME, "sources", "sources");
   // The card already names these two single-field cards, so the field's own label and ? would repeat it.
   for (const f of [n, src]) f.classList.add("solo");
@@ -519,7 +521,7 @@ function paneOverview() {
   const ep = P().eax.properties;
   return [cols(
     card("Basics", "The name, a one-line description and the details used to recognise the game's install.",
-      grid([node(P().name, GAME, "name", "name"), hint(rel, "A year, a year and month, or a full date."), hint(exe, "Just the file name, as in Game.exe."), hint(d, "One sentence that starts with the game's name.")])),
+      grid([node(P().name, GAME, "name", "name"), hint(rel, "A year, a year and month, or a full date."), hint(exe, "Just the file name, as in Game.exe."), hint(cmp, "Leave it on Unknown until someone has tried the game on a real install."), hint(d, "One sentence that starts with the game's name.")])),
     card("EAX", P().eax.description, grid(Object.entries(ep).map(([k, sub]) => node(sub, GAME.eax, k, `eax.${k}`)))),
   ), card("Notes", P().notes.description, hint(n, "Anything else a player should know. Keep it short.")),
     card("Sources", P().sources.description, src)];
@@ -586,6 +588,12 @@ function setSection(id) { SECTION = id; drawNav(); renderPane(); $("#main").scro
 function drawHeadStatus() {
   const d = $("#dirtybadge"); if (d) d.hidden = !DIRTY;
   const v = $("#revertbtn"); if (v) v.disabled = !DIRTY;
+  // The rating badge follows the Compatibility field as it's changed, before any save.
+  const r = $("#ratingbadge");
+  if (r && GAME && CUR) {
+    const rating = CUR.folder === "drafts" ? "drafts" : (GAME.compatibility || "unknown");
+    r.className = "badge " + rating; r.dataset.tip = RATING_TIP[rating]; r.textContent = RATING_LABEL[rating];
+  }
 }
 let GACTIONS = null;
 function renderEdit() {
@@ -593,7 +601,7 @@ function renderEdit() {
   const rating = CUR.folder === "drafts" ? "drafts" : (GAME.compatibility || "unknown");
   $("#ghead").replaceChildren(el("div", { class: "gtop" },
     el("div", { class: "gtitle" }, el("h1", {}, GAME.name || CUR.id),
-      el("div", { class: "gmeta" }, el("span", { class: "badge " + rating, title: RATING_TIP[rating] }, RATING_LABEL[rating]),
+      el("div", { class: "gmeta" }, el("span", { id: "ratingbadge", class: "badge " + rating, title: RATING_TIP[rating] }, RATING_LABEL[rating]),
         el("code", {}, `${CUR.folder}/${CUR.id}.json`), el("span", { id: "buildbadge", class: "badge" }), el("span", { id: "dirtybadge", class: "badge dirty", hidden: !DIRTY }, "● Unsaved changes"))),
     null));
   // The actions sit in the sticky section bar (drawNav), so they stay in view while scrolling.
