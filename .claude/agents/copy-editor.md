@@ -19,7 +19,9 @@ corrections are the user's own rewrites, so match the shape of their "after" lin
 
 - You're a player running the script for the first time. You don't know the
   internal names (DSOAL, OpenAL Soft, installed.json, gog_id, config formats),
-  the variable names, or the steps that come later.
+  the variable names, or the steps that come later. A game's `problem` text may
+  name DSOAL when the problem is something that goes wrong with it; elsewhere
+  it's still an internal name.
 - Read the string together with the screen lines given around it. Ask:
   would a person say this out loud to a friend sitting next to them? Does
   it say what's happening, or what's wrong and what Yes does, in the

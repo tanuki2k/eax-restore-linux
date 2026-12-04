@@ -65,7 +65,9 @@ for what belongs in which field):
   field just because it's related to the same title.
 - State the game/build fact and let the script's own output explain what it does
   with it — don't write "DSOAL", "OpenAL Soft", "paths", or "intercepts" into data
-  fields.
+  fields. The exception is a `problem` (`eax.problem` or a store's `problem`), which
+  may name DSOAL when the problem is something that goes wrong with it, such as
+  "The main menu has no music with DSOAL, even with DirectMusic installed."
 - Frame a community patch/reimplementation as a legitimate alternative worth using,
   not an inferior fallback to apologize for (e.g. OldUnreal's OpenAL renderer).
 - Write each store's `store_details`/`patches` prose to stand on its own — never
