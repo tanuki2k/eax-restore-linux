@@ -223,10 +223,10 @@ or EAX Unified out; speakers and settings change in place (`engine/ops.rs`, shar
 headless commands), and so does adding VC++ or EAX Unified (`Job::Vcrun` / `Job::EaxUnified`,
 `ops::add_vcrun` / `ops::add_eax_unified`, which record `VCRUN` / `VCRUN\t<appid>` /
 `EAXUNIFIED` as the script's Tools do, starting a new manifest over an "uninstalled" one). An
-installed game's EAX Unified row starts on what its manifest records. A game whose profile lists `directmusic`
-has a DirectMusic row beside it (`engine/directmusic.rs`: winetricks' ten `dm*` parts, never `dsound`, skipped
-when the prefix has a real `dmusic.dll`); it records nothing and uninstall leaves it, so an installed game shows
-the row only while its prefix lacks it, opening on Skip, and picking Install reinstalls.
+installed game's EAX Unified row starts on what its manifest records. A DirectMusic row sits beside VC++
+for every game (`engine/directmusic.rs`: winetricks' ten `dm*` parts, plus `dsound` on an OpenAL Soft install, where no DSOAL replaces it); a profile listing `directmusic`
+only starts it on Install it, and a prefix with a real `dmusic.dll` shows Already there. It records nothing and
+uninstall leaves it, so an installed game opens on Skip, and picking Install it reinstalls.
 `engine/installed.rs`'s `InstalledState` is what the rows start at. Enter on a game with no
 folder on this PC opens the folder picker for it (`Picker::game`), and Space there opens the
 page for the folder chosen (Ctrl-A's picker too). A game whose profile has no EAX to restore

@@ -663,7 +663,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
     // Not recorded: winetricks can't take it out again, so uninstall leaves it.
     if let (true, Some(p)) = (plan.directmusic, &plan.prefix) {
         host.step("Installing DirectMusic into the prefix");
-        let o = directmusic::install(p);
+        let o = directmusic::install(p, plan.engine);
         match o {
             directmusic::Outcome::Installed => host.detail("Installed"),
             directmusic::Outcome::AlreadyThere => host.detail("Already in the prefix"),

@@ -222,30 +222,49 @@ run_in_prefix() {
     fi
 }
 
-# Usage: directmusic_installed
-# A real dmusic.dll is in the current prefix (Wine's own is a stub with its
-# mark in it).
-directmusic_installed() {
+# Usage: directmusic_parts
+# The winetricks verbs for the current install. With DSOAL they leave out
+# winetricks' own dsound (Microsoft's DirectSound), which DSOAL's dsound.dll
+# replaces. An OpenAL Soft install (ENGINE_CHOICE 2) has no DSOAL, and
+# DirectMusic still needs a real DirectSound under it, so that one gets dsound.
+directmusic_parts() {
+    printf '%s\n' "${DIRECTMUSIC_PARTS[@]}"
+    [ "$ENGINE_CHOICE" == "2" ] && echo dsound
+    return 0
+}
+
+# Usage: _prefix_has_dll <dll>
+# A real copy of the dll is in the current prefix.
+_prefix_has_dll() {
     local dir
     for dir in syswow64 system32; do
-        is_genuine_dll "$PREFIX_PATH/drive_c/windows/$dir/dmusic.dll" && return 0
+        is_genuine_dll "$PREFIX_PATH/drive_c/windows/$dir/$1" && return 0
     done
     return 1
 }
 
+# Usage: directmusic_installed
+# A real dmusic.dll is in the current prefix (Wine's own is a stub with its
+# mark in it), and for an OpenAL Soft install a real dsound.dll too.
+directmusic_installed() {
+    _prefix_has_dll dmusic.dll || return 1
+    [ "$ENGINE_CHOICE" != "2" ] || _prefix_has_dll dsound.dll
+}
+
 # Usage: install_directmusic
 # Microsoft's DirectMusic into the current prefix, for a game whose profile
-# lists the "directmusic" tweak. The parts leave out winetricks' own dsound
-# (Microsoft's DirectSound), which the audio fix replaces, so it would only
-# be undone. Winetricks can't take them out again, so uninstall leaves them
-# and nothing is recorded. A failure is a warning, not a deploy failure.
+# lists the "directmusic" tweak (see directmusic_parts for what goes in).
+# Winetricks can't take them out again, so uninstall leaves them and nothing
+# is recorded. A failure is a warning, not a deploy failure.
 install_directmusic() {
     print_phase_task "Installing DirectMusic into the prefix"
     if directmusic_installed; then
         print_status "DirectMusic is already in ${GAME_NAME}'s prefix."
         return 0
     fi
-    winetricks_in_prefix "${DIRECTMUSIC_PARTS[@]}"
+    local -a parts
+    mapfile -t parts < <(directmusic_parts)
+    winetricks_in_prefix "${parts[@]}"
     if [ "$WINETRICKS_RC" == "0" ] && directmusic_installed; then
         print_status "DirectMusic was installed successfully." "$GREEN"
     elif [ -n "$WINETRICKS_RC" ]; then

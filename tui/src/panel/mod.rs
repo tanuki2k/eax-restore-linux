@@ -949,32 +949,44 @@ impl Panel {
                 .detected(true),
             );
         }
-        // An installed game with it in its prefix has nothing to choose.
+        // Always listed, as VC++ is: the profile only picks the starting value.
         let has_directmusic = f
             .prefix
             .as_ref()
-            .is_some_and(|p| crate::engine::directmusic::installed(p));
-        if f.wants_directmusic && !(installed && has_directmusic) {
-            setup.push(
-                Row::new(
-                    RowKind::DirectMusic,
-                    "DirectMusic",
-                    vec![
-                        (
-                            "Install it",
-                            "The game's profile says its music needs Microsoft's DirectMusic.",
-                        ),
-                        (
-                            "Skip",
-                            "Leaves DirectMusic out, so the game's music may be missing.",
-                        ),
-                    ],
-                    // An installed game opens on what it has.
-                    usize::from(installed),
-                )
-                .detected(true),
-            );
-        }
+            .is_some_and(|p| crate::engine::directmusic::installed(p, engine));
+        setup.push(if has_directmusic {
+            Row::new(
+                RowKind::DirectMusic,
+                "DirectMusic",
+                vec![
+                    (
+                        "Already there",
+                        "The prefix already has Microsoft's DirectMusic.",
+                    ),
+                    ("Leave it alone", "Doesn't touch DirectMusic."),
+                ],
+                0,
+            )
+            .detected(true)
+        } else {
+            Row::new(
+                RowKind::DirectMusic,
+                "DirectMusic",
+                vec![
+                    (
+                        "Skip",
+                        "Some games play their music through Microsoft's DirectMusic, and are silent without it; most run without it.",
+                    ),
+                    (
+                        "Install it",
+                        "Installs Microsoft's DirectMusic into the prefix. It stays there after an uninstall.",
+                    ),
+                ],
+                // The profile asks for it; an installed game opens on what it has.
+                usize::from(!installed && f.wants_directmusic),
+            )
+            .detected(f.wants_directmusic)
+        });
         // The script's order: audio engine, runtimes, speakers, tweaks, then
         // the DLL override.
         let mut all: Vec<Row> = sound.into_iter().chain(setup).collect();
@@ -1631,7 +1643,7 @@ impl Panel {
         plan.eax_unified = self.row(RowKind::EaxUnified).is_some_and(|r| r.chosen == 0);
         plan.directmusic = self
             .row(RowKind::DirectMusic)
-            .is_some_and(|r| r.chosen == 0);
+            .is_some_and(|r| r.value() == "Install it");
         plan.cpu_limit = self.row(RowKind::CpuLimit).is_some_and(|r| r.chosen == 1);
         plan.crash_markers = ops::crash_markers(self.game.as_ref());
         let chosen: HashSet<String> = self.ticked.clone();
@@ -1652,7 +1664,6 @@ impl Panel {
             RowKind::Com,
             RowKind::Limits,
             RowKind::CpuLimit,
-            RowKind::DirectMusic,
         ];
         let mut reinstall = false;
         // Adding VC++ or EAX Unified goes into the prefix as it is, as the
@@ -1668,6 +1679,8 @@ impl Panel {
                     RowKind::Vcrun if r.value() == "Install it" => add_vcrun = true,
                     RowKind::EaxUnified if r.chosen == 0 => add_eax = true,
                     RowKind::Vcrun | RowKind::EaxUnified => reinstall = true,
+                    // Nothing takes DirectMusic out, so only adding it needs the reinstall.
+                    RowKind::DirectMusic => reinstall |= r.value() == "Install it",
                     k => reinstall |= reinstall_rows.contains(&k),
                 }
             }
@@ -2163,17 +2176,21 @@ mod tests {
     }
 
     #[test]
-    fn directmusic_is_offered_when_the_profile_asks_and_the_prefix_lacks_it() {
+    fn directmusic_is_always_listed_and_the_profile_picks_where_it_starts() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join("home");
         let game = steam_game(&home);
         let mut p = Panel::open("Test Game", &game, None, &home);
-        assert!(p.row(RowKind::DirectMusic).is_none(), "not asked for");
+        assert_eq!(p.row(RowKind::DirectMusic).unwrap().value(), "Skip");
+        assert!(!p.plan().directmusic);
+        pick(&mut p, RowKind::DirectMusic, 1);
+        assert!(p.plan().directmusic, "any game can opt in");
+
         p.facts.wants_directmusic = true;
         p.build();
         assert_eq!(p.row(RowKind::DirectMusic).unwrap().value(), "Install it");
         assert!(p.plan().directmusic);
-        pick(&mut p, RowKind::DirectMusic, 1);
+        pick(&mut p, RowKind::DirectMusic, 0);
         assert!(!p.plan().directmusic);
 
         // Installed without it: opens on Skip, and choosing it reinstalls.
@@ -2190,18 +2207,24 @@ mod tests {
         p.facts.wants_directmusic = true;
         p.build();
         assert_eq!(p.row(RowKind::DirectMusic).unwrap().value(), "Skip");
-        pick(&mut p, RowKind::DirectMusic, 0);
+        pick(&mut p, RowKind::DirectMusic, 1);
         let (_, jobs) = p.changes();
         assert!(matches!(jobs[..], [Job::Install { .. }]));
 
-        // With it in the prefix there's nothing to choose.
+        // With it in the prefix, nothing needs doing, and leaving it is no change.
         let prefix = p.facts.prefix.clone().expect("the game has a prefix");
         touch(
             &prefix.join("drive_c/windows/syswow64/dmusic.dll"),
             "native",
         );
         p.build();
-        assert!(p.row(RowKind::DirectMusic).is_none());
+        assert_eq!(
+            p.row(RowKind::DirectMusic).unwrap().value(),
+            "Already there"
+        );
+        assert!(!p.plan().directmusic);
+        pick(&mut p, RowKind::DirectMusic, 1);
+        assert!(p.changes().1.is_empty(), "no reinstall for leaving it");
     }
 
     fn screen(p: &Panel, w: u16, h: u16) -> Vec<String> {

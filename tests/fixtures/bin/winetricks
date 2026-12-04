@@ -9,4 +9,8 @@ case " $* " in
     *" dmusic "*) mkdir -p "$WINEPREFIX/drive_c/windows/syswow64"
         echo "native dmusic" > "$WINEPREFIX/drive_c/windows/syswow64/dmusic.dll" ;;
 esac
+case " $* " in
+    *" dsound "*) mkdir -p "$WINEPREFIX/drive_c/windows/syswow64"
+        echo "native dsound" > "$WINEPREFIX/drive_c/windows/syswow64/dsound.dll" ;;
+esac
 exit 0

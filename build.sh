@@ -32,6 +32,7 @@ COMPONENTS=(
     vcrun-only-flow.sh
     dsoal-log-flow.sh
     eax-unified-flow.sh
+    directmusic-flow.sh
     settings-flow.sh
     uninstall-flow.sh
     config-flow.sh

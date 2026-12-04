@@ -78,6 +78,10 @@
 # * EAX Unified: Tools → [E]AX Unified install puts Creative's EAX Unified into a
 #   game's prefix without a full install, recorded so uninstall removes it.
 #
+# * DirectMusic: Tools → [M]usic install puts Microsoft's DirectMusic into a game's
+#   prefix without a full install, for a game whose music is silent without it.
+#   Uninstall leaves it, as the script can't take it out again.
+#
 # * Hybrid Dependencies: Falls back to a direct Microsoft download for the
 #   VC++ 2022 Redistributable when winetricks/protontricks fails, verifying
 #   the actual runtime DLLs on disk rather than trusting exit codes. Uninstall
@@ -119,7 +123,7 @@
 #   file (one line per prompt, lines starting with # ignored) instead of the
 #   terminal, so a run can go unattended. Used by tools/profiler.
 #
-# * EAX_RESTORE_ACTION=install|uninstall|game-settings|speakers|vcrun|dsoal-log|eax-unified
+# * EAX_RESTORE_ACTION=install|uninstall|game-settings|speakers|vcrun|dsoal-log|eax-unified|directmusic
 #   Runs that one action without showing the main menu, for a program with its
 #   own menu. The script ends where it would have gone back to a menu.
 #   EAX_RESTORE_GAME_DIR=/path/to/game/exe/folder answers the "where is the game"

@@ -133,7 +133,8 @@ EAX_UNIFIED=""
 RECOMMENDED_AUDIO_LIMITS=""
 RECOMMENDED_COM_ROUTING=""
 RECOMMENDED_DIRECTMUSIC=""
-# What winetricks installs for a game that needs DirectMusic (see install_directmusic).
+# What winetricks installs for a game that needs DirectMusic (see install_directmusic);
+# directmusic_parts adds dsound for an OpenAL Soft install.
 DIRECTMUSIC_PARTS=(dmband dmcompos dmime dmloader dmscript dmstyle dmsynth dmusic dmusic32 dswave)
 RECOMMENDED_CPU_LIMIT=""
 # The CPU thread limit: chosen in the tweaks step ("y"), and set once the
@@ -244,6 +245,9 @@ OPEN_TOOLS_MENU=""
 
 # Set by Tools → [E]AX Unified install (or EAX_RESTORE_ACTION=eax-unified).
 EAX_UNIFIED_MODE=""
+
+# Set by Tools → [M]usic install (or EAX_RESTORE_ACTION=directmusic).
+DIRECTMUSIC_MODE=""
 
 # Set by scan_game_libraries when the player picks the list's [M]anually
 # ("manual") or [R]eturn ("return") instead of a game.

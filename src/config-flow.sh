@@ -19,8 +19,8 @@ show_tweak_blurb() {
             ;;
         directmusic)
             print_result "${BOLD}DirectMusic" "$CYAN"
-            echo -e "${WHITE}${GAME_NAME} plays its music through Microsoft's DirectMusic, which Wine doesn't fully provide."
-            echo -e "This installs it into ${GAME_NAME}'s prefix, and it stays there after an uninstall.${NC}"
+            echo -e "${WHITE}Installs Microsoft's DirectMusic into ${GAME_NAME}'s prefix. Some games play their music through it,"
+            echo -e "and Wine doesn't fully provide it. It stays there after an uninstall.${NC}"
             ;;
         cpu)
             print_result "${BOLD}CPU Thread Limit" "$CYAN"
@@ -79,6 +79,9 @@ print_choices_summary() {
     done
     # Continues the row above it.
     [ -n "$list" ] && values[${#values[@]}-1]+=$'\n'"$list"
+    if [ "$INSTALL_DIRECTMUSIC" == "y" ]; then _choice setup "DirectMusic" "Install"
+    elif directmusic_installed; then _choice setup "DirectMusic" "Already in the prefix"
+    else _choice setup "DirectMusic" "Skip"; fi
 
     _choice sound "Speakers" "$(speaker_label)"
 
@@ -93,7 +96,6 @@ print_choices_summary() {
 
     list=""
     [ "$INSTALL_EAX_UNIFIED" == "y" ] && list+="${list:+$'\n'}Install EAX Unified"
-    [ "$INSTALL_DIRECTMUSIC" == "y" ] && list+="${list:+$'\n'}Install DirectMusic"
     [ "$ADVANCED_LIMITS" == "y" ] && list+="${list:+$'\n'}Expand audio limits"
     [ "$ADVANCED_COM" == "y" ] && list+="${list:+$'\n'}COM registry routing"
     [ "$ADVANCED_CPU_LIMIT" == "y" ] && list+="${list:+$'\n'}Limit to 8 CPU threads"
@@ -436,10 +438,14 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
     # more than 8 threads (e.g. TimeShift). Only asked on a PC that has more,
     # and never offered unflagged: it changes how the game sees the hardware.
     # DirectMusic goes with either engine, so unlike EAX Unified it has no
-    # applicability gate, and the generic opt-in below never offers it.
-    if [ -n "$RECOMMENDED_DIRECTMUSIC" ]; then
+    # applicability gate. A game that lists it gets the default-Y prompt here;
+    # any other game can still opt in below. A prefix that has it needs neither.
+    DIRECTMUSIC_HANDLED=0
+    directmusic_installed && DIRECTMUSIC_HANDLED=1
+    if [ -n "$RECOMMENDED_DIRECTMUSIC" ] && [ "$DIRECTMUSIC_HANDLED" -eq 0 ]; then
         show_tweak_blurb directmusic
         confirm "Install DirectMusic?" Y && INSTALL_DIRECTMUSIC="y"
+        DIRECTMUSIC_HANDLED=1
     fi
 
     if [ -n "$RECOMMENDED_CPU_LIMIT" ] && [ "$(cpu_thread_count)" -gt 8 ]; then
@@ -450,16 +456,22 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
     fi
 
     if [ "$COM_ROUTING_APPLICABLE" -eq 0 ]; then
-        # Engine 2: only Expand Audio Limits could possibly apply, and it's
-        # already been decided above if the database recommended it.
-        if [ "$AUDIO_LIMITS_HANDLED" -eq 0 ]; then
+        # Engine 2: only Expand Audio Limits and DirectMusic could possibly
+        # apply, and each is already decided above if the database recommended it.
+        if [ "$AUDIO_LIMITS_HANDLED" -eq 0 ] || [ "$DIRECTMUSIC_HANDLED" -eq 0 ]; then
             print_paragraph "COM Registry Routing targets DirectSound3D specifically, which doesn't apply to a" \
-                "direct OpenAL32.dll swap — only Expand Audio Limits applies here."
+                "direct OpenAL32.dll swap — only Expand Audio Limits and DirectMusic apply here."
 
-            if confirm "Would you like to view and opt-in to this advanced tweak?" N; then
-                show_tweak_blurb limits
-                if confirm "Expand OpenAL audio limits?" N; then
-                    ADVANCED_LIMITS="y"
+            if confirm "Would you like to view and opt-in to these advanced tweaks?" N; then
+                if [ "$AUDIO_LIMITS_HANDLED" -eq 0 ]; then
+                    show_tweak_blurb limits
+                    if confirm "Expand OpenAL audio limits?" N; then
+                        ADVANCED_LIMITS="y"
+                    fi
+                fi
+                if [ "$DIRECTMUSIC_HANDLED" -eq 0 ]; then
+                    show_tweak_blurb directmusic
+                    confirm "Install DirectMusic?" N && INSTALL_DIRECTMUSIC="y"
                 fi
             fi
         fi
@@ -468,8 +480,10 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
         [ "$EAX_UNIFIED_HANDLED" -eq 1 ] && ANY_TWEAK_HANDLED=1
         [ "$AUDIO_LIMITS_HANDLED" -eq 1 ] && ANY_TWEAK_HANDLED=1
         [ "$COM_ROUTING_HANDLED" -eq 1 ] && ANY_TWEAK_HANDLED=1
+        [ -n "$RECOMMENDED_DIRECTMUSIC" ] && ANY_TWEAK_HANDLED=1
 
         ALL_HANDLED=1
+        [ "$DIRECTMUSIC_HANDLED" -eq 0 ] && ALL_HANDLED=0
         [ "$EAX_UNIFIED_APPLICABLE" -eq 1 ] && [ "$EAX_UNIFIED_HANDLED" -eq 0 ] && ALL_HANDLED=0
         [ "$AUDIO_LIMITS_HANDLED" -eq 0 ] && ALL_HANDLED=0
         [ "$COM_ROUTING_APPLICABLE" -eq 1 ] && [ "$COM_ROUTING_HANDLED" -eq 0 ] && ALL_HANDLED=0
@@ -494,6 +508,11 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
                     if confirm "Expand OpenAL audio limits?" N; then
                         ADVANCED_LIMITS="y"
                     fi
+                fi
+
+                if [ "$DIRECTMUSIC_HANDLED" -eq 0 ]; then
+                    show_tweak_blurb directmusic
+                    confirm "Install DirectMusic?" N && INSTALL_DIRECTMUSIC="y"
                 fi
 
                 if [ "$COM_ROUTING_APPLICABLE" -eq 1 ] && [ "$COM_ROUTING_HANDLED" -eq 0 ]; then

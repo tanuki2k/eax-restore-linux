@@ -44,7 +44,7 @@ uninstall_rest() { uninstall_answers "$BATS_TEST_TMPDIR/full"; tail -n +3 "$BATS
         "EAX_RESTORE_GAME_DATABASE_FILE='$BATS_TEST_TMPDIR/none.json' '$REPO_ROOT/dist/eax-restore-linux.sh' < '$BATS_TEST_TMPDIR/in'"
     [ "$status" -eq 1 ]
     [[ "$output" == *"EAX_RESTORE_ACTION is set to 'bogus', which isn't one of install,"* ]]
-    [[ "$output" == *"uninstall, game-settings, speakers, vcrun, dsoal-log or eax-unified."* ]]
+    [[ "$output" == *"uninstall, game-settings, speakers, vcrun, dsoal-log, eax-unified or directmusic."* ]]
 }
 
 @test "a tool that is declined ends the run instead of showing the Tools menu" {

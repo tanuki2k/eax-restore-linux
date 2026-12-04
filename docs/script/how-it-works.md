@@ -58,6 +58,8 @@ The main menu has a Tools submenu for after the install.
 
 **EAX Unified install** puts Creative's EAX Unified into a game's prefix without a full install, for a game that looks for Creative's `eax.dll`. Uninstall removes it again.
 
+**Music install** puts Microsoft's DirectMusic into a game's prefix without a full install, for a game whose music is silent without it. Uninstall leaves it in place, since the script can't remove it again.
+
 **Browse game profiles** opens a searchable list of every game in the database. The profile of the selected game appears next to the list, the same screen the install shows when you pick that game. It covers every store the game is sold on and shows where Steam and GOG differ.
 
 ### Browser keys

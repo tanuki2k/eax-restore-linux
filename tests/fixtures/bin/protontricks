@@ -6,6 +6,10 @@ case " $* " in
     *" dmusic "*) mkdir -p "$STUB_PREFIX/drive_c/windows/syswow64"
         echo "native dmusic" > "$STUB_PREFIX/drive_c/windows/syswow64/dmusic.dll" ;;
 esac
+case " $* " in
+    *" dsound "*) mkdir -p "$STUB_PREFIX/drive_c/windows/syswow64"
+        echo "native dsound" > "$STUB_PREFIX/drive_c/windows/syswow64/dsound.dll" ;;
+esac
 case "$1" in
     -V|--version) echo "protontricks (stub) 1.12.0" ;;
     -c) case "$2" in

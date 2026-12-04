@@ -57,9 +57,10 @@ tools_menu() {
         print_key_option "[V]C++ install"
         print_key_option "[D]SOAL logging"
         print_key_option "[E]AX Unified install"
+        print_key_option "[M]usic install (DirectMusic)"
         echo ""
         print_key_option "[R]eturn to the main menu"
-        tool_keys+=(v d e r)
+        tool_keys+=(v d e m r)
         prompt "Selection [$(IFS=/; echo "${tool_keys[*]}")]: "
         read_answer menu_choice || exit 0
         menu_choice="${menu_choice,,}"
@@ -71,6 +72,7 @@ tools_menu() {
             v) VCRUN_ONLY_MODE="menu"; return ;;
             d) DSOAL_LOG_MODE=1; return ;;
             e) EAX_UNIFIED_MODE=1; return ;;
+            m) DIRECTMUSIC_MODE=1; return ;;
             r|"") print_banner "SELECT OPERATION"; return ;;
             *) print_result "That's not a valid option — please type $(join_choices "${tool_keys[@]}")." "$YELLOW" ;;
         esac
@@ -108,6 +110,7 @@ while true; do
 VCRUN_ONLY_MODE=""
 DSOAL_LOG_MODE=""
 EAX_UNIFIED_MODE=""
+DIRECTMUSIC_MODE=""
 SETTINGS_TOOL_MODE=""
 LOCATE_METHOD=""
 RESTART_REQUESTED=""
@@ -125,9 +128,10 @@ else
             vcrun) VCRUN_ONLY_MODE="menu" ;;
             dsoal-log) DSOAL_LOG_MODE=1 ;;
             eax-unified) EAX_UNIFIED_MODE=1 ;;
+            directmusic) DIRECTMUSIC_MODE=1 ;;
             *)
                 print_error "EAX_RESTORE_ACTION is set to '$EAX_RESTORE_ACTION', which isn't one of install," \
-                    "uninstall, game-settings, speakers, vcrun, dsoal-log or eax-unified."
+                    "uninstall, game-settings, speakers, vcrun, dsoal-log, eax-unified or directmusic."
                 exit 1
                 ;;
         esac
@@ -147,7 +151,7 @@ else
         SCRIPT_ACTION=""
         MAIN_MENU_SHOWN=1
         while [ -z "$SCRIPT_ACTION" ] && [ -z "$VCRUN_ONLY_MODE" ] && [ -z "$DSOAL_LOG_MODE" ] \
-            && [ -z "$EAX_UNIFIED_MODE" ] && [ -z "$SETTINGS_TOOL_MODE" ]; do
+            && [ -z "$EAX_UNIFIED_MODE" ] && [ -z "$DIRECTMUSIC_MODE" ] && [ -z "$SETTINGS_TOOL_MODE" ]; do
             # A tool left without finishing comes back to the Tools menu.
             if [ -n "$OPEN_TOOLS_MENU" ]; then
                 OPEN_TOOLS_MENU=""
