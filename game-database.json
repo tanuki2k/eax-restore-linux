@@ -2400,14 +2400,15 @@
       "description": "Hitman: Codename 47 is a singleplayer third-person stealth game and the first in the Hitman series.",
       "released": "2000-11-19",
       "exe": "Hitman.Exe",
+      "compatibility": "verified",
       "stores": {
         "steam": {
           "id": 6900,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         },
         "gog": {
           "id": 1207658996,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         }
       },
       "eax": {
@@ -2447,8 +2448,7 @@
             "tested": true
           }
         ]
-      },
-      "tested": false
+      }
     },
     {
       "id": "hitman-contracts",
@@ -5559,15 +5559,17 @@
       "description": "TRON 2.0 is a singleplayer and multiplayer first-person shooter game in the Tron series.",
       "released": "2003-08-26",
       "exe": "Lithtech.exe",
-      "compatibility": "verified",
+      "compatibility": "playable",
       "stores": {
         "steam": {
           "id": 327740,
-          "compatibility": "verified"
+          "compatibility": "playable",
+          "problem": "The main menu has no music with DSOAL, even with DirectMusic installed."
         },
         "gog": {
           "id": 1655444396,
-          "compatibility": "verified"
+          "compatibility": "playable",
+          "problem": "The main menu has no music with DSOAL, even with DirectMusic installed."
         }
       },
       "eax": {
@@ -5575,6 +5577,12 @@
         "versions": [
           "2.0",
           "3.0"
+        ],
+        "problem": "The main menu has no music with DSOAL, even with DirectMusic installed."
+      },
+      "install": {
+        "tweaks": [
+          "directmusic"
         ]
       },
       "game_config": {
@@ -5782,6 +5790,11 @@
           "1.0",
           "2.0",
           "3.0"
+        ]
+      },
+      "install": {
+        "tweaks": [
+          "directmusic"
         ]
       },
       "game_config": {

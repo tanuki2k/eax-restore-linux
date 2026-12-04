@@ -4,12 +4,19 @@
   "description": "TRON 2.0 is a singleplayer and multiplayer first-person shooter game in the Tron series.",
   "released": "2003-08-26",
   "exe": "Lithtech.exe",
-  "compatibility": "verified",
+  "compatibility": "playable",
   "stores": {
     "steam": { "id": 327740 },
     "gog": { "id": 1655444396 }
   },
-  "eax": { "api": "directsound3d", "versions": ["2.0", "3.0"] },
+  "eax": {
+    "api": "directsound3d",
+    "versions": ["2.0", "3.0"],
+    "problem": "The main menu has no music with DSOAL, even with DirectMusic installed."
+  },
+  "install": {
+    "tweaks": ["directmusic"]
+  },
   "game_config": {
     "files": { "Player.txt": { "format": "ini", "locations": ["game_exe:Profiles/Player.txt"] } },
     "audio_settings": [

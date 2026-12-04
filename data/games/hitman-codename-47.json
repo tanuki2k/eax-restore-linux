@@ -4,6 +4,7 @@
   "description": "Hitman: Codename 47 is a singleplayer third-person stealth game and the first in the Hitman series.",
   "released": "2000-11-19",
   "exe": "Hitman.Exe",
+  "compatibility": "verified",
   "stores": {
     "steam": { "id": 6900 },
     "gog": { "id": 1207658996 }
