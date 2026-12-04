@@ -2419,7 +2419,8 @@
       },
       "install": {
         "tweaks": [
-          "eax_unified"
+          "eax_unified",
+          "directmusic"
         ]
       },
       "game_config": {

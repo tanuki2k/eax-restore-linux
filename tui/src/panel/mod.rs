@@ -43,6 +43,7 @@ pub enum RowKind {
     Com,
     Limits,
     EaxUnified,
+    DirectMusic,
     CpuLimit,
 }
 
@@ -948,6 +949,32 @@ impl Panel {
                 .detected(true),
             );
         }
+        // An installed game with it in its prefix has nothing to choose.
+        let has_directmusic = f
+            .prefix
+            .as_ref()
+            .is_some_and(|p| crate::engine::directmusic::installed(p));
+        if f.wants_directmusic && !(installed && has_directmusic) {
+            setup.push(
+                Row::new(
+                    RowKind::DirectMusic,
+                    "DirectMusic",
+                    vec![
+                        (
+                            "Install it",
+                            "The game's profile says its music needs Microsoft's DirectMusic.",
+                        ),
+                        (
+                            "Skip",
+                            "Leaves DirectMusic out, so the game's music may be missing.",
+                        ),
+                    ],
+                    // An installed game opens on what it has.
+                    usize::from(installed),
+                )
+                .detected(true),
+            );
+        }
         // The script's order: audio engine, runtimes, speakers, tweaks, then
         // the DLL override.
         let mut all: Vec<Row> = sound.into_iter().chain(setup).collect();
@@ -973,7 +1000,7 @@ impl Panel {
             },
             Section {
                 title: "Runtimes",
-                rows: take(&[RowKind::Vcrun, RowKind::EaxUnified]),
+                rows: take(&[RowKind::Vcrun, RowKind::EaxUnified, RowKind::DirectMusic]),
             },
             Section {
                 title: "Speakers",
@@ -1602,6 +1629,9 @@ impl Panel {
         plan.com_routing = pick(RowKind::Com) == 1;
         plan.advanced_limits = pick(RowKind::Limits) == 1;
         plan.eax_unified = self.row(RowKind::EaxUnified).is_some_and(|r| r.chosen == 0);
+        plan.directmusic = self
+            .row(RowKind::DirectMusic)
+            .is_some_and(|r| r.chosen == 0);
         plan.cpu_limit = self.row(RowKind::CpuLimit).is_some_and(|r| r.chosen == 1);
         plan.crash_markers = ops::crash_markers(self.game.as_ref());
         let chosen: HashSet<String> = self.ticked.clone();
@@ -1622,6 +1652,7 @@ impl Panel {
             RowKind::Com,
             RowKind::Limits,
             RowKind::CpuLimit,
+            RowKind::DirectMusic,
         ];
         let mut reinstall = false;
         // Adding VC++ or EAX Unified goes into the prefix as it is, as the
@@ -2129,6 +2160,48 @@ mod tests {
         pick(&mut p, RowKind::EaxUnified, 1);
         let (_, jobs) = p.changes();
         assert!(matches!(jobs[..], [Job::Install { .. }]));
+    }
+
+    #[test]
+    fn directmusic_is_offered_when_the_profile_asks_and_the_prefix_lacks_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let game = steam_game(&home);
+        let mut p = Panel::open("Test Game", &game, None, &home);
+        assert!(p.row(RowKind::DirectMusic).is_none(), "not asked for");
+        p.facts.wants_directmusic = true;
+        p.build();
+        assert_eq!(p.row(RowKind::DirectMusic).unwrap().value(), "Install it");
+        assert!(p.plan().directmusic);
+        pick(&mut p, RowKind::DirectMusic, 1);
+        assert!(!p.plan().directmusic);
+
+        // Installed without it: opens on Skip, and choosing it reinstalls.
+        touch(&game.join("dsound.dll"), "x");
+        touch(
+            &game.join(crate::engine::manifest::FILE_NAME),
+            &format!(
+                "{}\n{}/dsound.dll\n",
+                crate::engine::manifest::HEADER,
+                game.display()
+            ),
+        );
+        let mut p = Panel::open("Test Game", &game, None, &home);
+        p.facts.wants_directmusic = true;
+        p.build();
+        assert_eq!(p.row(RowKind::DirectMusic).unwrap().value(), "Skip");
+        pick(&mut p, RowKind::DirectMusic, 0);
+        let (_, jobs) = p.changes();
+        assert!(matches!(jobs[..], [Job::Install { .. }]));
+
+        // With it in the prefix there's nothing to choose.
+        let prefix = p.facts.prefix.clone().expect("the game has a prefix");
+        touch(
+            &prefix.join("drive_c/windows/syswow64/dmusic.dll"),
+            "native",
+        );
+        p.build();
+        assert!(p.row(RowKind::DirectMusic).is_none());
     }
 
     fn screen(p: &Panel, w: u16, h: u16) -> Vec<String> {

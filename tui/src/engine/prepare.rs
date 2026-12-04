@@ -55,6 +55,8 @@ pub struct Facts {
     pub vcrun_present: bool,
     /// The profile asks for EAX Unified, and the game doesn't ship its own.
     pub wants_eax_unified: bool,
+    /// The profile asks for DirectMusic.
+    pub wants_directmusic: bool,
     /// The profile flags the CPU thread limit, and this PC has more than 8.
     pub wants_cpu_limit: bool,
     /// Folders the install writes to that can't be written: the game's,
@@ -181,6 +183,7 @@ pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &
         launcher: None,
         vcrun_present: false,
         wants_eax_unified: false,
+        wants_directmusic: false,
         wants_cpu_limit: false,
         unwritable: Vec::new(),
         missing_tools: Vec::new(),
@@ -303,6 +306,7 @@ pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &
         }
         f.wants_eax_unified = g.install.tweaks.iter().any(|t| t == "eax_unified")
             && !eax_unified::game_ships_eax_dll(game_dir);
+        f.wants_directmusic = g.install.tweaks.iter().any(|t| t == "directmusic");
         f.wants_cpu_limit =
             g.install.tweaks.iter().any(|t| t == "limit_cpu_threads") && cpu_threads() > 8;
     }
@@ -414,6 +418,7 @@ impl Facts {
                 Vcrun::Skip
             },
             eax_unified: self.wants_eax_unified,
+            directmusic: self.wants_directmusic,
             cpu_limit: self.wants_cpu_limit,
             game_settings: Vec::new(),
             crash_markers: HashMap::new(),

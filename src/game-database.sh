@@ -820,6 +820,7 @@ resolve_recommended_tweaks() {
     RECOMMENDED_AUDIO_LIMITS=""
     RECOMMENDED_COM_ROUTING=""
     RECOMMENDED_CPU_LIMIT=""
+    RECOMMENDED_DIRECTMUSIC=""
     RECOMMENDED_TWEAKS_RESOLVED=1
     [ -z "$1" ] && return
     ensure_game_database || return
@@ -832,6 +833,7 @@ resolve_recommended_tweaks() {
     grep -qx "expand_audio_limits" <<< "$tweaks" && RECOMMENDED_AUDIO_LIMITS=1
     grep -qx "com_registry_routing" <<< "$tweaks" && RECOMMENDED_COM_ROUTING=1
     grep -qx "limit_cpu_threads" <<< "$tweaks" && RECOMMENDED_CPU_LIMIT=1
+    grep -qx "directmusic" <<< "$tweaks" && RECOMMENDED_DIRECTMUSIC=1
 }
 
 resolve_extra_exe_folders() {
@@ -1036,6 +1038,7 @@ _gp_detail_rows() {
     fi
     [ "$sound_system" == "miles" ] && detail_row "Sound system" "${WHITE}Miles Sound System${NC}"
     [ "$eax_unified" == "true" ] && detail_row "EAX Unified" "${WHITE}Yes${NC}"
+    [ "$directmusic" == "true" ] && detail_row "DirectMusic" "${WHITE}Yes${NC}"
     # Always shown, even at 0, so the label column keeps one width from game
     # to game. Settings limited to one store (only_if.stores) can make the
     # counts differ; each count is then shown with its store.
@@ -1264,12 +1267,12 @@ print_game_profile_stores() {
     # Game-level fields: the same for every store entry, so read from the
     # first.
     local name eax_versions built_in eax_unified notes
-    local released description sound_system
-    IFS=$'\x1f' read -r name released description eax_versions built_in eax_unified notes sound_system \
+    local released description sound_system directmusic
+    IFS=$'\x1f' read -r name released description eax_versions built_in eax_unified notes sound_system directmusic \
         < <(gdb_fields "$id" "$store" \
         '.name // ""' '.released // ""' '.description // ""' '.eax.versions // [] | join(", ")' \
         '.eax.built_in == true' '.install.tweaks // [] | index("eax_unified") != null' '.notes // ""' \
-        '.eax.sound_system // ""')
+        '.eax.sound_system // ""' '.install.tweaks // [] | index("directmusic") != null')
 
     # Store-level fields, one per entry. The build works out each store's
     # compatibility and problem text, falling back to the game's.

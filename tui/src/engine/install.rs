@@ -13,6 +13,7 @@ use super::apply::{self, Host};
 use super::builds::{dsoal_source_dir, openal_source_dll, Build, Cache, Net};
 use super::config::{self, Format, Value};
 use super::deploy::{deploy_copy, handle_conflict, timestamp, Cleared};
+use super::directmusic;
 use super::eax_unified::{self, Installer};
 use super::files;
 use super::game_settings::PlanRow;
@@ -105,6 +106,8 @@ pub struct Plan {
     pub over: Override,
     pub vcrun: Vcrun,
     pub eax_unified: bool,
+    /// Microsoft's DirectMusic in the prefix, for a game whose music needs it.
+    pub directmusic: bool,
     /// WINE_CPU_TOPOLOGY in the launcher, for a game that breaks on more
     /// than 8 CPU threads.
     pub cpu_limit: bool,
@@ -128,6 +131,7 @@ pub struct Report {
     pub openal_runtime: Option<i32>,
     pub vcrun: Option<vcrun::InstallReport>,
     pub eax_unified: Option<eax_unified::Outcome>,
+    pub directmusic: Option<directmusic::Outcome>,
     pub backed_up: Vec<PathBuf>,
     pub copied: Vec<PathBuf>,
     pub registry: Option<RegStatus>,
@@ -410,6 +414,9 @@ impl Plan {
         if self.eax_unified {
             out.push(("EAX Unified".into(), "install it".into()));
         }
+        if self.directmusic {
+            out.push(("DirectMusic".into(), "install it".into()));
+        }
         let mut titles: Vec<&str> = self
             .game_settings
             .iter()
@@ -651,6 +658,20 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
             eax_unified::Outcome::Failed => host.warning("Creative's EAX Unified didn't install."),
         }
         r.eax_unified = Some(o);
+    }
+
+    // Not recorded: winetricks can't take it out again, so uninstall leaves it.
+    if let (true, Some(p)) = (plan.directmusic, &plan.prefix) {
+        host.step("Installing DirectMusic into the prefix");
+        let o = directmusic::install(p);
+        match o {
+            directmusic::Outcome::Installed => host.detail("Installed"),
+            directmusic::Outcome::AlreadyThere => host.detail("Already in the prefix"),
+            directmusic::Outcome::Failed => {
+                host.warning("DirectMusic didn't install, so the game's music may be missing.")
+            }
+        }
+        r.directmusic = Some(o);
     }
 
     if let Some(line) = vcrun_record {

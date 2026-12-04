@@ -168,10 +168,16 @@ impl Prefix {
     /// Creative's OpenAL runtime, through protontricks or winetricks. Its
     /// exit code, or `None` when there's no Wine to run it with.
     pub fn install_openal_runtime(&self) -> Option<i32> {
+        self.winetricks(&["openal"])
+    }
+
+    /// Winetricks verbs, through protontricks or winetricks. The exit code,
+    /// or `None` when there's no Wine to run them with.
+    pub fn winetricks(&self, verbs: &[&str]) -> Option<i32> {
         match &self.runner {
             Some(Runner::Protontricks { cmd, app_id }) => {
                 let mut c = Self::protontricks(cmd);
-                c.arg(app_id).arg("-q").arg("openal");
+                c.arg(app_id).arg("-q").args(verbs);
                 self.run(c)
             }
             Some(Runner::Wine { wine, wineserver }) => {
@@ -186,7 +192,8 @@ impl Prefix {
                             .map(Path::as_os_str)
                             .unwrap_or_default(),
                     )
-                    .args(["--force", "-q", "openal"]);
+                    .args(["--force", "-q"])
+                    .args(verbs);
                 self.run(c)
             }
             None => None,

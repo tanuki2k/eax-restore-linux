@@ -17,6 +17,11 @@ show_tweak_blurb() {
             echo -e "${WHITE}Forces the engine to handle 256 simultaneous sounds and locks the sample rate to 48kHz."
             echo -e "Fixes audio dropping out in chaotic games (like F.E.A.R. or Thief), but uses more CPU.${NC}"
             ;;
+        directmusic)
+            print_result "${BOLD}DirectMusic" "$CYAN"
+            echo -e "${WHITE}${GAME_NAME} plays its music through Microsoft's DirectMusic, which Wine doesn't fully provide."
+            echo -e "This installs it into ${GAME_NAME}'s prefix, and it stays there after an uninstall.${NC}"
+            ;;
         cpu)
             print_result "${BOLD}CPU Thread Limit" "$CYAN"
             echo -e "${WHITE}${GAME_NAME} crashes or hangs at startup on a CPU with more than 8 threads, and yours has $(cpu_thread_count)."
@@ -88,6 +93,7 @@ print_choices_summary() {
 
     list=""
     [ "$INSTALL_EAX_UNIFIED" == "y" ] && list+="${list:+$'\n'}Install EAX Unified"
+    [ "$INSTALL_DIRECTMUSIC" == "y" ] && list+="${list:+$'\n'}Install DirectMusic"
     [ "$ADVANCED_LIMITS" == "y" ] && list+="${list:+$'\n'}Expand audio limits"
     [ "$ADVANCED_COM" == "y" ] && list+="${list:+$'\n'}COM registry routing"
     [ "$ADVANCED_CPU_LIMIT" == "y" ] && list+="${list:+$'\n'}Limit to 8 CPU threads"
@@ -349,6 +355,7 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
         "fix in place."
 
     INSTALL_EAX_UNIFIED="n"
+    INSTALL_DIRECTMUSIC="n"
     ADVANCED_LIMITS="n"
     ADVANCED_COM="n"
     ADVANCED_CPU_LIMIT="n"
@@ -428,6 +435,13 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
     # install.tweaks can flag the CPU thread limit for a game that crashes on
     # more than 8 threads (e.g. TimeShift). Only asked on a PC that has more,
     # and never offered unflagged: it changes how the game sees the hardware.
+    # DirectMusic goes with either engine, so unlike EAX Unified it has no
+    # applicability gate, and the generic opt-in below never offers it.
+    if [ -n "$RECOMMENDED_DIRECTMUSIC" ]; then
+        show_tweak_blurb directmusic
+        confirm "Install DirectMusic?" Y && INSTALL_DIRECTMUSIC="y"
+    fi
+
     if [ -n "$RECOMMENDED_CPU_LIMIT" ] && [ "$(cpu_thread_count)" -gt 8 ]; then
         show_tweak_blurb cpu
         if confirm "Limit $GAME_NAME to 8 CPU threads?" Y; then

@@ -2,6 +2,10 @@
 # Test stub: records the call; answers the prefix query with $STUB_PREFIX and
 # applies regedit imports to the prefix's user.reg.
 echo "protontricks $*" >> "${STUB_LOG:-/dev/null}"
+case " $* " in
+    *" dmusic "*) mkdir -p "$STUB_PREFIX/drive_c/windows/syswow64"
+        echo "native dmusic" > "$STUB_PREFIX/drive_c/windows/syswow64/dmusic.dll" ;;
+esac
 case "$1" in
     -V|--version) echo "protontricks (stub) 1.12.0" ;;
     -c) case "$2" in

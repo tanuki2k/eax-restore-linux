@@ -4,4 +4,9 @@ echo "winetricks $*" >> "${STUB_LOG:-/dev/null}"
 case "$1" in
     -V|--version) echo "winetricks (stub) 1.12.0" ;;
 esac
+# dmusic leaves a real dmusic.dll, as the verb does.
+case " $* " in
+    *" dmusic "*) mkdir -p "$WINEPREFIX/drive_c/windows/syswow64"
+        echo "native dmusic" > "$WINEPREFIX/drive_c/windows/syswow64/dmusic.dll" ;;
+esac
 exit 0

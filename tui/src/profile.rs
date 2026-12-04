@@ -573,6 +573,9 @@ fn game_lines_on(
     if g.install.tweaks.iter().any(|t| t == "eax_unified") {
         items.push(row("EAX Unified", vec![white("Yes")]));
     }
+    if g.install.tweaks.iter().any(|t| t == "directmusic") {
+        items.push(row("DirectMusic", vec![white("Yes")]));
+    }
     // Always shown, even at 0, so the labels keep one width from game to game.
     for (label, audio) in [("Audio settings", true), ("Optional settings", false)] {
         let list = if audio {

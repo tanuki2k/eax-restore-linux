@@ -8,6 +8,7 @@ pub mod builds;
 pub mod config;
 pub mod deploy;
 pub mod detect;
+pub mod directmusic;
 pub mod eax_unified;
 pub mod files;
 pub mod game_settings;

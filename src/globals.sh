@@ -132,6 +132,9 @@ GAME_DATABASE_SCHEMA_VERSION=3
 EAX_UNIFIED=""
 RECOMMENDED_AUDIO_LIMITS=""
 RECOMMENDED_COM_ROUTING=""
+RECOMMENDED_DIRECTMUSIC=""
+# What winetricks installs for a game that needs DirectMusic (see install_directmusic).
+DIRECTMUSIC_PARTS=(dmband dmcompos dmime dmloader dmscript dmstyle dmsynth dmusic dmusic32 dswave)
 RECOMMENDED_CPU_LIMIT=""
 # The CPU thread limit: chosen in the tweaks step ("y"), and set once the
 # install has put it in the launcher (1).

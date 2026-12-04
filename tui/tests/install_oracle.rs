@@ -72,6 +72,8 @@ struct Kind {
     heroic: bool,
     registry: bool,
     profile: bool,
+    /// The game's profile lists the `directmusic` tweak.
+    directmusic: bool,
     /// The plan comes from detection (`prepare::gather`), not by hand.
     gathered: bool,
 }
@@ -219,6 +221,7 @@ fn plan(kind: &Kind, w: &World) -> Plan {
         over,
         vcrun: Vcrun::Skip,
         eax_unified: false,
+        directmusic: kind.directmusic,
         cpu_limit: false,
         game_settings,
         crash_markers: HashMap::new(),
@@ -380,6 +383,7 @@ fn kind(name: &'static str) -> Kind {
         heroic: false,
         registry: false,
         profile: false,
+        directmusic: false,
         gathered: false,
     }
 }
@@ -405,6 +409,21 @@ fn with_game_settings() {
         install: "profile_install_answers",
         profile: true,
         ..kind("Steam, game settings")
+    });
+}
+
+#[test]
+fn directmusic_before_the_fix() {
+    compare(Kind {
+        // The fixture game, with the tweak; one more Enter for its question.
+        make: "make_profile_world; DB_FILE=\"$BATS_TEST_TMPDIR/db.json\"; \
+               jq '(.games[] | select(.name == \"Test Game\") | .install) = {tweaks: [\"directmusic\"]}' \
+               \"$REPO/tests/fixtures/game-database.json\" > \"$DB_FILE\"; \
+               dm() { answers \"$1\" m '' \"$GAME\" '' '' '' '' '' '' '' '' '' n '' '' '' '' '' '' '' '' y 1 '' '' ''; }",
+        install: "dm",
+        profile: true,
+        directmusic: true,
+        ..kind("Steam, game settings and DirectMusic")
     });
 }
 

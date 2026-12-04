@@ -116,6 +116,7 @@
     { [[ "$INSTALL_VCRUN" =~ $YES_RE ]] || [ -n "${APPLY_VCRUN_OVERRIDES_NEEDED:-}" ]; } && phase_total=$(( phase_total + 1 ))
     [ -n "$PREFIX_PATH" ] && [ -d "$PREFIX_PATH/drive_c/windows" ] && phase_total=$(( phase_total + 1 ))
     [ "$INSTALL_EAX_UNIFIED" == "y" ] && phase_total=$(( phase_total + 1 ))
+    [ "$INSTALL_DIRECTMUSIC" == "y" ] && [ -n "$PREFIX_PATH" ] && phase_total=$(( phase_total + 1 ))
     # Each companion app's prefix setup, plus its VC++ install when it gets one.
     for i in "${!COMPANION_IDS[@]}"; do
         phase_total=$(( phase_total + 1 ))
@@ -145,6 +146,11 @@
     EAX_UNIFIED_INSTALLED_THIS_RUN="0"
     if [ "$INSTALL_EAX_UNIFIED" == "y" ]; then
         install_eax_unified && EAX_UNIFIED_INSTALLED_THIS_RUN="1"
+    fi
+
+    # Nothing is recorded for DirectMusic: it stays after an uninstall.
+    if [ "$INSTALL_DIRECTMUSIC" == "y" ] && [ -n "$PREFIX_PATH" ]; then
+        install_directmusic
     fi
 
     # "VCRUN:OVERRIDES" when only the overrides were set and the runtime was

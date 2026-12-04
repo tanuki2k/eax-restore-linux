@@ -116,28 +116,39 @@ with_companion() {
     return "$rc"
 }
 
+# Usage: winetricks_in_prefix <verb>...
+# Runs the verbs in the current prefix through protontricks or winetricks and
+# sets WINETRICKS_RC to the exit code, or "" when there's nothing to run them
+# with.
+winetricks_in_prefix() {
+    local tool
+    WINETRICKS_RC=""
+    tool=$( [ "$LAUNCHER_TYPE" == "1" ] && echo "protontricks" || echo "winetricks" )
+    if [ "$LAUNCHER_TYPE" == "1" ]; then
+        log_cmd "protontricks $APPID -q $*"
+        run_with_spinner "Installing via $tool..." "$EAX_LOG_FILE" \
+            protontricks "$APPID" -q "$@"
+        WINETRICKS_RC=$?; echo "[exit $WINETRICKS_RC]" >> "$EAX_LOG_FILE"
+    elif [ -n "$WINE_CMD" ] && [ -n "$PREFIX_PATH" ]; then
+        # Using --force to bypass winetricks safety blocks in Heroic
+        log_cmd "winetricks --force -q $* (WINE=$WINE_CMD, prefix $PREFIX_PATH)"
+        run_with_spinner "Installing via $tool..." "$EAX_LOG_FILE" \
+            env WINEPREFIX="$PREFIX_PATH" WINE="$WINE_CMD" WINESERVER="${WINESERVER_CMD:-}" winetricks --force -q "$@"
+        WINETRICKS_RC=$?; echo "[exit $WINETRICKS_RC]" >> "$EAX_LOG_FILE"
+    else
+        print_warning_arrow "No local Wine binary or resolved prefix was found, so this step is being skipped."
+    fi
+}
+
 # Usage: install_openal_runtime
 # Creative's OpenAL runtime into the current prefix. A failure is a warning,
 # not a deploy failure: the engine's own DLLs are copied in directly and don't
 # depend on this package — but it must never be reported as installed when
 # the tool failed.
 install_openal_runtime() {
-    local tool rc=""
-    tool=$( [ "$LAUNCHER_TYPE" == "1" ] && echo "protontricks" || echo "winetricks" )
-    if [ "$LAUNCHER_TYPE" == "1" ]; then
-        log_cmd "protontricks $APPID -q openal"
-        run_with_spinner "Installing via $tool..." "$EAX_LOG_FILE" \
-            protontricks "$APPID" -q openal
-        rc=$?; echo "[exit $rc]" >> "$EAX_LOG_FILE"
-    elif [ -n "$WINE_CMD" ] && [ -n "$PREFIX_PATH" ]; then
-        # Using --force to bypass winetricks safety blocks in Heroic
-        log_cmd "winetricks --force -q openal (WINE=$WINE_CMD, prefix $PREFIX_PATH)"
-        run_with_spinner "Installing via $tool..." "$EAX_LOG_FILE" \
-            env WINEPREFIX="$PREFIX_PATH" WINE="$WINE_CMD" WINESERVER="${WINESERVER_CMD:-}" winetricks --force -q openal
-        rc=$?; echo "[exit $rc]" >> "$EAX_LOG_FILE"
-    else
-        print_warning_arrow "No local Wine binary or resolved prefix was found, so this step is being skipped."
-    fi
+    local rc
+    winetricks_in_prefix openal
+    rc="$WINETRICKS_RC"
     if [ "$rc" == "0" ]; then
         print_status "OpenAL was installed successfully." "$GREEN"
     elif [ -n "$rc" ]; then
@@ -208,6 +219,38 @@ run_in_prefix() {
         run_with_spinner "$what" "$log" env WINEPREFIX="$PREFIX_PATH" "$WINE_CMD" "$@"
     else
         return 1
+    fi
+}
+
+# Usage: directmusic_installed
+# A real dmusic.dll is in the current prefix (Wine's own is a stub with its
+# mark in it).
+directmusic_installed() {
+    local dir
+    for dir in syswow64 system32; do
+        is_genuine_dll "$PREFIX_PATH/drive_c/windows/$dir/dmusic.dll" && return 0
+    done
+    return 1
+}
+
+# Usage: install_directmusic
+# Microsoft's DirectMusic into the current prefix, for a game whose profile
+# lists the "directmusic" tweak. The parts leave out winetricks' own dsound
+# (Microsoft's DirectSound), which the audio fix replaces, so it would only
+# be undone. Winetricks can't take them out again, so uninstall leaves them
+# and nothing is recorded. A failure is a warning, not a deploy failure.
+install_directmusic() {
+    print_phase_task "Installing DirectMusic into the prefix"
+    if directmusic_installed; then
+        print_status "DirectMusic is already in ${GAME_NAME}'s prefix."
+        return 0
+    fi
+    winetricks_in_prefix "${DIRECTMUSIC_PARTS[@]}"
+    if [ "$WINETRICKS_RC" == "0" ] && directmusic_installed; then
+        print_status "DirectMusic was installed successfully." "$GREEN"
+    elif [ -n "$WINETRICKS_RC" ]; then
+        print_warning_arrow "DirectMusic didn't install, so ${GAME_NAME}'s music may be missing." \
+            "The run log has the full output."
     fi
 }
 
