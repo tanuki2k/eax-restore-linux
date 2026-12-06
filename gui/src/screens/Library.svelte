@@ -17,6 +17,7 @@
   let games: Card[] = $state(listed.games ?? []);
   let loading = $state(listed.games === null);
   let error: string | null = $state(null);
+  let refreshing = $state(false);
   // Kept outside the page, so the search and filters are still there after opening a game.
   // svelte-ignore state_referenced_locally
   const kept = libraryView(preset, preset);
@@ -31,6 +32,7 @@
 
   async function load() {
     loading = listed.games === null;
+    refreshing = true;
     error = null;
     try {
       games = (await listGames()).games;
@@ -39,6 +41,7 @@
       error = String(e);
     } finally {
       loading = false;
+      refreshing = false;
     }
   }
 
@@ -77,7 +80,9 @@
   <PageHeader title={preset === "patched" ? strings.nav.installed : strings.nav.library}>
     {#snippet actions()}
       <input class="search" type="search" placeholder={library.search} bind:value={kept.query} aria-label={library.search} />
-      <Button onclick={() => void load()}>{library.scan}</Button>
+      <button class="refresh" class:spin={refreshing} onclick={() => void load()} title={library.scan} aria-label={library.scan}>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
     {/snippet}
   </PageHeader>
 
@@ -144,6 +149,10 @@
   .notlisted { margin-top: 22px; color: var(--mute); font-size: var(--fs-small); }
   .link { height: auto; padding: 0; border: 0; background: none; color: var(--brass); font: inherit; text-decoration: underline; cursor: pointer; }
   .search { width: 300px; }
+  .refresh { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--panel); color: var(--text); cursor: pointer; }
+  .refresh:hover { background: var(--panel2); }
+  @media (prefers-reduced-motion: no-preference) { .spin svg { animation: turn 0.9s linear infinite; } }
+  @keyframes turn { to { transform: rotate(360deg); } }
   /* Pinned under the page header, so the filters stay in reach while the games scroll. */
   .bar { position: sticky; top: 62px; z-index: 10; display: flex; gap: 10px; align-items: center; padding: 16px 28px; background: var(--bg); }
   .chips { display: flex; flex: 1; gap: 8px; min-width: 0; flex-wrap: wrap; }

@@ -25,7 +25,7 @@ export const library = {
   open: "Open",
   install: "Install",
   view: "View",
-  scan: "Scan again",
+  scan: "Refresh",
   columns: { game: "Game", year: "Year", store: "Store", rating: "Rating", status: "Status" },
   anyRating: "Rating: Any",
   anyStore: "Store: All",
@@ -38,13 +38,13 @@ export const library = {
   failed: "Couldn't load your games.",
   retry: "Try again",
   count: (n: number) => (n === 1 ? "1 game" : `${n} games`),
-  notListed: "Not listed? Add the game in Heroic or Steam and scan again, or",
+  notListed: "Not listed? Add the game in Heroic or Steam and refresh, or",
   byFolder: "add it by its folder",
 } as const;
 
 export const addFolder = {
   title: "Add a game by its folder",
-  intro: "Most games are found on their own. If yours isn't listed, add it in Heroic or Steam first and scan again, which also gives it artwork.",
+  intro: "Most games are found on their own. If yours isn't listed, add it in Heroic or Steam first and refresh the Library, which also gives it artwork.",
   needs: "The game needs a Wine prefix before this can add it. If it doesn't have one yet, you'll be asked to launch the game once first.",
   label: "Game folder",
   placeholder: "/path/to/the/game",
