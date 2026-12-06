@@ -267,3 +267,83 @@ pub async fn open_folder(state: State<'_, AppState>, key: String) -> Result<(), 
     .await
     .map_err(|e| format!("The folder couldn't be opened ({e})."))?
 }
+
+#[tauri::command]
+pub fn get_editor(state: State<'_, AppState>) -> crate::editor_commands::EditorDto {
+    crate::editor_commands::get_editor(&state.gui_config, &state.home)
+}
+
+#[tauri::command]
+pub fn set_editor(
+    state: State<'_, AppState>,
+    enabled: bool,
+    clone: Option<String>,
+) -> Result<crate::editor_commands::EditorDto, String> {
+    crate::editor_commands::set_editor(&state.gui_config, &state.home, enabled, clone)
+}
+
+/// The first open downloads the game files, which takes a moment.
+#[tauri::command]
+pub async fn prepare_editor(state: State<'_, AppState>) -> Result<bool, String> {
+    let (cfg, home) = (state.gui_config.clone(), state.home.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::editor_commands::prepare(&cfg, &home, &crate::editor::files::curl)
+    })
+    .await
+    .map_err(|e| format!("The download stopped unexpectedly ({e})."))?
+}
+
+#[tauri::command]
+pub async fn update_game_files(
+    state: State<'_, AppState>,
+) -> Result<crate::editor::files::FetchReport, String> {
+    let (cfg, home) = (state.gui_config.clone(), state.home.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::editor_commands::update_files(&cfg, &home, &crate::editor::files::curl)
+    })
+    .await
+    .map_err(|e| format!("The download stopped unexpectedly ({e})."))?
+}
+
+#[tauri::command]
+pub fn editor_games(state: State<'_, AppState>) -> Result<Vec<crate::editor::store::Row>, String> {
+    crate::editor_commands::games(&state.gui_config, &state.home)
+}
+
+#[tauri::command]
+pub fn editor_game(
+    state: State<'_, AppState>,
+    folder: String,
+    id: String,
+) -> Result<serde_json::Value, String> {
+    crate::editor_commands::game(&state.gui_config, &state.home, &folder, &id)
+}
+
+#[tauri::command]
+pub fn editor_preview(
+    state: State<'_, AppState>,
+    folder: String,
+    id: String,
+    game: serde_json::Value,
+) -> Result<crate::editor::store::Preview, String> {
+    crate::editor_commands::preview(&state.gui_config, &state.home, &folder, &id, &game)
+}
+
+#[tauri::command]
+pub fn editor_save(
+    state: State<'_, AppState>,
+    folder: String,
+    id: String,
+    game: serde_json::Value,
+) -> Result<crate::editor::store::Saved, String> {
+    crate::editor_commands::save(&state.gui_config, &state.home, &folder, &id, &game)
+}
+
+#[tauri::command]
+pub fn editor_new(
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+) -> Result<crate::editor::store::Saved, String> {
+    crate::editor_commands::new_game(&state.gui_config, &state.home, &id, &name)
+}

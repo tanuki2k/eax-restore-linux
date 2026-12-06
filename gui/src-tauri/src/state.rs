@@ -17,6 +17,8 @@ pub struct AppState {
     pub database: Option<PathBuf>,
     /// The TUI's own preferences file, which the GUI shares.
     pub prefs_file: Option<PathBuf>,
+    /// The window's own settings file (Editor mode), beside the TUI's.
+    pub gui_config: PathBuf,
     /// The DSOAL and OpenAL Soft build lists, once GitHub (or the saved
     /// lookup) has answered; the settings screen lists only saved choices until then.
     pub builds: std::sync::Mutex<Option<eax_restore::build_choice::BuildInfo>>,
@@ -32,9 +34,10 @@ impl AppState {
             .map(PathBuf::from)
             .ok_or("Couldn't find your home folder.")?;
         Ok(AppState {
-            home,
+            home: home.clone(),
             database: std::env::var_os("EAX_RESTORE_GAME_DATABASE_FILE").map(PathBuf::from),
             prefs_file: eax_restore::prefs::path(),
+            gui_config: crate::editor::config::path(&home),
             builds: std::sync::Mutex::new(None),
             sessions: Default::default(),
             run: Default::default(),

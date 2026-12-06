@@ -2,9 +2,8 @@ mod art;
 mod commands;
 mod covers;
 mod detail;
-// Used by the editor's commands from the plan's Task 4.
-#[allow(dead_code)]
 mod editor;
+mod editor_commands;
 mod folder;
 mod install;
 mod model;
@@ -59,6 +58,15 @@ pub fn run() {
             commands::fetch_covers,
             commands::queue_sound_log,
             commands::open_folder,
+            commands::get_editor,
+            commands::set_editor,
+            commands::prepare_editor,
+            commands::update_game_files,
+            commands::editor_games,
+            commands::editor_game,
+            commands::editor_preview,
+            commands::editor_save,
+            commands::editor_new,
         ])
         .run(tauri::generate_context!())
         .expect("the window failed to start");

@@ -1,0 +1,306 @@
+//! The editor's commands as plain functions over paths, so tests can aim them
+//! at a temporary home. `commands.rs` wraps each one for the window.
+
+use crate::editor::config::{self, EditorConfig};
+use crate::editor::files::{self, FetchReport, Home};
+use crate::editor::store::{self, Preview, Row, Saved};
+use serde::Serialize;
+use serde_json::Value;
+use std::path::Path;
+
+pub type Get<'a> = &'a dyn Fn(&str) -> Result<Vec<u8>, String>;
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct EditorDto {
+    pub enabled: bool,
+    pub clone: Option<String>,
+    /// The game files are there to edit.
+    pub ready: bool,
+}
+
+fn dto(cfg: &EditorConfig, home: &Path) -> EditorDto {
+    let h = config::home(cfg, home);
+    let ready = match &h {
+        Home::Own(p) => files::is_ready(p),
+        Home::Clone(p) => files::check_clone(p).is_ok(),
+    };
+    EditorDto {
+        enabled: cfg.enabled,
+        clone: cfg.clone.as_ref().map(|c| c.to_string_lossy().into_owned()),
+        ready,
+    }
+}
+
+pub fn get_editor(cfg: &Path, home: &Path) -> EditorDto {
+    dto(&config::load(cfg), home)
+}
+
+/// Turns Editor mode on or off and names the clone to edit, if any. A folder
+/// that isn't a clone is refused and nothing is saved.
+pub fn set_editor(
+    cfg: &Path,
+    home: &Path,
+    enabled: bool,
+    clone: Option<String>,
+) -> Result<EditorDto, String> {
+    let clone = clone
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty())
+        .map(std::path::PathBuf::from);
+    if let Some(c) = &clone {
+        files::check_clone(c)?;
+    }
+    let new = EditorConfig { enabled, clone };
+    config::save(cfg, &new)?;
+    Ok(dto(&new, home))
+}
+
+/// The folder to work in, when Editor mode is on and its files are there.
+fn open(cfg: &Path, home: &Path) -> Result<Home, String> {
+    let c = config::load(cfg);
+    if !c.enabled {
+        return Err("Editor mode is off. Turn it on in Settings.".to_string());
+    }
+    let h = config::home(&c, home);
+    match &h {
+        Home::Own(p) if !files::is_ready(p) => {
+            return Err("The game files haven't been downloaded yet.".to_string())
+        }
+        Home::Clone(p) => files::check_clone(p)?,
+        Home::Own(_) => {}
+    }
+    Ok(h)
+}
+
+/// Downloads the game files the first time; true when it did.
+pub fn prepare(cfg: &Path, home: &Path, get: Get) -> Result<bool, String> {
+    let c = config::load(cfg);
+    match config::home(&c, home) {
+        Home::Clone(p) => files::check_clone(&p).map(|()| false),
+        Home::Own(p) if files::is_ready(&p) => Ok(false),
+        Home::Own(p) => files::fetch(&p, get).map(|_| true),
+    }
+}
+
+/// Fetches newer game files into the app's own copy, leaving edited ones.
+pub fn update_files(cfg: &Path, home: &Path, get: Get) -> Result<FetchReport, String> {
+    let c = config::load(cfg);
+    match config::home(&c, home) {
+        Home::Clone(_) => Err(
+            "You're editing a clone, so there's nothing to update. Pull it with git instead."
+                .to_string(),
+        ),
+        Home::Own(p) => files::fetch(&p, get),
+    }
+}
+
+pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
+    open(cfg, home).map(|h| store::list(&h))
+}
+
+pub fn game(cfg: &Path, home: &Path, folder: &str, id: &str) -> Result<Value, String> {
+    store::load(&open(cfg, home)?, folder, id)
+}
+
+pub fn preview(
+    cfg: &Path,
+    home: &Path,
+    folder: &str,
+    id: &str,
+    game: &Value,
+) -> Result<Preview, String> {
+    store::preview(&open(cfg, home)?, folder, id, game)
+}
+
+pub fn save(
+    cfg: &Path,
+    home: &Path,
+    folder: &str,
+    id: &str,
+    game: &Value,
+) -> Result<Saved, String> {
+    store::save(&open(cfg, home)?, folder, id, game)
+}
+
+pub fn new_game(cfg: &Path, home: &Path, id: &str, name: &str) -> Result<Saved, String> {
+    store::new_stub(&open(cfg, home)?, id, name, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn tgz(entries: &[(&str, &str)]) -> Vec<u8> {
+        let mut b = tar::Builder::new(Vec::new());
+        for (path, data) in entries {
+            let mut h = tar::Header::new_gnu();
+            h.set_path(path).unwrap();
+            h.set_size(data.len() as u64);
+            h.set_mode(0o644);
+            h.set_cksum();
+            b.append(&h, data.as_bytes()).unwrap();
+        }
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        std::io::Write::write_all(&mut gz, &b.into_inner().unwrap()).unwrap();
+        gz.finish().unwrap()
+    }
+
+    fn download() -> Vec<u8> {
+        let schema = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/schema.json"),
+        )
+        .unwrap();
+        tgz(&[
+            ("repo-dev/data/schema.json", &schema),
+            ("repo-dev/data/games/alpha.json", r#"{"name": "Alpha"}"#),
+        ])
+    }
+
+    fn setup() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let (cfg, home) = (tmp.path().join("cfg/gui.json"), tmp.path().join("home"));
+        std::fs::create_dir_all(&home).unwrap();
+        (tmp, cfg, home)
+    }
+
+    fn a_clone(dir: &Path) {
+        std::fs::create_dir_all(dir.join("data/games")).unwrap();
+        std::fs::create_dir_all(dir.join("tools")).unwrap();
+        std::fs::write(dir.join("data/schema.json"), "{}").unwrap();
+        std::fs::write(dir.join("tools/build-game-database.sh"), "").unwrap();
+        std::fs::write(
+            dir.join("data/games/clone-game.json"),
+            r#"{"name": "In the clone"}"#,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn the_editor_is_off_by_default_and_says_so() {
+        let (_t, cfg, home) = setup();
+        assert_eq!(
+            get_editor(&cfg, &home),
+            EditorDto {
+                enabled: false,
+                clone: None,
+                ready: false
+            }
+        );
+        assert_eq!(
+            games(&cfg, &home).unwrap_err(),
+            "Editor mode is off. Turn it on in Settings."
+        );
+    }
+
+    #[test]
+    fn a_bad_clone_is_refused_and_nothing_is_saved() {
+        let (t, cfg, home) = setup();
+        let empty = t.path().join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        let err = set_editor(
+            &cfg,
+            &home,
+            true,
+            Some(empty.to_string_lossy().into_owned()),
+        )
+        .unwrap_err();
+        assert!(err.contains("isn't a clone"), "{err}");
+        assert!(!cfg.exists());
+    }
+
+    #[test]
+    fn prepare_fetches_once_then_reuses() {
+        let (_t, cfg, home) = setup();
+        set_editor(&cfg, &home, true, None).unwrap();
+        assert!(!get_editor(&cfg, &home).ready);
+        let calls = Cell::new(0);
+        let get = |_: &str| {
+            calls.set(calls.get() + 1);
+            Ok(download())
+        };
+        assert_eq!(prepare(&cfg, &home, &get), Ok(true));
+        assert_eq!(prepare(&cfg, &home, &get), Ok(false));
+        assert_eq!(calls.get(), 1);
+        assert!(get_editor(&cfg, &home).ready);
+        let rows = games(&cfg, &home).unwrap();
+        assert_eq!(
+            rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+            ["alpha"]
+        );
+    }
+
+    #[test]
+    fn an_offline_first_open_says_so_and_stays_not_ready() {
+        let (_t, cfg, home) = setup();
+        set_editor(&cfg, &home, true, None).unwrap();
+        assert_eq!(
+            prepare(&cfg, &home, &|_| Err("no route".into())),
+            Err(files::OFFLINE.to_string())
+        );
+        assert!(!get_editor(&cfg, &home).ready);
+        assert!(games(&cfg, &home).is_err());
+    }
+
+    #[test]
+    fn commands_work_on_a_clone_without_fetching() {
+        let (t, cfg, home) = setup();
+        let clone = t.path().join("clone");
+        a_clone(&clone);
+        let dto = set_editor(
+            &cfg,
+            &home,
+            true,
+            Some(clone.to_string_lossy().into_owned()),
+        )
+        .unwrap();
+        assert!(dto.ready && dto.enabled);
+        assert_eq!(
+            prepare(&cfg, &home, &|_| panic!("must not download")),
+            Ok(false)
+        );
+        let rows = games(&cfg, &home).unwrap();
+        assert_eq!(rows[0].name, "In the clone");
+        assert_eq!(
+            update_files(&cfg, &home, &|_| panic!("must not download")).unwrap_err(),
+            "You're editing a clone, so there's nothing to update. Pull it with git instead."
+        );
+    }
+
+    #[test]
+    fn save_and_new_go_to_the_chosen_home() {
+        let (_t, cfg, home) = setup();
+        set_editor(&cfg, &home, true, None).unwrap();
+        prepare(&cfg, &home, &|_| Ok(download())).unwrap();
+        let g = serde_json::json!({"name": "Gamma", "stores": {}, "eax": {"api": "directsound3d"}});
+        assert!(preview(&cfg, &home, "games", "gamma", &g).unwrap().new_file);
+        save(&cfg, &home, "games", "gamma", &g).unwrap();
+        new_game(&cfg, &home, "delta", "Delta").unwrap();
+        let own = files::own_dir(&home);
+        assert!(
+            own.join("data/games/gamma.json").is_file()
+                && own.join("data/games/delta.json").is_file()
+        );
+        assert_eq!(
+            game(&cfg, &home, "games", "gamma").unwrap()["name"],
+            "Gamma"
+        );
+    }
+
+    #[test]
+    fn the_clone_is_checked_again_if_it_has_gone() {
+        let (t, cfg, home) = setup();
+        let clone = t.path().join("clone");
+        a_clone(&clone);
+        set_editor(
+            &cfg,
+            &home,
+            true,
+            Some(clone.to_string_lossy().into_owned()),
+        )
+        .unwrap();
+        std::fs::remove_dir_all(&clone).unwrap();
+        assert!(games(&cfg, &home).unwrap_err().contains("isn't a clone"));
+        assert!(!get_editor(&cfg, &home).ready);
+    }
+}

@@ -17,7 +17,7 @@ impl Home {
     }
 }
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, Debug, Default, PartialEq, Eq)]
 pub struct FetchReport {
     pub added: usize,
     pub updated: usize,
