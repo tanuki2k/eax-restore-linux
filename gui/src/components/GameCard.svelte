@@ -13,8 +13,7 @@
     layout,
     onstar,
     onopen,
-    active = false,
-  }: { game: GameCard; layout: "grid" | "list"; onstar: (g: GameCard) => void; onopen: (g: GameCard) => void; active?: boolean } = $props();
+  }: { game: GameCard; layout: "grid" | "list"; onstar: (g: GameCard) => void; onopen: (g: GameCard) => void } = $props();
 
   const meta = $derived([game.year, game.store ? storeLabel(game.store) : ""].filter(Boolean).join(" · "));
 </script>
@@ -25,7 +24,7 @@
 {/snippet}
 
 {#if layout === "grid"}
-  <article class="card" class:active>
+  <article class="card">
     <button class="open" onclick={() => onopen(game)} aria-label={game.name}>
       <Cover art={game.art} name={game.name} />
     </button>
@@ -38,7 +37,7 @@
     <div class="over">{@render star()}</div>
   </article>
 {:else}
-  <div class="row" class:active>
+  <div class="row">
     {@render star()}
     <button class="name" onclick={() => onopen(game)} title={game.name}>
       <span class="thumb">
@@ -60,15 +59,12 @@
 
 <style>
   .card { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  /* The card you're on, or the one you came back from: a thicker brass edge that doesn't move the layout. */
-  .card:focus-within, .card.active { border-color: var(--brass); box-shadow: 0 0 0 4px var(--brass); }
-  .row:focus-within, .row.active { background: color-mix(in srgb, var(--brass) 9%, transparent); box-shadow: inset 2px 0 0 var(--brass); }
+  /* Hovering a card lifts it and brings up a 2px brass edge; nothing stays once the pointer leaves. */
   @media (prefers-reduced-motion: no-preference) {
     .card { transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease; }
-    .card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--brass) 45%, var(--line)); box-shadow: 0 10px 22px -10px #000c; }
-    .card:focus-within:hover, .card.active:hover { box-shadow: 0 0 0 4px var(--brass), 0 10px 22px -10px #000c; }
     .row { transition: background-color 0.12s ease; }
   }
+  .card:hover { transform: translateY(-3px); border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass), 0 10px 22px -10px #000c; }
   .row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .open { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; cursor: pointer; }
   .body { display: grid; gap: 9px; padding: 12px 13px 14px; }
