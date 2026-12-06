@@ -24,7 +24,8 @@
     tags?: Snippet;
   } = $props();
 
-  const meta = $derived([game.year, game.store ? storeLabel(game.store) : ""].filter(Boolean).join(" · "));
+  // The grid shows the store as a badge over the cover, so its meta line is the year alone.
+  const year = $derived(game.year ? String(game.year) : "");
 </script>
 
 {#snippet star()}
@@ -39,10 +40,11 @@
     </button>
     <div class="body">
       <div class="title" title={game.name}>{game.name}</div>
-      <div class="meta">{meta}</div>
+      <div class="meta">{year}</div>
       <Rating rating={game.rating} />
       {#if tags}<div class="tags">{@render tags()}</div>{:else}<StatusBadge status={game.status} />{/if}
     </div>
+    {#if game.store}<span class="store">{storeLabel(game.store)}</span>{/if}
     {#if !tags}<div class="over">{@render star()}</div>{/if}
   </article>
 {:else}
@@ -88,6 +90,7 @@
   .body { display: grid; gap: 9px; padding: 12px 13px 14px; }
   .title { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--mute); font-size: var(--fs-small); }
+  .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); pointer-events: none; }
   .over { position: absolute; top: 10px; right: 10px; }
   .over .star { background: color-mix(in srgb, var(--sidebar) 80%, transparent); }
   .star { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--mute); font-size: 15px; cursor: pointer; }
