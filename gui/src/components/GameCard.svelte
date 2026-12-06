@@ -61,12 +61,12 @@
 <style>
   .card { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   /* The card you're on, or the one you came back from: a thicker brass edge that doesn't move the layout. */
-  .card:focus-within, .card.active { border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass); }
+  .card:focus-within, .card.active { border-color: var(--brass); box-shadow: 0 0 0 4px var(--brass); }
   .row:focus-within, .row.active { background: color-mix(in srgb, var(--brass) 9%, transparent); box-shadow: inset 2px 0 0 var(--brass); }
   @media (prefers-reduced-motion: no-preference) {
     .card { transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease; }
     .card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--brass) 45%, var(--line)); box-shadow: 0 10px 22px -10px #000c; }
-    .card:focus-within:hover, .card.active:hover { box-shadow: 0 0 0 2px var(--brass), 0 10px 22px -10px #000c; }
+    .card:focus-within:hover, .card.active:hover { box-shadow: 0 0 0 4px var(--brass), 0 10px 22px -10px #000c; }
     .row { transition: background-color 0.12s ease; }
   }
   .row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
