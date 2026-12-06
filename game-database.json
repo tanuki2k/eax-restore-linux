@@ -184,23 +184,27 @@
       "description": "Anachronox is a singleplayer third-person role-playing game.",
       "released": "2001-06-27",
       "exe": "anox.exe",
+      "compatibility": "unsupported",
       "stores": {
         "steam": {
           "id": 242940,
-          "compatibility": "unknown"
+          "compatibility": "unsupported",
+          "problem": "EAX was removed from Anachronox for digital stores."
         },
         "gog": {
           "id": 1207659012,
-          "compatibility": "unknown"
+          "compatibility": "unsupported",
+          "problem": "EAX was removed from Anachronox for digital stores."
         }
       },
       "eax": {
         "api": "directsound3d",
         "versions": [
           "1.0"
-        ]
-      },
-      "tested": false
+        ],
+        "problem": "EAX was removed from Anachronox for digital stores.",
+        "status": "removed_by_patch"
+      }
     },
     {
       "id": "aquanox",
