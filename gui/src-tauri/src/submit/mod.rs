@@ -1,0 +1,5 @@
+//! Sending a profile to the project: the checks, the pull request and the
+//! two routes (the GitHub CLI and the browser). Ported from the old editor's
+//! `tools/profiler/submit.py`.
+
+pub mod privacy;

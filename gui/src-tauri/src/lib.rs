@@ -12,6 +12,8 @@ mod review;
 mod runner;
 mod settings;
 mod state;
+#[allow(dead_code)] // until the commands use it (plan task 7)
+mod submit;
 #[cfg(test)]
 mod testing;
 mod update;
