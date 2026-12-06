@@ -1,0 +1,209 @@
+/* Generated alongside themes.ts; src/lib/themes.test.ts checks the two agree. */
+:root[data-theme="profiler-light"] {
+  color-scheme: light;
+  --bg: #d8dce4;
+  --sidebar: #cdd2dc;
+  --panel: #eceef2;
+  --panel2: #e2e5eb;
+  --line: #c3c9d4;
+  --text: #14171b;
+  --mute: #4a5362;
+  --brass: #3a6cf4;
+  --teal: #1b8a4b;
+  --blue: #3a6cf4;
+  --red: #cf3434;
+  --warn: #d45f00;
+  --on-accent: #ffffff;
+}
+:root[data-theme="profiler-dark"] {
+  color-scheme: dark;
+  --bg: #0e1014;
+  --sidebar: #0a0c10;
+  --panel: #161a20;
+  --panel2: #1b2028;
+  --line: #272d37;
+  --text: #e9ecf1;
+  --mute: #a4adbb;
+  --brass: #7da4ff;
+  --teal: #62d68e;
+  --blue: #7da4ff;
+  --red: #ff8686;
+  --warn: #f0b960;
+  --on-accent: #0b1020;
+}
+:root[data-theme="nord"] {
+  color-scheme: dark;
+  --bg: #2e3440;
+  --sidebar: #272c36;
+  --panel: #3b4252;
+  --panel2: #434c5e;
+  --line: #4c566a;
+  --text: #eceff4;
+  --mute: #a5b1c8;
+  --brass: #88c0d0;
+  --teal: #a3be8c;
+  --blue: #81a1c1;
+  --red: #bf616a;
+  --warn: #d08770;
+  --on-accent: #2e3440;
+}
+:root[data-theme="dracula"] {
+  color-scheme: dark;
+  --bg: #282a36;
+  --sidebar: #21222c;
+  --panel: #343746;
+  --panel2: #3d4054;
+  --line: #4b4f66;
+  --text: #f8f8f2;
+  --mute: #9aa0c0;
+  --brass: #bd93f9;
+  --teal: #50fa7b;
+  --blue: #8be9fd;
+  --red: #ff5555;
+  --warn: #ffb86c;
+  --on-accent: #282a36;
+}
+:root[data-theme="catppuccin-mocha"] {
+  color-scheme: dark;
+  --bg: #1e1e2e;
+  --sidebar: #181825;
+  --panel: #262637;
+  --panel2: #313244;
+  --line: #45475a;
+  --text: #cdd6f4;
+  --mute: #a6adc8;
+  --brass: #cba6f7;
+  --teal: #94e2d5;
+  --blue: #89b4fa;
+  --red: #f38ba8;
+  --warn: #fab387;
+  --on-accent: #1e1e2e;
+}
+:root[data-theme="catppuccin-latte"] {
+  color-scheme: light;
+  --bg: #eff1f5;
+  --sidebar: #e6e9ef;
+  --panel: #fafbfd;
+  --panel2: #dce0e8;
+  --line: #bcc0cc;
+  --text: #4c4f69;
+  --mute: #5c5f77;
+  --brass: #8839ef;
+  --teal: #179299;
+  --blue: #1e66f5;
+  --red: #d20f39;
+  --warn: #d9560a;
+  --on-accent: #eff1f5;
+}
+:root[data-theme="tokyo-night"] {
+  color-scheme: dark;
+  --bg: #1a1b26;
+  --sidebar: #16161e;
+  --panel: #1f2335;
+  --panel2: #292e42;
+  --line: #3b4261;
+  --text: #c0caf5;
+  --mute: #9aa5ce;
+  --brass: #7aa2f7;
+  --teal: #73daca;
+  --blue: #7dcfff;
+  --red: #f7768e;
+  --warn: #ff9e64;
+  --on-accent: #1a1b26;
+}
+:root[data-theme="adwaita-dark"] {
+  color-scheme: dark;
+  --bg: #242424;
+  --sidebar: #1e1e1e;
+  --panel: #303030;
+  --panel2: #3a3a3a;
+  --line: #454545;
+  --text: #f2f2f2;
+  --mute: #aaa9a6;
+  --brass: #78aeed;
+  --teal: #57e389;
+  --blue: #78aeed;
+  --red: #ff7b63;
+  --warn: #ffa348;
+  --on-accent: #1d1d1d;
+}
+:root[data-theme="adwaita-light"] {
+  color-scheme: light;
+  --bg: #fafafa;
+  --sidebar: #ebebeb;
+  --panel: #ffffff;
+  --panel2: #f0f0f0;
+  --line: #d5d5d5;
+  --text: #2e3436;
+  --mute: #5e5c64;
+  --brass: #1c71d8;
+  --teal: #26a269;
+  --blue: #1c71d8;
+  --red: #c01c28;
+  --warn: #c64600;
+  --on-accent: #ffffff;
+}
+:root[data-theme="breeze-dark"] {
+  color-scheme: dark;
+  --bg: #31363b;
+  --sidebar: #232629;
+  --panel: #3b4045;
+  --panel2: #4d5257;
+  --line: #54595e;
+  --text: #eff0f1;
+  --mute: #a1a9b1;
+  --brass: #3daee9;
+  --teal: #27ae60;
+  --blue: #3daee9;
+  --red: #da4453;
+  --warn: #f67400;
+  --on-accent: #232629;
+}
+:root[data-theme="breeze-light"] {
+  color-scheme: light;
+  --bg: #eff0f1;
+  --sidebar: #e3e5e7;
+  --panel: #fcfcfc;
+  --panel2: #e0e2e4;
+  --line: #bdc3c7;
+  --text: #232627;
+  --mute: #5f656b;
+  --brass: #3daee9;
+  --teal: #27ae60;
+  --blue: #2980b9;
+  --red: #da4453;
+  --warn: #d35400;
+  --on-accent: #232627;
+}
+:root[data-theme="doomed-dark"] {
+  color-scheme: dark;
+  --bg: #1c1e1e;
+  --sidebar: #161818;
+  --panel: #282c34;
+  --panel2: #2d3139;
+  --line: #3f444a;
+  --text: #fffcf8;
+  --mute: #bbc2cf;
+  --brass: #51afef;
+  --teal: #98be65;
+  --blue: #46d9ff;
+  --red: #ff6b5a;
+  --warn: #f2c481;
+  --on-accent: #1c1e1e;
+}
+:root[data-theme="doomed-light"] {
+  color-scheme: light;
+  --bg: #f0f0f0;
+  --sidebar: #e4e4e4;
+  --panel: #fafafa;
+  --panel2: #e6e6e6;
+  --line: #c6c7c7;
+  --text: #383a42;
+  --mute: #5a5c63;
+  --brass: #3468d8;
+  --teal: #50a14f;
+  --blue: #0184bc;
+  --red: #e45649;
+  --warn: #986801;
+  --on-accent: #fafafa;
+}
