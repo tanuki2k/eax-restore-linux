@@ -1,4 +1,6 @@
 :root {
+  /* Native controls (dropdown lists, scrollbars) draw dark instead of white. */
+  color-scheme: dark;
   --bg: #0f1317;
   --sidebar: #0b0f12;
   --panel: #161c22;
@@ -46,3 +48,5 @@ button {
     transition: none !important;
   }
 }
+
+option { background: var(--panel2); color: var(--text); }
