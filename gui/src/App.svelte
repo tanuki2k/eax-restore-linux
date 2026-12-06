@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { closeInstall, getEditor, getPrefs, listGames, onLibraryStale, type GameCard } from "./lib/api";
+  import { closeInstall, getEditor, getPrefs, listGames, onLibraryStale, type GameCard, type OpenedFolder } from "./lib/api";
+  import { listed } from "./lib/libraryView.svelte";
   import { sidebarStatus, type StatusRow } from "./lib/sidebarStatus";
   import Sidebar, { type Screen } from "./components/Sidebar.svelte";
   import GameDetail from "./screens/GameDetail.svelte";
@@ -10,6 +11,7 @@
   import Uninstall from "./screens/Uninstall.svelte";
   import Tools from "./screens/Tools.svelte";
   import Library from "./screens/Library.svelte";
+  import AddFolder from "./screens/AddFolder.svelte";
   import Settings from "./screens/Settings.svelte";
   import Editor from "./screens/Editor.svelte";
   import EditorList from "./components/EditorList.svelte";
@@ -29,7 +31,8 @@
     | { kind: "setup"; card: GameCard; focus?: string }
     | { kind: "review"; card: GameCard; installed: boolean }
     | { kind: "uninstall"; card: GameCard }
-    | { kind: "run"; card: GameCard };
+    | { kind: "run"; card: GameCard }
+    | { kind: "addfolder" };
 
   let screen: Screen = $state("library");
   let view: View = $state({ kind: "library" });
@@ -90,7 +93,23 @@
 
   function toGame(card: GameCard) {
     leave();
-    show({ kind: "game", card });
+    // A folder added by hand has no game page; the library is where it lands.
+    show(card.key.startsWith("folder:") ? { kind: "library" } : { kind: "game", card });
+  }
+
+  /** A card for a folder the library doesn't list, so the install pages have something to show. */
+  const folderCard = (key: string, name: string): GameCard => ({
+    key, favourite_key: null, name, year: "", store: null, via: null, rating: "unknown",
+    status: "ready", favourite: false, art: null, icon: null,
+  });
+
+  async function folderOpened(r: OpenedFolder) {
+    if (r.kind === "unlisted") {
+      show({ kind: "setup", card: folderCard(r.key, r.name) });
+      return;
+    }
+    const card = listed.games?.find((g) => g.key === r.key) ?? (await listGames()).games.find((g) => g.key === r.key);
+    show(card ? { kind: "game", card } : { kind: "library" });
   }
 </script>
 
@@ -141,6 +160,8 @@
       {:else}
         <Editor />
       {/if}
+    {:else if view.kind === "addfolder"}
+      <AddFolder onback={() => show({ kind: "library" })} onopened={folderOpened} />
     {:else if view.kind === "game"}
       {#key view.card.key}
         <GameDetail
@@ -178,7 +199,7 @@
         />
       {/key}
     {:else if view.kind === "run"}
-      <InstallRun card={view.card} ondone={() => show({ kind: "library" })} ongame={() => view.kind === "run" && show({ kind: "game", card: view.card })}
+      <InstallRun card={view.card} ondone={() => show({ kind: "library" })} ongame={() => view.kind === "run" && toGame(view.card)}
         onuninstall={() => view.kind === "run" && show({ kind: "uninstall", card: view.card })}
       />
     {:else if screen === "tools"}
@@ -191,7 +212,7 @@
       />
     {:else}
       {#key screen}
-        <Library preset={screen === "installed" ? "patched" : "all"} onopen={(g) => show({ kind: "game", card: g })} />
+        <Library preset={screen === "installed" ? "patched" : "all"} onopen={(g) => show({ kind: "game", card: g })} onaddfolder={() => show({ kind: "addfolder" })} />
       {/key}
     {/if}
   </main>

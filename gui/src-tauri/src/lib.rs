@@ -18,6 +18,7 @@ mod testing;
 pub fn run() {
     let app_state = state::AppState::from_env().expect("HOME is not set");
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
         // An install cut off half way can leave a game's folder or prefix in a
         // mixed state, so closing the window waits for it: the window is told,

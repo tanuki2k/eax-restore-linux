@@ -214,6 +214,15 @@ pub fn open_install(
     sessions: &Sessions,
     key: &str,
 ) -> Result<SetupDto, String> {
+    // A folder the player added by hand has no library entry to look up.
+    if let Some(path) = key.strip_prefix("folder:") {
+        return match open_folder(home, own_db, prefs, builds, sessions, path)? {
+            OpenedFolder::Unlisted(dto) => Ok(dto),
+            OpenedFolder::Listed { .. } => Err(
+                "That folder is a game in your library now. Open it from the library.".to_string(),
+            ),
+        };
+    }
     let entries = state::entries(home, own_db)?;
     let entry = entries
         .iter()
@@ -443,6 +452,32 @@ mod tests {
             open_dir(&w, file.to_str().unwrap(), &ss).err().as_deref(),
             Some("That's a file, not a folder.")
         );
+    }
+
+    #[test]
+    fn a_folder_key_reopens_the_folders_page() {
+        let w = world();
+        let dir = folder(&w, "Reopen Me");
+        let key = format!("folder:{}", dir.canonicalize().unwrap().display());
+        let ss = sessions();
+        let dto =
+            open_install(&w.home, Some(&w.db), Prefs::default(), offline(), &ss, &key).unwrap();
+        assert_eq!(
+            (dto.name.as_str(), dto.key.as_str()),
+            ("Reopen Me", key.as_str())
+        );
+        // A folder that has since become a listed game says so instead of opening a copy.
+        let listed = format!("folder:{}", w.game_dir().canonicalize().unwrap().display());
+        let err = open_install(
+            &w.home,
+            Some(&w.db),
+            Prefs::default(),
+            offline(),
+            &ss,
+            &listed,
+        )
+        .unwrap_err();
+        assert!(err.contains("library"), "{err}");
     }
 
     #[test]

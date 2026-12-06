@@ -30,6 +30,7 @@ tar = "0.4"
 jsonschema = { version = "0.64.1", default-features = false }
 similar = "2"
 keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
+tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 tempfile = "3"

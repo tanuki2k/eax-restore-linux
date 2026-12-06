@@ -11,7 +11,7 @@
   import { libraryView, listed } from "../lib/libraryView.svelte";
 
   // `preset` is the view the page opens on; Installed opens it on games that have the fix.
-  let { onopen, preset = "all" }: { onopen: (g: Card) => void; preset?: View } = $props();
+  let { onopen, onaddfolder, preset = "all" }: { onopen: (g: Card) => void; onaddfolder: () => void; preset?: View } = $props();
 
   // A list from an earlier visit shows straight away and is refreshed behind it.
   let games: Card[] = $state(listed.games ?? []);
@@ -134,10 +134,15 @@
         {/each}
       </div>
     {/if}
+    {#if preset === "all" && !loading}
+      <p class="notlisted">{library.notListed} <button class="link" onclick={onaddfolder}>{library.byFolder}</button>.</p>
+    {/if}
   </div>
 </section>
 
 <style>
+  .notlisted { margin-top: 22px; color: var(--mute); font-size: var(--fs-small); }
+  .link { height: auto; padding: 0; border: 0; background: none; color: var(--brass); font: inherit; text-decoration: underline; cursor: pointer; }
   .search { width: 300px; }
   /* Pinned under the page header, so the filters stay in reach while the games scroll. */
   .bar { position: sticky; top: 62px; z-index: 10; display: flex; gap: 10px; align-items: center; padding: 16px 28px; background: var(--bg); }

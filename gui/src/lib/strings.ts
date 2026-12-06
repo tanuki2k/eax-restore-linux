@@ -38,6 +38,20 @@ export const library = {
   failed: "Couldn't load your games.",
   retry: "Try again",
   count: (n: number) => (n === 1 ? "1 game" : `${n} games`),
+  notListed: "Not listed? Add the game in Heroic or Steam and scan again, or",
+  byFolder: "add it by its folder",
+} as const;
+
+export const addFolder = {
+  title: "Add a game by its folder",
+  intro: "Most games are found on their own. If yours isn't listed, add it in Heroic or Steam first and scan again, which also gives it artwork.",
+  needs: "Picking a folder here only works for a game that already has a Wine prefix. If it doesn't, you'll be asked to launch the game once first.",
+  label: "Game folder",
+  placeholder: "/path/to/the/game",
+  browse: "Browse…",
+  pick: "Choose the game's folder",
+  go: "Continue",
+  back: "Back",
 } as const;
 
 export const detail = {
