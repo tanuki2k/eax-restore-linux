@@ -16,7 +16,7 @@ pub struct BuildState {
     pub fields: Vec<String>,
 }
 
-fn jq_on_path() -> bool {
+pub(crate) fn jq_on_path() -> bool {
     std::process::Command::new("jq")
         .arg("--version")
         .output()

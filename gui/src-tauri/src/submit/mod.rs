@@ -5,5 +5,6 @@
 pub mod browser;
 pub mod gh;
 pub mod pr;
+pub mod prepare;
 pub mod privacy;
 pub mod send;

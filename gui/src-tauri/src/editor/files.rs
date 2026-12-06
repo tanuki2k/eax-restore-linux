@@ -75,7 +75,7 @@ pub fn curl(url: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-fn sha(data: &[u8]) -> String {
+pub(crate) fn sha(data: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(data)
         .iter()
