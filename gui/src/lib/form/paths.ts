@@ -1,0 +1,122 @@
+// Where a value sits in a game, how to read and change it, and how a
+// problem the backend reports finds its field. A path is a list of keys, not
+// a dotted string, so a config file called `options.ini` can't be misread.
+
+export type Path = (string | number)[];
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** An empty value means "leave it out". Null isn't empty: in a setting's changes it means "remove this key". */
+export function isEmpty(v: unknown): boolean {
+  return v === undefined || v === "" || (Array.isArray(v) && v.length === 0) || (isObj(v) && Object.keys(v).length === 0);
+}
+
+function clone<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(clone) as T;
+  if (isObj(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) as T;
+  return v;
+}
+
+/** What a setting changes, kept exactly (null, false and "" are real there); only files with nothing in them go. */
+function pruneChanges(v: unknown): unknown {
+  if (!isObj(v)) return v;
+  const out: Obj = {};
+  for (const [file, values] of Object.entries(v)) {
+    if (isObj(values) && Object.keys(values).length > 0) out[file] = clone(values);
+  }
+  return out;
+}
+
+function pruneValue(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(pruneValue).filter((x) => !isEmpty(x));
+  if (isObj(v)) {
+    const out: Obj = {};
+    for (const [k, x] of Object.entries(v)) {
+      const p = k === "changes" ? pruneChanges(x) : pruneValue(x);
+      if (!isEmpty(p)) out[k] = p;
+    }
+    return out;
+  }
+  return v;
+}
+
+/** A copy without the empty values: what would be written. */
+export function prune<T>(v: T): T {
+  return pruneValue(v) as T;
+}
+
+export function getAt(root: unknown, path: Path): unknown {
+  let cur: unknown = root;
+  for (const k of path) {
+    if (cur === null || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string | number, unknown>)[k];
+  }
+  return cur;
+}
+
+/** Sets a value. An empty one deletes the key instead (an array item stays, so a new blank row can exist);
+ * `keep` stores it anyway, for a block that is there on purpose, such as an empty store entry. */
+export function setAt(root: unknown, path: Path, value: unknown, opts: { keep?: boolean } = {}): void {
+  if (path.length === 0) return;
+  const parent = getAt(root, path.slice(0, -1));
+  const key = path[path.length - 1];
+  if (isEmpty(value) && !opts.keep) {
+    if (isObj(parent)) delete parent[key as string];
+    else if (Array.isArray(parent)) parent[key as number] = value;
+    return;
+  }
+  let cur = root as Record<string | number, unknown>;
+  for (let i = 0; i < path.length - 1; i++) {
+    const k = path[i];
+    if (cur[k] === undefined || cur[k] === null || typeof cur[k] !== "object") {
+      cur[k] = typeof path[i + 1] === "number" ? [] : {};
+    }
+    cur = cur[k] as Record<string | number, unknown>;
+  }
+  cur[key] = value;
+}
+
+export function removeAt(root: unknown, path: Path): void {
+  const parent = getAt(root, path.slice(0, -1));
+  const key = path[path.length - 1];
+  if (Array.isArray(parent)) parent.splice(key as number, 1);
+  else if (isObj(parent)) delete parent[key as string];
+}
+
+/** "game_config/audio_settings/2/title: message" (the schema's form) or
+ * "game_config.audio_settings[0].changes: message" (the editor's own rule),
+ * as a path and a message. A missing required field points at that field. */
+export function parseProblem(text: string): { path: Path; message: string } {
+  const at = text.indexOf(": ");
+  if (at <= 0) return { path: [], message: text };
+  const head = text.slice(0, at);
+  const message = text.slice(at + 2);
+  let path: Path;
+  if (/^\(.*\)$/.test(head) || /\s/.test(head)) path = [];
+  else if (head.includes("/")) path = head.split("/").map((s) => (/^\d+$/.test(s) ? Number(s) : s));
+  else if (/[.[]/.test(head)) {
+    path = [...head.matchAll(/\[(\d+)\]|[^.[\]]+/g)].map((m) => (m[1] !== undefined ? Number(m[1]) : m[0]));
+  } else path = [head];
+  const required = message.match(/^["'](.+)["'] is a required property$/);
+  if (required) path = [...path, required[1]];
+  return { path, message };
+}
+
+export type Section = "overview" | "stores" | "audio" | "settings";
+
+export function sectionOf(path: Path): Section {
+  switch (path[0]) {
+    case "stores":
+      return "stores";
+    case "install":
+      return "audio";
+    case "game_config":
+      return "settings";
+    default:
+      return "overview";
+  }
+}
+
+/** One string per path, to mark an element so a problem can find it. */
+export const pathKey = (path: Path): string => JSON.stringify(path);
