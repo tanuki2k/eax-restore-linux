@@ -11,23 +11,53 @@
     return h;
   }
   let failed = $state(false);
+  // Wide or square art (a store header, Heroic's square image) would be cut to
+  // a thin slice to fill a tall card, so it's shown whole over a blurred copy.
+  let wide = $state(false);
+  const src = $derived(art ? convertFileSrc(art) : "");
+
+  function measure(e: Event) {
+    const img = e.currentTarget as HTMLImageElement;
+    wide = img.naturalWidth / img.naturalHeight > 0.8;
+  }
 </script>
 
 {#if art && !failed}
-  <img src={convertFileSrc(art)} alt={name} loading="lazy" onerror={() => (failed = true)} />
+  <div class="frame" class:wide style:--src={`url("${src}")`}>
+    <img {src} alt={name} loading="lazy" onload={measure} onerror={() => (failed = true)} />
+  </div>
 {:else}
   <div class="fallback" style="--h:{hue(name)}">{name}</div>
 {/if}
 
 <style>
-  img,
+  .frame,
   .fallback {
     display: block;
     width: 100%;
     aspect-ratio: 2 / 3;
     border-radius: 8px 8px 0 0;
+  }
+  .frame {
+    position: relative;
+    overflow: hidden;
+    background: var(--sidebar);
+  }
+  img {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
   }
+  .wide::before {
+    content: "";
+    position: absolute;
+    inset: -12%;
+    background: var(--src) center / cover;
+    filter: blur(16px) brightness(0.55);
+  }
+  .wide img { object-fit: contain; }
   .fallback {
     display: flex;
     align-items: flex-end;

@@ -199,7 +199,8 @@ pub fn apply_patch(prefs_file: &Path, patch: &PrefsPatch) -> Result<(), String> 
     })
 }
 
-/// Downloads covers for the games on this PC that no launcher has art for.
+/// Downloads covers for the listed games that no launcher has art for,
+/// including the ones that aren't on this PC, which the Library also shows.
 /// Returns how many it saved, so the window knows whether to reload.
 pub fn fetch_covers(
     home: &Path,
@@ -208,7 +209,7 @@ pub fn fetch_covers(
 ) -> Result<usize, String> {
     let wants: Vec<_> = entries(home, own_db)?
         .iter()
-        .filter(|e| e.path.is_some() && art::cover_for(e, home).is_none())
+        .filter(|e| art::cover_for(e, home).is_none())
         .map(crate::covers::Want::of)
         .collect();
     Ok(crate::covers::fetch(home, &wants, get))
@@ -347,5 +348,17 @@ mod tests {
         let db = write(t.path(), "db.json", DB);
         let err = game_detail(t.path(), Some(&db), "nope|").unwrap_err();
         assert!(err.contains("isn't in your library"), "{err}");
+    }
+
+    #[test]
+    fn covers_are_fetched_for_listed_games_that_are_not_on_this_pc() {
+        let w = crate::testing::world_with(
+            r#"{"games":[
+              {"id":"here","name":"Test Game","exe":"game.exe","stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d"}},
+              {"id":"away","name":"Elsewhere","exe":"a.exe","stores":{"steam":{"id":999}},"eax":{"api":"directsound3d"}}]}"#,
+        );
+        let jpeg = |_: &str| Some(vec![0xFF, 0xD8, 0xFF, 0xE0, 1]);
+        assert_eq!(fetch_covers(&w.home, Some(&w.db), &jpeg).unwrap(), 2);
+        assert!(crate::covers::dir(&w.home).join("steam-999.jpg").is_file());
     }
 }
