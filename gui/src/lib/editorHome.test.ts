@@ -66,7 +66,7 @@ describe("editorTags", () => {
     ]);
     expect(editorTags(row("a", "A", { build: { state: "new", fields: [] }, unverified: 2 }))).toEqual([
       { kind: "notbuilt", text: "Not built" },
-      { kind: "unverified", text: "2 unverified" },
+      { kind: "unverified", text: "2 unverified settings" },
     ]);
   });
 });

@@ -142,6 +142,6 @@ export function editorTags(r: EditorRow): EditorTag[] {
   if (r.folder === "drafts") tags.push({ kind: "draft", text: "Draft" });
   const b = buildTag(r);
   if (b) tags.push(b.kind === "changed" ? { kind: "changed", text: "Changed" } : { kind: "notbuilt", text: "Not built" });
-  if (r.unverified > 0) tags.push({ kind: "unverified", text: `${r.unverified} unverified` });
+  if (r.unverified > 0) tags.push({ kind: "unverified", text: `${r.unverified} unverified ${r.unverified === 1 ? "setting" : "settings"}` });
   return tags;
 }

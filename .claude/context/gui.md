@@ -70,8 +70,11 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `docs/superpowers/plans/2026-12-06-gui-ui-pass.md`): `Button`, `Pill`, `Chip`, `Toggle`, `Segmented`,
   `Tabs`, `Stepper`, `PageHeader` (sticky, 62px by default via `--head-h`), `Card`, `Row`, `Field`. The
   mockup CSS in `~/Pictures/scratchpad/` is the spec. A screen uses these; it doesn't define its own
-  buttons, cards or header bars. In Editor mode the sidebar swaps the nav for the editor's game list
-  (`EditorList`, state in `lib/editorList.svelte.ts`) and a footer (`EditorFooter`).
+  buttons, cards or header bars. In Editor mode the Editor page is `screens/EditorHome.svelte`: the Library's `GameCard`s
+  (its optional `tags` snippet replaces the star and install status) over `EditorRow`s, with the helpers in
+  `lib/editor.ts` (`editorChips`, `filterEditorRows`, `sortEditorRows`, `editorTags`) and the kept state in
+  `ed` (`lib/editorList.svelte.ts`). `EditorRow.art` is a kept cover only; nothing downloads from the list.
+  A profile's page has a Back button, and the unsaved and problems counts sit beside Save.
 - **Covers** (`covers.rs`, `art.rs`; plan `docs/superpowers/plans/2026-12-06-gui-steamgriddb.md`): a game's
   cover is Heroic's poster, then Steam's tall cover, then GOG's, then SteamGridDB's, and last Steam's wide
   header. SteamGridDB is opt-in: the player's own key is in the desktop wallet via the `keyring` crate (`artkey.rs`; `gui.json` just says so, and holds it only when no wallet runs), is only passed to curl
