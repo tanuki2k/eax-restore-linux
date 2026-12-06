@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameCard } from "./api";
-import { applyFilters, sortGames, viewFromPref } from "./filter";
+import { applyFilters, clickSort, sortGames, viewFromPref } from "./filter";
 
 const g = (o: Partial<GameCard>): GameCard => ({
   key: o.name ?? "x",
@@ -107,5 +107,19 @@ describe("the saved start view", () => {
     expect(viewFromPref(undefined)).toBe("all");
     expect(viewFromPref("nonsense")).toBe("all");
     expect(viewFromPref(3)).toBe("all");
+  });
+});
+
+describe("clicking a column header", () => {
+  it("sorts by that column, ascending", () => {
+    expect(clickSort({ key: "name", descending: false }, "year")).toEqual({ key: "year", descending: false });
+  });
+  it("flips the order when the column is already the sort", () => {
+    expect(clickSort({ key: "year", descending: false }, "year")).toEqual({ key: "year", descending: true });
+    expect(clickSort({ key: "year", descending: true }, "year")).toEqual({ key: "year", descending: false });
+  });
+  it("sorts by store, with games that have no store last", () => {
+    const list = [g({ name: "b", store: null }), g({ name: "c", store: "steam" }), g({ name: "a", store: "gog" })];
+    expect(sortGames(list, "store", false).map((x) => x.name)).toEqual(["a", "c", "b"]);
   });
 });

@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
   import { checkCovers } from "../lib/coverCheck";
   import { fetchCovers, listGames, onLibraryStale, setFavourite, type GameCard as Card } from "../lib/api";
-  import { applyFilters, sortGames, type SortKey, type View } from "../lib/filter";
+  import { applyFilters, clickSort, sortGames, type SortKey, type View } from "../lib/filter";
   import { library, strings } from "../lib/strings";
   import { storeLabel } from "../lib/format";
   import GameCard from "../components/GameCard.svelte";
@@ -30,7 +30,7 @@
   const chipViews = Object.keys(library.views) as View[];
 
   const shown = $derived(
-    sortGames(applyFilters(games, filters(kept.view)), kept.sort, false),
+    sortGames(applyFilters(games, filters(kept.view)), kept.sort, kept.descending),
   );
 
   async function load() {
@@ -88,7 +88,7 @@
     </div>
     <RatingSelect value={kept.rating} none={library.anyRating} label="Rating" onchange={(v) => (kept.rating = v)} />
     <Select value={kept.store} label="Store" onchange={(v) => (kept.store = v)} choices={[{ id: "", text: library.anyStore }, ...stores.map((s) => ({ id: s, text: storeLabel(s) }))]} />
-    <Select value={kept.sort} label="Sort by" onchange={(v) => (kept.sort = v as typeof kept.sort)} choices={Object.entries(library.sort).map(([id, text]) => ({ id, text }))} />
+    <Select value={kept.sort} label="Sort by" onchange={(v) => { kept.sort = v as typeof kept.sort; kept.descending = false; }} choices={Object.entries(library.sort).map(([id, text]) => ({ id, text }))} />
     <div class="toggle">
       <button class:on={kept.layout === "grid"} onclick={() => (kept.layout = "grid")} aria-label={library.grid} aria-pressed={kept.layout === "grid"}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg>
@@ -112,7 +112,13 @@
     {:else if kept.layout === "list"}
       <div class="list">
         <div class="cols">
-          <span></span><span>{library.columns.game}</span><span class="wide">{library.columns.year}</span><span class="wide">{library.columns.store}</span><span>{library.columns.rating}</span><span>{library.columns.status}</span><span></span>
+          <span></span>
+          {#each [["name", library.columns.game, ""], ["year", library.columns.year, "wide"], ["store", library.columns.store, "wide"], ["rating", library.columns.rating, ""], ["status", library.columns.status, ""]] as [key, label, cls] (key)}
+            <button class="colbtn {cls}" class:on={kept.sort === key} onclick={() => ({ key: kept.sort, descending: kept.descending } = clickSort({ key: kept.sort, descending: kept.descending }, key as SortKey))} aria-label={`Sort by ${label}`}>
+              {label}{#if kept.sort === key}<span class="dir" aria-hidden="true">{kept.descending ? "▼" : "▲"}</span>{/if}
+            </button>
+          {/each}
+          <span></span>
         </div>
         {#each shown as game (game.key)}
           <GameCard {game} layout={kept.layout} onstar={star} {onopen} />
@@ -151,8 +157,12 @@
   svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
   /* The year and store columns drop out in a narrow window so the name keeps room. */
-  .list { --cols: 32px minmax(160px, 2.2fr) 60px 90px 120px 150px 90px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  .cols { display: grid; grid-template-columns: var(--cols); gap: 12px; padding: 12px 14px; color: var(--mute); font-size: 12.5px; font-weight: 500; }
+  .list { --cols: 32px minmax(160px, 2.2fr) 60px 90px 120px 150px 90px; overflow: clip; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+  /* The header row stays at the top while the list scrolls under it. */
+  .cols { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: var(--cols); gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--mute); font-size: 12.5px; font-weight: 500; }
+  .colbtn { display: inline-flex; gap: 5px; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .colbtn:hover, .colbtn.on { color: var(--text); }
+  .dir { font-size: 9px; }
   .note { color: var(--mute); }
   @media (max-width: 1100px) { .list { --cols: 32px minmax(160px, 1fr) 120px 150px 90px; } .wide { display: none; } }
 </style>

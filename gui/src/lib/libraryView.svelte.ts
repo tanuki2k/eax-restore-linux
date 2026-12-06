@@ -5,6 +5,7 @@ export type LibraryView = {
   view: View;
   query: string;
   sort: SortKey;
+  descending: boolean;
   layout: "grid" | "list";
   rating: string;
   store: string;
@@ -14,7 +15,7 @@ export type LibraryView = {
 const saved: Record<string, LibraryView> = $state({});
 
 export function libraryView(key: string, view: View): LibraryView {
-  saved[key] ??= { view, query: "", sort: "name", layout: "grid", rating: "", store: "" };
+  saved[key] ??= { view, query: "", sort: "name", descending: false, layout: "grid", rating: "", store: "" };
   return saved[key];
 }
 

@@ -21,7 +21,7 @@ export const strings = {
 export const library = {
   search: "Search games",
   views: { all: "All games", mine: "My library", patched: "Patched", favourites: "Favourites" },
-  sort: { name: "Name", rating: "Rating", year: "Year", status: "Status" },
+  sort: { name: "Name", rating: "Rating", year: "Year", status: "Status", store: "Store" },
   open: "Open",
   install: "Install",
   view: "View",

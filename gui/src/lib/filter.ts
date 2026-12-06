@@ -17,7 +17,7 @@ export function viewFromPref(saved: unknown): View {
   }
 }
 
-export type SortKey = "name" | "rating" | "year" | "status";
+export type SortKey = "name" | "rating" | "year" | "status" | "store";
 
 export interface Filters {
   view: View;
@@ -52,10 +52,18 @@ export function sortGames(games: GameCard[], key: SortKey, descending: boolean):
         return statusRank[a.status] - statusRank[b.status];
       case "year":
         return a.year.localeCompare(b.year);
+      case "store":
+        // A game with no store goes last when ascending.
+        return (a.store ?? "\uffff").localeCompare(b.store ?? "\uffff");
       default:
         return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
     }
   };
   // Array.prototype.sort is stable, so ties keep the order they came in.
   return [...games].sort((a, b) => (descending ? -cmp(a, b) : cmp(a, b)));
+}
+
+/** What clicking a column header does: sort by that column, or reverse the order if it already is the sort. */
+export function clickSort(now: { key: SortKey; descending: boolean }, clicked: SortKey): { key: SortKey; descending: boolean } {
+  return now.key === clicked ? { key: clicked, descending: !now.descending } : { key: clicked, descending: false };
 }
