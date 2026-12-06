@@ -11,7 +11,9 @@
     type EditorGroup,
     type EditorRow,
   } from "../lib/editor";
-  import { ed, loadEditorList, rebuild } from "../lib/editorList.svelte";
+  import { checkCovers } from "../lib/coverCheck";
+  import { fetchEditorCovers } from "../lib/api";
+  import { ed, loadEditorList, rebuild, refreshRows } from "../lib/editorList.svelte";
   import { editorText as t, library, strings } from "../lib/strings";
   import EditorBanner from "../components/EditorBanner.svelte";
   import GameCard from "../components/GameCard.svelte";
@@ -57,7 +59,8 @@
   };
 
   onMount(() => {
-    if (ed.phase !== "ready") void loadEditorList();
+    const ready = ed.phase === "ready" ? Promise.resolve() : loadEditorList();
+    void ready.then(() => checkCovers("editor", fetchEditorCovers, refreshRows));
   });
 </script>
 

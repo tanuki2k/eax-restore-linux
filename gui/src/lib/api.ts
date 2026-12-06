@@ -238,6 +238,8 @@ export const getArtKey = (): Promise<boolean> => invoke("get_art_key");
 export const setArtKey = (key: string): Promise<boolean> => invoke("set_art_key", { key });
 /** Downloads covers no launcher has; resolves with how many arrived. */
 export const fetchCovers = (): Promise<number> => invoke("fetch_covers");
+/** The same for the Editor's profiles. */
+export const fetchEditorCovers = (): Promise<number> => invoke("fetch_editor_covers");
 
 export const queueSoundLog = (key: string): Promise<void> => invoke("queue_sound_log", { key });
 export const openFolder = (key: string): Promise<void> => invoke("open_folder", { key });

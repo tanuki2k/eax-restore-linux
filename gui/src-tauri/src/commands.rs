@@ -273,13 +273,19 @@ pub fn quit_now(app: tauri::AppHandle) {
     app.exit(0);
 }
 
-/// Fetches missing covers after the list is on screen, which can take a while.
-#[tauri::command]
-pub async fn fetch_covers(state: State<'_, AppState>) -> Result<usize, String> {
-    let (home, database) = (state.home.clone(), state.database.clone());
+/// Runs one cover download job off the window's thread, with the saved SteamGridDB key if there is one.
+async fn download_covers<F>(state: &AppState, job: F) -> Result<usize, String>
+where
+    F: FnOnce(
+            &dyn Fn(&str) -> Option<Vec<u8>>,
+            Option<(&str, crate::covers::GetAuth)>,
+        ) -> Result<usize, String>
+        + Send
+        + 'static,
+{
     let key = crate::artkey::load(&state.gui_config);
     tauri::async_runtime::spawn_blocking(move || {
-        // One fetch at a time: a second would repeat the first's downloads and could overwrite its covers.
+        // One download job at a time: a second would repeat the first's downloads and could overwrite its covers.
         static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let Ok(_one) = BUSY.try_lock() else {
             return Ok(0);
@@ -287,10 +293,30 @@ pub async fn fetch_covers(state: State<'_, AppState>) -> Result<usize, String> {
         let auth = key
             .as_deref()
             .map(|k| (k, &crate::covers::curl_auth as crate::covers::GetAuth));
-        state::fetch_covers(&home, database.as_deref(), &crate::covers::curl, auth)
+        job(&crate::covers::curl, auth)
     })
     .await
     .map_err(|e| format!("The cover download stopped unexpectedly ({e})."))?
+}
+
+/// Fetches missing covers after the list is on screen, which can take a while.
+#[tauri::command]
+pub async fn fetch_covers(state: State<'_, AppState>) -> Result<usize, String> {
+    let (home, database) = (state.home.clone(), state.database.clone());
+    download_covers(&state, move |get, auth| {
+        state::fetch_covers(&home, database.as_deref(), get, auth)
+    })
+    .await
+}
+
+/// The same for the Editor's profiles, which include ones the built database doesn't have yet.
+#[tauri::command]
+pub async fn fetch_editor_covers(state: State<'_, AppState>) -> Result<usize, String> {
+    let (home, cfg) = (state.home.clone(), state.gui_config.clone());
+    download_covers(&state, move |get, auth| {
+        crate::editor_commands::fetch_covers(&cfg, &home, get, auth)
+    })
+    .await
 }
 
 /// Whether a SteamGridDB key is saved. The key itself never goes to the window.

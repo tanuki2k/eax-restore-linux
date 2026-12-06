@@ -37,15 +37,41 @@ pub fn cover_for(e: &Entry, home: &Path) -> Option<PathBuf> {
 /// no download. Steam's own generated stand-in is the last thing it falls back
 /// to, so a cover kept by `covers` is shown in its place.
 pub fn poster_for(e: &Entry, home: &Path) -> Option<PathBuf> {
-    let steam = steam_art_for(e, home);
+    best(
+        steam_art_for(e, home),
+        e.path.as_deref().and_then(|p| heroic_cover(home, p, false)),
+        crate::covers::cached(home, &crate::covers::Want::of(e, home)),
+    )
+}
+
+/// The order every cover follows: Steam's real art, then Heroic's poster, then
+/// a cover kept by `covers`, and last Steam's generated stand-in.
+fn best(steam: Option<PathBuf>, heroic: Option<PathBuf>, kept: Option<PathBuf>) -> Option<PathBuf> {
     if let Some(art) = steam.as_ref().filter(|p| !is_stand_in(p)) {
         return Some(art.clone());
     }
-    e.path
-        .as_deref()
-        .and_then(|p| heroic_cover(home, p, false))
-        .or_else(|| crate::covers::cached(home, &crate::covers::Want::of(e, home)))
-        .or(steam)
+    heroic.or(kept).or(steam)
+}
+
+/// The cover for a game known only by its store ids, such as an editor profile.
+/// It follows the Library's order, without Heroic, which needs an install folder.
+pub fn cover_for_ids(home: &Path, steam: Option<u64>, gog: Option<u64>) -> Option<PathBuf> {
+    let want = crate::covers::Want {
+        steam,
+        gog,
+        url: None,
+        name: None,
+    };
+    best(
+        steam.and_then(|id| steam_cover(home, id)),
+        None,
+        crate::covers::cached(home, &want),
+    )
+}
+
+/// [`has_only_stand_in`] for a game known only by its store ids.
+pub fn only_stand_in_for_ids(home: &Path, steam: Option<u64>, gog: Option<u64>) -> bool {
+    cover_for_ids(home, steam, gog).is_some_and(|p| is_stand_in(&p))
 }
 
 fn steam_art_for(e: &Entry, home: &Path) -> Option<PathBuf> {
@@ -311,6 +337,28 @@ mod tests {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect()
+    }
+
+    #[test]
+    fn a_profile_known_only_by_store_id_gets_the_librarys_cover_order() {
+        let home = tempfile::tempdir().unwrap();
+        let h = home.path();
+        assert_eq!(cover_for_ids(h, Some(9), None), None);
+        // Steam's generated stand-in is the last resort.
+        let steam = h.join(".steam/steam/appcache/librarycache/9/library_600x900.jpg");
+        put(&steam, b"\x89PNG....");
+        assert_eq!(cover_for_ids(h, Some(9), None), Some(steam.clone()));
+        assert!(only_stand_in_for_ids(h, Some(9), None));
+        // A kept cover replaces it, and real Steam art beats a kept one.
+        let kept = h.join(".local/share/eax-restore-linux/covers/steam-9.jpg");
+        put(&kept, b"jpg");
+        assert_eq!(cover_for_ids(h, Some(9), None), Some(kept.clone()));
+        put(&steam, b"jpg");
+        assert_eq!(cover_for_ids(h, Some(9), None), Some(steam));
+        assert!(!only_stand_in_for_ids(h, Some(9), None));
+        let gog = h.join(".local/share/eax-restore-linux/covers/gog-3.jpg");
+        put(&gog, b"jpg");
+        assert_eq!(cover_for_ids(h, None, Some(3)), Some(gog));
     }
 
     #[test]

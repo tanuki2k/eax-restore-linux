@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { checkCovers } from "../lib/coverCheck";
   import { fetchCovers, listGames, onLibraryStale, setFavourite, type GameCard as Card } from "../lib/api";
   import { applyFilters, sortGames, type SortKey, type View } from "../lib/filter";
   import { library, strings } from "../lib/strings";
@@ -59,16 +60,7 @@
   }
 
   onMount(() => {
-    void load().then(() => {
-      // Looking for covers can mean network lookups, so once per run of the app is enough.
-      if (listed.coversChecked) return;
-      listed.coversChecked = true;
-      return fetchCovers()
-        .then((n) => {
-          if (n > 0) void load();
-        })
-        .catch(() => {});
-    });
+    void load().then(() => checkCovers("library", fetchCovers, load));
     // A run just finished, so statuses on the cards may have changed.
     let off: (() => void) | undefined;
     onLibraryStale(() => void load()).then((f) => (off = f));

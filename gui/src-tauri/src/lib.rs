@@ -68,6 +68,7 @@ pub fn run() {
             commands::prepare_editor,
             commands::update_game_files,
             commands::editor_games,
+            commands::fetch_editor_covers,
             commands::editor_game,
             commands::editor_preview,
             commands::editor_save,

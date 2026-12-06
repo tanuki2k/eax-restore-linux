@@ -19,4 +19,4 @@ export function libraryView(key: string, view: View): LibraryView {
 }
 
 /** The last list the Library loaded, shown at once next time while a fresh one loads behind it. */
-export const listed = $state({ games: null as import("./api").GameCard[] | null, coversChecked: false });
+export const listed = $state({ games: null as import("./api").GameCard[] | null });

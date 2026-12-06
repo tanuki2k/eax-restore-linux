@@ -115,13 +115,8 @@ pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
     let h = open(cfg, home)?;
     let mut rows = store::list(&h);
     for r in &mut rows {
-        let want = crate::covers::Want {
-            steam: r.steam,
-            gog: r.gog,
-            url: None,
-            name: None,
-        };
-        r.art = crate::covers::cached(home, &want).map(|p| p.to_string_lossy().into_owned());
+        r.art = crate::art::cover_for_ids(home, r.steam, r.gog)
+            .map(|p| p.to_string_lossy().into_owned());
     }
     if build::available(&h) {
         let states = build::states(&h);
@@ -134,6 +129,31 @@ pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
         }
     }
     Ok(rows)
+}
+
+/// Downloads covers for the profiles that have none, the way the Library does
+/// for its games, so a profile that isn't in the built database gets one too.
+/// Returns how many it saved, so the window knows whether to reload the list.
+pub fn fetch_covers(
+    cfg: &Path,
+    home: &Path,
+    get: &dyn Fn(&str) -> Option<Vec<u8>>,
+    sgdb: Option<(&str, crate::covers::GetAuth)>,
+) -> Result<usize, String> {
+    let wants: Vec<_> = games(cfg, home)?
+        .into_iter()
+        .filter(|r| {
+            crate::art::cover_for_ids(home, r.steam, r.gog).is_none()
+                || (sgdb.is_some() && crate::art::only_stand_in_for_ids(home, r.steam, r.gog))
+        })
+        .map(|r| crate::covers::Want {
+            steam: r.steam,
+            gog: r.gog,
+            url: None,
+            name: Some(r.name),
+        })
+        .collect();
+    Ok(crate::covers::fetch(home, &wants, get, sgdb))
 }
 
 pub fn game(cfg: &Path, home: &Path, folder: &str, id: &str) -> Result<Value, String> {
@@ -287,6 +307,39 @@ mod tests {
         let art = |id: &str| rows.iter().find(|r| r.id == id).unwrap().art.clone();
         assert_eq!(art("seven"), Some(cover.to_string_lossy().into_owned()));
         assert_eq!(art("plain"), None);
+    }
+
+    #[test]
+    fn only_profiles_without_a_cover_are_looked_up() {
+        let (t, cfg, home) = setup();
+        let clone = t.path().join("clone");
+        a_clone(&clone);
+        for (id, n) in [("has-steam-art", 7), ("needs-one", 8)] {
+            std::fs::write(
+                clone.join(format!("data/games/{id}.json")),
+                format!(r#"{{"name": "{id}", "stores": {{"steam": {{"id": {n}}}}}}}"#),
+            )
+            .unwrap();
+        }
+        set_editor(
+            &cfg,
+            &home,
+            true,
+            Some(clone.to_string_lossy().into_owned()),
+        )
+        .unwrap();
+        let art = home.join(".steam/steam/appcache/librarycache/7/library_600x900.jpg");
+        std::fs::create_dir_all(art.parent().unwrap()).unwrap();
+        std::fs::write(&art, b"jpg").unwrap();
+        let asked = std::cell::RefCell::new(Vec::new());
+        let get = |url: &str| {
+            asked.borrow_mut().push(url.to_string());
+            None
+        };
+        fetch_covers(&cfg, &home, &get, None).unwrap();
+        let asked = asked.into_inner();
+        assert!(asked.iter().any(|u| u.contains("/8/")), "{asked:?}");
+        assert!(!asked.iter().any(|u| u.contains("/7/")), "{asked:?}");
     }
 
     #[test]

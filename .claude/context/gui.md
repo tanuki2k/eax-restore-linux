@@ -73,7 +73,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   buttons, cards or header bars. In Editor mode the Editor page is `screens/EditorHome.svelte`: the Library's `GameCard`s
   (its optional `tags` snippet replaces the star and install status) over `EditorRow`s, with the helpers in
   `lib/editor.ts` (`editorChips`, `filterEditorRows`, `sortEditorRows`, `editorTags`) and the kept state in
-  `ed` (`lib/editorList.svelte.ts`). `EditorRow.art` is a kept cover only; nothing downloads from the list.
+  `ed` (`lib/editorList.svelte.ts`). `EditorRow.art` follows the Library's cover order through `art::cover_for_ids` (Steam's real art, a kept cover, Steam's stand-in), and `editor_commands::fetch_covers` downloads the missing ones. `lib/coverCheck.ts` runs each screen's check once per run, the same for both.
   A profile's page has a Back button, and the unsaved and problems counts sit beside Save.
 - **Covers** (`covers.rs`, `art.rs`; plan `docs/superpowers/plans/2026-12-06-gui-steamgriddb.md`): a game's
   cover is Heroic's poster, then Steam's tall cover, then GOG's, then SteamGridDB's, and last Steam's wide
