@@ -15,8 +15,6 @@ use std::sync::Mutex;
 
 /// What a review has lined up to run once the player agrees.
 pub enum Pending {
-    // Read once a run starts (Task 4 of the plan), which removes this.
-    #[expect(dead_code)]
     Jobs(Vec<eax_restore::panel::Job>),
     Uninstall(eax_restore::panel::UninstallView),
 }

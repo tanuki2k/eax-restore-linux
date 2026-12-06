@@ -4,6 +4,7 @@ mod detail;
 mod install;
 mod model;
 mod review;
+mod runner;
 mod settings;
 mod state;
 #[cfg(test)]
@@ -13,6 +14,19 @@ pub fn run() {
     let app_state = state::AppState::from_env().expect("HOME is not set");
     tauri::Builder::default()
         .manage(app_state)
+        // An install cut off half way can leave a game's folder or prefix in a
+        // mixed state, so closing the window waits for it: the window is told,
+        // and asks whether to quit anyway.
+        .on_window_event(|window, event| {
+            use tauri::{Emitter, Manager};
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let state = window.state::<state::AppState>();
+                if runner::run_in_progress(&state.run) {
+                    api.prevent_close();
+                    let _ = window.emit("close-blocked", ());
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::list_games,
             commands::set_favourite,
@@ -32,6 +46,11 @@ pub fn run() {
             commands::review_apply,
             commands::review_uninstall,
             commands::set_uninstall_option,
+            commands::start_run,
+            commands::answer_question,
+            commands::run_snapshot,
+            commands::dismiss_run,
+            commands::quit_now,
         ])
         .run(tauri::generate_context!())
         .expect("the window failed to start");

@@ -22,6 +22,8 @@ pub struct AppState {
     pub builds: std::sync::Mutex<Option<eax_restore::build_choice::BuildInfo>>,
     /// The install pages that are open, by game.
     pub sessions: std::sync::Arc<crate::install::Sessions>,
+    /// The install, change or uninstall that is running or has just finished.
+    pub run: std::sync::Arc<crate::runner::RunSlot>,
 }
 
 impl AppState {
@@ -35,6 +37,7 @@ impl AppState {
             prefs_file: eax_restore::prefs::path(),
             builds: std::sync::Mutex::new(None),
             sessions: Default::default(),
+            run: Default::default(),
         })
     }
 

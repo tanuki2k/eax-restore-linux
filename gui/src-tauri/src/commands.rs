@@ -196,3 +196,48 @@ pub fn set_uninstall_option(
 ) -> Result<crate::review::UninstallDto, String> {
     crate::review::set_uninstall_option(&state.sessions, &key, &option, on, &state.home)
 }
+
+/// Starts what the player just reviewed. Progress arrives as `run-update`
+/// events, and `library-stale` when the work is over.
+#[tauri::command]
+pub fn start_run(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<(), String> {
+    use tauri::Emitter;
+    let (progress, done) = (app.clone(), app);
+    crate::runner::start_run(
+        &state.sessions,
+        &state.run,
+        &key,
+        move |snapshot| {
+            let _ = progress.emit("run-update", snapshot);
+        },
+        move || {
+            let _ = done.emit("library-stale", ());
+        },
+    )
+}
+
+#[tauri::command]
+pub fn answer_question(state: State<'_, AppState>, answer: String) -> Result<(), String> {
+    crate::runner::answer_question(&state.run, &answer)
+}
+
+/// The latest snapshot of a run that's going or has just finished.
+#[tauri::command]
+pub fn run_snapshot(state: State<'_, AppState>) -> Option<crate::runner::RunSnapshot> {
+    crate::runner::current(&state.run)
+}
+
+#[tauri::command]
+pub fn dismiss_run(state: State<'_, AppState>) {
+    crate::runner::dismiss(&state.run);
+}
+
+/// Closes the app even with a run going, after the player was told what that risks.
+#[tauri::command]
+pub fn quit_now(app: tauri::AppHandle) {
+    app.exit(0);
+}
