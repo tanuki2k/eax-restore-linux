@@ -257,3 +257,13 @@ pub async fn fetch_covers(state: State<'_, AppState>) -> Result<usize, String> {
 pub fn queue_sound_log(state: State<'_, AppState>, key: String) -> Result<(), String> {
     crate::review::queue_sound_log(&state.sessions, &key)
 }
+
+#[tauri::command]
+pub async fn open_folder(state: State<'_, AppState>, key: String) -> Result<(), String> {
+    let (home, database) = (state.home.clone(), state.database.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::folder::open(&crate::folder::folder_of(&home, database.as_deref(), &key)?)
+    })
+    .await
+    .map_err(|e| format!("The folder couldn't be opened ({e})."))?
+}

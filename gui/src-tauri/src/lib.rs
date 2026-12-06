@@ -2,6 +2,7 @@ mod art;
 mod commands;
 mod covers;
 mod detail;
+mod folder;
 mod install;
 mod model;
 mod review;
@@ -54,6 +55,7 @@ pub fn run() {
             commands::quit_now,
             commands::fetch_covers,
             commands::queue_sound_log,
+            commands::open_folder,
         ])
         .run(tauri::generate_context!())
         .expect("the window failed to start");
