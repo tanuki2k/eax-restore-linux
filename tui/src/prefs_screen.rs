@@ -90,7 +90,7 @@ impl Field {
                 ),
                 (
                     "Favourites",
-                    "The game list starts with the games you starred with F4.",
+                    "The game list starts with the games you've marked as favourites.",
                 ),
             ]),
             Field::DsoalBuild => build_opts(Comp::Dsoal, &p.dsoal_build, info),

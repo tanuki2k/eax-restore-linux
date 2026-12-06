@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { GameCard } from "../lib/api";
   import { library } from "../lib/strings";
+  import { storeLabel } from "../lib/format";
   import Cover from "./Cover.svelte";
   import Rating from "./Rating.svelte";
   import StatusBadge from "./StatusBadge.svelte";
@@ -12,7 +13,7 @@
     onopen,
   }: { game: GameCard; layout: "grid" | "list"; onstar: (g: GameCard) => void; onopen: (g: GameCard) => void } = $props();
 
-  const meta = $derived([game.year, game.store].filter(Boolean).join(" · "));
+  const meta = $derived([game.year, game.store ? storeLabel(game.store) : ""].filter(Boolean).join(" · "));
 </script>
 
 {#if layout === "grid"}

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { getGame, type GameCard, type GameDetail } from "../lib/api";
   import { detail as t } from "../lib/strings";
+  import { apiLabel, formatReleased, storeLabel } from "../lib/format";
   import Cover from "../components/Cover.svelte";
   import Rating from "../components/Rating.svelte";
   import StatusBadge from "../components/StatusBadge.svelte";
@@ -33,7 +34,7 @@
       <div class="info">
         <h1>{game.name}</h1>
         <div class="line"><Rating rating={game.rating} /><StatusBadge status={game.status} /></div>
-        {#if game.released}<p class="mute">{t.released} {game.released}</p>{/if}
+        {#if game.released}<p class="mute">{t.released} {formatReleased(game.released)}</p>{/if}
         {#if game.folder}<p class="mute mono">{t.folder}: {game.folder}</p>{/if}
         {#if game.description}<p>{game.description}</p>{:else if game.stores.length === 0 && !game.eax_api}
           <p class="mute">{t.noRecord}</p>
@@ -43,7 +44,7 @@
 
     {#if game.eax_api}
       <h2>{t.api}</h2>
-      <p>{game.eax_api}{game.eax_versions.length ? ` · ${game.eax_versions.join(", ")}` : ""}</p>
+      <p>{apiLabel(game.eax_api)}{game.eax_versions.length ? ` · ${game.eax_versions.join(", ")}` : ""}</p>
     {/if}
     {#if game.problem}<h2>{t.problem}</h2><p>{game.problem}</p>{/if}
     {#if game.notes}<h2>{t.notes}</h2><p>{game.notes}</p>{/if}
@@ -54,8 +55,7 @@
         {#each game.stores as s (s.store)}
           <div class="store">
             <div class="line">
-              <strong>{t.store[s.store] ?? s.store}</strong>
-              <span class="mute mono">{s.id}</span>
+              <strong>{storeLabel(s.store)}</strong>
               <Rating rating={s.compatibility} />
             </div>
             {#if s.delisted}<p class="mute">{t.delisted}</p>{/if}

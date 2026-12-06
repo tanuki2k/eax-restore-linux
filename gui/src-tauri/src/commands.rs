@@ -14,7 +14,7 @@ pub async fn list_games(state: State<'_, AppState>) -> Result<LibraryDto, String
     let prefs = state.prefs_file()?.to_path_buf();
     tauri::async_runtime::spawn_blocking(move || state::library(&home, database.as_deref(), &prefs))
         .await
-        .map_err(|e| format!("The game list stopped unexpectedly: {e}."))?
+        .map_err(|e| format!("The game list stopped unexpectedly ({e})."))?
 }
 
 #[tauri::command]
@@ -47,7 +47,7 @@ pub async fn get_game(
         state::game_detail(&home, database.as_deref(), &key)
     })
     .await
-    .map_err(|e| format!("The game page stopped unexpectedly: {e}."))?
+    .map_err(|e| format!("The game page stopped unexpectedly ({e})."))?
 }
 
 #[tauri::command]
@@ -68,7 +68,7 @@ pub async fn load_builds(state: State<'_, AppState>) -> Result<(), String> {
         eax_restore::build_choice::spawn(home).recv().ok()
     })
     .await
-    .map_err(|e| format!("The build lookup stopped unexpectedly: {e}."))?;
+    .map_err(|e| format!("The build lookup stopped unexpectedly ({e})."))?;
     *state.builds.lock().map_err(|_| "Settings are busy.")? = info;
     Ok(())
 }

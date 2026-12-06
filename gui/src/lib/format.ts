@@ -1,0 +1,19 @@
+import { detail } from "./strings";
+
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+/** "2000-06-23" as "23 June 2000"; anything else comes back as it was. */
+export function formatReleased(released: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(released);
+  if (!m) return released;
+  const month = MONTHS[Number(m[2]) - 1];
+  return month ? `${Number(m[3])} ${month} ${m[1]}` : released;
+}
+
+export const storeLabel = (store: string): string => detail.store[store] ?? store;
+
+const APIS: Record<string, string> = { directsound3d: "DirectSound3D", openal: "OpenAL" };
+export const apiLabel = (api: string): string => APIS[api] ?? api;

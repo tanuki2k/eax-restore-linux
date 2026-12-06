@@ -64,7 +64,7 @@ pub fn choose(
         .iter()
         .copied()
         .find(|&f| id(f) == field)
-        .ok_or_else(|| format!("There's no setting called {field}."))?;
+        .ok_or_else(|| "There's no setting by that name.".to_string())?;
     let mut after = prefs.clone();
     f.set(&mut after, index, info);
     let mut patch = PrefsPatch::default();
@@ -153,7 +153,8 @@ mod tests {
 
     #[test]
     fn an_unknown_row_is_an_error() {
-        assert!(choose(&Prefs::default(), "colour", 0, None).is_err());
+        let err = choose(&Prefs::default(), "colour", 0, None).unwrap_err();
+        assert!(!err.contains("colour"), "{err}");
     }
 
     #[test]

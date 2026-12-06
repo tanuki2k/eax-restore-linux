@@ -102,7 +102,18 @@ pub fn game_detail(
         .iter()
         .find(|e| model::card(e, &BTreeSet::new(), None).key == key)
         .map(crate::detail::detail)
-        .ok_or_else(|| "That game isn't in your library any more. Go back and refresh.".to_string())
+        .ok_or_else(|| {
+            "That game isn't in your library any more. Go back to the library and pick another."
+                .to_string()
+        })
+}
+
+/// Why a file operation failed, in words rather than an OS error number.
+fn why(e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::PermissionDenied => "because permission was denied".to_string(),
+        kind => format!("({kind})"),
+    }
 }
 
 /// Re-reads the file, changes what `edit` changes and writes it back beside
@@ -114,13 +125,13 @@ fn update_prefs(file: &Path, edit: impl FnOnce(&mut Map<String, Value>)) -> Resu
             Ok(Value::Object(m)) => m,
             _ => {
                 return Err(format!(
-                    "Couldn't read your settings file, {}, so it was left as it was.",
+                    "Couldn't read your settings file, {}, so it's been left unchanged.",
                     file.display()
                 ))
             }
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Map::new(),
-        Err(e) => return Err(format!("Couldn't read your settings file: {e}.")),
+        Err(e) => return Err(format!("Couldn't read your settings file {}.", why(&e))),
     };
     edit(&mut map);
     let text = serde_json::to_string_pretty(&Value::Object(map)).map_err(|e| e.to_string())? + "\n";
@@ -132,7 +143,13 @@ fn update_prefs(file: &Path, edit: impl FnOnce(&mut Map<String, Value>)) -> Resu
         fs::write(&tmp, text)?;
         fs::rename(&tmp, file)
     };
-    saved().map_err(|e| format!("Couldn't save your settings to {}: {e}.", file.display()))
+    saved().map_err(|e| {
+        format!(
+            "Couldn't save your settings to {} {}.",
+            file.display(),
+            why(&e)
+        )
+    })
 }
 
 pub fn toggle_favourite(prefs_file: &Path, key: &str, on: bool) -> Result<(), String> {

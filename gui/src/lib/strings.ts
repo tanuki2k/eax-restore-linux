@@ -53,7 +53,7 @@ export const detail = {
 
 export const settings = {
   title: "Settings",
-  intro: "Your defaults for new installs. A game that already has the fix opens on what it has.",
+  intro: "These are your defaults for new installs. A game that already has EAX set up keeps its current settings.",
   groups: [
     { name: "Library", fields: ["view"] },
     { name: "Builds", fields: ["dsoal_build", "openal_build"] },
