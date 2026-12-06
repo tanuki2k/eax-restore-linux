@@ -12,7 +12,6 @@
     type EditorRow,
   } from "../lib/editor";
   import { checkCovers } from "../lib/coverCheck";
-  import { canSubmit } from "../lib/submit";
   import { fetchEditorCovers } from "../lib/api";
   import { ed, loadEditorList, rebuild, refreshRows } from "../lib/editorList.svelte";
   import { editorText as t, library, strings } from "../lib/strings";
@@ -148,7 +147,7 @@
       </span>
       <span class="acts">
         {#if ed.tools}<Button disabled={ed.rebuilding} onclick={rebuild}>{ed.rebuilding ? t.rebuilding : t.rebuild}</Button>{/if}
-        <Button kind="primary" disabled={!canSubmit(ed.changedIds)} onclick={onsubmit}>{t.submit}</Button>
+        <Button kind="primary" onclick={onsubmit}>{t.submit}</Button>
       </span>
     </footer>
   {/if}

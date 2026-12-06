@@ -23,7 +23,7 @@ A person who writes or fixes a game profile in the Editor can send it to the pro
 
 ## The page
 
-Reached from the Editor front page's **Submit changes** (enabled once something differs from the last build) and from a profile's page (a **Submit** button that opens the same page with that profile ticked). Steps, as the install page shows them: **Choose, Check, Send, Done**. Cancel is always available until Send starts.
+Reached from the Editor front page's **Submit changes** and from a profile's page (a **Submit** button that opens the same page with that profile ticked). Steps, as the install page shows them: **Choose, Check, Send, Done**. Cancel is always available until Send starts.
 
 1. **Choose.** Every profile that differs from the built database, each with a tick. Drafts, and profiles with schema problems or a leftover `TODO` title or reason, are listed but can't be ticked, with the reason beside them. The side panel is a "Before you send" list, like the install page's "Before you start": a tick for each thing found (GitHub CLI, signed in as whom, `jq`, and where it goes: upstream repo, branch `dev`), and a "!" line for each thing missing that says what it affects and what to do. No `gh`: "Pull requests need the GitHub CLI. You can still send one profile at a time through your browser." Not signed in: the same, with "or run `gh auth login` in a terminal". No `jq`: pull requests are off because the database entry can't be made, and the browser is offered. With none of them, the page still works through the browser. It also offers "Use the browser instead" when `gh` is ready.
 2. **Check.** A list of the ticked profiles, each Ready or Needs your OK, and for the selected one: the personal-data findings with a "fine to share" tick, the two "I checked" ticks, and an optional note for the reviewer. Send is disabled until every profile is Ready. "Nothing is sent until you press Send."
@@ -78,3 +78,13 @@ Exact wording and layout beyond the mockups; whether Done keeps a log panel; the
 ## Not here
 
 The Python editor is retired in the last piece of milestone 3, after AI buttons. Until then `tools/profiler` keeps its own Submit.
+
+## Changes after the code review
+
+- **The note is checked too.** It goes into the public pull request as typed, so the personal-data check runs over it, in the window as the player types and again in Rust at send.
+- **The browser route is checked like a send** (problems and the personal-data tick), in Rust.
+- **Existing profiles.** GitHub's new-file page can't update a file the project already has, and its edit page can't be filled in from the address. For a profile the project has (asked of `raw.githubusercontent.com`), the browser route opens the edit page and the player pastes the copied profile over the old text.
+- **What "changed" means.** An own copy: the saved file's hash differs from the download's (`baseline.json`). A clone: it differs from a fresh download of the project's files (so Rebuild changes nothing), falling back to the build state if offline. A profile already sent, and not edited since, isn't offered again (`submitted.json`, beside `gui.json`, never in the game files, where a later update would mistake it for the project's own copy).
+- **The footer button is always on**; the page says when nothing has changed.
+- **Leaving mid-send is blocked** (the sidebar is locked while the Send step runs).
+- **A profile the checks can't read** is listed with the reason, not dropped.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browserPick, canAdvance, canCancel, canSend, canSubmit, canTick, needsNotes, ready, route, summary, type SubmitCheck, type SubmitNeeds } from "./submit";
+import { browserPick, canAdvance, canCancel, canSend, failedCheck, withNote, canTick, needsNotes, ready, route, summary, type SubmitCheck, type SubmitNeeds } from "./submit";
 
 const check = (over: Partial<SubmitCheck> = {}): SubmitCheck => ({ id: "q4", name: "Quake 4", errors: [], findings: [], ...over });
 const finding = { where: "/notes/0", value: "/home/zed/x", why: "contains your home folder" };
@@ -74,9 +74,17 @@ describe("moving between steps", () => {
   });
 });
 
-describe("the editor's Submit button", () => {
-  it("the footer button is on when a profile has changed", () => {
-    expect(canSubmit([])).toBe(false);
-    expect(canSubmit(["a"])).toBe(true);
+describe("what the checks can't read", () => {
+  it("a profile that can't be checked is listed with its reason", () => {
+    const c = failedCheck("q4", "q4 isn't valid JSON yet");
+    expect(c.name).toBe("q4");
+    expect(c.errors).toEqual(["q4 isn't valid JSON yet"]);
+    expect(canTick(c)).toBe(false);
+  });
+  it("a note that looks personal joins the profile's own findings", () => {
+    const merged = withNote(check({ findings: [finding] }), [{ where: "/note", value: "/home/zed", why: "contains your home folder" }]);
+    expect(merged.findings).toHaveLength(2);
+    expect(ready(merged, false)).toBe(false);
+    expect(withNote(check(), [])).toEqual(check());
   });
 });

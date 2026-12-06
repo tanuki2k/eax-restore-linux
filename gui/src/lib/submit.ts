@@ -1,4 +1,4 @@
-import type { SubmitCheck, SubmitNeeds } from "./api";
+import type { SubmitCheck, SubmitFinding, SubmitNeeds } from "./api";
 import { submitText } from "./strings";
 
 export type { SubmitCheck, SubmitNeeds, SubmitPhase } from "./api";
@@ -68,5 +68,9 @@ export function canAdvance(step: Step, items: Item[]): boolean {
 /** Cancel is there until the sending starts. */
 export const canCancel = (step: number): boolean => step < 2;
 
-/** The Editor's Submit button is on when something has changed to send. */
-export const canSubmit = (changedIds: string[]): boolean => changedIds.length > 0;
+/** A changed profile the checks couldn't read is still listed, with the reason, so the player isn't left wondering where it went. */
+export const failedCheck = (id: string, why: string): SubmitCheck => ({ id, name: id, errors: [why], findings: [] });
+
+/** The profile's findings plus whatever looks personal in the note, which goes into the pull request as typed. */
+export const withNote = (c: SubmitCheck, noteFindings: SubmitFinding[]): SubmitCheck =>
+  noteFindings.length === 0 ? c : { ...c, findings: [...c.findings, ...noteFindings] };

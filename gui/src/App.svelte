@@ -85,6 +85,7 @@
   }
 
   function go(s: Screen) {
+    if (guard.sending) return;
     guarded(() => {
       leave();
       screen = s;
@@ -137,7 +138,7 @@
 {/if}
 
 <div class="shell">
-  <Sidebar active={screen} onnavigate={go} editor={editorOn} {status} />
+  <Sidebar active={screen} onnavigate={go} editor={editorOn} {status} locked={guard.sending} />
   <div class="stage">
   <UpdateBanner />
   <main>

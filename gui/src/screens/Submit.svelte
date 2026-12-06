@@ -7,12 +7,15 @@
     submitChanged,
     submitCheck,
     submitNeeds,
+    submitNoteCheck,
     submitSend,
     type SubmitCheck,
+    type SubmitFinding,
     type SubmitNeeds,
     type SubmitPage,
   } from "../lib/api";
-  import { browserPick, canAdvance, canCancel, canTick, route, type Item, type Step } from "../lib/submit";
+  import { browserPick, canAdvance, canCancel, canTick, failedCheck, route, withNote, type Item, type Step } from "../lib/submit";
+  import { guard } from "../lib/guard.svelte";
   import { submitText as t } from "../lib/strings";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import Button from "../components/ui/Button.svelte";
@@ -34,6 +37,9 @@
   let installTick: Record<string, boolean> = $state({});
   let idsTick: Record<string, boolean> = $state({});
   let notes: Record<string, string> = $state({});
+  // What looks personal in each note, asked of Rust a moment after the player stops typing.
+  let noteFindings: Record<string, SubmitFinding[]> = $state({});
+  const timers: Record<string, ReturnType<typeof setTimeout>> = {};
   let selected = $state("");
   let useBrowser = $state(false);
   let items: Progress[] = $state([]);
@@ -42,8 +48,9 @@
   let copied = $state<"idle" | "yes" | "no">("idle");
 
   const way = $derived(needs && route(needs) === "gh" && !useBrowser ? "gh" : "browser");
-  const list = $derived<Item[]>(checks.map((check) => ({ check, ticked: !!ticked[check.id], ack: !!acks[check.id] })));
-  const chosen = $derived(checks.filter((c) => ticked[c.id]));
+  const shown = $derived(checks.map((c) => withNote(c, noteFindings[c.id] ?? [])));
+  const list = $derived<Item[]>(shown.map((check) => ({ check, ticked: !!ticked[check.id], ack: !!acks[check.id] })));
+  const chosen = $derived(shown.filter((c) => ticked[c.id]));
 
   onMount(() => {
     let off: (() => void) | undefined;
@@ -60,13 +67,19 @@
       needs = await submitNeeds();
       const changed = await submitChanged();
       const ids = first && !changed.includes(first) ? [first, ...changed] : changed;
-      const got = await Promise.all(ids.map((id) => submitCheck(id).catch(() => null)));
-      checks = got.filter((c): c is SubmitCheck => c !== null);
+      checks = await Promise.all(ids.map((id) => submitCheck(id).catch((e) => failedCheck(id, String(e)))));
       for (const c of checks) ticked[c.id] = canTick(c) && (first ? c.id === first : true);
       selected = checks.find((c) => ticked[c.id])?.id ?? checks[0]?.id ?? "";
     } catch (e) {
       error = String(e);
     }
+  }
+
+  function noteChanged(id: string, text: string) {
+    clearTimeout(timers[id]);
+    timers[id] = setTimeout(() => {
+      void submitNoteCheck(text).then((f) => (noteFindings[id] = f)).catch(() => (noteFindings[id] = []));
+    }, 300);
   }
 
   function advance() {
@@ -77,11 +90,20 @@
   async function send() {
     error = null;
     step = 2;
+    guard.sending = true;
+    try {
+      await sendAll();
+    } finally {
+      guard.sending = false;
+    }
+  }
+
+  async function sendAll() {
     if (way === "browser") {
       const id = browserPick(chosen.map((c) => c.id));
       if (!id) return;
       try {
-        const p = await submitBrowser(id);
+        const p = await submitBrowser(id, !!acks[id]);
         page = { name: checks.find((c) => c.id === id)?.name ?? id, page: p, later: chosen.slice(1).map((c) => c.name) };
         step = 3;
       } catch (e) {
@@ -136,17 +158,23 @@
     {#if step === 0}
       <SubmitChoose {checks} bind:ticked {needs} bind:useBrowser />
     {:else if step === 1}
-      <SubmitCheckStep checks={chosen} bind:selected bind:acks bind:installTick bind:idsTick bind:notes />
+      <SubmitCheckStep checks={chosen} bind:selected bind:acks bind:installTick bind:idsTick bind:notes onnote={noteChanged} />
     {:else if step === 2 && way === "gh"}
       <SubmitSend {items} />
     {:else if step === 3 && page}
       <Card title={t.browser.heading}>
         <p class="body">{t.browser.body(page.name)}</p>
-        {#if page.page.json}<p class="body">{t.browser.tooLong}</p>{/if}
+        {#if page.page.replaces}<p class="body">{t.browser.existing}</p>
+        {:else if page.page.json}<p class="body">{t.browser.tooLong}</p>{/if}
         {#if page.later.length > 0}<p class="body">{t.browser.later(page.later)}</p>{/if}
         <div class="acts">
-          <Button kind="primary" onclick={() => void openUrl(page!.page.url)}>{t.browser.open}</Button>
-          {#if page.page.json}<Button onclick={() => void copy()}>{copied === "yes" ? t.browser.copied : t.browser.copy}</Button>{/if}
+          {#if page.page.replaces}
+            <Button kind="primary" onclick={() => void copy()}>{copied === "yes" ? t.browser.copied : t.browser.copy}</Button>
+            <Button onclick={() => void openUrl(page!.page.url)}>{t.browser.open}</Button>
+          {:else}
+            <Button kind="primary" onclick={() => void openUrl(page!.page.url)}>{t.browser.open}</Button>
+            {#if page.page.json}<Button onclick={() => void copy()}>{copied === "yes" ? t.browser.copied : t.browser.copy}</Button>{/if}
+          {/if}
           <Button onclick={onclose}>{t.done.backToEditor}</Button>
         </div>
         {#if copied === "no"}<p class="error">{t.browser.copyFailed}</p>{/if}

@@ -4,7 +4,7 @@
   import Segmented from "./ui/Segmented.svelte";
 
   export type Screen = "library" | "installed" | "tools" | "editor" | "settings";
-  let { active, onnavigate, editor = false, status = [] }: { active: Screen; onnavigate: (s: Screen) => void; editor?: boolean; status?: StatusRow[] } = $props();
+  let { active, onnavigate, editor = false, status = [], locked = false }: { active: Screen; onnavigate: (s: Screen) => void; editor?: boolean; status?: StatusRow[]; locked?: boolean } = $props();
 
   const all: { id: Screen; label: string; icon: string }[] = [
     { id: "library", label: strings.nav.library, icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" },
@@ -32,7 +32,7 @@
   {/if}
   <nav>
     {#each items as item}
-      <button class:on={active === item.id} onclick={() => onnavigate(item.id)}>
+      <button class:on={active === item.id} disabled={locked} onclick={() => onnavigate(item.id)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg>
         {item.label}
       </button>
@@ -84,6 +84,7 @@
     display: grid;
     gap: 4px;
   }
+  button:disabled { opacity: 0.5; cursor: default; }
   button {
     display: flex;
     gap: 11px;

@@ -326,6 +326,8 @@ export type SubmitPhase = "fork" | "branch" | "file" | "database" | "pull";
 export interface SubmitPage {
   url: string;
   json: string | null;
+  /** The project already has this profile: GitHub's edit page opens and the player pastes the profile over the old text. */
+  replaces: boolean;
 }
 export interface SubmitOptions {
   note: string;
@@ -340,7 +342,9 @@ export const submitCheck = (id: string): Promise<SubmitCheck> => invoke("submit_
 /** Sends one saved profile; resolves to the pull request's address. */
 export const submitSend = (id: string, o: SubmitOptions): Promise<string> =>
   invoke("submit_send", { id, note: o.note, checkedInstall: o.checkedInstall, checkedIds: o.checkedIds, okPrivate: o.okPrivate });
-export const submitBrowser = (id: string): Promise<SubmitPage> => invoke("submit_browser", { id });
+export const submitBrowser = (id: string, okPrivate: boolean): Promise<SubmitPage> => invoke("submit_browser", { id, okPrivate });
+/** What looks personal in the note. */
+export const submitNoteCheck = (note: string): Promise<SubmitFinding[]> => invoke("submit_note_check", { note });
 export const openUrl = (url: string): Promise<void> => invoke("open_url", { url });
 /** A phase of the profile being sent has finished. */
 export async function onSubmitUpdate(cb: (u: { id: string; phase: SubmitPhase }) => void): Promise<() => void> {

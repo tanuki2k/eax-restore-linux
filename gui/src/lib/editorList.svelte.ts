@@ -1,4 +1,4 @@
-import { editorGames, editorStale, getEditor, prepareEditor, rebuildDatabase, submitChanged } from "./api";
+import { editorGames, editorStale, getEditor, prepareEditor, rebuildDatabase } from "./api";
 import type { EditorGroup, EditorRow, EditorSort } from "./editor";
 
 /** What the Editor's front page and its profile pages share: the profiles and the state of the files behind them. */
@@ -8,8 +8,6 @@ export const ed = $state({
   error: null as string | null,
   tools: false,
   stale: [] as string[],
-  /** The profiles that differ from the project's copy, for the Submit button. */
-  changedIds: [] as string[],
   branch: null as string | null,
   rebuilding: false,
   rebuilt: false,
@@ -33,7 +31,6 @@ export async function loadEditorList() {
     ed.tools = info.tools;
     ed.branch = info.branch;
     ed.stale = ed.tools ? await editorStale() : [];
-    ed.changedIds = await submitChanged().catch(() => []);
     ed.phase = "ready";
   } catch (e) {
     ed.error = String(e);
@@ -45,7 +42,6 @@ export async function loadEditorList() {
 export async function refreshRows() {
   try {
     ed.rows = await editorGames();
-    ed.changedIds = await submitChanged().catch(() => []);
   } catch (e) {
     ed.error = String(e);
   }

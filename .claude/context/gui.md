@@ -98,7 +98,9 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `prepare.rs` finds the changed profiles (own copy: hash against `baseline.json`; clone: build state) and checks each, `browser.rs`
   is the fallback address. `submit_send` sends one saved profile and emits `submit-update` per phase; the window loops over the
   ticked ones. Rust re-checks the profile and the personal-data tick at send, and only one send runs at a time.
-  `EAX_PROFILER_UPSTREAM` and `EAX_PROFILER_BASE` aim it elsewhere (use a throwaway fork to try it).
+  The note is checked as well as the profile. `sent.rs` keeps `submitted.json` beside `gui.json` so a sent profile isn't offered
+  again until edited (never in the game files: an update would mistake it for upstream's). A clone's "changed" is a hash compare with a
+  fresh download of the project (`files::upstream_hashes`). `EAX_PROFILER_UPSTREAM` and `EAX_PROFILER_BASE` aim it elsewhere (use a throwaway fork to try it).
 - **Not built yet:** in milestone 3 AI and Manage installs. Add a game by folder is built: `install::open_folder`, session key `folder:<canonical path>`
   (`open_install` reopens one), `screens/AddFolder.svelte` and the dialog plugin; the Library offers it
   as a fallback under "Not listed?". The panel's own no-prefix gate stops a folder without a Wine prefix.

@@ -10,6 +10,7 @@
     installTick = $bindable(),
     idsTick = $bindable(),
     notes = $bindable(),
+    onnote,
   }: {
     checks: SubmitCheck[];
     selected: string;
@@ -17,6 +18,7 @@
     installTick: Record<string, boolean>;
     idsTick: Record<string, boolean>;
     notes: Record<string, string>;
+    onnote: (id: string, text: string) => void;
   } = $props();
 
   const current = $derived(checks.find((c) => c.id === selected) ?? checks[0]);
@@ -38,7 +40,7 @@
       {/if}
       <label class="tick"><input type="checkbox" bind:checked={installTick[current.id]} />{t.check.onInstall}</label>
       <label class="tick"><input type="checkbox" bind:checked={idsTick[current.id]} />{t.check.storeIds}</label>
-      <textarea rows="3" placeholder={t.check.note} bind:value={notes[current.id]}></textarea>
+      <textarea rows="3" placeholder={t.check.note} bind:value={notes[current.id]} oninput={() => onnote(current.id, notes[current.id] ?? "")}></textarea>
     </Card>
 
     <Card title={t.check.list}>
