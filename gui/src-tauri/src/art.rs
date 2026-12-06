@@ -34,22 +34,47 @@ pub fn cover_for(e: &Entry, home: &Path) -> Option<PathBuf> {
 }
 
 /// [`cover_for`] without the banner fallback: what a game has when it needs
-/// no download.
+/// no download. Steam's own generated stand-in is the last thing it falls back
+/// to, so a cover kept by `covers` is shown in its place.
 pub fn poster_for(e: &Entry, home: &Path) -> Option<PathBuf> {
-    let steam_id = e
-        .game
-        .as_ref()
-        .and_then(|g| g.stores.steam.as_ref())
-        .map(|s| s.id);
-    if e.store != Some(StoreKind::Gog) {
-        if let Some(art) = steam_id.and_then(|id| steam_cover(home, id)) {
-            return Some(art);
-        }
+    let steam = steam_art_for(e, home);
+    if let Some(art) = steam.as_ref().filter(|p| !is_stand_in(p)) {
+        return Some(art.clone());
     }
     e.path
         .as_deref()
         .and_then(|p| heroic_cover(home, p, false))
         .or_else(|| crate::covers::cached(home, &crate::covers::Want::of(e, home)))
+        .or(steam)
+}
+
+fn steam_art_for(e: &Entry, home: &Path) -> Option<PathBuf> {
+    let steam_id = e
+        .game
+        .as_ref()
+        .and_then(|g| g.stores.steam.as_ref())
+        .map(|s| s.id);
+    if e.store == Some(StoreKind::Gog) {
+        return None;
+    }
+    steam_id.and_then(|id| steam_cover(home, id))
+}
+
+/// Steam makes a 600x900 image out of the banner for a game with no tall art,
+/// and saves it as a PNG under the real art's `.jpg` name.
+fn is_stand_in(p: &Path) -> bool {
+    use std::io::Read;
+    let mut head = [0u8; 4];
+    fs::File::open(p)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok()
+        && head == [0x89, b'P', b'N', b'G']
+}
+
+/// Steam's art for this game is only its generated stand-in, and nothing
+/// better is kept yet, so a better cover is worth looking for.
+pub fn has_only_stand_in(e: &Entry, home: &Path) -> bool {
+    poster_for(e, home).is_some_and(|p| is_stand_in(&p))
 }
 
 fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {

@@ -221,10 +221,11 @@ pub fn fetch_covers(
     let wants: Vec<_> = entries(home, own_db)?
         .iter()
         .map(|e| (e, crate::covers::Want::of(e, home)))
-        // A game needs a cover if it has no tall one, or, with a key, only the wide header.
+        // A game needs a cover if it has no tall one, or, with a key, only the wide header or Steam's generated stand-in.
         .filter(|(e, w)| {
             art::poster_for(e, home).is_none()
-                || (sgdb.is_some() && crate::covers::is_wide(home, w))
+                || (sgdb.is_some()
+                    && (crate::covers::is_wide(home, w) || art::has_only_stand_in(e, home)))
         })
         .map(|(_, w)| w)
         .collect();
@@ -393,6 +394,55 @@ mod tests {
         let asked = asked.borrow();
         assert_eq!(asked.len(), 1, "{asked:?}");
         assert!(asked[0].contains("/grids/steam/11?"), "{asked:?}");
+    }
+
+    /// Steam's own library_600x900.jpg for the test game.
+    fn steam_art(home: &Path, bytes: &[u8]) -> PathBuf {
+        let p = home.join(".steam/steam/appcache/librarycache/424242/library_600x900.jpg");
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(&p, bytes).unwrap();
+        p
+    }
+
+    const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 1, 2, 3];
+    const JPEG_BYTES: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+
+    #[test]
+    fn steams_generated_stand_in_is_replaced_by_a_steamgriddb_cover_when_a_key_is_set() {
+        let w = crate::testing::world_with(
+            r#"{"games":[{"id":"here","name":"Test Game","exe":"game.exe","stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d"}}]}"#,
+        );
+        let stand_in = steam_art(&w.home, PNG);
+        let e = &entries(&w.home, Some(&w.db)).unwrap()[0];
+        // With no key, and for the player's eyes, Steam's file is still the cover.
+        assert_eq!(art::cover_for(e, &w.home), Some(stand_in.clone()));
+        let get = |_: &str| None;
+        let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
+        let tall =
+            |u: &str| (u == "https://cdn.steamgriddb.com/grid/a.jpg").then(|| JPEG_BYTES.to_vec());
+        let auth = |u: &str, _: &str| u.contains("/grids/steam/424242?").then(|| list.to_vec());
+        assert_eq!(fetch_covers(&w.home, Some(&w.db), &get, None).unwrap(), 0);
+        assert_eq!(
+            fetch_covers(&w.home, Some(&w.db), &tall, Some(("K", &auth))).unwrap(),
+            1
+        );
+        let shown = art::cover_for(e, &w.home).unwrap();
+        assert!(shown.starts_with(crate::covers::dir(&w.home)), "{shown:?}");
+    }
+
+    #[test]
+    fn steams_real_tall_art_is_never_replaced() {
+        let w = crate::testing::world_with(
+            r#"{"games":[{"id":"here","name":"Test Game","exe":"game.exe","stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d"}}]}"#,
+        );
+        steam_art(&w.home, JPEG_BYTES);
+        let asked = std::cell::Cell::new(false);
+        let auth = |_: &str, _: &str| {
+            asked.set(true);
+            None
+        };
+        fetch_covers(&w.home, Some(&w.db), &|_: &str| None, Some(("K", &auth))).unwrap();
+        assert!(!asked.get());
     }
 
     #[test]
