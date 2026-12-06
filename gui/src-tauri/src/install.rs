@@ -218,9 +218,9 @@ pub fn open_install(
     if let Some(path) = key.strip_prefix("folder:") {
         return match open_folder(home, own_db, prefs, builds, sessions, path)? {
             OpenedFolder::Unlisted(dto) => Ok(dto),
-            OpenedFolder::Listed { .. } => Err(
-                "That game is already in your library. Open it there.".to_string(),
-            ),
+            OpenedFolder::Listed { .. } => {
+                Err("That game is already in your library. Open it there.".to_string())
+            }
         };
     }
     let entries = state::entries(home, own_db)?;
