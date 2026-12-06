@@ -2,7 +2,7 @@
   import { convertFileSrc } from "@tauri-apps/api/core";
   import type { Snippet } from "svelte";
   import type { GameCard } from "../lib/api";
-  import { library } from "../lib/strings";
+  import { editorText, library } from "../lib/strings";
   import { storeLabel } from "../lib/format";
   import Cover from "./Cover.svelte";
   import Rating from "./Rating.svelte";
@@ -15,6 +15,7 @@
     onstar,
     onopen,
     tags,
+    draft = false,
   }: {
     game: GameCard;
     layout: "grid" | "list";
@@ -22,6 +23,8 @@
     onopen: (g: GameCard) => void;
     /** Shown in place of the install status, the star and the list's Install button (the Editor's front page). */
     tags?: Snippet;
+    /** A draft has no rating yet, so a grid card draws the draft mark where the rating would go. */
+    draft?: boolean;
   } = $props();
 
   // The grid shows the store as a badge over the cover, so its meta line is the year alone.
@@ -39,7 +42,9 @@
       <button class="open" onclick={() => onopen(game)} aria-label={game.name}>
         <Cover art={game.art} name={game.name} />
       </button>
-      <span class="rate"><Rating rating={game.rating} bare size={18} /></span>
+      <span class="rate">
+        {#if draft}<svg class="draftmark" viewBox="0 0 24 24" role="img" aria-label={editorText.draft}><circle cx="12" cy="12" r="8" /></svg>{:else}<Rating rating={game.rating} bare size={18} />{/if}
+      </span>
     </div>
     <div class="body">
       <div class="title" title={game.name}>{game.name}</div>
@@ -94,6 +99,7 @@
   .meta { color: var(--mute); font-size: var(--fs-small); }
   .art { position: relative; }
   .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); pointer-events: none; }
+  .draftmark { width: 18px; height: 18px; fill: none; stroke: var(--mute); stroke-width: 2; stroke-dasharray: 3 3; }
   .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); pointer-events: none; }
   /* The star only shows while the pointer or keyboard focus is on the card, or once the game is a favourite. */
   .over { position: absolute; top: 10px; right: 10px; opacity: 0; }

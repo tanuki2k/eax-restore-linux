@@ -135,7 +135,7 @@
       {:else}
         <div class="grid">
           {#each shown as r (r.folder + "/" + r.id)}
-            <GameCard game={card(r)} layout="grid" onopen={open}>
+            <GameCard game={card(r)} layout="grid" draft={r.folder === "drafts"} onopen={open}>
               {#snippet tags()}{@render tagsFor(r)}{/snippet}
             </GameCard>
           {/each}
