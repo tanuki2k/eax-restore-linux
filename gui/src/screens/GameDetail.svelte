@@ -7,6 +7,10 @@
   import Cover from "../components/Cover.svelte";
   import Rating from "../components/Rating.svelte";
   import StatusBadge from "../components/StatusBadge.svelte";
+  import PageHeader from "../components/ui/PageHeader.svelte";
+  import Card from "../components/ui/Card.svelte";
+  import Button from "../components/ui/Button.svelte";
+  import { library } from "../lib/strings";
 
   let {
     card,
@@ -28,73 +32,78 @@
 </script>
 
 <section>
-  <button class="back" onclick={onback}>← {t.back}</button>
+  <PageHeader title={game?.name ?? card.name}>
+    {#snippet actions()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
+  </PageHeader>
 
-  {#if error}
-    <p class="note">{error}</p>
-  {:else if !game}
-    <p class="note">{t.loading}</p>
-  {:else}
-    <div class="hero">
-      <div class="cover"><Cover art={card.art} name={card.name} /></div>
-      <div class="info">
-        <h1>{game.name}</h1>
-        <div class="line"><Rating rating={game.rating} /><StatusBadge status={game.status} /></div>
-        {#if card.status === "ready" || card.status === "enabled"}
-          <div><button class="act" onclick={oninstall}>{card.status === "ready" ? ti.openInstall : ti.openChange}</button>{#if card.status === "enabled"} <button class="act plain" onclick={onuninstall}>{tu.go}</button>{/if}</div>
-        {#if card.status === "ready" || card.status === "enabled"}<div><OpenFolder key={card.key} /></div>{/if}
-        {/if}
-        {#if game.released}<p class="mute">{t.released} {formatReleased(game.released)}</p>{/if}
-        {#if game.folder}<p class="mute mono">{t.folder}: {game.folder}</p>{/if}
-        {#if game.description}<p>{game.description}</p>{:else if game.stores.length === 0 && !game.eax_api}
-          <p class="mute">{t.noRecord}</p>
-        {/if}
-      </div>
-    </div>
-
-    {#if game.eax_api}
-      <h2>{t.api}</h2>
-      <p>{apiLabel(game.eax_api)}{game.eax_versions.length ? ` · ${game.eax_versions.join(", ")}` : ""}</p>
-    {/if}
-    {#if game.problem}<h2>{t.problem}</h2><p>{game.problem}</p>{/if}
-    {#if game.notes}<h2>{t.notes}</h2><p>{game.notes}</p>{/if}
-
-    {#if game.stores.length}
-      <h2>{t.stores}</h2>
-      <div class="stores">
-        {#each game.stores as s (s.store)}
-          <div class="store">
-            <div class="line">
-              <strong>{storeLabel(s.store)}</strong>
-              <Rating rating={s.compatibility} />
+  <div class="page">
+    {#if error}
+      <p class="note">{error}</p>
+    {:else if !game}
+      <p class="note">{t.loading}</p>
+    {:else}
+      <div class="hero">
+        <div class="cover"><Cover art={card.art} name={card.name} /></div>
+        <div class="info">
+          <h2>{game.name}</h2>
+          <div class="line"><Rating rating={game.rating} /><StatusBadge status={game.status} /></div>
+          {#if game.released}<p class="mute">{t.released} {formatReleased(game.released)}</p>{/if}
+          {#if game.description}<p class="notes">{game.description}</p>{:else if game.stores.length === 0 && !game.eax_api}
+            <p class="mute">{t.noRecord}</p>
+          {/if}
+          {#if card.status === "ready" || card.status === "enabled"}
+            <div class="actions">
+              <Button kind="primary" onclick={oninstall}>{card.status === "ready" ? ti.openInstall : ti.openChange}</Button>
+              {#if card.status === "enabled"}<Button kind="danger" onclick={onuninstall}>{tu.go}</Button>{/if}
+              <OpenFolder key={card.key} />
             </div>
-            {#if s.delisted}<p class="mute">{t.delisted}</p>{/if}
-            {#if s.rollback}<p class="mute">{t.rollback}</p>{/if}
-            {#if s.patches}<p><span class="mute">{t.patches}:</span> {s.patches}</p>{/if}
-            {#if s.store_details}<p>{s.store_details}</p>{/if}
-            {#if s.problem && s.problem !== game.problem}<p>{s.problem}</p>{/if}
-          </div>
-        {/each}
+          {/if}
+        </div>
+      </div>
+
+      <div class="cols">
+        <div class="col">
+          {#if game.eax_api}
+            <Card title={t.api}><p>{apiLabel(game.eax_api)}{game.eax_versions.length ? ` · ${game.eax_versions.join(", ")}` : ""}</p></Card>
+          {/if}
+          {#if game.problem}<Card title={t.problem}><p class="notes">{game.problem}</p></Card>{/if}
+          {#if game.notes}<Card title={t.notes}><p class="notes">{game.notes}</p></Card>{/if}
+          {#each game.stores as s (s.store)}
+            <Card title={storeLabel(s.store)}>
+              <div class="line"><Rating rating={s.compatibility} /></div>
+              {#if s.delisted}<p class="mute">{t.delisted}</p>{/if}
+              {#if s.rollback}<p class="mute">{t.rollback}</p>{/if}
+              {#if s.patches}<p><span class="mute">{t.patches}:</span> {s.patches}</p>{/if}
+              {#if s.store_details}<p>{s.store_details}</p>{/if}
+              {#if s.problem && s.problem !== game.problem}<p>{s.problem}</p>{/if}
+            </Card>
+          {/each}
+        </div>
+        <div class="col">
+          <Card title={library.columns.status}>
+            <div class="line"><StatusBadge status={game.status} /></div>
+            {#if game.folder}<p class="mute mono folder">{t.folder}: {game.folder}</p>{/if}
+          </Card>
+        </div>
       </div>
     {/if}
-  {/if}
+  </div>
 </section>
 
 <style>
-  section { padding: 22px 28px; max-width: 900px; }
-  .back { position: sticky; top: 10px; z-index: 5; margin-bottom: 18px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
-  .hero { display: flex; gap: 24px; margin-bottom: 18px; }
-  .cover { flex: 0 0 180px; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; }
-  .info { display: grid; gap: 8px; align-content: start; }
+  .page { display: grid; gap: 18px; padding: 24px 28px 28px; }
+  .hero { display: flex; gap: 20px; align-items: center; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+  .cover { flex: none; width: 150px; overflow: hidden; border-radius: var(--r-card); }
+  .info { display: grid; gap: 8px; min-width: 0; }
+  .info h2 { font-size: var(--fs-hero); font-weight: 600; letter-spacing: -0.015em; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; align-items: start; }
+  .col { display: grid; gap: 18px; align-content: start; }
   .line { display: flex; gap: 12px; align-items: center; }
-  h1 { font-size: 24px; }
-  h2 { margin: 20px 0 6px; font-size: 13px; font-weight: 600; color: var(--mute); }
   .mute { color: var(--mute); }
-  .mono { font-family: var(--mono); font-size: 12.5px; }
-  .stores { display: grid; gap: 10px; }
-  .store { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+  .mono { font-family: var(--mono); font-size: var(--fs-small); }
+  .folder { margin-top: 10px; overflow-wrap: anywhere; }
+  .notes { max-width: 70ch; color: var(--mute); }
   p { margin: 0; }
   .note { color: var(--mute); }
-  .act { padding: 7px 14px; border: 1px solid var(--brass); border-radius: 8px; background: var(--brass); color: #11161a; font-weight: 600; cursor: pointer; }
-  .plain { background: var(--panel); border-color: var(--line); color: var(--text); font-weight: 400; }
 </style>
