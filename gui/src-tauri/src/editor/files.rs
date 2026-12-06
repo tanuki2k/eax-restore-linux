@@ -41,7 +41,7 @@ pub fn is_ready(own: &Path) -> bool {
 /// edits and the script that rebuilds the database from them.
 pub fn check_clone(path: &Path) -> Result<(), String> {
     let missing =
-        |what: &str| format!("That folder isn't a clone of the project: there's no {what} in it.");
+        |what: &str| format!("That folder doesn't look like the project: there's no {what} in it.");
     if !path.join("data/schema.json").is_file() {
         return Err(missing("data/schema.json"));
     }

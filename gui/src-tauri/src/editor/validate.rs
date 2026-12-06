@@ -27,7 +27,7 @@ pub fn errors(schema: &Value, game: &Value) -> Vec<String> {
                 format!("{at}: {msg}")
             }));
         }
-        Err(e) => out.push(format!("(schema): the schema couldn't be read: {e}")),
+        Err(e) => out.push(format!("(schema): data/schema.json couldn't be read: {e}")),
     }
     out.extend(undefined_files(game));
     out

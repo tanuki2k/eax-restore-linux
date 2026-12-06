@@ -141,6 +141,13 @@ tests (`tools/profiler/tests`) are the list of behaviours to match.
   editor's Add game does, so a contributor's new entry is in the same place a
   maintainer would put it.
 
+## How the work is split
+
+Plan 5 (`docs/superpowers/plans/2026-12-06-gui-editor-core.md`) builds the backend, the
+settings, the list and a raw-JSON edit with the write preview, and the clone tools. A second plan
+adds the forms generated from the schema, the live JSON preview, the Problems list that jumps to
+a field, Verified buttons, reordering and the full Add game form.
+
 ## Left to the builder
 
 The exact layout and styling (the mockups and `docs/superpowers/specs/2026-12-05-gui-design.md`

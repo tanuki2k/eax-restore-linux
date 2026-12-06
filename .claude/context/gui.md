@@ -48,6 +48,17 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `lib/tools.ts`) has no engine calls of its own: a tile picks an installed game and opens its
   setup page at a row (`data-row`). **Update and Verify were left out on purpose**: the TUI has
   neither (they were only in the mockup); Apply already reinstalls where it needs to.
-- **Not built yet:** the profile editor (milestones 2 and 3). Later, in milestone 3: Add a game
+- **Editor mode** (`src-tauri/src/editor/`, `editor_commands.rs`; design in
+  `docs/superpowers/specs/2026-12-06-gui-editor-core-design.md`): `format.rs` is a port of the
+  formatter in `tools/game-database.jq` and is tested byte for byte against every game file and
+  against `jq` itself, so change them together. `files.rs` owns the games folder: the app's own
+  copy under `~/.local/share/eax-restore-linux/editor/` (downloaded once, `baseline.json` records
+  each file's hash so an edited file is never overwritten) or a clone named in `gui.json`
+  (`config.rs`, beside `tui.json`, which it never touches). `store.rs` lists, previews and saves
+  one file at a time; `validate.rs` uses the `jsonschema` crate. `build.rs` only calls the repo's
+  own `jq` and `tools/build-game-database.sh`, so the build stays in one place. Commands are plain
+  functions in `editor_commands.rs` that `commands.rs` wraps. Editor mode is off by default.
+- **Not built yet:** the editor's forms (milestone 2's second plan), then in milestone 3 Submit,
+  AI, Manage installs and a theme switch. Later, in milestone 3: Add a game
   (needs a folder picker; plan drafted and deferred), the update banner and a theme switch.
   There is no Uninstall everything tool: the script and TUI don't have one. See the plan files in `docs/superpowers/plans/`.

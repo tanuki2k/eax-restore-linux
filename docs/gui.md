@@ -10,13 +10,14 @@ A desktop window for the same job as the script and the terminal app: find the c
 - Installs the fix into a game, changes its choices later, and uninstalls it. You see what will change before anything does, and the answers it asks for during an install (such as closing Steam) come up in the window.
 - Turns DSOAL's sound log on or off for a game that has a launcher to put it in, and opens a game's folder.
 - Has an Installed view (the games that have the fix) and a Tools page. A Tools tile asks which game, then opens that game's install page at the row the tool is about.
+- Has an Editor mode for people who write game profiles. It's off until you turn it on under Settings, in the Profile editor section. The Editor page lists every game file, lets you change one, shows exactly what will be written and then saves it in the project's standard layout. It works on a copy of the game files the app downloads once, or on a clone of the project if you give it the folder. With a clone and `jq` it also shows which files differ from `game-database.json`, rebuilds it, and moves a game between the database and drafts.
 - Has a Settings page with the same defaults as the terminal app's settings screen. Change one in either and the other shows it.
 
 Covers come from the art Steam and Heroic have already saved on your PC. For a game neither has art for, the app downloads one once, from Steam's image server by the game's Steam id, or from GOG's by its GOG id, and keeps it in `~/.local/share/eax-restore-linux/covers`. That needs `curl`, and the only thing it sends is that id. A game that has no art anywhere is asked about again after a week, and until then gets a plain coloured cover with its name.
 
 ## What it can't do yet
 
-Adding a game by hand, an update banner and the profile editor. Use the script or the terminal app for those.
+Adding a game by hand and an update banner. The Editor shows a game file as plain text for now, with no forms, and it can't send a profile in to the project yet. Use the script or the terminal app for the first two, and the profile editor in `tools/profiler` for the rest.
 
 ## Running it
 

@@ -183,7 +183,7 @@ export const tools = {
 
 export const editorText = {
   title: "Game profiles",
-  intro: "The profiles the script and the app read. Change one, check what will be written, then save it.",
+  intro: "These are the profiles the script and the app read. Change one, check what will be written, then save it.",
   preparing: "Getting the game files…",
   prepareFailed: "Couldn't get the game files.",
   retry: "Try again",
@@ -196,12 +196,11 @@ export const editorText = {
   add: "Add game",
   addName: "Game name",
   addId: "File name",
-  addHint: "Lower case letters, numbers and dashes.",
+  addHint: "Lowercase letters, numbers and dashes.",
   create: "Create",
   cancel: "Cancel",
   back: "Back to profiles",
   loading: "Opening the profile…",
-  loadFailed: "Couldn't open this profile.",
   review: "Review changes",
   invalidJson: (why: string) => `This isn't valid JSON yet: ${why}`,
   writeTitle: "Write these changes?",
@@ -218,10 +217,9 @@ export const editorText = {
   rebuilding: "Rebuilding…",
   rebuilt: "Rebuilt game-database.json.",
   stale: (ids: string[]) =>
-    `game-database.json still lists ${ids.length === 1 ? "a game" : `${ids.length} games`} with no file: ${ids.join(", ")}. The next rebuild drops ${ids.length === 1 ? "it" : "them"}.`,
+    `game-database.json still lists ${ids.length === 1 ? "1 game" : `${ids.length} games`} with no file (${ids.join(", ")}), so the next rebuild will drop ${ids.length === 1 ? "it" : "them"}.`,
   moveToDrafts: "Move to drafts",
   moveToDatabase: "Move to database",
-  moved: (to: string) => (to === "drafts" ? "Moved to drafts." : "Moved to the database."),
 } as const;
 
 export const editorSettings = {
@@ -232,11 +230,11 @@ export const editorSettings = {
   modeHelp: "Adds an Editor page for changing game profiles. Most people don't need it.",
   clone: "Project folder",
   clonePlaceholder: "Leave empty to use the app's own copy",
-  cloneHelp: "To edit a clone of the project instead of the app's own copy, enter its folder.",
+  cloneHelp: "To edit a separate copy of the project instead of the app's own, enter the folder it's in.",
   use: "Use this folder",
   update: "Update game files",
   updating: "Updating…",
-  updateHelp: "Fetches newer game files. Any file you've changed is left as it is.",
+  updateHelp: "Downloads newer game files. Any file you've changed is left as it is.",
   updated: (added: number, updated: number, kept: string[]) =>
     `Added ${added === 1 ? "1 file" : `${added} files`} and updated ${updated}.${
       kept.length > 0 ? ` Left ${kept.length === 1 ? "1 file" : `${kept.length} files`} you've changed: ${kept.join(", ")}.` : ""

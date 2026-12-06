@@ -40,7 +40,7 @@ pub fn get_editor(cfg: &Path, home: &Path) -> EditorDto {
 }
 
 /// Turns Editor mode on or off and names the clone to edit, if any. A folder
-/// that isn't a clone is refused and nothing is saved.
+/// that doesn't look like the project is refused and nothing is saved.
 pub fn set_editor(
     cfg: &Path,
     home: &Path,
@@ -91,7 +91,7 @@ pub fn update_files(cfg: &Path, home: &Path, get: Get) -> Result<FetchReport, St
     let c = config::load(cfg);
     match config::home(&c, home) {
         Home::Clone(_) => Err(
-            "You're editing a clone, so there's nothing to update. Pull it with git instead."
+            "This project folder is your own copy, so the app has nothing to update. Update it with git instead."
                 .to_string(),
         ),
         Home::Own(p) => files::fetch(&p, get),
@@ -138,7 +138,7 @@ pub fn save(
     store::save(&open(cfg, home)?, folder, id, game)
 }
 
-const NO_TOOLS: &str = "The build tools need a clone of the project and jq.";
+const NO_TOOLS: &str = "Rebuilding needs a copy of the project and jq installed.";
 
 /// Rebuilds `game-database.json`; what the build script said, when it failed.
 pub fn rebuild(cfg: &Path, home: &Path) -> Result<String, String> {
@@ -252,7 +252,7 @@ mod tests {
             Some(empty.to_string_lossy().into_owned()),
         )
         .unwrap_err();
-        assert!(err.contains("isn't a clone"), "{err}");
+        assert!(err.contains("doesn't look like the project"), "{err}");
         assert!(!cfg.exists());
     }
 
@@ -310,7 +310,7 @@ mod tests {
         assert_eq!(rows[0].name, "In the clone");
         assert_eq!(
             update_files(&cfg, &home, &|_| panic!("must not download")).unwrap_err(),
-            "You're editing a clone, so there's nothing to update. Pull it with git instead."
+            "This project folder is your own copy, so the app has nothing to update. Update it with git instead."
         );
     }
 
@@ -347,7 +347,9 @@ mod tests {
         )
         .unwrap();
         std::fs::remove_dir_all(&clone).unwrap();
-        assert!(games(&cfg, &home).unwrap_err().contains("isn't a clone"));
+        assert!(games(&cfg, &home)
+            .unwrap_err()
+            .contains("doesn't look like the project"));
         assert!(!get_editor(&cfg, &home).ready);
     }
 
@@ -419,7 +421,7 @@ mod tests {
             .all(|r| r.build.is_none()));
         assert_eq!(
             rebuild(&cfg, &home).unwrap_err(),
-            "The build tools need a clone of the project and jq."
+            "Rebuilding needs a copy of the project and jq installed."
         );
         assert!(stale(&cfg, &home).unwrap().is_empty());
     }

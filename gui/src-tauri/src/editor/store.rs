@@ -36,7 +36,7 @@ pub struct Saved {
     pub json: String,
 }
 
-const BAD_ID: &str = "That isn't a valid game id.";
+const BAD_ID: &str = "That isn't a valid file name. Use lowercase letters, numbers and dashes.";
 
 /// Only the two folders, and ids that can't be a path.
 pub fn check_id(folder: &str, id: &str) -> Result<(), String> {
@@ -63,8 +63,9 @@ fn path(home: &Home, folder: &str, id: &str) -> Result<PathBuf, String> {
 
 fn schema(home: &Home) -> Result<Value, String> {
     let p = home.root().join("data/schema.json");
-    let bytes = std::fs::read(&p).map_err(|_| "The game files have no schema.json.".to_string())?;
-    serde_json::from_slice(&bytes).map_err(|e| format!("The schema couldn't be read: {e}"))
+    let bytes = std::fs::read(&p)
+        .map_err(|_| "The game files have no data/schema.json file.".to_string())?;
+    serde_json::from_slice(&bytes).map_err(|e| format!("data/schema.json couldn't be read: {e}"))
 }
 
 fn count_settings(g: &Value) -> (usize, usize) {
@@ -157,8 +158,8 @@ pub fn list(home: &Home) -> Vec<Row> {
 
 pub fn load(home: &Home, folder: &str, id: &str) -> Result<Value, String> {
     let p = path(home, folder, id)?;
-    let bytes = std::fs::read(&p).map_err(|_| format!("{id} isn't there."))?;
-    serde_json::from_slice(&bytes).map_err(|e| format!("{id} isn't valid JSON: {e}"))
+    let bytes = std::fs::read(&p).map_err(|_| format!("There's no {id} profile."))?;
+    serde_json::from_slice(&bytes).map_err(|e| format!("{id} isn't valid JSON yet: {e}"))
 }
 
 /// The game as it will be written: no `id`, in canonical form.
@@ -217,7 +218,7 @@ pub fn new_stub(
     check_id("games", id)?;
     for folder in ["games", "drafts"] {
         if path(home, folder, id)?.exists() {
-            return Err(format!("{id} already exists."));
+            return Err(format!("There's already a {id} profile."));
         }
     }
     let mut stores = serde_json::Map::new();
@@ -236,10 +237,10 @@ pub fn new_stub(
 pub fn promote(home: &Home, id: &str, from: &str, to: &str) -> Result<(), String> {
     let (a, b) = (path(home, from, id)?, path(home, to, id)?);
     if !a.is_file() {
-        return Err(format!("{id} isn't there."));
+        return Err(format!("There's no {id} profile."));
     }
     if b.exists() {
-        return Err(format!("{id} already exists in {to}."));
+        return Err(format!("There's already a {id} profile in {to}."));
     }
     if let Some(dir) = b.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -273,7 +274,7 @@ mod tests {
     use serde_json::json;
     use std::path::Path;
 
-    const BAD_ID: &str = "That isn't a valid game id.";
+    const BAD_ID: &str = "That isn't a valid file name. Use lowercase letters, numbers and dashes.";
 
     /// A games folder with the real schema, `alpha` and `broken` in games and
     /// `beta` in drafts.
@@ -445,11 +446,11 @@ mod tests {
         let (_t, home) = world();
         assert_eq!(
             new_stub(&home, "alpha", "Alpha", None).unwrap_err(),
-            "alpha already exists."
+            "There's already a alpha profile."
         );
         assert_eq!(
             new_stub(&home, "beta", "Beta", None).unwrap_err(),
-            "beta already exists."
+            "There's already a beta profile."
         );
     }
 
@@ -462,7 +463,7 @@ mod tests {
         std::fs::write(home.root().join("data/games/beta.json"), "{}").unwrap();
         assert_eq!(
             promote(&home, "beta", "games", "drafts").unwrap_err(),
-            "beta already exists in drafts."
+            "There's already a beta profile in drafts."
         );
         assert!(home.root().join("data/games/beta.json").is_file());
         assert_eq!(
@@ -471,7 +472,7 @@ mod tests {
         );
         assert_eq!(
             promote(&home, "nope", "games", "drafts").unwrap_err(),
-            "nope isn't there."
+            "There's no nope profile."
         );
     }
 
