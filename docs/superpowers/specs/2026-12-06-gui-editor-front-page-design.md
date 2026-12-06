@@ -30,7 +30,7 @@ the Editor to work the same way, and to stop using the sidebar for the profile l
 
 **Front page (`EditorHome.svelte`).** `PageHeader` titled "Editor". Its right side matches the
 Library's exactly: the search box, then one button in the slot where the Library has Scan again,
-here Add game. Under it a sticky bar like the Library's: rating chips with counts (All, Verified,
+here Add game as a + icon button (label "Add game" for the tooltip and screen readers), the same size and style as the Library's Refresh icon. Under it a sticky bar like the Library's: rating chips with counts (All, Verified,
 Playable, Unknown, Unsupported, Other, Draft), the Store and Sort dropdowns, and the grid/list
 switch. There is no Rating dropdown, because the chips already filter by rating. Rebuild database
 and Submit changes (disabled until built) move to a bar pinned to the bottom of the page, beside
