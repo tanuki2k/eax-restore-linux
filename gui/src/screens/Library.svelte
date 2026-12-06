@@ -158,8 +158,8 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
   /* The year and store columns drop out in a narrow window so the name keeps room. */
   .list { --cols: 32px minmax(160px, 2.2fr) 60px 90px 120px 150px 90px; overflow: clip; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  /* The header row stays at the top while the list scrolls under it. */
-  .cols { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: var(--cols); gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--mute); font-size: 12.5px; font-weight: 500; }
+  /* The header row stays just under the page's own pinned title bar while the list scrolls under it. */
+  .cols { position: sticky; top: var(--head-h, 62px); z-index: 3; display: grid; grid-template-columns: var(--cols); gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--mute); font-size: 12.5px; font-weight: 500; }
   .colbtn { display: inline-flex; gap: 5px; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .colbtn:hover, .colbtn.on { color: var(--text); }
   .dir { font-size: 9px; }
