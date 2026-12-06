@@ -81,6 +81,8 @@ export const install = {
   openChange: "Change settings",
   loading: "Looking at the game…",
   failed: "Couldn't open this game.",
+  steps: ["Choose", "Review", "Install"],
+  nothingYet: "Nothing changes until you review it.",
   before: "Before you start",
   check: { ok: "OK", warn: "Check", fail: "Problem", unknown: "Not checked" },
   checkAgain: "Check again",

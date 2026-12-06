@@ -2,6 +2,11 @@
   import { onMount } from "svelte";
   import { reviewApply, reviewInstall, startRun, type GameCard, type Review } from "../lib/api";
   import { install as t } from "../lib/strings";
+  import PageHeader from "../components/ui/PageHeader.svelte";
+  import Card from "../components/ui/Card.svelte";
+  import Row from "../components/ui/Row.svelte";
+  import Button from "../components/ui/Button.svelte";
+  import Stepper from "../components/ui/Stepper.svelte";
 
   let {
     card,
@@ -35,48 +40,41 @@
 </script>
 
 <section>
-  <h1>{t.reviewTitle}</h1>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <PageHeader title={t.reviewTitle}>
+    {#snippet actions()}<Button onclick={onback}>← {review?.caution ? t.back : t.changeChoices}</Button>{/snippet}
+  </PageHeader>
 
-  {#if !review && !error}
-    <p class="mute">{t.reviewing}</p>
-  {:else if review}
-    {#if review.nothing_to_do}
-      <p>{t.nothingToChange}</p>
-    {:else}
-      <p class="heading" class:caution={review.caution}>{review.heading}</p>
-      <dl>
-        {#each review.lines as line}
-          <dt>{line.label}</dt>
-          <dd>{line.value}</dd>
-        {/each}
-      </dl>
-    {/if}
-  {/if}
+  <div class="page">
+    <Stepper steps={[...t.steps]} current={1} />
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  <div class="actions">
-    <!-- After a caution the safe answer comes first, as it does in the terminal app. -->
-    <button onclick={onback}>{review?.caution ? t.back : t.changeChoices}</button>
-    {#if review && !review.nothing_to_do}
-      <button class="primary" disabled={starting} onclick={start}>
-        {review.title === "Install" ? t.start : t.apply}
-      </button>
+    {#if !review && !error}
+      <p class="mute">{t.reviewing}</p>
+    {:else if review}
+      {#if review.nothing_to_do}
+        <Card><p>{t.nothingToChange}</p></Card>
+      {:else}
+        <Card title={review.caution ? undefined : review.heading}>
+          {#if review.caution}<p class="caution">{review.heading}</p>{/if}
+          {#each review.lines as line}
+            <Row label={line.label}><span>{line.value}</span></Row>
+          {/each}
+        </Card>
+      {/if}
+      <div class="bottom">
+        <span class="mute">{t.nothingYet}</span>
+        {#if !review.nothing_to_do}
+          <Button kind="primary" disabled={starting} onclick={start}>{review.title === "Install" ? t.start : t.apply}</Button>
+        {/if}
+      </div>
     {/if}
   </div>
 </section>
 
 <style>
-  section { padding: 22px 28px 40px; max-width: 760px; }
-  h1 { font-size: 22px; margin-bottom: 12px; }
+  .page { display: grid; gap: 18px; max-width: 900px; padding: 24px 28px 40px; }
   .mute { color: var(--mute); }
-  .error { margin: 10px 0; color: var(--red); }
-  .heading { margin-bottom: 14px; white-space: pre-line; }
-  .caution { padding: 12px 14px; border: 1px solid #5a4a22; border-radius: 9px; background: #231d0e; }
-  dl { display: grid; grid-template-columns: 200px 1fr; gap: 8px 14px; padding: 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
-  dt { color: var(--mute); }
-  dd { margin: 0; }
-  .actions { display: flex; gap: 10px; margin-top: 22px; }
-  button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
-  .primary { background: var(--brass); border-color: var(--brass); color: #11161a; font-weight: 600; }
-  .primary:disabled { opacity: 0.5; cursor: default; }
+  .error { color: var(--red); }
+  .caution { margin-bottom: 12px; padding: 12px 14px; border: 1px solid #5a4a22; border-radius: var(--r-input); background: #231d0e; white-space: pre-line; }
+  .bottom { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
 </style>
