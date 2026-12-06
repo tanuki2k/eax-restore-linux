@@ -61,6 +61,21 @@
     }
   }
 
+  // Animations are switched off while a page scrolls (see tokens.css), and back on shortly after it stops.
+  onMount(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      document.documentElement.classList.add("scrolling");
+      clearTimeout(timer);
+      timer = setTimeout(() => document.documentElement.classList.remove("scrolling"), 150);
+    };
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll, { capture: true });
+      clearTimeout(timer);
+    };
+  });
+
   onMount(() => {
     void loadStatus();
     let off: (() => void) | undefined;

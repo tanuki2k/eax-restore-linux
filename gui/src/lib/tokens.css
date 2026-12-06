@@ -77,6 +77,15 @@ select:focus-visible,
   box-shadow: inset 0 0 0 1px var(--brass);
 }
 
+/* While anything is scrolling (App.svelte sets the class), cards passing under the pointer change at once
+   instead of animating, which keeps scrolling smooth. */
+html.scrolling *,
+html.scrolling *::before,
+html.scrolling *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
