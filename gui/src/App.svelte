@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { closeInstall, getEditor, type GameCard } from "./lib/api";
+  import { closeInstall, getEditor, getPrefs, listGames, onLibraryStale, type GameCard } from "./lib/api";
+  import { sidebarStatus, type StatusRow } from "./lib/sidebarStatus";
   import Sidebar, { type Screen } from "./components/Sidebar.svelte";
   import GameDetail from "./screens/GameDetail.svelte";
   import InstallReview from "./screens/InstallReview.svelte";
@@ -31,6 +32,24 @@
   // Editor mode: the Editor page appears only while it is on.
   let editorOn = $state(false);
   let editing: { folder: string; id: string } | null = $state(null);
+
+  let status: StatusRow[] = $state([]);
+  async function loadStatus() {
+    try {
+      const [prefs, lib] = await Promise.all([getPrefs(), listGames()]);
+      const b = prefs.openal_build;
+      status = sidebarStatus({ openal: typeof b === "string" && b !== "numbered" && b !== "rolling" ? b : null, games: lib.games });
+    } catch {
+      status = [];
+    }
+  }
+
+  onMount(() => {
+    void loadStatus();
+    let off: (() => void) | undefined;
+    void onLibraryStale(() => void loadStatus()).then((f) => (off = f));
+    return () => off?.();
+  });
 
   onMount(async () => {
     try {
@@ -88,7 +107,7 @@
 {/if}
 
 <div class="shell">
-  <Sidebar active={screen} onnavigate={go} editor={editorOn} />
+  <Sidebar active={screen} onnavigate={go} editor={editorOn} {status} />
   <main>
     {#if screen === "settings"}
       <Settings

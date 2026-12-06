@@ -1,8 +1,9 @@
 <script lang="ts">
   import { strings } from "../lib/strings";
+  import type { StatusRow } from "../lib/sidebarStatus";
 
   export type Screen = "library" | "installed" | "tools" | "editor" | "settings";
-  let { active, onnavigate, editor = false }: { active: Screen; onnavigate: (s: Screen) => void; editor?: boolean } = $props();
+  let { active, onnavigate, editor = false, status = [] }: { active: Screen; onnavigate: (s: Screen) => void; editor?: boolean; status?: StatusRow[] } = $props();
 
   const all: { id: Screen; label: string; icon: string }[] = [
     { id: "library", label: strings.nav.library, icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" },
@@ -25,6 +26,11 @@
       </button>
     {/each}
   </nav>
+  {#if status.length}
+    <div class="foot">
+      {#each status as r}<span>{r.label} <b>{r.value}</b></span>{/each}
+    </div>
+  {/if}
 </aside>
 
 <style>
@@ -48,7 +54,7 @@
     position: relative;
     width: 26px;
     height: 26px;
-    border-radius: 50%;
+    border-radius: 7px;
     background: conic-gradient(from 200deg, var(--brass), #7a5f22, var(--brass));
   }
   .brand i::after {
@@ -58,6 +64,8 @@
     border-radius: 50%;
     background: var(--sidebar);
   }
+  .foot { display: grid; gap: 5px; margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--line); color: var(--mute); font-size: var(--fs-small); }
+  .foot b { color: var(--text); font-weight: 500; }
   nav {
     display: grid;
     gap: 4px;
