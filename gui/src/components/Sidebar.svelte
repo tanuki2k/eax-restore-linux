@@ -1,0 +1,87 @@
+<script lang="ts">
+  import { strings } from "../lib/strings";
+
+  export type Screen = "library" | "settings";
+  let { active, onnavigate }: { active: Screen; onnavigate: (s: Screen) => void } = $props();
+
+  const items: { id: Screen; label: string; icon: string }[] = [
+    { id: "library", label: strings.nav.library, icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" },
+    { id: "settings", label: strings.nav.settings, icon: "M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3" },
+  ];
+</script>
+
+<aside>
+  <div class="brand"><i></i>{strings.app}</div>
+  <nav>
+    {#each items as item}
+      <button class:on={active === item.id} onclick={() => onnavigate(item.id)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg>
+        {item.label}
+      </button>
+    {/each}
+  </nav>
+</aside>
+
+<style>
+  aside {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 22px 14px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--line);
+  }
+  .brand {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 0 10px 22px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .brand i {
+    position: relative;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: conic-gradient(from 200deg, var(--brass), #7a5f22, var(--brass));
+  }
+  .brand i::after {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    border-radius: 50%;
+    background: var(--sidebar);
+  }
+  nav {
+    display: grid;
+    gap: 4px;
+  }
+  button {
+    display: flex;
+    gap: 11px;
+    align-items: center;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--mute);
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+  button.on {
+    background: var(--panel2);
+    color: var(--text);
+  }
+  svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+  }
+  .on svg {
+    stroke: var(--brass);
+  }
+</style>

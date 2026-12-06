@@ -1,0 +1,48 @@
+:root {
+  --bg: #0f1317;
+  --sidebar: #0b0f12;
+  --panel: #161c22;
+  --panel2: #1b232b;
+  --line: #25303a;
+  --text: #e4e9ed;
+  --mute: #8b98a5;
+  --brass: #c8a24a;
+  --teal: #3fb8a6;
+  --blue: #6fa8ff;
+  --red: #e0705a;
+  --font: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 var(--font);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
