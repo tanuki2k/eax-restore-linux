@@ -3,7 +3,7 @@
 
 export const strings = {
   app: "EAX Restore",
-  nav: { library: "Library", installed: "Installed", tools: "Tools", editor: "Editor", settings: "Settings" },
+  nav: { mode: "Mode", library: "Library", installed: "Installed", tools: "Tools", editor: "Editor", settings: "Settings" },
   rating: {
     verified: "Verified",
     playable: "Playable",
