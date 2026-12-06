@@ -79,7 +79,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
     {#each t.groups as group}
-      <div class="group">
+      <div class="sect">
         <h2>{group.name}</h2>
         <Card>
           {#each group.fields as field}
@@ -89,7 +89,7 @@
                 {#if row.options.length <= 4}
                   <Segmented
                     label={row.title}
-                    options={row.options.map((o, i) => ({ id: String(i), label: o.label }))}
+                    options={row.options.map((o, i) => ({ id: String(i), label: t.short[field]?.[o.label] ?? o.label }))}
                     value={String(row.selected)}
                     onchange={(id) => pick(field, Number(id))}
                   />
@@ -112,7 +112,7 @@
 
 <style>
   .page { display: grid; gap: 22px; max-width: 900px; padding: 24px 28px 40px; }
-  .group { display: grid; gap: 10px; }
+  .sect { display: grid; gap: 10px; }
   h2 { font-size: 15px; font-weight: 600; }
   .mute { color: var(--mute); }
   .error { color: var(--red); }

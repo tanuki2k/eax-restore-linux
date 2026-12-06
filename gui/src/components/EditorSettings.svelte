@@ -53,7 +53,7 @@
   });
 </script>
 
-<div class="group">
+<div class="sect">
   <h2>{t.heading}</h2>
   <Card>
     <Row label={t.mode} hint={t.modeHelp}>
@@ -77,9 +77,10 @@
 </div>
 
 <style>
-  .group { display: grid; gap: 10px; }
+  .sect { display: grid; gap: 10px; }
   h2 { font-size: 15px; font-weight: 600; }
   .error { color: var(--red); }
   .inline { display: flex; gap: 8px; }
-  .inline input { width: 260px; }
+  .inline { flex-wrap: wrap; }
+  .inline input { width: min(260px, 100%); }
 </style>

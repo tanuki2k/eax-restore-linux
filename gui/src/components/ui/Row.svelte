@@ -10,10 +10,10 @@
 </div>
 
 <style>
-  .row { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); }
   .row:first-child { border-top: 0; }
-  .label { color: var(--mute); }
+  .label { flex: 1 1 280px; min-width: 0; color: var(--mute); }
   .strong { color: var(--text); font-weight: 500; }
   small { display: block; color: var(--mute); font-size: 13px; font-weight: 400; }
-  .ctl { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; max-width: 100%; margin-left: auto; }
 </style>

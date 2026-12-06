@@ -11,7 +11,7 @@
 
 <style>
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-btn); overflow: hidden; background: var(--panel); }
-  button { padding: 6px 14px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--mute); font-size: 13px; cursor: pointer; }
+  button { padding: 6px 14px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--mute); font-size: 13px; white-space: nowrap; cursor: pointer; }
   button:first-child { border-left: 0; }
   button.on { background: var(--brass); color: #1a1405; font-weight: 600; }
   button:focus-visible { outline-offset: -2px; }

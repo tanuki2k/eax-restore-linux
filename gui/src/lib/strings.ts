@@ -66,6 +66,11 @@ export const settings = {
     { name: "Builds", fields: ["dsoal_build", "openal_build"] },
     { name: "Installs", fields: ["over", "speakers", "vcrun"] },
   ],
+  // The mockup's short names for the segmented choices; the full text stays as each choice's help line.
+  short: {
+    over: { "Steam or Heroic launch options": "Launch options", "The prefix's registry": "Registry", "I'll set it myself": "I'll set it" },
+    vcrun: { "Use it if it's there": "Use it if it's there", "Install it if it's missing": "Install if missing", "Leave it alone": "Leave it alone" },
+  } as Record<string, Record<string, string>>,
   loadingBuilds: "Looking up the available builds…",
   reset: "Reset to defaults",
   resetAsk: "Reset all settings to their defaults?",
