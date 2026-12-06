@@ -252,3 +252,8 @@ pub async fn fetch_covers(state: State<'_, AppState>) -> Result<usize, String> {
     .await
     .map_err(|e| format!("The cover download stopped unexpectedly ({e})."))?
 }
+
+#[tauri::command]
+pub fn queue_sound_log(state: State<'_, AppState>, key: String) -> Result<(), String> {
+    crate::review::queue_sound_log(&state.sessions, &key)
+}

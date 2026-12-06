@@ -53,6 +53,7 @@ pub fn run() {
             commands::dismiss_run,
             commands::quit_now,
             commands::fetch_covers,
+            commands::queue_sound_log,
         ])
         .run(tauri::generate_context!())
         .expect("the window failed to start");

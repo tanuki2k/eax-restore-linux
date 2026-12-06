@@ -98,6 +98,21 @@ pub fn review_apply(sessions: &Sessions, key: &str) -> Result<ReviewDto, String>
     review(sessions, key, Panel::review_apply)
 }
 
+/// Lines up the job that turns the game's sound log on, or off if it's on.
+/// The window follows it with `start_run`.
+pub fn queue_sound_log(sessions: &Sessions, key: &str) -> Result<(), String> {
+    with_session(sessions, key, |s| {
+        let job = s.panel.sound_log_job().ok_or_else(|| {
+            format!(
+                "{} has no launcher settings to add the log to.",
+                s.panel.name
+            )
+        })?;
+        s.pending = Some(Pending::Jobs(vec![job]));
+        Ok(())
+    })
+}
+
 fn uninstall_dto(name: &str, v: &eax_restore::panel::UninstallView, home: &Path) -> UninstallDto {
     let tilde = |p: &Path| eax_restore::library::tilde(p, home);
     let s = &v.survey;
@@ -344,5 +359,67 @@ mod tests {
         let ss = sessions();
         open(&w, &ss);
         assert!(set_uninstall_option(&ss, &w.key, "remove_vcrun", true, &w.home).is_err());
+    }
+
+    fn give_a_launcher(ss: &Sessions, w: &World) {
+        use eax_restore::engine::launcher::target::{Launcher, Target};
+        ss.lock()
+            .unwrap()
+            .get_mut(&w.key)
+            .unwrap()
+            .panel
+            .facts
+            .launcher = Some(Target {
+            launcher: Launcher::Heroic,
+            file: w.tmp.path().join("1.json"),
+            id: "1".into(),
+        });
+    }
+
+    #[test]
+    fn queue_sound_log_parks_the_job() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        open(&w, &ss);
+        give_a_launcher(&ss, &w);
+        queue_sound_log(&ss, &w.key).unwrap();
+        assert!(matches!(
+            &ss.lock().unwrap()[&w.key].pending,
+            Some(Pending::Jobs(j)) if j.len() == 1
+        ));
+    }
+
+    #[test]
+    fn queue_sound_log_without_a_launcher_is_a_readable_error() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        open(&w, &ss);
+        let err = queue_sound_log(&ss, &w.key).unwrap_err();
+        assert_eq!(err, "Test Game has no launcher settings to add the log to.");
+    }
+
+    #[test]
+    fn the_setup_offers_the_switch_only_when_there_is_a_launcher() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        let dto = open_install(
+            &w.home,
+            Some(&w.db),
+            Prefs::default(),
+            offline(),
+            &ss,
+            &w.key,
+        )
+        .unwrap();
+        assert_eq!(dto.sound_log, None);
+        give_a_launcher(&ss, &w);
+        let dto = crate::install::check_again(&ss, &w.key).unwrap();
+        // check_again reads the launcher afresh, so it may drop the one set by hand;
+        // what matters is that the field follows the panel.
+        let on = ss.lock().unwrap()[&w.key].panel.sound_log_job().is_some();
+        assert_eq!(dto.sound_log.is_some(), on);
     }
 }

@@ -88,6 +88,9 @@ pub struct SetupDto {
     pub checks: Vec<CheckDto>,
     pub sections: Vec<SectionDto>,
     pub settings: Vec<SettingRowDto>,
+    /// Whether the game's sound log is on, for a game that has the fix and a
+    /// launcher to put the log in; None when there's no switch to show.
+    pub sound_log: Option<bool>,
 }
 
 const KINDS: [(&str, RowKind); 13] = [
@@ -142,6 +145,7 @@ fn setup(key: &str, p: &mut Panel) -> SetupDto {
         key: key.to_string(),
         name: p.name.clone(),
         installed: p.installed.is_some(),
+        sound_log: p.sound_log_job().map(|_| p.sound_log_on),
         gate: p.gate_lines(),
         problem: p.problem.clone(),
         verdict: p.preflight_verdict().to_string(),

@@ -659,6 +659,14 @@ impl Panel {
         self.status_lines().iter().any(|l| l.level == Check::Fail)
     }
 
+    /// The job the sound-log button runs: switches the log on when it's off
+    /// and off when it's on. None when the game has no fix yet, or no
+    /// launcher settings to add the log to.
+    pub fn sound_log_job(&self) -> Option<Job> {
+        (self.installed.is_some() && self.facts.launcher.is_some())
+            .then(|| Job::SoundLog((!self.sound_log_on).then_some(LogLevel::Full)))
+    }
+
     /// The console's last preflight line: what happens next.
     pub fn preflight_verdict(&self) -> &'static str {
         if self.problem.is_some() || self.has_fail() {
@@ -1587,8 +1595,9 @@ impl Panel {
             }
             Button::Uninstall => self.open_uninstall(),
             Button::SoundLog => {
-                let level = (!self.sound_log_on).then_some(LogLevel::Full);
-                self.start(vec![Job::SoundLog(level)]);
+                if let Some(job) = self.sound_log_job() {
+                    self.start(vec![job]);
+                }
             }
             Button::CheckAgain => self.reload(),
             Button::Back => {
@@ -3534,5 +3543,41 @@ mod tests {
             "Resurrection of Evil has no prefix yet: run it once"
         );
         assert_eq!(p.buttons(), [Button::Install]);
+    }
+
+    #[test]
+    fn sound_log_job_is_none_before_install() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = ready(&tmp.path().join("home"));
+        assert!(p.sound_log_job().is_none());
+    }
+
+    #[test]
+    fn sound_log_job_is_none_without_a_launcher() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = installed(&tmp.path().join("home"));
+        p.facts.launcher = None;
+        assert!(p.sound_log_job().is_none());
+        assert!(!p.buttons().contains(&Button::SoundLog));
+    }
+
+    #[test]
+    fn sound_log_job_turns_it_on_when_off_and_off_when_on() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = installed(&tmp.path().join("home"));
+        use crate::engine::launcher::target::{Launcher, Target};
+        // Heroic's settings for the game, which is where the log is switched on.
+        p.facts.launcher = Some(Target {
+            launcher: Launcher::Heroic,
+            file: tmp.path().join("1.json"),
+            id: "1".into(),
+        });
+        p.sound_log_on = false;
+        assert!(matches!(
+            p.sound_log_job(),
+            Some(Job::SoundLog(Some(LogLevel::Full)))
+        ));
+        p.sound_log_on = true;
+        assert!(matches!(p.sound_log_job(), Some(Job::SoundLog(None))));
     }
 }
