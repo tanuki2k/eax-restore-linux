@@ -28,14 +28,20 @@ pub fn folder_of(home: &Path, own_db: Option<&Path>, key: &str) -> Result<PathBu
 
 /// Asks the desktop to open `path`, without waiting for the file manager.
 pub fn open(path: &Path) -> Result<(), String> {
+    open_target(path.as_os_str())
+        .map_err(|_| "Couldn't open the folder. Is a file manager installed?".to_string())
+}
+
+/// Asks the desktop to open a path or an address.
+pub fn open_target(target: &std::ffi::OsStr) -> Result<(), ()> {
     Command::new("xdg-open")
-        .arg(path)
+        .arg(target)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .map(|_| ())
-        .map_err(|_| "Couldn't open the folder. Is a file manager installed?".to_string())
+        .map_err(|_| ())
 }
 
 #[cfg(test)]

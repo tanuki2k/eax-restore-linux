@@ -14,6 +14,7 @@ mod settings;
 mod state;
 #[cfg(test)]
 mod testing;
+mod update;
 
 pub fn run() {
     let app_state = state::AppState::from_env().expect("HOME is not set");
@@ -69,6 +70,8 @@ pub fn run() {
             commands::update_game_files,
             commands::editor_games,
             commands::fetch_editor_covers,
+            commands::check_update,
+            commands::open_releases_page,
             commands::editor_game,
             commands::editor_preview,
             commands::editor_save,

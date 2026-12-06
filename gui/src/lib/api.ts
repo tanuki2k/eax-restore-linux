@@ -238,6 +238,9 @@ export const getArtKey = (): Promise<boolean> => invoke("get_art_key");
 export const setArtKey = (key: string): Promise<boolean> => invoke("set_art_key", { key });
 /** Downloads covers no launcher has; resolves with how many arrived. */
 export const fetchCovers = (): Promise<number> => invoke("fetch_covers");
+/** The newer build number on the release, or null when there is none to offer. */
+export const checkUpdate = (): Promise<number | null> => invoke("check_update");
+export const openReleasesPage = (): Promise<void> => invoke("open_releases_page");
 /** The same for the Editor's profiles. */
 export const fetchEditorCovers = (): Promise<number> => invoke("fetch_editor_covers");
 

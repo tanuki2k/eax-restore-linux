@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub const BINARY: &str = "eax-restore-linux-tui-x86_64";
-const BASE: &str = "https://github.com/tanuki2k/eax-restore-linux/releases/download/nightly";
+pub const BASE: &str = "https://github.com/tanuki2k/eax-restore-linux/releases/download/nightly";
 pub const RELEASES_PAGE: &str = "https://github.com/tanuki2k/eax-restore-linux/releases";
 
 fn url(file: &str) -> String {

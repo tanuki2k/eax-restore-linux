@@ -319,6 +319,28 @@ pub async fn fetch_editor_covers(state: State<'_, AppState>) -> Result<usize, St
     .await
 }
 
+/// The newer build number on the release, or none: no newer build, no number in this build, offline or switched off.
+#[tauri::command]
+pub async fn check_update() -> Result<Option<u32>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let skip = std::env::var("EAX_RESTORE_SKIP_UPDATE_CHECK").ok();
+        crate::update::check(
+            crate::update::local_build(),
+            crate::update::skipped(skip.as_deref()),
+            &crate::update::curl_text,
+        )
+    })
+    .await
+    .map_err(|e| format!("The update check stopped unexpectedly ({e})."))
+}
+
+/// Opens the project's releases page. The address is fixed here; the window can't choose one.
+#[tauri::command]
+pub fn open_releases_page() -> Result<(), String> {
+    crate::folder::open_target(std::ffi::OsStr::new(crate::update::releases_page()))
+        .map_err(|_| "Couldn't open the releases page. Is a web browser installed?".to_string())
+}
+
 /// Whether a SteamGridDB key is saved. The key itself never goes to the window.
 #[tauri::command]
 pub fn get_art_key(state: State<'_, AppState>) -> bool {

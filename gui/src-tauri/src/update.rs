@@ -1,0 +1,90 @@
+//! The update check, as the terminal app's: the nightly release carries a
+//! small file with each binary's build number, and a higher number there than
+//! this build's means a newer one is up. Nothing publishes a GUI build yet, so
+//! a build with no number baked in (every dev build) never checks, and every
+//! failure is silent: being offline mustn't cost the player anything.
+
+use eax_restore::update::{newer, parse_build, BASE, RELEASES_PAGE};
+
+/// The release file that carries the GUI's build number.
+const BUILD_FILE: &str = "eax-restore-linux-gui-x86_64.build";
+
+/// This build's number, set when CI builds a release (`EAX_GUI_BUILD`).
+pub fn local_build() -> Option<u32> {
+    option_env!("EAX_GUI_BUILD").and_then(|v| v.trim().parse().ok())
+}
+
+/// The player has turned the check off, as for the script and the terminal app.
+pub fn skipped(var: Option<&str>) -> bool {
+    var.is_some_and(|v| matches!(v.to_lowercase().as_str(), "1" | "true" | "yes" | "y"))
+}
+
+/// The newer build number, if there is one. `get` fetches a URL's text.
+pub fn check(local: Option<u32>, skip: bool, get: &dyn Fn(&str) -> Option<String>) -> Option<u32> {
+    if skip || local.is_none() {
+        return None;
+    }
+    let remote = get(&format!("{BASE}/{BUILD_FILE}")).and_then(|t| parse_build(&t));
+    newer(remote, local)
+}
+
+/// A small text file with curl, giving up quickly.
+pub fn curl_text(url: &str) -> Option<String> {
+    let out = std::process::Command::new("curl")
+        .args(["-fsSL", "--max-time", "5", url])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Where the banner sends the player.
+pub fn releases_page() -> &'static str {
+    RELEASES_PAGE
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn serving(text: &'static str) -> impl Fn(&str) -> Option<String> {
+        move |url| {
+            assert!(url.ends_with("eax-restore-linux-gui-x86_64.build"), "{url}");
+            Some(text.to_string())
+        }
+    }
+
+    #[test]
+    fn a_higher_number_on_the_release_is_an_update() {
+        assert_eq!(check(Some(10), false, &serving("12\n")), Some(12));
+    }
+
+    #[test]
+    fn the_same_or_a_lower_number_is_not() {
+        assert_eq!(check(Some(12), false, &serving("12")), None);
+        assert_eq!(check(Some(12), false, &serving("9")), None);
+    }
+
+    #[test]
+    fn being_offline_or_a_garbled_file_is_silent() {
+        assert_eq!(check(Some(10), false, &|_| None), None);
+        assert_eq!(check(Some(10), false, &serving("not a number")), None);
+    }
+
+    #[test]
+    fn a_build_with_no_number_never_looks() {
+        let get = |_: &str| -> Option<String> { panic!("must not fetch") };
+        assert_eq!(check(None, false, &get), None);
+    }
+
+    #[test]
+    fn the_skip_variable_turns_the_check_off() {
+        let get = |_: &str| -> Option<String> { panic!("must not fetch") };
+        assert_eq!(check(Some(1), true, &get), None);
+        assert!(skipped(Some("YES")) && skipped(Some("1")));
+        assert!(!skipped(Some("0")) && !skipped(None));
+    }
+}
