@@ -2,6 +2,10 @@
   import { onMount } from "svelte";
   import { getEditor, setEditor, updateGameFiles, type EditorState } from "../lib/api";
   import { editorSettings as t } from "../lib/strings";
+  import Card from "./ui/Card.svelte";
+  import Row from "./ui/Row.svelte";
+  import Button from "./ui/Button.svelte";
+  import Toggle from "./ui/Toggle.svelte";
 
   let { onchange }: { onchange: (enabled: boolean) => void } = $props();
 
@@ -49,49 +53,33 @@
   });
 </script>
 
-<h2>{t.heading}</h2>
 <div class="group">
-  <label class="row">
-    <span class="name">{t.mode}</span>
-    <select
-      value={current?.enabled ? "on" : "off"}
-      onchange={(e) => apply(e.currentTarget.value === "on", clone)}
-    >
-      <option value="off">{t.off}</option>
-      <option value="on">{t.on}</option>
-    </select>
-    <span class="help mute">{t.modeHelp}</span>
-  </label>
-  {#if current?.enabled}
-    <div class="row">
-      <label class="name" for="clone-folder">{t.clone}</label>
-      <span class="inline">
-        <input id="clone-folder" type="text" bind:value={clone} placeholder={t.clonePlaceholder} />
-        <button onclick={() => apply(true, clone)}>{t.use}</button>
-      </span>
-      <span class="help mute">{t.cloneHelp}</span>
-    </div>
-    {#if !current.clone}
-      <div class="row">
-        <span class="name">{t.update}</span>
-        <span class="inline"><button disabled={updating} onclick={update}>{updating ? t.updating : t.update}</button></span>
-        <span class="help mute">{note ?? t.updateHelp}</span>
-      </div>
+  <h2>{t.heading}</h2>
+  <Card>
+    <Row label={t.mode} hint={t.modeHelp}>
+      <Toggle label={t.mode} checked={current?.enabled ?? false} onchange={() => apply(!(current?.enabled ?? false), clone)} />
+    </Row>
+    {#if current?.enabled}
+      <Row label={t.clone} hint={t.cloneHelp}>
+        <span class="inline">
+          <input id="clone-folder" type="text" bind:value={clone} placeholder={t.clonePlaceholder} aria-label={t.clone} />
+          <Button onclick={() => apply(true, clone)}>{t.use}</Button>
+        </span>
+      </Row>
+      {#if !current.clone}
+        <Row label={t.update} hint={note ?? t.updateHelp}>
+          <Button disabled={updating} onclick={update}>{updating ? t.updating : t.update}</Button>
+        </Row>
+      {/if}
     {/if}
-  {/if}
+  </Card>
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>
-{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <style>
-  h2 { margin: 24px 0 8px; font-size: 13px; font-weight: 600; color: var(--mute); }
-  .mute { color: var(--mute); }
-  .error { margin: 10px 0; color: var(--red); }
-  .group { display: grid; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
-  .row { display: grid; grid-template-columns: 170px 1fr; gap: 4px 14px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-  .row:last-child { border-bottom: 0; }
-  .help { grid-column: 2; font-size: 12.5px; }
+  .group { display: grid; gap: 10px; }
+  h2 { font-size: 15px; font-weight: 600; }
+  .error { color: var(--red); }
   .inline { display: flex; gap: 8px; }
-  .inline input { flex: 1; }
-  button { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); cursor: pointer; }
-  button:disabled { opacity: 0.6; cursor: default; }
+  .inline input { width: 260px; }
 </style>

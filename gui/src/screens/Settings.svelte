@@ -3,6 +3,11 @@
   import { chooseSetting, getSettings, loadBuilds, resetSettings, type Setting } from "../lib/api";
   import { settings as t } from "../lib/strings";
   import EditorSettings from "../components/EditorSettings.svelte";
+  import PageHeader from "../components/ui/PageHeader.svelte";
+  import Card from "../components/ui/Card.svelte";
+  import Row from "../components/ui/Row.svelte";
+  import Button from "../components/ui/Button.svelte";
+  import Segmented from "../components/ui/Segmented.svelte";
 
   let { oneditor }: { oneditor: (enabled: boolean) => void } = $props();
 
@@ -57,52 +62,58 @@
 </script>
 
 <section>
-  <h1>{t.title}</h1>
-  <p class="mute">{t.intro}</p>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <PageHeader title={t.title}>
+    {#snippet actions()}
+      {#if asking}
+        <span class="mute">{t.resetAsk}</span>
+        <Button kind="danger" onclick={reset}>{t.resetYes}</Button>
+        <Button onclick={() => (asking = false)}>{t.resetNo}</Button>
+      {:else}
+        <Button onclick={() => (asking = true)}>{t.reset}</Button>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
-  {#each t.groups as group}
-    <h2>{group.name}</h2>
-    <div class="group">
-      {#each group.fields as field}
-        {@const row = byField.get(field)}
-        {#if row}
-          <label class="row">
-            <span class="name">{row.title}</span>
-            <select value={row.selected} onchange={(e) => pick(field, Number(e.currentTarget.value))}>
-              {#each row.options as opt, i}<option value={i}>{opt.label}</option>{/each}
-            </select>
-            <span class="help mute">{row.options[row.selected]?.help}</span>
-          </label>
-        {/if}
-      {/each}
-    </div>
-    {#if group.name === "Builds" && lookingUp}<p class="mute">{t.loadingBuilds}</p>{/if}
-  {/each}
+  <div class="page">
+    <p class="mute">{t.intro}</p>
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  <EditorSettings onchange={oneditor} />
+    {#each t.groups as group}
+      <div class="group">
+        <h2>{group.name}</h2>
+        <Card>
+          {#each group.fields as field}
+            {@const row = byField.get(field)}
+            {#if row}
+              <Row label={row.title} hint={row.options[row.selected]?.help}>
+                {#if row.options.length <= 4}
+                  <Segmented
+                    label={row.title}
+                    options={row.options.map((o, i) => ({ id: String(i), label: o.label }))}
+                    value={String(row.selected)}
+                    onchange={(id) => pick(field, Number(id))}
+                  />
+                {:else}
+                  <select value={row.selected} aria-label={row.title} onchange={(e) => pick(field, Number(e.currentTarget.value))}>
+                    {#each row.options as opt, i}<option value={i}>{opt.label}</option>{/each}
+                  </select>
+                {/if}
+              </Row>
+            {/if}
+          {/each}
+        </Card>
+        {#if group.name === "Builds" && lookingUp}<p class="mute">{t.loadingBuilds}</p>{/if}
+      </div>
+    {/each}
 
-  <div class="reset">
-    {#if asking}
-      <span>{t.resetAsk}</span>
-      <button onclick={reset}>{t.resetYes}</button>
-      <button onclick={() => (asking = false)}>{t.resetNo}</button>
-    {:else}
-      <button onclick={() => (asking = true)}>{t.reset}</button>
-    {/if}
+    <EditorSettings onchange={oneditor} />
   </div>
 </section>
 
 <style>
-  section { padding: 22px 28px; max-width: 760px; }
-  h1 { font-size: 22px; }
-  h2 { margin: 24px 0 8px; font-size: 13px; font-weight: 600; color: var(--mute); }
+  .page { display: grid; gap: 22px; max-width: 900px; padding: 24px 28px 40px; }
+  .group { display: grid; gap: 10px; }
+  h2 { font-size: 15px; font-weight: 600; }
   .mute { color: var(--mute); }
-  .error { margin: 10px 0; color: var(--red); }
-  .group { display: grid; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
-  .row { display: grid; grid-template-columns: 170px 1fr; gap: 4px 14px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-  .row:last-child { border-bottom: 0; }
-  .help { grid-column: 2; font-size: 12.5px; }
-  button { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); cursor: pointer; }
-  .reset { display: flex; gap: 10px; align-items: center; margin-top: 24px; }
+  .error { color: var(--red); }
 </style>
