@@ -117,7 +117,7 @@
     {:else if layout === "list"}
       <div class="list">
         <div class="cols">
-          <span></span><span>{library.columns.game}</span><span>{library.columns.year}</span><span>{library.columns.store}</span><span>{library.columns.rating}</span><span>{library.columns.status}</span><span></span>
+          <span></span><span>{library.columns.game}</span><span class="wide">{library.columns.year}</span><span class="wide">{library.columns.store}</span><span>{library.columns.rating}</span><span>{library.columns.status}</span><span></span>
         </div>
         {#each shown as game (game.key)}
           <GameCard {game} {layout} onstar={star} {onopen} />
@@ -146,7 +146,9 @@
   .toggle .on { background: var(--panel2); color: var(--text); }
   svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
-  .list { overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  .cols { display: grid; grid-template-columns: 32px minmax(0, 2.2fr) 60px 90px 120px 150px 90px; gap: 12px; padding: 12px 14px; color: var(--mute); font-size: 12.5px; font-weight: 500; }
+  /* The year and store columns drop out in a narrow window so the name keeps room. */
+  .list { --cols: 32px minmax(160px, 2.2fr) 60px 90px 120px 150px 90px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+  .cols { display: grid; grid-template-columns: var(--cols); gap: 12px; padding: 12px 14px; color: var(--mute); font-size: 12.5px; font-weight: 500; }
   .note { color: var(--mute); }
+  @media (max-width: 1100px) { .list { --cols: 32px minmax(160px, 1fr) 120px 150px 90px; } .wide { display: none; } }
 </style>

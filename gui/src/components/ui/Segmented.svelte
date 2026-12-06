@@ -1,10 +1,11 @@
 <script lang="ts">
-  let { options, value = $bindable(), label, onchange }: { options: { id: string; label: string }[]; value: string; label: string; onchange?: (id: string) => void } = $props();
+  // Controlled: the parent owns `value` and changes it when the choice has really been made.
+  let { options, value, label, onchange }: { options: { id: string; label: string }[]; value: string; label: string; onchange?: (id: string) => void } = $props();
 </script>
 
 <div class="seg" role="radiogroup" aria-label={label}>
   {#each options as o}
-    <button type="button" role="radio" aria-checked={value === o.id} class:on={value === o.id} onclick={() => { value = o.id; onchange?.(o.id); }}>{o.label}</button>
+    <button type="button" role="radio" aria-checked={value === o.id} class:on={value === o.id} onclick={() => onchange?.(o.id)}>{o.label}</button>
   {/each}
 </div>
 

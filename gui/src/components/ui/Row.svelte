@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { label, hint, children }: { label: string; hint?: string; children: Snippet } = $props();
+  let { label, hint, labelFor, dataRow, children }: { label: string; hint?: string; labelFor?: string; dataRow?: string; children: Snippet } = $props();
 </script>
 
-<div class="row">
-  <span class="label" class:strong={!!hint}>{label}{#if hint}<small>{hint}</small>{/if}</span>
+<div class="row" data-row={dataRow}>
+  <svelte:element this={labelFor ? "label" : "span"} for={labelFor} class="label" class:strong={!!hint}>{label}{#if hint}<small>{hint}</small>{/if}</svelte:element>
   <div class="ctl">{@render children()}</div>
 </div>
 

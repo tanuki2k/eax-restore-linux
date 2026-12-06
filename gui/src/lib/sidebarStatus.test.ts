@@ -16,7 +16,7 @@ describe("sidebarStatus", () => {
     expect(rows[1].value).toBe("2 games");
     expect(rows[2].value).toBe("1 game");
   });
-  it("says None found when a launcher has no games", () => {
-    expect(sidebarStatus({ openal: null, games: [] })[1].value).toBe("None found");
+  it("says No games found when a launcher has no games", () => {
+    expect(sidebarStatus({ openal: null, games: [] })[1].value).toBe("No games found");
   });
 });

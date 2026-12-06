@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { filterRows, groupByRating, type EditorFolder } from "../lib/editor";
+  import { buildTag, filterRows, groupByRating, type EditorFolder } from "../lib/editor";
   import { ed, loadEditorList } from "../lib/editorList.svelte";
   import { editorText as t, strings } from "../lib/strings";
   import Rating from "./Rating.svelte";
@@ -44,6 +44,7 @@
             <button class="item" class:on={selected?.folder === r.folder && selected?.id === r.id} onclick={() => onopen(r.folder, r.id)} title={r.name}>
               <span class="ico"><Rating rating={r.compatibility as never} bare /></span>
               <span class="name">{r.name}</span>
+              {#if buildTag(r)}{@const tag = buildTag(r)}<span class="tag" title={t.tagTitle(tag?.fields ?? [])}>{tag ? t.tag[tag.kind] : ""}</span>{/if}
               {#if r.unverified > 0}<span class="badge" title={t.settings(r.settings, r.unverified)}>{r.unverified}</span>{/if}
             </button>
           {/each}
@@ -68,6 +69,7 @@
   .item.on { background: var(--panel2); color: var(--text); }
   .ico { display: inline-flex; flex: none; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { padding: 0 7px; border: 1px solid var(--brass); border-radius: 99px; color: var(--brass); font-size: 11.5px; }
   .badge { min-width: 18px; padding: 0 6px; border-radius: 99px; background: #24130f; color: var(--red); font-size: 12px; text-align: center; }
   .mute { color: var(--mute); }
   .error { color: var(--red); }

@@ -1,8 +1,9 @@
 <script lang="ts">
-  let { checked = $bindable(false), label, onchange }: { checked: boolean; label: string; onchange?: () => void } = $props();
+  // Controlled: the parent owns `checked` and changes it when the change has really happened.
+  let { checked, label, onchange }: { checked: boolean; label: string; onchange?: () => void } = $props();
 </script>
 
-<button type="button" role="switch" class:on={checked} aria-checked={checked} aria-label={label} onclick={() => { checked = !checked; onchange?.(); }}></button>
+<button type="button" role="switch" class:on={checked} aria-checked={checked} aria-label={label} onclick={() => onchange?.()}></button>
 
 <style>
   button { position: relative; flex: none; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 99px; background: #2b3742; cursor: pointer; }

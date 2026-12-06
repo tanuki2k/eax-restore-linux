@@ -95,7 +95,7 @@
   .hero { display: flex; gap: 20px; align-items: center; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   .cover { flex: none; width: 150px; overflow: hidden; border-radius: var(--r-card); }
   .info { display: grid; gap: 8px; min-width: 0; }
-  .info h2 { font-size: var(--fs-hero); font-weight: 600; letter-spacing: -0.015em; }
+  .info h2 { overflow-wrap: anywhere; font-size: var(--fs-hero); font-weight: 600; letter-spacing: -0.015em; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; align-items: start; }
   .col { display: grid; gap: 18px; align-content: start; }

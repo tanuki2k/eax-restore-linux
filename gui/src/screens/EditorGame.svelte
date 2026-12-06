@@ -131,6 +131,7 @@
     const to = folder === "games" ? "drafts" : "games";
     try {
       await editorMove(id, folder, to);
+      await refreshRows();
       onmoved(to);
     } catch (e) {
       error = String(e);

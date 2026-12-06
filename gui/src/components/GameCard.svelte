@@ -42,8 +42,8 @@
       <span class="thumb"><Cover art={game.art} name="" height="34px" /></span>
       <span class="text">{game.name}</span>
     </button>
-    <span class="meta">{game.year}</span>
-    <span class="meta">{game.store ? storeLabel(game.store) : ""}</span>
+    <span class="meta wide">{game.year}</span>
+    <span class="meta wide">{game.store ? storeLabel(game.store) : ""}</span>
     <Rating rating={game.rating} />
     <StatusBadge status={game.status} />
     <span class="act"><Button onclick={() => onopen(game)}>{game.status === "enabled" ? library.open : game.status === "ready" ? library.install : library.view}</Button></span>
@@ -52,7 +52,7 @@
 
 <style>
   .card { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  .open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+  .open { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; cursor: pointer; }
   .body { display: grid; gap: 9px; padding: 12px 13px 14px; }
   .title { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--mute); font-size: var(--fs-small); }
@@ -61,10 +61,11 @@
   .star { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--mute); font-size: 15px; cursor: pointer; }
   .star.on { color: var(--brass); }
   .star:disabled { opacity: 0.3; cursor: default; }
-  .row { display: grid; grid-template-columns: 32px minmax(0, 2.2fr) 60px 90px 120px 150px 90px; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .row { display: grid; grid-template-columns: var(--cols); gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
   .row:first-child { border-top: 0; }
   .name { display: flex; gap: 12px; align-items: center; min-width: 0; padding: 0; border: 0; background: none; font-weight: 500; text-align: left; cursor: pointer; }
   .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .thumb { flex: none; width: 34px; height: 34px; overflow: hidden; border-radius: 6px; }
   .act { justify-self: end; }
+  @media (max-width: 1100px) { .wide { display: none; } }
 </style>

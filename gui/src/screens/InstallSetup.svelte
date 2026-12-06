@@ -101,8 +101,7 @@
             {#each setup.sections as sec}
               <Card title={sec.title}>
                 {#each sec.rows as row}
-                  <div data-row={row.kind}>
-                    <Row label={row.title + (row.detected ? ` · ${t.detected}` : "")}>
+                  <Row dataRow={row.kind} label={row.title + (row.detected ? ` · ${t.detected}` : "")}>
                       <div class="opt">
                         <select
                           value={row.chosen}
@@ -114,8 +113,7 @@
                         </select>
                         <span class="help">{row.options[row.chosen]?.help}</span>
                       </div>
-                    </Row>
-                  </div>
+                  </Row>
                 {/each}
               </Card>
             {/each}
@@ -124,11 +122,12 @@
               {#if g.list.length}
                 <Card title={g.name}>
                   <div data-row="game_settings">
-                    {#each g.list as s}
-                      <Row label={s.title}>
+                    {#each g.list as s, i}
+                      <Row label={s.title} labelFor={`tick-${i}`}>
                         <div class="opt">
                           <input
                             type="checkbox"
+                            id={`tick-${i}`}
                             checked={s.ticked}
                             disabled={!s.tickable || busy}
                             aria-label={s.title}

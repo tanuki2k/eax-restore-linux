@@ -111,7 +111,7 @@
 {/if}
 
 {#if ed.adding}
-  <AddGame oncreated={(folder, id) => (editing = { folder, id })} />
+  <AddGame oncreated={(folder, id) => guarded(() => (editing = { folder, id }))} />
 {/if}
 
 <div class="shell">

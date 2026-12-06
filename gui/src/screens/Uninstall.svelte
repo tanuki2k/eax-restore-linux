@@ -82,8 +82,8 @@
       {#if review.options.length}
         <Card title={t.choices}>
           {#each review.options as o}
-            <Row label={o.label}>
-              <input type="checkbox" checked={o.on} aria-label={o.label} onchange={(e) => toggle(o.id, e.currentTarget.checked)} />
+            <Row label={o.label} labelFor={`un-${o.id}`}>
+              <input id={`un-${o.id}`} type="checkbox" checked={o.on} aria-label={o.label} onchange={(e) => toggle(o.id, e.currentTarget.checked)} />
             </Row>
           {/each}
         </Card>
