@@ -55,9 +55,10 @@
     ctx.change();
   }
   function add() {
-    const fresh: Setting = { title: "", reason: "", changes: {} };
-    opened.set(fresh, true);
-    put([...items, fresh]);
+    put([...items, { title: "", reason: "", changes: {} }]);
+    // The list holds its own copy of the new setting, so open that one.
+    const now = ((ctx.game.game_config as Record<string, unknown>)[kind] ?? []) as Setting[];
+    opened.set(now[now.length - 1], true);
   }
   // Editing what a setting changes, or when it's offered, means nobody has checked it as it now stands.
   function edited(s: Setting, key: "changes" | "only_if") {
@@ -109,7 +110,7 @@
         <button class="icon" aria-label={t.moveDown} title={t.moveDown} disabled={i === items.length - 1} onclick={() => move(i, 1)}>↓</button>
       </header>
       {#if cleared.get(s)}<p class="note" role="status">{t.verifiedCleared}</p>{/if}
-      {#if isOpen(s)}
+      <div class="body" class:shut={!isOpen(s)}>
         <div class="grid">
           {#each fields as k (k)}
             {#if settingSchema.properties?.[k]}
@@ -131,7 +132,7 @@
           <button onclick={() => transfer(i)}>{kind === "audio_settings" ? t.moveToOptional : t.moveToAudio}</button>
           <button class="danger" onclick={() => (deleting = i)}>{t.deleteSetting}</button>
         </footer>
-      {/if}
+      </div>
     </div>
   {/each}
   <button class="add" onclick={add}>+ {t.addSetting}</button>
@@ -143,6 +144,9 @@
 
 <style>
   .block { display: grid; gap: 10px; }
+  /* Closed cards are hidden, not removed, so a half-filled changes row isn't lost. */
+  .body { display: grid; gap: 10px; }
+  .body.shut { display: none; }
   h3 { margin: 4px 0 0; font-size: 14px; display: flex; align-items: center; gap: 8px; }
   .card { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; display: grid; gap: 10px; }
   header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

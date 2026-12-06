@@ -57,17 +57,21 @@
     edited();
   }
 
+  let askedFor = 0;
   function edited() {
     saved = false;
     clearTimeout(timer);
     checking = true;
     timer = setTimeout(async () => {
+      const mine = ++askedFor;
       try {
-        liveProblems = await editorValidate(prune(game));
+        const found = await editorValidate(prune(game));
+        // A slower, older answer mustn't replace a newer one.
+        if (mine === askedFor) liveProblems = found;
       } catch {
-        liveProblems = [];
+        // Keep what was shown; an empty list would claim the profile is fine when it wasn't checked.
       }
-      checking = false;
+      if (mine === askedFor) checking = false;
     }, 350);
   }
 
@@ -147,8 +151,13 @@
       game = loadedGame as Record<string, unknown>;
       savedGame = JSON.parse(text);
       savedText = text;
-      schema = await editorSchema();
-      edited();
+      try {
+        schema = await editorSchema();
+        edited();
+      } catch {
+        // Without the schema there's no form, but the JSON view still works.
+        view = "json";
+      }
       tools = (await getEditor()).tools;
       loaded = true;
     } catch (e) {
