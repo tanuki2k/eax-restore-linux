@@ -81,6 +81,14 @@ describe("unsavedEdits", () => {
     expect(unsavedEdits('{"a": 2}', '{"a": 1}')).toBe(true);
     expect(unsavedEdits('{"a": ', '{"a": 1}')).toBe(true);
   });
+
+  it("is false when nothing was ever loaded, so a profile that didn't open isn't 'changed'", () => {
+    expect(unsavedEdits("{}", "")).toBe(false);
+  });
+
+  it("ignores the order of keys, which the file's layout decides", () => {
+    expect(unsavedEdits('{"b": 1, "a": {"y": 1, "x": 2}}', '{"a": {"x": 2, "y": 1}, "b": 1}')).toBe(false);
+  });
 });
 
 describe("isGameObject", () => {

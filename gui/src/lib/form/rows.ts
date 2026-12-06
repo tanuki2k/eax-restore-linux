@@ -11,7 +11,8 @@ export function splitLocation(value: string): Location {
 }
 
 export function joinLocation(l: Location): string {
-  return l.base === "" && l.path === "" ? "" : `${l.base}:${l.path}`;
+  // A row with no file name yet is left empty, so a blank row isn't saved as "game_exe:".
+  return l.path === "" ? "" : `${l.base}:${l.path}`;
 }
 
 /** A source with no title is just its address; with one, a title and an address. */

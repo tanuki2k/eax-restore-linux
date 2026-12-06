@@ -46,9 +46,10 @@
 
 {#if route === "locations"}
   <Field pkey={key} {error} {unsaved} label={lab} {help} wide>
-    <ListField items={list as string[]} blank="game_exe:" addLabel={t.form.addLocation} reorder onchange={(next) => set(next)}>
+    <ListField items={list as string[]} blank="" addLabel={t.form.addLocation} reorder onchange={(next) => set(next)}>
       {#snippet row(item, update)}
-        {@const loc = splitLocation(item)}
+        {@const split = splitLocation(item)}
+        {@const loc = { ...split, base: split.base || BASES[0] }}
         <select value={loc.base} title={BASE_HELP[loc.base] ?? ""} onchange={(e) => update(joinLocation({ ...loc, base: e.currentTarget.value }))}>
           {#each BASES as b}<option value={b} title={BASE_HELP[b]}>{b}</option>{/each}
           {#if loc.base && !(BASES as readonly string[]).includes(loc.base)}<option value={loc.base}>{loc.base}</option>{/if}

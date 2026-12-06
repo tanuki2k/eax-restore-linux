@@ -26,12 +26,15 @@ export function changesToRows(changes: Record<string, any>, formatOf: (file: str
 }
 
 /** The rows back as `changes`. A row with no file or no key is a blank line in the table and goes. */
-export function rowsToChanges(rows: ChangeRow[]): Record<string, any> {
+export function rowsToChanges(rows: ChangeRow[], formatOf?: (file: string) => string | undefined): Record<string, any> {
   const out: Record<string, any> = {};
   for (const r of rows) {
     if (!r.file || !r.key) continue;
     const file = (out[r.file] ??= {});
-    if (r.section) (file[r.section] ??= {})[r.key] = r.value;
+    // A row may still carry a section from the file it was switched away from; a format without sections ignores it.
+    const format = formatOf?.(r.file);
+    const sectionless = format !== undefined && !isSectioned(format);
+    if (r.section && !sectionless) (file[r.section] ??= {})[r.key] = r.value;
     else file[r.key] = r.value;
   }
   return out;
@@ -100,3 +103,14 @@ export function clearVerifiedOnEdit(setting: { verified?: boolean }, changedKey:
   }
   return false;
 }
+
+/** The rows to show for `changes`: the same rows when they already say the same thing (blank ones too), else rows made
+ * fresh, so a rename or an undo made elsewhere isn't undone by the next edit here. */
+export function syncRows(rows: ChangeRow[], changes: Record<string, any>, formatOf: (file: string) => string | undefined): ChangeRow[] {
+  return JSON.stringify(sortKeys(rowsToChanges(rows, formatOf))) === JSON.stringify(sortKeys(changes ?? {}))
+    ? rows
+    : changesToRows(changes, formatOf);
+}
+
+const sortKeys = (v: any): any =>
+  isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;

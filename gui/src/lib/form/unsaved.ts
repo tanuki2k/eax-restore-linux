@@ -2,9 +2,9 @@
 // pruning, so an empty box someone typed in and cleared isn't a change.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { getAt, prune, removeAt, setAt, type Path } from "./paths";
+import { getAt, prune, removeAt, setAt, stableJson, type Path } from "./paths";
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(prune(a)) === JSON.stringify(prune(b));
+const same = (a: unknown, b: unknown): boolean => stableJson(prune(a)) === stableJson(prune(b));
 
 export function isUnsaved(game: unknown, saved: unknown, path: Path): boolean {
   return !same(getAt(game, path), getAt(saved, path));

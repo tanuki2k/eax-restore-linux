@@ -9,6 +9,7 @@ import {
   moveItem,
   renameFile,
   rowsToChanges,
+  syncRows,
   unverifiedCount,
   type ChangeRow,
 } from "./settings";
@@ -142,5 +143,31 @@ describe("labels", () => {
     expect(human("only_if")).toBe("Only offer when…");
     expect(human("beta_branch")).toBe("Beta branch");
     expect(human("some-new_field")).toBe("Some new field");
+  });
+});
+
+describe("review fixes", () => {
+  it("rows follow a rename made elsewhere, so the next edit can't put the old file name back", () => {
+    const rows = changesToRows({ "a.ini": { S: { k: "1" } } }, () => "ini");
+    const renamed = { "b.ini": { S: { k: "1" } } };
+    expect(rowsToChanges(syncRows(rows, renamed, () => "ini"))).toEqual(renamed);
+  });
+
+  it("keeps rows as they are when they already match, blank ones included", () => {
+    const rows: ChangeRow[] = [
+      { file: "a.ini", section: "S", key: "k", value: "1" },
+      { file: "", section: "", key: "", value: "" },
+    ];
+    expect(syncRows(rows, { "a.ini": { S: { k: "1" } } }, () => "ini")).toBe(rows);
+  });
+
+  it("drops a section from a file whose format has none, whatever the row says", () => {
+    const rows: ChangeRow[] = [{ file: "key.ltx", section: "Audio", key: "k", value: "v" }];
+    expect(rowsToChanges(rows, (f) => (f === "key.ltx" ? "key_value" : "ini"))).toEqual({ "key.ltx": { k: "v" } });
+  });
+
+  it("keeps the section when the file's format isn't known", () => {
+    const rows: ChangeRow[] = [{ file: "x.ini", section: "S", key: "k", value: "v" }];
+    expect(rowsToChanges(rows, () => undefined)).toEqual({ "x.ini": { S: { k: "v" } } });
   });
 });

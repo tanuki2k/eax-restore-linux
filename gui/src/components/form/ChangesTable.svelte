@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isSectioned, rowsToChanges, changesToRows, type ChangeRow } from "../../lib/form/settings";
+  import { isSectioned, rowsToChanges, changesToRows, syncRows, type ChangeRow } from "../../lib/form/settings";
   import { editorText } from "../../lib/strings";
 
   let {
@@ -15,8 +15,14 @@
   let rows: ChangeRow[] = $state(changesToRows(changes, formatOf));
   const names = $derived(Object.keys(files));
 
+  // A rename or an undo made elsewhere changes `changes` under us; show it, or the next edit here would undo it.
+  $effect(() => {
+    const next = syncRows(rows, changes, formatOf);
+    if (next !== rows) rows = next;
+  });
+
   function commit() {
-    onchange(rowsToChanges(rows));
+    onchange(rowsToChanges(rows, formatOf));
   }
   const kind = (v: ChangeRow["value"]) => (v === null ? "null" : v === true ? "true" : v === false ? "false" : "text");
   function setKind(r: ChangeRow, k: string) {

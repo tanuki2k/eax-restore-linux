@@ -130,3 +130,16 @@ describe("sectionOf and pathKey", () => {
     expect(pathKey(["a", 1])).toBe('["a",1]');
   });
 });
+
+describe("review fixes", () => {
+  it("keeps a setting's empty changes, since the file always has them", () => {
+    const game = { game_config: { audio_settings: [{ title: "T", reason: "R", changes: {} }] } };
+    expect(prune(game)).toEqual(game);
+  });
+
+  it("reads a config file name with a space in a problem's path", () => {
+    expect(parseProblem("game_config/files/My Settings.ini/format: bad").path).toEqual([
+      "game_config", "files", "My Settings.ini", "format",
+    ]);
+  });
+});

@@ -1,3 +1,4 @@
+import { stableJson } from "./form/paths";
 // Small pure helpers for the editor's screens, so they can be tested without
 // a window.
 
@@ -65,8 +66,10 @@ export function isGameObject(v: unknown): v is Record<string, unknown> {
  * Text that isn't JSON yet counts as changed. */
 export function unsavedEdits(text: string, saved: string): boolean {
   if (text === saved) return false;
+  // Nothing saved means nothing was opened (still loading, or the file wouldn't read), so there's nothing to lose.
+  if (saved === "") return false;
   try {
-    return JSON.stringify(JSON.parse(text)) !== JSON.stringify(JSON.parse(saved));
+    return stableJson(JSON.parse(text)) !== stableJson(JSON.parse(saved));
   } catch {
     return true;
   }

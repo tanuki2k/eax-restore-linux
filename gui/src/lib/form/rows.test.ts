@@ -13,7 +13,7 @@ describe("locations", () => {
 
   it("joins them back, and leaves a row with nothing in it empty", () => {
     expect(joinLocation({ base: "game_exe", path: "a.ini" })).toBe("game_exe:a.ini");
-    expect(joinLocation({ base: "game_exe", path: "" })).toBe("game_exe:");
+    expect(joinLocation({ base: "game_exe", path: "" })).toBe("");
     expect(joinLocation({ base: "", path: "" })).toBe("");
   });
 });

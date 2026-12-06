@@ -34,7 +34,8 @@ function pruneValue(v: unknown): unknown {
     const out: Obj = {};
     for (const [k, x] of Object.entries(v)) {
       const p = k === "changes" ? pruneChanges(x) : pruneValue(x);
-      if (!isEmpty(p)) out[k] = p;
+      // A setting's `changes` stays even when empty: the file always has it, so leaving it out would read as a change.
+      if (!isEmpty(p) || (k === "changes" && isObj(p))) out[k] = p;
     }
     return out;
   }
@@ -93,7 +94,8 @@ export function parseProblem(text: string): { path: Path; message: string } {
   const head = text.slice(0, at);
   const message = text.slice(at + 2);
   let path: Path;
-  if (/^\(.*\)$/.test(head) || /\s/.test(head)) path = [];
+  // A file name may hold a space (`game_config/files/My Settings.ini/format`); prose with a space isn't a path.
+  if (/^\(.*\)$/.test(head) || (/\s/.test(head) && !head.includes("/"))) path = [];
   else if (head.includes("/")) path = head.split("/").map((s) => (/^\d+$/.test(s) ? Number(s) : s));
   else if (/[.[]/.test(head)) {
     path = [...head.matchAll(/\[(\d+)\]|[^.[\]]+/g)].map((m) => (m[1] !== undefined ? Number(m[1]) : m[0]));
@@ -120,3 +122,14 @@ export function sectionOf(path: Path): Section {
 
 /** One string per path, to mark an element so a problem can find it. */
 export const pathKey = (path: Path): string => JSON.stringify(path);
+
+/** JSON with the keys in a fixed order, to compare two games without the file's key order mattering. */
+export function stableJson(v: unknown): string {
+  const sort = (x: unknown): unknown =>
+    Array.isArray(x)
+      ? x.map(sort)
+      : isObj(x)
+        ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sort(x[k])]))
+        : x;
+  return JSON.stringify(sort(v));
+}

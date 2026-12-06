@@ -128,7 +128,7 @@
       const r = await editorSave(folder, id, view === "form" ? prune(game) : JSON.parse(text));
       problems = r.errors;
       text = r.json;
-      game = JSON.parse(r.json);
+      // The form keeps its own object, so cards stay open and blank rows stay put; it compares equal to what was written.
       savedGame = JSON.parse(r.json);
       savedText = r.json;
       saved = true;

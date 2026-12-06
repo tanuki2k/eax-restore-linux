@@ -59,3 +59,10 @@ describe("revertAt", () => {
     expect(game).toEqual({ name: "A" });
   });
 });
+
+describe("key order", () => {
+  it("doesn't count as a change", () => {
+    expect(anyUnsaved({ name: "A", notes: "n", eax: { api: "x", fix: "f" } }, { eax: { fix: "f", api: "x" }, notes: "n", name: "A" })).toBe(false);
+    expect(isUnsaved({ eax: { b: 1, a: 2 } }, { eax: { a: 2, b: 1 } }, ["eax"])).toBe(false);
+  });
+});
