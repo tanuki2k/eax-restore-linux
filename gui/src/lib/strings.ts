@@ -100,3 +100,24 @@ export const install = {
   apply: "Apply changes",
   reviewing: "Getting the review ready…",
 } as const;
+
+export const run = {
+  installing: "Working on it…",
+  working: "Don't close the app until this finishes.",
+  steps: { running: "In progress", done: "Done", warned: "Needs a look" },
+  notes: "Worth a look",
+  yes: "Yes",
+  no: "No",
+  skip: "Skip",
+  secondsLeft: (n: number) => `Carries on in ${n} s`,
+  failedTitle: "That didn't finish",
+  next: "What to do next",
+  settingsFollowUp: "Game settings to check",
+  log: "Full log",
+  backToLibrary: "Back to library",
+  backToGame: "Back to the game",
+  uninstall: "Uninstall",
+  closeBlocked: "An install is still running. Closing now can leave this game half set up. Wait for it to finish, or quit anyway.",
+  quitAnyway: "Quit anyway",
+  keepWaiting: "Keep waiting",
+} as const;

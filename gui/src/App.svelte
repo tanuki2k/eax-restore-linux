@@ -3,6 +3,7 @@
   import Sidebar, { type Screen } from "./components/Sidebar.svelte";
   import GameDetail from "./screens/GameDetail.svelte";
   import InstallReview from "./screens/InstallReview.svelte";
+  import InstallRun from "./screens/InstallRun.svelte";
   import InstallSetup from "./screens/InstallSetup.svelte";
   import Library from "./screens/Library.svelte";
   import Settings from "./screens/Settings.svelte";
@@ -71,7 +72,7 @@
         />
       {/key}
     {:else if view.kind === "run"}
-      <p class="running">…</p>
+      <InstallRun card={view.card} ondone={() => show({ kind: "library" })} ongame={() => view.kind === "run" && show({ kind: "game", card: view.card })} />
     {:else}
       <Library onopen={(g) => show({ kind: "game", card: g })} />
     {/if}
@@ -81,5 +82,4 @@
 <style>
   .shell { display: grid; grid-template-columns: 232px 1fr; height: 100vh; }
   main { overflow: auto; }
-  .running { padding: 22px 28px; color: var(--mute); }
 </style>

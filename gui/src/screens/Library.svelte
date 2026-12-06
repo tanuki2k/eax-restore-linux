@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { listGames, setFavourite, type GameCard as Card } from "../lib/api";
+  import { listGames, onLibraryStale, setFavourite, type GameCard as Card } from "../lib/api";
   import { applyFilters, sortGames, type SortKey, type View } from "../lib/filter";
   import { library } from "../lib/strings";
   import GameCard from "../components/GameCard.svelte";
@@ -44,7 +44,13 @@
     }
   }
 
-  onMount(load);
+  onMount(() => {
+    void load();
+    // A run just finished, so statuses on the cards may have changed.
+    let off: (() => void) | undefined;
+    onLibraryStale(() => void load()).then((f) => (off = f));
+    return () => off?.();
+  });
 </script>
 
 <section>
