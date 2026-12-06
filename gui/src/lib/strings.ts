@@ -45,7 +45,7 @@ export const library = {
 export const addFolder = {
   title: "Add a game by its folder",
   intro: "Most games are found on their own. If yours isn't listed, add it in Heroic or Steam first and scan again, which also gives it artwork.",
-  needs: "Picking a folder here only works for a game that already has a Wine prefix. If it doesn't, you'll be asked to launch the game once first.",
+  needs: "The game needs a Wine prefix before this can add it. If it doesn't have one yet, you'll be asked to launch the game once first.",
   label: "Game folder",
   placeholder: "/path/to/the/game",
   browse: "Browse…",

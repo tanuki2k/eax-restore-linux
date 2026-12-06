@@ -219,7 +219,7 @@ pub fn open_install(
         return match open_folder(home, own_db, prefs, builds, sessions, path)? {
             OpenedFolder::Unlisted(dto) => Ok(dto),
             OpenedFolder::Listed { .. } => Err(
-                "That folder is a game in your library now. Open it from the library.".to_string(),
+                "That game is already in your library. Open it there.".to_string(),
             ),
         };
     }

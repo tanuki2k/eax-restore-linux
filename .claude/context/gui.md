@@ -79,6 +79,8 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   exact name only for games with no Steam id. A header kept as the cover gets a `<stem>.wide` marker so a key
   set later can replace it; an empty answer waits a week. List mode shows Steam's own 32×32 icon
   (`art::icon_for`) beside the name, else the cover.
-- **Not built yet:** in milestone 3 Submit, AI, Manage installs and a theme switch. Later, in milestone 3: Add a game
-  (needs a folder picker; plan drafted and deferred), the update banner and a theme switch.
+- **Not built yet:** in milestone 3 Submit, AI, Manage installs and a theme switch. Also the update banner and a
+  theme switch. Add a game by folder is built: `install::open_folder`, session key `folder:<canonical path>`
+  (`open_install` reopens one), `screens/AddFolder.svelte` and the dialog plugin; the Library offers it
+  as a fallback under "Not listed?". The panel's own no-prefix gate stops a folder without a Wine prefix.
   There is no Uninstall everything tool: the script and TUI don't have one. See the plan files in `docs/superpowers/plans/`.

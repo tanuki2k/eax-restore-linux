@@ -11,6 +11,7 @@ A desktop window for the same job as the script and the terminal app: find the c
 - Turns DSOAL's sound log on or off for a game that has a launcher to put it in, and opens a game's folder.
 - Has an Installed view (the games that have the fix) and a Tools page. A Tools tile asks which game, then opens that game's install page at the row the tool is about.
 - Has an Editor mode for people who write game profiles. It's off until you turn it on under Settings, in the Profile editor section. In Editor mode the sidebar lists every game file, grouped by rating, and opens one as a form built from the project's schema, with tabs for each part of a profile, a problems box that jumps to the field, a JSON preview column of what will be written, Verified buttons and reordering for settings. The JSON view is still there for anything the form doesn't cover. It shows exactly what will be written and then saves it in the project's standard layout. It works on a copy of the game files the app downloads once, or on a clone of the project if you give it the folder. With a clone and `jq` it also shows which files differ from `game-database.json`, rebuilds it, and moves a game between the database and drafts.
+- Adds a game the libraries don't list. At the bottom of the Library, "add it by its folder" opens a folder picker, then the usual install pages. It only goes ahead for a game that already has a Wine prefix from Steam or Heroic; otherwise you're asked to launch the game once. A better way to add one is in Heroic or Steam first and scan again, which also gives it artwork.
 - Has a Settings page with the same defaults as the terminal app's settings screen. Change one in either and the other shows it.
 
 Covers come from the art Steam and Heroic have already saved on your PC. For a game neither has art for, the app downloads one once, from Steam's image server by the game's Steam id, or from GOG's by its GOG id, and keeps it in `~/.local/share/eax-restore-linux/covers`. That needs `curl`, and the only thing it sends is that id. A game that has no art anywhere is asked about again after a week, and until then gets a plain coloured cover with its name. In list view each game shows Steam's own small icon beside its name when Steam has one.
@@ -19,7 +20,7 @@ For games that only have a wide banner, or none, you can add a free [SteamGridDB
 
 ## What it can't do yet
 
-Adding a game by its folder and an update banner. The Editor can't send a profile in to the project yet, and it has no AI helpers. Use the script or the terminal app for the first two, and the profile editor in `tools/profiler` for sending a profile in.
+An update banner. The Editor can't send a profile in to the project yet, and it has no AI helpers. Use the script or the terminal app for updates, and the profile editor in `tools/profiler` for sending a profile in.
 
 ## Running it
 
