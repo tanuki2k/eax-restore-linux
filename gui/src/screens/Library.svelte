@@ -106,7 +106,8 @@
     padding: 22px 0 14px;
     background: var(--bg);
   }
-  input, select, .toggle button, .note button {
+  .toggle button, .note button {
+    height: 34px;
     padding: 7px 10px;
     border: 1px solid var(--line);
     border-radius: 8px;

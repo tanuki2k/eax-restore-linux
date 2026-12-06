@@ -98,6 +98,6 @@
   .row { display: grid; grid-template-columns: 170px 1fr; gap: 4px 14px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
   .row:last-child { border-bottom: 0; }
   .help { grid-column: 2; font-size: 12.5px; }
-  select, button { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); cursor: pointer; }
+  button { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); cursor: pointer; }
   .reset { display: flex; gap: 10px; align-items: center; margin-top: 24px; }
 </style>

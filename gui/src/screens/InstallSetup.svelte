@@ -192,7 +192,6 @@
   .row:last-child { border-bottom: 0; }
   .help { grid-column: 2; font-size: 12.5px; }
   .setting .name { display: flex; gap: 8px; align-items: center; }
-  select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); }
   .actions { margin-top: 24px; }
   :global(.focus) { outline: 2px solid var(--brass); outline-offset: 2px; }
   .row > button { grid-column: 2; justify-self: start; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); cursor: pointer; }
