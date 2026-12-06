@@ -25,7 +25,7 @@
 {#if layout === "grid"}
   <article class="card">
     <button class="open" onclick={() => onopen(game)} aria-label={game.name}>
-      <Cover art={game.art} name={game.name} height="150px" />
+      <Cover art={game.art} name={game.name} />
     </button>
     <div class="body">
       <div class="title" title={game.name}>{game.name}</div>
