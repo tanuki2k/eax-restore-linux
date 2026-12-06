@@ -45,7 +45,7 @@
       {#if tags}<div class="tags">{@render tags()}</div>{:else}<StatusBadge status={game.status} />{/if}
     </div>
     {#if game.store}<span class="store">{storeLabel(game.store)}</span>{/if}
-    {#if !tags}<div class="over">{@render star()}</div>{/if}
+    {#if !tags}<div class="over" class:fav={game.favourite}>{@render star()}</div>{/if}
   </article>
 {:else}
   <div class="row">
@@ -91,7 +91,10 @@
   .title { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--mute); font-size: var(--fs-small); }
   .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); pointer-events: none; }
-  .over { position: absolute; top: 10px; right: 10px; }
+  /* The star only shows while the pointer or keyboard focus is on the card, or once the game is a favourite. */
+  .over { position: absolute; top: 10px; right: 10px; opacity: 0; }
+  .over.fav, .card:hover .over, .card:focus-within .over { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) { .over { transition: opacity 0.16s ease; } }
   .over .star { background: color-mix(in srgb, var(--sidebar) 80%, transparent); }
   .star { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--mute); font-size: 15px; cursor: pointer; }
   .star.on { color: var(--brass); }
