@@ -28,12 +28,15 @@ the Editor to work the same way, and to stop using the sidebar for the profile l
 
 ## Design
 
-**Front page (`EditorHome.svelte`).** `PageHeader` titled "Editor" with the search box at its right,
-where the Library has it, then the existing `EditorActions` (Add game, Rebuild database,
-Submit changes). Under it a sticky bar like the Library's: rating chips with counts (All,
-Verified, Playable, Unknown, Unsupported, Other, Draft) and the grid/list switch. The kept state lives in `libraryView.svelte.ts` under its own key
-(`editor`), so search and layout survive leaving and returning. `ed.query` becomes that
-key's `query`.
+**Front page (`EditorHome.svelte`).** `PageHeader` titled "Editor". Its right side matches the
+Library's exactly: the search box, then one button in the slot where the Library has Scan again,
+here Add game. Under it a sticky bar like the Library's: rating chips with counts (All, Verified,
+Playable, Unknown, Unsupported, Other, Draft), the Store and Sort dropdowns, and the grid/list
+switch. There is no Rating dropdown, because the chips already filter by rating. Rebuild database
+and Submit changes (disabled until built) move to a bar pinned to the bottom of the page, beside
+the branch and "N profiles changed since the last build". The kept state lives in
+`libraryView.svelte.ts` under its own key (`editor`), so search, filters and layout survive
+leaving and returning. `ed.query` becomes that key's `query`.
 
 **Cards.** The Library's `GameCard` takes a small variant for the editor: cover, name,
 rating, and in place of the install badge a row of tags from data the row already has:
@@ -51,7 +54,7 @@ screen shows `EditorHome` when it is null and `EditorGame` when set. `EditorGame
 "← Editor" Back button in its header, guarded by the existing leave-with-unsaved confirm.
 
 **The footer.** "N unsaved · N problems" and the branch name leave the sidebar. On the front
-page the branch sits in the header's subtitle; in a profile the unsaved and problems counts
+page the branch sits in the bottom bar; in a profile the unsaved and problems counts
 sit in `EditorGame`'s header beside Save. `EditorFooter.svelte` and `EditorList.svelte` are
 deleted, and `Sidebar`'s `editorPane`/`footer` snippets go.
 
