@@ -28,11 +28,10 @@ the Editor to work the same way, and to stop using the sidebar for the profile l
 
 ## Design
 
-**Front page (`EditorHome.svelte`).** `PageHeader` titled "Editor" with the existing
-`EditorActions` (Add game, Rebuild database, Submit changes). Under it a sticky bar like
-the Library's: rating chips with counts (All, Verified, Playable, Unknown, Unsupported,
-Other, Draft), a search box, a Store/Rating dropdown only where the data supports it, and
-the grid/list switch. The kept state lives in `libraryView.svelte.ts` under its own key
+**Front page (`EditorHome.svelte`).** `PageHeader` titled "Editor" with the search box at its right,
+where the Library has it, then the existing `EditorActions` (Add game, Rebuild database,
+Submit changes). Under it a sticky bar like the Library's: rating chips with counts (All,
+Verified, Playable, Unknown, Unsupported, Other, Draft) and the grid/list switch. The kept state lives in `libraryView.svelte.ts` under its own key
 (`editor`), so search and layout survive leaving and returning. `ed.query` becomes that
 key's `query`.
 
