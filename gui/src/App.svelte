@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { closeInstall, type GameCard } from "./lib/api";
+  import { onMount } from "svelte";
+  import { closeInstall, getEditor, type GameCard } from "./lib/api";
   import Sidebar, { type Screen } from "./components/Sidebar.svelte";
   import GameDetail from "./screens/GameDetail.svelte";
   import InstallReview from "./screens/InstallReview.svelte";
@@ -9,6 +10,8 @@
   import Tools from "./screens/Tools.svelte";
   import Library from "./screens/Library.svelte";
   import Settings from "./screens/Settings.svelte";
+  import Editor from "./screens/Editor.svelte";
+  import EditorGame from "./screens/EditorGame.svelte";
 
   // Where the player is inside the Library: the list, a game's page, or a
   // step of installing or changing one.
@@ -22,6 +25,17 @@
 
   let screen: Screen = $state("library");
   let view: View = $state({ kind: "library" });
+  // Editor mode: the Editor page appears only while it is on.
+  let editorOn = $state(false);
+  let editing: { folder: string; id: string } | null = $state(null);
+
+  onMount(async () => {
+    try {
+      editorOn = (await getEditor()).enabled;
+    } catch {
+      editorOn = false;
+    }
+  });
 
   /** Leaving a setup or review closes its page on the Rust side. */
   function leave() {
@@ -35,6 +49,7 @@
   function go(s: Screen) {
     leave();
     screen = s;
+    editing = null;
     view = { kind: "library" };
   }
 
@@ -45,10 +60,22 @@
 </script>
 
 <div class="shell">
-  <Sidebar active={screen} onnavigate={go} />
+  <Sidebar active={screen} onnavigate={go} editor={editorOn} />
   <main>
     {#if screen === "settings"}
-      <Settings />
+      <Settings
+        oneditor={(on) => {
+          editorOn = on;
+        }}
+      />
+    {:else if screen === "editor"}
+      {#if editing}
+        {#key editing.folder + editing.id}
+          <EditorGame folder={editing.folder} id={editing.id} onback={() => (editing = null)} />
+        {/key}
+      {:else}
+        <Editor onopen={(folder, id) => (editing = { folder, id })} />
+      {/if}
     {:else if view.kind === "game"}
       {#key view.card.key}
         <GameDetail

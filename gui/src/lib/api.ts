@@ -232,3 +232,44 @@ export const fetchCovers = (): Promise<number> => invoke("fetch_covers");
 
 export const queueSoundLog = (key: string): Promise<void> => invoke("queue_sound_log", { key });
 export const openFolder = (key: string): Promise<void> => invoke("open_folder", { key });
+
+// ---- Editor mode
+
+export interface EditorState {
+  enabled: boolean;
+  clone: string | null;
+  /** The game files are there to edit. */
+  ready: boolean;
+}
+
+export interface EditorPreview {
+  diff: string;
+  same: boolean;
+  new_file: boolean;
+}
+
+export interface EditorSaved {
+  errors: string[];
+  json: string;
+}
+
+export interface FetchReport {
+  added: number;
+  updated: number;
+  kept: string[];
+}
+
+export const getEditor = (): Promise<EditorState> => invoke("get_editor");
+export const setEditor = (enabled: boolean, clone: string | null): Promise<EditorState> =>
+  invoke("set_editor", { enabled, clone });
+export const prepareEditor = (): Promise<boolean> => invoke("prepare_editor");
+export const updateGameFiles = (): Promise<FetchReport> => invoke("update_game_files");
+export const editorGames = (): Promise<import("./editor").EditorRow[]> => invoke("editor_games");
+export const editorGame = (folder: string, id: string): Promise<Record<string, unknown>> =>
+  invoke("editor_game", { folder, id });
+export const editorPreview = (folder: string, id: string, game: unknown): Promise<EditorPreview> =>
+  invoke("editor_preview", { folder, id, game });
+export const editorSave = (folder: string, id: string, game: unknown): Promise<EditorSaved> =>
+  invoke("editor_save", { folder, id, game });
+export const editorNew = (id: string, name: string): Promise<EditorSaved> =>
+  invoke("editor_new", { id, name });

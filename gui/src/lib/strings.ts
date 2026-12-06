@@ -3,7 +3,7 @@
 
 export const strings = {
   app: "EAX Restore",
-  nav: { library: "Library", installed: "Installed", tools: "Tools", settings: "Settings" },
+  nav: { library: "Library", installed: "Installed", tools: "Tools", editor: "Editor", settings: "Settings" },
   rating: {
     verified: "Verified",
     playable: "Playable",
@@ -179,4 +179,56 @@ export const tools = {
     title: "DirectMusic",
     blurb: "Put Microsoft's DirectMusic into a game's prefix, for a game whose music is silent without it.",
   },
+} as const;
+
+export const editorText = {
+  title: "Game profiles",
+  intro: "The profiles the script and the app read. Change one, check what will be written, then save it.",
+  preparing: "Getting the game files…",
+  prepareFailed: "Couldn't get the game files.",
+  retry: "Try again",
+  search: "Search profiles",
+  folders: { all: "Games and drafts", games: "Games", drafts: "Drafts" },
+  count: (n: number) => (n === 1 ? "1 profile" : `${n} profiles`),
+  settings: (n: number, unverified: number) =>
+    `${n === 1 ? "1 setting" : `${n} settings`}${unverified > 0 ? `, ${unverified} to verify` : ""}`,
+  none: "No profiles match.",
+  add: "Add game",
+  addName: "Game name",
+  addId: "File name",
+  addHint: "Lower case letters, numbers and dashes.",
+  create: "Create",
+  cancel: "Cancel",
+  back: "Back to profiles",
+  loading: "Opening the profile…",
+  loadFailed: "Couldn't open this profile.",
+  review: "Review changes",
+  invalidJson: (why: string) => `This isn't valid JSON yet: ${why}`,
+  writeTitle: "Write these changes?",
+  noChanges: "Nothing has changed.",
+  newFile: "This is a new file.",
+  write: "Write file",
+  saved: "Saved.",
+  problems: "Problems",
+  noProblems: "No problems found.",
+  draft: "Draft",
+} as const;
+
+export const editorSettings = {
+  heading: "Profile editor",
+  mode: "Editor mode",
+  off: "Off",
+  on: "On",
+  modeHelp: "Adds an Editor page for changing game profiles. Most people don't need it.",
+  clone: "Project folder",
+  clonePlaceholder: "Leave empty to use the app's own copy",
+  cloneHelp: "To edit a clone of the project instead of the app's own copy, enter its folder.",
+  use: "Use this folder",
+  update: "Update game files",
+  updating: "Updating…",
+  updateHelp: "Fetches newer game files. Any file you've changed is left as it is.",
+  updated: (added: number, updated: number, kept: string[]) =>
+    `Added ${added === 1 ? "1 file" : `${added} files`} and updated ${updated}.${
+      kept.length > 0 ? ` Left ${kept.length === 1 ? "1 file" : `${kept.length} files`} you've changed: ${kept.join(", ")}.` : ""
+    }`,
 } as const;

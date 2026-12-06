@@ -2,6 +2,9 @@
   import { onMount } from "svelte";
   import { chooseSetting, getSettings, loadBuilds, resetSettings, type Setting } from "../lib/api";
   import { settings as t } from "../lib/strings";
+  import EditorSettings from "../components/EditorSettings.svelte";
+
+  let { oneditor }: { oneditor: (enabled: boolean) => void } = $props();
 
   let rows: Setting[] = $state([]);
   let error: string | null = $state(null);
@@ -76,6 +79,8 @@
     </div>
     {#if group.name === "Builds" && lookingUp}<p class="mute">{t.loadingBuilds}</p>{/if}
   {/each}
+
+  <EditorSettings onchange={oneditor} />
 
   <div class="reset">
     {#if asking}

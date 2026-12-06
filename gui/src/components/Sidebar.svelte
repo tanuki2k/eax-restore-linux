@@ -1,15 +1,18 @@
 <script lang="ts">
   import { strings } from "../lib/strings";
 
-  export type Screen = "library" | "installed" | "tools" | "settings";
-  let { active, onnavigate }: { active: Screen; onnavigate: (s: Screen) => void } = $props();
+  export type Screen = "library" | "installed" | "tools" | "editor" | "settings";
+  let { active, onnavigate, editor = false }: { active: Screen; onnavigate: (s: Screen) => void; editor?: boolean } = $props();
 
-  const items: { id: Screen; label: string; icon: string }[] = [
+  const all: { id: Screen; label: string; icon: string }[] = [
     { id: "library", label: strings.nav.library, icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" },
     { id: "installed", label: strings.nav.installed, icon: "M5 12l4 4 10-10" },
     { id: "tools", label: strings.nav.tools, icon: "M14 6a4 4 0 00-5 5l-6 6 2 2 6-6a4 4 0 005-5l-3 3-2-2z" },
+    { id: "editor", label: strings.nav.editor, icon: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4" },
     { id: "settings", label: strings.nav.settings, icon: "M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3" },
   ];
+  // The Editor page is there only while Editor mode is on.
+  const items = $derived(all.filter((i) => i.id !== "editor" || editor));
 </script>
 
 <aside>
