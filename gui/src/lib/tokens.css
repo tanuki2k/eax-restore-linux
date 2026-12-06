@@ -91,6 +91,7 @@ option {
 
 /* Text boxes share the dropdowns' height and look. */
 input[type="text"],
+input[type="password"],
 input[type="number"],
 input[type="url"],
 textarea {
@@ -100,4 +101,11 @@ textarea {
   background-color: var(--panel2);
   color: var(--text);
   font: inherit;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"],
+input[type="url"] {
+  height: 34px;
 }
