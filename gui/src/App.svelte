@@ -3,6 +3,7 @@
   import { closeInstall, getEditor, getPrefs, listGames, onLibraryStale, type GameCard, type OpenedFolder } from "./lib/api";
   import { listed } from "./lib/libraryView.svelte";
   import { sidebarStatus, type StatusRow } from "./lib/sidebarStatus";
+  import UpdateBanner from "./components/UpdateBanner.svelte";
   import Sidebar, { type Screen } from "./components/Sidebar.svelte";
   import GameDetail from "./screens/GameDetail.svelte";
   import InstallReview from "./screens/InstallReview.svelte";
@@ -133,6 +134,8 @@
 
 <div class="shell">
   <Sidebar active={screen} onnavigate={go} editor={editorOn} {status} />
+  <div class="stage">
+  <UpdateBanner />
   <main>
     {#if screen === "settings"}
       <Settings
@@ -210,10 +213,12 @@
       {/key}
     {/if}
   </main>
+  </div>
 </div>
 
 <style>
   /* The row is pinned to the window's height, or a long page stretches it and the whole window scrolls instead of main. */
   .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; overflow: hidden; }
-  main { overflow: auto; min-height: 0; }
+  .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  main { flex: 1; overflow: auto; min-height: 0; }
 </style>

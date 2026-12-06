@@ -355,6 +355,12 @@ export const artwork = {
   found: (n: number) => (n === 0 ? "No covers found." : n === 1 ? "Found 1 cover." : `Found ${n} covers.`),
 } as const;
 
+export const updateBanner = {
+  text: "A newer version of EAXhumed is out.",
+  open: "Open the releases page",
+  dismiss: "Dismiss",
+} as const;
+
 export const appearance = {
   heading: "Appearance",
   help: "Pick the colours the app uses. A theme applies straight away and is kept on this computer.",
