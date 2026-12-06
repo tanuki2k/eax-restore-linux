@@ -326,6 +326,20 @@ export const editorText = {
   },
 } as const;
 
+export const artwork = {
+  heading: "Artwork",
+  key: "SteamGridDB key",
+  keyHelp: "Finds tall covers for games that only have a wide banner. Get a free key at steamgriddb.com under Preferences, then API.",
+  sends: "With a key saved, the app sends each game's Steam ID to SteamGridDB, or its name if it has no Steam ID, to look up a cover.",
+  placeholder: "Paste your key",
+  isSet: "A key is saved.",
+  save: "Save key",
+  remove: "Remove key",
+  saved: "Key saved. Looking for covers…",
+  removed: "Key removed.",
+  found: (n: number) => (n === 0 ? "No new covers found." : n === 1 ? "Found 1 new cover." : `Found ${n} new covers.`),
+} as const;
+
 export const editorSettings = {
   heading: "Profile editor",
   mode: "Editor mode",

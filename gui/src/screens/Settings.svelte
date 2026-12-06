@@ -3,6 +3,7 @@
   import { chooseSetting, getSettings, loadBuilds, resetSettings, type Setting } from "../lib/api";
   import { settings as t } from "../lib/strings";
   import EditorSettings from "../components/EditorSettings.svelte";
+  import ArtworkSettings from "../components/ArtworkSettings.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import Card from "../components/ui/Card.svelte";
   import Row from "../components/ui/Row.svelte";
@@ -105,6 +106,8 @@
         {#if group.name === "Builds" && lookingUp}<p class="mute">{t.loadingBuilds}</p>{/if}
       </div>
     {/each}
+
+    <ArtworkSettings />
 
     <EditorSettings onchange={oneditor} />
   </div>
