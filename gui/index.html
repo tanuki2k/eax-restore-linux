@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EAXhumed</title>
+    <script>
+      // Applies the saved theme before anything is drawn, so there is no flash of the wrong colours.
+      // src/lib/theme.ts has the same rules.
+      try {
+        var c = localStorage.getItem("eax-theme");
+        if (c === "system") c = matchMedia("(prefers-color-scheme: dark)").matches ? "" : "profiler-light";
+        if (c && c !== "brass") document.documentElement.dataset.theme = c;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>
