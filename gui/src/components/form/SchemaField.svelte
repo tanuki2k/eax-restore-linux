@@ -145,5 +145,5 @@
 {/if}
 
 <style>
-  .group.unsaved { border-left: 3px solid var(--brass); }
+  .group.unsaved { padding: 6px 8px; margin: -6px -8px; border-radius: 8px; background: var(--brass-bg); box-shadow: inset 0 0 0 1px var(--brass-line); }
 </style>

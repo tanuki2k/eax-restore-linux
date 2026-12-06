@@ -161,6 +161,6 @@
   .title { background: none; border: 0; }
   .icon:disabled { opacity: 0.4; cursor: default; }
   .danger { color: var(--red); }
-  .card.unsaved { border-left: 3px solid var(--brass); }
+  .card.unsaved { border-color: var(--brass-line); background: var(--brass-bg); }
   .add { justify-self: start; }
 </style>
