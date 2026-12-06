@@ -86,6 +86,12 @@ pub fn needs_download(home: &Path, w: &Want, has_key: bool) -> bool {
     tried.is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > RETRY_AFTER)
 }
 
+/// The kept cover is only Steam's wide header, standing in until a better one is found.
+pub fn is_wide(home: &Path, w: &Want) -> bool {
+    w.stem()
+        .is_some_and(|s| dir(home).join(format!("{s}.wide")).exists())
+}
+
 fn is_image(b: &[u8]) -> bool {
     b.starts_with(&[0xFF, 0xD8, 0xFF]) || b.starts_with(&[0x89, b'P', b'N', b'G'])
 }

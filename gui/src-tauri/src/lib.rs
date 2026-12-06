@@ -1,4 +1,5 @@
 mod art;
+mod artkey;
 mod commands;
 mod covers;
 mod detail;
@@ -56,6 +57,8 @@ pub fn run() {
             commands::dismiss_run,
             commands::quit_now,
             commands::fetch_covers,
+            commands::get_art_key,
+            commands::set_art_key,
             commands::queue_sound_log,
             commands::open_folder,
             commands::get_editor,

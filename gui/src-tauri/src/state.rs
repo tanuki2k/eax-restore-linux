@@ -216,13 +216,19 @@ pub fn fetch_covers(
     home: &Path,
     own_db: Option<&Path>,
     get: &dyn Fn(&str) -> Option<Vec<u8>>,
+    sgdb: Option<(&str, crate::covers::GetAuth)>,
 ) -> Result<usize, String> {
     let wants: Vec<_> = entries(home, own_db)?
         .iter()
-        .filter(|e| art::poster_for(e, home).is_none())
-        .map(|e| crate::covers::Want::of(e, home))
+        .map(|e| (e, crate::covers::Want::of(e, home)))
+        // A game needs a cover if it has no tall one, or, with a key, only the wide header.
+        .filter(|(e, w)| {
+            art::poster_for(e, home).is_none()
+                || (sgdb.is_some() && crate::covers::is_wide(home, w))
+        })
+        .map(|(_, w)| w)
         .collect();
-    Ok(crate::covers::fetch(home, &wants, get, None))
+    Ok(crate::covers::fetch(home, &wants, get, sgdb))
 }
 
 #[cfg(test)]
@@ -361,6 +367,35 @@ mod tests {
     }
 
     #[test]
+    fn a_key_asks_steamgriddb_only_for_games_with_just_the_wide_header() {
+        let w = crate::testing::world_with(
+            r#"{"games":[
+              {"id":"wide","name":"Wide","exe":"w.exe","stores":{"steam":{"id":11}},"eax":{"api":"directsound3d"}},
+              {"id":"tall","name":"Tall","exe":"t.exe","stores":{"steam":{"id":22}},"eax":{"api":"directsound3d"}}]}"#,
+        );
+        let jpeg: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 1];
+        let dir = crate::covers::dir(&w.home);
+        fs::create_dir_all(&dir).unwrap();
+        for id in ["steam-11", "steam-22"] {
+            fs::write(dir.join(format!("{id}.jpg")), jpeg).unwrap();
+        }
+        fs::write(dir.join("steam-11.wide"), b"").unwrap();
+        let asked = std::cell::RefCell::new(vec![]);
+        let get = |_: &str| None;
+        let auth = |url: &str, _: &str| {
+            asked.borrow_mut().push(url.to_string());
+            None
+        };
+        assert_eq!(
+            fetch_covers(&w.home, Some(&w.db), &get, Some(("K", &auth))).unwrap(),
+            0
+        );
+        let asked = asked.borrow();
+        assert_eq!(asked.len(), 1, "{asked:?}");
+        assert!(asked[0].contains("/grids/steam/11?"), "{asked:?}");
+    }
+
+    #[test]
     fn covers_are_fetched_for_listed_games_that_are_not_on_this_pc() {
         let w = crate::testing::world_with(
             r#"{"games":[
@@ -368,7 +403,7 @@ mod tests {
               {"id":"away","name":"Elsewhere","exe":"a.exe","stores":{"steam":{"id":999}},"eax":{"api":"directsound3d"}}]}"#,
         );
         let jpeg = |_: &str| Some(vec![0xFF, 0xD8, 0xFF, 0xE0, 1]);
-        assert_eq!(fetch_covers(&w.home, Some(&w.db), &jpeg).unwrap(), 2);
+        assert_eq!(fetch_covers(&w.home, Some(&w.db), &jpeg, None).unwrap(), 2);
         assert!(crate::covers::dir(&w.home).join("steam-999.jpg").is_file());
     }
 }

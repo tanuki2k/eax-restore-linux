@@ -246,11 +246,28 @@ pub fn quit_now(app: tauri::AppHandle) {
 #[tauri::command]
 pub async fn fetch_covers(state: State<'_, AppState>) -> Result<usize, String> {
     let (home, database) = (state.home.clone(), state.database.clone());
+    let key = crate::artkey::load(&state.gui_config);
     tauri::async_runtime::spawn_blocking(move || {
-        state::fetch_covers(&home, database.as_deref(), &crate::covers::curl)
+        let auth = key
+            .as_deref()
+            .map(|k| (k, &crate::covers::curl_auth as crate::covers::GetAuth));
+        state::fetch_covers(&home, database.as_deref(), &crate::covers::curl, auth)
     })
     .await
     .map_err(|e| format!("The cover download stopped unexpectedly ({e})."))?
+}
+
+/// Whether a SteamGridDB key is saved. The key itself never goes to the window.
+#[tauri::command]
+pub fn get_art_key(state: State<'_, AppState>) -> bool {
+    crate::artkey::load(&state.gui_config).is_some()
+}
+
+/// Saves the key, or removes it when blank. Returns whether one is set now.
+#[tauri::command]
+pub fn set_art_key(state: State<'_, AppState>, key: String) -> Result<bool, String> {
+    crate::artkey::save(&state.gui_config, &key)?;
+    Ok(crate::artkey::load(&state.gui_config).is_some())
 }
 
 #[tauri::command]
