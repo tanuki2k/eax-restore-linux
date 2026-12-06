@@ -13,6 +13,7 @@ const card = (name: string, status: GameCard["status"], store: string | null = "
   status,
   favourite: false,
   art: null,
+  icon: null,
 });
 
 describe("installedGames", () => {

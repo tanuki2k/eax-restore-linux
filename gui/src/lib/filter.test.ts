@@ -13,6 +13,7 @@ const g = (o: Partial<GameCard>): GameCard => ({
   status: "ready",
   favourite: false,
   art: null,
+  icon: null,
   ...o,
 });
 
