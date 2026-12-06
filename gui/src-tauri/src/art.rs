@@ -40,7 +40,7 @@ pub fn cover_for(e: &Entry, home: &Path) -> Option<PathBuf> {
     e.path
         .as_deref()
         .and_then(|p| heroic_cover(home, p))
-        .or_else(|| crate::covers::cached(home, &crate::covers::Want::of(e)))
+        .or_else(|| crate::covers::cached(home, &crate::covers::Want::of(e, home)))
 }
 
 fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
@@ -66,10 +66,11 @@ fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
     None
 }
 
-/// The cached image for one of Heroic's library entries. Heroic downloads the
-/// cover for some games and the square art for others, so both are tried.
+/// The cached image for one of Heroic's library entries.
 fn cached_art(root: &Path, entry: &Value) -> Option<PathBuf> {
-    ["art_cover", "art_square"].iter().find_map(|key| {
+    // `art_square` is the tall poster Heroic's library shows; `art_cover` is
+    // the wide banner, which is only a fallback.
+    ["art_square", "art_cover"].iter().find_map(|key| {
         let url = entry[*key].as_str()?;
         let name: String = Sha256::digest(url.as_bytes())
             .iter()
@@ -146,28 +147,49 @@ const STORES: [StoreFiles; 2] = [
     },
 ];
 
-fn heroic_cover(home: &Path, game_folder: &Path) -> Option<PathBuf> {
-    for root in heroic_roots(home) {
-        let sideloaded = read_json(&root.join("sideload_apps/library.json")).and_then(|json| {
-            json["games"]
-                .as_array()?
-                .iter()
-                .find(|g| g["folder_name"].as_str().map(Path::new) == Some(game_folder))
-                .cloned()
-        });
-        let found = sideloaded
-            .into_iter()
-            .chain(
-                STORES
+/// Heroic's library entry for the game in a folder, and the Heroic folder it
+/// came from.
+fn heroic_entry(home: &Path, game_folder: &Path) -> Vec<(PathBuf, Value)> {
+    heroic_roots(home)
+        .into_iter()
+        .flat_map(|root| {
+            let sideloaded = read_json(&root.join("sideload_apps/library.json")).and_then(|json| {
+                json["games"]
+                    .as_array()?
                     .iter()
-                    .filter_map(|s| store_entry(&root, game_folder, s)),
-            )
-            .find_map(|entry| cached_art(&root, &entry));
-        if found.is_some() {
-            return found;
-        }
-    }
-    None
+                    .find(|g| g["folder_name"].as_str().map(Path::new) == Some(game_folder))
+                    .cloned()
+            });
+            let stores: Vec<Value> = STORES
+                .iter()
+                .filter_map(|s| store_entry(&root, game_folder, s))
+                .collect();
+            sideloaded
+                .into_iter()
+                .chain(stores)
+                .map(|e| (root.clone(), e))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+fn heroic_cover(home: &Path, game_folder: &Path) -> Option<PathBuf> {
+    heroic_entry(home, game_folder)
+        .into_iter()
+        .find_map(|(root, entry)| cached_art(&root, &entry))
+}
+
+/// The address of the poster Heroic shows for the game, for when its image
+/// isn't saved on this PC.
+pub fn heroic_poster_url(home: &Path, game_folder: &Path) -> Option<String> {
+    heroic_entry(home, game_folder)
+        .into_iter()
+        .find_map(|(_, e)| {
+            ["art_square", "art_cover"]
+                .iter()
+                .find_map(|k| e[*k].as_str().filter(|u| u.starts_with("http")))
+                .map(str::to_string)
+        })
 }
 
 #[cfg(test)]
@@ -363,5 +385,26 @@ mod tests {
         let kept = crate::covers::dir(home.path()).join("steam-7.jpg");
         put(&kept, b"jpg");
         assert_eq!(cover_for(&entry, home.path()), Some(kept));
+    }
+
+    #[test]
+    fn the_tall_poster_is_preferred_to_the_wide_banner_when_both_are_cached() {
+        // Heroic's `art_square` is the poster and `art_cover` the wide banner.
+        let home = tempfile::tempdir().unwrap();
+        let r = root(home.path());
+        put(
+            &r.join("gog_store/installed.json"),
+            br#"{"installed":[{"appName":"42","install_path":"/games/magic"}]}"#,
+        );
+        put(
+            &r.join("store_cache/gog_library.json"),
+            br#"{"games":[{"app_name":"42","art_cover":"https://x/banner","art_square":"https://x/poster"}]}"#,
+        );
+        cache(home.path(), "https://x/banner");
+        let poster = cache(home.path(), "https://x/poster");
+        assert_eq!(
+            heroic_cover(home.path(), Path::new("/games/magic")),
+            Some(poster)
+        );
     }
 }

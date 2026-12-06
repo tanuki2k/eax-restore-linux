@@ -7,6 +7,7 @@
 
 use eax_restore::games::Entry;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -19,22 +20,37 @@ const RETRY_AFTER: Duration = Duration::from_secs(7 * 24 * 3600);
 pub struct Want {
     pub steam: Option<u64>,
     pub gog: Option<u64>,
+    /// The poster address Heroic itself has for the game, which is the one
+    /// its own library shows.
+    pub url: Option<String>,
 }
 
 impl Want {
-    pub fn of(e: &Entry) -> Want {
+    pub fn of(e: &Entry, home: &Path) -> Want {
         let stores = e.game.as_ref().map(|g| &g.stores);
         Want {
             steam: stores.and_then(|s| s.steam.as_ref()).map(|s| s.id),
             gog: stores.and_then(|s| s.gog.as_ref()).map(|s| s.id),
+            url: e
+                .path
+                .as_deref()
+                .and_then(|p| crate::art::heroic_poster_url(home, p)),
         }
     }
 
     /// The file name the cover is kept under.
     fn stem(&self) -> Option<String> {
-        match (self.steam, self.gog) {
-            (Some(id), _) => Some(format!("steam-{id}")),
-            (None, Some(id)) => Some(format!("gog-{id}")),
+        match (self.steam, self.gog, &self.url) {
+            (Some(id), _, _) => Some(format!("steam-{id}")),
+            (None, Some(id), _) => Some(format!("gog-{id}")),
+            (None, None, Some(url)) => {
+                let hash: String = Sha256::digest(url.as_bytes())
+                    .iter()
+                    .take(8)
+                    .map(|b| format!("{b:02x}"))
+                    .collect();
+                Some(format!("heroic-{hash}"))
+            }
             _ => None,
         }
     }
@@ -84,12 +100,16 @@ fn gog_url(id: u64, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
 }
 
 fn download(w: &Want, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
+    let from_heroic = w
+        .url
+        .as_deref()
+        .and_then(|u| get(u).filter(|b| is_image(b)));
     let from_steam = w
         .steam
         .into_iter()
         .flat_map(steam_urls)
         .find_map(|u| get(&u).filter(|b| is_image(b)));
-    from_steam.or_else(|| {
+    from_heroic.or(from_steam).or_else(|| {
         let url = gog_url(w.gog?, get)?;
         get(&url).filter(|b| is_image(b))
     })
@@ -135,7 +155,11 @@ mod tests {
     const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
 
     fn want(steam: Option<u64>, gog: Option<u64>) -> Want {
-        Want { steam, gog }
+        Want {
+            steam,
+            gog,
+            url: None,
+        }
     }
 
     /// A downloader that knows some addresses and records every request.
@@ -290,5 +314,36 @@ mod tests {
             &net(&[(STEAM_COVER, JPEG)], &RefCell::new(vec![])),
         );
         assert!(!needs_download(home.path(), &w));
+    }
+
+    #[test]
+    fn heroics_own_poster_address_is_tried_first_and_keeps_a_game_with_no_ids() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        let w = Want {
+            steam: None,
+            gog: None,
+            url: Some("https://images.gog.com/p.jpg?namespace=gamesdb".into()),
+        };
+        let got = fetch(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(
+                &[("https://images.gog.com/p.jpg?namespace=gamesdb", JPEG)],
+                &asked,
+            ),
+        );
+        assert_eq!(got, 1);
+        assert!(cached(home.path(), &w).is_some());
+        let w2 = Want {
+            steam: Some(7),
+            ..w
+        };
+        let asked2 = RefCell::new(vec![]);
+        fetch(home.path(), &[w2], &net(&[(STEAM_COVER, JPEG)], &asked2));
+        assert_eq!(
+            asked2.borrow()[0],
+            "https://images.gog.com/p.jpg?namespace=gamesdb"
+        );
     }
 }
