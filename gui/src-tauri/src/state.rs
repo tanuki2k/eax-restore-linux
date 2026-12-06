@@ -209,7 +209,7 @@ pub fn fetch_covers(
 ) -> Result<usize, String> {
     let wants: Vec<_> = entries(home, own_db)?
         .iter()
-        .filter(|e| art::cover_for(e, home).is_none())
+        .filter(|e| art::poster_for(e, home).is_none())
         .map(|e| crate::covers::Want::of(e, home))
         .collect();
     Ok(crate::covers::fetch(home, &wants, get))

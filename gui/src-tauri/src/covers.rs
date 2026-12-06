@@ -40,17 +40,19 @@ impl Want {
 
     /// The file name the cover is kept under.
     fn stem(&self) -> Option<String> {
-        match (self.steam, self.gog, &self.url) {
-            (Some(id), _, _) => Some(format!("steam-{id}")),
-            (None, Some(id), _) => Some(format!("gog-{id}")),
-            (None, None, Some(url)) => {
-                let hash: String = Sha256::digest(url.as_bytes())
-                    .iter()
-                    .take(8)
-                    .map(|b| format!("{b:02x}"))
-                    .collect();
-                Some(format!("heroic-{hash}"))
-            }
+        // Heroic's own poster is the one its library shows, so it's kept apart
+        // from, and ahead of, anything fetched by store id.
+        if let Some(url) = &self.url {
+            let hash: String = Sha256::digest(url.as_bytes())
+                .iter()
+                .take(8)
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            return Some(format!("heroic-{hash}"));
+        }
+        match (self.steam, self.gog) {
+            (Some(id), _) => Some(format!("steam-{id}")),
+            (None, Some(id)) => Some(format!("gog-{id}")),
             _ => None,
         }
     }
@@ -337,13 +339,33 @@ mod tests {
         assert!(cached(home.path(), &w).is_some());
         let w2 = Want {
             steam: Some(7),
+            url: Some("https://images.gog.com/other.jpg".into()),
             ..w
         };
         let asked2 = RefCell::new(vec![]);
         fetch(home.path(), &[w2], &net(&[(STEAM_COVER, JPEG)], &asked2));
-        assert_eq!(
-            asked2.borrow()[0],
-            "https://images.gog.com/p.jpg?namespace=gamesdb"
+        assert_eq!(asked2.borrow()[0], "https://images.gog.com/other.jpg");
+    }
+
+    #[test]
+    fn heroics_poster_is_not_hidden_by_an_older_steam_download() {
+        let home = tempfile::tempdir().unwrap();
+        // An earlier run kept Steam's wide header for this game.
+        fs::create_dir_all(dir(home.path())).unwrap();
+        fs::write(dir(home.path()).join("steam-7.jpg"), JPEG).unwrap();
+        let w = Want {
+            steam: Some(7),
+            gog: None,
+            url: Some("https://images.gog.com/p.jpg".into()),
+        };
+        assert!(cached(home.path(), &w).is_none());
+        assert!(needs_download(home.path(), &w));
+        let asked = RefCell::new(vec![]);
+        fetch(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[("https://images.gog.com/p.jpg", JPEG)], &asked),
         );
+        assert!(cached(home.path(), &w).is_some());
     }
 }

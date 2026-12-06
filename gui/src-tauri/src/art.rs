@@ -26,7 +26,16 @@ fn usable(p: &Path) -> bool {
     fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() > 0)
 }
 
+/// The tall cover for a game, from Steam's or Heroic's own art or one kept by
+/// `covers`. A wide banner Heroic happens to have saved comes last, and only
+/// when there's nothing better.
 pub fn cover_for(e: &Entry, home: &Path) -> Option<PathBuf> {
+    poster_for(e, home).or_else(|| e.path.as_deref().and_then(|p| heroic_cover(home, p, true)))
+}
+
+/// [`cover_for`] without the banner fallback: what a game has when it needs
+/// no download.
+pub fn poster_for(e: &Entry, home: &Path) -> Option<PathBuf> {
     let steam_id = e
         .game
         .as_ref()
@@ -39,7 +48,7 @@ pub fn cover_for(e: &Entry, home: &Path) -> Option<PathBuf> {
     }
     e.path
         .as_deref()
-        .and_then(|p| heroic_cover(home, p))
+        .and_then(|p| heroic_cover(home, p, false))
         .or_else(|| crate::covers::cached(home, &crate::covers::Want::of(e, home)))
 }
 
@@ -67,10 +76,15 @@ fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
 }
 
 /// The cached image for one of Heroic's library entries.
-fn cached_art(root: &Path, entry: &Value) -> Option<PathBuf> {
+fn cached_art(root: &Path, entry: &Value, banner: bool) -> Option<PathBuf> {
     // `art_square` is the tall poster Heroic's library shows; `art_cover` is
     // the wide banner, which is only a fallback.
-    ["art_square", "art_cover"].iter().find_map(|key| {
+    let keys: &[&str] = if banner {
+        &["art_square", "art_cover"]
+    } else {
+        &["art_square"]
+    };
+    keys.iter().find_map(|key| {
         let url = entry[*key].as_str()?;
         let name: String = Sha256::digest(url.as_bytes())
             .iter()
@@ -173,10 +187,16 @@ fn heroic_entry(home: &Path, game_folder: &Path) -> Vec<(PathBuf, Value)> {
         .collect()
 }
 
-fn heroic_cover(home: &Path, game_folder: &Path) -> Option<PathBuf> {
+/// The saved art for a game in Heroic, the banner too when `banner` is set.
+fn heroic_cover(home: &Path, game_folder: &Path, banner: bool) -> Option<PathBuf> {
     heroic_entry(home, game_folder)
         .into_iter()
-        .find_map(|(root, entry)| cached_art(&root, &entry))
+        .find_map(|(root, entry)| cached_art(&root, &entry, banner))
+}
+
+#[cfg(test)]
+fn heroic_poster(home: &Path, game_folder: &Path) -> Option<PathBuf> {
+    heroic_cover(home, game_folder, false)
 }
 
 /// The address of the poster Heroic shows for the game, for when its image
@@ -254,17 +274,20 @@ mod tests {
         let cached = root.join("images-cache").join(hex(url));
         put(&cached, b"jpg");
         assert_eq!(
-            heroic_cover(home.path(), Path::new("/games/halo")),
+            heroic_cover(home.path(), Path::new("/games/halo"), true),
             Some(cached)
         );
-        assert_eq!(heroic_cover(home.path(), Path::new("/games/other")), None);
+        assert_eq!(
+            heroic_cover(home.path(), Path::new("/games/other"), true),
+            None
+        );
     }
 
     #[test]
     fn a_missing_file_gives_none() {
         let home = tempfile::tempdir().unwrap();
         assert_eq!(steam_cover(home.path(), 1), None);
-        assert_eq!(heroic_cover(home.path(), Path::new("/g")), None);
+        assert_eq!(heroic_cover(home.path(), Path::new("/g"), true), None);
     }
 
     #[test]
@@ -288,7 +311,7 @@ mod tests {
                 .join(".config/heroic/sideload_apps/library.json"),
             b"{ not json",
         );
-        assert_eq!(heroic_cover(home.path(), Path::new("/g")), None);
+        assert_eq!(heroic_cover(home.path(), Path::new("/g"), true), None);
     }
 
     fn root(home: &Path) -> std::path::PathBuf {
@@ -315,7 +338,7 @@ mod tests {
         );
         let art = cache(home.path(), "https://x/cover");
         assert_eq!(
-            heroic_cover(home.path(), Path::new("/games/magic")),
+            heroic_cover(home.path(), Path::new("/games/magic"), true),
             Some(art)
         );
     }
@@ -334,7 +357,7 @@ mod tests {
         );
         let art = cache(home.path(), "https://x/square");
         assert_eq!(
-            heroic_cover(home.path(), Path::new("/games/magic")),
+            heroic_cover(home.path(), Path::new("/games/magic"), true),
             Some(art)
         );
     }
@@ -353,7 +376,7 @@ mod tests {
         );
         let art = cache(home.path(), "https://e/cover");
         assert_eq!(
-            heroic_cover(home.path(), Path::new("/games/unreal")),
+            heroic_cover(home.path(), Path::new("/games/unreal"), true),
             Some(art)
         );
     }
@@ -370,7 +393,10 @@ mod tests {
             &r.join("store_cache/gog_library.json"),
             br#"{"games":[{"app_name":"42","art_cover":"https://x/cover"}]}"#,
         );
-        assert_eq!(heroic_cover(home.path(), Path::new("/games/magic")), None);
+        assert_eq!(
+            heroic_cover(home.path(), Path::new("/games/magic"), true),
+            None
+        );
     }
 
     #[test]
@@ -403,8 +429,28 @@ mod tests {
         cache(home.path(), "https://x/banner");
         let poster = cache(home.path(), "https://x/poster");
         assert_eq!(
-            heroic_cover(home.path(), Path::new("/games/magic")),
+            heroic_cover(home.path(), Path::new("/games/magic"), true),
             Some(poster)
+        );
+    }
+
+    #[test]
+    fn a_cached_banner_is_only_a_last_resort_and_doesnt_count_as_a_poster() {
+        let home = tempfile::tempdir().unwrap();
+        let r = root(home.path());
+        put(
+            &r.join("gog_store/installed.json"),
+            br#"{"installed":[{"appName":"42","install_path":"/games/magic"}]}"#,
+        );
+        put(
+            &r.join("store_cache/gog_library.json"),
+            br#"{"games":[{"app_name":"42","art_cover":"https://x/banner","art_square":"https://x/poster"}]}"#,
+        );
+        let banner = cache(home.path(), "https://x/banner");
+        assert_eq!(heroic_poster(home.path(), Path::new("/games/magic")), None);
+        assert_eq!(
+            heroic_cover(home.path(), Path::new("/games/magic"), true),
+            Some(banner)
         );
     }
 }
