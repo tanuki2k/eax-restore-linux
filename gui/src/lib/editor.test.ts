@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffLines, filterRows, slugify, type EditorRow } from "./editor";
+import { buildTag, diffLines, filterRows, slugify, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
   id,
@@ -11,6 +11,7 @@ const row = (id: string, name: string, folder: "games" | "drafts" = "games"): Ed
   has_config: false,
   settings: 0,
   unverified: 0,
+  build: null,
 });
 
 const rows = [row("quake-4", "Quake 4"), row("deus-ex", "Deus Ex"), row("wip", "Work in progress", "drafts")];
@@ -52,5 +53,20 @@ describe("slugify", () => {
     expect(slugify("  Deus Ex: Invisible War! ")).toBe("deus-ex-invisible-war");
     expect(slugify("Tom Clancy's Splinter Cell")).toBe("tom-clancy-s-splinter-cell");
     expect(slugify("???")).toBe("");
+  });
+});
+
+describe("buildTag", () => {
+  const with_ = (state: string, fields: string[] = []) => ({ ...row("a", "A"), build: { state, fields } }) as EditorRow;
+
+  it("tags a game that differs from, or is missing in, the built database", () => {
+    expect(buildTag(with_("changed", ["name", "notes"]))).toEqual({ kind: "changed", fields: ["name", "notes"] });
+    expect(buildTag(with_("new"))).toEqual({ kind: "new", fields: [] });
+  });
+
+  it("says nothing for a current game, a draft, or when there are no build tools", () => {
+    expect(buildTag(with_("current"))).toBeNull();
+    expect(buildTag(with_("draft"))).toBeNull();
+    expect(buildTag(row("a", "A"))).toBeNull();
   });
 });

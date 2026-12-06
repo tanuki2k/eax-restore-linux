@@ -347,3 +347,27 @@ pub fn editor_new(
 ) -> Result<crate::editor::store::Saved, String> {
     crate::editor_commands::new_game(&state.gui_config, &state.home, &id, &name)
 }
+
+/// Rebuilds `game-database.json` from the game files: a moment's work.
+#[tauri::command]
+pub async fn rebuild_database(state: State<'_, AppState>) -> Result<String, String> {
+    let (cfg, home) = (state.gui_config.clone(), state.home.clone());
+    tauri::async_runtime::spawn_blocking(move || crate::editor_commands::rebuild(&cfg, &home))
+        .await
+        .map_err(|e| format!("The rebuild stopped unexpectedly ({e})."))?
+}
+
+#[tauri::command]
+pub fn editor_stale(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    crate::editor_commands::stale(&state.gui_config, &state.home)
+}
+
+#[tauri::command]
+pub fn editor_move(
+    state: State<'_, AppState>,
+    id: String,
+    from: String,
+    to: String,
+) -> Result<(), String> {
+    crate::editor_commands::move_game(&state.gui_config, &state.home, &id, &from, &to)
+}

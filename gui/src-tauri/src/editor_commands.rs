@@ -1,6 +1,7 @@
 //! The editor's commands as plain functions over paths, so tests can aim them
 //! at a temporary home. `commands.rs` wraps each one for the window.
 
+use crate::editor::build;
 use crate::editor::config::{self, EditorConfig};
 use crate::editor::files::{self, FetchReport, Home};
 use crate::editor::store::{self, Preview, Row, Saved};
@@ -16,6 +17,8 @@ pub struct EditorDto {
     pub clone: Option<String>,
     /// The game files are there to edit.
     pub ready: bool,
+    /// A clone with `jq`: build tags, Rebuild database and Move are on offer.
+    pub tools: bool,
 }
 
 fn dto(cfg: &EditorConfig, home: &Path) -> EditorDto {
@@ -28,6 +31,7 @@ fn dto(cfg: &EditorConfig, home: &Path) -> EditorDto {
         enabled: cfg.enabled,
         clone: cfg.clone.as_ref().map(|c| c.to_string_lossy().into_owned()),
         ready,
+        tools: ready && build::available(&h),
     }
 }
 
@@ -95,7 +99,19 @@ pub fn update_files(cfg: &Path, home: &Path, get: Get) -> Result<FetchReport, St
 }
 
 pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
-    open(cfg, home).map(|h| store::list(&h))
+    let h = open(cfg, home)?;
+    let mut rows = store::list(&h);
+    if build::available(&h) {
+        let states = build::states(&h);
+        for r in &mut rows {
+            // A game and a draft can share an id; each gets its own kind of state.
+            r.build = states
+                .get(&r.id)
+                .filter(|b| (b.state == "draft") == (r.folder == "drafts"))
+                .cloned();
+        }
+    }
+    Ok(rows)
 }
 
 pub fn game(cfg: &Path, home: &Path, folder: &str, id: &str) -> Result<Value, String> {
@@ -120,6 +136,36 @@ pub fn save(
     game: &Value,
 ) -> Result<Saved, String> {
     store::save(&open(cfg, home)?, folder, id, game)
+}
+
+const NO_TOOLS: &str = "The build tools need a clone of the project and jq.";
+
+/// Rebuilds `game-database.json`; what the build script said, when it failed.
+pub fn rebuild(cfg: &Path, home: &Path) -> Result<String, String> {
+    let h = open(cfg, home)?;
+    if !build::available(&h) {
+        return Err(NO_TOOLS.to_string());
+    }
+    build::rebuild(&h)
+}
+
+/// Built entries whose game file is gone: the next build drops them.
+pub fn stale(cfg: &Path, home: &Path) -> Result<Vec<String>, String> {
+    let h = open(cfg, home)?;
+    Ok(if build::available(&h) {
+        build::stale(&h)
+    } else {
+        vec![]
+    })
+}
+
+/// Moves a game between the database and drafts.
+pub fn move_game(cfg: &Path, home: &Path, id: &str, from: &str, to: &str) -> Result<(), String> {
+    let h = open(cfg, home)?;
+    if !build::available(&h) {
+        return Err(NO_TOOLS.to_string());
+    }
+    store::promote(&h, id, from, to)
 }
 
 pub fn new_game(cfg: &Path, home: &Path, id: &str, name: &str) -> Result<Saved, String> {
@@ -184,7 +230,8 @@ mod tests {
             EditorDto {
                 enabled: false,
                 clone: None,
-                ready: false
+                ready: false,
+                tools: false
             }
         );
         assert_eq!(
@@ -302,5 +349,78 @@ mod tests {
         std::fs::remove_dir_all(&clone).unwrap();
         assert!(games(&cfg, &home).unwrap_err().contains("isn't a clone"));
         assert!(!get_editor(&cfg, &home).ready);
+    }
+
+    #[test]
+    fn a_clone_with_the_build_tools_shows_build_state_and_can_rebuild_and_move() {
+        if std::process::Command::new("jq")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            return;
+        }
+        let (t, cfg, home) = setup();
+        let clone = t.path().join("clone");
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        std::fs::create_dir_all(clone.join("tools")).unwrap();
+        std::fs::create_dir_all(clone.join("data/games")).unwrap();
+        for f in ["game-database.jq", "build-game-database.sh"] {
+            std::fs::copy(repo.join("tools").join(f), clone.join("tools").join(f)).unwrap();
+        }
+        std::fs::copy(
+            repo.join("data/schema.json"),
+            clone.join("data/schema.json"),
+        )
+        .unwrap();
+        std::fs::write(
+            clone.join("data/games/alpha.json"),
+            r#"{"name": "Alpha", "stores": {"steam": {"id": 1}}, "eax": {"api": "directsound3d"}}"#,
+        )
+        .unwrap();
+        let dto = set_editor(
+            &cfg,
+            &home,
+            true,
+            Some(clone.to_string_lossy().into_owned()),
+        )
+        .unwrap();
+        assert!(dto.tools);
+        assert_eq!(
+            games(&cfg, &home).unwrap()[0].build.as_ref().unwrap().state,
+            "new"
+        );
+        rebuild(&cfg, &home).unwrap();
+        assert_eq!(
+            games(&cfg, &home).unwrap()[0].build.as_ref().unwrap().state,
+            "current"
+        );
+        move_game(&cfg, &home, "alpha", "games", "drafts").unwrap();
+        let row = &games(&cfg, &home).unwrap()[0];
+        assert_eq!(
+            (
+                row.folder.as_str(),
+                row.build.as_ref().unwrap().state.as_str()
+            ),
+            ("drafts", "draft")
+        );
+        assert_eq!(stale(&cfg, &home).unwrap(), vec!["alpha".to_string()]);
+    }
+
+    #[test]
+    fn the_own_copy_has_no_build_tools() {
+        let (_t, cfg, home) = setup();
+        set_editor(&cfg, &home, true, None).unwrap();
+        prepare(&cfg, &home, &|_| Ok(download())).unwrap();
+        assert!(!get_editor(&cfg, &home).tools);
+        assert!(games(&cfg, &home)
+            .unwrap()
+            .iter()
+            .all(|r| r.build.is_none()));
+        assert_eq!(
+            rebuild(&cfg, &home).unwrap_err(),
+            "The build tools need a clone of the project and jq."
+        );
+        assert!(stale(&cfg, &home).unwrap().is_empty());
     }
 }

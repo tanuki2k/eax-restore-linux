@@ -67,6 +67,9 @@ pub fn run() {
             commands::editor_preview,
             commands::editor_save,
             commands::editor_new,
+            commands::rebuild_database,
+            commands::editor_stale,
+            commands::editor_move,
         ])
         .run(tauri::generate_context!())
         .expect("the window failed to start");

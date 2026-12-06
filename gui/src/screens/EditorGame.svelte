@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { editorGame, editorPreview, editorSave, type EditorPreview } from "../lib/api";
+  import { editorGame, editorMove, editorPreview, editorSave, getEditor, type EditorPreview } from "../lib/api";
   import { diffLines } from "../lib/editor";
   import { editorText as t } from "../lib/strings";
 
-  let { folder, id, onback }: { folder: string; id: string; onback: () => void } = $props();
+  let { folder, id, onback, onmoved }: { folder: string; id: string; onback: () => void; onmoved: (to: string) => void } = $props();
 
   let text = $state("");
   let loaded = $state(false);
@@ -12,6 +12,7 @@
   let preview: EditorPreview | null = $state(null);
   let problems: string[] | null = $state(null);
   let saved = $state(false);
+  let tools = $state(false);
 
   const review = $derived(preview as EditorPreview | null);
 
@@ -27,6 +28,16 @@
     }
     try {
       preview = await editorPreview(folder, id, game);
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  async function move() {
+    const to = folder === "games" ? "drafts" : "games";
+    try {
+      await editorMove(id, folder, to);
+      onmoved(to);
     } catch (e) {
       error = String(e);
     }
@@ -49,6 +60,7 @@
   onMount(async () => {
     try {
       text = JSON.stringify(await editorGame(folder, id), null, 2);
+      tools = (await getEditor()).tools;
       loaded = true;
     } catch (e) {
       error = String(e);
@@ -66,6 +78,7 @@
     <textarea spellcheck="false" bind:value={text} oninput={() => (saved = false)} aria-label={id}></textarea>
     <div class="actions">
       {#if saved}<span class="mute">{t.saved}</span>{/if}
+      {#if tools}<button onclick={move}>{folder === "games" ? t.moveToDrafts : t.moveToDatabase}</button>{/if}
       <button class="primary" onclick={ask}>{t.review}</button>
     </div>
     {#if problems}

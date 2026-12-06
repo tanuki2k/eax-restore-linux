@@ -19,6 +19,8 @@ pub struct Row {
     pub has_config: bool,
     pub settings: usize,
     pub unverified: usize,
+    /// Where the file stands against the built database; a clone with `jq` only.
+    pub build: Option<super::build::BuildState>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
@@ -113,6 +115,7 @@ fn row(folder: &str, id: &str, g: &Value) -> Row {
             .is_some_and(|c| !c.is_null() && c != &Value::Object(Default::default())),
         settings,
         unverified,
+        build: None,
     }
 }
 
@@ -226,6 +229,42 @@ pub fn new_stub(
     }
     let game = serde_json::json!({"name": name, "stores": stores, "eax": {"api": "directsound3d"}});
     save(home, "games", id, &game)
+}
+
+/// Moves a game file between `games` and `drafts`. `git mv` when git tracks
+/// it, so the move shows as a rename; a plain rename otherwise.
+pub fn promote(home: &Home, id: &str, from: &str, to: &str) -> Result<(), String> {
+    let (a, b) = (path(home, from, id)?, path(home, to, id)?);
+    if !a.is_file() {
+        return Err(format!("{id} isn't there."));
+    }
+    if b.exists() {
+        return Err(format!("{id} already exists in {to}."));
+    }
+    if let Some(dir) = b.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let git = |args: &[&std::ffi::OsStr]| {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(home.root())
+            .output()
+    };
+    let tracked = git(&[
+        "ls-files".as_ref(),
+        "--error-unmatch".as_ref(),
+        a.as_os_str(),
+    ])
+    .is_ok_and(|o| o.status.success());
+    if tracked {
+        let out = git(&["mv".as_ref(), a.as_os_str(), b.as_os_str()]).map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+        Ok(())
+    } else {
+        std::fs::rename(&a, &b).map_err(|e| e.to_string())
+    }
 }
 
 #[cfg(test)]
@@ -411,6 +450,60 @@ mod tests {
         assert_eq!(
             new_stub(&home, "beta", "Beta", None).unwrap_err(),
             "beta already exists."
+        );
+    }
+
+    #[test]
+    fn promote_moves_a_file_and_refuses_a_duplicate() {
+        let (_t, home) = world();
+        promote(&home, "alpha", "games", "drafts").unwrap();
+        assert!(!home.root().join("data/games/alpha.json").exists());
+        assert!(home.root().join("data/drafts/alpha.json").is_file());
+        std::fs::write(home.root().join("data/games/beta.json"), "{}").unwrap();
+        assert_eq!(
+            promote(&home, "beta", "games", "drafts").unwrap_err(),
+            "beta already exists in drafts."
+        );
+        assert!(home.root().join("data/games/beta.json").is_file());
+        assert_eq!(
+            promote(&home, "../x", "games", "drafts").unwrap_err(),
+            BAD_ID
+        );
+        assert_eq!(
+            promote(&home, "nope", "games", "drafts").unwrap_err(),
+            "nope isn't there."
+        );
+    }
+
+    #[test]
+    fn promote_uses_git_mv_for_a_tracked_file() {
+        let (_t, home) = world();
+        let git = |args: &[&str]| {
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(home.root())
+                .output()
+        };
+        if git(&["init", "-q"]).is_err() {
+            return;
+        }
+        git(&["add", "data/games/alpha.json"]).unwrap();
+        // A rename only shows against a committed file.
+        git(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-qm",
+            "x",
+        ])
+        .unwrap();
+        promote(&home, "alpha", "games", "drafts").unwrap();
+        let status = String::from_utf8(git(&["status", "--porcelain"]).unwrap().stdout).unwrap();
+        assert!(
+            status.contains("R  data/games/alpha.json -> data/drafts/alpha.json"),
+            "{status}"
         );
     }
 }

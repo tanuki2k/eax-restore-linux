@@ -4,6 +4,11 @@
 export type EditorFolder = "games" | "drafts";
 
 /** One game file in the list, as the backend sends it. */
+export interface EditorBuild {
+  state: "current" | "changed" | "new" | "draft";
+  fields: string[];
+}
+
 export interface EditorRow {
   id: string;
   folder: EditorFolder;
@@ -14,6 +19,8 @@ export interface EditorRow {
   has_config: boolean;
   settings: number;
   unverified: number;
+  /** Against the built database; only with a clone and `jq`. */
+  build: EditorBuild | null;
 }
 
 export function filterRows(rows: EditorRow[], text: string, folder: EditorFolder | "all"): EditorRow[] {
@@ -55,4 +62,11 @@ export function slugify(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+/** What to flag on a row: a file that differs from `game-database.json`, or isn't in it yet. */
+export function buildTag(r: EditorRow): { kind: "changed" | "new"; fields: string[] } | null {
+  const b = r.build;
+  if (!b || (b.state !== "changed" && b.state !== "new")) return null;
+  return { kind: b.state, fields: b.fields };
 }

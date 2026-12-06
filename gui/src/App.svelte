@@ -71,7 +71,12 @@
     {:else if screen === "editor"}
       {#if editing}
         {#key editing.folder + editing.id}
-          <EditorGame folder={editing.folder} id={editing.id} onback={() => (editing = null)} />
+          <EditorGame
+            folder={editing.folder}
+            id={editing.id}
+            onback={() => (editing = null)}
+            onmoved={(to) => editing && (editing = { folder: to, id: editing.id })}
+          />
         {/key}
       {:else}
         <Editor onopen={(folder, id) => (editing = { folder, id })} />

@@ -240,6 +240,8 @@ export interface EditorState {
   clone: string | null;
   /** The game files are there to edit. */
   ready: boolean;
+  /** A clone with `jq`: build tags, Rebuild database and Move are on offer. */
+  tools: boolean;
 }
 
 export interface EditorPreview {
@@ -273,3 +275,7 @@ export const editorSave = (folder: string, id: string, game: unknown): Promise<E
   invoke("editor_save", { folder, id, game });
 export const editorNew = (id: string, name: string): Promise<EditorSaved> =>
   invoke("editor_new", { id, name });
+export const rebuildDatabase = (): Promise<string> => invoke("rebuild_database");
+export const editorStale = (): Promise<string[]> => invoke("editor_stale");
+export const editorMove = (id: string, from: string, to: string): Promise<void> =>
+  invoke("editor_move", { id, from, to });

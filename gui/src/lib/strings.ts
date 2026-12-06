@@ -212,6 +212,16 @@ export const editorText = {
   problems: "Problems",
   noProblems: "No problems found.",
   draft: "Draft",
+  tag: { changed: "Changed", new: "Not built" },
+  tagTitle: (fields: string[]) => (fields.length > 0 ? `Differs from game-database.json in: ${fields.join(", ")}` : "Not in game-database.json yet"),
+  rebuild: "Rebuild database",
+  rebuilding: "Rebuilding…",
+  rebuilt: "Rebuilt game-database.json.",
+  stale: (ids: string[]) =>
+    `game-database.json still lists ${ids.length === 1 ? "a game" : `${ids.length} games`} with no file: ${ids.join(", ")}. The next rebuild drops ${ids.length === 1 ? "it" : "them"}.`,
+  moveToDrafts: "Move to drafts",
+  moveToDatabase: "Move to database",
+  moved: (to: string) => (to === "drafts" ? "Moved to drafts." : "Moved to the database."),
 } as const;
 
 export const editorSettings = {
