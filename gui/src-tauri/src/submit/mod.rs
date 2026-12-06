@@ -5,3 +5,4 @@
 pub mod gh;
 pub mod pr;
 pub mod privacy;
+pub mod send;
