@@ -1,13 +1,18 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getGame, type GameCard, type GameDetail } from "../lib/api";
-  import { detail as t, install as ti } from "../lib/strings";
+  import { detail as t, install as ti, uninstall as tu } from "../lib/strings";
   import { apiLabel, formatReleased, storeLabel } from "../lib/format";
   import Cover from "../components/Cover.svelte";
   import Rating from "../components/Rating.svelte";
   import StatusBadge from "../components/StatusBadge.svelte";
 
-  let { card, onback, oninstall }: { card: GameCard; onback: () => void; oninstall: () => void } = $props();
+  let {
+    card,
+    onback,
+    oninstall,
+    onuninstall,
+  }: { card: GameCard; onback: () => void; oninstall: () => void; onuninstall: () => void } = $props();
 
   let game: GameDetail | null = $state(null);
   let error: string | null = $state(null);
@@ -35,7 +40,7 @@
         <h1>{game.name}</h1>
         <div class="line"><Rating rating={game.rating} /><StatusBadge status={game.status} /></div>
         {#if card.status === "ready" || card.status === "enabled"}
-          <div><button class="act" onclick={oninstall}>{card.status === "ready" ? ti.openInstall : ti.openChange}</button></div>
+          <div><button class="act" onclick={oninstall}>{card.status === "ready" ? ti.openInstall : ti.openChange}</button>{#if card.status === "enabled"} <button class="act plain" onclick={onuninstall}>{tu.go}</button>{/if}</div>
         {/if}
         {#if game.released}<p class="mute">{t.released} {formatReleased(game.released)}</p>{/if}
         {#if game.folder}<p class="mute mono">{t.folder}: {game.folder}</p>{/if}
@@ -89,4 +94,5 @@
   p { margin: 0; }
   .note { color: var(--mute); }
   .act { padding: 7px 14px; border: 1px solid var(--brass); border-radius: 8px; background: var(--brass); color: #11161a; font-weight: 600; cursor: pointer; }
+  .plain { background: var(--panel); border-color: var(--line); color: var(--text); font-weight: 400; }
 </style>

@@ -5,6 +5,7 @@
   import InstallReview from "./screens/InstallReview.svelte";
   import InstallRun from "./screens/InstallRun.svelte";
   import InstallSetup from "./screens/InstallSetup.svelte";
+  import Uninstall from "./screens/Uninstall.svelte";
   import Library from "./screens/Library.svelte";
   import Settings from "./screens/Settings.svelte";
 
@@ -15,6 +16,7 @@
     | { kind: "game"; card: GameCard }
     | { kind: "setup"; card: GameCard }
     | { kind: "review"; card: GameCard; installed: boolean }
+    | { kind: "uninstall"; card: GameCard }
     | { kind: "run"; card: GameCard };
 
   let screen: Screen = $state("library");
@@ -22,7 +24,7 @@
 
   /** Leaving a setup or review closes its page on the Rust side. */
   function leave() {
-    if (view.kind === "setup" || view.kind === "review") void closeInstall(view.card.key);
+    if (view.kind === "setup" || view.kind === "review" || view.kind === "uninstall") void closeInstall(view.card.key);
   }
 
   function show(next: View) {
@@ -52,6 +54,7 @@
           card={view.card}
           onback={() => show({ kind: "library" })}
           oninstall={() => view.kind === "game" && show({ kind: "setup", card: view.card })}
+          onuninstall={() => view.kind === "game" && show({ kind: "uninstall", card: view.card })}
         />
       {/key}
     {:else if view.kind === "setup"}
@@ -71,8 +74,18 @@
           onstart={() => view.kind === "review" && show({ kind: "run", card: view.card })}
         />
       {/key}
+    {:else if view.kind === "uninstall"}
+      {#key view.card.key}
+        <Uninstall
+          card={view.card}
+          onback={() => view.kind === "uninstall" && toGame(view.card)}
+          onstart={() => view.kind === "uninstall" && show({ kind: "run", card: view.card })}
+        />
+      {/key}
     {:else if view.kind === "run"}
-      <InstallRun card={view.card} ondone={() => show({ kind: "library" })} ongame={() => view.kind === "run" && show({ kind: "game", card: view.card })} />
+      <InstallRun card={view.card} ondone={() => show({ kind: "library" })} ongame={() => view.kind === "run" && show({ kind: "game", card: view.card })}
+        onuninstall={() => view.kind === "run" && show({ kind: "uninstall", card: view.card })}
+      />
     {:else}
       <Library onopen={(g) => show({ kind: "game", card: g })} />
     {/if}

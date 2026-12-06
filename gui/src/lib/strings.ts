@@ -121,3 +121,18 @@ export const run = {
   quitAnyway: "Quit anyway",
   keepWaiting: "Keep waiting",
 } as const;
+
+export const uninstall = {
+  title: "Uninstall the EAX fix",
+  loading: "Looking for what the install left…",
+  files: "These files are removed",
+  restores: "the original is put back",
+  replaced: "Replaced since the install, so they stay",
+  shared: (n: number) =>
+    n === 1
+      ? "1 other game uses this prefix, so its shared files stay."
+      : `${n} other games use this prefix, so its shared files stay.`,
+  choices: "Choices",
+  go: "Uninstall",
+  back: "Back",
+} as const;
