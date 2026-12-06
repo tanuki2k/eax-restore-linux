@@ -1,6 +1,8 @@
 <script lang="ts">
   import SchemaField from "./SchemaField.svelte";
   import Rail from "./Rail.svelte";
+  import FileCards from "./FileCards.svelte";
+  import SettingCards from "./SettingCards.svelte";
   import Confirm from "../Confirm.svelte";
   import type { Schema } from "../../lib/api";
   import type { FormCtx } from "../../lib/form/ctx";
@@ -35,6 +37,18 @@
   const stores = ["steam", "gog"] as const;
   const storeName = { steam: "Steam", gog: "GOG" };
   const has = (k: string) => (game.stores as Record<string, unknown> | undefined)?.[k] !== undefined;
+
+  let alsoftCleared = $state(false);
+  function alsoftEdited(e: Event) {
+    const holder = (e.target as HTMLElement).closest("[data-path]");
+    if (!holder || !holder.getAttribute("data-path")?.includes('"alsoft_ini"')) return;
+    const install = game.install as Record<string, unknown> | undefined;
+    if (install?.alsoft_verified) {
+      delete install.alsoft_verified;
+      alsoftCleared = true;
+      changed();
+    }
+  }
 
   function changed() {
     tick++;
@@ -103,9 +117,18 @@
         {/each}
       </div>
     {:else if section === "audio"}
-      {#if fields.install}<SchemaField ctx={fctx} schema={fields.install} name="install" path={["install"]} label={t.sections.audio} />{/if}
+      <!-- Changing an alsoft.ini value means the old check no longer covers it. -->
+      <div oninput={alsoftEdited} onchange={alsoftEdited} role="presentation">
+        {#if fields.install}<SchemaField ctx={fctx} schema={fields.install} name="install" path={["install"]} label={t.sections.audio} />{/if}
+      </div>
+      {#if alsoftCleared}<p class="note" role="status">{t.alsoftCleared}</p>{/if}
     {:else}
-      <p class="muted">{t.useJson}</p>
+      <div class="stack">
+        <h3>{t.configFiles}</h3>
+        <FileCards ctx={fctx} />
+        <SettingCards ctx={fctx} kind="audio_settings" heading={t.audioSettings} />
+        <SettingCards ctx={fctx} kind="optional_settings" heading={t.optionalSettings} />
+      </div>
     {/if}
   </div>
   <Rail {problems} {json} {checking} onjump={jump} />
@@ -123,6 +146,8 @@
   .tabs button.on { color: var(--text); border-bottom-color: var(--brass); }
   .dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--red); }
   .stack { display: grid; gap: 12px; }
+  .stack h3 { margin: 4px 0 0; font-size: 14px; }
+  .note { margin: 0; color: var(--brass); font-size: 12.5px; }
   .row { display: flex; justify-content: space-between; align-items: center; }
   .quiet, .add { padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); color: var(--text); cursor: pointer; }
   .add { justify-self: start; }
