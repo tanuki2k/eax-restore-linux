@@ -5,7 +5,7 @@
 .f .req { margin-left: 3px; color: var(--brass); }
 .qm { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1px solid var(--line); border-radius: 50%; font-size: 10px; color: var(--mute); cursor: help; }
 .f .ctl { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-.f .ctl > input[type="text"], .f .ctl > input[type="number"], .f .ctl > select, .f .ctl > textarea { flex: 1; min-width: 0; }
+.f .ctl > input[type="text"], .f .ctl > input[type="number"], .f .ctl > select, .f .ctl > .rs, .f .ctl > textarea { flex: 1; min-width: 0; }
 .f input[type="text"], .f input[type="number"], .f textarea { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
 .f textarea { min-height: 86px; resize: vertical; }
 .f .counter { align-self: center; font-size: 11.5px; color: var(--mute); white-space: nowrap; }

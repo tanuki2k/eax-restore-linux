@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "../components/ui/Select.svelte";
   import { onMount } from "svelte";
   import { checkAgain, openInstall, queueSoundLog, setChoice, setTick, startRun, type GameCard, type Setup } from "../lib/api";
   import { extras as te, install as t } from "../lib/strings";
@@ -103,14 +104,13 @@
                 {#each sec.rows as row}
                   <Row dataRow={row.kind} label={row.title + (row.detected ? ` · ${t.detected}` : "")}>
                       <div class="opt">
-                        <select
-                          value={row.chosen}
+                        <Select
+                          value={String(row.chosen)}
                           disabled={busy}
-                          aria-label={row.title}
-                          onchange={(e) => run(() => setChoice(card.key, row.kind, Number(e.currentTarget.value)))}
-                        >
-                          {#each row.options as opt, i}<option value={i}>{opt.label}</option>{/each}
-                        </select>
+                          label={row.title}
+                          onchange={(v) => run(() => setChoice(card.key, row.kind, Number(v)))}
+                          choices={row.options.map((opt, i) => ({ id: String(i), text: opt.label }))}
+                        />
                         <span class="help">{row.options[row.chosen]?.help}</span>
                       </div>
                   </Row>

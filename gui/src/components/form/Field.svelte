@@ -29,6 +29,6 @@
 
 <style>
   .unsaved { padding: 6px 8px; margin: -6px -8px; border-radius: 8px; background: var(--brass-bg); box-shadow: inset 0 0 0 1px var(--brass-line); }
-  .bad :global(input), .bad :global(select), .bad :global(textarea) { border-color: var(--red); }
+  .bad :global(input), .bad :global(select), .bad :global(.face), .bad :global(textarea) { border-color: var(--red); }
   .err { color: var(--red); font-size: 12px; }
 </style>

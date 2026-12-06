@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "../ui/Select.svelte";
   import RatingSelect from "../ui/RatingSelect.svelte";
   import SchemaField from "./SchemaField.svelte";
   import Field from "./Field.svelte";
@@ -51,10 +52,13 @@
       {#snippet row(item, update)}
         {@const split = splitLocation(item)}
         {@const loc = { ...split, base: split.base || BASES[0] }}
-        <select value={loc.base} title={BASE_HELP[loc.base] ?? ""} onchange={(e) => update(joinLocation({ ...loc, base: e.currentTarget.value }))}>
-          {#each BASES as b}<option value={b} title={BASE_HELP[b]}>{b}</option>{/each}
-          {#if loc.base && !(BASES as readonly string[]).includes(loc.base)}<option value={loc.base}>{loc.base}</option>{/if}
-        </select>
+        <Select
+          value={loc.base}
+          title={BASE_HELP[loc.base] ?? ""}
+          label={lab}
+          onchange={(v) => update(joinLocation({ ...loc, base: v }))}
+          choices={[...BASES.map((b) => ({ id: b, text: b, title: BASE_HELP[b] })), ...(loc.base && !(BASES as readonly string[]).includes(loc.base) ? [{ id: loc.base, text: loc.base }] : [])]}
+        />
         <input type="text" placeholder={t.form.pathPlaceholder} value={loc.path} oninput={(e) => update(joinLocation({ ...loc, path: e.currentTarget.value }))} />
       {/snippet}
     </ListField>
@@ -78,10 +82,7 @@
   </Field>
 {:else if route === "choice"}
   <Field pkey={key} {error} {unsaved} label={lab} {help}>
-    <select value={typeof value === "string" ? value : ""} onchange={(e) => set(e.currentTarget.value)}>
-      <option value="">{noneLabel(path, s)}</option>
-      {#each choiceList as o}<option value={o}>{o}</option>{/each}
-    </select>
+    <Select value={typeof value === "string" ? value : ""} label={lab} onchange={set} choices={[{ id: "", text: noneLabel(path, s) }, ...choiceList.map((o) => ({ id: o, text: o }))]} />
   </Field>
 {:else if kind === "group"}
   <div class="group" class:unsaved data-path={key}>
@@ -100,10 +101,7 @@
   </Field>
 {:else if kind === "enum"}
   <Field pkey={key} {error} {unsaved} label={lab} {help}>
-    <select value={typeof value === "string" ? value : ""} onchange={(e) => set(e.currentTarget.value)}>
-      <option value="">{noneLabel(path, s)}</option>
-      {#each options as o}<option value={o}>{o}</option>{/each}
-    </select>
+    <Select value={typeof value === "string" ? value : ""} label={lab} onchange={set} choices={[{ id: "", text: noneLabel(path, s) }, ...options.map((o) => ({ id: o, text: o }))]} />
   </Field>
 {:else if kind === "boolean"}
   <Field pkey={key} {error} {unsaved} label={lab} {help}>

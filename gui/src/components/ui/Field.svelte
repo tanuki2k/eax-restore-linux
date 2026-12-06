@@ -15,4 +15,5 @@
   small { display: block; font-size: var(--fs-small); }
   .ctl { min-width: 0; }
   .ctl :global(input), .ctl :global(select), .ctl :global(textarea) { width: 100%; }
+  .ctl :global(.rs) { display: block; width: 100%; }
 </style>

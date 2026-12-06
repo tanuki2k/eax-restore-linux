@@ -66,6 +66,17 @@ button {
   outline-offset: 2px;
 }
 
+/* A text box or dropdown shows focus on its own border (brass, drawn 2px thick without moving anything),
+   not in a ring outside it. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+.dropdown-face:focus-visible {
+  outline: none;
+  border-color: var(--brass);
+  box-shadow: inset 0 0 0 1px var(--brass);
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

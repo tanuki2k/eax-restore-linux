@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "../components/ui/Select.svelte";
   import RatingSelect from "../components/ui/RatingSelect.svelte";
   import { onMount } from "svelte";
   import { checkCovers } from "../lib/coverCheck";
@@ -85,14 +86,9 @@
         <Chip on={kept.view === v} onclick={() => (kept.view = v)}>{library.views[v]} {applyFilters(games, filters(v)).length}</Chip>
       {/each}
     </div>
-    <RatingSelect bind:value={kept.rating} none={library.anyRating} label="Rating" />
-    <select bind:value={kept.store} aria-label="Store">
-      <option value="">{library.anyStore}</option>
-      {#each stores as s}<option value={s}>{storeLabel(s)}</option>{/each}
-    </select>
-    <select bind:value={kept.sort} aria-label="Sort by">
-      {#each Object.entries(library.sort) as [id, label]}<option value={id}>{label}</option>{/each}
-    </select>
+    <RatingSelect value={kept.rating} none={library.anyRating} label="Rating" onchange={(v) => (kept.rating = v)} />
+    <Select value={kept.store} label="Store" onchange={(v) => (kept.store = v)} choices={[{ id: "", text: library.anyStore }, ...stores.map((s) => ({ id: s, text: storeLabel(s) }))]} />
+    <Select value={kept.sort} label="Sort by" onchange={(v) => (kept.sort = v as typeof kept.sort)} choices={Object.entries(library.sort).map(([id, text]) => ({ id, text }))} />
     <div class="toggle">
       <button class:on={kept.layout === "grid"} onclick={() => (kept.layout = "grid")} aria-label={library.grid} aria-pressed={kept.layout === "grid"}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg>

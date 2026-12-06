@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "../components/ui/Select.svelte";
   import { onMount } from "svelte";
   import type { GameCard as Card } from "../lib/api";
   import {
@@ -98,13 +99,8 @@
           </Chip>
         {/each}
       </div>
-      <select bind:value={ed.store} aria-label="Store">
-        <option value="">{t.anyStore}</option>
-        {#each Object.entries(t.stores) as [id, label]}<option value={id}>{label}</option>{/each}
-      </select>
-      <select bind:value={ed.sort} aria-label="Sort by">
-        {#each Object.entries(t.sorts) as [id, label]}<option value={id}>{label}</option>{/each}
-      </select>
+      <Select value={ed.store} label="Store" onchange={(v) => (ed.store = v)} choices={[{ id: "", text: t.anyStore }, ...Object.entries(t.stores).map(([id, text]) => ({ id, text }))]} />
+      <Select value={ed.sort} label="Sort by" onchange={(v) => (ed.sort = v as typeof ed.sort)} choices={Object.entries(t.sorts).map(([id, text]) => ({ id, text }))} />
       <div class="toggle">
         <button class:on={ed.layout === "grid"} onclick={() => (ed.layout = "grid")} aria-label={library.grid} aria-pressed={ed.layout === "grid"}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg>

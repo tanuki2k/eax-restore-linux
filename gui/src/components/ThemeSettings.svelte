@@ -5,7 +5,7 @@
   import { appearance as t } from "../lib/strings";
   import Card from "./ui/Card.svelte";
 
-  const sorted = (scheme: Theme["scheme"]) => THEMES.filter((x) => x.scheme === scheme);
+  const sorted = (scheme: Theme["scheme"]) => THEMES.filter((x) => x.scheme === scheme).sort((a, b) => a.name.localeCompare(b.name));
   const light = THEMES.find((x) => x.id === "profiler-light")!;
 </script>
 

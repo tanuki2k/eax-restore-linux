@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "../components/ui/Select.svelte";
   import { onMount } from "svelte";
   import { chooseSetting, getSettings, loadBuilds, resetSettings, type Setting } from "../lib/api";
   import { settings as t } from "../lib/strings";
@@ -97,9 +98,7 @@
                     onchange={(id) => pick(field, Number(id))}
                   />
                 {:else}
-                  <select value={row.selected} aria-label={row.title} onchange={(e) => pick(field, Number(e.currentTarget.value))}>
-                    {#each row.options as opt, i}<option value={i}>{opt.label.startsWith("Latest") ? "Latest" : opt.label}</option>{/each}
-                  </select>
+                  <Select value={String(row.selected)} label={row.title} onchange={(v) => pick(field, Number(v))} choices={row.options.map((opt, i) => ({ id: String(i), text: opt.label.startsWith("Latest") ? "Latest" : opt.label }))} />
                 {/if}
               </Row>
             {/if}
