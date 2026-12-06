@@ -166,6 +166,7 @@
 </div>
 
 <style>
-  .shell { display: grid; grid-template-columns: 232px 1fr; height: 100vh; }
-  main { overflow: auto; }
+  /* The row is pinned to the window's height, or a long page stretches it and the whole window scrolls instead of main. */
+  .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; overflow: hidden; }
+  main { overflow: auto; min-height: 0; }
 </style>
