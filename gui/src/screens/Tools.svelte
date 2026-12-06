@@ -3,6 +3,9 @@
   import { listGames, type GameCard } from "../lib/api";
   import { installedGames, TOOLS, type InstalledGame, type Tool } from "../lib/tools";
   import { tools as t } from "../lib/strings";
+  import PageHeader from "../components/ui/PageHeader.svelte";
+  import Button from "../components/ui/Button.svelte";
+  import Card from "../components/ui/Card.svelte";
 
   let { onpick, onlibrary }: { onpick: (card: GameCard, row: string) => void; onlibrary: () => void } =
     $props();
@@ -21,53 +24,72 @@
       loading = false;
     }
   });
+
+  // A small line icon for each tool's tile.
+  const icons: Record<string, string> = {
+    "game-settings": "M4 6h16M4 12h16M4 18h16",
+    speakers: "M11 5L6 9H3v6h3l5 4zM15 9a4 4 0 010 6",
+    "sound-log": "M4 6h16M4 12h10M4 18h14",
+    vcrun: "M12 4v10M8 10l4 4 4-4M5 19h14",
+    "eax-unified": "M3 12h3l3-7 4 14 3-7h5",
+    "direct-music": "M9 18V6l10-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z",
+  };
 </script>
 
 <section>
-  <h1>{t.title}</h1>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <PageHeader title={tool ? tool.title : t.title}>
+    {#snippet actions()}{#if tool}<Button onclick={() => (tool = null)}>← {t.back}</Button>{/if}{/snippet}
+  </PageHeader>
 
-  {#if tool}
-    {@const picked = tool}
-    <button class="back" onclick={() => (tool = null)}>← {t.back}</button>
-    <h2>{picked.title}</h2>
-    <p class="mute">{picked.blurb}</p>
-    {#if loading}
-      <p class="mute">…</p>
-    {:else if games.length === 0}
-      <p>{t.none}</p>
-      <button onclick={onlibrary}>{t.toLibrary}</button>
+  <div class="page">
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+    {#if tool}
+      {@const picked = tool}
+      <Card title={picked.title}>
+        <p class="mute">{picked.blurb}</p>
+        {#if loading}
+          <p class="mute">…</p>
+        {:else if games.length === 0}
+          <p class="gap">{t.none}</p>
+          <Button onclick={onlibrary}>{t.toLibrary}</Button>
+        {:else}
+          <p class="mute gap">{t.pickGame}</p>
+          <ul class="games">
+            {#each games as g (g.card.key)}
+              <li><Button onclick={() => onpick(g.card, picked.row)}>{g.label}</Button></li>
+            {/each}
+          </ul>
+        {/if}
+      </Card>
     {:else}
-      <p class="mute">{t.pickGame}</p>
-      <ul class="games">
-        {#each games as g (g.card.key)}
-          <li><button onclick={() => onpick(g.card, picked.row)}>{g.label}</button></li>
+      <p class="mute intro">{t.intro}</p>
+      <div class="tiles">
+        {#each TOOLS as item (item.id)}
+          <article class="tile">
+            <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[item.id] ?? icons["game-settings"]} /></svg></span>
+            <h3>{item.title}</h3>
+            <p class="mute">{item.blurb}</p>
+            <div><Button onclick={() => (tool = item)}>{t.open}</Button></div>
+          </article>
         {/each}
-      </ul>
+      </div>
     {/if}
-  {:else}
-    <p class="mute">{t.intro}</p>
-    <div class="tiles">
-      {#each TOOLS as item (item.id)}
-        <button class="tile" onclick={() => (tool = item)}>
-          <strong>{item.title}</strong>
-          <span class="mute">{item.blurb}</span>
-        </button>
-      {/each}
-    </div>
-  {/if}
+  </div>
 </section>
 
 <style>
-  section { padding: 22px 28px 40px; max-width: 900px; }
-  h1 { font-size: 22px; margin-bottom: 6px; }
-  h2 { margin: 18px 0 6px; font-size: 16px; }
+  .page { padding: 24px 28px 40px; }
+  .intro { margin-bottom: 18px; }
+  .gap { margin: 12px 0; }
   .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 16px; }
-  .tile { display: grid; gap: 6px; align-content: start; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); text-align: left; cursor: pointer; }
-  .tile:hover { border-color: var(--brass); }
-  .games { display: grid; gap: 6px; padding: 0; list-style: none; margin-top: 8px; }
-  .games button, .back, section > button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); cursor: pointer; }
-  .back { position: sticky; top: 10px; z-index: 5; margin-bottom: 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+  .tile { display: grid; gap: 8px; align-content: start; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+  .icon { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 4px; border-radius: 8px; background: var(--panel2); color: var(--brass); }
+  svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  h3 { font-size: 15px; font-weight: 600; }
+  .tile p { font-size: 13.5px; }
+  .tile div { margin-top: 6px; }
+  .games { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
 </style>

@@ -164,6 +164,7 @@ export const tools = {
   none: "None of your games can use this tool yet.",
   toLibrary: "Go to the Library",
   back: "Back to the tools",
+  open: "Choose a game",
   gameSettings: {
     title: "Game settings",
     blurb: "Turn a game's EAX options and other settings on or off.",
