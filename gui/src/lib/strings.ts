@@ -332,7 +332,6 @@ export const artwork = {
   keyHelp: "Finds tall covers for games that only have a wide banner. Get a free key at steamgriddb.com under Preferences, then API.",
   sends: "With a key saved, a game that has no tall cover is looked up on SteamGridDB by its Steam ID, or by its name if it has no Steam ID.",
   placeholder: "Paste your key",
-  isSet: "A key is saved.",
   save: "Save key",
   remove: "Remove key",
   saved: "Key saved. Looking for covers…",

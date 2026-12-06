@@ -90,13 +90,13 @@
                 {#if row.options.length <= 4}
                   <Segmented
                     label={row.title}
-                    options={row.options.map((o, i) => ({ id: String(i), label: t.short[field]?.[o.label] ?? o.label }))}
+                    options={row.options.map((o, i) => ({ id: String(i), label: t.short[field]?.[o.label] ?? (o.label.startsWith("Latest") ? "Latest" : o.label) }))}
                     value={String(row.selected)}
                     onchange={(id) => pick(field, Number(id))}
                   />
                 {:else}
                   <select value={row.selected} aria-label={row.title} onchange={(e) => pick(field, Number(e.currentTarget.value))}>
-                    {#each row.options as opt, i}<option value={i}>{opt.label}</option>{/each}
+                    {#each row.options as opt, i}<option value={i}>{opt.label.startsWith("Latest") ? "Latest" : opt.label}</option>{/each}
                   </select>
                 {/if}
               </Row>

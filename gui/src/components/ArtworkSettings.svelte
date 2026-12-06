@@ -52,9 +52,12 @@
   <Card>
     <Row label={t.key} hint={t.keyHelp}>
       <form onsubmit={(e) => { e.preventDefault(); void save(); }}>
-        <input type="password" autocomplete="off" spellcheck="false" bind:value={key} placeholder={isSet ? t.isSet : t.placeholder} aria-label={t.key} />
-        <Button type="submit" disabled={busy || !key.trim()}>{t.save}</Button>
-        {#if isSet}<Button kind="danger" disabled={busy} onclick={remove}>{t.remove}</Button>{/if}
+        <input type="password" autocomplete="off" spellcheck="false" bind:value={key} placeholder={isSet ? "••••••••••••••••" : t.placeholder} aria-label={t.key} />
+        {#if key.trim() || !isSet}
+          <Button type="submit" kind="primary" disabled={busy || !key.trim()}>{t.save}</Button>
+        {:else}
+          <Button kind="danger" disabled={busy} onclick={remove}>{t.remove}</Button>
+        {/if}
       </form>
     </Row>
     <p class="note">{t.sends}</p>
