@@ -162,3 +162,37 @@ pub async fn check_again(
 pub fn close_install(state: State<'_, AppState>, key: String) {
     crate::install::close_install(&state.sessions, &key);
 }
+
+#[tauri::command]
+pub fn review_install(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<crate::review::ReviewDto, String> {
+    crate::review::review_install(&state.sessions, &key)
+}
+
+#[tauri::command]
+pub fn review_apply(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<crate::review::ReviewDto, String> {
+    crate::review::review_apply(&state.sessions, &key)
+}
+
+#[tauri::command]
+pub fn review_uninstall(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<crate::review::UninstallDto, String> {
+    crate::review::review_uninstall(&state.sessions, &key, &state.home)
+}
+
+#[tauri::command]
+pub fn set_uninstall_option(
+    state: State<'_, AppState>,
+    key: String,
+    option: String,
+    on: bool,
+) -> Result<crate::review::UninstallDto, String> {
+    crate::review::set_uninstall_option(&state.sessions, &key, &option, on, &state.home)
+}

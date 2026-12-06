@@ -1,0 +1,346 @@
+//! What the window shows before anything changes: the install's plan, the
+//! changes an Apply would make, and what an uninstall would take out. The
+//! jobs that carry each one out stay in the session until the player agrees.
+
+use crate::install::{with_session, Pending, Sessions};
+use eax_restore::panel::{Panel, Review};
+use serde::Serialize;
+use std::path::Path;
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct LineDto {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct ReviewDto {
+    pub title: String,
+    pub heading: String,
+    pub lines: Vec<LineDto>,
+    /// The heading opens with a warning, so the safe answer should come first.
+    pub caution: bool,
+    pub nothing_to_do: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct FileDto {
+    pub path: String,
+    /// The game's own file is put back in its place.
+    pub restores: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct UninstallOptionDto {
+    pub id: &'static str,
+    pub label: String,
+    pub on: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct UninstallDto {
+    pub files: Vec<FileDto>,
+    /// Files the install added that something else has since replaced; they stay.
+    pub replaced: Vec<String>,
+    /// Other games using the same prefix, which keeps its files for now.
+    pub shared_with: usize,
+    /// Only the choices that apply to this game.
+    pub options: Vec<UninstallOptionDto>,
+}
+
+fn not_ready(p: &Panel) -> Option<String> {
+    (p.gate.is_some() || p.problem.is_some()).then(|| {
+        format!(
+            "{} can't be set up yet. Fix what the checks found, then check again.",
+            p.name
+        )
+    })
+}
+
+fn dto(r: &Review) -> ReviewDto {
+    ReviewDto {
+        title: r.title.to_string(),
+        heading: r.heading.clone(),
+        lines: r
+            .lines
+            .iter()
+            .map(|(label, value)| LineDto {
+                label: label.clone(),
+                value: value.clone(),
+            })
+            .collect(),
+        caution: r.caution,
+        nothing_to_do: r.jobs.is_empty(),
+    }
+}
+
+fn review(
+    sessions: &Sessions,
+    key: &str,
+    make: impl FnOnce(&Panel) -> Review,
+) -> Result<ReviewDto, String> {
+    with_session(sessions, key, |s| {
+        if let Some(why) = not_ready(&s.panel) {
+            return Err(why);
+        }
+        let r = make(&s.panel);
+        let out = dto(&r);
+        s.pending = Some(Pending::Jobs(r.jobs));
+        Ok(out)
+    })
+}
+
+pub fn review_install(sessions: &Sessions, key: &str) -> Result<ReviewDto, String> {
+    review(sessions, key, Panel::review_install)
+}
+
+pub fn review_apply(sessions: &Sessions, key: &str) -> Result<ReviewDto, String> {
+    review(sessions, key, Panel::review_apply)
+}
+
+fn uninstall_dto(v: &eax_restore::panel::UninstallView, home: &Path) -> UninstallDto {
+    let tilde = |p: &Path| eax_restore::library::tilde(p, home);
+    let s = &v.survey;
+    let mut options = Vec::new();
+    if !s.settings.is_empty() {
+        let titles: Vec<&str> = s.settings.iter().map(|g| g.title.as_str()).collect();
+        options.push(UninstallOptionDto {
+            id: "put_back_settings",
+            label: format!("Put back the game's settings: {}", titles.join(", ")),
+            on: v.put_back_settings,
+        });
+    }
+    if !s.launcher_lines().is_empty() {
+        options.push(UninstallOptionDto {
+            id: "keep_override",
+            label: "Keep the DLL override in the launcher".into(),
+            on: v.keep_override,
+        });
+    }
+    if let Some(t) = &s.sound_log {
+        options.push(UninstallOptionDto {
+            id: "turn_off_sound_log",
+            label: format!("Turn off sound logging in {}", t.launcher.label()),
+            on: v.turn_off_sound_log,
+        });
+    }
+    if s.vcrun_present {
+        options.push(UninstallOptionDto {
+            id: "remove_vcrun",
+            label: "Remove Microsoft's VC++ 2022 runtime from the prefix".into(),
+            on: v.remove_vcrun,
+        });
+    }
+    UninstallDto {
+        files: s
+            .files
+            .iter()
+            .map(|r| FileDto {
+                path: tilde(&r.path),
+                restores: r.backup.is_some(),
+            })
+            .collect(),
+        replaced: s.replaced.iter().map(|p| tilde(p)).collect(),
+        shared_with: s.shared_with.len(),
+        options,
+    }
+}
+
+pub fn review_uninstall(
+    sessions: &Sessions,
+    key: &str,
+    home: &Path,
+) -> Result<UninstallDto, String> {
+    with_session(sessions, key, |s| {
+        let view = s.panel.uninstall_view().ok_or_else(|| {
+            format!(
+                "Couldn't find anything from the EAX fix to remove from {}.",
+                s.panel.name
+            )
+        })?;
+        let out = uninstall_dto(&view, home);
+        s.pending = Some(Pending::Uninstall(view));
+        Ok(out)
+    })
+}
+
+/// Turns one of the uninstall's choices on or off.
+pub fn set_uninstall_option(
+    sessions: &Sessions,
+    key: &str,
+    option: &str,
+    on: bool,
+    home: &Path,
+) -> Result<UninstallDto, String> {
+    with_session(sessions, key, |s| {
+        let Some(Pending::Uninstall(v)) = &mut s.pending else {
+            return Err("There's no uninstall open for this game.".to_string());
+        };
+        let applies = uninstall_dto(v, home)
+            .options
+            .iter()
+            .any(|o| o.id == option);
+        if !applies {
+            return Err("That choice doesn't apply to this game.".to_string());
+        }
+        match option {
+            "put_back_settings" => v.put_back_settings = on,
+            "keep_override" => v.keep_override = on,
+            "turn_off_sound_log" => v.turn_off_sound_log = on,
+            _ => v.remove_vcrun = on,
+        }
+        Ok(uninstall_dto(v, home))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::install::{open_install, set_choice, Pending, Sessions};
+    use crate::testing::*;
+    use eax_restore::prefs::Prefs;
+
+    fn open(w: &World, ss: &Sessions) {
+        open_install(
+            &w.home,
+            Some(&w.db),
+            Prefs::default(),
+            offline(),
+            ss,
+            &w.key,
+        )
+        .unwrap();
+    }
+
+    const BUILT_IN: &str = r#"{"games":[{"id":"test-game","name":"Test Game","exe":"game.exe",
+        "stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d","built_in":true}}]}"#;
+
+    #[test]
+    fn review_install_lists_the_plan_summary() {
+        let w = world();
+        let ss = sessions();
+        open(&w, &ss);
+        let r = review_install(&ss, &w.key).unwrap();
+        assert_eq!(r.title, "Install");
+        assert_eq!(r.heading, "Ready to install the EAX fix for Test Game:");
+        assert!(r
+            .lines
+            .iter()
+            .any(|l| l.label == "Audio engine" && l.value == "DSOAL with OpenAL Soft"));
+        assert!(!r.caution && !r.nothing_to_do);
+        assert!(matches!(
+            ss.lock().unwrap()[&w.key].pending,
+            Some(Pending::Jobs(_))
+        ));
+    }
+
+    #[test]
+    fn a_caution_is_flagged_and_leads_the_heading() {
+        let w = world_with(BUILT_IN);
+        let ss = sessions();
+        open(&w, &ss);
+        let r = review_install(&ss, &w.key).unwrap();
+        assert!(r.caution);
+        assert!(r
+            .heading
+            .ends_with("Ready to install the EAX fix for Test Game:"));
+        assert!(r.heading.len() > "Ready to install the EAX fix for Test Game:".len());
+    }
+
+    #[test]
+    fn a_game_that_cant_be_set_up_yet_has_no_review() {
+        let w = world();
+        std::fs::remove_dir_all(w.prefix()).unwrap();
+        let ss = sessions();
+        open(&w, &ss);
+        let err = review_install(&ss, &w.key).unwrap_err();
+        assert!(err.contains("can't be set up yet"), "{err}");
+    }
+
+    #[test]
+    fn apply_with_no_changes_has_nothing_to_do() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        open(&w, &ss);
+        let r = review_apply(&ss, &w.key).unwrap();
+        assert!(r.nothing_to_do && r.lines.is_empty());
+    }
+
+    #[test]
+    fn apply_after_a_choice_change_lists_it() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        open(&w, &ss);
+        set_choice(&ss, &w.key, "speakers", 0).unwrap();
+        let r = review_apply(&ss, &w.key).unwrap();
+        assert!(!r.nothing_to_do && !r.lines.is_empty());
+    }
+
+    #[test]
+    fn changing_a_choice_drops_the_review_that_was_lined_up() {
+        let w = world();
+        let ss = sessions();
+        open(&w, &ss);
+        review_install(&ss, &w.key).unwrap();
+        set_choice(&ss, &w.key, "speakers", 2).unwrap();
+        assert!(ss.lock().unwrap()[&w.key].pending.is_none());
+    }
+
+    #[test]
+    fn uninstall_review_for_a_game_with_nothing_installed_is_a_readable_error() {
+        let w = world();
+        let ss = sessions();
+        open(&w, &ss);
+        let err = review_uninstall(&ss, &w.key, &w.home).unwrap_err();
+        assert!(err.contains("Couldn't find anything"), "{err}");
+    }
+
+    #[test]
+    fn uninstall_review_lists_the_files_and_the_choices_that_apply() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        open(&w, &ss);
+        let u = review_uninstall(&ss, &w.key, &w.home).unwrap();
+        assert!(u.files.iter().any(|f| f.path.ends_with("dsound.dll")));
+        let ids: Vec<_> = u.options.iter().map(|o| o.id).collect();
+        assert!(ids.contains(&"remove_vcrun"), "{ids:?}");
+        assert!(!ids.contains(&"keep_override"), "{ids:?}");
+    }
+
+    #[test]
+    fn uninstall_options_are_kept_in_the_session() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        open(&w, &ss);
+        review_uninstall(&ss, &w.key, &w.home).unwrap();
+        let u = set_uninstall_option(&ss, &w.key, "remove_vcrun", true, &w.home).unwrap();
+        assert!(u.options.iter().any(|o| o.id == "remove_vcrun" && o.on));
+        assert!(matches!(
+            &ss.lock().unwrap()[&w.key].pending,
+            Some(Pending::Uninstall(v)) if v.remove_vcrun
+        ));
+    }
+
+    #[test]
+    fn an_option_that_doesnt_apply_or_doesnt_exist_is_an_error() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        open(&w, &ss);
+        review_uninstall(&ss, &w.key, &w.home).unwrap();
+        assert!(set_uninstall_option(&ss, &w.key, "keep_override", true, &w.home).is_err());
+        assert!(set_uninstall_option(&ss, &w.key, "colour", true, &w.home).is_err());
+    }
+
+    #[test]
+    fn an_uninstall_option_with_no_review_open_is_an_error() {
+        let w = world();
+        let ss = sessions();
+        open(&w, &ss);
+        assert!(set_uninstall_option(&ss, &w.key, "remove_vcrun", true, &w.home).is_err());
+    }
+}

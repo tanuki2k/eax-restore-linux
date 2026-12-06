@@ -13,7 +13,21 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::Mutex;
 
-pub type Sessions = Mutex<HashMap<String, Panel>>;
+/// What a review has lined up to run once the player agrees.
+pub enum Pending {
+    // Read once a run starts (Task 4 of the plan), which removes this.
+    #[expect(dead_code)]
+    Jobs(Vec<eax_restore::panel::Job>),
+    Uninstall(eax_restore::panel::UninstallView),
+}
+
+/// An open install page: the panel, and the review the player is looking at.
+pub struct Session {
+    pub panel: Panel,
+    pub pending: Option<Pending>,
+}
+
+pub type Sessions = Mutex<HashMap<String, Session>>;
 
 const BUSY: &str = "The install page is busy. Try again in a moment.";
 const NOT_OPEN: &str = "That page isn't open any more. Go back and open the game again.";
@@ -223,21 +237,37 @@ pub fn open_install(
         panel.set_build_info(info.clone());
     }
     let dto = setup(key, &mut panel);
-    sessions
-        .lock()
-        .map_err(|_| BUSY.to_string())?
-        .insert(key.to_string(), panel);
+    sessions.lock().map_err(|_| BUSY.to_string())?.insert(
+        key.to_string(),
+        Session {
+            panel,
+            pending: None,
+        },
+    );
     Ok(dto)
 }
 
+/// Runs `f` on the open session for `key`.
+pub(crate) fn with_session<T>(
+    sessions: &Sessions,
+    key: &str,
+    f: impl FnOnce(&mut Session) -> Result<T, String>,
+) -> Result<T, String> {
+    let mut all = sessions.lock().map_err(|_| BUSY.to_string())?;
+    f(all.get_mut(key).ok_or(NOT_OPEN)?)
+}
+
+/// Runs `f` on the panel. Any change to the choices makes the review the
+/// player was looking at out of date, so it's dropped.
 fn with_panel<T>(
     sessions: &Sessions,
     key: &str,
     f: impl FnOnce(&mut Panel) -> Result<T, String>,
 ) -> Result<T, String> {
-    let mut all = sessions.lock().map_err(|_| BUSY.to_string())?;
-    let panel = all.get_mut(key).ok_or(NOT_OPEN)?;
-    f(panel)
+    with_session(sessions, key, |s| {
+        s.pending = None;
+        f(&mut s.panel)
+    })
 }
 
 pub fn set_choice(
@@ -281,54 +311,8 @@ pub fn close_install(sessions: &Sessions, key: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::*;
     use std::fs;
-    use std::path::{Path, PathBuf};
-
-    const DB: &str = r#"{"games":[{"id":"test-game","name":"Test Game","released":"2000-01-01",
-        "exe":"game.exe","stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d"}}]}"#;
-
-    fn touch(path: &Path, text: &str) {
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
-    }
-
-    /// A Steam game with a prefix, as the TUI's own panel tests build one.
-    fn world() -> (tempfile::TempDir, PathBuf, PathBuf, String) {
-        let tmp = tempfile::tempdir().unwrap();
-        let home = tmp.path().join("home");
-        let steam = home.join(".local/share/Steam/steamapps");
-        touch(
-            &steam.join("appmanifest_424242.acf"),
-            "\"AppState\"\n{\n\t\"appid\"\t\t\"424242\"\n\t\"name\"\t\t\"Test Game\"\n\t\"installdir\"\t\t\"Test Game\"\n}\n",
-        );
-        touch(
-            &steam.join("libraryfolders.vdf"),
-            &format!(
-                "\"libraryfolders\"\n{{\n\t\"0\"\n\t{{\n\t\t\"path\"\t\t\"{}\"\n\t}}\n}}\n",
-                steam.parent().unwrap().display()
-            ),
-        );
-        fs::create_dir_all(steam.join("compatdata/424242/pfx/drive_c/windows/syswow64")).unwrap();
-        let game = steam.join("common/Test Game");
-        fs::create_dir_all(&game).unwrap();
-        let exe = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/pe32.exe");
-        fs::copy(exe, game.join("game.exe")).unwrap();
-        let db = tmp.path().join("db.json");
-        touch(&db, DB);
-        let lib = crate::state::library(&home, Some(&db), &tmp.path().join("p.json")).unwrap();
-        let key = lib.games[0].key.clone();
-        (tmp, home, db, key)
-    }
-
-    /// Build lists already in hand, so nothing asks GitHub.
-    fn offline() -> Option<&'static BuildInfo> {
-        static INFO: std::sync::OnceLock<BuildInfo> = std::sync::OnceLock::new();
-        Some(INFO.get_or_init(BuildInfo::default))
-    }
-
-    fn sessions() -> Sessions {
-        Sessions::default()
-    }
 
     fn row<'a>(s: &'a SetupDto, kind: &str) -> &'a RowDto {
         s.sections
@@ -340,7 +324,8 @@ mod tests {
 
     #[test]
     fn opening_gives_the_rows_checks_and_a_verdict() {
-        let (_t, home, db, key) = world();
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
         let s = open_install(
             &home,
             Some(&db),
@@ -369,7 +354,8 @@ mod tests {
 
     #[test]
     fn a_game_with_no_prefix_has_a_gate_and_says_why() {
-        let (_t, home, db, key) = world();
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
         fs::remove_dir_all(home.join(".local/share/Steam/steamapps/compatdata/424242")).unwrap();
         let s = open_install(
             &home,
@@ -386,21 +372,23 @@ mod tests {
 
     #[test]
     fn setting_a_choice_changes_the_stored_plan() {
-        let (_t, home, db, key) = world();
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
         let ss = sessions();
         let before =
             open_install(&home, Some(&db), Prefs::default(), offline(), &ss, &key).unwrap();
         let after = set_choice(&ss, &key, "speakers", 2).unwrap();
         assert_eq!(row(&after, "speakers").chosen, 2);
         assert_ne!(row(&before, "speakers").chosen, 2);
-        let speakers = ss.lock().unwrap()[&key].plan().speakers;
-        let default = ss.lock().unwrap()[&key].facts.default_plan().speakers;
+        let speakers = ss.lock().unwrap()[&key].panel.plan().speakers;
+        let default = ss.lock().unwrap()[&key].panel.facts.default_plan().speakers;
         assert_ne!(speakers, default);
     }
 
     #[test]
     fn an_unknown_row_or_option_is_an_error_not_a_panic() {
-        let (_t, home, db, key) = world();
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
         let ss = sessions();
         open_install(&home, Some(&db), Prefs::default(), offline(), &ss, &key).unwrap();
         assert!(set_choice(&ss, &key, "colour", 0).is_err());
@@ -410,7 +398,8 @@ mod tests {
 
     #[test]
     fn an_unknown_game_setting_is_an_error() {
-        let (_t, home, db, key) = world();
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
         let ss = sessions();
         open_install(&home, Some(&db), Prefs::default(), offline(), &ss, &key).unwrap();
         assert!(set_tick(&ss, &key, "No such setting", true).is_err());
@@ -418,7 +407,8 @@ mod tests {
 
     #[test]
     fn a_game_whose_folder_has_gone_is_a_readable_error() {
-        let (_t, home, db, key) = world();
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
         fs::remove_dir_all(home.join(".local/share/Steam/steamapps/common/Test Game")).unwrap();
         let err = open_install(
             &home,
@@ -434,7 +424,8 @@ mod tests {
 
     #[test]
     fn a_database_game_that_isnt_here_cant_be_opened() {
-        let (t, home, _db, _key) = world();
+        let w = world();
+        let (t, home) = (&w.tmp, w.home.clone());
         let db = t.path().join("two.json");
         touch(
             &db,
@@ -458,7 +449,8 @@ mod tests {
 
     #[test]
     fn opening_twice_starts_again_from_the_defaults() {
-        let (_t, home, db, key) = world();
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
         let ss = sessions();
         open_install(&home, Some(&db), Prefs::default(), offline(), &ss, &key).unwrap();
         set_choice(&ss, &key, "speakers", 2).unwrap();
@@ -469,7 +461,8 @@ mod tests {
 
     #[test]
     fn closing_drops_the_session() {
-        let (_t, home, db, key) = world();
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
         let ss = sessions();
         open_install(&home, Some(&db), Prefs::default(), offline(), &ss, &key).unwrap();
         close_install(&ss, &key);
@@ -478,7 +471,8 @@ mod tests {
 
     #[test]
     fn check_again_reads_the_game_again() {
-        let (_t, home, db, key) = world();
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
         let ss = sessions();
         let prefix = home.join(".local/share/Steam/steamapps/compatdata/424242");
         let moved = home.join("prefix-away");

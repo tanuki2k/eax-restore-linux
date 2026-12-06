@@ -3,8 +3,11 @@ mod commands;
 mod detail;
 mod install;
 mod model;
+mod review;
 mod settings;
 mod state;
+#[cfg(test)]
+mod testing;
 
 pub fn run() {
     let app_state = state::AppState::from_env().expect("HOME is not set");
@@ -25,6 +28,10 @@ pub fn run() {
             commands::set_tick,
             commands::check_again,
             commands::close_install,
+            commands::review_install,
+            commands::review_apply,
+            commands::review_uninstall,
+            commands::set_uninstall_option,
         ])
         .run(tauri::generate_context!())
         .expect("the window failed to start");
