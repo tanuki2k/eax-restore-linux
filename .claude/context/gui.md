@@ -66,6 +66,12 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `rows.ts`, `unsaved.ts`. The Svelte files are layout over those. Fields are generated from
   `data/schema.json` through the `editor_schema` and `editor_validate` commands; each carries a
   `data-path` so a problem can find it. `lib/guard.svelte.ts` tells `App` there are unwritten changes.
+- **Shared UI parts** (`src/components/ui/`, tokens in `src/lib/tokens.css`; plan
+  `docs/superpowers/plans/2026-12-06-gui-ui-pass.md`): `Button`, `Pill`, `Chip`, `Toggle`, `Segmented`,
+  `Tabs`, `Stepper`, `PageHeader` (sticky, 62px by default via `--head-h`), `Card`, `Row`, `Field`. The
+  mockup CSS in `~/Pictures/scratchpad/` is the spec. A screen uses these; it doesn't define its own
+  buttons, cards or header bars. In Editor mode the sidebar swaps the nav for the editor's game list
+  (`EditorList`, state in `lib/editorList.svelte.ts`) and a footer (`EditorFooter`).
 - **Not built yet:** in milestone 3 Submit, AI, Manage installs and a theme switch. Later, in milestone 3: Add a game
   (needs a folder picker; plan drafted and deferred), the update banner and a theme switch.
   There is no Uninstall everything tool: the script and TUI don't have one. See the plan files in `docs/superpowers/plans/`.

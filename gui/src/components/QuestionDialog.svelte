@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Answer, RunQuestion } from "../lib/api";
   import { run as t } from "../lib/strings";
+  import Button from "./ui/Button.svelte";
 
   let { question, onanswer }: { question: RunQuestion; onanswer: (a: Answer) => void } = $props();
 
@@ -16,10 +17,10 @@
     {/if}
     <div class="actions">
       {#if question.waiting}
-        <button onclick={() => onanswer("no")}>{t.skip}</button>
+        <Button onclick={() => onanswer("no")}>{t.skip}</Button>
       {:else}
-        <button onclick={() => onanswer("no")}>{t.no}</button>
-        <button class="primary" onclick={() => onanswer("yes")}>{t.yes}</button>
+        <Button onclick={() => onanswer("no")}>{t.no}</Button>
+        <Button kind="primary" onclick={() => onanswer("yes")}>{t.yes}</Button>
       {/if}
     </div>
   </div>
@@ -32,6 +33,4 @@
   .ask { font-weight: 600; }
   .mute { margin-top: 6px; color: var(--mute); }
   .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-  button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); cursor: pointer; }
-  .primary { background: var(--brass); border-color: var(--brass); color: #11161a; font-weight: 600; }
 </style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { openFolder } from "../lib/api";
   import { extras as t } from "../lib/strings";
+  import Button from "./ui/Button.svelte";
 
   let { key }: { key: string } = $props();
   let error: string | null = $state(null);
@@ -15,10 +16,9 @@
   }
 </script>
 
-<button onclick={open}>{t.openFolder}</button>
+<Button onclick={open}>{t.openFolder}</Button>
 {#if error}<span class="error" role="alert">{error}</span>{/if}
 
 <style>
-  button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); cursor: pointer; }
   .error { margin-left: 10px; color: var(--red); }
 </style>
