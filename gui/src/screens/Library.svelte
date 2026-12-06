@@ -94,8 +94,18 @@
 </section>
 
 <style>
-  section { padding: 22px 28px; }
-  header { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; }
+  section { padding: 0 28px 22px; }
+  /* Stays at the top of the window while the games scroll under it. */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 22px 0 14px;
+    background: var(--bg);
+  }
   input, select, .toggle button, .note button {
     padding: 7px 10px;
     border: 1px solid var(--line);
