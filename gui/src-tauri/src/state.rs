@@ -95,7 +95,14 @@ pub fn library(
     Ok(LibraryDto {
         games: entries
             .iter()
-            .map(|e| model::card(e, &favourites, art::cover_for(e, home)))
+            .map(|e| {
+                model::card(
+                    e,
+                    &favourites,
+                    art::cover_for(e, home),
+                    art::icon_for(e, home),
+                )
+            })
             .collect(),
     })
 }
@@ -109,7 +116,7 @@ pub fn game_detail(
     let entries = entries(home, own_db)?;
     entries
         .iter()
-        .find(|e| model::card(e, &BTreeSet::new(), None).key == key)
+        .find(|e| model::card(e, &BTreeSet::new(), None, None).key == key)
         .map(crate::detail::detail)
         .ok_or_else(|| {
             "That game isn't in your library any more. Go back to the library and pick another."

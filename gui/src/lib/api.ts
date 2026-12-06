@@ -17,6 +17,8 @@ export interface GameCard {
   status: StatusKind;
   favourite: boolean;
   art: string | null;
+  /** A small square icon for the list view, when the store has one. */
+  icon: string | null;
 }
 
 export interface Library {

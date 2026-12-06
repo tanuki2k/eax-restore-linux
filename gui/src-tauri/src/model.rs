@@ -53,6 +53,8 @@ pub struct GameCard {
     pub status: StatusKind,
     pub favourite: bool,
     pub art: Option<String>,
+    /// A small square icon for the list view, when the store has one.
+    pub icon: Option<String>,
 }
 
 pub fn status_kind(status: Status, rating: Rating) -> StatusKind {
@@ -64,7 +66,12 @@ pub fn status_kind(status: Status, rating: Rating) -> StatusKind {
     }
 }
 
-pub fn card(e: &Entry, favourites: &BTreeSet<String>, art: Option<PathBuf>) -> GameCard {
+pub fn card(
+    e: &Entry,
+    favourites: &BTreeSet<String>,
+    art: Option<PathBuf>,
+    icon: Option<PathBuf>,
+) -> GameCard {
     let rating = Rating::from(entry_compat(e));
     let favourite_key = App::favorite_key(e);
     let store = e.store.map(|s| s.key().to_string());
@@ -86,6 +93,7 @@ pub fn card(e: &Entry, favourites: &BTreeSet<String>, art: Option<PathBuf>) -> G
         rating,
         status: status_kind(e.status, rating),
         art: art.map(|p| p.to_string_lossy().into_owned()),
+        icon: icon.map(|p| p.to_string_lossy().into_owned()),
     }
 }
 
@@ -124,7 +132,7 @@ mod tests {
     fn installed_and_manual_are_enabled() {
         for s in [Status::Installed, Status::Manual] {
             assert_eq!(
-                card(&entry(DEUS, s), &none(), None).status,
+                card(&entry(DEUS, s), &none(), None, None).status,
                 StatusKind::Enabled
             );
         }
@@ -133,11 +141,11 @@ mod tests {
     #[test]
     fn on_this_pc_is_ready_and_not_on_this_pc_is_not_on_pc() {
         assert_eq!(
-            card(&entry(DEUS, Status::OnThisPc), &none(), None).status,
+            card(&entry(DEUS, Status::OnThisPc), &none(), None, None).status,
             StatusKind::Ready
         );
         assert_eq!(
-            card(&entry(DEUS, Status::NotOnThisPc), &none(), None).status,
+            card(&entry(DEUS, Status::NotOnThisPc), &none(), None, None).status,
             StatusKind::NotOnPc
         );
     }
@@ -145,11 +153,11 @@ mod tests {
     #[test]
     fn an_unsupported_game_that_is_not_installed_cannot_install() {
         assert_eq!(
-            card(&entry(MAX2, Status::OnThisPc), &none(), None).status,
+            card(&entry(MAX2, Status::OnThisPc), &none(), None, None).status,
             StatusKind::CantInstall
         );
         assert_eq!(
-            card(&entry(MAX2, Status::Installed), &none(), None).status,
+            card(&entry(MAX2, Status::Installed), &none(), None, None).status,
             StatusKind::Enabled
         );
     }
@@ -165,7 +173,7 @@ mod tests {
             path: Some(PathBuf::from("/games/old")),
             engine: None,
         };
-        let c = card(&e, &none(), None);
+        let c = card(&e, &none(), None, None);
         assert_eq!(c.rating, Rating::Unknown);
         assert_eq!(c.year, "");
         assert_eq!(c.favourite_key.as_deref(), Some("/games/old"));
@@ -181,7 +189,7 @@ mod tests {
             store: Some(StoreKind::Gog),
             ..entry(DEUS, Status::OnThisPc)
         };
-        let (ca, cb) = (card(&a, &none(), None), card(&b, &none(), None));
+        let (ca, cb) = (card(&a, &none(), None, None), card(&b, &none(), None, None));
         assert_ne!(ca.key, cb.key);
         assert_eq!(ca.favourite_key, eax_restore::app::App::favorite_key(&a));
         assert_eq!(ca.store.as_deref(), Some("steam"));
@@ -191,14 +199,14 @@ mod tests {
     #[test]
     fn favourite_follows_the_prefs_set() {
         let favs: BTreeSet<String> = ["deus-ex".to_string()].into();
-        assert!(card(&entry(DEUS, Status::OnThisPc), &favs, None).favourite);
-        assert!(!card(&entry(MAX2, Status::OnThisPc), &favs, None).favourite);
+        assert!(card(&entry(DEUS, Status::OnThisPc), &favs, None, None).favourite);
+        assert!(!card(&entry(MAX2, Status::OnThisPc), &favs, None, None).favourite);
     }
 
     #[test]
     fn year_is_the_first_four_characters_of_released() {
         assert_eq!(
-            card(&entry(DEUS, Status::OnThisPc), &none(), None).year,
+            card(&entry(DEUS, Status::OnThisPc), &none(), None, None).year,
             "2000"
         );
     }
@@ -209,7 +217,9 @@ mod tests {
             &entry(DEUS, Status::OnThisPc),
             &none(),
             Some(PathBuf::from("/a/b.jpg")),
+            Some(PathBuf::from("/a/icon.jpg")),
         );
         assert_eq!(c.art.as_deref(), Some("/a/b.jpg"));
+        assert_eq!(c.icon.as_deref(), Some("/a/icon.jpg"));
     }
 }

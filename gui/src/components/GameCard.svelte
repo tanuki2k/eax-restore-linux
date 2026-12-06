@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { convertFileSrc } from "@tauri-apps/api/core";
   import type { GameCard } from "../lib/api";
   import { library } from "../lib/strings";
   import { storeLabel } from "../lib/format";
@@ -39,7 +40,13 @@
   <div class="row">
     {@render star()}
     <button class="name" onclick={() => onopen(game)} title={game.name}>
-      <span class="thumb"><Cover art={game.art} name="" height="34px" /></span>
+      <span class="thumb">
+        {#if game.icon}
+          <img src={convertFileSrc(game.icon)} alt="" loading="lazy" />
+        {:else}
+          <Cover art={game.art} name="" height="34px" />
+        {/if}
+      </span>
       <span class="text">{game.name}</span>
     </button>
     <span class="meta wide">{game.year}</span>
@@ -66,6 +73,7 @@
   .name { display: flex; gap: 12px; align-items: center; min-width: 0; padding: 0; border: 0; background: none; font-weight: 500; text-align: left; cursor: pointer; }
   .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .thumb { flex: none; width: 34px; height: 34px; overflow: hidden; border-radius: 6px; }
+  .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .act { justify-self: end; }
   @media (max-width: 1100px) { .wide { display: none; } }
 </style>

@@ -217,7 +217,7 @@ pub fn open_install(
     let entries = state::entries(home, own_db)?;
     let entry = entries
         .iter()
-        .find(|e| model::card(e, &BTreeSet::new(), None).key == key)
+        .find(|e| model::card(e, &BTreeSet::new(), None, None).key == key)
         .ok_or(
             "That game isn't in your library any more. Go back to the library and pick another.",
         )?;

@@ -75,6 +75,36 @@ fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
     None
 }
 
+/// Steam's small square icon for a game: the one file in its art folder named
+/// by a 40-character hash, which Steam shows beside the game in its own list.
+fn steam_icon(home: &Path, app_id: u64) -> Option<PathBuf> {
+    for root in STEAM_ROOTS {
+        let dir = home
+            .join(root)
+            .join("appcache/librarycache")
+            .join(app_id.to_string());
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for f in entries.flatten() {
+            let name = f.file_name().to_string_lossy().into_owned();
+            let is_icon = name
+                .strip_suffix(".jpg")
+                .is_some_and(|h| h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit()));
+            if is_icon && usable(&f.path()) {
+                return Some(f.path());
+            }
+        }
+    }
+    None
+}
+
+/// The small icon the list view shows beside a game's name, when Steam has one.
+pub fn icon_for(e: &Entry, home: &Path) -> Option<PathBuf> {
+    let id = e.game.as_ref()?.stores.steam.as_ref()?.id;
+    steam_icon(home, id)
+}
+
 /// The cached image for one of Heroic's library entries.
 fn cached_art(root: &Path, entry: &Value, banner: bool) -> Option<PathBuf> {
     // `art_square` is the tall poster Heroic's library shows; `art_cover` is
@@ -240,6 +270,19 @@ mod tests {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect()
+    }
+
+    #[test]
+    fn steams_own_game_icon_is_found_and_other_art_is_not_mistaken_for_it() {
+        let home = tempfile::tempdir().unwrap();
+        let dir = home.path().join(".steam/steam/appcache/librarycache/55");
+        put(&dir.join("library_600x900.jpg"), b"jpg");
+        put(&dir.join("header.jpg"), b"jpg");
+        assert_eq!(steam_icon(home.path(), 55), None);
+        let icon = dir.join("35a4620f79e3ec4750d06978133455b2fa47763b.jpg");
+        put(&icon, b"jpg");
+        assert_eq!(steam_icon(home.path(), 55), Some(icon));
+        assert_eq!(steam_icon(home.path(), 56), None);
     }
 
     #[test]
