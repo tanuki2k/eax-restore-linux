@@ -27,6 +27,8 @@ sha2 = "0.10"
 tauri = { version = "2", features = ["protocol-asset"] }
 flate2 = "1"
 tar = "0.4"
+jsonschema = { version = "0.64.1", default-features = false }
+similar = "2"
 
 [dev-dependencies]
 tempfile = "3"
