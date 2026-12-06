@@ -18,5 +18,10 @@ export function libraryView(key: string, view: View): LibraryView {
   return saved[key];
 }
 
+/** Moves a page that's already open to a new starting view, as when the setting changes. */
+export function restartView(key: string, view: View) {
+  if (saved[key]) saved[key].view = view;
+}
+
 /** The last list the Library loaded, shown at once next time while a fresh one loads behind it. */
 export const listed = $state({ games: null as import("./api").GameCard[] | null });

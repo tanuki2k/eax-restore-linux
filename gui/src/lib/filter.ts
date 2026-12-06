@@ -1,6 +1,22 @@
 import type { GameCard, Rating } from "./api";
 
 export type View = "all" | "mine" | "patched" | "favourites";
+/** The Library's starting view from the saved "view" setting (the terminal app writes the same value). */
+export function viewFromPref(saved: unknown): View {
+  switch (saved) {
+    case "my-library":
+    case "on-this-pc":
+      return "mine";
+    case "patched":
+    case "installed":
+      return "patched";
+    case "favorites":
+      return "favourites";
+    default:
+      return "all";
+  }
+}
+
 export type SortKey = "name" | "rating" | "year" | "status";
 
 export interface Filters {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameCard } from "./api";
-import { applyFilters, sortGames } from "./filter";
+import { applyFilters, sortGames, viewFromPref } from "./filter";
 
 const g = (o: Partial<GameCard>): GameCard => ({
   key: o.name ?? "x",
@@ -89,5 +89,23 @@ describe("sorting", () => {
     const games = [g({ name: "b" }), g({ name: "a" })];
     sortGames(games, "name", false);
     expect(games.map((x) => x.name)).toEqual(["b", "a"]);
+  });
+});
+
+describe("the saved start view", () => {
+  it("maps each saved value to the window's view", () => {
+    expect(viewFromPref("all")).toBe("all");
+    expect(viewFromPref("my-library")).toBe("mine");
+    expect(viewFromPref("patched")).toBe("patched");
+    expect(viewFromPref("favorites")).toBe("favourites");
+  });
+  it("accepts the names older versions saved", () => {
+    expect(viewFromPref("on-this-pc")).toBe("mine");
+    expect(viewFromPref("installed")).toBe("patched");
+  });
+  it("falls back to all games for anything else", () => {
+    expect(viewFromPref(undefined)).toBe("all");
+    expect(viewFromPref("nonsense")).toBe("all");
+    expect(viewFromPref(3)).toBe("all");
   });
 });

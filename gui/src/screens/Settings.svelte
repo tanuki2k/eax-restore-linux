@@ -11,7 +11,7 @@
   import Button from "../components/ui/Button.svelte";
   import Segmented from "../components/ui/Segmented.svelte";
 
-  let { oneditor }: { oneditor: (enabled: boolean) => void } = $props();
+  let { oneditor, onsaved }: { oneditor: (enabled: boolean) => void; onsaved?: () => void } = $props();
 
   let rows: Setting[] = $state([]);
   let error: string | null = $state(null);
@@ -31,6 +31,7 @@
   async function pick(field: string, index: number) {
     try {
       await chooseSetting(field, index);
+      onsaved?.();
       error = null;
     } catch (e) {
       error = String(e);

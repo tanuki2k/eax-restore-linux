@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { viewFromPref, type View as StartView } from "./lib/filter";
+  import { restartView } from "./lib/libraryView.svelte";
   import { closeInstall, getEditor, getPrefs, listGames, onLibraryStale, type GameCard, type OpenedFolder } from "./lib/api";
   import { listed } from "./lib/libraryView.svelte";
   import { sidebarStatus, type StatusRow } from "./lib/sidebarStatus";
@@ -42,14 +44,20 @@
   // The Submit page, over the Editor; `first` is the profile it was opened from.
   let submitting: { first?: string } | null = $state(null);
 
+  // The Library's starting view from Settings; null until the saved choice has been read.
+  let startView: StartView | null = $state(null);
   let status: StatusRow[] = $state([]);
   async function loadStatus() {
     try {
       const [prefs, lib] = await Promise.all([getPrefs(), listGames()]);
+      const first = startView === null;
+      startView = viewFromPref(prefs.view);
+      if (!first) restartView("library", startView);
       const b = prefs.openal_build;
       status = sidebarStatus({ openal: typeof b === "string" && b !== "numbered" && b !== "rolling" ? b : null, games: lib.games });
     } catch {
       status = [];
+      startView ??= "all";
     }
   }
 
@@ -144,6 +152,7 @@
   <main>
     {#if screen === "settings"}
       <Settings
+        onsaved={() => void loadStatus()}
         oneditor={(on) => {
           editorOn = on;
         }}
@@ -217,7 +226,9 @@
       />
     {:else}
       {#key screen}
-        <Library preset={screen === "installed" ? "patched" : "all"} onopen={(g) => show({ kind: "game", card: g })} onaddfolder={() => show({ kind: "addfolder" })} />
+        {#if screen === "installed" || startView !== null}
+        <Library slot={screen === "installed" ? "installed" : "library"} preset={screen === "installed" ? "patched" : (startView ?? "all")} onopen={(g) => show({ kind: "game", card: g })} onaddfolder={() => show({ kind: "addfolder" })} />
+        {/if}
       {/key}
     {/if}
   </main>

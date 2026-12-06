@@ -12,8 +12,8 @@
   import Chip from "../components/ui/Chip.svelte";
   import { libraryView, listed } from "../lib/libraryView.svelte";
 
-  // `preset` is the view the page opens on; Installed opens it on games that have the fix.
-  let { onopen, onaddfolder, preset = "all" }: { onopen: (g: Card) => void; onaddfolder: () => void; preset?: View } = $props();
+  // `preset` is the view the page opens on (the Settings choice, or Patched for Installed); `slot` keeps each entry point's search and filters apart.
+  let { onopen, onaddfolder, preset = "all", slot = "library" }: { onopen: (g: Card) => void; onaddfolder: () => void; preset?: View; slot?: string } = $props();
 
   // A list from an earlier visit shows straight away and is refreshed behind it.
   let games: Card[] = $state(listed.games ?? []);
@@ -22,7 +22,7 @@
   let refreshing = $state(false);
   // Kept outside the page, so the search and filters are still there after opening a game.
   // svelte-ignore state_referenced_locally
-  const kept = libraryView(preset, preset);
+  const kept = libraryView(slot, preset);
 
   const filters = (v: View) => ({ view: v, query: kept.query, ratings: kept.rating ? [kept.rating as Card["rating"]] : [], stores: kept.store ? [kept.store] : [] });
   const stores = $derived([...new Set(games.map((g) => g.store).filter((s): s is string => !!s))].sort());
