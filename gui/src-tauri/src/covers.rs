@@ -126,41 +126,66 @@ fn best_grid(body: &[u8]) -> Option<String> {
         .iter()
         .filter_map(|g| g["url"].as_str())
         .collect();
-    let is_jpg = |u: &str| {
+    let ends = |u: &str, exts: &[&str]| {
         let u = u.to_ascii_lowercase();
-        u.ends_with(".jpg") || u.ends_with(".jpeg")
+        exts.iter().any(|e| u.ends_with(e))
     };
+    // Only jpg and png are kept as covers; the app can't show anything else.
     urls.iter()
-        .find(|u| is_jpg(u))
-        .or(urls.first())
+        .find(|u| ends(u, &[".jpg", ".jpeg"]))
+        .or_else(|| urls.iter().find(|u| ends(u, &[".png"])))
         .map(|u| u.to_string())
 }
 
+/// What a SteamGridDB lookup came to. `Failed` (no answer, a bad key, a rate
+/// limit) is worth trying again next time; `Nothing` is a real "no cover".
+enum Sgdb {
+    Got(Vec<u8>),
+    Nothing,
+    Failed,
+}
+
 /// A tall cover from SteamGridDB: by Steam id when there is one, else by the
-/// game's name, taking only a result with exactly that name.
-fn sgdb_cover(
-    w: &Want,
-    key: &str,
-    auth: GetAuth,
-    image: &dyn Fn(&str) -> Option<Vec<u8>>,
-) -> Option<Vec<u8>> {
+/// game's name, taking only a result whose name is exactly ours and is the
+/// only one with that name.
+fn sgdb_cover(w: &Want, key: &str, auth: GetAuth, image: &dyn Fn(&str) -> Option<Vec<u8>>) -> Sgdb {
     let list_url = match (w.steam, w.name.as_deref()) {
         (Some(id), _) => format!("{SGDB}/grids/steam/{id}{SGDB_QUERY}"),
         (None, Some(name)) => {
-            let found = auth(&format!("{SGDB}/search/autocomplete/{}", encode(name)), key)?;
-            let json: Value = serde_json::from_slice(&found).ok()?;
-            let id = json["data"].as_array()?.iter().find_map(|g| {
-                g["name"]
-                    .as_str()
-                    .filter(|n| n.eq_ignore_ascii_case(name))
-                    .and_then(|_| g["id"].as_u64())
-            })?;
+            let Some(found) = auth(&format!("{SGDB}/search/autocomplete/{}", encode(name)), key)
+            else {
+                return Sgdb::Failed;
+            };
+            let Ok(json) = serde_json::from_slice::<Value>(&found) else {
+                return Sgdb::Nothing;
+            };
+            let ids: Vec<u64> = json["data"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|g| {
+                    g["name"]
+                        .as_str()
+                        .is_some_and(|n| n.eq_ignore_ascii_case(name))
+                })
+                .filter_map(|g| g["id"].as_u64())
+                .collect();
+            let [id] = ids[..] else { return Sgdb::Nothing };
             format!("{SGDB}/grids/game/{id}{SGDB_QUERY}")
         }
-        _ => return None,
+        _ => return Sgdb::Nothing,
     };
-    let url = best_grid(&auth(&list_url, key)?)?;
-    image(&url).filter(|b| is_image(b))
+    let Some(list) = auth(&list_url, key) else {
+        return Sgdb::Failed;
+    };
+    let Some(url) = best_grid(&list) else {
+        return Sgdb::Nothing;
+    };
+    match image(&url) {
+        None => Sgdb::Failed,
+        Some(b) if is_image(&b) => Sgdb::Got(b),
+        Some(_) => Sgdb::Nothing,
+    }
 }
 
 /// The config curl reads on stdin, so the key never shows in the process
@@ -184,14 +209,16 @@ fn gog_url(id: u64, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
 
 /// What a game's cover is, in order: Heroic's poster, Steam's tall cover,
 /// GOG's, SteamGridDB's (with a key), and last Steam's wide header. The bool
-/// says it was the header, which a key can later replace.
+/// says it was the header, which a key can later replace. The second part says
+/// SteamGridDB failed outright, so the miss shouldn't be remembered.
 fn download(
     w: &Want,
     get: &dyn Fn(&str) -> Option<Vec<u8>>,
     sgdb: Option<(&str, GetAuth)>,
     allow_header: bool,
-) -> Option<(Vec<u8>, bool)> {
+) -> (Option<(Vec<u8>, bool)>, bool) {
     let image = |u: &str| get(u).filter(|b| is_image(b));
+    let mut failed = false;
     let tall = w
         .url
         .as_deref()
@@ -204,16 +231,47 @@ fn download(
             let url = gog_url(w.gog?, get)?;
             image(&url)
         })
-        .or_else(|| sgdb.and_then(|(key, auth)| sgdb_cover(w, key, auth, get)));
+        .or_else(|| {
+            let (key, auth) = sgdb?;
+            match sgdb_cover(w, key, auth, get) {
+                Sgdb::Got(b) => Some(b),
+                Sgdb::Nothing => None,
+                Sgdb::Failed => {
+                    failed = true;
+                    None
+                }
+            }
+        });
     if let Some(bytes) = tall {
-        return Some((bytes, false));
+        return (Some((bytes, false)), false);
     }
-    if !allow_header {
-        return None;
+    let header = if allow_header {
+        w.steam
+            .and_then(|id| image(&steam_url(id, "header.jpg")))
+            .map(|b| (b, true))
+    } else {
+        None
+    };
+    (header, failed)
+}
+
+/// Forgets every "found nothing" marker, so a newly saved key gets a fresh go
+/// at games that were given up on before it existed. Covers are kept.
+pub fn forget_misses(home: &Path) {
+    let Ok(entries) = fs::read_dir(dir(home)) else {
+        return;
+    };
+    for e in entries.flatten() {
+        if e.path().extension().is_some_and(|x| x == "none") {
+            let _ = fs::remove_file(e.path());
+        }
     }
-    w.steam
-        .and_then(|id| image(&steam_url(id, "header.jpg")))
-        .map(|b| (b, true))
+}
+
+/// Saves a cover whole or not at all, so a window reading it never sees half.
+fn write_whole(path: &Path, bytes: &[u8]) -> bool {
+    let part = path.with_extension("part");
+    fs::write(&part, bytes).is_ok() && fs::rename(&part, path).is_ok()
 }
 
 /// Downloads what's wanted and returns how many covers were saved.
@@ -234,10 +292,9 @@ pub fn fetch(
     {
         let Some(stem) = w.stem() else { continue };
         let upgrading = cached(home, w).is_some();
-        match download(w, get, sgdb, !upgrading) {
-            Some((bytes, wide))
-                if fs::write(folder.join(format!("{stem}.jpg")), &bytes).is_ok() =>
-            {
+        let (found, failed) = download(w, get, sgdb, !upgrading);
+        match found {
+            Some((bytes, wide)) if write_whole(&folder.join(format!("{stem}.jpg")), &bytes) => {
                 let _ = fs::remove_file(folder.join(format!("{stem}.none")));
                 let marker = folder.join(format!("{stem}.wide"));
                 if wide {
@@ -247,6 +304,8 @@ pub fn fetch(
                 }
                 saved += 1;
             }
+            // A failed SteamGridDB request says nothing about the game, so it's tried again.
+            _ if failed => {}
             _ => {
                 let _ = fs::write(folder.join(format!("{stem}.none")), b"");
             }
@@ -258,7 +317,17 @@ pub fn fetch(
 /// One download with curl, the way the rest of the app fetches things.
 pub fn curl(url: &str) -> Option<Vec<u8>> {
     let out = Command::new("curl")
-        .args(["-fsSL", "--connect-timeout", "5", "--max-time", "20", url])
+        .args([
+            "-fsSL",
+            "--proto",
+            "=http,https",
+            "--connect-timeout",
+            "5",
+            "--max-time",
+            "20",
+            "--url",
+            url,
+        ])
         .output()
         .ok()?;
     out.status.success().then_some(out.stdout)
@@ -271,7 +340,7 @@ pub fn curl_auth(url: &str, key: &str) -> Option<Vec<u8>> {
     let config = curl_config(url, key)?;
     let mut child = Command::new("curl")
         .args([
-            "-fsSL",
+            "-fsS",
             "--connect-timeout",
             "5",
             "--max-time",
@@ -399,11 +468,12 @@ mod tests {
             std::slice::from_ref(&w),
             &net(&[(STEAM_HEADER, JPEG)], &RefCell::new(vec![])),
         );
+        let empty: &[u8] = br#"{"data":[]}"#;
         let got = with_key(
             home.path(),
             std::slice::from_ref(&w),
             &net(&[], &RefCell::new(vec![])),
-            &api(&[], &RefCell::new(vec![])),
+            &api(&[(GRIDS_7, empty)], &RefCell::new(vec![])),
         );
         assert_eq!(got, 0);
         assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), JPEG);
@@ -477,6 +547,78 @@ mod tests {
         );
         assert_eq!(got, 1);
         assert!(dir(home.path()).join("steam-7.wide").exists());
+    }
+
+    #[test]
+    fn two_games_with_the_same_name_are_ambiguous_so_nothing_is_taken() {
+        let home = tempfile::tempdir().unwrap();
+        let w = Want {
+            steam: None,
+            gog: Some(5),
+            url: None,
+            name: Some("Prey".into()),
+        };
+        let search = "https://www.steamgriddb.com/api/v2/search/autocomplete/Prey";
+        let hits: &[u8] = br#"{"data":[{"id":1,"name":"Prey"},{"id":2,"name":"Prey"}]}"#;
+        let got = with_key(
+            home.path(),
+            &[w],
+            &net(&[(GRID_JPG, JPEG)], &RefCell::new(vec![])),
+            &api(&[(search, hits)], &RefCell::new(vec![])),
+        );
+        assert_eq!(got, 0);
+    }
+
+    #[test]
+    fn a_png_is_used_when_a_webp_comes_first() {
+        let list: &[u8] = br#"{"data":[{"url":"https://x/a.webp"},{"url":"https://x/b.png"}]}"#;
+        assert_eq!(best_grid(list).as_deref(), Some("https://x/b.png"));
+        let only_webp: &[u8] = br#"{"data":[{"url":"https://x/a.webp"}]}"#;
+        assert_eq!(best_grid(only_webp), None);
+    }
+
+    #[test]
+    fn a_failed_request_is_not_remembered_but_an_empty_answer_is() {
+        // A 401, a 429 or no network all look like "no answer": try again next time.
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        let got = with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[], &RefCell::new(vec![])),
+            &api(&[], &RefCell::new(vec![])),
+        );
+        assert_eq!(got, 0);
+        assert!(!dir(home.path()).join("steam-7.none").exists());
+        assert!(needs_download(home.path(), &w, true));
+
+        // SteamGridDB answering with no grids is a real "nothing": wait a week.
+        let empty: &[u8] = br#"{"data":[]}"#;
+        with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[], &RefCell::new(vec![])),
+            &api(&[(GRIDS_7, empty)], &RefCell::new(vec![])),
+        );
+        assert!(dir(home.path()).join("steam-7.none").exists());
+    }
+
+    #[test]
+    fn a_new_key_clears_the_waiting_markers_but_keeps_the_covers() {
+        let home = tempfile::tempdir().unwrap();
+        let d = dir(home.path());
+        fs::create_dir_all(&d).unwrap();
+        for f in [
+            "steam-1.none",
+            "steam-2.none",
+            "steam-3.jpg",
+            "steam-3.wide",
+        ] {
+            fs::write(d.join(f), b"x").unwrap();
+        }
+        forget_misses(home.path());
+        assert!(!d.join("steam-1.none").exists() && !d.join("steam-2.none").exists());
+        assert!(d.join("steam-3.jpg").exists() && d.join("steam-3.wide").exists());
     }
 
     #[test]

@@ -36,6 +36,13 @@ pub fn save(file: &Path, key: &str) -> Result<(), String> {
     let text = serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?;
     let part = file.with_extension("json.part");
     std::fs::write(&part, text + "\n").map_err(|e| e.to_string())?;
+    // The key is a secret, so only the player can read the file.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&part, std::fs::Permissions::from_mode(0o600))
+            .map_err(|e| e.to_string())?;
+    }
     std::fs::rename(&part, file).map_err(|e| e.to_string())
 }
 

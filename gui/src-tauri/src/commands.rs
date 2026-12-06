@@ -248,6 +248,11 @@ pub async fn fetch_covers(state: State<'_, AppState>) -> Result<usize, String> {
     let (home, database) = (state.home.clone(), state.database.clone());
     let key = crate::artkey::load(&state.gui_config);
     tauri::async_runtime::spawn_blocking(move || {
+        // One fetch at a time: a second would repeat the first's downloads and could overwrite its covers.
+        static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let Ok(_one) = BUSY.try_lock() else {
+            return Ok(0);
+        };
         let auth = key
             .as_deref()
             .map(|k| (k, &crate::covers::curl_auth as crate::covers::GetAuth));
@@ -267,6 +272,9 @@ pub fn get_art_key(state: State<'_, AppState>) -> bool {
 #[tauri::command]
 pub fn set_art_key(state: State<'_, AppState>, key: String) -> Result<bool, String> {
     crate::artkey::save(&state.gui_config, &key)?;
+    if !key.trim().is_empty() {
+        crate::covers::forget_misses(&state.home);
+    }
     Ok(crate::artkey::load(&state.gui_config).is_some())
 }
 

@@ -229,11 +229,11 @@ export async function onCloseBlocked(cb: () => void): Promise<() => void> {
   return listen("close-blocked", () => cb());
 }
 
-/** Downloads covers no launcher has; resolves with how many arrived. */
 /** Whether a SteamGridDB key is saved; the key itself never comes back. */
 export const getArtKey = (): Promise<boolean> => invoke("get_art_key");
 /** Saves the key, or removes it when blank. Resolves to whether one is set now. */
 export const setArtKey = (key: string): Promise<boolean> => invoke("set_art_key", { key });
+/** Downloads covers no launcher has; resolves with how many arrived. */
 export const fetchCovers = (): Promise<number> => invoke("fetch_covers");
 
 export const queueSoundLog = (key: string): Promise<void> => invoke("queue_sound_log", { key });

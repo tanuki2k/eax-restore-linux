@@ -19,7 +19,6 @@
       isSet = await setArtKey(key);
       key = "";
       note = t.saved;
-      // The Library fills in the next time it opens, so the answer is only reported here.
       note = t.found(await fetchCovers());
     } catch (e) {
       error = String(e);
