@@ -21,6 +21,8 @@ pub struct Row {
     pub unverified: usize,
     /// Where the file stands against the built database; a clone with `jq` only.
     pub build: Option<super::build::BuildState>,
+    /// The cover kept for this game's store id, if one is already downloaded.
+    pub art: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
@@ -117,6 +119,7 @@ fn row(folder: &str, id: &str, g: &Value) -> Row {
         settings,
         unverified,
         build: None,
+        art: None,
     }
 }
 

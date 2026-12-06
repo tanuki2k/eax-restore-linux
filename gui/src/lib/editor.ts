@@ -20,6 +20,8 @@ export interface EditorRow {
   has_config: boolean;
   settings: number;
   unverified: number;
+  /** The kept cover's path, when one is downloaded. */
+  art?: string | null;
   /** Against the built database; only with a clone and `jq`. */
   build: EditorBuild | null;
 }

@@ -114,6 +114,15 @@ pub fn update_files(cfg: &Path, home: &Path, get: Get) -> Result<FetchReport, St
 pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
     let h = open(cfg, home)?;
     let mut rows = store::list(&h);
+    for r in &mut rows {
+        let want = crate::covers::Want {
+            steam: r.steam,
+            gog: r.gog,
+            url: None,
+            name: None,
+        };
+        r.art = crate::covers::cached(home, &want).map(|p| p.to_string_lossy().into_owned());
+    }
     if build::available(&h) {
         let states = build::states(&h);
         for r in &mut rows {
@@ -251,6 +260,33 @@ mod tests {
             r#"{"name": "In the clone"}"#,
         )
         .unwrap();
+    }
+
+    #[test]
+    fn a_profile_with_a_kept_cover_carries_its_path() {
+        let (t, cfg, home) = setup();
+        let clone = t.path().join("clone");
+        a_clone(&clone);
+        std::fs::write(
+            clone.join("data/games/seven.json"),
+            r#"{"name": "Seven", "stores": {"steam": {"id": 7}}}"#,
+        )
+        .unwrap();
+        std::fs::write(clone.join("data/games/plain.json"), r#"{"name": "Plain"}"#).unwrap();
+        set_editor(
+            &cfg,
+            &home,
+            true,
+            Some(clone.to_string_lossy().into_owned()),
+        )
+        .unwrap();
+        let cover = home.join(".local/share/eax-restore-linux/covers/steam-7.jpg");
+        std::fs::create_dir_all(cover.parent().unwrap()).unwrap();
+        std::fs::write(&cover, b"jpg").unwrap();
+        let rows = games(&cfg, &home).unwrap();
+        let art = |id: &str| rows.iter().find(|r| r.id == id).unwrap().art.clone();
+        assert_eq!(art("seven"), Some(cover.to_string_lossy().into_owned()));
+        assert_eq!(art("plain"), None);
     }
 
     #[test]
