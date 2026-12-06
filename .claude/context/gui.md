@@ -72,6 +72,13 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   mockup CSS in `~/Pictures/scratchpad/` is the spec. A screen uses these; it doesn't define its own
   buttons, cards or header bars. In Editor mode the sidebar swaps the nav for the editor's game list
   (`EditorList`, state in `lib/editorList.svelte.ts`) and a footer (`EditorFooter`).
+- **Covers** (`covers.rs`, `art.rs`; plan `docs/superpowers/plans/2026-12-06-gui-steamgriddb.md`): a game's
+  cover is Heroic's poster, then Steam's tall cover, then GOG's, then SteamGridDB's, and last Steam's wide
+  header. SteamGridDB is opt-in: the player's own key is in `gui.json` (`artkey.rs`), is only passed to curl
+  on stdin, and never goes to the window (`get_art_key` returns a bool). It looks up by Steam id, and by
+  exact name only for games with no Steam id. A header kept as the cover gets a `<stem>.wide` marker so a key
+  set later can replace it; an empty answer waits a week. List mode shows Steam's own 32×32 icon
+  (`art::icon_for`) beside the name, else the cover.
 - **Not built yet:** in milestone 3 Submit, AI, Manage installs and a theme switch. Later, in milestone 3: Add a game
   (needs a folder picker; plan drafted and deferred), the update banner and a theme switch.
   There is no Uninstall everything tool: the script and TUI don't have one. See the plan files in `docs/superpowers/plans/`.
