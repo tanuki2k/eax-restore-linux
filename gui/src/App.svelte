@@ -1,28 +1,79 @@
 <script lang="ts">
-  import type { GameCard } from "./lib/api";
+  import { closeInstall, type GameCard } from "./lib/api";
   import Sidebar, { type Screen } from "./components/Sidebar.svelte";
   import GameDetail from "./screens/GameDetail.svelte";
+  import InstallReview from "./screens/InstallReview.svelte";
+  import InstallSetup from "./screens/InstallSetup.svelte";
   import Library from "./screens/Library.svelte";
   import Settings from "./screens/Settings.svelte";
 
+  // Where the player is inside the Library: the list, a game's page, or a
+  // step of installing or changing one.
+  type View =
+    | { kind: "library" }
+    | { kind: "game"; card: GameCard }
+    | { kind: "setup"; card: GameCard }
+    | { kind: "review"; card: GameCard; installed: boolean }
+    | { kind: "run"; card: GameCard };
+
   let screen: Screen = $state("library");
-  let open: GameCard | null = $state(null);
+  let view: View = $state({ kind: "library" });
+
+  /** Leaving a setup or review closes its page on the Rust side. */
+  function leave() {
+    if (view.kind === "setup" || view.kind === "review") void closeInstall(view.card.key);
+  }
+
+  function show(next: View) {
+    view = next;
+  }
 
   function go(s: Screen) {
+    leave();
     screen = s;
-    open = null;
+    view = { kind: "library" };
+  }
+
+  function toGame(card: GameCard) {
+    leave();
+    show({ kind: "game", card });
   }
 </script>
 
 <div class="shell">
   <Sidebar active={screen} onnavigate={go} />
   <main>
-    {#if screen === "library" && open}
-      {#key open.key}<GameDetail card={open} onback={() => (open = null)} />{/key}
-    {:else if screen === "library"}
-      <Library onopen={(g) => (open = g)} />
-    {:else}
+    {#if screen === "settings"}
       <Settings />
+    {:else if view.kind === "game"}
+      {#key view.card.key}
+        <GameDetail
+          card={view.card}
+          onback={() => show({ kind: "library" })}
+          oninstall={() => view.kind === "game" && show({ kind: "setup", card: view.card })}
+        />
+      {/key}
+    {:else if view.kind === "setup"}
+      {#key view.card.key}
+        <InstallSetup
+          card={view.card}
+          onback={() => view.kind === "setup" && toGame(view.card)}
+          onreview={(installed) => view.kind === "setup" && show({ kind: "review", card: view.card, installed })}
+        />
+      {/key}
+    {:else if view.kind === "review"}
+      {#key view.card.key}
+        <InstallReview
+          card={view.card}
+          installed={view.installed}
+          onback={() => view.kind === "review" && show({ kind: "setup", card: view.card })}
+          onstart={() => view.kind === "review" && show({ kind: "run", card: view.card })}
+        />
+      {/key}
+    {:else if view.kind === "run"}
+      <p class="running">…</p>
+    {:else}
+      <Library onopen={(g) => show({ kind: "game", card: g })} />
     {/if}
   </main>
 </div>
@@ -30,4 +81,5 @@
 <style>
   .shell { display: grid; grid-template-columns: 232px 1fr; height: 100vh; }
   main { overflow: auto; }
+  .running { padding: 22px 28px; color: var(--mute); }
 </style>
