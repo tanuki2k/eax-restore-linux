@@ -16,10 +16,10 @@ The wiki has two short tutorials, one for installing the fix and one for adding 
 
 ## A profile editor that runs on its own
 
-The profile editor is a web page you start from a terminal inside a clone of the repository. The plan is to make it a standalone app you can download and run without cloning anything, so adding a game doesn't need a development setup.
+The profile editor is a web page you start from a terminal inside a clone of the repository. The plan is to build it into the desktop app, so adding a game doesn't need a development setup.
 
-## Move the script to Rust with a new interface
+## A desktop app alongside the script
 
-The script is a single Bash program that asks its questions in the terminal. In the long term, the plan is to replace it with a Rust program that has either a full-screen text interface or a graphical one. A first version of the text interface exists on the `dev` branch. It's unfinished and isn't part of a release, and for now it hands the real work to the Bash script.
+A desktop app is being built on the `dev` branch. So far it has a library of your games, which you can browse as a grid or a list, and a read-only page for each game. The install, change and uninstall steps are the next piece of work. Later it will also do the profile editor's job, so adding a game won't need a clone of the repository. It's a separate download, and it isn't part of a release yet.
 
-Until the replacement is ready, the Bash script is the way to install the fix.
+The script stays, and it keeps getting fixes. The full-screen text interface on `dev` was an experiment. It's likely to be dropped once the app can do everything it does.
