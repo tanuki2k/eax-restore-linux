@@ -35,13 +35,15 @@
 
 {#if layout === "grid"}
   <article class="card">
-    <button class="open" onclick={() => onopen(game)} aria-label={game.name}>
-      <Cover art={game.art} name={game.name} />
-    </button>
+    <div class="art">
+      <button class="open" onclick={() => onopen(game)} aria-label={game.name}>
+        <Cover art={game.art} name={game.name} />
+      </button>
+      <span class="rate"><Rating rating={game.rating} bare size={18} /></span>
+    </div>
     <div class="body">
       <div class="title" title={game.name}>{game.name}</div>
       <div class="meta">{year}</div>
-      <Rating rating={game.rating} />
       {#if tags}<div class="tags">{@render tags()}</div>{:else}<StatusBadge status={game.status} />{/if}
     </div>
     {#if game.store}<span class="store">{storeLabel(game.store)}</span>{/if}
@@ -90,6 +92,8 @@
   .body { display: grid; gap: 9px; padding: 12px 13px 14px; }
   .title { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--mute); font-size: var(--fs-small); }
+  .art { position: relative; }
+  .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); pointer-events: none; }
   .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); pointer-events: none; }
   /* The star only shows while the pointer or keyboard focus is on the card, or once the game is a favourite. */
   .over { position: absolute; top: 10px; right: 10px; opacity: 0; }
