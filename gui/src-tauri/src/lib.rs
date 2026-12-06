@@ -69,6 +69,8 @@ pub fn run() {
             commands::editor_new,
             commands::rebuild_database,
             commands::editor_stale,
+            commands::editor_schema,
+            commands::editor_validate,
             commands::editor_move,
         ])
         .run(tauri::generate_context!())

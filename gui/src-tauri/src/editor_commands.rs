@@ -169,6 +169,17 @@ pub fn move_game(cfg: &Path, home: &Path, id: &str, from: &str, to: &str) -> Res
     store::promote(&h, id, from, to)
 }
 
+/// The games folder's `data/schema.json`, for the forms to be built from.
+pub fn schema(cfg: &Path, home: &Path) -> Result<Value, String> {
+    store::schema(&open(cfg, home)?)
+}
+
+/// What's wrong with this game, as `path/with/slashes: message`. Writes nothing.
+pub fn validate(cfg: &Path, home: &Path, game: &Value) -> Result<Vec<String>, String> {
+    let h = open(cfg, home)?;
+    Ok(crate::editor::validate::errors(&store::schema(&h)?, game))
+}
+
 pub fn new_game(cfg: &Path, home: &Path, id: &str, name: &str) -> Result<Saved, String> {
     store::new_stub(&open(cfg, home)?, id, name, None)
 }
@@ -439,5 +450,38 @@ mod tests {
         assert!(!dto.enabled);
         // Turning it on again with the gone folder is still refused.
         assert!(set_editor(&cfg, &home, true, Some(path)).is_err());
+    }
+
+    #[test]
+    fn schema_comes_from_the_games_folder() {
+        let (_t, cfg, home) = setup();
+        set_editor(&cfg, &home, true, None).unwrap();
+        prepare(&cfg, &home, &|_| Ok(download())).unwrap();
+        let s = schema(&cfg, &home).unwrap();
+        assert!(s["$schema"].as_str().unwrap().contains("2020-12"));
+        assert!(s["properties"]["name"].is_object());
+    }
+
+    #[test]
+    fn validate_reports_problems_without_writing() {
+        let (_t, cfg, home) = setup();
+        set_editor(&cfg, &home, true, None).unwrap();
+        prepare(&cfg, &home, &|_| Ok(download())).unwrap();
+        let errs = validate(&cfg, &home, &serde_json::json!({"name": "x"})).unwrap();
+        assert!(errs.iter().any(|e| e.starts_with("(root): ")), "{errs:?}");
+        let ok = serde_json::json!({"name": "x", "stores": {"steam": {"id": 1}}, "eax": {"api": "directsound3d"}});
+        assert!(validate(&cfg, &home, &ok).unwrap().is_empty());
+        assert!(!files::own_dir(&home).join("data/games/x.json").exists());
+    }
+
+    #[test]
+    fn validate_with_the_editor_off_is_refused() {
+        let (_t, cfg, home) = setup();
+        let msg = "Editor mode is off. Turn it on in Settings.";
+        assert_eq!(
+            validate(&cfg, &home, &serde_json::json!({})).unwrap_err(),
+            msg
+        );
+        assert_eq!(schema(&cfg, &home).unwrap_err(), msg);
     }
 }

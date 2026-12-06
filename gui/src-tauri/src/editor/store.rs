@@ -61,7 +61,7 @@ fn path(home: &Home, folder: &str, id: &str) -> Result<PathBuf, String> {
         .join(format!("{id}.json")))
 }
 
-fn schema(home: &Home) -> Result<Value, String> {
+pub fn schema(home: &Home) -> Result<Value, String> {
     let p = home.root().join("data/schema.json");
     let bytes = std::fs::read(&p)
         .map_err(|_| "The game files have no data/schema.json file.".to_string())?;

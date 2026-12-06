@@ -358,6 +358,20 @@ pub async fn rebuild_database(state: State<'_, AppState>) -> Result<String, Stri
 }
 
 #[tauri::command]
+pub fn editor_schema(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
+    crate::editor_commands::schema(&state.gui_config, &state.home)
+}
+
+/// The problems with a game as it is now, without saving it.
+#[tauri::command]
+pub fn editor_validate(
+    state: State<'_, AppState>,
+    game: serde_json::Value,
+) -> Result<Vec<String>, String> {
+    crate::editor_commands::validate(&state.gui_config, &state.home, &game)
+}
+
+#[tauri::command]
 pub fn editor_stale(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     crate::editor_commands::stale(&state.gui_config, &state.home)
 }

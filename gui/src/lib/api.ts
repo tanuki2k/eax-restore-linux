@@ -279,3 +279,9 @@ export const rebuildDatabase = (): Promise<string> => invoke("rebuild_database")
 export const editorStale = (): Promise<string[]> => invoke("editor_stale");
 export const editorMove = (id: string, from: string, to: string): Promise<void> =>
   invoke("editor_move", { id, from, to });
+
+/** data/schema.json, as the forms read it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Schema = Record<string, any>;
+export const editorSchema = (): Promise<Schema> => invoke("editor_schema");
+export const editorValidate = (game: unknown): Promise<string[]> => invoke("editor_validate", { game });
