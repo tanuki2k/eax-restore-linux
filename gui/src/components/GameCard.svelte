@@ -1,5 +1,6 @@
 <script lang="ts">
   import { convertFileSrc } from "@tauri-apps/api/core";
+  import type { Snippet } from "svelte";
   import type { GameCard } from "../lib/api";
   import { library } from "../lib/strings";
   import { storeLabel } from "../lib/format";
@@ -13,13 +14,21 @@
     layout,
     onstar,
     onopen,
-  }: { game: GameCard; layout: "grid" | "list"; onstar: (g: GameCard) => void; onopen: (g: GameCard) => void } = $props();
+    tags,
+  }: {
+    game: GameCard;
+    layout: "grid" | "list";
+    onstar?: (g: GameCard) => void;
+    onopen: (g: GameCard) => void;
+    /** Shown in place of the install status, the star and the list's Install button (the Editor's front page). */
+    tags?: Snippet;
+  } = $props();
 
   const meta = $derived([game.year, game.store ? storeLabel(game.store) : ""].filter(Boolean).join(" · "));
 </script>
 
 {#snippet star()}
-  <button class="star" class:on={game.favourite} onclick={() => onstar(game)} disabled={!game.favourite_key}
+  <button class="star" class:on={game.favourite} onclick={() => onstar?.(game)} disabled={!game.favourite_key}
     aria-label={game.favourite ? library.unstar : library.star} aria-pressed={game.favourite}>{game.favourite ? "★" : "☆"}</button>
 {/snippet}
 
@@ -32,13 +41,13 @@
       <div class="title" title={game.name}>{game.name}</div>
       <div class="meta">{meta}</div>
       <Rating rating={game.rating} />
-      <StatusBadge status={game.status} />
+      {#if tags}<div class="tags">{@render tags()}</div>{:else}<StatusBadge status={game.status} />{/if}
     </div>
-    <div class="over">{@render star()}</div>
+    {#if !tags}<div class="over">{@render star()}</div>{/if}
   </article>
 {:else}
   <div class="row">
-    {@render star()}
+    {#if tags}<span></span>{:else}{@render star()}{/if}
     <button class="name" onclick={() => onopen(game)} title={game.name}>
       <span class="thumb">
         {#if game.icon}
@@ -52,8 +61,13 @@
     <span class="meta wide">{game.year}</span>
     <span class="meta wide">{game.store ? storeLabel(game.store) : ""}</span>
     <Rating rating={game.rating} />
-    <StatusBadge status={game.status} />
-    <span class="act"><Button onclick={() => onopen(game)}>{game.status === "enabled" ? library.open : game.status === "ready" ? library.install : library.view}</Button></span>
+    {#if tags}
+      <span class="tags">{@render tags()}</span>
+      <span></span>
+    {:else}
+      <StatusBadge status={game.status} />
+      <span class="act"><Button onclick={() => onopen(game)}>{game.status === "enabled" ? library.open : game.status === "ready" ? library.install : library.view}</Button></span>
+    {/if}
   </div>
 {/if}
 
@@ -86,5 +100,6 @@
   .thumb { flex: none; width: 22px; height: 22px; overflow: hidden; border-radius: 4px; }
   .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .act { justify-self: end; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
   @media (max-width: 1100px) { .wide { display: none; } }
 </style>
