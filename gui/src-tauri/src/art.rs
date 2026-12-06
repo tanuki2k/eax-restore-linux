@@ -95,6 +95,13 @@ fn cached_art(root: &Path, entry: &Value, banner: bool) -> Option<PathBuf> {
     })
 }
 
+/// The game's folder is the install folder itself or one inside it: a store
+/// records where it installed the game, and the game's own files (and so the
+/// folder the app finds) are often a level or two below that.
+fn inside(game_folder: &Path, install: &Path) -> bool {
+    !install.as_os_str().is_empty() && game_folder.starts_with(install)
+}
+
 fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
 }
@@ -106,7 +113,7 @@ fn store_entry(root: &Path, folder: &Path, store: &StoreFiles) -> Option<Value> 
     let installed = read_json(&root.join(store.installed))?;
     let app_name = store
         .installs(&installed)
-        .find(|(_, path)| Path::new(path) == folder)?
+        .find(|(_, path)| inside(folder, Path::new(path)))?
         .0;
     let library = read_json(&root.join("store_cache").join(store.library))?;
     library[store.list]
@@ -171,7 +178,11 @@ fn heroic_entry(home: &Path, game_folder: &Path) -> Vec<(PathBuf, Value)> {
                 json["games"]
                     .as_array()?
                     .iter()
-                    .find(|g| g["folder_name"].as_str().map(Path::new) == Some(game_folder))
+                    .find(|g| {
+                        g["folder_name"]
+                            .as_str()
+                            .is_some_and(|f| inside(game_folder, Path::new(f)))
+                    })
                     .cloned()
             });
             let stores: Vec<Value> = STORES
@@ -452,5 +463,41 @@ mod tests {
             heroic_cover(home.path(), Path::new("/games/magic"), true),
             Some(banner)
         );
+    }
+
+    #[test]
+    fn a_game_in_a_subfolder_of_the_launchers_install_folder_is_found() {
+        // The game's own folder is often one level below what Heroic recorded.
+        let home = tempfile::tempdir().unwrap();
+        let r = root(home.path());
+        put(
+            &r.join("gog_store/installed.json"),
+            br#"{"installed":[{"appName":"42","install_path":"/games/jedi"}]}"#,
+        );
+        put(
+            &r.join("store_cache/gog_library.json"),
+            br#"{"games":[{"app_name":"42","art_square":"https://x/poster"}]}"#,
+        );
+        let poster = cache(home.path(), "https://x/poster");
+        assert_eq!(
+            heroic_cover(home.path(), Path::new("/games/jedi/GameData"), false),
+            Some(poster)
+        );
+        assert_eq!(
+            heroic_poster_url(home.path(), Path::new("/games/jedi/GameData")).as_deref(),
+            Some("https://x/poster")
+        );
+        // A different folder that only starts with the same letters is not it.
+        assert_eq!(
+            heroic_cover(home.path(), Path::new("/games/jedi2"), false),
+            None
+        );
+    }
+
+    #[test]
+    fn an_empty_install_path_matches_nothing() {
+        assert!(!inside(Path::new("/games/a"), Path::new("")));
+        assert!(inside(Path::new("/games/a/b"), Path::new("/games/a")));
+        assert!(!inside(Path::new("/games/ab"), Path::new("/games/a")));
     }
 }
