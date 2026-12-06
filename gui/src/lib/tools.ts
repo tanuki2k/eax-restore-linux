@@ -1,0 +1,50 @@
+import type { GameCard } from "./api";
+import { storeLabel } from "./format";
+import { tools as t } from "./strings";
+
+export interface Tool {
+  id: string;
+  title: string;
+  blurb: string;
+  /** The row on the setup page this tool is about. */
+  row: string;
+}
+
+/** The setup page's own row names, and the two groups that aren't rows. */
+export const KNOWN_ROWS = [
+  "game_settings",
+  "speakers",
+  "sound_log",
+  "vcrun",
+  "eax_unified",
+  "direct_music",
+];
+
+export const TOOLS: Tool[] = [
+  { id: "game-settings", row: "game_settings", ...t.gameSettings },
+  { id: "speakers", row: "speakers", ...t.speakers },
+  { id: "sound-log", row: "sound_log", ...t.soundLog },
+  { id: "vcrun", row: "vcrun", ...t.vcrun },
+  { id: "eax-unified", row: "eax_unified", ...t.eaxUnified },
+  { id: "direct-music", row: "direct_music", ...t.directMusic },
+];
+
+export interface InstalledGame {
+  card: GameCard;
+  /** The name, with the store or launcher added when the same game is listed twice. */
+  label: string;
+}
+
+/** The games that have the fix, by name, for a tool to pick from. */
+export function installedGames(games: GameCard[]): InstalledGame[] {
+  const have = games.filter((g) => g.status === "enabled");
+  const count = new Map<string, number>();
+  for (const g of have) count.set(g.name, (count.get(g.name) ?? 0) + 1);
+  return have
+    .map((card) => {
+      const where = card.via ?? (card.store ? storeLabel(card.store) : null);
+      const twice = (count.get(card.name) ?? 0) > 1 && where;
+      return { card, label: twice ? `${card.name} (${where})` : card.name };
+    })
+    .sort((a, b) => a.card.name.localeCompare(b.card.name));
+}

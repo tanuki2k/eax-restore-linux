@@ -5,12 +5,14 @@
   import { library } from "../lib/strings";
   import GameCard from "../components/GameCard.svelte";
 
-  let { onopen }: { onopen: (g: Card) => void } = $props();
+  // `preset` is the view the page opens on; Installed opens it on games that have the fix.
+  let { onopen, preset = "all" }: { onopen: (g: Card) => void; preset?: View } = $props();
 
   let games: Card[] = $state([]);
   let loading = $state(true);
   let error: string | null = $state(null);
-  let view: View = $state("all");
+  // svelte-ignore state_referenced_locally
+  let view: View = $state(preset);
   let query = $state("");
   let sort: SortKey = $state("name");
   let layout: "grid" | "list" = $state("grid");

@@ -3,7 +3,7 @@
 
 export const strings = {
   app: "EAX Restore",
-  nav: { library: "Library", settings: "Settings" },
+  nav: { library: "Library", installed: "Installed", tools: "Tools", settings: "Settings" },
   rating: {
     verified: "Verified",
     playable: "Playable",
@@ -145,5 +145,38 @@ export const extras = {
     off: "Off",
     turnOn: "Turn on",
     turnOff: "Turn off",
+  },
+} as const;
+
+export const tools = {
+  title: "Tools",
+  intro: "Pick a tool, then the game to use it on.",
+  pickGame: "Which game?",
+  none: "None of your games has the EAX fix yet.",
+  toLibrary: "Go to the Library",
+  back: "Back to the tools",
+  gameSettings: {
+    title: "Game settings",
+    blurb: "Turn a game's EAX options and other settings on or off.",
+  },
+  speakers: {
+    title: "Speaker configuration",
+    blurb: "Change the speaker setup, along with any of the game's own settings that depend on it.",
+  },
+  soundLog: {
+    title: "Sound logging",
+    blurb: "Turn DSOAL's log on or off for a game. It's mainly for bug reports.",
+  },
+  vcrun: {
+    title: "VC++ runtime",
+    blurb: "Install the VC++ runtime into a game's prefix without a full install.",
+  },
+  eaxUnified: {
+    title: "EAX Unified",
+    blurb: "Put Creative's EAX Unified into a game's prefix, for a game that looks for Creative's eax.dll.",
+  },
+  directMusic: {
+    title: "DirectMusic",
+    blurb: "Put Microsoft's DirectMusic into a game's prefix, for a game whose music is silent without it.",
   },
 } as const;

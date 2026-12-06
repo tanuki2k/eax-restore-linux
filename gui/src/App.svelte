@@ -6,6 +6,7 @@
   import InstallRun from "./screens/InstallRun.svelte";
   import InstallSetup from "./screens/InstallSetup.svelte";
   import Uninstall from "./screens/Uninstall.svelte";
+  import Tools from "./screens/Tools.svelte";
   import Library from "./screens/Library.svelte";
   import Settings from "./screens/Settings.svelte";
 
@@ -14,7 +15,7 @@
   type View =
     | { kind: "library" }
     | { kind: "game"; card: GameCard }
-    | { kind: "setup"; card: GameCard }
+    | { kind: "setup"; card: GameCard; focus?: string }
     | { kind: "review"; card: GameCard; installed: boolean }
     | { kind: "uninstall"; card: GameCard }
     | { kind: "run"; card: GameCard };
@@ -61,6 +62,7 @@
       {#key view.card.key}
         <InstallSetup
           card={view.card}
+          focus={view.focus ?? null}
           onback={() => view.kind === "setup" && toGame(view.card)}
           onreview={(installed) => view.kind === "setup" && show({ kind: "review", card: view.card, installed })}
           onrun={() => view.kind === "setup" && show({ kind: "run", card: view.card })}
@@ -87,8 +89,18 @@
       <InstallRun card={view.card} ondone={() => show({ kind: "library" })} ongame={() => view.kind === "run" && show({ kind: "game", card: view.card })}
         onuninstall={() => view.kind === "run" && show({ kind: "uninstall", card: view.card })}
       />
+    {:else if screen === "tools"}
+      <Tools
+        onpick={(card, focus) => {
+          screen = "library";
+          show({ kind: "setup", card, focus });
+        }}
+        onlibrary={() => go("library")}
+      />
     {:else}
-      <Library onopen={(g) => show({ kind: "game", card: g })} />
+      {#key screen}
+        <Library preset={screen === "installed" ? "patched" : "all"} onopen={(g) => show({ kind: "game", card: g })} />
+      {/key}
     {/if}
   </main>
 </div>

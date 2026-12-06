@@ -8,11 +8,14 @@
     onback,
     onreview,
     onrun,
+    focus = null,
   }: {
     card: GameCard;
     onback: () => void;
     onreview: (installed: boolean) => void;
     onrun: () => void;
+    /** The row to scroll to and mark, when a Tools tile sent the player here. */
+    focus?: string | null;
   } = $props();
 
   let setup: Setup | null = $state(null);
@@ -34,6 +37,18 @@
   }
 
   onMount(() => run(() => openInstall(card.key)));
+
+  // Once the page has its rows, bring the one a Tools tile named into view.
+  let focused = false;
+  $effect(() => {
+    if (!setup || !focus || focused) return;
+    focused = true;
+    queueMicrotask(() => {
+      const el = document.querySelector(`[data-row="${focus}"]`);
+      el?.scrollIntoView({ block: "center" });
+      el?.classList.add("focus");
+    });
+  });
 
   /** The log switch has no review: it changes one launch option, so it just runs. */
   async function toggleSoundLog() {
@@ -90,7 +105,7 @@
         <h2>{sec.title}</h2>
         <div class="group">
           {#each sec.rows as row}
-            <label class="row">
+            <label class="row" data-row={row.kind}>
               <span class="name">{row.title}{#if row.detected} <small class="mute">· {t.detected}</small>{/if}</span>
               <select
                 value={row.chosen}
@@ -108,7 +123,7 @@
       {#each [{ name: t.audio, list: audio }, { name: t.optional, list: optional }] as g}
         {#if g.list.length}
           <h2>{g.name}</h2>
-          <div class="group">
+          <div class="group" data-row="game_settings">
             {#each g.list as s}
               <label class="row setting">
                 <span class="name">
@@ -132,7 +147,7 @@
 
       {#if setup.sound_log !== null}
         <h2>{te.soundLog.title}</h2>
-        <div class="group">
+        <div class="group" data-row="sound_log">
           <div class="row">
             <span class="name">{setup.sound_log ? te.soundLog.on : te.soundLog.off}</span>
             <span class="help mute">{te.soundLog.about}</span>
@@ -179,5 +194,6 @@
   .setting .name { display: flex; gap: 8px; align-items: center; }
   select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); }
   .actions { margin-top: 24px; }
+  :global(.focus) { outline: 2px solid var(--brass); outline-offset: 2px; }
   .row > button { grid-column: 2; justify-self: start; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); cursor: pointer; }
 </style>
