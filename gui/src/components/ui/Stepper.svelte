@@ -1,0 +1,22 @@
+<script lang="ts">
+  let { steps, current }: { steps: string[]; current: number } = $props();
+</script>
+
+<ol>
+  {#each steps as s, i}
+    {#if i > 0}<hr />{/if}
+    <li class:on={i === current} class:done={i < current} aria-current={i === current ? "step" : undefined}>
+      <span class="n">{i < current ? "✓" : i + 1}</span>{s}
+    </li>
+  {/each}
+</ol>
+
+<style>
+  ol { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; padding: 0; color: var(--mute); font-size: 13px; list-style: none; }
+  li { display: flex; gap: 8px; align-items: center; }
+  .n { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }
+  .on { color: var(--text); }
+  .on .n { border-color: var(--brass); background: var(--brass); color: #1a1405; font-weight: 600; }
+  .done .n { border-color: #245a52; background: #12241f; color: var(--teal); }
+  hr { flex: 0 0 28px; border: 0; border-top: 1px solid var(--line); }
+</style>

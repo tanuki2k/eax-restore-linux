@@ -1,0 +1,32 @@
+<script lang="ts">
+  import type { Snippet } from "svelte";
+
+  let { title, crumb, actions, children }: { title: string; crumb?: Snippet; actions?: Snippet; children?: Snippet } = $props();
+</script>
+
+<header>
+  {#if crumb}<div class="crumb">{@render crumb()}</div>{/if}
+  <h1>{title}</h1>
+  {#if children}<div class="mid">{@render children()}</div>{/if}
+  {#if actions}<div class="actions">{@render actions()}</div>{/if}
+</header>
+
+<style>
+  /* Pinned to the top of the scrolling page, so search and actions stay in reach. */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: var(--head-h, 62px);
+    padding: 0 28px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  h1 { flex: none; max-width: 40%; overflow: hidden; font-size: var(--fs-title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .crumb { color: var(--mute); }
+  .mid { display: flex; flex: 1; gap: 10px; align-items: center; min-width: 0; }
+  .actions { display: flex; gap: 10px; align-items: center; margin-left: auto; }
+</style>
