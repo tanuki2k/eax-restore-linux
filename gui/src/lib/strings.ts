@@ -2,7 +2,7 @@
 // in one place. Sentence case; Australian spelling.
 
 export const strings = {
-  app: "EAX Restore",
+  app: "EAXhumed",
   nav: { mode: "Mode", library: "Library", installed: "Installed", tools: "Tools", editor: "Editor", settings: "Settings" },
   rating: {
     verified: "Verified",
