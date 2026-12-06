@@ -74,7 +74,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   (`EditorList`, state in `lib/editorList.svelte.ts`) and a footer (`EditorFooter`).
 - **Covers** (`covers.rs`, `art.rs`; plan `docs/superpowers/plans/2026-12-06-gui-steamgriddb.md`): a game's
   cover is Heroic's poster, then Steam's tall cover, then GOG's, then SteamGridDB's, and last Steam's wide
-  header. SteamGridDB is opt-in: the player's own key is in `gui.json` (`artkey.rs`), is only passed to curl
+  header. SteamGridDB is opt-in: the player's own key is in the desktop wallet via the `keyring` crate (`artkey.rs`; `gui.json` just says so, and holds it only when no wallet runs), is only passed to curl
   on stdin, and never goes to the window (`get_art_key` returns a bool). It looks up by Steam id, and by
   exact name only for games with no Steam id. A header kept as the cover gets a `<stem>.wide` marker so a key
   set later can replace it; an empty answer waits a week. List mode shows Steam's own 32×32 icon
