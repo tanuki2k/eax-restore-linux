@@ -2,9 +2,11 @@
   import SchemaField from "./SchemaField.svelte";
   import Field from "./Field.svelte";
   import Chips from "./Chips.svelte";
+  import ListField from "./ListField.svelte";
   import type { Schema } from "../../lib/api";
   import type { FormCtx } from "../../lib/form/ctx";
-  import { human } from "../../lib/form/labels";
+  import { ALSOFT_CHOICES, BASES, BASE_HELP, human } from "../../lib/form/labels";
+  import { isUrl, joinLocation, rowFromSource, sourceFromRow, splitLocation } from "../../lib/form/rows";
   import { getAt, setAt, type Path } from "../../lib/form/paths";
   import { fieldKind, noneLabel, resolveRef } from "../../lib/form/schema";
   import { editorText as t } from "../../lib/strings";
@@ -28,10 +30,54 @@
   }
 
   const options = $derived(((kind === "chips" ? resolveRef(ctx.root, s.items).enum : s.enum) ?? []) as string[]);
+  const list = $derived(Array.isArray(value) ? (value as unknown[]) : []);
+  const choices = $derived(path.includes("alsoft_ini") ? ALSOFT_CHOICES[name] : undefined);
+  // A value that isn't one of the known choices stays selectable, so opening a profile never silently changes it.
+  const choiceList = $derived(
+    typeof value === "string" && value && !choices?.includes(value) ? [...(choices ?? []), value] : (choices ?? []),
+  );
+  const route = $derived(name === "locations" ? "locations" : name === "sources" ? "sources" : choices ? "choice" : kind);
   const selected = $derived(Array.isArray(value) ? (value as string[]) : []);
 </script>
 
-{#if kind === "group"}
+{#if route === "locations"}
+  <Field label={lab} {help} wide>
+    <ListField items={list as string[]} blank="game_exe:" addLabel={t.form.addLocation} reorder onchange={(next) => set(next)}>
+      {#snippet row(item, update)}
+        {@const loc = splitLocation(item)}
+        <select value={loc.base} title={BASE_HELP[loc.base] ?? ""} onchange={(e) => update(joinLocation({ ...loc, base: e.currentTarget.value }))}>
+          {#each BASES as b}<option value={b} title={BASE_HELP[b]}>{b}</option>{/each}
+          {#if loc.base && !(BASES as readonly string[]).includes(loc.base)}<option value={loc.base}>{loc.base}</option>{/if}
+        </select>
+        <input type="text" placeholder={t.form.pathPlaceholder} value={loc.path} oninput={(e) => update(joinLocation({ ...loc, path: e.currentTarget.value }))} />
+      {/snippet}
+    </ListField>
+  </Field>
+{:else if route === "sources"}
+  <Field label={lab} {help} wide>
+    <ListField items={list} blank="" addLabel={t.form.addSource} reorder onchange={(next) => set(next)}>
+      {#snippet row(item, update)}
+        {@const r = rowFromSource(item)}
+        <input type="text" placeholder={t.form.sourceTitle} value={r.title} oninput={(e) => update(sourceFromRow({ ...r, title: e.currentTarget.value }))} />
+        <input
+          type="text"
+          class:bad={r.url !== "" && !isUrl(r.url)}
+          title={r.url !== "" && !isUrl(r.url) ? t.form.badUrl : ""}
+          placeholder={t.form.sourceUrl}
+          value={r.url}
+          oninput={(e) => update(sourceFromRow({ ...r, url: e.currentTarget.value }))}
+        />
+      {/snippet}
+    </ListField>
+  </Field>
+{:else if route === "choice"}
+  <Field label={lab} {help}>
+    <select value={typeof value === "string" ? value : ""} onchange={(e) => set(e.currentTarget.value)}>
+      <option value="">{noneLabel(path, s)}</option>
+      {#each choiceList as o}<option value={o}>{o}</option>{/each}
+    </select>
+  </Field>
+{:else if kind === "group"}
   <div class="group">
     <div class="flabel">{lab}{#if help}<span class="qm" title={help}>?</span>{/if}</div>
     <div class="grid">
@@ -78,6 +124,14 @@
 {:else if kind === "chips"}
   <Field label={lab} {help}>
     <Chips {options} {selected} onchange={(next) => set(next)} />
+  </Field>
+{:else if kind === "list"}
+  <Field label={lab} {help} wide>
+    <ListField items={list as string[]} blank="" addLabel={t.form.addItem} reorder onchange={(next) => set(next)}>
+      {#snippet row(item, update)}
+        <input type="text" value={item} oninput={(e) => update(e.currentTarget.value)} />
+      {/snippet}
+    </ListField>
   </Field>
 {:else}
   <Field label={lab} {help} wide>

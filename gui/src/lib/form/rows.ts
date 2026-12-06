@@ -1,0 +1,32 @@
+// Turning the schema's compact values (a "base:path" string, a bare address or
+// a titled one) into the separate boxes a form shows, and back.
+
+export type Location = { base: string; path: string };
+export type SourceRow = { title: string; url: string };
+
+/** "game_exe:settings.cfg" as base and path. Only the first colon splits, so a path may hold its own. */
+export function splitLocation(value: string): Location {
+  const at = value.indexOf(":");
+  return at < 0 ? { base: "", path: value } : { base: value.slice(0, at), path: value.slice(at + 1) };
+}
+
+export function joinLocation(l: Location): string {
+  return l.base === "" && l.path === "" ? "" : `${l.base}:${l.path}`;
+}
+
+/** A source with no title is just its address; with one, a title and an address. */
+export function sourceFromRow(r: SourceRow): string | SourceRow {
+  return r.title.trim() === "" ? r.url : { title: r.title, url: r.url };
+}
+
+export function rowFromSource(s: unknown): SourceRow {
+  if (typeof s === "string") return { title: "", url: s };
+  if (typeof s === "object" && s !== null) {
+    const o = s as Record<string, unknown>;
+    return { title: typeof o.title === "string" ? o.title : "", url: typeof o.url === "string" ? o.url : "" };
+  }
+  return { title: "", url: "" };
+}
+
+/** The schema's address rule: http or https, no spaces. */
+export const isUrl = (v: string): boolean => /^https?:\/\/\S+$/.test(v);
