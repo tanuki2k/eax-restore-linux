@@ -31,7 +31,7 @@
     stroke: currentColor;
     stroke-width: 2;
   }
-  .verified { color: var(--blue); }
+  .verified { color: var(--teal); }
   .playable { color: var(--brass); }
   .unsupported { color: var(--red); }
   .unknown { color: var(--mute); }
