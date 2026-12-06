@@ -23,16 +23,45 @@ pub(crate) fn jq_on_path() -> bool {
         .is_ok_and(|o| o.status.success())
 }
 
-/// A clone with `jq` and the build's files: the only place these tools work.
+/// A folder with `jq` and the build's files. A clone has them; the app's own copy gets them from `ensure_tools`.
 pub fn available(home: &Home) -> bool {
-    match home {
-        Home::Clone(r) => {
-            r.join("tools/game-database.jq").is_file()
-                && r.join("tools/build-game-database.sh").is_file()
-                && jq_on_path()
-        }
-        Home::Own(_) => false,
+    let r = home.root();
+    r.join("tools/game-database.jq").is_file()
+        && r.join("tools/build-game-database.sh").is_file()
+        && jq_on_path()
+}
+
+/// The app's own copy has no `tools/`, so the project's two build files are fetched into it, which
+/// lets the same rebuild and build-state code work there. Needs `jq`; a failed download leaves it as it was.
+/// Returns whether the tools are there afterwards.
+pub fn ensure_tools(
+    home: &Home,
+    get: &dyn Fn(&str) -> Result<Vec<u8>, String>,
+    from: &str,
+) -> bool {
+    let Home::Own(root) = home else {
+        return available(home);
+    };
+    if !jq_on_path() {
+        return false;
     }
+    let names = ["game-database.jq", "build-game-database.sh"];
+    if names.iter().all(|n| root.join("tools").join(n).is_file()) {
+        return true;
+    }
+    // Both or neither: a half-fetched set would pass the file check and then fail to build.
+    let mut got = Vec::new();
+    for n in names {
+        match get(&format!("{from}/tools/{n}")) {
+            Ok(b) => got.push((n, b)),
+            Err(_) => return false,
+        }
+    }
+    if std::fs::create_dir_all(root.join("tools")).is_err() {
+        return false;
+    }
+    got.into_iter()
+        .all(|(n, b)| std::fs::write(root.join("tools").join(n), b).is_ok())
 }
 
 fn read_folder(root: &Path, folder: &str) -> Vec<(String, Value)> {
@@ -389,5 +418,50 @@ mod tests {
         let s = states(&home);
         assert_eq!(s["alpha"].state, "new");
         assert_eq!(s["bad"].state, "changed");
+    }
+
+    fn serve(url: &str) -> Result<Vec<u8>, String> {
+        if url.ends_with("tools/game-database.jq") {
+            Ok(b"# jq".to_vec())
+        } else if url.ends_with("tools/build-game-database.sh") {
+            Ok(b"#!/usr/bin/env bash".to_vec())
+        } else {
+            Err("not found".into())
+        }
+    }
+
+    #[test]
+    fn the_own_copy_fetches_the_build_files_when_jq_is_there() {
+        let t = tempfile::tempdir().unwrap();
+        let home = Home::Own(t.path().to_path_buf());
+        let got = ensure_tools(&home, &serve, "https://example.test/raw");
+        assert_eq!(got, have_jq());
+        assert_eq!(t.path().join("tools/game-database.jq").is_file(), have_jq());
+        assert_eq!(
+            t.path().join("tools/build-game-database.sh").is_file(),
+            have_jq()
+        );
+    }
+
+    #[test]
+    fn a_failed_download_leaves_the_own_copy_without_tools() {
+        let t = tempfile::tempdir().unwrap();
+        let home = Home::Own(t.path().to_path_buf());
+        assert!(!ensure_tools(
+            &home,
+            &|_| Err("offline".into()),
+            "https://example.test/raw"
+        ));
+        assert!(!t.path().join("tools").exists() || !available(&home));
+    }
+
+    #[test]
+    fn a_clone_is_left_alone() {
+        let (_t, home) = clone_with(&[], &[]);
+        let before = available(&home);
+        assert_eq!(
+            ensure_tools(&home, &serve, "https://example.test/raw"),
+            before
+        );
     }
 }

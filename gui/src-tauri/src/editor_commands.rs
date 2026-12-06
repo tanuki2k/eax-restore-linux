@@ -94,8 +94,24 @@ pub fn prepare(cfg: &Path, home: &Path, get: Get) -> Result<bool, String> {
     let c = config::load(cfg);
     match config::home(&c, home) {
         Home::Clone(p) => files::check_clone(&p).map(|()| false),
-        Home::Own(p) if files::is_ready(&p) => Ok(false),
-        Home::Own(p) => files::fetch(&p, get).map(|_| true),
+        Home::Own(p) => {
+            let fresh = if files::is_ready(&p) {
+                false
+            } else {
+                files::fetch(&p, get).map(|_| true)?
+            };
+            // The project's build files too, so the Rebuild button works here; offline just leaves it off.
+            let t = crate::submit::send::target();
+            build::ensure_tools(
+                &Home::Own(p),
+                get,
+                &format!(
+                    "https://raw.githubusercontent.com/{}/{}",
+                    t.upstream, t.base
+                ),
+            );
+            Ok(fresh)
+        }
     }
 }
 
@@ -394,7 +410,11 @@ mod tests {
         set_editor(&cfg, &home, true, None).unwrap();
         assert!(!get_editor(&cfg, &home).ready);
         let calls = Cell::new(0);
-        let get = |_: &str| {
+        // Only the project's files count; the build files are asked for separately and fail here.
+        let get = |url: &str| {
+            if url.contains("/tools/") {
+                return Err("not here".to_string());
+            }
             calls.set(calls.get() + 1);
             Ok(download())
         };
@@ -542,10 +562,17 @@ mod tests {
     }
 
     #[test]
-    fn the_own_copy_has_no_build_tools() {
+    fn the_own_copy_has_no_build_tools_when_they_cant_be_fetched() {
         let (_t, cfg, home) = setup();
         set_editor(&cfg, &home, true, None).unwrap();
-        prepare(&cfg, &home, &|_| Ok(download())).unwrap();
+        prepare(&cfg, &home, &|url| {
+            if url.contains("/tools/") {
+                Err("offline".to_string())
+            } else {
+                Ok(download())
+            }
+        })
+        .unwrap();
         assert!(!get_editor(&cfg, &home).tools);
         assert!(games(&cfg, &home)
             .unwrap()
@@ -627,5 +654,25 @@ mod tests {
         assert!(saved.json.contains("2210"));
         let plain = new_game(&cfg, &home, "other", "Other", None).unwrap();
         assert!(!plain.json.contains("local_install_verified"));
+    }
+
+    #[test]
+    fn the_own_copy_gets_the_rebuild_button_once_the_build_files_arrive() {
+        if !build::jq_on_path() {
+            return;
+        }
+        let (_t, cfg, home) = setup();
+        set_editor(&cfg, &home, true, None).unwrap();
+        prepare(&cfg, &home, &|url| {
+            if url.ends_with("tools/game-database.jq")
+                || url.ends_with("tools/build-game-database.sh")
+            {
+                Ok(b"x".to_vec())
+            } else {
+                Ok(download())
+            }
+        })
+        .unwrap();
+        assert!(get_editor(&cfg, &home).tools);
     }
 }
