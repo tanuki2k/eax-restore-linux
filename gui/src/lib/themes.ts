@@ -42,8 +42,8 @@ export const DEFAULT_THEME: Theme = {
 
 export const THEMES: Theme[] = [
   DEFAULT_THEME,
-  { id: "profiler-light", name: "Profiler Light", scheme: "light", bg: "#d8dce4", sidebar: "#cdd2dc", panel: "#eceef2", panel2: "#e2e5eb", line: "#c3c9d4", text: "#14171b", mute: "#4a5362", brass: "#3a6cf4", teal: "#1b8a4b", blue: "#3a6cf4", red: "#cf3434", warn: "#d45f00", onAccent: "#ffffff" },
-  { id: "profiler-dark", name: "Profiler Dark", scheme: "dark", bg: "#0e1014", sidebar: "#0a0c10", panel: "#161a20", panel2: "#1b2028", line: "#272d37", text: "#e9ecf1", mute: "#a4adbb", brass: "#7da4ff", teal: "#62d68e", blue: "#7da4ff", red: "#ff8686", warn: "#f0b960", onAccent: "#0b1020" },
+  { id: "profiler-light", name: "Editor Light", scheme: "light", bg: "#d8dce4", sidebar: "#cdd2dc", panel: "#eceef2", panel2: "#e2e5eb", line: "#c3c9d4", text: "#14171b", mute: "#4a5362", brass: "#3a6cf4", teal: "#1b8a4b", blue: "#3a6cf4", red: "#cf3434", warn: "#d45f00", onAccent: "#ffffff" },
+  { id: "profiler-dark", name: "Editor Dark", scheme: "dark", bg: "#0e1014", sidebar: "#0a0c10", panel: "#161a20", panel2: "#1b2028", line: "#272d37", text: "#e9ecf1", mute: "#a4adbb", brass: "#7da4ff", teal: "#62d68e", blue: "#7da4ff", red: "#ff8686", warn: "#f0b960", onAccent: "#0b1020" },
   { id: "nord", name: "Nord", scheme: "dark", bg: "#2e3440", sidebar: "#272c36", panel: "#3b4252", panel2: "#434c5e", line: "#4c566a", text: "#eceff4", mute: "#a5b1c8", brass: "#88c0d0", teal: "#a3be8c", blue: "#81a1c1", red: "#bf616a", warn: "#d08770", onAccent: "#2e3440" },
   { id: "dracula", name: "Dracula", scheme: "dark", bg: "#282a36", sidebar: "#21222c", panel: "#343746", panel2: "#3d4054", line: "#4b4f66", text: "#f8f8f2", mute: "#9aa0c0", brass: "#bd93f9", teal: "#50fa7b", blue: "#8be9fd", red: "#ff5555", warn: "#ffb86c", onAccent: "#282a36" },
   { id: "catppuccin-mocha", name: "Catppuccin Mocha", scheme: "dark", bg: "#1e1e2e", sidebar: "#181825", panel: "#262637", panel2: "#313244", line: "#45475a", text: "#cdd6f4", mute: "#a6adc8", brass: "#cba6f7", teal: "#94e2d5", blue: "#89b4fa", red: "#f38ba8", warn: "#fab387", onAccent: "#1e1e2e" },

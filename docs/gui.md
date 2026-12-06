@@ -13,6 +13,8 @@ A desktop window for the same job as the script and the terminal app: find the c
 - Has an Editor mode for people who write game profiles. It's off until you turn it on under Settings, in the Profile editor section. In Editor mode the Editor page shows every game file as cover cards in a grid or a list, with search, rating chips, Store and Sort dropdowns and tags for drafts, files that differ from the built database and settings still to verify. Opening one shows it as a form built from the project's schema, with tabs for each part of a profile, a problems box that jumps to the field, a JSON preview column of what will be written, Verified buttons and reordering for settings. The JSON view is still there for anything the form doesn't cover. It shows exactly what will be written and then saves it in the project's standard layout. It works on a copy of the game files the app downloads once, or on a clone of the project if you give it the folder. With a clone and `jq` it also shows which files differ from `game-database.json`, rebuilds it, and moves a game between the database and drafts.
 - Adds a game the libraries don't list. At the bottom of the Library, "add it by its folder" opens a folder picker, then the usual install pages. It only goes ahead for a game that already has a Wine prefix from Steam or Heroic; otherwise you're asked to launch the game once. A better way to add one is in Heroic or Steam first and scan again, which also gives it artwork.
 - Has a Settings page with the same defaults as the terminal app's settings screen. Change one in either and the other shows it.
+- Has a choice of colour themes under Settings, in Appearance: the default Brass, the colours of the old profile editor (light and dark), Nord, Dracula, Catppuccin (Mocha and Latte), Tokyo Night, Adwaita, Breeze and Doomed, or Match my system. A theme applies straight away and is kept on this computer. The community themes follow the palettes their projects publish: Nord, Dracula, Catppuccin, Tokyo Night, GNOME's Adwaita, KDE's Breeze and the Doom One style of Noctalia's Doomed palette.
+- Shows a banner when a newer version is out, with a link to the releases page. It stays off until the GUI is published there, and `EAX_RESTORE_SKIP_UPDATE_CHECK=1` turns it off.
 
 Covers come from the art Steam and Heroic have already saved on your PC. For a game neither has art for, the app downloads one once, from Steam's image server by the game's Steam id, or from GOG's by its GOG id, and keeps it in `~/.local/share/eax-restore-linux/covers`. That needs `curl`, and the only thing it sends is that id. A game that has no art anywhere is asked about again after a week, and until then gets a plain coloured cover with its name. In list view each game shows Steam's own small icon beside its name when Steam has one.
 
@@ -20,7 +22,7 @@ For games that only have a wide banner, or none, you can add a free [SteamGridDB
 
 ## What it can't do yet
 
-An update banner. The Editor can't send a profile in to the project yet, and it has no AI helpers. Use the script or the terminal app for updates, and the profile editor in `tools/profiler` for sending a profile in.
+The Editor can't send a profile in to the project yet, and it has no AI helpers. Use the script or the terminal app for updates, and the profile editor in `tools/profiler` for sending a profile in.
 
 ## Running it
 

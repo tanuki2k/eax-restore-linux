@@ -82,8 +82,15 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   exact name only for games with no Steam id. A header kept as the cover gets a `<stem>.wide` marker so a key
   set later can replace it; an empty answer waits a week. List mode shows Steam's own 32×32 icon
   (`art::icon_for`) beside the name, else the cover.
-- **Not built yet:** in milestone 3 Submit, AI, Manage installs and a theme switch. Also the update banner and a
-  theme switch. Add a game by folder is built: `install::open_folder`, session key `folder:<canonical path>`
+- **Themes** (`lib/themes.ts` is the data, `lib/themes.css` one `:root[data-theme]` block per theme, `lib/theme.ts` the
+  rules, `lib/theme.svelte.ts` the state, `components/ThemeSettings.svelte` the picker): a theme is a value for each token
+  in `tokens.css`, which is the default (Brass, no attribute). The choice is in `localStorage` and `index.html` applies it
+  before the first paint. A screen uses only tokens: no hex colours in components (tints come from `color-mix` off the
+  tokens, e.g. `--brass-bg`). `themes.test.ts` checks `themes.css` against `themes.ts` and text contrast; change both together.
+- **Update banner** (`update.rs`, `components/UpdateBanner.svelte`): compares `EAX_GUI_BUILD`, set at compile time by a
+  release build, with `eax-restore-linux-gui-x86_64.build` on the nightly release. A build with no number never checks, so
+  it's off until CI publishes the GUI. The page address is fixed in Rust.
+- **Not built yet:** in milestone 3 Submit, AI and Manage installs. Add a game by folder is built: `install::open_folder`, session key `folder:<canonical path>`
   (`open_install` reopens one), `screens/AddFolder.svelte` and the dialog plugin; the Library offers it
   as a fallback under "Not listed?". The panel's own no-prefix gate stops a folder without a Wine prefix.
   There is no Uninstall everything tool: the script and TUI don't have one. See the plan files in `docs/superpowers/plans/`.
