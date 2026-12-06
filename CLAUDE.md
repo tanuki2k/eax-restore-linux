@@ -25,7 +25,7 @@ edit the eleven config formats (`ini`, `ini_braces`, `set_commands`, `key_value`
 ## Commands
 
 - Build: `./build.sh` · syntax: `bash -n dist/eax-restore-linux.sh` ·
-  lint: `shellcheck dist/eax-restore-linux.sh`
+  lint: `shellcheck --severity=error dist/eax-restore-linux.sh build.sh tools/*.sh tools/profiler/*.sh tools/profiler/eax-profiler`
 - Tests: `./build.sh && tests/run.sh` (parallel when GNU `parallel` is
   installed); profiler:
   `cd tools/profiler && python3 -m unittest discover -s tests`.
@@ -35,13 +35,16 @@ edit the eleven config formats (`ini`, `ini_braces`, `set_commands`, `key_value`
 - Run: `./dist/eax-restore-linux.sh`. Handy while iterating:
   `EAX_RESTORE_SKIP_PREFLIGHT=1`, `EAX_RESTORE_SKIP_CACHE_CHECK=1`,
   `EAX_RESTORE_GAME_DATABASE_FILE=/path/to/file.json`.
+- GUI (`gui/`): `cd gui && npm ci && npm run check && npm test && npm run build`, then
+  `cd src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
+  && cargo test --locked`; run with `cargo tauri dev`.
 - Wiki preview: `tools/build-wiki.py docs tools/profiler/README.md /tmp/wiki`.
 
 ## Branches
 
-`dev` takes new work; `main` is stable and only takes fixes and game data that
-went through `dev` first. Every push to `dev` publishes the rolling
-prerelease on the `nightly` tag.
+`dev` takes new work; `main` is stable and only takes fixes, game data and code
+a database game needs to work, all through `dev` first. Every push to `dev` that
+passes its checks publishes the rolling prerelease on the `nightly` tag.
 
 ## Conventions that apply to most changes
 
@@ -53,6 +56,9 @@ prerelease on the `nightly` tag.
   `prompt` + `read_answer`, `print_wrapped`, …), never a hand-rolled `echo -e`
   with colour vars. Every user answer goes through `read_answer`.
 - **Shared globals:** the `src/*.sh` files talk through globals, not parameters.
+- **Bash and Rust:** `tui/src/engine/` is a port of `src/`. A change to ported
+  behaviour goes in both (see `.claude/context/tui.md`). `tests/run.sh` doesn't
+  compare them; the oracle tests in `cargo test` do.
 - **Comments** explain why, not what.
 - **Docs:** keep `README.md`, `docs/` and the script's header comments in step
   with behaviour changes; a new `EAX_RESTORE_*` variable goes in `src/header.sh`,
@@ -66,4 +72,5 @@ prerelease on the `nightly` tag.
 | Any `src/*.sh` file, the manifest, uninstall, caching | `.claude/context/architecture.md` |
 | Output helpers, colours, menus, tick lists, prompts | `.claude/context/output-style.md` |
 | The Rust TUI or the engine port (`tui/`) | `.claude/context/tui.md` |
+| The GUI (`gui/`) | `.claude/context/gui.md` |
 | Database fields and workflow | `docs/database/game-file-reference.md`, `docs/database/contributing.md` |
