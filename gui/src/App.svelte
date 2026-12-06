@@ -63,6 +63,7 @@
           card={view.card}
           onback={() => view.kind === "setup" && toGame(view.card)}
           onreview={(installed) => view.kind === "setup" && show({ kind: "review", card: view.card, installed })}
+          onrun={() => view.kind === "setup" && show({ kind: "run", card: view.card })}
         />
       {/key}
     {:else if view.kind === "review"}

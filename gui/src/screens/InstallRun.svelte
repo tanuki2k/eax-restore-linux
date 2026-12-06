@@ -13,6 +13,7 @@
   } from "../lib/api";
   import { progress, stepStates } from "../lib/run";
   import { run as t } from "../lib/strings";
+  import OpenFolder from "../components/OpenFolder.svelte";
   import QuestionDialog from "../components/QuestionDialog.svelte";
 
   let {
@@ -115,6 +116,7 @@
       <button class="primary" onclick={() => leave(ondone)}>{t.backToLibrary}</button>
       <button onclick={() => leave(ongame)}>{t.backToGame}</button>
       {#if onuninstall}<button onclick={() => leave(onuninstall)}>{t.uninstall}</button>{/if}
+      <OpenFolder key={card.key} />
     </div>
   {/if}
 </section>

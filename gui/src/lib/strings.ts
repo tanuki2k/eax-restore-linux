@@ -135,3 +135,15 @@ export const uninstall = {
   go: "Uninstall",
   back: "Back",
 } as const;
+
+export const extras = {
+  openFolder: "Open game folder",
+  soundLog: {
+    title: "Sound logging",
+    about: "DSOAL writes dsoal.log to the game's folder each time the game starts. It's mainly for bug reports.",
+    on: "On",
+    off: "Off",
+    turnOn: "Turn on",
+    turnOff: "Turn off",
+  },
+} as const;

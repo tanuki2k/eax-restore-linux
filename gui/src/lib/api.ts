@@ -128,6 +128,8 @@ export interface Setup {
   checks: Check[];
   sections: SetupSection[];
   settings: GameSetting[];
+  /** Whether sound logging is on; null when this game has no switch for it. */
+  sound_log: boolean | null;
 }
 
 export interface ReviewLine {
@@ -227,3 +229,6 @@ export async function onCloseBlocked(cb: () => void): Promise<() => void> {
 
 /** Downloads covers no launcher has; resolves with how many arrived. */
 export const fetchCovers = (): Promise<number> => invoke("fetch_covers");
+
+export const queueSoundLog = (key: string): Promise<void> => invoke("queue_sound_log", { key });
+export const openFolder = (key: string): Promise<void> => invoke("open_folder", { key });

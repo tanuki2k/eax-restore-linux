@@ -1,13 +1,19 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { checkAgain, openInstall, setChoice, setTick, type GameCard, type Setup } from "../lib/api";
-  import { install as t } from "../lib/strings";
+  import { checkAgain, openInstall, queueSoundLog, setChoice, setTick, startRun, type GameCard, type Setup } from "../lib/api";
+  import { extras as te, install as t } from "../lib/strings";
 
   let {
     card,
     onback,
     onreview,
-  }: { card: GameCard; onback: () => void; onreview: (installed: boolean) => void } = $props();
+    onrun,
+  }: {
+    card: GameCard;
+    onback: () => void;
+    onreview: (installed: boolean) => void;
+    onrun: () => void;
+  } = $props();
 
   let setup: Setup | null = $state(null);
   let error: string | null = $state(null);
@@ -28,6 +34,19 @@
   }
 
   onMount(() => run(() => openInstall(card.key)));
+
+  /** The log switch has no review: it changes one launch option, so it just runs. */
+  async function toggleSoundLog() {
+    busy = true;
+    try {
+      await queueSoundLog(card.key);
+      await startRun(card.key);
+      onrun();
+    } catch (e) {
+      error = String(e);
+      busy = false;
+    }
+  }
 
   const settings = $derived<Setup["settings"]>((setup as Setup | null)?.settings ?? []);
   const audio = $derived(settings.filter((s) => s.category === "audio"));
@@ -111,6 +130,19 @@
         {/if}
       {/each}
 
+      {#if setup.sound_log !== null}
+        <h2>{te.soundLog.title}</h2>
+        <div class="group">
+          <div class="row">
+            <span class="name">{setup.sound_log ? te.soundLog.on : te.soundLog.off}</span>
+            <span class="help mute">{te.soundLog.about}</span>
+            <button disabled={busy} onclick={toggleSoundLog}>
+              {setup.sound_log ? te.soundLog.turnOff : te.soundLog.turnOn}
+            </button>
+          </div>
+        </div>
+      {/if}
+
       <div class="actions">
         <button class="primary" disabled={busy} onclick={() => onreview(setup?.installed ?? false)}>
           {setup.installed ? t.reviewChanges : t.reviewInstall}
@@ -147,4 +179,5 @@
   .setting .name { display: flex; gap: 8px; align-items: center; }
   select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); }
   .actions { margin-top: 24px; }
+  .row > button { grid-column: 2; justify-self: start; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); cursor: pointer; }
 </style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getGame, type GameCard, type GameDetail } from "../lib/api";
+  import OpenFolder from "../components/OpenFolder.svelte";
   import { detail as t, install as ti, uninstall as tu } from "../lib/strings";
   import { apiLabel, formatReleased, storeLabel } from "../lib/format";
   import Cover from "../components/Cover.svelte";
@@ -41,6 +42,7 @@
         <div class="line"><Rating rating={game.rating} /><StatusBadge status={game.status} /></div>
         {#if card.status === "ready" || card.status === "enabled"}
           <div><button class="act" onclick={oninstall}>{card.status === "ready" ? ti.openInstall : ti.openChange}</button>{#if card.status === "enabled"} <button class="act plain" onclick={onuninstall}>{tu.go}</button>{/if}</div>
+        {#if card.status === "ready" || card.status === "enabled"}<div><OpenFolder key={card.key} /></div>{/if}
         {/if}
         {#if game.released}<p class="mute">{t.released} {formatReleased(game.released)}</p>{/if}
         {#if game.folder}<p class="mute mono">{t.folder}: {game.folder}</p>{/if}
