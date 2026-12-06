@@ -24,6 +24,8 @@
 html,
 body {
   height: 100%;
+  /* Only the page's content area scrolls, never the window around it. */
+  overflow: hidden;
 }
 
 body {
