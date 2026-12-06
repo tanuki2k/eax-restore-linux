@@ -2,6 +2,9 @@ mod art;
 mod commands;
 mod covers;
 mod detail;
+// Used by the editor's commands from the plan's Task 4.
+#[allow(dead_code)]
+mod editor;
 mod folder;
 mod install;
 mod model;
