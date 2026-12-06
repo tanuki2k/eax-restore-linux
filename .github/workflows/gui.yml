@@ -1,0 +1,70 @@
+name: GUI
+
+on:
+  push:
+    branches-ignore: [dev]
+    paths:
+      - "gui/**"
+      # The GUI links the TUI crate by path, so a change there can break it.
+      - "tui/**"
+      - ".github/workflows/gui.yml"
+  pull_request:
+    paths:
+      - "gui/**"
+      - "tui/**"
+      - ".github/workflows/gui.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Tauri's system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          rustup default stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            gui/src-tauri/target
+          key: gui-${{ runner.os }}-${{ hashFiles('gui/src-tauri/Cargo.lock', 'tui/Cargo.lock') }}
+          restore-keys: gui-${{ runner.os }}-
+
+      # The frontend goes first: the Rust build embeds gui/dist.
+      - name: Frontend
+        working-directory: gui
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+
+      - name: Format
+        working-directory: gui/src-tauri
+        run: cargo fmt --check
+
+      - name: Clippy
+        working-directory: gui/src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests
+        working-directory: gui/src-tauri
+        run: cargo test --locked
