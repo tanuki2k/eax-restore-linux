@@ -31,3 +31,30 @@ export const setFavourite = (favouriteKey: string, on: boolean): Promise<void> =
 export const getPrefs = (): Promise<Record<string, unknown>> => invoke("get_prefs");
 export const savePrefs = (patch: Record<string, unknown>): Promise<void> =>
   invoke("save_prefs", { patch });
+
+export interface StoreInfo {
+  store: string;
+  id: string;
+  compatibility: Rating;
+  problem: string;
+  store_details: string;
+  patches: string;
+  rollback: boolean;
+  delisted: boolean;
+}
+
+export interface GameDetail {
+  name: string;
+  description: string;
+  released: string;
+  notes: string;
+  eax_api: string | null;
+  eax_versions: string[];
+  rating: Rating;
+  problem: string;
+  stores: StoreInfo[];
+  status: StatusKind;
+  folder: string | null;
+}
+
+export const getGame = (key: string): Promise<GameDetail> => invoke("get_game", { key });

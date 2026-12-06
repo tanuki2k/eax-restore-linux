@@ -55,11 +55,8 @@ pub struct PrefsPatch {
     pub speakers: Option<SpeakerPref>,
 }
 
-pub fn library(
-    home: &Path,
-    own_db: Option<&Path>,
-    prefs_file: &Path,
-) -> Result<LibraryDto, String> {
+/// The database and this PC's games, as the TUI builds them.
+fn entries(home: &Path, own_db: Option<&Path>) -> Result<Vec<games::Entry>, String> {
     let (db, _) = fetch::reload(own_db, home).map_err(|e| {
         let why = format!("{e:#}");
         if why.contains("game database") {
@@ -68,14 +65,40 @@ pub fn library(
             format!("Couldn't load the game database. {why}")
         }
     })?;
+    Ok(games::build(
+        &db,
+        home,
+        &library::installed_games_file(home),
+    ))
+}
+
+pub fn library(
+    home: &Path,
+    own_db: Option<&Path>,
+    prefs_file: &Path,
+) -> Result<LibraryDto, String> {
+    let entries = entries(home, own_db)?;
     let favourites = Prefs::load_from(prefs_file).favorites;
-    let entries = games::build(&db, home, &library::installed_games_file(home));
     Ok(LibraryDto {
         games: entries
             .iter()
             .map(|e| model::card(e, &favourites, art::cover_for(e, home)))
             .collect(),
     })
+}
+
+/// The entry a card's key names, built the same way `library` builds them.
+pub fn game_detail(
+    home: &Path,
+    own_db: Option<&Path>,
+    key: &str,
+) -> Result<crate::detail::GameDetail, String> {
+    let entries = entries(home, own_db)?;
+    entries
+        .iter()
+        .find(|e| model::card(e, &BTreeSet::new(), None).key == key)
+        .map(crate::detail::detail)
+        .ok_or_else(|| "That game isn't in your library any more. Go back and refresh.".to_string())
 }
 
 /// Re-reads the file, changes what `edit` changes and writes it back beside
@@ -262,5 +285,25 @@ mod tests {
         assert_eq!(after.view, ViewPref::Favorites);
         assert_eq!(after.favorites, ["a".to_string()].into());
         assert_eq!(after.speakers, Prefs::default().speakers);
+    }
+
+    #[test]
+    fn a_game_is_found_by_its_card_key() {
+        let t = tempfile::tempdir().unwrap();
+        let db = write(t.path(), "db.json", DB);
+        let prefs = t.path().join("p.json");
+        let lib = library(t.path(), Some(&db), &prefs).unwrap();
+        let key = &lib.games.iter().find(|g| g.name == "Deus Ex").unwrap().key;
+        let d = game_detail(t.path(), Some(&db), key).unwrap();
+        assert_eq!(d.name, "Deus Ex");
+        assert_eq!(d.description, "");
+    }
+
+    #[test]
+    fn an_unknown_key_gives_a_readable_error() {
+        let t = tempfile::tempdir().unwrap();
+        let db = write(t.path(), "db.json", DB);
+        let err = game_detail(t.path(), Some(&db), "nope|").unwrap_err();
+        assert!(err.contains("isn't in your library"), "{err}");
     }
 }

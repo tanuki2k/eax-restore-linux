@@ -32,3 +32,21 @@ export const library = {
   retry: "Try again",
   count: (n: number) => (n === 1 ? "1 game" : `${n} games`),
 } as const;
+
+export const detail = {
+  back: "Back to library",
+  loading: "Loading the game…",
+  failed: "Couldn't open this game.",
+  released: "Released",
+  folder: "Folder",
+  api: "Audio",
+  versions: "EAX versions",
+  notes: "Notes",
+  problem: "What to expect",
+  stores: "Stores",
+  store: { steam: "Steam", gog: "GOG" } as Record<string, string>,
+  delisted: "No longer sold here",
+  rollback: "Can go back to a build with EAX",
+  patches: "Patches",
+  noRecord: "This game isn't in the database, so there's nothing more to show yet.",
+} as const;

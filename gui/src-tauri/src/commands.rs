@@ -35,3 +35,17 @@ pub fn get_prefs(state: State<'_, AppState>) -> Result<Prefs, String> {
 pub fn save_prefs(state: State<'_, AppState>, patch: PrefsPatch) -> Result<(), String> {
     state::apply_patch(state.prefs_file()?, &patch)
 }
+
+#[tauri::command]
+pub async fn get_game(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<crate::detail::GameDetail, String> {
+    let home = state.home.clone();
+    let database = state.database.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        state::game_detail(&home, database.as_deref(), &key)
+    })
+    .await
+    .map_err(|e| format!("The game page stopped unexpectedly: {e}."))?
+}

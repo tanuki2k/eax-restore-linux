@@ -55,7 +55,7 @@ pub struct GameCard {
     pub art: Option<String>,
 }
 
-fn status_kind(status: Status, rating: Rating) -> StatusKind {
+pub fn status_kind(status: Status, rating: Rating) -> StatusKind {
     match status {
         Status::Installed | Status::Manual => StatusKind::Enabled,
         Status::OnThisPc if rating == Rating::Unsupported => StatusKind::CantInstall,
