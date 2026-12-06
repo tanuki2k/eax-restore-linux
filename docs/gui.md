@@ -8,13 +8,15 @@ A desktop window for the same job as the script and the terminal app: find the c
 - Searches, sorts and filters the list, and keeps your favourites. They're the same favourites the terminal app shows.
 - Opens a game's page with what the database says about it and about each store's copy.
 - Installs the fix into a game, changes its choices later, and uninstalls it. You see what will change before anything does, and the answers it asks for during an install (such as closing Steam) come up in the window.
+- Turns DSOAL's sound log on or off for a game that has a launcher to put it in, and opens a game's folder.
+- Has an Installed view (the games that have the fix) and a Tools page. A Tools tile asks which game, then opens that game's install page at the row the tool is about.
 - Has a Settings page with the same defaults as the terminal app's settings screen. Change one in either and the other shows it.
 
 Covers come from the art Steam and Heroic have already saved on your PC. For a game neither has art for, the app downloads one once, from Steam's image server by the game's Steam id, or from GOG's by its GOG id, and keeps it in `~/.local/share/eax-restore-linux/covers`. That needs `curl`, and the only thing it sends is that id. A game that has no art anywhere is asked about again after a week, and until then gets a plain coloured cover with its name.
 
 ## What it can't do yet
 
-The Tools page, per-game extras, adding a game by hand and the profile editor. Use the script or the terminal app for those.
+Adding a game by hand, an Uninstall everything tool, an update banner and the profile editor. Use the script or the terminal app for those.
 
 ## Running it
 

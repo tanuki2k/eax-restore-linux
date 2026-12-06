@@ -140,7 +140,7 @@ export const extras = {
   openFolder: "Open game folder",
   soundLog: {
     title: "Sound logging",
-    about: "DSOAL writes dsoal.log to the game's folder each time the game starts. It's mainly for bug reports.",
+    about: "The sound log, dsoal.log, is written to the game's folder each time the game starts. It's mainly for bug reports.",
     on: "On",
     off: "Off",
     turnOn: "Turn on",
@@ -152,7 +152,7 @@ export const tools = {
   title: "Tools",
   intro: "Pick a tool, then the game to use it on.",
   pickGame: "Which game?",
-  none: "None of your games has the EAX fix yet.",
+  none: "None of your games can use this tool yet.",
   toLibrary: "Go to the Library",
   back: "Back to the tools",
   gameSettings: {
@@ -165,11 +165,11 @@ export const tools = {
   },
   soundLog: {
     title: "Sound logging",
-    blurb: "Turn DSOAL's log on or off for a game. It's mainly for bug reports.",
+    blurb: "Turn the sound log on or off for a game. It's mainly for bug reports.",
   },
   vcrun: {
     title: "VC++ runtime",
-    blurb: "Install the VC++ runtime into a game's prefix without a full install.",
+    blurb: "Install the VC++ runtime into a game's prefix on its own, without the rest of the install.",
   },
   eaxUnified: {
     title: "EAX Unified",

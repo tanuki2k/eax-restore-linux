@@ -42,5 +42,11 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `cd gui/src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
   && cargo test --locked`.
 - **Pins:** `svelte-check` crashes on TypeScript 7, so `typescript` stays on `^5`.
-- **Not built yet:** Update and Verify buttons, an Open game folder button; Tools and per-game extras; Add a game;
-  the profile editor. See the plan files in `docs/superpowers/plans/`.
+- **Tools and extras:** `folder.rs` (`folder_of` picks the path and every error sentence; `open`
+  spawns `xdg-open`), `review::queue_sound_log` (parks `Panel::sound_log_job()`, which the TUI's
+  button also calls, so the two can't drift). The Tools page (`screens/Tools.svelte`,
+  `lib/tools.ts`) has no engine calls of its own: a tile picks an installed game and opens its
+  setup page at a row (`data-row`). **Update and Verify were left out on purpose**: the TUI has
+  neither (they were only in the mockup); Apply already reinstalls where it needs to.
+- **Not built yet:** Add a game (needs a folder picker), an Uninstall everything tool, an update
+  banner, the profile editor. See the plan files in `docs/superpowers/plans/`.
