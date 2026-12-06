@@ -95,6 +95,37 @@ fn prefs_for(state: &AppState) -> Result<Prefs, String> {
     Ok(Prefs::load_from(state.prefs_file()?))
 }
 
+/// Opens any folder as a game, for one no library lists.
+#[tauri::command]
+pub async fn open_folder_game(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<crate::install::OpenedFolder, String> {
+    let (home, database, prefs) = (
+        state.home.clone(),
+        state.database.clone(),
+        prefs_for(&state)?,
+    );
+    let builds = state
+        .builds
+        .lock()
+        .map_err(|_| "Settings are busy.")?
+        .clone();
+    let sessions = state.sessions.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::install::open_folder(
+            &home,
+            database.as_deref(),
+            prefs,
+            builds.as_ref(),
+            &sessions,
+            &path,
+        )
+    })
+    .await
+    .map_err(|e| format!("The install page stopped unexpectedly ({e})."))?
+}
+
 /// Opening a page reads the game's folder, its prefix and its launcher, which
 /// takes a moment, so it runs off the window's own thread.
 #[tauri::command]

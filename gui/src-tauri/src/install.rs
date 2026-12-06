@@ -227,14 +227,31 @@ pub fn open_install(
             entry.name
         ));
     };
-    let mut panel = Panel::open_with(
+    start(
+        home,
+        prefs,
+        builds,
+        sessions,
+        key,
         &entry.name,
         dir,
         entry.game.clone(),
-        home,
-        prefs,
-        builds.is_none(),
-    );
+    )
+}
+
+/// Opens the panel for a folder and keeps it as the session for `key`.
+#[allow(clippy::too_many_arguments)]
+fn start(
+    home: &Path,
+    prefs: Prefs,
+    builds: Option<&BuildInfo>,
+    sessions: &Sessions,
+    key: &str,
+    name: &str,
+    dir: &Path,
+    game: Option<eax_restore::db::Game>,
+) -> Result<SetupDto, String> {
+    let mut panel = Panel::open_with(name, dir, game, home, prefs, builds.is_none());
     if let Some(info) = builds {
         panel.set_build_info(info.clone());
     }
@@ -247,6 +264,58 @@ pub fn open_install(
         },
     );
     Ok(dto)
+}
+
+/// What a folder the player picked turned out to be.
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum OpenedFolder {
+    /// It belongs to a game the libraries already list: open that game's page.
+    Listed { key: String },
+    /// A game of its own, with its install page open under a `folder:` key.
+    Unlisted(SetupDto),
+}
+
+/// Opens any folder as a game. One a library already lists goes to that game;
+/// the rest get a session keyed by the folder's full path, so two folders with
+/// one name stay apart.
+pub fn open_folder(
+    home: &Path,
+    own_db: Option<&Path>,
+    prefs: Prefs,
+    builds: Option<&BuildInfo>,
+    sessions: &Sessions,
+    path: &str,
+) -> Result<OpenedFolder, String> {
+    let path = path.trim();
+    if path.is_empty() {
+        return Err("Choose the game's folder first.".to_string());
+    }
+    let given = Path::new(path);
+    if !given.exists() {
+        return Err("That folder isn't there.".to_string());
+    }
+    if !given.is_dir() {
+        return Err("That's a file, not a folder.".to_string());
+    }
+    let dir = given
+        .canonicalize()
+        .map_err(|_| "That folder isn't there.".to_string())?;
+    let entries = state::entries(home, own_db)?;
+    let listed = entries.iter().find(|e| {
+        e.path
+            .as_deref()
+            .and_then(|p| p.canonicalize().ok())
+            .is_some_and(|p| dir == p || dir.starts_with(&p))
+    });
+    if let Some(e) = listed {
+        return Ok(OpenedFolder::Listed {
+            key: model::card(e, &BTreeSet::new(), None, None).key,
+        });
+    }
+    let key = format!("folder:{}", dir.display());
+    let name = eax_restore::games::folder_name(&dir);
+    start(home, prefs, builds, sessions, &key, &name, &dir, None).map(OpenedFolder::Unlisted)
 }
 
 /// Runs `f` on the open session for `key`.
@@ -322,6 +391,71 @@ mod tests {
             .flat_map(|sec| &sec.rows)
             .find(|r| r.kind == kind)
             .unwrap_or_else(|| panic!("no {kind} row"))
+    }
+
+    fn folder(w: &World, name: &str) -> std::path::PathBuf {
+        let dir = w.tmp.path().join("elsewhere").join(name);
+        touch(&dir.join("game.exe"), "MZ");
+        dir
+    }
+
+    fn open_dir(w: &World, path: &str, ss: &Sessions) -> Result<OpenedFolder, String> {
+        open_folder(&w.home, Some(&w.db), Prefs::default(), offline(), ss, path)
+    }
+
+    #[test]
+    fn a_folder_nobody_lists_opens_as_a_game_of_its_own() {
+        let w = world();
+        let dir = folder(&w, "My Cool Game");
+        let ss = sessions();
+        let OpenedFolder::Unlisted(dto) = open_dir(&w, dir.to_str().unwrap(), &ss).unwrap() else {
+            panic!("should be unlisted");
+        };
+        assert_eq!(dto.name, "My Cool Game");
+        assert!(dto.key.starts_with("folder:"), "{}", dto.key);
+        // Its session is open, so the setup page's choices work on it.
+        assert!(set_choice(&ss, &dto.key, "speakers", 0).is_ok());
+    }
+
+    #[test]
+    fn a_listed_games_folder_opens_that_game() {
+        let w = world();
+        let got = open_dir(&w, w.game_dir().to_str().unwrap(), &sessions()).unwrap();
+        assert!(matches!(got, OpenedFolder::Listed { key } if key == w.key));
+    }
+
+    #[test]
+    fn a_blank_missing_or_file_path_is_a_sentence() {
+        let w = world();
+        let ss = sessions();
+        assert_eq!(
+            open_dir(&w, "   ", &ss).err().as_deref(),
+            Some("Choose the game's folder first.")
+        );
+        let gone = w.tmp.path().join("nope");
+        assert_eq!(
+            open_dir(&w, gone.to_str().unwrap(), &ss).err().as_deref(),
+            Some("That folder isn't there.")
+        );
+        let file = w.tmp.path().join("a.txt");
+        touch(&file, "x");
+        assert_eq!(
+            open_dir(&w, file.to_str().unwrap(), &ss).err().as_deref(),
+            Some("That's a file, not a folder.")
+        );
+    }
+
+    #[test]
+    fn two_folders_with_one_name_get_two_sessions() {
+        let w = world();
+        let (a, b) = (folder(&w, "Same"), w.tmp.path().join("other/Same"));
+        touch(&b.join("game.exe"), "MZ");
+        let ss = sessions();
+        let key = |p: &std::path::Path| match open_dir(&w, p.to_str().unwrap(), &ss).unwrap() {
+            OpenedFolder::Unlisted(d) => d.key,
+            OpenedFolder::Listed { key } => key,
+        };
+        assert_ne!(key(&a), key(&b));
     }
 
     #[test]

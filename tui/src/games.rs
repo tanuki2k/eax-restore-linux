@@ -93,7 +93,7 @@ const EXE_FOLDERS: [&str; 8] = [
 
 /// A name for a game the database doesn't know: the Steam folder it sits in, or
 /// else its own folder's name (its parent's when that is only the exe folder).
-fn folder_name(dir: &Path) -> String {
+pub fn folder_name(dir: &Path) -> String {
     let parts: Vec<_> = dir
         .components()
         .map(|c| c.as_os_str().to_string_lossy())
