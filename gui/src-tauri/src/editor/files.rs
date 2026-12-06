@@ -58,6 +58,27 @@ pub fn check_clone(path: &Path) -> Result<(), String> {
 
 const TARBALL: &str =
     "https://codeload.github.com/tanuki2k/eax-restore-linux/tar.gz/refs/heads/dev";
+/// The download's address; `EAX_RESTORE_EDITOR_TARBALL` aims it elsewhere.
+fn tarball_url() -> String {
+    std::env::var("EAX_RESTORE_EDITOR_TARBALL")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| TARBALL.to_string())
+}
+
+/// The project's own profiles by file path (`data/games/x.json`) and hash,
+/// from the same download the editor's own copy comes from.
+pub fn upstream_hashes(
+    get: &dyn Fn(&str) -> Result<Vec<u8>, String>,
+) -> Result<std::collections::BTreeMap<String, String>, String> {
+    let files = unpack(&get(&tarball_url()).map_err(|_| OFFLINE.to_string())?)?;
+    Ok(files
+        .into_iter()
+        .filter(|(rel, _)| rel.starts_with("data/games/"))
+        .map(|(rel, data)| (rel, sha(&data)))
+        .collect())
+}
+
 /// One game file is a few kilobytes; anything near this is not one.
 const MAX_FILE: u64 = 8 * 1024 * 1024;
 const MAX_FILES: usize = 5000;
@@ -140,11 +161,7 @@ pub fn fetch(
     own: &Path,
     get: &dyn Fn(&str) -> Result<Vec<u8>, String>,
 ) -> Result<FetchReport, String> {
-    let url = std::env::var("EAX_RESTORE_EDITOR_TARBALL")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| TARBALL.to_string());
-    let bytes = get(&url).map_err(|_| OFFLINE.to_string())?;
+    let bytes = get(&tarball_url()).map_err(|_| OFFLINE.to_string())?;
     let files = unpack(&bytes)?;
     // A download with no game files in it is a broken one; going on would
     // look like upstream had deleted everything.
@@ -277,6 +294,19 @@ mod tests {
             ("repo-dev/tools/build.sh", b"#!/bin/sh"),
             ("repo-dev/README.md", b"hi"),
         ])
+    }
+
+    #[test]
+    fn upstream_hashes_lists_each_game_file_by_hash() {
+        let m = upstream_hashes(&serve(v1())).unwrap();
+        assert_eq!(m.len(), 2);
+        assert_eq!(m["data/games/a.json"], sha(b"one"));
+        assert_eq!(m["data/games/b.json"], sha(b"bee"));
+    }
+
+    #[test]
+    fn upstream_hashes_fails_when_there_is_no_connection() {
+        assert!(upstream_hashes(&|_| Err("offline".into())).is_err());
     }
 
     #[test]

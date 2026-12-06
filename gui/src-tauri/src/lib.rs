@@ -86,6 +86,7 @@ pub fn run() {
             commands::submit_check,
             commands::submit_send,
             commands::submit_browser,
+            commands::submit_note_check,
             commands::open_url,
             commands::editor_schema,
             commands::editor_validate,

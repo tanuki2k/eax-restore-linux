@@ -517,9 +517,18 @@ pub async fn submit_needs() -> Result<crate::submit::prepare::Needs, String> {
 
 /// The profiles that differ from what the project has.
 #[tauri::command]
-pub fn submit_changed(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+pub async fn submit_changed(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
-    Ok(crate::submit::prepare::changed(&home))
+    let sent = crate::submit::sent::load(&crate::submit::sent::file(&state.gui_config));
+    tauri::async_runtime::spawn_blocking(move || {
+        // A clone has no record of what the project has, so it's compared with a fresh download of it.
+        let upstream = matches!(home, crate::editor::files::Home::Clone(_))
+            .then(|| crate::editor::files::upstream_hashes(&crate::editor::files::curl).ok())
+            .flatten();
+        crate::submit::prepare::changed(&home, &sent, upstream.as_ref())
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// What stops this profile being sent, and what in it looks personal.
@@ -553,6 +562,7 @@ pub async fn submit_send(
     use tauri::Emitter;
     let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
     let user_home = state.home.to_string_lossy().into_owned();
+    let sent_file = crate::submit::sent::file(&state.gui_config);
     tauri::async_runtime::spawn_blocking(move || {
         let _busy = crate::submit::lock_in(&crate::submit::SENDING)?;
         let stamp = std::time::SystemTime::now()
@@ -569,6 +579,7 @@ pub async fn submit_send(
             user_home: &user_home,
             user: &user,
             stamp: &stamp,
+            sent_file: Some(&sent_file),
         };
         let who = id.clone();
         crate::submit::run_send(
@@ -594,17 +605,32 @@ pub async fn submit_send(
 
 /// GitHub's new-file page with this profile filled in.
 #[tauri::command]
-pub fn submit_browser(
+pub async fn submit_browser(
     state: State<'_, AppState>,
     id: String,
+    ok_private: bool,
 ) -> Result<crate::submit::browser::Page, String> {
     let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
-    let text = crate::submit::saved_text(&home, &id)?;
-    Ok(crate::submit::browser::page(
-        &crate::submit::send::target(),
-        &id,
-        &text,
-    ))
+    let user_home = state.home.to_string_lossy().into_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        let exists = crate::submit::browser::project_has(
+            &crate::editor::files::curl,
+            &crate::submit::send::target(),
+            &id,
+        );
+        crate::submit::browser_page(&home, &id, ok_private, &user_home, &account_name(), exists)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// What looks personal in the note, which goes into the pull request as typed.
+#[tauri::command]
+pub fn submit_note_check(
+    state: State<'_, AppState>,
+    note: String,
+) -> Vec<crate::submit::privacy::Finding> {
+    crate::submit::note_findings(&note, &state.home.to_string_lossy(), &account_name())
 }
 
 /// Opens a GitHub page in the player's browser.

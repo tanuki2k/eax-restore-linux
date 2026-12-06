@@ -29,9 +29,19 @@ pub fn needs(run: Run, jq_on_path: bool, t: &Target) -> Needs {
 }
 
 /// The profiles (in `data/games`) that differ from what the project has.
-pub fn changed(home: &Home) -> Vec<String> {
+pub fn changed(
+    home: &Home,
+    sent: &std::collections::BTreeMap<String, String>,
+    upstream: Option<&std::collections::BTreeMap<String, String>>,
+) -> Vec<String> {
     use crate::editor::{build, files};
+    let hash = |id: &str| {
+        std::fs::read(home.root().join(format!("data/games/{id}.json")))
+            .ok()
+            .map(|b| files::sha(&b))
+    };
     let mut ids: Vec<String> = match home {
+        // What was downloaded is what the project had then; an edit shows as a different hash.
         Home::Own(root) => {
             let base: std::collections::BTreeMap<String, String> =
                 std::fs::read(root.join("baseline.json"))
@@ -41,25 +51,36 @@ pub fn changed(home: &Home) -> Vec<String> {
             game_ids(home)
                 .into_iter()
                 .filter(|id| {
-                    let rel = format!("data/games/{id}.json");
-                    let now = std::fs::read(root.join(&rel)).map(|b| files::sha(&b)).ok();
-                    now.is_some() && base.get(&rel) != now.as_ref()
+                    let now = hash(id);
+                    now.is_some() && base.get(&format!("data/games/{id}.json")) != now.as_ref()
                 })
                 .collect()
         }
-        // A clone knows what's changed only through the build, which needs jq.
-        Home::Clone(_) => {
-            let states = build::states(home);
-            game_ids(home)
+        // A clone is compared with the project's own copy, so a Rebuild
+        // (which only brings its database level with its files) changes nothing.
+        Home::Clone(_) => match upstream {
+            Some(up) => game_ids(home)
                 .into_iter()
                 .filter(|id| {
-                    states
-                        .get(id)
-                        .is_some_and(|s| s.state == "changed" || s.state == "new")
+                    let now = hash(id);
+                    now.is_some() && up.get(&format!("data/games/{id}.json")) != now.as_ref()
                 })
-                .collect()
-        }
+                .collect(),
+            None => {
+                let states = build::states(home);
+                game_ids(home)
+                    .into_iter()
+                    .filter(|id| {
+                        states
+                            .get(id)
+                            .is_some_and(|s| s.state == "changed" || s.state == "new")
+                    })
+                    .collect()
+            }
+        },
     };
+    // Already sent, and not edited since.
+    ids.retain(|id| sent.get(id) != hash(id).as_ref());
     ids.sort();
     ids
 }
@@ -166,14 +187,14 @@ mod tests {
     fn changed_is_every_file_whose_hash_differs_from_its_baseline() {
         let (tmp, home) = own(&[("a", GOOD), ("b", GOOD)]);
         baseline(tmp.path(), &[("a", GOOD), ("b", "{}")]);
-        assert_eq!(changed(&home), ["b"]);
+        assert_eq!(changed(&home, &Default::default(), None), ["b"]);
     }
 
     #[test]
     fn a_file_with_no_baseline_entry_is_changed() {
         let (tmp, home) = own(&[("a", GOOD), ("new", GOOD)]);
         baseline(tmp.path(), &[("a", GOOD)]);
-        assert_eq!(changed(&home), ["new"]);
+        assert_eq!(changed(&home, &Default::default(), None), ["new"]);
     }
 
     #[test]
@@ -181,14 +202,57 @@ mod tests {
         let (tmp, home) = own(&[("a", GOOD)]);
         baseline(tmp.path(), &[("a", GOOD)]);
         put(tmp.path(), "data/drafts/wip.json", GOOD);
-        assert!(changed(&home).is_empty());
+        assert!(changed(&home, &Default::default(), None).is_empty());
     }
 
     #[test]
     fn a_clone_with_no_jq_tools_has_no_changed_profiles() {
         let (tmp, _) = own(&[("a", GOOD)]);
         let clone = Home::Clone(tmp.path().to_path_buf());
-        assert!(changed(&clone).is_empty());
+        assert!(changed(&clone, &Default::default(), None).is_empty());
+    }
+
+    fn hash_of(root: &Path, id: &str) -> String {
+        crate::editor::files::sha(
+            &std::fs::read(root.join(format!("data/games/{id}.json"))).unwrap(),
+        )
+    }
+
+    #[test]
+    fn a_sent_profile_is_not_changed_until_it_is_edited_again() {
+        let (tmp, home) = own(&[("a", GOOD), ("b", GOOD)]);
+        let sent = [("a".to_string(), hash_of(tmp.path(), "a"))]
+            .into_iter()
+            .collect();
+        assert_eq!(changed(&home, &sent, None), ["b"]);
+        put(
+            tmp.path(),
+            "data/games/a.json",
+            r#"{"name":"Quake 4 again"}"#,
+        );
+        assert_eq!(changed(&home, &sent, None), ["a", "b"]);
+    }
+
+    #[test]
+    fn a_clone_compares_with_the_projects_copy() {
+        let (tmp, _) = own(&[("same", GOOD), ("edited", GOOD), ("new", GOOD)]);
+        for f in ["tools/game-database.jq", "tools/build-game-database.sh"] {
+            put(tmp.path(), f, "");
+        }
+        let clone = Home::Clone(tmp.path().to_path_buf());
+        let up: std::collections::BTreeMap<String, String> = [
+            (
+                "data/games/same.json".to_string(),
+                hash_of(tmp.path(), "same"),
+            ),
+            ("data/games/edited.json".to_string(), "old".to_string()),
+        ]
+        .into_iter()
+        .collect();
+        assert_eq!(
+            changed(&clone, &Default::default(), Some(&up)),
+            ["edited", "new"]
+        );
     }
 
     #[test]

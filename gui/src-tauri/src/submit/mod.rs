@@ -8,6 +8,7 @@ pub mod pr;
 pub mod prepare;
 pub mod privacy;
 pub mod send;
+pub mod sent;
 
 use crate::editor::files::Home;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,6 +24,8 @@ pub struct Request<'a> {
     pub user_home: &'a str,
     pub user: &'a str,
     pub stamp: &'a str,
+    /// Where to note that it went (see `sent`); None leaves no record.
+    pub sent_file: Option<&'a std::path::Path>,
 }
 
 pub const NOT_ACKNOWLEDGED: &str =
@@ -35,6 +38,28 @@ pub fn refusal(c: &prepare::Check, ok_private: bool) -> Option<String> {
         return Some(first.clone());
     }
     (!c.findings.is_empty() && !ok_private).then(|| NOT_ACKNOWLEDGED.to_string())
+}
+
+/// What looks personal in the note, which goes into the public pull request as typed.
+pub fn note_findings(note: &str, user_home: &str, user: &str) -> Vec<privacy::Finding> {
+    privacy::findings(&serde_json::json!({ "note": note }), user_home, user)
+}
+
+/// The browser route's page, after the same checks a send makes.
+pub fn browser_page(
+    home: &Home,
+    id: &str,
+    ok_private: bool,
+    user_home: &str,
+    user: &str,
+    exists: bool,
+) -> Result<browser::Page, String> {
+    let c = prepare::check(home, id, user_home, user)?;
+    if let Some(why) = refusal(&c, ok_private) {
+        return Err(why);
+    }
+    let text = saved_text(home, id)?;
+    Ok(browser::page(&send::target(), id, &text, exists))
 }
 
 /// Held while a profile is being sent; only one at a time.
@@ -69,7 +94,10 @@ pub fn run_send(
     pause: &dyn Fn(),
     on: &mut dyn FnMut(send::Phase),
 ) -> Result<String, String> {
-    let c = prepare::check(home, req.id, req.user_home, req.user)?;
+    let mut c = prepare::check(home, req.id, req.user_home, req.user)?;
+    // The note goes into the public pull request as typed, so it's checked like the profile.
+    c.findings
+        .extend(note_findings(req.note, req.user_home, req.user));
     if let Some(why) = refusal(&c, req.ok_private) {
         return Err(why);
     }
@@ -85,7 +113,19 @@ pub fn run_send(
         checked_ids: req.checked_ids,
         stamp: req.stamp,
     };
-    send::send(run, jq, pause, on, &send::target(), &job)
+    let url = send::send(run, jq, pause, on, &send::target(), &job)?;
+    // The pull request is open; failing to note it must not hide that.
+    if let Some(file) = req.sent_file {
+        let _ = record_sent(home, req.id, file);
+    }
+    Ok(url)
+}
+
+/// Notes that this saved profile went, so it isn't offered again until it's edited.
+pub fn record_sent(home: &Home, id: &str, file: &std::path::Path) -> Result<(), String> {
+    let bytes = std::fs::read(home.root().join(format!("data/games/{id}.json")))
+        .map_err(|_| format!("There's no {id} profile."))?;
+    sent::mark(file, id, &crate::editor::files::sha(&bytes))
 }
 
 /// The saved profile's text.
@@ -140,6 +180,7 @@ mod tests {
             user_home: "/home/zed",
             user: "zed",
             stamp: "1",
+            sent_file: None,
         }
     }
 
@@ -184,5 +225,54 @@ mod tests {
         assert!(!github_url("file:///etc/passwd"));
         assert!(!github_url("http://github.com/x"));
         assert!(!github_url("https://github.com.evil.example/x"));
+    }
+
+    #[test]
+    fn a_home_folder_in_the_note_is_a_finding() {
+        let f = note_findings("tested from /home/zed/q4", "/home/zed", "zed");
+        assert_eq!(f.len(), 1);
+        assert_eq!(f[0].where_, "/note");
+        assert!(note_findings("works fine", "/home/zed", "zed").is_empty());
+    }
+
+    #[test]
+    fn a_home_folder_in_the_note_needs_the_tick_to_send() {
+        let (_t, h) = own(r#"{"name":"Q","stores":{"steam":{"id":1}}}"#);
+        let mut req = request(false);
+        req.note = "tested from /home/zed/q4";
+        let r = run_send(
+            &h,
+            &req,
+            &|_, _| panic!("a refused profile must never reach GitHub"),
+            &|_, _| panic!("no jq either"),
+            &|| {},
+            &mut |_| {},
+        );
+        assert_eq!(r.unwrap_err(), NOT_ACKNOWLEDGED);
+    }
+
+    #[test]
+    fn the_browser_route_is_checked_like_a_send() {
+        let (_t, h) = own(r#"{"name":"Q","notes":["/home/zed/x"],"stores":{"steam":{"id":1}}}"#);
+        let refused = browser_page(&h, "q4", false, "/home/zed", "zed", false);
+        assert_eq!(refused.unwrap_err(), NOT_ACKNOWLEDGED);
+        let ok = browser_page(&h, "q4", true, "/home/zed", "zed", false).unwrap();
+        assert!(ok.url.contains("q4.json"));
+    }
+
+    #[test]
+    fn the_browser_route_refuses_a_profile_with_problems() {
+        let (_t, h) = own(r#"{"stores":{"steam":{"id":1}}}"#);
+        assert!(browser_page(&h, "q4", true, "/home/zed", "zed", false).is_err());
+    }
+
+    #[test]
+    fn recording_a_send_stores_the_files_hash() {
+        let (t, h) = own(r#"{"name":"Q","stores":{"steam":{"id":1}}}"#);
+        let f = t.path().join("submitted.json");
+        record_sent(&h, "q4", &f).unwrap();
+        let want =
+            crate::editor::files::sha(&std::fs::read(t.path().join("data/games/q4.json")).unwrap());
+        assert_eq!(sent::load(&f).get("q4"), Some(&want));
     }
 }
