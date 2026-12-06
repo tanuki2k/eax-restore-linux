@@ -44,7 +44,7 @@
         {#if game.icon}
           <img src={convertFileSrc(game.icon)} alt="" loading="lazy" />
         {:else}
-          <Cover art={game.art} name="" height="34px" />
+          <Cover art={game.art} name="" height="26px" />
         {/if}
       </span>
       <span class="text">{game.name}</span>
@@ -83,7 +83,7 @@
   .row:first-child { border-top: 0; }
   .name { display: flex; gap: 12px; align-items: center; min-width: 0; padding: 0; border: 0; background: none; font-weight: 500; text-align: left; cursor: pointer; }
   .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .thumb { flex: none; width: 34px; height: 34px; overflow: hidden; border-radius: 6px; }
+  .thumb { flex: none; width: 26px; height: 26px; overflow: hidden; border-radius: 5px; }
   .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .act { justify-self: end; }
   @media (max-width: 1100px) { .wide { display: none; } }

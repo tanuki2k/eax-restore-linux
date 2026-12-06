@@ -126,8 +126,24 @@ fn steam_icon(home: &Path, app_id: u64) -> Option<PathBuf> {
 
 /// The small icon the list view shows beside a game's name, when Steam has one.
 pub fn icon_for(e: &Entry, home: &Path) -> Option<PathBuf> {
-    let id = e.game.as_ref()?.stores.steam.as_ref()?.id;
-    steam_icon(home, id)
+    e.game
+        .as_ref()
+        .and_then(|g| g.stores.steam.as_ref())
+        .and_then(|s| steam_icon(home, s.id))
+        .or_else(|| e.path.as_deref().and_then(|p| heroic_icon(home, p)))
+}
+
+/// The small square icon Heroic keeps for a game, named by its app name.
+fn heroic_icon(home: &Path, game_folder: &Path) -> Option<PathBuf> {
+    heroic_entry(home, game_folder)
+        .into_iter()
+        .find_map(|(root, entry)| {
+            let name = entry["app_name"].as_str().filter(|n| !n.contains('/'))?;
+            ["png", "jpg"]
+                .iter()
+                .map(|ext| root.join("icons").join(format!("{name}.{ext}")))
+                .find(|p| usable(p))
+        })
 }
 
 /// The cached image for one of Heroic's library entries.
@@ -360,6 +376,25 @@ mod tests {
             heroic_cover(home.path(), Path::new("/games/other"), true),
             None
         );
+    }
+
+    #[test]
+    fn heroics_own_game_icon_is_found_by_the_games_app_name() {
+        let home = tempfile::tempdir().unwrap();
+        let root = home.path().join(".config/heroic");
+        put(
+            &root.join("sideload_apps/library.json"),
+            br#"{"games":[{"folder_name":"/games/halo","app_name":"abc123"}]}"#,
+        );
+        assert_eq!(heroic_icon(home.path(), Path::new("/games/halo")), None);
+        // GOG's are png, a sideloaded game's can be jpg.
+        let icon = root.join("icons/abc123.jpg");
+        put(&icon, b"jpg");
+        assert_eq!(
+            heroic_icon(home.path(), Path::new("/games/halo")),
+            Some(icon)
+        );
+        assert_eq!(heroic_icon(home.path(), Path::new("/games/other")), None);
     }
 
     #[test]
