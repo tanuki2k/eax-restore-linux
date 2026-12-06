@@ -33,7 +33,9 @@
   let deleting: number | null = $state(null);
 
   const other = $derived(kind === "audio_settings" ? "optional_settings" : "audio_settings");
-  const condition = (s: Setting) => [...(s.only_if?.stores ?? []), ...(s.only_if?.speakers ?? [])].join(", ");
+  const storeName: Record<string, string> = { steam: "Steam", gog: "GOG" };
+  const condition = (s: Setting) =>
+    [...(s.only_if?.stores ?? []).map((x) => storeName[x] ?? x), ...(s.only_if?.speakers ?? [])].join(", ");
 
   // A problem inside a closed card opens it.
   $effect(() => {

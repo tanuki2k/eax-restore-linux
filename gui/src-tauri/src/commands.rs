@@ -344,8 +344,11 @@ pub fn editor_new(
     state: State<'_, AppState>,
     id: String,
     name: String,
+    store: Option<String>,
+    store_id: Option<u64>,
 ) -> Result<crate::editor::store::Saved, String> {
-    crate::editor_commands::new_game(&state.gui_config, &state.home, &id, &name)
+    let store = store.zip(store_id);
+    crate::editor_commands::new_game(&state.gui_config, &state.home, &id, &name, store)
 }
 
 /// Rebuilds `game-database.json` from the game files: a moment's work.

@@ -180,8 +180,15 @@ pub fn validate(cfg: &Path, home: &Path, game: &Value) -> Result<Vec<String>, St
     Ok(crate::editor::validate::errors(&store::schema(&h)?, game))
 }
 
-pub fn new_game(cfg: &Path, home: &Path, id: &str, name: &str) -> Result<Saved, String> {
-    store::new_stub(&open(cfg, home)?, id, name, None)
+pub fn new_game(
+    cfg: &Path,
+    home: &Path,
+    id: &str,
+    name: &str,
+    store: Option<(String, u64)>,
+) -> Result<Saved, String> {
+    let seen = store.as_ref().map(|(s, n)| (s.as_str(), *n));
+    store::new_stub(&open(cfg, home)?, id, name, seen)
 }
 
 #[cfg(test)]
@@ -334,7 +341,7 @@ mod tests {
         let g = serde_json::json!({"name": "Gamma", "stores": {}, "eax": {"api": "directsound3d"}});
         assert!(preview(&cfg, &home, "games", "gamma", &g).unwrap().new_file);
         save(&cfg, &home, "games", "gamma", &g).unwrap();
-        new_game(&cfg, &home, "delta", "Delta").unwrap();
+        new_game(&cfg, &home, "delta", "Delta", None).unwrap();
         let own = files::own_dir(&home);
         assert!(
             own.join("data/games/gamma.json").is_file()
@@ -483,5 +490,29 @@ mod tests {
             msg
         );
         assert_eq!(schema(&cfg, &home).unwrap_err(), msg);
+    }
+
+    #[test]
+    fn new_game_with_a_store_marks_it_as_seen_on_this_pc() {
+        let (_t, cfg, home) = setup();
+        set_editor(&cfg, &home, true, None).unwrap();
+        prepare(&cfg, &home, &|_| Ok(download())).unwrap();
+        let saved = new_game(
+            &cfg,
+            &home,
+            "quake-4",
+            "Quake 4",
+            Some(("steam".into(), 2210)),
+        )
+        .unwrap();
+        assert_eq!(
+            saved.json.matches("\"local_install_verified\"").count(),
+            1,
+            "{}",
+            saved.json
+        );
+        assert!(saved.json.contains("2210"));
+        let plain = new_game(&cfg, &home, "other", "Other", None).unwrap();
+        assert!(!plain.json.contains("local_install_verified"));
     }
 }

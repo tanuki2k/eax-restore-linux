@@ -58,7 +58,14 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   one file at a time; `validate.rs` uses the `jsonschema` crate. `build.rs` only calls the repo's
   own `jq` and `tools/build-game-database.sh`, so the build stays in one place. Commands are plain
   functions in `editor_commands.rs` that `commands.rs` wraps. Editor mode is off by default.
-- **Not built yet:** the editor's forms (milestone 2's second plan), then in milestone 3 Submit,
-  AI, Manage installs and a theme switch. Later, in milestone 3: Add a game
+- **Editor forms** (`src/components/form/`, `src/lib/form/`; plan
+  `docs/superpowers/plans/2026-12-06-gui-editor-forms.md`): the logic is pure TypeScript with tests —
+  `paths.ts` (a path is an array of keys, never a dotted string; `prune` drops empty values except
+  inside a setting's `changes`; `parseProblem` turns a validator line into a path), `settings.ts` (the
+  changes table, move, rename, the Verified rule), `schema.ts` (which control a schema node gets),
+  `rows.ts`, `unsaved.ts`. The Svelte files are layout over those. Fields are generated from
+  `data/schema.json` through the `editor_schema` and `editor_validate` commands; each carries a
+  `data-path` so a problem can find it. `lib/guard.svelte.ts` tells `App` there are unwritten changes.
+- **Not built yet:** in milestone 3 Submit, AI, Manage installs and a theme switch. Later, in milestone 3: Add a game
   (needs a folder picker; plan drafted and deferred), the update banner and a theme switch.
   There is no Uninstall everything tool: the script and TUI don't have one. See the plan files in `docs/superpowers/plans/`.

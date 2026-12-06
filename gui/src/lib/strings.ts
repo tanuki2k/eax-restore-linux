@@ -254,7 +254,7 @@ export const editorText = {
     fileNamePlaceholder: "File name, such as game.ini",
     add: "Add",
     fileExists: (n: string) => `${n} is already in this profile.`,
-    fileNameHelp: "The file's name in this profile. Settings that change it follow a rename.",
+    fileNameHelp: "The file's name in this profile. Settings that change it are updated when it's renamed.",
     removeFile: "Remove this file from the profile",
     removeFileAsk: (n: string, used: number) =>
       `${used === 1 ? "1 setting changes" : `${used} settings change`} ${n}. Remove it anyway? Those changes will need fixing.`,
@@ -267,12 +267,12 @@ export const editorText = {
     unverified: "Not verified",
     verifiedHelp: "Tick this once you've checked the changes in the game.",
     changesCount: (n: number) => (n === 1 ? "1 change" : `${n} changes`),
-    onlyIf: (what: string) => `only if ${what}`,
+    onlyIf: (what: string) => `Only for ${what}`,
     moveToOptional: "Move to Optional",
     moveToAudio: "Move to Audio",
     deleteSetting: "Delete",
     deleteSettingAsk: (title: string) => `Delete "${title}"?`,
-    verifiedCleared: "Marked not verified, since what it changes is different now.",
+    verifiedCleared: "Marked not verified, because its changes are different now.",
     needFile: "Add a config file under Config files first.",
     colFile: "File",
     colSection: "Section",
@@ -294,7 +294,7 @@ export const editorText = {
     leaveYes: "Leave",
     leaveStay: "Stay",
     changedMark: "Changed since the last save",
-    jsonBlocked: (why: string) => `Fix the JSON first: ${why}`,
+    jsonBlocked: (why: string) => `The JSON has a problem (${why}), so the form can't open until it's fixed.`,
   },
 } as const;
 
