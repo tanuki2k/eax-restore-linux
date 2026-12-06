@@ -8,6 +8,7 @@
   import PageHeader from "../components/ui/PageHeader.svelte";
   import Button from "../components/ui/Button.svelte";
   import Chip from "../components/ui/Chip.svelte";
+  import { libraryView } from "../lib/libraryView.svelte";
 
   // `preset` is the view the page opens on; Installed opens it on games that have the fix.
   let { onopen, preset = "all" }: { onopen: (g: Card) => void; preset?: View } = $props();
@@ -15,20 +16,16 @@
   let games: Card[] = $state([]);
   let loading = $state(true);
   let error: string | null = $state(null);
+  // Kept outside the page, so the search and filters are still there after opening a game.
   // svelte-ignore state_referenced_locally
-  let view: View = $state(preset);
-  let query = $state("");
-  let sort: SortKey = $state("name");
-  let layout: "grid" | "list" = $state("grid");
-  let rating = $state("");
-  let store = $state("");
+  const kept = libraryView(preset, preset);
 
-  const filters = (v: View) => ({ view: v, query, ratings: rating ? [rating as Card["rating"]] : [], stores: store ? [store] : [] });
+  const filters = (v: View) => ({ view: v, query: kept.query, ratings: kept.rating ? [kept.rating as Card["rating"]] : [], stores: kept.store ? [kept.store] : [] });
   const stores = $derived([...new Set(games.map((g) => g.store).filter((s): s is string => !!s))].sort());
   const chipViews = Object.keys(library.views) as View[];
 
   const shown = $derived(
-    sortGames(applyFilters(games, filters(view)), sort, false),
+    sortGames(applyFilters(games, filters(kept.view)), kept.sort, false),
   );
 
   async function load() {
@@ -72,7 +69,7 @@
 <section>
   <PageHeader title={preset === "patched" ? strings.nav.installed : strings.nav.library}>
     {#snippet actions()}
-      <input class="search" type="search" placeholder={library.search} bind:value={query} aria-label={library.search} />
+      <input class="search" type="search" placeholder={library.search} bind:value={kept.query} aria-label={library.search} />
       <Button onclick={() => void load()}>{library.scan}</Button>
     {/snippet}
   </PageHeader>
@@ -80,25 +77,25 @@
   <div class="bar">
     <div class="chips">
       {#each chipViews as v}
-        <Chip on={view === v} onclick={() => (view = v)}>{library.views[v]} {applyFilters(games, filters(v)).length}</Chip>
+        <Chip on={kept.view === v} onclick={() => (kept.view = v)}>{library.views[v]} {applyFilters(games, filters(v)).length}</Chip>
       {/each}
     </div>
-    <select bind:value={rating} aria-label="Rating">
+    <select bind:value={kept.rating} aria-label="Rating">
       <option value="">{library.anyRating}</option>
       {#each Object.entries(strings.rating) as [id, label]}<option value={id}>{label}</option>{/each}
     </select>
-    <select bind:value={store} aria-label="Store">
+    <select bind:value={kept.store} aria-label="Store">
       <option value="">{library.anyStore}</option>
       {#each stores as s}<option value={s}>{storeLabel(s)}</option>{/each}
     </select>
-    <select bind:value={sort} aria-label="Sort by">
+    <select bind:value={kept.sort} aria-label="Sort by">
       {#each Object.entries(library.sort) as [id, label]}<option value={id}>{label}</option>{/each}
     </select>
     <div class="toggle">
-      <button class:on={layout === "grid"} onclick={() => (layout = "grid")} aria-label={library.grid} aria-pressed={layout === "grid"}>
+      <button class:on={kept.layout === "grid"} onclick={() => (kept.layout = "grid")} aria-label={library.grid} aria-pressed={kept.layout === "grid"}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg>
       </button>
-      <button class:on={layout === "list"} onclick={() => (layout = "list")} aria-label={library.list} aria-pressed={layout === "list"}>
+      <button class:on={kept.layout === "list"} onclick={() => (kept.layout = "list")} aria-label={library.list} aria-pressed={kept.layout === "list"}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
       </button>
     </div>
@@ -114,19 +111,19 @@
       </div>
     {:else if shown.length === 0}
       <p class="note">{library.nothing}</p>
-    {:else if layout === "list"}
+    {:else if kept.layout === "list"}
       <div class="list">
         <div class="cols">
           <span></span><span>{library.columns.game}</span><span class="wide">{library.columns.year}</span><span class="wide">{library.columns.store}</span><span>{library.columns.rating}</span><span>{library.columns.status}</span><span></span>
         </div>
         {#each shown as game (game.key)}
-          <GameCard {game} {layout} onstar={star} {onopen} />
+          <GameCard {game} layout={kept.layout} onstar={star} {onopen} />
         {/each}
       </div>
     {:else}
       <div class="grid">
         {#each shown as game (game.key)}
-          <GameCard {game} {layout} onstar={star} {onopen} />
+          <GameCard {game} layout={kept.layout} onstar={star} {onopen} />
         {/each}
       </div>
     {/if}

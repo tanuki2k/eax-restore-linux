@@ -12,6 +12,9 @@ export const ed = $state({
   rebuilding: false,
   rebuilt: false,
   adding: false,
+  // Kept here so the search is still there after a trip to the Library.
+  query: "",
+  shut: [] as string[],
 });
 
 export async function loadEditorList() {

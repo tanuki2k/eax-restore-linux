@@ -7,16 +7,15 @@
 
   let { selected, onopen }: { selected: { folder: string; id: string } | null; onopen: (folder: EditorFolder, id: string) => void } = $props();
 
-  let text = $state("");
-  let shut = $state(new Set<string>());
-  const groups = $derived(groupByRating(filterRows(ed.rows, text, "all")));
+  const shut = $derived(new Set(ed.shut));
+  const groups = $derived(groupByRating(filterRows(ed.rows, ed.query, "all")));
   const label = (g: string) => (g === "draft" ? t.groupDraft : g in strings.rating ? strings.rating[g as keyof typeof strings.rating] : g);
 
   function toggle(g: string) {
     const next = new Set(shut);
     if (next.has(g)) next.delete(g);
     else next.add(g);
-    shut = next;
+    ed.shut = [...next];
   }
 
   onMount(() => {
@@ -25,7 +24,7 @@
 </script>
 
 <div class="list">
-  <input type="search" placeholder={t.searchN(ed.rows.length)} bind:value={text} aria-label={t.search} />
+  <input type="search" placeholder={t.searchN(ed.rows.length)} bind:value={ed.query} aria-label={t.search} />
   {#if ed.phase === "preparing"}
     <p class="mute">{t.preparing}</p>
   {:else if ed.phase === "failed"}
@@ -34,12 +33,12 @@
   {:else}
     <div class="groups">
       {#each groups as g (g.group)}
-        <button class="head" aria-expanded={!shut.has(g.group) || text !== ""} onclick={() => toggle(g.group)}>
-          <span class="chev">{shut.has(g.group) && text === "" ? "›" : "⌄"}</span>
+        <button class="head" aria-expanded={!shut.has(g.group) || ed.query !== ""} onclick={() => toggle(g.group)}>
+          <span class="chev">{shut.has(g.group) && ed.query === "" ? "›" : "⌄"}</span>
           <span class="gname">{label(g.group)}</span>
           <span class="n">{g.rows.length}</span>
         </button>
-        {#if !shut.has(g.group) || text !== ""}
+        {#if !shut.has(g.group) || ed.query !== ""}
           {#each g.rows as r (r.folder + "/" + r.id)}
             <button class="item" class:on={selected?.folder === r.folder && selected?.id === r.id} onclick={() => onopen(r.folder, r.id)} title={r.name}>
               <span class="ico"><Rating rating={r.compatibility as never} bare /></span>
