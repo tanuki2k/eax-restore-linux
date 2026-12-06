@@ -32,6 +32,7 @@ similar = "2"
 keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-window-state = "2"
+base64 = "0.23"
 
 [dev-dependencies]
 tempfile = "3"
