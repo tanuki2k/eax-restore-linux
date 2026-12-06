@@ -21,6 +21,8 @@ impl Home {
 pub struct FetchReport {
     pub added: usize,
     pub updated: usize,
+    /// Files upstream no longer has, taken out because you hadn't changed them.
+    pub removed: usize,
     /// Files the contributor has edited, left as they are.
     pub kept: Vec<String>,
 }
@@ -144,12 +146,19 @@ pub fn fetch(
         .unwrap_or_else(|| TARBALL.to_string());
     let bytes = get(&url).map_err(|_| OFFLINE.to_string())?;
     let files = unpack(&bytes)?;
+    // A download with no game files in it is a broken one; going on would
+    // look like upstream had deleted everything.
+    if files.is_empty() {
+        return Err("The downloaded game files couldn't be read.".to_string());
+    }
     let base_path = own.join("baseline.json");
     let mut base: std::collections::BTreeMap<String, String> = std::fs::read(&base_path)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
     let mut report = FetchReport::default();
+    let upstream: std::collections::HashSet<String> =
+        files.iter().map(|(rel, _)| rel.clone()).collect();
     for (rel, data) in files {
         let new = sha(&data);
         let target = own.join(&rel);
@@ -172,6 +181,27 @@ pub fn fetch(
                     report.kept.push(rel);
                 }
             }
+        }
+    }
+    // A file upstream no longer has (a game moved between drafts and the
+    // database, say) goes too, unless it's been edited here.
+    for rel in base
+        .keys()
+        .filter(|r| !upstream.contains(*r))
+        .cloned()
+        .collect::<Vec<_>>()
+    {
+        let target = own.join(&rel);
+        match std::fs::read(&target) {
+            Err(_) => {
+                base.remove(&rel);
+            }
+            Ok(bytes) if base.get(&rel) == Some(&sha(&bytes)) => {
+                std::fs::remove_file(&target).map_err(|e| e.to_string())?;
+                base.remove(&rel);
+                report.removed += 1;
+            }
+            Ok(_) => report.kept.push(rel),
         }
     }
     report.kept.sort();
@@ -259,6 +289,7 @@ mod tests {
             FetchReport {
                 added: 3,
                 updated: 0,
+                removed: 0,
                 kept: vec![]
             }
         );
@@ -327,6 +358,7 @@ mod tests {
             FetchReport {
                 added: 1,
                 updated: 1,
+                removed: 0,
                 kept: vec!["data/games/a.json".into()]
             }
         );
@@ -354,6 +386,40 @@ mod tests {
             std::fs::read(own.join("data/games/a.json")).unwrap(),
             b"my edit"
         );
+    }
+
+    #[test]
+    fn a_second_fetch_removes_unedited_files_upstream_dropped_and_keeps_edited_ones() {
+        let tmp = tempfile::tempdir().unwrap();
+        let own = tmp.path().join("editor");
+        fetch(&own, &serve(v1())).unwrap();
+        std::fs::write(own.join("data/games/a.json"), "my edit").unwrap();
+        // Upstream no longer has a.json or b.json.
+        let v2 = tarball(&[("repo-dev/data/schema.json", b"{}")]);
+        let r = fetch(&own, &serve(v2)).unwrap();
+        assert_eq!(r.removed, 1);
+        assert_eq!(r.kept, vec!["data/games/a.json".to_string()]);
+        assert!(!own.join("data/games/b.json").exists());
+        assert_eq!(
+            std::fs::read(own.join("data/games/a.json")).unwrap(),
+            b"my edit"
+        );
+        let b: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(own.join("baseline.json")).unwrap()).unwrap();
+        assert!(b.get("data/games/b.json").is_none());
+    }
+
+    #[test]
+    fn a_download_with_no_game_files_deletes_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let own = tmp.path().join("editor");
+        fetch(&own, &serve(v1())).unwrap();
+        let empty = tarball(&[("repo-dev/README.md", b"hi")]);
+        assert_eq!(
+            fetch(&own, &serve(empty)).unwrap_err(),
+            "The downloaded game files couldn't be read."
+        );
+        assert!(own.join("data/games/a.json").is_file());
     }
 
     #[test]

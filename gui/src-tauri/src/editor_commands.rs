@@ -51,7 +51,8 @@ pub fn set_editor(
         .map(|c| c.trim().to_string())
         .filter(|c| !c.is_empty())
         .map(std::path::PathBuf::from);
-    if let Some(c) = &clone {
+    // Turning the editor off never needs the folder: it may have moved since.
+    if let (Some(c), true) = (&clone, enabled) {
         files::check_clone(c)?;
     }
     let new = EditorConfig { enabled, clone };
@@ -424,5 +425,19 @@ mod tests {
             "Rebuilding needs a copy of the project and jq installed."
         );
         assert!(stale(&cfg, &home).unwrap().is_empty());
+    }
+
+    #[test]
+    fn turning_the_editor_off_works_when_the_saved_clone_has_gone() {
+        let (t, cfg, home) = setup();
+        let clone = t.path().join("clone");
+        a_clone(&clone);
+        let path = clone.to_string_lossy().into_owned();
+        set_editor(&cfg, &home, true, Some(path.clone())).unwrap();
+        std::fs::remove_dir_all(&clone).unwrap();
+        let dto = set_editor(&cfg, &home, false, Some(path.clone())).unwrap();
+        assert!(!dto.enabled);
+        // Turning it on again with the gone folder is still refused.
+        assert!(set_editor(&cfg, &home, true, Some(path)).is_err());
     }
 }

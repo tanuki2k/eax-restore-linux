@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { editorGame, editorMove, editorPreview, editorSave, getEditor, type EditorPreview } from "../lib/api";
-  import { diffLines } from "../lib/editor";
+  import { diffLines, isGameObject, unsavedEdits } from "../lib/editor";
   import { editorText as t } from "../lib/strings";
 
   let { folder, id, onback, onmoved }: { folder: string; id: string; onback: () => void; onmoved: (to: string) => void } = $props();
 
   let text = $state("");
+  // What the file held when it was opened or last written, to tell if Move would lose edits.
+  let savedText = $state("");
   let loaded = $state(false);
   let error: string | null = $state(null);
   let preview: EditorPreview | null = $state(null);
@@ -24,6 +26,10 @@
       game = JSON.parse(text);
     } catch (e) {
       error = t.invalidJson(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    if (!isGameObject(game)) {
+      error = t.notAnObject;
       return;
     }
     try {
@@ -48,6 +54,7 @@
       const r = await editorSave(folder, id, JSON.parse(text));
       problems = r.errors;
       text = r.json;
+      savedText = r.json;
       saved = true;
       preview = null;
       error = null;
@@ -60,6 +67,7 @@
   onMount(async () => {
     try {
       text = JSON.stringify(await editorGame(folder, id), null, 2);
+      savedText = text;
       tools = (await getEditor()).tools;
       loaded = true;
     } catch (e) {
@@ -78,7 +86,7 @@
     <textarea spellcheck="false" bind:value={text} oninput={() => (saved = false)} aria-label={id}></textarea>
     <div class="actions">
       {#if saved}<span class="mute">{t.saved}</span>{/if}
-      {#if tools}<button onclick={move}>{folder === "games" ? t.moveToDrafts : t.moveToDatabase}</button>{/if}
+      {#if tools}<button disabled={unsavedEdits(text, savedText)} title={unsavedEdits(text, savedText) ? t.moveUnsaved : ""} onclick={move}>{folder === "games" ? t.moveToDrafts : t.moveToDatabase}</button>{/if}
       <button class="primary" onclick={ask}>{t.review}</button>
     </div>
     {#if problems}

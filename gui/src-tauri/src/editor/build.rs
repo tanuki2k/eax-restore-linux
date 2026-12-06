@@ -70,12 +70,33 @@ fn built_entries(root: &Path) -> HashMap<String, Value> {
         .collect()
 }
 
-/// What the build makes of each game, by the build's own `jq`, in one run.
+/// What the build makes of each game, by the build's own `jq`. One run for
+/// all of them; if that fails (one game it can't build), one run each, so
+/// only the broken game goes without.
 fn built_forms(root: &Path, games: serde_json::Map<String, Value>) -> HashMap<String, Value> {
     if games.is_empty() {
         return HashMap::new();
     }
-    let child = std::process::Command::new("jq")
+    if let Some(all) = run_jq(root, games.clone()) {
+        return all;
+    }
+    if games.len() < 2 {
+        return HashMap::new();
+    }
+    games
+        .into_iter()
+        .filter_map(|(id, g)| {
+            let mut one = serde_json::Map::new();
+            one.insert(id, g);
+            run_jq(root, one)
+        })
+        .flatten()
+        .collect()
+}
+
+/// One `jq` run over these games; None when it fails.
+fn run_jq(root: &Path, games: serde_json::Map<String, Value>) -> Option<HashMap<String, Value>> {
+    let mut child = std::process::Command::new("jq")
         .args(["-c", "-L"])
         .arg(root.join("tools"))
         .arg(r#"include "game-database"; with_entries(.key as $id | .value |= built_entry($id))"#)
@@ -83,28 +104,23 @@ fn built_forms(root: &Path, games: serde_json::Map<String, Value>) -> HashMap<St
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
-        .spawn();
-    let Ok(mut child) = child else {
-        return HashMap::new();
-    };
+        .spawn()
+        .ok()?;
     if let Some(mut stdin) = child.stdin.take() {
         use std::io::Write;
-        // jq reads it all before it answers, so writing first can't deadlock
-        // on a small enough input; a thread keeps it safe for a big one.
+        // A thread keeps a big input from deadlocking against jq's output.
         let text = Value::Object(games).to_string();
         std::thread::spawn(move || {
             let _ = stdin.write_all(text.as_bytes());
         });
     }
-    let Ok(out) = child.wait_with_output() else {
-        return HashMap::new();
-    };
+    let out = child.wait_with_output().ok()?;
     if !out.status.success() {
-        return HashMap::new();
+        return None;
     }
     serde_json::from_slice::<serde_json::Map<String, Value>>(&out.stdout)
+        .ok()
         .map(|m| m.into_iter().collect())
-        .unwrap_or_default()
 }
 
 /// Every game file's state, by id.
@@ -360,5 +376,18 @@ mod tests {
         std::fs::write(t.path().join("data/games/tested/old.json"), "{}").unwrap();
         let err = rebuild(&home).unwrap_err();
         assert!(err.contains("aren't used any more"), "{err}");
+    }
+
+    #[test]
+    fn one_malformed_game_doesnt_mark_the_others() {
+        if !have_jq() {
+            return;
+        }
+        let bad =
+            json!({"name": "Bad", "stores": {"steam": "123"}, "eax": {"api": "directsound3d"}});
+        let (_t, home) = clone_with(&[("alpha", &game("Alpha")), ("bad", &bad)], &[]);
+        let s = states(&home);
+        assert_eq!(s["alpha"].state, "new");
+        assert_eq!(s["bad"].state, "changed");
     }
 }

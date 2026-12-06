@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTag, diffLines, filterRows, slugify, type EditorRow } from "./editor";
+import { buildTag, diffLines, filterRows, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
   id,
@@ -68,5 +68,24 @@ describe("buildTag", () => {
     expect(buildTag(with_("current"))).toBeNull();
     expect(buildTag(with_("draft"))).toBeNull();
     expect(buildTag(row("a", "A"))).toBeNull();
+  });
+});
+
+describe("unsavedEdits", () => {
+  it("is false for the same text, or the same JSON laid out differently", () => {
+    expect(unsavedEdits('{"a": 1}', '{"a": 1}')).toBe(false);
+    expect(unsavedEdits('{ "a":   1 }', '{\n  "a": 1\n}')).toBe(false);
+  });
+
+  it("is true when the content changed or isn't JSON any more", () => {
+    expect(unsavedEdits('{"a": 2}', '{"a": 1}')).toBe(true);
+    expect(unsavedEdits('{"a": ', '{"a": 1}')).toBe(true);
+  });
+});
+
+describe("isGameObject", () => {
+  it("accepts only a JSON object", () => {
+    expect(isGameObject({ name: "x" })).toBe(true);
+    for (const v of [null, [], "x", 3, true]) expect(isGameObject(v)).toBe(false);
   });
 });

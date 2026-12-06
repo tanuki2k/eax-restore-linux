@@ -171,9 +171,14 @@ fn rendered(game: &Value) -> String {
     canonical(&g)
 }
 
+const NOT_OBJECT: &str = "A game profile has to be a JSON object.";
+
 /// What a save would change on disk, as a unified diff.
 pub fn preview(home: &Home, folder: &str, id: &str, game: &Value) -> Result<Preview, String> {
     let p = path(home, folder, id)?;
+    if !game.is_object() {
+        return Err(NOT_OBJECT.to_string());
+    }
     let old = std::fs::read_to_string(&p).unwrap_or_default();
     let new = rendered(game);
     let name = format!("data/{folder}/{id}.json");
@@ -193,6 +198,9 @@ pub fn preview(home: &Home, folder: &str, id: &str, game: &Value) -> Result<Prev
 /// may be a draft in progress); its problems come back with it.
 pub fn save(home: &Home, folder: &str, id: &str, game: &Value) -> Result<Saved, String> {
     let p = path(home, folder, id)?;
+    if !game.is_object() {
+        return Err(NOT_OBJECT.to_string());
+    }
     let json = rendered(game);
     if let Some(dir) = p.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -506,5 +514,26 @@ mod tests {
             status.contains("R  data/games/alpha.json -> data/drafts/alpha.json"),
             "{status}"
         );
+    }
+
+    #[test]
+    fn a_game_that_isnt_an_object_is_refused_and_nothing_is_written() {
+        let (_t, home) = world();
+        let alpha = home.root().join("data/games/alpha.json");
+        let before = std::fs::read_to_string(&alpha).unwrap();
+        for bad in [json!(null), json!([]), json!("x"), json!(3)] {
+            let msg = "A game profile has to be a JSON object.";
+            assert_eq!(
+                save(&home, "games", "alpha", &bad).unwrap_err(),
+                msg,
+                "{bad}"
+            );
+            assert_eq!(
+                preview(&home, "games", "alpha", &bad).unwrap_err(),
+                msg,
+                "{bad}"
+            );
+        }
+        assert_eq!(std::fs::read_to_string(&alpha).unwrap(), before);
     }
 }

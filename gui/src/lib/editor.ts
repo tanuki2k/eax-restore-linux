@@ -56,6 +56,22 @@ export function diffLines(diff: string): DiffLine[] {
   return out;
 }
 
+/** A game profile is a JSON object; anything else would replace the file with an empty one. */
+export function isGameObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** Whether the text box holds changes not yet written: its JSON differs from the saved text's.
+ * Text that isn't JSON yet counts as changed. */
+export function unsavedEdits(text: string, saved: string): boolean {
+  if (text === saved) return false;
+  try {
+    return JSON.stringify(JSON.parse(text)) !== JSON.stringify(JSON.parse(saved));
+  } catch {
+    return true;
+  }
+}
+
 /** A game's file name from its name: lower case, letters and digits, dashes between. */
 export function slugify(name: string): string {
   return name
