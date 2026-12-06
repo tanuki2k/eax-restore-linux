@@ -12,6 +12,7 @@
     type EditorRow,
   } from "../lib/editor";
   import { checkCovers } from "../lib/coverCheck";
+  import { canSubmit } from "../lib/submit";
   import { fetchEditorCovers } from "../lib/api";
   import { ed, loadEditorList, rebuild, refreshRows } from "../lib/editorList.svelte";
   import { editorText as t, library, strings } from "../lib/strings";
@@ -21,7 +22,7 @@
   import Chip from "../components/ui/Chip.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
 
-  let { onopen }: { onopen: (folder: EditorFolder, id: string) => void } = $props();
+  let { onopen, onsubmit }: { onopen: (folder: EditorFolder, id: string) => void; onsubmit: () => void } = $props();
 
   const shown = $derived(sortEditorRows(filterEditorRows(ed.rows, { group: ed.group, query: ed.query, store: ed.store }), ed.sort));
   const chips = $derived(editorChips(ed.rows));
@@ -147,7 +148,7 @@
       </span>
       <span class="acts">
         {#if ed.tools}<Button disabled={ed.rebuilding} onclick={rebuild}>{ed.rebuilding ? t.rebuilding : t.rebuild}</Button>{/if}
-        <Button disabled title={t.submitSoon}>{t.submit}</Button>
+        <Button kind="primary" disabled={!canSubmit(ed.changedIds)} onclick={onsubmit}>{t.submit}</Button>
       </span>
     </footer>
   {/if}

@@ -3,8 +3,8 @@ import { submitText } from "./strings";
 
 export type { SubmitCheck, SubmitNeeds, SubmitPhase } from "./api";
 
-/** The steps the page walks through, in order. */
-export const STEPS = ["Choose", "Check", "Send", "Done"] as const;
+/** The steps the page walks through, in order: Choose, Check, Send, Done. */
+export type Step = 0 | 1 | 2 | 3;
 
 /** A profile with problems can be listed but not ticked. */
 export const canTick = (c: SubmitCheck): boolean => c.errors.length === 0;
@@ -57,3 +57,16 @@ export const summary = (rs: Result[]): { sent: number; failed: number } => ({
   sent: rs.filter((r) => r.url).length,
   failed: rs.filter((r) => r.error).length,
 });
+
+/** Whether the button for the step can go on: Choose needs a tick, Check needs every ticked profile ready. */
+export function canAdvance(step: Step, items: Item[]): boolean {
+  if (step === 0) return items.some((i) => i.ticked);
+  if (step === 1) return canSend(items);
+  return false;
+}
+
+/** Cancel is there until the sending starts. */
+export const canCancel = (step: number): boolean => step < 2;
+
+/** The Editor's Submit button is on when something has changed to send. */
+export const canSubmit = (changedIds: string[]): boolean => changedIds.length > 0;

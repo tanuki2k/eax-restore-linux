@@ -16,8 +16,9 @@
   import Settings from "./screens/Settings.svelte";
   import EditorHome from "./screens/EditorHome.svelte";
   import AddGame from "./components/AddGame.svelte";
-  import { ed } from "./lib/editorList.svelte";
+  import { ed, refreshRows } from "./lib/editorList.svelte";
   import EditorGame from "./screens/EditorGame.svelte";
+  import Submit from "./screens/Submit.svelte";
   import Confirm from "./components/Confirm.svelte";
   import { guard } from "./lib/guard.svelte";
   import { editorText } from "./lib/strings";
@@ -38,6 +39,8 @@
   // Editor mode: the Editor page appears only while it is on.
   let editorOn = $state(false);
   let editing: { folder: string; id: string } | null = $state(null);
+  // The Submit page, over the Editor; `first` is the profile it was opened from.
+  let submitting: { first?: string } | null = $state(null);
 
   let status: StatusRow[] = $state([]);
   async function loadStatus() {
@@ -86,6 +89,7 @@
       leave();
       screen = s;
       editing = null;
+      submitting = null;
       view = { kind: "library" };
     });
   }
@@ -144,7 +148,9 @@
         }}
       />
     {:else if screen === "editor"}
-      {#if editing}
+      {#if submitting}
+        <Submit first={submitting.first} onclose={() => { submitting = null; void refreshRows(); }} />
+      {:else if editing}
         {#key editing.folder + editing.id}
           <EditorGame
             folder={editing.folder}
@@ -152,10 +158,11 @@
             
             onmoved={(to) => editing && (editing = { folder: to, id: editing.id })}
             onback={() => guarded(() => (editing = null))}
+            onsubmit={() => (submitting = { first: editing?.id })}
           />
         {/key}
       {:else}
-        <EditorHome onopen={(folder, id) => guarded(() => (editing = { folder, id }))} />
+        <EditorHome onopen={(folder, id) => guarded(() => (editing = { folder, id }))} onsubmit={() => (submitting = {})} />
       {/if}
     {:else if view.kind === "addfolder"}
       <AddFolder onback={() => show({ kind: "library" })} onopened={folderOpened} />

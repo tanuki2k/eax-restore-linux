@@ -23,7 +23,7 @@
   import { refreshRows } from "../lib/editorList.svelte";
   import { editorText as t } from "../lib/strings";
 
-  let { folder, id, onmoved, onback }: { folder: string; id: string; onmoved: (to: string) => void; onback: () => void } = $props();
+  let { folder, id, onmoved, onback, onsubmit }: { folder: string; id: string; onmoved: (to: string) => void; onback: () => void; onsubmit: () => void } = $props();
 
   let text = $state("");
   // What the file held when it was opened or last written, to tell if Move would lose edits.
@@ -189,6 +189,7 @@
           {#if liveProblems.length > 0}<span class="blue">{liveProblems.length} {t.problemsWord(liveProblems.length)}</span>{/if}
         </span>
       {/if}
+      {#if folder === "games"}<Button disabled={!loaded || dirty} title={dirty ? t.submitSaveFirst : ""} onclick={onsubmit}>{t.submitProfile}</Button>{/if}
       <Button kind="primary" disabled={!loaded} onclick={ask}>{t.save}</Button>
     {/snippet}
   </PageHeader>
