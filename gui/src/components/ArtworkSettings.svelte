@@ -69,8 +69,9 @@
 <style>
   .sect { display: grid; gap: 10px; }
   h2 { font-size: 15px; font-weight: 600; }
-  form { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-  input { width: min(260px, 100%); }
+  form { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; justify-content: flex-end; }
+  input { flex: 1 1 200px; min-width: 0; width: 240px; }
+  form :global(button) { flex: none; }
   .note { margin-top: 10px; color: var(--mute); font-size: var(--fs-small); }
   .mute { color: var(--mute); }
   .error { color: var(--red); }
