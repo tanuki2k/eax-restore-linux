@@ -16,7 +16,7 @@ Covers come from the art Steam and Heroic have already saved on your PC. For a g
 
 ## What it can't do yet
 
-Adding a game by hand, an Uninstall everything tool, an update banner and the profile editor. Use the script or the terminal app for those.
+Adding a game by hand, an update banner and the profile editor. Use the script or the terminal app for those.
 
 ## Running it
 

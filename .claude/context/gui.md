@@ -48,5 +48,6 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `lib/tools.ts`) has no engine calls of its own: a tile picks an installed game and opens its
   setup page at a row (`data-row`). **Update and Verify were left out on purpose**: the TUI has
   neither (they were only in the mockup); Apply already reinstalls where it needs to.
-- **Not built yet:** Add a game (needs a folder picker), an Uninstall everything tool, an update
-  banner, the profile editor. See the plan files in `docs/superpowers/plans/`.
+- **Not built yet:** the profile editor (milestones 2 and 3). Later, in milestone 3: Add a game
+  (needs a folder picker; plan drafted and deferred), the update banner and a theme switch.
+  There is no Uninstall everything tool: the script and TUI don't have one. See the plan files in `docs/superpowers/plans/`.
