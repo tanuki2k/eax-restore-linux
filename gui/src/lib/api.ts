@@ -301,3 +301,48 @@ export const editorMove = (id: string, from: string, to: string): Promise<void> 
 export type Schema = Record<string, any>;
 export const editorSchema = (): Promise<Schema> => invoke("editor_schema");
 export const editorValidate = (game: unknown): Promise<string[]> => invoke("editor_validate", { game });
+
+// ---- Submit: sending profiles to the project
+
+export interface SubmitNeeds {
+  gh: boolean;
+  login: string | null;
+  jq: boolean;
+  upstream: string;
+  base: string;
+}
+export interface SubmitFinding {
+  where: string;
+  value: string;
+  why: string;
+}
+export interface SubmitCheck {
+  id: string;
+  name: string;
+  errors: string[];
+  findings: SubmitFinding[];
+}
+export type SubmitPhase = "fork" | "branch" | "file" | "database" | "pull";
+export interface SubmitPage {
+  url: string;
+  json: string | null;
+}
+export interface SubmitOptions {
+  note: string;
+  checkedInstall: boolean;
+  checkedIds: boolean;
+  okPrivate: boolean;
+}
+
+export const submitNeeds = (): Promise<SubmitNeeds> => invoke("submit_needs");
+export const submitChanged = (): Promise<string[]> => invoke("submit_changed");
+export const submitCheck = (id: string): Promise<SubmitCheck> => invoke("submit_check", { id });
+/** Sends one saved profile; resolves to the pull request's address. */
+export const submitSend = (id: string, o: SubmitOptions): Promise<string> =>
+  invoke("submit_send", { id, note: o.note, checkedInstall: o.checkedInstall, checkedIds: o.checkedIds, okPrivate: o.okPrivate });
+export const submitBrowser = (id: string): Promise<SubmitPage> => invoke("submit_browser", { id });
+export const openUrl = (url: string): Promise<void> => invoke("open_url", { url });
+/** A phase of the profile being sent has finished. */
+export async function onSubmitUpdate(cb: (u: { id: string; phase: SubmitPhase }) => void): Promise<() => void> {
+  return listen<{ id: string; phase: SubmitPhase }>("submit-update", (e) => cb(e.payload));
+}

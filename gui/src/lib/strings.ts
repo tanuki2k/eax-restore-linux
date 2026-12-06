@@ -210,6 +210,19 @@ export const tools = {
   },
 } as const;
 
+/** The Submit page. The needs lines say what's found and what's missing before anything is sent. */
+export const submitText = {
+  needs: {
+    ghFound: "GitHub CLI found",
+    signedIn: (user: string) => `Signed in as ${user}`,
+    jqFound: "jq found",
+    goesTo: (upstream: string, base: string) => `Goes to ${upstream}, branch ${base}`,
+    noGh: "Pull requests need the GitHub CLI. You can still send one profile at a time through your browser.",
+    noLogin: "The GitHub CLI isn't signed in. Run `gh auth login` in a terminal, or send one profile at a time through your browser.",
+    noJq: "Pull requests need jq to add the game to the database. You can still send one profile at a time through your browser.",
+  },
+} as const;
+
 export const editorText = {
   pageTitle: "Editor",
   banner: "Editor",
