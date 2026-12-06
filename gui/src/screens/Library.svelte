@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RatingSelect from "../components/ui/RatingSelect.svelte";
   import { onMount } from "svelte";
   import { checkCovers } from "../lib/coverCheck";
   import { fetchCovers, listGames, onLibraryStale, setFavourite, type GameCard as Card } from "../lib/api";
@@ -84,10 +85,7 @@
         <Chip on={kept.view === v} onclick={() => (kept.view = v)}>{library.views[v]} {applyFilters(games, filters(v)).length}</Chip>
       {/each}
     </div>
-    <select bind:value={kept.rating} aria-label="Rating">
-      <option value="">{library.anyRating}</option>
-      {#each Object.entries(strings.rating) as [id, label]}<option value={id}>{label}</option>{/each}
-    </select>
+    <RatingSelect bind:value={kept.rating} none={library.anyRating} label="Rating" />
     <select bind:value={kept.store} aria-label="Store">
       <option value="">{library.anyStore}</option>
       {#each stores as s}<option value={s}>{storeLabel(s)}</option>{/each}

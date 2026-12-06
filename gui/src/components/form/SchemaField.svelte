@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RatingSelect from "../ui/RatingSelect.svelte";
   import SchemaField from "./SchemaField.svelte";
   import Field from "./Field.svelte";
   import Chips from "./Chips.svelte";
@@ -93,6 +94,10 @@
       {/each}
     </div>
   </div>
+{:else if kind === "enum" && name === "compatibility"}
+  <Field pkey={key} {error} {unsaved} label={lab} {help}>
+    <RatingSelect value={typeof value === "string" ? value : ""} none={noneLabel(path, s)} label={lab} onchange={set} />
+  </Field>
 {:else if kind === "enum"}
   <Field pkey={key} {error} {unsaved} label={lab} {help}>
     <select value={typeof value === "string" ? value : ""} onchange={(e) => set(e.currentTarget.value)}>
