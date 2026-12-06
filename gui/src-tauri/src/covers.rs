@@ -77,7 +77,7 @@ pub fn cached(home: &Path, w: &Want) -> Option<PathBuf> {
 pub fn needs_download(home: &Path, w: &Want, has_key: bool) -> bool {
     let Some(stem) = w.stem() else { return false };
     let folder = dir(home);
-    if cached(home, w).is_some() && !(has_key && folder.join(format!("{stem}.wide")).exists()) {
+    if cached(home, w).is_some() && !(has_key && is_wide(home, w)) {
         return false;
     }
     let tried = fs::metadata(folder.join(format!("{stem}.none")))
@@ -86,10 +86,42 @@ pub fn needs_download(home: &Path, w: &Want, has_key: bool) -> bool {
     tried.is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > RETRY_AFTER)
 }
 
-/// The kept cover is only Steam's wide header, standing in until a better one is found.
+/// Width and height from a JPEG or PNG header.
+fn image_size(b: &[u8]) -> Option<(u32, u32)> {
+    if b.starts_with(&[0x89, b'P', b'N', b'G']) {
+        let n = |i: usize| Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?));
+        return Some((n(16)?, n(20)?));
+    }
+    let mut i = 2;
+    while i + 9 < b.len() {
+        if b[i] != 0xFF {
+            i += 1;
+            continue;
+        }
+        let marker = b[i + 1];
+        // Start-of-frame markers carry the size; C4, C8 and CC don't.
+        if (0xC0..=0xCF).contains(&marker) && ![0xC4, 0xC8, 0xCC].contains(&marker) {
+            let n = |j: usize| u32::from(u16::from_be_bytes([b[j], b[j + 1]]));
+            return Some((n(i + 7), n(i + 5)));
+        }
+        let len = usize::from(u16::from_be_bytes([b[i + 2], b[i + 3]]));
+        i += 2 + len.max(2);
+    }
+    None
+}
+
+/// The kept cover is a wide banner (Steam's header) standing in until a tall
+/// one is found. Covers saved before the marker existed are told by their shape.
 pub fn is_wide(home: &Path, w: &Want) -> bool {
-    w.stem()
-        .is_some_and(|s| dir(home).join(format!("{s}.wide")).exists())
+    let Some(stem) = w.stem() else { return false };
+    let folder = dir(home);
+    if folder.join(format!("{stem}.wide")).exists() {
+        return true;
+    }
+    fs::read(folder.join(format!("{stem}.jpg")))
+        .ok()
+        .and_then(|b| image_size(&b))
+        .is_some_and(|(w, h)| w > h)
 }
 
 fn is_image(b: &[u8]) -> bool {
@@ -547,6 +579,42 @@ mod tests {
         );
         assert_eq!(got, 1);
         assert!(dir(home.path()).join("steam-7.wide").exists());
+    }
+
+    /// A JPEG header of the given size: SOI, then a baseline frame marker.
+    fn jpeg_sized(w: u16, h: u16) -> Vec<u8> {
+        let mut b = vec![0xFF, 0xD8, 0xFF, 0xC0, 0, 17, 8];
+        b.extend(h.to_be_bytes());
+        b.extend(w.to_be_bytes());
+        b.extend([3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+        b
+    }
+
+    #[test]
+    fn a_banner_saved_before_markers_existed_is_still_upgraded_with_a_key() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        fs::create_dir_all(dir(home.path())).unwrap();
+        fs::write(dir(home.path()).join("steam-7.jpg"), jpeg_sized(460, 215)).unwrap();
+        assert!(is_wide(home.path(), &w));
+        assert!(needs_download(home.path(), &w, true));
+        assert!(!needs_download(home.path(), &w, false));
+        // A tall cover with no marker is left alone.
+        fs::write(dir(home.path()).join("steam-7.jpg"), jpeg_sized(300, 450)).unwrap();
+        assert!(!is_wide(home.path(), &w));
+        assert!(!needs_download(home.path(), &w, true));
+    }
+
+    #[test]
+    fn image_sizes_are_read_from_jpeg_and_png_headers() {
+        assert_eq!(image_size(&jpeg_sized(460, 215)), Some((460, 215)));
+        let mut png = vec![
+            0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 13, b'I', b'H', b'D', b'R',
+        ];
+        png.extend(600u32.to_be_bytes());
+        png.extend(900u32.to_be_bytes());
+        assert_eq!(image_size(&png), Some((600, 900)));
+        assert_eq!(image_size(&[1, 2, 3]), None);
     }
 
     #[test]
