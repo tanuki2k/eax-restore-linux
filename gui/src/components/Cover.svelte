@@ -1,7 +1,8 @@
 <script lang="ts">
   import { convertFileSrc } from "@tauri-apps/api/core";
 
-  let { art, name }: { art: string | null; name: string } = $props();
+  // `height` is for the grid card, which shows a strip of the art instead of the whole poster.
+  let { art, name, height }: { art: string | null; name: string; height?: string } = $props();
 
   // A game without art gets a gradient the same name always gets back, with
   // the name on it, since there's no logo in the picture.
@@ -23,11 +24,11 @@
 </script>
 
 {#if art && !failed}
-  <div class="frame" class:wide style:--src={`url("${src}")`}>
+  <div class="frame" class:wide style:--src={`url("${src}")`} style:height style:aspect-ratio={height ? "auto" : undefined}>
     <img {src} alt={name} loading="lazy" onload={measure} onerror={() => (failed = true)} />
   </div>
 {:else}
-  <div class="fallback" style="--h:{hue(name)}">{name}</div>
+  <div class="fallback" style="--h:{hue(name)}" style:height style:aspect-ratio={height ? "auto" : undefined}>{name}</div>
 {/if}
 
 <style>
@@ -36,7 +37,7 @@
     display: block;
     width: 100%;
     aspect-ratio: 2 / 3;
-    border-radius: 8px 8px 0 0;
+    border-radius: 9px 9px 0 0;
   }
   .frame {
     position: relative;
@@ -49,6 +50,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center 20%;
   }
   .wide::before {
     content: "";
