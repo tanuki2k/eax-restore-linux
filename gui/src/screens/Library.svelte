@@ -8,13 +8,14 @@
   import PageHeader from "../components/ui/PageHeader.svelte";
   import Button from "../components/ui/Button.svelte";
   import Chip from "../components/ui/Chip.svelte";
-  import { libraryView } from "../lib/libraryView.svelte";
+  import { libraryView, listed } from "../lib/libraryView.svelte";
 
   // `preset` is the view the page opens on; Installed opens it on games that have the fix.
   let { onopen, preset = "all" }: { onopen: (g: Card) => void; preset?: View } = $props();
 
-  let games: Card[] = $state([]);
-  let loading = $state(true);
+  // A list from an earlier visit shows straight away and is refreshed behind it.
+  let games: Card[] = $state(listed.games ?? []);
+  let loading = $state(listed.games === null);
   let error: string | null = $state(null);
   // Kept outside the page, so the search and filters are still there after opening a game.
   // svelte-ignore state_referenced_locally
@@ -29,10 +30,11 @@
   );
 
   async function load() {
-    loading = true;
+    loading = listed.games === null;
     error = null;
     try {
       games = (await listGames()).games;
+      listed.games = games;
     } catch (e) {
       error = String(e);
     } finally {
@@ -54,11 +56,16 @@
   }
 
   onMount(() => {
-    void load().then(() => fetchCovers()
+    void load().then(() => {
+      // Looking for covers can mean network lookups, so once per run of the app is enough.
+      if (listed.coversChecked) return;
+      listed.coversChecked = true;
+      return fetchCovers()
         .then((n) => {
           if (n > 0) void load();
         })
-        .catch(() => {}));
+        .catch(() => {});
+    });
     // A run just finished, so statuses on the cards may have changed.
     let off: (() => void) | undefined;
     onLibraryStale(() => void load()).then((f) => (off = f));
