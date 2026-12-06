@@ -211,7 +211,7 @@ export const editorText = {
   problems: "Problems",
   noProblems: "No problems found.",
   notAnObject: "A game profile has to be a JSON object.",
-  moveUnsaved: "Write your changes first, or they would be lost.",
+  moveUnsaved: "Write your changes to the file first, or they'll be lost.",
   draft: "Draft",
   tag: { changed: "Changed", new: "Not built" },
   tagTitle: (fields: string[]) => (fields.length > 0 ? `Differs from game-database.json in: ${fields.join(", ")}` : "Not in game-database.json yet"),
