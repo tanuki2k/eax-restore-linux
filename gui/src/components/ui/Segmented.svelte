@@ -1,0 +1,17 @@
+<script lang="ts">
+  let { options, value = $bindable(), label, onchange }: { options: { id: string; label: string }[]; value: string; label: string; onchange?: (id: string) => void } = $props();
+</script>
+
+<div class="seg" role="radiogroup" aria-label={label}>
+  {#each options as o}
+    <button type="button" role="radio" aria-checked={value === o.id} class:on={value === o.id} onclick={() => { value = o.id; onchange?.(o.id); }}>{o.label}</button>
+  {/each}
+</div>
+
+<style>
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-btn); overflow: hidden; background: var(--panel); }
+  button { padding: 6px 14px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--mute); font-size: 13px; cursor: pointer; }
+  button:first-child { border-left: 0; }
+  button.on { background: var(--panel2); color: var(--text); }
+  button:focus-visible { outline-offset: -2px; }
+</style>

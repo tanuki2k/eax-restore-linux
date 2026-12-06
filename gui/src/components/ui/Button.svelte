@@ -1,0 +1,40 @@
+<script lang="ts">
+  import type { Snippet } from "svelte";
+
+  let {
+    kind = "default",
+    disabled = false,
+    type = "button",
+    title,
+    onclick,
+    children,
+  }: {
+    kind?: "default" | "primary" | "danger";
+    disabled?: boolean;
+    type?: "button" | "submit";
+    title?: string;
+    onclick?: (e: MouseEvent) => void;
+    children: Snippet;
+  } = $props();
+</script>
+
+<button class={kind} {type} {disabled} {title} {onclick}>{@render children()}</button>
+
+<style>
+  button {
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-btn);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: var(--panel2); }
+  .primary { background: var(--brass); border-color: var(--brass); color: #1a1405; font-weight: 600; }
+  .primary:hover:not(:disabled) { background: var(--brass); filter: brightness(1.08); }
+  .danger { color: var(--warn); }
+  button:disabled { opacity: 0.5; cursor: default; }
+</style>

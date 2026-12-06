@@ -12,6 +12,14 @@
   --teal: #3fb8a6;
   --blue: #6fa8ff;
   --red: #e0705a;
+  --warn: #d9825b;
+  --fs-title: 20px;
+  --fs-head: 14px;
+  --fs-hero: 26px;
+  --fs-small: 12.5px;
+  --r-card: 10px;
+  --r-btn: 8px;
+  --r-input: 7px;
   --font: "IBM Plex Sans", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
 }
@@ -79,4 +87,17 @@ select {
 option {
   background: var(--panel);
   color: var(--text);
+}
+
+/* Text boxes share the dropdowns' height and look. */
+input[type="text"],
+input[type="number"],
+input[type="url"],
+textarea {
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-input);
+  background-color: var(--panel2);
+  color: var(--text);
+  font: inherit;
 }
