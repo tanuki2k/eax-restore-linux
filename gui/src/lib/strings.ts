@@ -282,8 +282,8 @@ export const submitText = {
     copied: "Copied",
     copyFailed: "Couldn't copy. Select the text in the profile's JSON view instead.",
     later: (names: string[]) =>
-      `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]} still ${names.length > 1 ? "need" : "needs"} sending. Open Submit again for each one.`,
-    existing: "The project already has this profile, so GitHub's edit page opens. Copy the profile, select the old text on that page, paste over it, then press “Commit changes”.",
+      `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]} still ${names.length > 1 ? "need" : "needs"} sending. Open Submit again for ${names.length > 1 ? "each one" : "it"}.`,
+    existing: "The project already has this profile, so you'll need to replace it on GitHub. Copy the profile, open GitHub's edit page, select all the old text, paste over it, then press “Commit changes”.",
   },
   needs: {
     ghFound: "GitHub CLI found",
