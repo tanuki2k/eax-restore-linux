@@ -1,0 +1,103 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { listGames, setFavourite, type GameCard as Card } from "../lib/api";
+  import { applyFilters, sortGames, type SortKey, type View } from "../lib/filter";
+  import { library } from "../lib/strings";
+  import GameCard from "../components/GameCard.svelte";
+
+  let { onopen }: { onopen: (g: Card) => void } = $props();
+
+  let games: Card[] = $state([]);
+  let loading = $state(true);
+  let error: string | null = $state(null);
+  let view: View = $state("all");
+  let query = $state("");
+  let sort: SortKey = $state("name");
+  let layout: "grid" | "list" = $state("grid");
+
+  const shown = $derived(
+    sortGames(applyFilters(games, { view, query, ratings: [], stores: [] }), sort, false),
+  );
+
+  async function load() {
+    loading = true;
+    error = null;
+    try {
+      games = (await listGames()).games;
+    } catch (e) {
+      error = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function star(g: Card) {
+    if (!g.favourite_key) return;
+    const on = !g.favourite;
+    // Both copies of a game in two stores share one star.
+    games = games.map((x) => (x.favourite_key === g.favourite_key ? { ...x, favourite: on } : x));
+    try {
+      await setFavourite(g.favourite_key, on);
+    } catch (e) {
+      error = String(e);
+      await load();
+    }
+  }
+
+  onMount(load);
+</script>
+
+<section>
+  <header>
+    <input type="search" placeholder={library.search} bind:value={query} aria-label={library.search} />
+    <select bind:value={view} aria-label="View">
+      {#each Object.entries(library.views) as [id, label]}<option value={id}>{label}</option>{/each}
+    </select>
+    <select bind:value={sort} aria-label="Sort by">
+      {#each Object.entries(library.sort) as [id, label]}<option value={id}>{label}</option>{/each}
+    </select>
+    <div class="toggle">
+      <button class:on={layout === "grid"} onclick={() => (layout = "grid")} aria-label={library.grid}>▦</button>
+      <button class:on={layout === "list"} onclick={() => (layout = "list")} aria-label={library.list}>☰</button>
+    </div>
+    <span class="count">{library.count(shown.length)}</span>
+  </header>
+
+  {#if loading}
+    <p class="note">{library.loading}</p>
+  {:else if error}
+    <div class="note">
+      <p>{error}</p>
+      <button onclick={load}>{library.retry}</button>
+    </div>
+  {:else if shown.length === 0}
+    <p class="note">{library.nothing}</p>
+  {:else}
+    <div class={layout}>
+      {#each shown as game (game.key)}
+        <GameCard {game} {layout} onstar={star} {onopen} />
+      {/each}
+    </div>
+  {/if}
+</section>
+
+<style>
+  section { padding: 22px 28px; }
+  header { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; }
+  input, select, .toggle button, .note button {
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+  }
+  input { flex: 1; max-width: 360px; }
+  .toggle { display: flex; }
+  .toggle button { border-radius: 0; cursor: pointer; }
+  .toggle button:first-child { border-radius: 8px 0 0 8px; }
+  .toggle button:last-child { border-radius: 0 8px 8px 0; }
+  .toggle .on { background: var(--panel2); color: var(--brass); }
+  .count { margin-left: auto; color: var(--mute); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; }
+  .note { color: var(--mute); }
+</style>

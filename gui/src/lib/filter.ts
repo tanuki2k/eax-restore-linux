@@ -1,0 +1,45 @@
+import type { GameCard, Rating } from "./api";
+
+export type View = "all" | "mine" | "patched" | "favourites";
+export type SortKey = "name" | "rating" | "year" | "status";
+
+export interface Filters {
+  view: View;
+  query: string;
+  ratings: Rating[];
+  stores: string[];
+}
+
+// The TUI's order (filters::rating_rank), so both apps sort alike.
+const ratingRank: Record<Rating, number> = { verified: 0, playable: 1, unsupported: 2, unknown: 3 };
+const statusRank = { enabled: 0, ready: 1, cant_install: 2, not_on_pc: 3 } as const;
+
+export function applyFilters(games: GameCard[], f: Filters): GameCard[] {
+  const words = f.query.toLowerCase().split(/\s+/).filter(Boolean);
+  return games.filter((g) => {
+    if (f.view === "mine" && g.status === "not_on_pc") return false;
+    if (f.view === "patched" && g.status !== "enabled") return false;
+    if (f.view === "favourites" && !g.favourite) return false;
+    if (f.ratings.length && !f.ratings.includes(g.rating)) return false;
+    if (f.stores.length && !(g.store && f.stores.includes(g.store))) return false;
+    const name = g.name.toLowerCase();
+    return words.every((w) => name.includes(w));
+  });
+}
+
+export function sortGames(games: GameCard[], key: SortKey, descending: boolean): GameCard[] {
+  const cmp = (a: GameCard, b: GameCard): number => {
+    switch (key) {
+      case "rating":
+        return ratingRank[a.rating] - ratingRank[b.rating];
+      case "status":
+        return statusRank[a.status] - statusRank[b.status];
+      case "year":
+        return a.year.localeCompare(b.year);
+      default:
+        return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    }
+  };
+  // Array.prototype.sort is stable, so ties keep the order they came in.
+  return [...games].sort((a, b) => (descending ? -cmp(a, b) : cmp(a, b)));
+}

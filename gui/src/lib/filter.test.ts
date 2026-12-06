@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import type { GameCard } from "./api";
+import { applyFilters, sortGames } from "./filter";
+
+const g = (o: Partial<GameCard>): GameCard => ({
+  key: o.name ?? "x",
+  favourite_key: null,
+  name: "x",
+  year: "",
+  store: null,
+  via: null,
+  rating: "unknown",
+  status: "ready",
+  favourite: false,
+  art: null,
+  ...o,
+});
+
+const none = { view: "all" as const, query: "", ratings: [], stores: [] };
+
+describe("views", () => {
+  const games = [
+    g({ name: "a", status: "enabled" }),
+    g({ name: "b", status: "ready" }),
+    g({ name: "c", status: "cant_install" }),
+    g({ name: "d", status: "not_on_pc" }),
+    g({ name: "e", status: "not_on_pc", favourite: true }),
+  ];
+  const names = (v: "all" | "mine" | "patched" | "favourites") =>
+    applyFilters(games, { ...none, view: v }).map((x) => x.name);
+
+  it("all shows everything", () => expect(names("all")).toEqual(["a", "b", "c", "d", "e"]));
+  it("my library is everything on this PC", () => expect(names("mine")).toEqual(["a", "b", "c"]));
+  it("patched is the enabled ones", () => expect(names("patched")).toEqual(["a"]));
+  it("favourites is the starred ones", () => expect(names("favourites")).toEqual(["e"]));
+});
+
+describe("search", () => {
+  const games = [g({ name: "Deus Ex" }), g({ name: "Thief II: The Metal Age" })];
+  const find = (query: string) => applyFilters(games, { ...none, query }).map((x) => x.name);
+
+  it("matches words in any order and ignores case", () => {
+    expect(find("ex DEUS")).toEqual(["Deus Ex"]);
+    expect(find("metal thief")).toEqual(["Thief II: The Metal Age"]);
+  });
+  it("needs every word", () => expect(find("deus thief")).toEqual([]));
+  it("treats blank as no search", () => expect(find("   ")).toHaveLength(2));
+});
+
+describe("rating and store groups", () => {
+  const games = [
+    g({ name: "a", rating: "verified", store: "steam" }),
+    g({ name: "b", rating: "playable", store: "gog" }),
+    g({ name: "c", rating: "verified", store: "gog" }),
+    g({ name: "d", rating: "unknown", store: null }),
+  ];
+  const pick = (ratings: GameCard["rating"][], stores: string[]) =>
+    applyFilters(games, { ...none, ratings, stores }).map((x) => x.name);
+
+  it("is OR within a group", () => expect(pick(["verified", "playable"], [])).toEqual(["a", "b", "c"]));
+  it("is AND across groups", () => expect(pick(["verified"], ["gog"])).toEqual(["c"]));
+  it("treats an empty group as no filter", () => expect(pick([], [])).toHaveLength(4));
+});
+
+describe("sorting", () => {
+  it("orders ratings like the TUI: verified, playable, unsupported, unknown", () => {
+    const games = [
+      g({ name: "u", rating: "unknown" }),
+      g({ name: "s", rating: "unsupported" }),
+      g({ name: "p", rating: "playable" }),
+      g({ name: "v", rating: "verified" }),
+    ];
+    expect(sortGames(games, "rating", false).map((x) => x.name)).toEqual(["v", "p", "s", "u"]);
+    expect(sortGames(games, "rating", true).map((x) => x.name)).toEqual(["u", "s", "p", "v"]);
+  });
+
+  it("keeps the input order for ties", () => {
+    const games = [g({ name: "b", rating: "verified" }), g({ name: "a", rating: "verified" })];
+    expect(sortGames(games, "rating", false).map((x) => x.name)).toEqual(["b", "a"]);
+  });
+
+  it("sorts names without regard to case", () => {
+    const games = [g({ name: "banana" }), g({ name: "Apple" }), g({ name: "cherry" })];
+    expect(sortGames(games, "name", false).map((x) => x.name)).toEqual(["Apple", "banana", "cherry"]);
+  });
+
+  it("does not change the list it was given", () => {
+    const games = [g({ name: "b" }), g({ name: "a" })];
+    sortGames(games, "name", false);
+    expect(games.map((x) => x.name)).toEqual(["b", "a"]);
+  });
+});

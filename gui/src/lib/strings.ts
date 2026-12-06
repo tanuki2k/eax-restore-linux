@@ -17,3 +17,18 @@ export const strings = {
     cant_install: "Can't install",
   },
 } as const;
+
+export const library = {
+  search: "Search games",
+  views: { all: "All games", mine: "My library", patched: "Patched", favourites: "Favourites" },
+  sort: { name: "Name", rating: "Rating", year: "Year", status: "Status" },
+  grid: "Grid view",
+  list: "List view",
+  star: "Add to favourites",
+  unstar: "Remove from favourites",
+  loading: "Loading your games…",
+  nothing: "No games match.",
+  failed: "Couldn't load your games.",
+  retry: "Try again",
+  count: (n: number) => (n === 1 ? "1 game" : `${n} games`),
+} as const;
