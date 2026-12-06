@@ -211,7 +211,7 @@ export const tools = {
 } as const;
 
 export const editorText = {
-  pageTitle: "Profile editor",
+  pageTitle: "Editor",
   banner: "Editor",
   bannerText: "Changes here edit the game files only. They don't touch any game on this computer.",
   submit: "Submit changes",
@@ -234,6 +234,12 @@ export const editorText = {
     `${n === 1 ? "1 setting" : `${n} settings`}${unverified > 0 ? `, ${unverified} to verify` : ""}`,
   none: "No profiles match.",
   add: "Add game",
+  chips: { all: "All profiles", draft: "Draft" },
+  anyStore: "Any store",
+  stores: { steam: "Steam", gog: "GOG" },
+  sorts: { name: "Name", rating: "Rating" },
+  columnTags: "Tags",
+  changedSince: (n: number) => `${n} ${n === 1 ? "profile" : "profiles"} changed since the last build`,
   addName: "Game name",
   addId: "File name",
   addHint: "Lowercase letters, numbers and dashes.",
