@@ -17,6 +17,7 @@
   import { editorText as t, library, strings } from "../lib/strings";
   import EditorBanner from "../components/EditorBanner.svelte";
   import GameCard from "../components/GameCard.svelte";
+  import Rating from "../components/Rating.svelte";
   import Button from "../components/ui/Button.svelte";
   import Chip from "../components/ui/Chip.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
@@ -93,7 +94,7 @@
       <div class="chips">
         {#each chips as c (c.id)}
           <Chip on={ed.group === c.id} onclick={() => (ed.group = c.id)}>
-            {#if c.id === "draft"}<svg class="draftmark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /></svg>{/if}{chipLabel(c.id)} {c.count}
+            {#if c.id === "draft"}<svg class="draftmark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /></svg>{:else if c.id !== "all"}<span class="chipicon"><Rating rating={c.id} bare /></span>{/if}{chipLabel(c.id)} {c.count}
           </Chip>
         {/each}
       </div>
@@ -185,6 +186,7 @@
   :global(.tag) { padding: 1px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: 11.5px; white-space: nowrap; }
   :global(.tag.changed) { border-color: var(--blue-line); color: var(--blue); }
   :global(.tag.notbuilt) { border-color: var(--warn-line); color: var(--warn); }
+  .chipicon { margin-right: 5px; vertical-align: middle; }
   .draftmark { width: 13px; height: 13px; margin: -2px 5px -2px 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 3 3; vertical-align: middle; }
   :global(.tag.draft) { border-color: var(--brass); color: var(--brass); }
 </style>
