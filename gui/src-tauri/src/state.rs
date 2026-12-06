@@ -17,6 +17,9 @@ pub struct AppState {
     pub database: Option<PathBuf>,
     /// The TUI's own preferences file, which the GUI shares.
     pub prefs_file: Option<PathBuf>,
+    /// The DSOAL and OpenAL Soft build lists, once GitHub (or the saved
+    /// lookup) has answered; the settings screen lists only saved choices until then.
+    pub builds: std::sync::Mutex<Option<eax_restore::build_choice::BuildInfo>>,
 }
 
 impl AppState {
@@ -28,6 +31,7 @@ impl AppState {
             home,
             database: std::env::var_os("EAX_RESTORE_GAME_DATABASE_FILE").map(PathBuf::from),
             prefs_file: eax_restore::prefs::path(),
+            builds: std::sync::Mutex::new(None),
         })
     }
 
@@ -44,7 +48,7 @@ pub struct LibraryDto {
 }
 
 /// What a settings change carries: only the fields the player changed.
-#[derive(Deserialize, Default, Debug)]
+#[derive(Deserialize, Default, Debug, PartialEq, Eq)]
 #[serde(default)]
 pub struct PrefsPatch {
     pub view: Option<ViewPref>,

@@ -58,3 +58,22 @@ export interface GameDetail {
 }
 
 export const getGame = (key: string): Promise<GameDetail> => invoke("get_game", { key });
+
+export interface SettingOption {
+  label: string;
+  help: string;
+}
+
+export interface Setting {
+  field: string;
+  title: string;
+  options: SettingOption[];
+  selected: number;
+}
+
+export const getSettings = (): Promise<Setting[]> => invoke("get_settings");
+/** Looks the DSOAL and OpenAL Soft build lists up; slow, so call it after the screen is up. */
+export const loadBuilds = (): Promise<void> => invoke("load_builds");
+export const chooseSetting = (field: string, index: number): Promise<void> =>
+  invoke("choose_setting", { field, index });
+export const resetSettings = (): Promise<void> => invoke("reset_settings");

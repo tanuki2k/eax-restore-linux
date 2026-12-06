@@ -49,3 +49,44 @@ pub async fn get_game(
     .await
     .map_err(|e| format!("The game page stopped unexpectedly: {e}."))?
 }
+
+#[tauri::command]
+pub fn get_settings(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::settings::SettingDto>, String> {
+    let prefs = Prefs::load_from(state.prefs_file()?);
+    let info = state.builds.lock().map_err(|_| "Settings are busy.")?;
+    Ok(crate::settings::settings(&prefs, info.as_ref()))
+}
+
+/// Looks the build lists up (a few GitHub requests, or the saved lookup),
+/// which can take several seconds, so the screen shows first and asks after.
+#[tauri::command]
+pub async fn load_builds(state: State<'_, AppState>) -> Result<(), String> {
+    let home = state.home.clone();
+    let info = tauri::async_runtime::spawn_blocking(move || {
+        eax_restore::build_choice::spawn(home).recv().ok()
+    })
+    .await
+    .map_err(|e| format!("The build lookup stopped unexpectedly: {e}."))?;
+    *state.builds.lock().map_err(|_| "Settings are busy.")? = info;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn choose_setting(
+    state: State<'_, AppState>,
+    field: String,
+    index: usize,
+) -> Result<(), String> {
+    let file = state.prefs_file()?;
+    let prefs = Prefs::load_from(file);
+    let info = state.builds.lock().map_err(|_| "Settings are busy.")?;
+    let patch = crate::settings::choose(&prefs, &field, index, info.as_ref())?;
+    state::apply_patch(file, &patch)
+}
+
+#[tauri::command]
+pub fn reset_settings(state: State<'_, AppState>) -> Result<(), String> {
+    state::apply_patch(state.prefs_file()?, &crate::settings::reset_patch())
+}

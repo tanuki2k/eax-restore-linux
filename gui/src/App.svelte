@@ -3,6 +3,7 @@
   import Sidebar, { type Screen } from "./components/Sidebar.svelte";
   import GameDetail from "./screens/GameDetail.svelte";
   import Library from "./screens/Library.svelte";
+  import Settings from "./screens/Settings.svelte";
 
   let screen: Screen = $state("library");
   let open: GameCard | null = $state(null);
@@ -21,7 +22,7 @@
     {:else if screen === "library"}
       <Library onopen={(g) => (open = g)} />
     {:else}
-      <p>Settings</p>
+      <Settings />
     {/if}
   </main>
 </div>

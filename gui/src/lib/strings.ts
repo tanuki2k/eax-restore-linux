@@ -50,3 +50,19 @@ export const detail = {
   patches: "Patches",
   noRecord: "This game isn't in the database, so there's nothing more to show yet.",
 } as const;
+
+export const settings = {
+  title: "Settings",
+  intro: "Your defaults for new installs. A game that already has the fix opens on what it has.",
+  groups: [
+    { name: "Library", fields: ["view"] },
+    { name: "Builds", fields: ["dsoal_build", "openal_build"] },
+    { name: "Installs", fields: ["over", "speakers", "vcrun"] },
+  ],
+  loadingBuilds: "Looking up the available builds…",
+  reset: "Reset to defaults",
+  resetAsk: "Reset all settings to their defaults?",
+  resetYes: "Reset",
+  resetNo: "Cancel",
+  failed: "Couldn't load your settings.",
+} as const;
