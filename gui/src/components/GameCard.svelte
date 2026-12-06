@@ -91,6 +91,7 @@
     .card { transition: transform 0.16s ease, box-shadow 0.16s ease; }
     .card::after { transition: opacity 0.16s ease; }
     .row { transition: background-color 0.12s ease; }
+    .muted { transition: filter 0.3s ease; }
   }
   .card:hover { transform: translateY(-3px); box-shadow: 0 10px 22px -10px #000c; }
   .card:hover::after { opacity: 1; }
@@ -101,6 +102,7 @@
   .meta { color: var(--mute); font-size: var(--fs-small); }
   .art { position: relative; }
   .muted { filter: saturate(0); }
+  .card:hover .muted, .row:hover .muted, .card:focus-within .muted { filter: saturate(1); }
   .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); pointer-events: none; }
   .draftmark { width: 18px; height: 18px; fill: none; stroke: var(--mute); stroke-width: 2; stroke-dasharray: 3 3; }
   .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); pointer-events: none; }
