@@ -1,7 +1,19 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { editorGame, editorMove, editorPreview, editorSave, getEditor, type EditorPreview } from "../lib/api";
+  import {
+    editorGame,
+    editorMove,
+    editorPreview,
+    editorSave,
+    editorSchema,
+    editorValidate,
+    getEditor,
+    type EditorPreview,
+    type Schema,
+  } from "../lib/api";
   import { diffLines, isGameObject, unsavedEdits } from "../lib/editor";
+  import { prune } from "../lib/form/paths";
+  import Form from "../components/form/Form.svelte";
   import { editorText as t } from "../lib/strings";
 
   let { folder, id, onback, onmoved }: { folder: string; id: string; onback: () => void; onmoved: (to: string) => void } = $props();
@@ -16,24 +28,69 @@
   let saved = $state(false);
   let tools = $state(false);
 
+  // The form edits this object in place; the JSON view edits `text`. Switching converts one into the other.
+  let view: "form" | "json" = $state("form");
+  let game: Record<string, unknown> = $state({});
+  let schema: Schema | null = $state(null);
+  let liveProblems: string[] = $state([]);
+  let checking = $state(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** What would be written now, as text, from whichever view is showing. */
+  const currentText = () => (view === "form" ? JSON.stringify(prune(game), null, 2) : text);
+  const dirty = $derived(unsavedEdits(currentText(), savedText));
+
+  function edited() {
+    saved = false;
+    clearTimeout(timer);
+    checking = true;
+    timer = setTimeout(async () => {
+      try {
+        liveProblems = await editorValidate(prune(game));
+      } catch {
+        liveProblems = [];
+      }
+      checking = false;
+    }, 350);
+  }
+
+  function show(next: "form" | "json") {
+    if (next === view) return;
+    if (next === "form") {
+      try {
+        const parsed = JSON.parse(text);
+        if (!isGameObject(parsed)) throw new Error(t.notAnObject);
+        game = parsed;
+      } catch (e) {
+        error = t.form.jsonBlocked(e instanceof Error ? e.message : String(e));
+        return;
+      }
+      edited();
+    } else {
+      text = JSON.stringify(prune(game), null, 2);
+    }
+    error = null;
+    view = next;
+  }
+
   const review = $derived(preview as EditorPreview | null);
 
   async function ask() {
     saved = false;
     error = null;
-    let game: unknown;
+    let candidate: unknown;
     try {
-      game = JSON.parse(text);
+      candidate = view === "form" ? prune(game) : JSON.parse(text);
     } catch (e) {
       error = t.invalidJson(e instanceof Error ? e.message : String(e));
       return;
     }
-    if (!isGameObject(game)) {
+    if (!isGameObject(candidate)) {
       error = t.notAnObject;
       return;
     }
     try {
-      preview = await editorPreview(folder, id, game);
+      preview = await editorPreview(folder, id, candidate);
     } catch (e) {
       error = String(e);
     }
@@ -51,9 +108,10 @@
 
   async function write() {
     try {
-      const r = await editorSave(folder, id, JSON.parse(text));
+      const r = await editorSave(folder, id, view === "form" ? prune(game) : JSON.parse(text));
       problems = r.errors;
       text = r.json;
+      game = JSON.parse(r.json);
       savedText = r.json;
       saved = true;
       preview = null;
@@ -66,8 +124,12 @@
 
   onMount(async () => {
     try {
-      text = JSON.stringify(await editorGame(folder, id), null, 2);
+      const loadedGame = await editorGame(folder, id);
+      text = JSON.stringify(loadedGame, null, 2);
+      game = loadedGame as Record<string, unknown>;
       savedText = text;
+      schema = await editorSchema();
+      edited();
       tools = (await getEditor()).tools;
       loaded = true;
     } catch (e) {
@@ -83,10 +145,18 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   {#if loaded}
-    <textarea spellcheck="false" bind:value={text} oninput={() => (saved = false)} aria-label={id}></textarea>
+    <div class="views" role="tablist">
+      <button role="tab" aria-selected={view === "form"} class:on={view === "form"} onclick={() => show("form")}>{t.form.viewForm}</button>
+      <button role="tab" aria-selected={view === "json"} class:on={view === "json"} onclick={() => show("json")}>{t.form.viewJson}</button>
+    </div>
+    {#if view === "form" && schema}
+      <Form {game} {schema} problems={liveProblems} {checking} onchange={edited} />
+    {:else}
+      <textarea spellcheck="false" bind:value={text} oninput={() => (saved = false)} aria-label={id}></textarea>
+    {/if}
     <div class="actions">
       {#if saved}<span class="mute">{t.saved}</span>{/if}
-      {#if tools}<button disabled={unsavedEdits(text, savedText)} title={unsavedEdits(text, savedText) ? t.moveUnsaved : ""} onclick={move}>{folder === "games" ? t.moveToDrafts : t.moveToDatabase}</button>{/if}
+      {#if tools}<button disabled={dirty} title={dirty ? t.moveUnsaved : ""} onclick={move}>{folder === "games" ? t.moveToDrafts : t.moveToDatabase}</button>{/if}
       <button class="primary" onclick={ask}>{t.review}</button>
     </div>
     {#if problems}
@@ -120,7 +190,10 @@
 {/if}
 
 <style>
-  section { padding: 22px 28px; max-width: 980px; }
+  section { padding: 22px 28px; max-width: 1280px; }
+  .views { display: inline-flex; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .views button { border: 0; border-radius: 0; background: var(--panel); color: var(--mute); }
+  .views button.on { background: var(--panel2); color: var(--text); }
   h1 { margin: 10px 0 14px; font-size: 22px; font-family: var(--mono); }
   h2 { margin: 18px 0 8px; font-size: 14px; }
   .mute { color: var(--mute); }

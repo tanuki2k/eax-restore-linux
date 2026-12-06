@@ -222,6 +222,24 @@ export const editorText = {
     `game-database.json still lists ${ids.length === 1 ? "1 game" : `${ids.length} games`} with no file (${ids.join(", ")}), so the next rebuild will drop ${ids.length === 1 ? "it" : "them"}.`,
   moveToDrafts: "Move to drafts",
   moveToDatabase: "Move to database",
+  form: {
+    viewForm: "Form",
+    viewJson: "JSON",
+    sections: { overview: "Overview", stores: "Stores", audio: "DSOAL settings", settings: "Game settings" },
+    unsupported: "(unsupported)",
+    useJson: "Edit this in the JSON view for now.",
+    addStore: (store: string) => `Add ${store}`,
+    removeStore: (store: string) => `Remove ${store}`,
+    removeStoreAsk: (store: string) => `Remove the ${store} block, and everything in it?`,
+    remove: "Remove",
+    keep: "Keep it",
+    preview: "What will be written",
+    previewHelp: "Empty fields are left out.",
+    problemsNone: "No problems found.",
+    problemsCount: (n: number) => (n === 1 ? "1 problem" : `${n} problems`),
+    checking: "Checking…",
+    jsonBlocked: (why: string) => `Fix the JSON first: ${why}`,
+  },
 } as const;
 
 export const editorSettings = {
