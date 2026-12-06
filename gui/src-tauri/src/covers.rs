@@ -23,6 +23,8 @@ pub struct Want {
     /// The poster address Heroic itself has for the game, which is the one
     /// its own library shows.
     pub url: Option<String>,
+    /// The game's name, for a SteamGridDB search when there is no Steam id.
+    pub name: Option<String>,
 }
 
 impl Want {
@@ -35,6 +37,7 @@ impl Want {
                 .path
                 .as_deref()
                 .and_then(|p| crate::art::heroic_poster_url(home, p)),
+            name: Some(e.name.clone()),
         }
     }
 
@@ -69,13 +72,15 @@ pub fn cached(home: &Path, w: &Want) -> Option<PathBuf> {
         .then_some(path)
 }
 
-/// Has an id to ask by, no cover yet, and no recent empty answer.
-pub fn needs_download(home: &Path, w: &Want) -> bool {
+/// Has an id to ask by and no recent empty answer, and either no cover yet or,
+/// with a SteamGridDB key, only the wide header kept as a stand-in.
+pub fn needs_download(home: &Path, w: &Want, has_key: bool) -> bool {
     let Some(stem) = w.stem() else { return false };
-    if cached(home, w).is_some() {
+    let folder = dir(home);
+    if cached(home, w).is_some() && !(has_key && folder.join(format!("{stem}.wide")).exists()) {
         return false;
     }
-    let tried = fs::metadata(dir(home).join(format!("{stem}.none")))
+    let tried = fs::metadata(folder.join(format!("{stem}.none")))
         .and_then(|m| m.modified())
         .ok();
     tried.is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > RETRY_AFTER)
@@ -85,9 +90,79 @@ fn is_image(b: &[u8]) -> bool {
     b.starts_with(&[0xFF, 0xD8, 0xFF]) || b.starts_with(&[0x89, b'P', b'N', b'G'])
 }
 
-fn steam_urls(id: u64) -> [String; 2] {
-    ["library_600x900.jpg", "header.jpg"]
-        .map(|f| format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/{f}"))
+fn steam_url(id: u64, file: &str) -> String {
+    format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/{file}")
+}
+
+/// An authorised download: the address, then the SteamGridDB key.
+pub type GetAuth<'a> = &'a dyn Fn(&str, &str) -> Option<Vec<u8>>;
+
+const SGDB: &str = "https://www.steamgriddb.com/api/v2";
+const SGDB_QUERY: &str = "?dimensions=600x900&types=static&limit=10";
+
+/// Percent-encodes a name for a URL path.
+fn encode(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// The address of the best tall grid in a SteamGridDB list: a jpg over a png.
+fn best_grid(body: &[u8]) -> Option<String> {
+    let json: Value = serde_json::from_slice(body).ok()?;
+    let urls: Vec<&str> = json["data"]
+        .as_array()?
+        .iter()
+        .filter_map(|g| g["url"].as_str())
+        .collect();
+    let is_jpg = |u: &str| {
+        let u = u.to_ascii_lowercase();
+        u.ends_with(".jpg") || u.ends_with(".jpeg")
+    };
+    urls.iter()
+        .find(|u| is_jpg(u))
+        .or(urls.first())
+        .map(|u| u.to_string())
+}
+
+/// A tall cover from SteamGridDB: by Steam id when there is one, else by the
+/// game's name, taking only a result with exactly that name.
+fn sgdb_cover(
+    w: &Want,
+    key: &str,
+    auth: GetAuth,
+    image: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Option<Vec<u8>> {
+    let list_url = match (w.steam, w.name.as_deref()) {
+        (Some(id), _) => format!("{SGDB}/grids/steam/{id}{SGDB_QUERY}"),
+        (None, Some(name)) => {
+            let found = auth(&format!("{SGDB}/search/autocomplete/{}", encode(name)), key)?;
+            let json: Value = serde_json::from_slice(&found).ok()?;
+            let id = json["data"].as_array()?.iter().find_map(|g| {
+                g["name"]
+                    .as_str()
+                    .filter(|n| n.eq_ignore_ascii_case(name))
+                    .and_then(|_| g["id"].as_u64())
+            })?;
+            format!("{SGDB}/grids/game/{id}{SGDB_QUERY}")
+        }
+        _ => return None,
+    };
+    let url = best_grid(&auth(&list_url, key)?)?;
+    image(&url).filter(|b| is_image(b))
+}
+
+/// The config curl reads on stdin, so the key never shows in the process
+/// list. Refuses anything that could end the line and add options.
+fn curl_config(url: &str, key: &str) -> Option<String> {
+    let bad = |s: &str| s.chars().any(|c| matches!(c, '\n' | '\r' | '"' | '\\'));
+    (!bad(url) && !bad(key))
+        .then(|| format!("header = \"Authorization: Bearer {key}\"\nurl = \"{url}\"\n"))
 }
 
 /// GOG's catalogue says where a game's tall cover is.
@@ -101,34 +176,69 @@ fn gog_url(id: u64, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
     Some(format.replace("{formatter}", "").replace("{ext}", "jpg"))
 }
 
-fn download(w: &Want, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
-    let from_heroic = w
+/// What a game's cover is, in order: Heroic's poster, Steam's tall cover,
+/// GOG's, SteamGridDB's (with a key), and last Steam's wide header. The bool
+/// says it was the header, which a key can later replace.
+fn download(
+    w: &Want,
+    get: &dyn Fn(&str) -> Option<Vec<u8>>,
+    sgdb: Option<(&str, GetAuth)>,
+    allow_header: bool,
+) -> Option<(Vec<u8>, bool)> {
+    let image = |u: &str| get(u).filter(|b| is_image(b));
+    let tall = w
         .url
         .as_deref()
-        .and_then(|u| get(u).filter(|b| is_image(b)));
-    let from_steam = w
-        .steam
-        .into_iter()
-        .flat_map(steam_urls)
-        .find_map(|u| get(&u).filter(|b| is_image(b)));
-    from_heroic.or(from_steam).or_else(|| {
-        let url = gog_url(w.gog?, get)?;
-        get(&url).filter(|b| is_image(b))
-    })
+        .and_then(image)
+        .or_else(|| {
+            w.steam
+                .and_then(|id| image(&steam_url(id, "library_600x900.jpg")))
+        })
+        .or_else(|| {
+            let url = gog_url(w.gog?, get)?;
+            image(&url)
+        })
+        .or_else(|| sgdb.and_then(|(key, auth)| sgdb_cover(w, key, auth, get)));
+    if let Some(bytes) = tall {
+        return Some((bytes, false));
+    }
+    if !allow_header {
+        return None;
+    }
+    w.steam
+        .and_then(|id| image(&steam_url(id, "header.jpg")))
+        .map(|b| (b, true))
 }
 
 /// Downloads what's wanted and returns how many covers were saved.
-pub fn fetch(home: &Path, wants: &[Want], get: &dyn Fn(&str) -> Option<Vec<u8>>) -> usize {
+pub fn fetch(
+    home: &Path,
+    wants: &[Want],
+    get: &dyn Fn(&str) -> Option<Vec<u8>>,
+    sgdb: Option<(&str, GetAuth)>,
+) -> usize {
     let folder = dir(home);
     if fs::create_dir_all(&folder).is_err() {
         return 0;
     }
     let mut saved = 0;
-    for w in wants.iter().filter(|w| needs_download(home, w)) {
+    for w in wants
+        .iter()
+        .filter(|w| needs_download(home, w, sgdb.is_some()))
+    {
         let Some(stem) = w.stem() else { continue };
-        match download(w, get) {
-            Some(bytes) if fs::write(folder.join(format!("{stem}.jpg")), &bytes).is_ok() => {
+        let upgrading = cached(home, w).is_some();
+        match download(w, get, sgdb, !upgrading) {
+            Some((bytes, wide))
+                if fs::write(folder.join(format!("{stem}.jpg")), &bytes).is_ok() =>
+            {
                 let _ = fs::remove_file(folder.join(format!("{stem}.none")));
+                let marker = folder.join(format!("{stem}.wide"));
+                if wide {
+                    let _ = fs::write(marker, b"");
+                } else {
+                    let _ = fs::remove_file(marker);
+                }
                 saved += 1;
             }
             _ => {
@@ -148,6 +258,31 @@ pub fn curl(url: &str) -> Option<Vec<u8>> {
     out.status.success().then_some(out.stdout)
 }
 
+/// One download with curl that sends a SteamGridDB key, given to curl on stdin.
+pub fn curl_auth(url: &str, key: &str) -> Option<Vec<u8>> {
+    use std::io::Write;
+    use std::process::Stdio;
+    let config = curl_config(url, key)?;
+    let mut child = Command::new("curl")
+        .args([
+            "-fsSL",
+            "--connect-timeout",
+            "5",
+            "--max-time",
+            "20",
+            "-K",
+            "-",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    child.stdin.take()?.write_all(config.as_bytes()).ok()?;
+    let out = child.wait_with_output().ok()?;
+    out.status.success().then_some(out.stdout)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,11 +291,206 @@ mod tests {
 
     const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
 
+    /// Most tests fetch with no SteamGridDB key.
+    fn fetch(home: &Path, wants: &[Want], get: &dyn Fn(&str) -> Option<Vec<u8>>) -> usize {
+        super::fetch(home, wants, get, None)
+    }
+
+    const GRIDS_7: &str =
+        "https://www.steamgriddb.com/api/v2/grids/steam/7?dimensions=600x900&types=static&limit=10";
+    const GRID_JPG: &str = "https://cdn.steamgriddb.com/grid/a.jpg";
+    const GRID_PNG: &str = "https://cdn.steamgriddb.com/grid/b.png";
+
+    /// An authorised downloader that records `url key` for every request.
+    fn api<'a>(
+        known: &'a [(&'a str, &'a [u8])],
+        asked: &'a RefCell<Vec<String>>,
+    ) -> impl Fn(&str, &str) -> Option<Vec<u8>> + 'a {
+        move |url, key| {
+            asked.borrow_mut().push(format!("{url} {key}"));
+            known
+                .iter()
+                .find(|(u, _)| *u == url)
+                .map(|(_, b)| b.to_vec())
+        }
+    }
+
+    fn with_key<'a>(
+        home: &Path,
+        wants: &[Want],
+        get: &dyn Fn(&str) -> Option<Vec<u8>>,
+        auth: &'a dyn Fn(&str, &str) -> Option<Vec<u8>>,
+    ) -> usize {
+        super::fetch(home, wants, get, Some(("K", auth)))
+    }
+
+    #[test]
+    fn steamgriddb_replaces_the_wide_header_when_a_key_is_set() {
+        let home = tempfile::tempdir().unwrap();
+        let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
+        let grids: &[u8] =
+            br#"{"success":true,"data":[{"url":"https://cdn.steamgriddb.com/grid/b.png"},{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
+        let got = with_key(
+            home.path(),
+            &[want(Some(7), None)],
+            &net(
+                &[(GRID_JPG, JPEG), (GRID_PNG, JPEG), (STEAM_HEADER, JPEG)],
+                &a,
+            ),
+            &api(&[(GRIDS_7, grids)], &b),
+        );
+        assert_eq!(got, 1);
+        assert_eq!(*b.borrow(), [format!("{GRIDS_7} K")]);
+        // The jpg is chosen over the earlier png, and the header is never downloaded.
+        assert_eq!(*a.borrow(), [STEAM_COVER, GRID_JPG]);
+        let w = want(Some(7), None);
+        assert!(!dir(home.path()).join("steam-7.wide").exists());
+        assert!(cached(home.path(), &w).is_some());
+    }
+
+    #[test]
+    fn without_a_key_the_header_is_kept_and_marked_wide() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        fetch(
+            home.path(),
+            &[want(Some(7), None)],
+            &net(&[(STEAM_HEADER, JPEG)], &asked),
+        );
+        assert!(dir(home.path()).join("steam-7.wide").exists());
+    }
+
+    #[test]
+    fn a_wide_cover_is_asked_again_with_a_key_and_upgraded() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        fetch(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(STEAM_HEADER, JPEG)], &RefCell::new(vec![])),
+        );
+        assert!(!needs_download(home.path(), &w, false));
+        assert!(needs_download(home.path(), &w, true));
+        let grids: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
+        let new: &[u8] = &[0xFF, 0xD8, 0xFF, 9, 9];
+        let got = with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(GRID_JPG, new)], &RefCell::new(vec![])),
+            &api(&[(GRIDS_7, grids)], &RefCell::new(vec![])),
+        );
+        assert_eq!(got, 1);
+        assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), new);
+        assert!(!dir(home.path()).join("steam-7.wide").exists());
+    }
+
+    #[test]
+    fn an_upgrade_that_finds_nothing_keeps_the_header_and_waits_a_week() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        fetch(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(STEAM_HEADER, JPEG)], &RefCell::new(vec![])),
+        );
+        let got = with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[], &RefCell::new(vec![])),
+            &api(&[], &RefCell::new(vec![])),
+        );
+        assert_eq!(got, 0);
+        assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), JPEG);
+        assert!(dir(home.path()).join("steam-7.wide").exists());
+        assert!(!needs_download(home.path(), &w, true));
+    }
+
+    #[test]
+    fn a_game_with_no_steam_id_is_searched_by_name_and_only_an_exact_name_counts() {
+        let home = tempfile::tempdir().unwrap();
+        let w = Want {
+            steam: None,
+            gog: Some(5),
+            url: None,
+            name: Some("Deus Ex".into()),
+        };
+        let search = "https://www.steamgriddb.com/api/v2/search/autocomplete/Deus%20Ex";
+        let hits: &[u8] =
+            br#"{"data":[{"id":1,"name":"Deus Ex: Human Revolution"},{"id":2,"name":"deus ex"}]}"#;
+        let grids2 = "https://www.steamgriddb.com/api/v2/grids/game/2?dimensions=600x900&types=static&limit=10";
+        let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
+        let asked = RefCell::new(vec![]);
+        let got = with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(GRID_JPG, JPEG)], &RefCell::new(vec![])),
+            &api(&[(search, hits), (grids2, list)], &asked),
+        );
+        assert_eq!(got, 1);
+        assert_eq!(
+            *asked.borrow(),
+            [format!("{search} K"), format!("{grids2} K")]
+        );
+
+        // No result with the same name: nothing is taken.
+        let other = tempfile::tempdir().unwrap();
+        let miss: &[u8] = br#"{"data":[{"id":1,"name":"Deus Ex: Human Revolution"}]}"#;
+        let got = with_key(
+            other.path(),
+            std::slice::from_ref(&w),
+            &net(&[(GRID_JPG, JPEG)], &RefCell::new(vec![])),
+            &api(&[(search, miss)], &RefCell::new(vec![])),
+        );
+        assert_eq!(got, 0);
+    }
+
+    #[test]
+    fn bad_answers_from_steamgriddb_fall_through_to_the_header() {
+        for body in [&b"{nope"[..], br#"{"data":[]}"#, br#"{"success":false}"#] {
+            let home = tempfile::tempdir().unwrap();
+            let got = with_key(
+                home.path(),
+                &[want(Some(7), None)],
+                &net(&[(STEAM_HEADER, JPEG)], &RefCell::new(vec![])),
+                &api(&[(GRIDS_7, body)], &RefCell::new(vec![])),
+            );
+            assert_eq!(got, 1);
+            assert!(dir(home.path()).join("steam-7.wide").exists());
+        }
+        // A grid that downloads as something other than an image is passed over too.
+        let home = tempfile::tempdir().unwrap();
+        let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
+        let got = with_key(
+            home.path(),
+            &[want(Some(7), None)],
+            &net(
+                &[(GRID_JPG, b"<html>"), (STEAM_HEADER, JPEG)],
+                &RefCell::new(vec![]),
+            ),
+            &api(&[(GRIDS_7, list)], &RefCell::new(vec![])),
+        );
+        assert_eq!(got, 1);
+        assert!(dir(home.path()).join("steam-7.wide").exists());
+    }
+
+    #[test]
+    fn the_curl_config_refuses_a_key_or_address_that_could_add_options() {
+        assert_eq!(
+            curl_config("https://x/y", "abc123").as_deref(),
+            Some("header = \"Authorization: Bearer abc123\"\nurl = \"https://x/y\"\n")
+        );
+        for bad in ["a\nb", "a\"b", "a\\b", "a\rb"] {
+            assert_eq!(curl_config("https://x/y", bad), None);
+            assert_eq!(curl_config(bad, "key"), None);
+        }
+    }
+
     fn want(steam: Option<u64>, gog: Option<u64>) -> Want {
         Want {
             steam,
             gog,
             url: None,
+            name: None,
         }
     }
 
@@ -267,7 +597,7 @@ mod tests {
         assert!(!asked.borrow().is_empty());
         asked.borrow_mut().clear();
         assert!(
-            !needs_download(home.path(), &w),
+            !needs_download(home.path(), &w, false),
             "marker should hold it back"
         );
         fetch(home.path(), std::slice::from_ref(&w), &net(&[], &asked));
@@ -291,7 +621,7 @@ mod tests {
             .unwrap()
             .set_modified(old)
             .unwrap();
-        assert!(needs_download(home.path(), &w));
+        assert!(needs_download(home.path(), &w, false));
     }
 
     #[test]
@@ -303,7 +633,7 @@ mod tests {
             0
         );
         assert!(asked.borrow().is_empty());
-        assert!(!needs_download(home.path(), &want(None, None)));
+        assert!(!needs_download(home.path(), &want(None, None), false));
     }
 
     #[test]
@@ -315,7 +645,7 @@ mod tests {
             std::slice::from_ref(&w),
             &net(&[(STEAM_COVER, JPEG)], &RefCell::new(vec![])),
         );
-        assert!(!needs_download(home.path(), &w));
+        assert!(!needs_download(home.path(), &w, false));
     }
 
     #[test]
@@ -326,6 +656,7 @@ mod tests {
             steam: None,
             gog: None,
             url: Some("https://images.gog.com/p.jpg?namespace=gamesdb".into()),
+            name: None,
         };
         let got = fetch(
             home.path(),
@@ -357,9 +688,10 @@ mod tests {
             steam: Some(7),
             gog: None,
             url: Some("https://images.gog.com/p.jpg".into()),
+            name: None,
         };
         assert!(cached(home.path(), &w).is_none());
-        assert!(needs_download(home.path(), &w));
+        assert!(needs_download(home.path(), &w, false));
         let asked = RefCell::new(vec![]);
         fetch(
             home.path(),

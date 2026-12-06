@@ -222,7 +222,7 @@ pub fn fetch_covers(
         .filter(|e| art::poster_for(e, home).is_none())
         .map(|e| crate::covers::Want::of(e, home))
         .collect();
-    Ok(crate::covers::fetch(home, &wants, get))
+    Ok(crate::covers::fetch(home, &wants, get, None))
 }
 
 #[cfg(test)]
