@@ -20,6 +20,6 @@ The profile editor is a web page you start from a terminal inside a clone of the
 
 ## A desktop app alongside the script
 
-A desktop app is being built on the `dev` branch. So far it has a library of your games, which you can browse as a grid or a list, and a read-only page for each game. The install, change and uninstall steps are the next piece of work. Later it will also do the profile editor's job, so adding a game won't need a clone of the repository. It's a separate download, and it isn't part of a release yet.
+A desktop app is being built on the `dev` branch. It has a library of your games, which you can browse as a grid or a list, and a page for each game. From there you can install the fix, change its settings and uninstall it. The next piece of work is the profile editor's job, so adding a game won't need a clone of the repository. It's a separate download, and it isn't part of a release yet.
 
 The script stays, and it keeps getting fixes. The full-screen text interface on `dev` was an experiment. It's likely to be dropped once the app can do everything it does.
