@@ -1,0 +1,266 @@
+//! What the commands do, as plain functions over paths so tests can aim them
+//! at a temporary home. The player's own files are only touched through the
+//! engine's loaders and the one atomic writer below.
+
+use crate::{art, model};
+use eax_restore::prefs::{BuildPref, OverridePref, Prefs, SpeakerPref, VcPref, ViewPref};
+use eax_restore::{fetch, games, library};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+pub struct AppState {
+    pub home: PathBuf,
+    /// A database named with `EAX_RESTORE_GAME_DATABASE_FILE`, as the TUI reads it.
+    pub database: Option<PathBuf>,
+    /// The TUI's own preferences file, which the GUI shares.
+    pub prefs_file: Option<PathBuf>,
+}
+
+impl AppState {
+    pub fn from_env() -> Result<Self, String> {
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .ok_or("Couldn't find your home folder.")?;
+        Ok(AppState {
+            home,
+            database: std::env::var_os("EAX_RESTORE_GAME_DATABASE_FILE").map(PathBuf::from),
+            prefs_file: eax_restore::prefs::path(),
+        })
+    }
+
+    pub fn prefs_file(&self) -> Result<&Path, String> {
+        self.prefs_file
+            .as_deref()
+            .ok_or_else(|| "Couldn't find your home folder.".to_string())
+    }
+}
+
+#[derive(Serialize, Debug)]
+pub struct LibraryDto {
+    pub games: Vec<model::GameCard>,
+}
+
+/// What a settings change carries: only the fields the player changed.
+#[derive(Deserialize, Default, Debug)]
+#[serde(default)]
+pub struct PrefsPatch {
+    pub view: Option<ViewPref>,
+    pub dsoal_build: Option<BuildPref>,
+    pub openal_build: Option<BuildPref>,
+    pub over: Option<OverridePref>,
+    pub vcrun: Option<VcPref>,
+    pub speakers: Option<SpeakerPref>,
+}
+
+pub fn library(
+    home: &Path,
+    own_db: Option<&Path>,
+    prefs_file: &Path,
+) -> Result<LibraryDto, String> {
+    let (db, _) = fetch::reload(own_db, home).map_err(|e| {
+        let why = format!("{e:#}");
+        if why.contains("game database") {
+            why
+        } else {
+            format!("Couldn't load the game database. {why}")
+        }
+    })?;
+    let favourites = Prefs::load_from(prefs_file).favorites;
+    let entries = games::build(&db, home, &library::installed_games_file(home));
+    Ok(LibraryDto {
+        games: entries
+            .iter()
+            .map(|e| model::card(e, &favourites, art::cover_for(e, home)))
+            .collect(),
+    })
+}
+
+/// Re-reads the file, changes what `edit` changes and writes it back beside
+/// itself, so a star the TUI added a moment ago, or a field a newer TUI
+/// wrote, is kept. A file that can't be read is left alone.
+fn update_prefs(file: &Path, edit: impl FnOnce(&mut Map<String, Value>)) -> Result<(), String> {
+    let mut map = match fs::read_to_string(file) {
+        Ok(text) => match serde_json::from_str::<Value>(&text) {
+            Ok(Value::Object(m)) => m,
+            _ => {
+                return Err(format!(
+                    "Couldn't read your settings file, {}, so it was left as it was.",
+                    file.display()
+                ))
+            }
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Map::new(),
+        Err(e) => return Err(format!("Couldn't read your settings file: {e}.")),
+    };
+    edit(&mut map);
+    let text = serde_json::to_string_pretty(&Value::Object(map)).map_err(|e| e.to_string())? + "\n";
+    let saved = || -> std::io::Result<()> {
+        if let Some(dir) = file.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        let tmp = file.with_extension("json.tmp");
+        fs::write(&tmp, text)?;
+        fs::rename(&tmp, file)
+    };
+    saved().map_err(|e| format!("Couldn't save your settings to {}: {e}.", file.display()))
+}
+
+pub fn toggle_favourite(prefs_file: &Path, key: &str, on: bool) -> Result<(), String> {
+    update_prefs(prefs_file, |map| {
+        let mut set: BTreeSet<String> = map
+            .get("favorites")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default();
+        if on {
+            set.insert(key.to_string());
+        } else {
+            set.remove(key);
+        }
+        map.insert(
+            "favorites".into(),
+            Value::Array(set.into_iter().map(Value::String).collect()),
+        );
+    })
+}
+
+pub fn apply_patch(prefs_file: &Path, patch: &PrefsPatch) -> Result<(), String> {
+    fn put<T: Serialize>(map: &mut Map<String, Value>, key: &str, v: &Option<T>) {
+        if let Some(v) = v {
+            if let Ok(v) = serde_json::to_value(v) {
+                map.insert(key.into(), v);
+            }
+        }
+    }
+    update_prefs(prefs_file, |map| {
+        put(map, "view", &patch.view);
+        put(map, "dsoal_build", &patch.dsoal_build);
+        put(map, "openal_build", &patch.openal_build);
+        put(map, "over", &patch.over);
+        put(map, "vcrun", &patch.vcrun);
+        put(map, "speakers", &patch.speakers);
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eax_restore::prefs::{Prefs, ViewPref};
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    const DB: &str = r#"{"games":[
+        {"id":"deus-ex","name":"Deus Ex","released":"2000-06-23","compatibility":"verified"},
+        {"id":"thief-2","name":"Thief II","released":"2000-03-23"}]}"#;
+
+    fn write(dir: &Path, name: &str, text: &str) -> PathBuf {
+        let p = dir.join(name);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(&p, text).unwrap();
+        p
+    }
+
+    #[test]
+    fn a_missing_database_gives_a_readable_error() {
+        let t = tempfile::tempdir().unwrap();
+        let err = library(
+            t.path(),
+            Some(&t.path().join("nope.json")),
+            &t.path().join("p.json"),
+        )
+        .unwrap_err();
+        assert!(err.contains("game database"), "{err}");
+    }
+
+    #[test]
+    fn an_empty_database_gives_a_readable_error() {
+        let t = tempfile::tempdir().unwrap();
+        let db = write(t.path(), "db.json", r#"{"games":[]}"#);
+        let err = library(t.path(), Some(&db), &t.path().join("p.json")).unwrap_err();
+        assert!(err.contains("no games"), "{err}");
+    }
+
+    #[test]
+    fn the_library_lists_database_games_with_their_favourites() {
+        let t = tempfile::tempdir().unwrap();
+        let db = write(t.path(), "db.json", DB);
+        let prefs = write(t.path(), "p.json", r#"{"favorites":["deus-ex"]}"#);
+        let lib = library(t.path(), Some(&db), &prefs).unwrap();
+        assert_eq!(lib.games.len(), 2);
+        let deus = lib.games.iter().find(|g| g.name == "Deus Ex").unwrap();
+        let thief = lib.games.iter().find(|g| g.name == "Thief II").unwrap();
+        assert!(deus.favourite && !thief.favourite);
+        assert_eq!(deus.year, "2000");
+    }
+
+    #[test]
+    fn a_favourite_added_by_the_tui_in_between_is_kept() {
+        let t = tempfile::tempdir().unwrap();
+        let prefs = write(t.path(), "p.json", r#"{"favorites":["a"]}"#);
+        toggle_favourite(&prefs, "b", true).unwrap();
+        assert_eq!(
+            Prefs::load_from(&prefs).favorites,
+            ["a".to_string(), "b".to_string()].into()
+        );
+    }
+
+    #[test]
+    fn unfavouriting_removes_only_that_key() {
+        let t = tempfile::tempdir().unwrap();
+        let prefs = write(t.path(), "p.json", r#"{"favorites":["a","b"]}"#);
+        toggle_favourite(&prefs, "a", false).unwrap();
+        assert_eq!(Prefs::load_from(&prefs).favorites, ["b".to_string()].into());
+    }
+
+    #[test]
+    fn a_missing_prefs_file_is_created() {
+        let t = tempfile::tempdir().unwrap();
+        let prefs = t.path().join("sub/p.json");
+        toggle_favourite(&prefs, "a", true).unwrap();
+        assert_eq!(Prefs::load_from(&prefs).favorites, ["a".to_string()].into());
+    }
+
+    #[test]
+    fn unknown_fields_survive_a_save() {
+        let t = tempfile::tempdir().unwrap();
+        let prefs = write(
+            t.path(),
+            "p.json",
+            r#"{"favorites":[],"from_a_newer_tui":{"x":1}}"#,
+        );
+        toggle_favourite(&prefs, "a", true).unwrap();
+        let v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&prefs).unwrap()).unwrap();
+        assert_eq!(v["from_a_newer_tui"]["x"], 1);
+    }
+
+    #[test]
+    fn a_corrupt_prefs_file_is_not_overwritten() {
+        let t = tempfile::tempdir().unwrap();
+        let prefs = write(t.path(), "p.json", "{ not json");
+        assert!(toggle_favourite(&prefs, "a", true).is_err());
+        assert_eq!(fs::read_to_string(&prefs).unwrap(), "{ not json");
+    }
+
+    #[test]
+    fn a_patch_changes_only_the_named_field() {
+        let t = tempfile::tempdir().unwrap();
+        let prefs = write(t.path(), "p.json", r#"{"favorites":["a"]}"#);
+        let patch = PrefsPatch {
+            view: Some(ViewPref::Favorites),
+            ..Default::default()
+        };
+        apply_patch(&prefs, &patch).unwrap();
+        let after = Prefs::load_from(&prefs);
+        assert_eq!(after.view, ViewPref::Favorites);
+        assert_eq!(after.favorites, ["a".to_string()].into());
+        assert_eq!(after.speakers, Prefs::default().speakers);
+    }
+}

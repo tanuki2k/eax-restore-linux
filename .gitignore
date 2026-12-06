@@ -1,3 +1,6 @@
 dist/
 __pycache__/
 tui/target/
+gui/node_modules/
+gui/src-tauri/target/
+gui/src-tauri/gen/
