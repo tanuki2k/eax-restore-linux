@@ -90,7 +90,16 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Update banner** (`update.rs`, `components/UpdateBanner.svelte`): compares `EAX_GUI_BUILD`, set at compile time by a
   release build, with `eax-restore-linux-gui-x86_64.build` on the nightly release. A build with no number never checks, so
   it's off until CI publishes the GUI. The page address is fixed in Rust.
-- **Not built yet:** in milestone 3 Submit, AI and Manage installs. Add a game by folder is built: `install::open_folder`, session key `folder:<canonical path>`
+- **Submit** (`src-tauri/src/submit/`, `screens/Submit.svelte`, `components/submit/`, `lib/submit.ts`; spec
+  `docs/superpowers/specs/2026-12-06-gui-submit-design.md`, plan `docs/superpowers/plans/2026-12-06-gui-submit.md`): a port of
+  `tools/profiler/submit.py`. `gh.rs` is the GitHub CLI behind an injected `Run` (tests never reach GitHub), `send.rs` makes one
+  pull request (fork, branch, game file, database entry, pull request; the entry is built with upstream's own
+  `tools/game-database.jq` fetched at send time, since an own copy has no `tools/`), `privacy.rs` is the personal-data check,
+  `prepare.rs` finds the changed profiles (own copy: hash against `baseline.json`; clone: build state) and checks each, `browser.rs`
+  is the fallback address. `submit_send` sends one saved profile and emits `submit-update` per phase; the window loops over the
+  ticked ones. Rust re-checks the profile and the personal-data tick at send, and only one send runs at a time.
+  `EAX_PROFILER_UPSTREAM` and `EAX_PROFILER_BASE` aim it elsewhere (use a throwaway fork to try it).
+- **Not built yet:** in milestone 3 AI and Manage installs. Add a game by folder is built: `install::open_folder`, session key `folder:<canonical path>`
   (`open_install` reopens one), `screens/AddFolder.svelte` and the dialog plugin; the Library offers it
   as a fallback under "Not listed?". The panel's own no-prefix gate stops a folder without a Wine prefix.
   There is no Uninstall everything tool: the script and TUI don't have one. See the plan files in `docs/superpowers/plans/`.
