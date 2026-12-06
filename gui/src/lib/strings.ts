@@ -355,6 +355,13 @@ export const artwork = {
   found: (n: number) => (n === 0 ? "No covers found." : n === 1 ? "Found 1 cover." : `Found ${n} covers.`),
 } as const;
 
+export const appearance = {
+  heading: "Appearance",
+  help: "Pick the colours the app uses. A theme applies straight away and is kept on this computer.",
+  system: "Match my system",
+  groups: { dark: "Dark", light: "Light" },
+} as const;
+
 export const editorSettings = {
   heading: "Profile editor",
   mode: "Editor mode",
