@@ -1,7 +1,7 @@
 import { editorGames, editorStale, getEditor, prepareEditor, rebuildDatabase } from "./api";
 import type { EditorGroup, EditorRow, EditorSort } from "./editor";
 
-/** What the editor's sidebar list and its page share: the profiles and the state of the files behind them. */
+/** What the Editor's front page and its profile pages share: the profiles and the state of the files behind them. */
 export const ed = $state({
   rows: [] as EditorRow[],
   phase: "preparing" as "preparing" | "failed" | "ready",
@@ -14,7 +14,6 @@ export const ed = $state({
   adding: false,
   // Kept here so the search is still there after a trip to the Library.
   query: "",
-  shut: [] as string[],
   // The front page's filters and layout, kept for the same reason.
   group: "all" as EditorGroup,
   store: "",

@@ -1,11 +1,10 @@
 <script lang="ts">
   import { strings } from "../lib/strings";
   import type { StatusRow } from "../lib/sidebarStatus";
-  import type { Snippet } from "svelte";
   import Segmented from "./ui/Segmented.svelte";
 
   export type Screen = "library" | "installed" | "tools" | "editor" | "settings";
-  let { active, onnavigate, editor = false, status = [], editorPane, footer }: { active: Screen; onnavigate: (s: Screen) => void; editor?: boolean; status?: StatusRow[]; editorPane?: Snippet; footer?: Snippet } = $props();
+  let { active, onnavigate, editor = false, status = [] }: { active: Screen; onnavigate: (s: Screen) => void; editor?: boolean; status?: StatusRow[] } = $props();
 
   const all: { id: Screen; label: string; icon: string }[] = [
     { id: "library", label: strings.nav.library, icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" },
@@ -31,9 +30,6 @@
       />
     </div>
   {/if}
-  {#if editor && active === "editor" && editorPane}
-    {@render editorPane()}
-  {:else}
   <nav>
     {#each items as item}
       <button class:on={active === item.id} onclick={() => onnavigate(item.id)}>
@@ -42,10 +38,7 @@
       </button>
     {/each}
   </nav>
-  {/if}
-  {#if editor && active === "editor" && footer}
-    {@render footer()}
-  {:else if status.length}
+  {#if status.length}
     <div class="foot">
       {#each status as r}<span>{r.label} <b>{r.value}</b></span>{/each}
     </div>

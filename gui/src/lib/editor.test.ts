@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTag, diffLines, filterRows, groupByRating, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
+import { buildTag, diffLines, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
   id,
@@ -16,18 +16,6 @@ const row = (id: string, name: string, folder: "games" | "drafts" = "games"): Ed
 
 const rows = [row("quake-4", "Quake 4"), row("deus-ex", "Deus Ex"), row("wip", "Work in progress", "drafts")];
 
-describe("filterRows", () => {
-  it("matches the name and the id, ignoring case", () => {
-    expect(filterRows(rows, "QUAKE", "all").map((r) => r.id)).toEqual(["quake-4"]);
-    expect(filterRows(rows, "deus-ex", "all").map((r) => r.id)).toEqual(["deus-ex"]);
-    expect(filterRows(rows, "  ", "all")).toHaveLength(3);
-  });
-
-  it("keeps only the chosen folder", () => {
-    expect(filterRows(rows, "", "drafts").map((r) => r.id)).toEqual(["wip"]);
-    expect(filterRows(rows, "", "games").map((r) => r.id)).toEqual(["quake-4", "deus-ex"]);
-  });
-});
 
 describe("diffLines", () => {
   it("marks headers, context, removed and added lines, and drops the marker", () => {
@@ -98,27 +86,3 @@ describe("isGameObject", () => {
   });
 });
 
-describe("groupByRating", () => {
-  const r = (id: string, compatibility: string, folder: "games" | "drafts" = "games") => ({ ...row(id, id, folder), compatibility });
-
-  it("orders groups verified, playable, unknown, unsupported and drops empty ones", () => {
-    const g = groupByRating([r("a", "unsupported"), r("b", "verified"), r("c", "unknown")]);
-    expect(g.map((x) => x.group)).toEqual(["verified", "unknown", "unsupported"]);
-  });
-
-  it("keeps input order inside a group", () => {
-    const g = groupByRating([r("b", "verified"), r("a", "verified")]);
-    expect(g[0].rows.map((x) => x.id)).toEqual(["b", "a"]);
-  });
-
-  it("puts every draft in a last draft group, whatever its rating", () => {
-    const g = groupByRating([r("d", "verified", "drafts"), r("a", "verified")]);
-    expect(g.map((x) => x.group)).toEqual(["verified", "draft"]);
-    expect(g[1].rows.map((x) => x.id)).toEqual(["d"]);
-  });
-
-  it("puts an unfamiliar rating after the known ones, before drafts", () => {
-    const g = groupByRating([r("d", "x", "drafts"), r("a", "odd"), r("b", "verified")]);
-    expect(g.map((x) => x.group)).toEqual(["verified", "odd", "draft"]);
-  });
-});

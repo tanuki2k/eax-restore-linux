@@ -13,9 +13,7 @@
   import Library from "./screens/Library.svelte";
   import AddFolder from "./screens/AddFolder.svelte";
   import Settings from "./screens/Settings.svelte";
-  import Editor from "./screens/Editor.svelte";
-  import EditorList from "./components/EditorList.svelte";
-  import EditorFooter from "./components/EditorFooter.svelte";
+  import EditorHome from "./screens/EditorHome.svelte";
   import AddGame from "./components/AddGame.svelte";
   import { ed } from "./lib/editorList.svelte";
   import EditorGame from "./screens/EditorGame.svelte";
@@ -134,12 +132,7 @@
 {/if}
 
 <div class="shell">
-  <Sidebar active={screen} onnavigate={go} editor={editorOn} {status}>
-    {#snippet editorPane()}
-      <EditorList selected={editing} onopen={(folder, id) => guarded(() => (editing = { folder, id }))} />
-    {/snippet}
-    {#snippet footer()}<EditorFooter />{/snippet}
-  </Sidebar>
+  <Sidebar active={screen} onnavigate={go} editor={editorOn} {status} />
   <main>
     {#if screen === "settings"}
       <Settings
@@ -155,10 +148,11 @@
             id={editing.id}
             
             onmoved={(to) => editing && (editing = { folder: to, id: editing.id })}
+            onback={() => guarded(() => (editing = null))}
           />
         {/key}
       {:else}
-        <Editor />
+        <EditorHome onopen={(folder, id) => guarded(() => (editing = { folder, id }))} />
       {/if}
     {:else if view.kind === "addfolder"}
       <AddFolder onback={() => show({ kind: "library" })} onopened={folderOpened} />

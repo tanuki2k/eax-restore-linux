@@ -19,12 +19,11 @@
   import PageHeader from "../components/ui/PageHeader.svelte";
   import Button from "../components/ui/Button.svelte";
   import Segmented from "../components/ui/Segmented.svelte";
-  import EditorActions from "../components/EditorActions.svelte";
   import EditorBanner from "../components/EditorBanner.svelte";
   import { refreshRows } from "../lib/editorList.svelte";
   import { editorText as t } from "../lib/strings";
 
-  let { folder, id, onmoved }: { folder: string; id: string; onmoved: (to: string) => void } = $props();
+  let { folder, id, onmoved, onback }: { folder: string; id: string; onmoved: (to: string) => void; onback: () => void } = $props();
 
   let text = $state("");
   // What the file held when it was opened or last written, to tell if Move would lose edits.
@@ -181,10 +180,16 @@
 <section>
   <EditorBanner />
   <PageHeader title={t.pageTitle}>
+    {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
     {#snippet actions()}
-      <EditorActions>
-        <Button kind="primary" disabled={!loaded} onclick={ask}>{t.save}</Button>
-      </EditorActions>
+      {#if dirty || liveProblems.length > 0}
+        <span class="counts">
+          {#if dirty}<span class="blue">{t.unsavedWord}</span>{/if}
+          {#if dirty && liveProblems.length > 0} · {/if}
+          {#if liveProblems.length > 0}<span class="blue">{liveProblems.length} {t.problemsWord(liveProblems.length)}</span>{/if}
+        </span>
+      {/if}
+      <Button kind="primary" disabled={!loaded} onclick={ask}>{t.save}</Button>
     {/snippet}
   </PageHeader>
 
@@ -251,6 +256,8 @@
 {/if}
 
 <style>
+  .counts { color: var(--mute); font-size: var(--fs-small); }
+  .blue { color: var(--blue); }
   .sub { display: flex; gap: 14px; align-items: center; padding: 14px 28px 0; }
   .sub h2 { flex: 1; min-width: 0; overflow: hidden; font: 600 15px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
   .sub em { font: 12px var(--font); font-style: normal; color: var(--brass); }

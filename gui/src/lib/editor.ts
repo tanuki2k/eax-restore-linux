@@ -26,15 +26,6 @@ export interface EditorRow {
   build: EditorBuild | null;
 }
 
-export function filterRows(rows: EditorRow[], text: string, folder: EditorFolder | "all"): EditorRow[] {
-  const q = text.trim().toLowerCase();
-  return rows.filter(
-    (r) =>
-      (folder === "all" || r.folder === folder) &&
-      (q === "" || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)),
-  );
-}
-
 export interface DiffLine {
   kind: "head" | "ctx" | "add" | "del";
   text: string;
@@ -90,19 +81,6 @@ export function buildTag(r: EditorRow): { kind: "changed" | "new"; fields: strin
   const b = r.build;
   if (!b || (b.state !== "changed" && b.state !== "new")) return null;
   return { kind: b.state, fields: b.fields };
-}
-
-const GROUP_ORDER = ["verified", "playable", "unknown", "unsupported"];
-
-/** The list's groups: games by rating in the app's usual order, then every draft. Empty groups are left out. */
-export function groupByRating(rows: EditorRow[]): { group: string; rows: EditorRow[] }[] {
-  const groups = new Map<string, EditorRow[]>();
-  for (const row of rows) {
-    const key = row.folder === "drafts" ? "draft" : row.compatibility;
-    groups.set(key, [...(groups.get(key) ?? []), row]);
-  }
-  const rank = (k: string) => (k === "draft" ? Infinity : GROUP_ORDER.includes(k) ? GROUP_ORDER.indexOf(k) : GROUP_ORDER.length);
-  return [...groups].map(([group, rows]) => ({ group, rows })).sort((a, b) => rank(a.group) - rank(b.group));
 }
 
 export type EditorGroup = "all" | "verified" | "playable" | "unknown" | "unsupported" | "draft";
