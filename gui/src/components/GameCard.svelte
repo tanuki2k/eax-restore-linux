@@ -28,8 +28,8 @@
   } = $props();
 
   // The grid shows the store as a badge over the cover, so its meta line is the year alone.
-  // Art is slightly muted until the fix is installed, so installed games stand out. The Editor shows every profile alike.
-  const muted = $derived(!tags && game.status !== "enabled");
+  // Art of a game that isn't on this PC is drawn grey. The Editor shows every profile alike.
+  const muted = $derived(!tags && game.status === "not_on_pc");
   const year = $derived(game.year ? String(game.year) : "");
 </script>
 
@@ -100,7 +100,7 @@
   .title { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--mute); font-size: var(--fs-small); }
   .art { position: relative; }
-  .muted { filter: saturate(0.7); }
+  .muted { filter: saturate(0); }
   .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); pointer-events: none; }
   .draftmark { width: 18px; height: 18px; fill: none; stroke: var(--mute); stroke-width: 2; stroke-dasharray: 3 3; }
   .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); pointer-events: none; }
