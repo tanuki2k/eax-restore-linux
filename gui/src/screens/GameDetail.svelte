@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  import type { GameDetail as Detail } from "../lib/api";
+  // Details already read this run, so a game opened a second time has its page at once.
+  const seen = new Map<string, Detail>();
+</script>
+
 <script lang="ts">
   import { onMount } from "svelte";
   import { getGame, type GameCard, type GameDetail } from "../lib/api";
@@ -19,12 +25,14 @@
     onuninstall,
   }: { card: GameCard; onback: () => void; oninstall: () => void; onuninstall: () => void } = $props();
 
-  let game: GameDetail | null = $state(null);
+  // svelte-ignore state_referenced_locally
+  let game: GameDetail | null = $state(seen.get(card.key) ?? null);
   let error: string | null = $state(null);
 
   onMount(async () => {
     try {
       game = await getGame(card.key);
+      seen.set(card.key, game);
     } catch (e) {
       error = String(e);
     }
@@ -39,17 +47,20 @@
   <div class="page">
     {#if error}
       <p class="note">{error}</p>
-    {:else if !game}
-      <p class="note">{t.loading}</p>
     {:else}
+      <!-- The top of the page comes from the card at once; the rest fills in when the details arrive. -->
       <div class="hero">
         <div class="cover"><Cover art={card.art} name={card.name} /></div>
         <div class="info">
-          <h2>{game.name}</h2>
-          <div class="line"><Rating rating={game.rating} /><StatusBadge status={game.status} /></div>
-          {#if game.released}<p class="mute">{t.released} {formatReleased(game.released)}</p>{/if}
-          {#if game.description}<p class="notes">{game.description}</p>{:else if game.stores.length === 0 && !game.eax_api}
-            <p class="mute">{t.noRecord}</p>
+          <h2>{game?.name ?? card.name}</h2>
+          <div class="line"><Rating rating={game?.rating ?? card.rating} /><StatusBadge status={game?.status ?? card.status} /></div>
+          {#if !game}
+            <p class="mute">{t.loading}</p>
+          {:else}
+            {#if game.released}<p class="mute">{t.released} {formatReleased(game.released)}</p>{/if}
+            {#if game.description}<p class="notes">{game.description}</p>{:else if game.stores.length === 0 && !game.eax_api}
+              <p class="mute">{t.noRecord}</p>
+            {/if}
           {/if}
           {#if card.status === "ready" || card.status === "enabled"}
             <div class="actions">
@@ -61,6 +72,7 @@
         </div>
       </div>
 
+      {#if game}
       <div class="cols">
         <div class="col">
           {#if game.eax_api}
@@ -86,6 +98,7 @@
           </Card>
         </div>
       </div>
+      {/if}
     {/if}
   </div>
 </section>
