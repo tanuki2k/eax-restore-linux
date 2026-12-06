@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { strings } from "./strings";
 
 export type Rating = "verified" | "playable" | "unsupported" | "unknown";
@@ -77,3 +78,149 @@ export const loadBuilds = (): Promise<void> => invoke("load_builds");
 export const chooseSetting = (field: string, index: number): Promise<void> =>
   invoke("choose_setting", { field, index });
 export const resetSettings = (): Promise<void> => invoke("reset_settings");
+
+// ---- Install, change and uninstall ----
+
+export interface SetupOption {
+  label: string;
+  help: string;
+}
+
+export interface SetupRow {
+  /** The row's name, as `setChoice` takes it. */
+  kind: string;
+  title: string;
+  options: SetupOption[];
+  chosen: number;
+  original: number;
+  detected: boolean;
+}
+
+export interface SetupSection {
+  title: string;
+  rows: SetupRow[];
+}
+
+export interface Check {
+  level: "ok" | "warn" | "fail" | "unknown";
+  label: string;
+  value: string;
+}
+
+export interface GameSetting {
+  title: string;
+  category: "audio" | "optional";
+  reason: string;
+  follow_up: string;
+  ticked: boolean;
+  tickable: boolean;
+  status: "offer" | "already" | "applied" | "missing" | "absent" | "skip" | "invalid";
+}
+
+export interface Setup {
+  key: string;
+  name: string;
+  installed: boolean;
+  /** Why there's nothing to choose yet, in the engine's own words. */
+  gate: string[] | null;
+  problem: string | null;
+  verdict: string;
+  checks: Check[];
+  sections: SetupSection[];
+  settings: GameSetting[];
+}
+
+export interface ReviewLine {
+  label: string;
+  value: string;
+}
+
+export interface Review {
+  title: string;
+  heading: string;
+  lines: ReviewLine[];
+  caution: boolean;
+  nothing_to_do: boolean;
+}
+
+export interface UninstallOption {
+  id: "put_back_settings" | "keep_override" | "turn_off_sound_log" | "remove_vcrun";
+  label: string;
+  on: boolean;
+}
+
+export interface UninstallReview {
+  files: { path: string; restores: boolean }[];
+  replaced: string[];
+  shared_with: number;
+  options: UninstallOption[];
+}
+
+export interface RunStep {
+  title: string;
+  details: string[];
+  warned: boolean;
+}
+
+export interface RunQuestion {
+  text: string;
+  ask: string;
+  countdown_secs: number | null;
+  /** Waiting for the player to close something; the only answer is Skip. */
+  waiting: boolean;
+}
+
+export interface RunResult {
+  ok: boolean;
+  title: string;
+  next: string[];
+  settings: { title: string; follow_up: string }[];
+  lines: string[];
+  log: string | null;
+}
+
+export interface RunSnapshot {
+  key: string;
+  steps: RunStep[];
+  notes: string[];
+  question: RunQuestion | null;
+  result: RunResult | null;
+}
+
+export type Answer = "yes" | "no" | "timed_out";
+
+export const openInstall = (key: string): Promise<Setup> => invoke("open_install", { key });
+export const setChoice = (key: string, row: string, index: number): Promise<Setup> =>
+  invoke("set_choice", { key, row, index });
+export const setTick = (key: string, title: string, on: boolean): Promise<Setup> =>
+  invoke("set_tick", { key, title, on });
+export const checkAgain = (key: string): Promise<Setup> => invoke("check_again", { key });
+export const closeInstall = (key: string): Promise<void> => invoke("close_install", { key });
+export const reviewInstall = (key: string): Promise<Review> => invoke("review_install", { key });
+export const reviewApply = (key: string): Promise<Review> => invoke("review_apply", { key });
+export const reviewUninstall = (key: string): Promise<UninstallReview> =>
+  invoke("review_uninstall", { key });
+export const setUninstallOption = (
+  key: string,
+  option: UninstallOption["id"],
+  on: boolean,
+): Promise<UninstallReview> => invoke("set_uninstall_option", { key, option, on });
+export const startRun = (key: string): Promise<void> => invoke("start_run", { key });
+export const answerQuestion = (answer: Answer): Promise<void> =>
+  invoke("answer_question", { answer });
+export const runSnapshot = (): Promise<RunSnapshot | null> => invoke("run_snapshot");
+export const dismissRun = (): Promise<void> => invoke("dismiss_run");
+export const quitNow = (): Promise<void> => invoke("quit_now");
+
+/** Calls back with each snapshot of a run; the returned function stops listening. */
+export async function onRunUpdate(cb: (s: RunSnapshot) => void): Promise<() => void> {
+  return listen<RunSnapshot>("run-update", (e) => cb(e.payload));
+}
+/** The library on screen is out of date: a run has just finished. */
+export async function onLibraryStale(cb: () => void): Promise<() => void> {
+  return listen("library-stale", () => cb());
+}
+/** The player tried to close the window with a run going. */
+export async function onCloseBlocked(cb: () => void): Promise<() => void> {
+  return listen("close-blocked", () => cb());
+}
