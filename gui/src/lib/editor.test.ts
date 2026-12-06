@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTag, diffLines, filterRows, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
+import { buildTag, diffLines, filterRows, groupByRating, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
   id,
@@ -95,5 +95,30 @@ describe("isGameObject", () => {
   it("accepts only a JSON object", () => {
     expect(isGameObject({ name: "x" })).toBe(true);
     for (const v of [null, [], "x", 3, true]) expect(isGameObject(v)).toBe(false);
+  });
+});
+
+describe("groupByRating", () => {
+  const r = (id: string, compatibility: string, folder: "games" | "drafts" = "games") => ({ ...row(id, id, folder), compatibility });
+
+  it("orders groups verified, playable, unknown, unsupported and drops empty ones", () => {
+    const g = groupByRating([r("a", "unsupported"), r("b", "verified"), r("c", "unknown")]);
+    expect(g.map((x) => x.group)).toEqual(["verified", "unknown", "unsupported"]);
+  });
+
+  it("keeps input order inside a group", () => {
+    const g = groupByRating([r("b", "verified"), r("a", "verified")]);
+    expect(g[0].rows.map((x) => x.id)).toEqual(["b", "a"]);
+  });
+
+  it("puts every draft in a last draft group, whatever its rating", () => {
+    const g = groupByRating([r("d", "verified", "drafts"), r("a", "verified")]);
+    expect(g.map((x) => x.group)).toEqual(["verified", "draft"]);
+    expect(g[1].rows.map((x) => x.id)).toEqual(["d"]);
+  });
+
+  it("puts an unfamiliar rating after the known ones, before drafts", () => {
+    const g = groupByRating([r("d", "x", "drafts"), r("a", "odd"), r("b", "verified")]);
+    expect(g.map((x) => x.group)).toEqual(["verified", "odd", "draft"]);
   });
 });

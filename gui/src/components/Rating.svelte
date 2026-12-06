@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ratingLabel, type Rating } from "../lib/api";
 
-  let { rating }: { rating: Rating } = $props();
+  let { rating, bare = false }: { rating: Rating; bare?: boolean } = $props();
 
   const icons: Record<Rating, string> = {
     verified: "M5 12l5 5 9-10",
@@ -11,9 +11,9 @@
   };
 </script>
 
-<span class="rating {rating}">
+<span class="rating {rating}" title={bare ? ratingLabel(rating) : undefined}>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[rating]} /></svg>
-  {ratingLabel(rating)}
+  {#if !bare}{ratingLabel(rating)}{/if}
 </span>
 
 <style>

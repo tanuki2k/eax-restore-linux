@@ -12,6 +12,10 @@
   import Library from "./screens/Library.svelte";
   import Settings from "./screens/Settings.svelte";
   import Editor from "./screens/Editor.svelte";
+  import EditorList from "./components/EditorList.svelte";
+  import EditorFooter from "./components/EditorFooter.svelte";
+  import AddGame from "./components/AddGame.svelte";
+  import { ed } from "./lib/editorList.svelte";
   import EditorGame from "./screens/EditorGame.svelte";
   import Confirm from "./components/Confirm.svelte";
   import { guard } from "./lib/guard.svelte";
@@ -106,8 +110,17 @@
   />
 {/if}
 
+{#if ed.adding}
+  <AddGame oncreated={(folder, id) => (editing = { folder, id })} />
+{/if}
+
 <div class="shell">
-  <Sidebar active={screen} onnavigate={go} editor={editorOn} {status} />
+  <Sidebar active={screen} onnavigate={go} editor={editorOn} {status}>
+    {#snippet editorPane()}
+      <EditorList selected={editing} onopen={(folder, id) => guarded(() => (editing = { folder, id }))} />
+    {/snippet}
+    {#snippet footer()}<EditorFooter />{/snippet}
+  </Sidebar>
   <main>
     {#if screen === "settings"}
       <Settings
@@ -126,7 +139,7 @@
           />
         {/key}
       {:else}
-        <Editor onopen={(folder, id) => (editing = { folder, id })} />
+        <Editor />
       {/if}
     {:else if view.kind === "game"}
       {#key view.card.key}

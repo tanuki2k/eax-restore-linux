@@ -19,6 +19,17 @@ pub struct EditorDto {
     pub ready: bool,
     /// A clone with `jq`: build tags, Rebuild database and Move are on offer.
     pub tools: bool,
+    /// The clone's checked-out branch, for the editor's footer.
+    pub branch: Option<String>,
+}
+
+/// The branch a clone has checked out, read from `.git/HEAD`; None for a
+/// detached head or a folder that isn't a clone.
+fn branch_of(root: &Path) -> Option<String> {
+    let head = std::fs::read_to_string(root.join(".git/HEAD")).ok()?;
+    head.trim()
+        .strip_prefix("ref: refs/heads/")
+        .map(String::from)
 }
 
 fn dto(cfg: &EditorConfig, home: &Path) -> EditorDto {
@@ -32,6 +43,7 @@ fn dto(cfg: &EditorConfig, home: &Path) -> EditorDto {
         clone: cfg.clone.as_ref().map(|c| c.to_string_lossy().into_owned()),
         ready,
         tools: ready && build::available(&h),
+        branch: cfg.clone.as_deref().and_then(branch_of),
     }
 }
 
@@ -250,13 +262,25 @@ mod tests {
                 enabled: false,
                 clone: None,
                 ready: false,
-                tools: false
+                tools: false,
+                branch: None
             }
         );
         assert_eq!(
             games(&cfg, &home).unwrap_err(),
             "Editor mode is off. Turn it on in Settings."
         );
+    }
+
+    #[test]
+    fn the_branch_comes_from_the_clones_head_file() {
+        let t = tempfile::tempdir().unwrap();
+        assert_eq!(branch_of(t.path()), None);
+        std::fs::create_dir_all(t.path().join(".git")).unwrap();
+        std::fs::write(t.path().join(".git/HEAD"), "ref: refs/heads/feature/x\n").unwrap();
+        assert_eq!(branch_of(t.path()).as_deref(), Some("feature/x"));
+        std::fs::write(t.path().join(".git/HEAD"), "0123456789abcdef\n").unwrap();
+        assert_eq!(branch_of(t.path()), None);
     }
 
     #[test]

@@ -192,6 +192,17 @@ export const tools = {
 } as const;
 
 export const editorText = {
+  pageTitle: "Profile editor",
+  banner: "Editor",
+  bannerText: "Changes here edit the game files only. They don't touch any game on this computer.",
+  submit: "Submit changes",
+  submitSoon: "Sharing changes isn't built yet.",
+  pick: "Pick a game from the list to edit its profile.",
+  searchN: (n: number) => `Search ${n} games…`,
+  groupDraft: "Draft",
+  unsavedWord: "unsaved",
+  problemsWord: (n: number) => (n === 1 ? "problem" : "problems"),
+  branch: "Branch",
   title: "Game profiles",
   intro: "These are the profiles the script and the app read. Change one, check what will be written, then save it.",
   preparing: "Getting the game files…",

@@ -242,6 +242,8 @@ export interface EditorState {
   ready: boolean;
   /** A clone with `jq`: build tags, Rebuild database and Move are on offer. */
   tools: boolean;
+  /** The clone's checked-out branch. */
+  branch: string | null;
 }
 
 export interface EditorPreview {

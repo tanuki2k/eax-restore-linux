@@ -1,0 +1,57 @@
+import { editorGames, editorStale, getEditor, prepareEditor, rebuildDatabase } from "./api";
+import type { EditorRow } from "./editor";
+
+/** What the editor's sidebar list and its page share: the profiles and the state of the files behind them. */
+export const ed = $state({
+  rows: [] as EditorRow[],
+  phase: "preparing" as "preparing" | "failed" | "ready",
+  error: null as string | null,
+  tools: false,
+  stale: [] as string[],
+  branch: null as string | null,
+  rebuilding: false,
+  rebuilt: false,
+  adding: false,
+});
+
+export async function loadEditorList() {
+  ed.phase = "preparing";
+  ed.error = null;
+  try {
+    await prepareEditor();
+    ed.rows = await editorGames();
+    const info = await getEditor();
+    ed.tools = info.tools;
+    ed.branch = info.branch;
+    ed.stale = ed.tools ? await editorStale() : [];
+    ed.phase = "ready";
+  } catch (e) {
+    ed.error = String(e);
+    ed.phase = "failed";
+  }
+}
+
+/** After a save or a new file: the list's counts and ratings may have changed. */
+export async function refreshRows() {
+  try {
+    ed.rows = await editorGames();
+  } catch (e) {
+    ed.error = String(e);
+  }
+}
+
+export async function rebuild() {
+  ed.rebuilding = true;
+  ed.rebuilt = false;
+  try {
+    await rebuildDatabase();
+    ed.rows = await editorGames();
+    ed.stale = await editorStale();
+    ed.rebuilt = true;
+    ed.error = null;
+  } catch (e) {
+    ed.error = String(e);
+  } finally {
+    ed.rebuilding = false;
+  }
+}
