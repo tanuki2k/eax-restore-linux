@@ -88,7 +88,7 @@
 
       {#each [{ name: t.audio, list: audio }, { name: t.optional, list: optional }] as g}
         {#if g.list.length}
-          <h2>{t.gameSettings} · {g.name}</h2>
+          <h2>{g.name}</h2>
           <div class="group">
             {#each g.list as s}
               <label class="row setting">

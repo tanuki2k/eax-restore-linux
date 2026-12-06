@@ -14,8 +14,18 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   GUI picks it up.
 - **Rust side:** `model.rs` (a game as a card), `art.rs` (cover art from Steam's and
   Heroic's own caches; no outside requests), `detail.rs` (the game page), `settings.rs`
-  (the settings rows, served from the TUI's `prefs_screen::Field`), `state.rs` (plain
+  (the settings rows, served from the TUI's `prefs_fields`), `state.rs` (plain
   functions over paths, where the tests are), `commands.rs` (thin wrappers the window calls).
+- **Install flow:** `install.rs` keeps one `Session { panel, pending }` per open game, in
+  `AppState.sessions`; the panel is the TUI's `panel::Panel`, so choices, checks and gates
+  are the TUI's own. `review.rs` turns `Panel::review_install`/`review_apply`/
+  `uninstall_view` into what the window shows and parks the reviewed jobs in `pending`;
+  any change to the choices drops them. `runner.rs` starts the TUI's `panel::run` worker
+  and sends the window a `RunSnapshot` (`run-update` event) every 100 ms; the countdown
+  question answers itself in the backend. One run at a time (`AppState.run`); closing the
+  window mid-run is blocked and the window is told (`close-blocked`). **A change to what
+  the panel does goes in `tui/src/panel/` only**; the GUI never adds its own install logic.
+  The frontend side is `lib/run.ts` and `screens/Install*.svelte`, `Uninstall.svelte`.
 - **Shared settings file:** the GUI and TUI both use `~/.config/eax-restore-linux/tui.json`.
   `state::update_prefs` re-reads it, changes one field and writes it back, so a favourite
   the TUI added and a field a newer TUI wrote are kept. A file it can't parse is left alone.
@@ -30,5 +40,5 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `cd gui/src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
   && cargo test --locked`.
 - **Pins:** `svelte-check` crashes on TypeScript 7, so `typescript` stays on `^5`.
-- **Not built yet:** install, change and uninstall; Tools and per-game extras; Add a game;
+- **Not built yet:** Update and Verify buttons, an Open game folder button; Tools and per-game extras; Add a game;
   the profile editor. See the plan files in `docs/superpowers/plans/`.

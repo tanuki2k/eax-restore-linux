@@ -98,7 +98,7 @@ pub fn review_apply(sessions: &Sessions, key: &str) -> Result<ReviewDto, String>
     review(sessions, key, Panel::review_apply)
 }
 
-fn uninstall_dto(v: &eax_restore::panel::UninstallView, home: &Path) -> UninstallDto {
+fn uninstall_dto(name: &str, v: &eax_restore::panel::UninstallView, home: &Path) -> UninstallDto {
     let tilde = |p: &Path| eax_restore::library::tilde(p, home);
     let s = &v.survey;
     let mut options = Vec::new();
@@ -106,7 +106,7 @@ fn uninstall_dto(v: &eax_restore::panel::UninstallView, home: &Path) -> Uninstal
         let titles: Vec<&str> = s.settings.iter().map(|g| g.title.as_str()).collect();
         options.push(UninstallOptionDto {
             id: "put_back_settings",
-            label: format!("Put back the game's settings: {}", titles.join(", ")),
+            label: format!("Put back {}'s settings: {}", name, titles.join(", ")),
             on: v.put_back_settings,
         });
     }
@@ -158,7 +158,7 @@ pub fn review_uninstall(
                 s.panel.name
             )
         })?;
-        let out = uninstall_dto(&view, home);
+        let out = uninstall_dto(&s.panel.name, &view, home);
         s.pending = Some(Pending::Uninstall(view));
         Ok(out)
     })
@@ -174,9 +174,11 @@ pub fn set_uninstall_option(
 ) -> Result<UninstallDto, String> {
     with_session(sessions, key, |s| {
         let Some(Pending::Uninstall(v)) = &mut s.pending else {
-            return Err("There's no uninstall open for this game.".to_string());
+            return Err(
+                "The uninstall isn't open any more. Go back and open the game again.".to_string(),
+            );
         };
-        let applies = uninstall_dto(v, home)
+        let applies = uninstall_dto(&s.panel.name, v, home)
             .options
             .iter()
             .any(|o| o.id == option);
@@ -189,7 +191,7 @@ pub fn set_uninstall_option(
             "turn_off_sound_log" => v.turn_off_sound_log = on,
             _ => v.remove_vcrun = on,
         }
-        Ok(uninstall_dto(v, home))
+        Ok(uninstall_dto(&s.panel.name, v, home))
     })
 }
 

@@ -7,13 +7,14 @@ A desktop window for the same job as the script and the terminal app: find the c
 - Lists your games as a grid of covers or as a list, with the game's rating and whether the fix is on it.
 - Searches, sorts and filters the list, and keeps your favourites. They're the same favourites the terminal app shows.
 - Opens a game's page with what the database says about it and about each store's copy.
+- Installs the fix into a game, changes its choices later, and uninstalls it. You see what will change before anything does, and the answers it asks for during an install (such as closing Steam) come up in the window.
 - Has a Settings page with the same defaults as the terminal app's settings screen. Change one in either and the other shows it.
 
 Covers come from the art Steam and Heroic have already saved on your PC. A game without one gets a plain coloured cover with its name.
 
 ## What it can't do yet
 
-Install, change or remove the fix, the Tools page, per-game extras, adding a game by hand and the profile editor. Use the script or the terminal app for those.
+The Tools page, per-game extras, adding a game by hand and the profile editor. Use the script or the terminal app for those.
 
 ## Running it
 

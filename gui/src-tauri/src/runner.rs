@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const BUSY: &str = "Something is busy. Try again in a moment.";
+const BUSY: &str = "The EAX fix is busy with another task. Try again in a moment.";
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct StepDto {
@@ -216,7 +216,7 @@ pub fn begin(sessions: &Sessions, slot: &RunSlot, key: &str) -> Result<(), Strin
         let jobs = match s.pending.take() {
             Some(Pending::Jobs(j)) if !j.is_empty() => j,
             Some(Pending::Uninstall(v)) => vec![v.job()],
-            _ => return Err("There's nothing to run yet. Review the changes first.".to_string()),
+            _ => return Err("There's nothing to apply yet. Review the changes first.".to_string()),
         };
         Ok(s.panel.start_run(jobs))
     })?;
@@ -255,7 +255,7 @@ pub fn answer_question(slot: &RunSlot, answer: &str) -> Result<(), String> {
     let run = guard
         .as_mut()
         .filter(|r| r.question.is_some())
-        .ok_or("There's no question waiting.")?;
+        .ok_or("There's no question to answer right now.")?;
     run.question = None;
     run.view.answer(answer);
     Ok(())
