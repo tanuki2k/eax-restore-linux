@@ -4,6 +4,7 @@
   import FileCards from "./FileCards.svelte";
   import SettingCards from "./SettingCards.svelte";
   import Confirm from "../Confirm.svelte";
+  import Tabs from "../ui/Tabs.svelte";
   import type { Schema } from "../../lib/api";
   import { tick as settle } from "svelte";
   import type { FormCtx } from "../../lib/form/ctx";
@@ -18,6 +19,7 @@
     schema,
     problems,
     checking,
+    file,
     onchange,
   }: {
     game: Record<string, unknown>;
@@ -25,6 +27,8 @@
     schema: Schema;
     problems: string[];
     checking: boolean;
+    /** The file's name, shown over the preview. */
+    file: string;
     onchange: () => void;
   } = $props();
 
@@ -119,13 +123,10 @@
 
 <div class="form">
   <div class="main">
-    <nav class="tabs" aria-label="Sections">
-      {#each tabs as k}
-        <button class:on={section === k} onclick={() => (section = k)}>
-          {t.sections[k]}{#if marked.has(k)}<i class="dot" aria-label="has a problem"></i>{/if}
-        </button>
-      {/each}
-    </nav>
+    <div class="tabbar">
+      <Tabs tabs={tabs.map((k) => ({ id: k, label: t.sections[k] + (marked.has(k) ? " •" : "") }))} active={section} onchange={(id) => (section = id as Section)} />
+    </div>
+    <div class="body">
 
     {#if section === "overview"}
       <div class="grid">
@@ -169,8 +170,18 @@
         <SettingCards ctx={fctx} kind="optional_settings" heading={t.optionalSettings} />
       </div>
     {/if}
+    </div>
+
+    <div class="problems" class:none={problems.length === 0}>
+      {#if problems.length === 0}
+        {checking ? t.checking : t.problemsNone}
+      {:else}
+        <strong>{t.problemsCount(problems.length)}</strong>
+        <ul>{#each problems as p}<li><button onclick={() => jump(p)}>{p}</button></li>{/each}</ul>
+      {/if}
+    </div>
   </div>
-  <Rail {problems} {json} {checking} onjump={jump} />
+  <Rail {json} {file} />
 </div>
 
 {#if removing}
@@ -178,15 +189,17 @@
 {/if}
 
 <style>
-  .form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 22px; align-items: start; }
-  .main { min-width: 0; display: grid; gap: 14px; }
-  .tabs { position: sticky; top: var(--head-h, 0px); z-index: 15; display: flex; gap: 4px; border-bottom: 1px solid var(--line); background: var(--bg); }
-  .tabs button { position: relative; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--mute); cursor: pointer; }
-  .tabs button.on { color: var(--text); border-bottom-color: var(--brass); }
-  .dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--red); }
+  .form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); align-items: start; }
+  .main { display: grid; gap: 18px; align-content: start; min-width: 0; }
+  .tabbar { position: sticky; top: var(--head-h, 62px); z-index: 15; padding: 0 28px; background: var(--bg); }
+  .body { display: grid; gap: 14px; padding: 0 28px; }
   .stack { display: grid; gap: 12px; }
   .stack h3 { margin: 4px 0 0; font-size: 14px; }
   .note { margin: 0; color: var(--brass); font-size: 12.5px; }
+  .problems { margin: 0 28px 24px; padding: 14px 16px; border: 1px solid #4a3328; border-radius: var(--r-card); background: #1c1512; color: #e0c9b8; font-size: 13.5px; }
+  .problems.none { color: var(--mute); }
+  .problems ul { display: grid; gap: 6px; margin-top: 8px; padding: 0; list-style: none; }
+  .problems button { padding: 0; border: 0; background: none; color: var(--red); font: 12.5px/1.4 var(--mono); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
   :global(.flash) { animation: flash 1.4s ease-out; }
   @keyframes flash { from { background: rgb(224 112 90 / 0.28); } to { background: transparent; } }
   .row { display: flex; justify-content: space-between; align-items: center; }

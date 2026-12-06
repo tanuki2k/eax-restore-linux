@@ -16,9 +16,15 @@
   import { guard } from "../lib/guard.svelte";
   import Confirm from "../components/Confirm.svelte";
   import Form from "../components/form/Form.svelte";
+  import PageHeader from "../components/ui/PageHeader.svelte";
+  import Button from "../components/ui/Button.svelte";
+  import Segmented from "../components/ui/Segmented.svelte";
+  import EditorActions from "../components/EditorActions.svelte";
+  import EditorBanner from "../components/EditorBanner.svelte";
+  import { refreshRows } from "../lib/editorList.svelte";
   import { editorText as t } from "../lib/strings";
 
-  let { folder, id, onback, onmoved }: { folder: string; id: string; onback: () => void; onmoved: (to: string) => void } = $props();
+  let { folder, id, onmoved }: { folder: string; id: string; onmoved: (to: string) => void } = $props();
 
   let text = $state("");
   // What the file held when it was opened or last written, to tell if Move would lose edits.
@@ -47,6 +53,10 @@
   $effect(() => {
     guard.dirty = dirty;
     return () => (guard.dirty = false);
+  });
+  $effect(() => {
+    guard.problems = liveProblems.length;
+    return () => (guard.problems = 0);
   });
 
   function revertAll() {
@@ -138,6 +148,7 @@
       saved = true;
       preview = null;
       error = null;
+      void refreshRows();
     } catch (e) {
       error = String(e);
       preview = null;
@@ -167,38 +178,50 @@
 </script>
 
 <section>
-  <div class="head">
-    <button class="back" onclick={onback}>← {t.back}</button>
-    <h1>{id}</h1>
+  <EditorBanner />
+  <PageHeader title={t.pageTitle}>
+    {#snippet actions()}
+      <EditorActions>
+        <Button kind="primary" disabled={!loaded} onclick={ask}>{t.save}</Button>
+      </EditorActions>
+    {/snippet}
+  </PageHeader>
+
+  <div class="sub">
+    <h2>{id}{#if folder === "drafts"} <em>{t.draft}</em>{/if}</h2>
+    {#if saved}<span class="mute">{t.saved}</span>{/if}
     {#if loaded}
-      <div class="views" role="tablist">
-        <button role="tab" aria-selected={view === "form"} class:on={view === "form"} onclick={() => show("form")}>{t.form.viewForm}</button>
-        <button role="tab" aria-selected={view === "json"} class:on={view === "json"} onclick={() => show("json")}>{t.form.viewJson}</button>
+      <div class="tools">
+        {#if dirty}<Button onclick={() => (asking = true)}>{t.form.revertAll}</Button>{/if}
+        {#if tools}<Button disabled={dirty} title={dirty ? t.moveUnsaved : ""} onclick={move}>{folder === "games" ? t.moveToDrafts : t.moveToDatabase}</Button>{/if}
+        <Segmented
+          label={t.form.viewLabel}
+          options={[{ id: "form", label: t.form.viewForm }, { id: "json", label: t.form.viewJson }]}
+          value={view}
+          onchange={(id) => show(id as "form" | "json")}
+        />
       </div>
     {/if}
   </div>
-  {#if !loaded && !error}<p class="mute">{t.loading}</p>{/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+  {#if !loaded && !error}<p class="mute pad">{t.loading}</p>{/if}
+  {#if error}<p class="error pad" role="alert">{error}</p>{/if}
 
   {#if loaded}
     {#if view === "form" && schema}
-      <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} onchange={edited} />
+      <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} file={`${id}.json`} onchange={edited} />
     {:else}
       <textarea spellcheck="false" bind:value={text} oninput={() => (saved = false)} aria-label={id}></textarea>
     {/if}
-    <div class="actions">
-      {#if saved}<span class="mute">{t.saved}</span>{/if}
-      {#if dirty}<button onclick={() => (asking = true)}>{t.form.revertAll}</button>{/if}
-      {#if tools}<button disabled={dirty} title={dirty ? t.moveUnsaved : ""} onclick={move}>{folder === "games" ? t.moveToDrafts : t.moveToDatabase}</button>{/if}
-      <button class="primary" onclick={ask}>{t.review}</button>
-    </div>
     {#if problems}
-      <h2>{t.problems}</h2>
-      {#if problems.length === 0}
-        <p class="mute">{t.noProblems}</p>
-      {:else}
-        <ul class="problems">{#each problems as p}<li>{p}</li>{/each}</ul>
-      {/if}
+      <div class="written">
+        <h3>{t.problems}</h3>
+        {#if problems.length === 0}
+          <p class="mute">{t.noProblems}</p>
+        {:else}
+          <ul class="problems">{#each problems as p}<li>{p}</li>{/each}</ul>
+        {/if}
+      </div>
     {/if}
   {/if}
 </section>
@@ -219,37 +242,31 @@
 </span>{/each}</pre>
       {/if}
       <div class="actions">
-        <button onclick={() => (preview = null)}>{t.cancel}</button>
-        <button class="primary" onclick={write}>{t.write}</button>
+        <Button onclick={() => (preview = null)}>{t.cancel}</Button>
+        <Button kind="primary" onclick={write}>{t.write}</Button>
       </div>
     </div>
   </div>
 {/if}
 
 <style>
-  /* The row of back, name and view switch stays at the top; the form's section tabs pin just under it. */
-  section { --head-h: 56px; padding: 0 28px 22px; max-width: 1280px; }
-  .head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; height: var(--head-h); background: var(--bg); }
-  .head h1 { flex: 1; margin: 0; font-size: 20px; }
-  .views { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .views button { border: 0; border-radius: 0; background: var(--panel); color: var(--mute); }
-  .views button.on { background: var(--panel2); color: var(--text); }
-  h1 { font-family: var(--mono); }
-  h2 { margin: 18px 0 8px; font-size: 14px; }
+  .sub { display: flex; gap: 14px; align-items: center; padding: 14px 28px 0; }
+  .sub h2 { flex: 1; min-width: 0; overflow: hidden; font: 600 15px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+  .sub em { font: 12px var(--font); font-style: normal; color: var(--brass); }
+  .tools { display: flex; gap: 10px; align-items: center; }
+  .pad { padding: 14px 28px; }
   .mute { color: var(--mute); }
-  .error { margin: 10px 0; color: var(--red); }
-  .back { border: 0; background: none; color: var(--mute); cursor: pointer; padding: 0; }
-  textarea { width: 100%; min-height: 55vh; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text); font: 12.5px/1.5 var(--mono); resize: vertical; tab-size: 2; }
-  .actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 12px; }
-  button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); cursor: pointer; }
-  .primary { background: var(--brass); border-color: var(--brass); color: #11161a; font-weight: 600; }
+  .error { color: var(--red); }
+  textarea { display: block; width: calc(100% - 56px); min-height: 55vh; margin: 14px 28px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); color: var(--text); font: 12.5px/1.5 var(--mono); resize: vertical; tab-size: 2; }
+  .written { margin: 0 28px 24px; }
+  .written h3 { margin-bottom: 6px; font-size: var(--fs-head); }
   .problems { padding-left: 18px; color: var(--red); }
-  .backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); }
+  .actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 12px; }
+  .backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); }
   .dialog { width: min(760px, 92vw); max-height: 85vh; display: flex; flex-direction: column; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-  .dialog h2 { margin: 0 0 10px; }
+  .dialog h2 { margin: 0 0 10px; font-size: 16px; }
   .diff { overflow: auto; margin: 10px 0; padding: 10px; border-radius: 8px; background: var(--bg); font: 12px/1.5 var(--mono); }
   .diff span { display: block; white-space: pre; }
   .add { background: rgb(63 184 166 / 0.14); color: var(--teal); }
   .del { background: rgb(224 112 90 / 0.14); color: var(--red); }
-  .head { color: var(--mute); }
 </style>

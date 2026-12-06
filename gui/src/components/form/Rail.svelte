@@ -1,35 +1,20 @@
 <script lang="ts">
   import { editorText } from "../../lib/strings";
 
-  let { problems, json, checking, onjump }: { problems: string[]; json: string; checking: boolean; onjump: (problem: string) => void } = $props();
+  let { json, file }: { json: string; file: string } = $props();
   const t = editorText.form;
 </script>
 
 <aside class="rail">
-  <h3>
-    {t.problemsCount(problems.length)}
-    {#if checking}<span class="mute">{t.checking}</span>{/if}
-  </h3>
-  {#if problems.length === 0}
-    <p class="mute">{t.problemsNone}</p>
-  {:else}
-    <ul>
-      {#each problems as p}
-        <li><button class="problem" onclick={() => onjump(p)}>{p}</button></li>
-      {/each}
-    </ul>
-  {/if}
-  <h3>{t.preview}</h3>
-  <p class="mute small">{t.previewHelp}</p>
+  <div class="top"><h3>{t.preview}</h3><span class="file">{file}</span></div>
   <pre>{json}</pre>
 </aside>
 
 <style>
-  .rail { position: sticky; top: calc(var(--head-h, 0px) + 8px); max-height: calc(100vh - var(--head-h, 0px) - 24px); overflow: auto; display: grid; gap: 8px; align-content: start; min-width: 0; }
-  h3 { margin: 6px 0 0; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
-  .mute { color: var(--mute); font-weight: 400; }
-  .small { margin: 0; font-size: 12px; }
-  ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-  .problem { width: 100%; text-align: left; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--red); font: 12px/1.4 var(--mono); cursor: pointer; overflow-wrap: anywhere; }
-  pre { margin: 0; max-height: 40vh; overflow: auto; padding: 10px; border-radius: 8px; background: var(--bg); font: 11.5px/1.5 var(--mono); }
+  /* A column of its own beside the form, as tall as the page, with the file's JSON as it will be written. */
+  .rail { position: sticky; top: calc(var(--head-h, 62px) + 0px); align-self: start; display: grid; gap: 12px; align-content: start; min-width: 0; max-height: calc(100vh - var(--head-h, 62px)); padding: 18px 20px; overflow: auto; border-left: 1px solid var(--line); }
+  .top { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+  h3 { font-size: var(--fs-head); font-weight: 600; }
+  .file { overflow: hidden; color: var(--mute); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+  pre { margin: 0; overflow: auto; color: var(--mute); font: 12px/1.65 var(--mono); }
 </style>

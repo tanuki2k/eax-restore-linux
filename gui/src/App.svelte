@@ -134,7 +134,7 @@
           <EditorGame
             folder={editing.folder}
             id={editing.id}
-            onback={() => guarded(() => (editing = null))}
+            
             onmoved={(to) => editing && (editing = { folder: to, id: editing.id })}
           />
         {/key}
