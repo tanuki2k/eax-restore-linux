@@ -215,6 +215,19 @@ pub enum Job {
     },
 }
 
+/// What a front end shows before Install or Apply changes anything.
+#[derive(Debug, Clone)]
+pub struct Review {
+    /// "Install" or "Apply changes".
+    pub title: &'static str,
+    /// The line above the list; after a caution it starts with that.
+    pub heading: String,
+    pub lines: Vec<(String, String)>,
+    /// The heading starts with a warning, so the safe answer should come first.
+    pub caution: bool,
+    pub jobs: Vec<Job>,
+}
+
 /// The uninstall screen's choices.
 #[derive(Debug, Clone)]
 pub struct UninstallView {
@@ -223,6 +236,43 @@ pub struct UninstallView {
     pub keep_override: bool,
     pub turn_off_sound_log: bool,
     pub remove_vcrun: bool,
+}
+
+impl UninstallView {
+    /// The job Uninstall runs for these choices.
+    pub fn job(&self) -> Job {
+        let u = self;
+        let choices = Choices {
+            remove: u.survey.files.iter().map(|f| f.path.clone()).collect(),
+            keep_launcher: if u.keep_override {
+                u.survey.launcher_lines()
+            } else {
+                Vec::new()
+            },
+            keep_sound_log: !u.turn_off_sound_log,
+            registry_without_manifest: false,
+            remove_vcrun: u.remove_vcrun,
+            companion_vcrun: if u.remove_vcrun {
+                u.survey
+                    .recorded
+                    .companions
+                    .iter()
+                    .map(|c| c.app_id.clone())
+                    .collect()
+            } else {
+                Vec::new()
+            },
+            revert: if u.put_back_settings {
+                u.survey.settings.clone()
+            } else {
+                Vec::new()
+            },
+        };
+        Job::Uninstall {
+            survey: u.survey.clone(),
+            choices: Box::new(choices),
+        }
+    }
 }
 
 pub enum Screen {
@@ -1363,6 +1413,67 @@ impl Panel {
         }
     }
 
+    /// Sets a row to an option, and what follows from it: the DSOAL row
+    /// comes or goes, and the settings tied to a speaker layout follow it.
+    fn apply_choice(&mut self, item: Item, sel: usize) {
+        let speakers_before = self.speakers();
+        if let Some(r) = self.rows_mut(item) {
+            r.chosen = sel;
+        }
+        self.place_dsoal_row();
+        if self.speakers() != speakers_before {
+            let ticked = self.ticked.clone();
+            self.survey_settings(false);
+            self.ticked = ticked;
+            let titles: HashSet<String> = self.fixes.iter().map(|f| f.title.clone()).collect();
+            for f in &self.fixes {
+                if self.installed.is_none()
+                    && f.category == Category::Audio
+                    && f.status == Status::Offer
+                {
+                    self.ticked.insert(f.title.clone());
+                }
+            }
+            self.ticked.retain(|t| titles.contains(t));
+        }
+    }
+
+    /// Picks an option of a row, as choosing it from its list does. False for
+    /// a row the page doesn't have now, or an option that isn't there.
+    pub fn set_row(&mut self, kind: RowKind, index: usize) -> bool {
+        let at = self.sections.iter().enumerate().find_map(|(si, sec)| {
+            sec.rows
+                .iter()
+                .position(|r| r.kind == kind)
+                .map(|ri| Item::Choice(si, ri))
+        });
+        let Some(item @ Item::Choice(s, r)) = at else {
+            return false;
+        };
+        if index >= self.choice(s, r).options.len() {
+            return false;
+        }
+        self.apply_choice(item, index);
+        true
+    }
+
+    /// Ticks or unticks a game setting, as its checkbox does. False for one
+    /// the page doesn't list, or one there's nothing to switch.
+    pub fn set_ticked(&mut self, title: &str, on: bool) -> bool {
+        let Some(f) = self.fixes.iter().find(|f| f.title == title) else {
+            return false;
+        };
+        if !Self::tickable(f) {
+            return false;
+        }
+        if on {
+            self.ticked.insert(title.to_string());
+        } else {
+            self.ticked.remove(title);
+        }
+        true
+    }
+
     fn list_key(&mut self, key: KeyEvent, sel: usize) {
         let Some(item) = self.focused() else { return };
         let len = match item {
@@ -1378,29 +1489,8 @@ impl Panel {
             KeyCode::End => self.list = Some(len.saturating_sub(1)),
             KeyCode::Esc => self.list = None,
             KeyCode::Enter => {
-                let speakers_before = self.speakers();
-                if let Some(r) = self.rows_mut(item) {
-                    r.chosen = sel;
-                }
+                self.apply_choice(item, sel);
                 self.list = None;
-                self.place_dsoal_row();
-                if self.speakers() != speakers_before {
-                    // The settings tied to a speaker layout follow it.
-                    let ticked = self.ticked.clone();
-                    self.survey_settings(false);
-                    self.ticked = ticked;
-                    let titles: HashSet<String> =
-                        self.fixes.iter().map(|f| f.title.clone()).collect();
-                    for f in &self.fixes {
-                        if self.installed.is_none()
-                            && f.category == Category::Audio
-                            && f.status == Status::Offer
-                        {
-                            self.ticked.insert(f.title.clone());
-                        }
-                    }
-                    self.ticked.retain(|t| titles.contains(t));
-                }
             }
             _ => {}
         }
@@ -1460,39 +1550,23 @@ impl Panel {
     fn button(&mut self, b: Button) {
         match b {
             Button::Install => {
-                let plan = self.plan();
-                let mut lines = plan.summary(&self.home);
-                // The page's own name for the setup, as its Speakers row shows it.
-                for (label, value) in &mut lines {
-                    if label == "Speakers" {
-                        *value = speakers_label(&plan.speakers);
-                    }
-                }
-                let mut heading = format!("Ready to install the EAX fix for {}:", self.name);
-                let caution = self.eax_caution_text();
-                if let Some(c) = &caution {
-                    heading = format!("{c}\n\n{heading}");
-                }
+                let r = self.review_install();
                 self.screen = Screen::Confirm {
-                    title: "Install",
-                    heading,
-                    lines,
-                    jobs: vec![Job::Install {
-                        plan: Box::new(plan),
-                        revert: Vec::new(),
-                        audio_done: self.audio_done(),
-                    }],
+                    title: r.title,
+                    heading: r.heading,
+                    lines: r.lines,
+                    jobs: r.jobs,
                 };
                 // Back first after a caution, as the script's question is (y/N).
-                self.focus = usize::from(caution.is_some());
+                self.focus = usize::from(r.caution);
             }
             Button::Apply => {
-                let (lines, jobs) = self.changes();
+                let r = self.review_apply();
                 self.screen = Screen::Confirm {
-                    title: "Apply changes",
-                    heading: "Apply these changes?".into(),
-                    lines,
-                    jobs,
+                    title: r.title,
+                    heading: r.heading,
+                    lines: r.lines,
+                    jobs: r.jobs,
                 };
                 self.focus = 0;
             }
@@ -1512,38 +1586,7 @@ impl Panel {
             }
             Button::Confirm => match std::mem::replace(&mut self.screen, Screen::Main) {
                 Screen::Confirm { jobs, .. } if !jobs.is_empty() => self.start(jobs),
-                Screen::Uninstall(u) => {
-                    let choices = Choices {
-                        remove: u.survey.files.iter().map(|f| f.path.clone()).collect(),
-                        keep_launcher: if u.keep_override {
-                            u.survey.launcher_lines()
-                        } else {
-                            Vec::new()
-                        },
-                        keep_sound_log: !u.turn_off_sound_log,
-                        registry_without_manifest: false,
-                        remove_vcrun: u.remove_vcrun,
-                        companion_vcrun: if u.remove_vcrun {
-                            u.survey
-                                .recorded
-                                .companions
-                                .iter()
-                                .map(|c| c.app_id.clone())
-                                .collect()
-                        } else {
-                            Vec::new()
-                        },
-                        revert: if u.put_back_settings {
-                            u.survey.settings.clone()
-                        } else {
-                            Vec::new()
-                        },
-                    };
-                    self.start(vec![Job::Uninstall {
-                        survey: u.survey,
-                        choices: Box::new(choices),
-                    }]);
-                }
+                Screen::Uninstall(u) => self.start(vec![u.job()]),
                 _ => self.focus = 0,
             },
             Button::KeepSettings
@@ -1563,6 +1606,15 @@ impl Panel {
     }
 
     fn open_uninstall(&mut self) {
+        if let Some(view) = self.uninstall_view() {
+            self.screen = Screen::Uninstall(view);
+            self.focus = 0;
+        }
+    }
+
+    /// What an uninstall would take out, with the choices it starts on; None
+    /// when nothing was found to take out.
+    pub fn uninstall_view(&self) -> Option<UninstallView> {
         let state = crate::library::installed_games_file(&self.home);
         let installed: Vec<PathBuf> = crate::library::live_manifest_dirs(&self.home, &state)
             .into_iter()
@@ -1577,15 +1629,55 @@ impl Panel {
             has_app_id: f.store == Some(crate::engine::identify::Store::Steam),
             launcher: f.launcher.as_ref(),
         };
-        if let Surveyed::Found(s) = uninstall::survey(&at) {
-            self.screen = Screen::Uninstall(UninstallView {
+        match uninstall::survey(&at) {
+            Surveyed::Found(s) => Some(UninstallView {
                 survey: s,
                 put_back_settings: true,
                 keep_override: false,
                 turn_off_sound_log: true,
                 remove_vcrun: false,
-            });
-            self.focus = 0;
+            }),
+            _ => None,
+        }
+    }
+
+    /// What Install shows before anything changes, and the job it runs.
+    pub fn review_install(&self) -> Review {
+        let plan = self.plan();
+        let mut lines = plan.summary(&self.home);
+        // The page's own name for the setup, as its Speakers row shows it.
+        for (label, value) in &mut lines {
+            if label == "Speakers" {
+                *value = speakers_label(&plan.speakers);
+            }
+        }
+        let mut heading = format!("Ready to install the EAX fix for {}:", self.name);
+        let caution = self.eax_caution_text();
+        if let Some(c) = &caution {
+            heading = format!("{c}\n\n{heading}");
+        }
+        Review {
+            title: "Install",
+            heading,
+            lines,
+            caution: caution.is_some(),
+            jobs: vec![Job::Install {
+                plan: Box::new(plan),
+                revert: Vec::new(),
+                audio_done: self.audio_done(),
+            }],
+        }
+    }
+
+    /// What Apply shows for an installed game: a line per change, and the jobs.
+    pub fn review_apply(&self) -> Review {
+        let (lines, jobs) = self.changes();
+        Review {
+            title: "Apply changes",
+            heading: "Apply these changes?".into(),
+            lines,
+            caution: false,
+            jobs,
         }
     }
 
@@ -1754,15 +1846,25 @@ impl Panel {
             && audio.all(|f| self.ticked.contains(&f.title) || f.status == Status::Already)
     }
 
-    fn start(&mut self, jobs: Vec<Job>) {
-        let view = run::start(
+    /// Starts the jobs on a worker thread, which the caller follows.
+    pub fn start_run(&self, jobs: Vec<Job>) -> run::RunView {
+        run::start(
             jobs,
             self.facts.clone(),
             self.game.clone(),
             self.installed.clone(),
             self.home.clone(),
             self.untested,
-        );
+        )
+    }
+
+    /// The database marks this game as not yet checked on a real install.
+    pub fn untested(&self) -> bool {
+        self.untested
+    }
+
+    fn start(&mut self, jobs: Vec<Job>) {
+        let view = self.start_run(jobs);
         self.screen = Screen::Run(view);
         self.focus = 0;
         self.changed_disk = true;
@@ -2514,6 +2616,112 @@ mod tests {
         assert_eq!(p.buttons(), [Button::Confirm, Button::Back]);
         p.handle_key(key(KeyCode::Esc));
         assert!(matches!(p.screen, Screen::Main));
+    }
+
+    /// A game that has the fix, as the Apply tests set one up.
+    fn installed(home: &Path) -> Panel {
+        let game = steam_game(home);
+        touch(&game.join("alsoft.ini"), "[general]\nchannels=surround51\n");
+        // DSOAL's dll has its name inside, which is how an uninstall knows it.
+        touch(&game.join("dsound.dll"), "DSOAL");
+        touch(
+            &game.join(crate::engine::manifest::FILE_NAME),
+            &format!(
+                "{}\n{g}/dsound.dll\n{g}/alsoft.ini\n",
+                crate::engine::manifest::HEADER,
+                g = game.display()
+            ),
+        );
+        Panel::open("Test Game", &game, None, home)
+    }
+
+    #[test]
+    fn review_install_gives_what_the_install_button_shows() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = ready(&tmp.path().join("home"));
+        let r = p.review_install();
+        p.button(Button::Install);
+        let Screen::Confirm {
+            title,
+            heading,
+            lines,
+            jobs,
+        } = &p.screen
+        else {
+            panic!("no confirm screen");
+        };
+        assert_eq!(r.title, *title);
+        assert_eq!(&r.heading, heading);
+        assert_eq!(&r.lines, lines);
+        assert!(!r.caution);
+        assert!(
+            matches!(r.jobs[..], [Job::Install { .. }])
+                && matches!(jobs[..], [Job::Install { .. }])
+        );
+    }
+
+    #[test]
+    fn review_apply_matches_the_apply_button() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = installed(&tmp.path().join("home"));
+        pick(&mut p, RowKind::Speakers, 0);
+        let r = p.review_apply();
+        p.button(Button::Apply);
+        let Screen::Confirm {
+            title, lines, jobs, ..
+        } = &p.screen
+        else {
+            panic!("no confirm screen");
+        };
+        assert_eq!(r.title, *title);
+        assert_eq!(&r.lines, lines);
+        assert_eq!(r.jobs.len(), jobs.len());
+    }
+
+    #[test]
+    fn uninstall_view_is_none_for_a_game_with_nothing_installed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = ready(&tmp.path().join("home"));
+        assert!(p.uninstall_view().is_none());
+    }
+
+    #[test]
+    fn uninstall_view_makes_the_job_the_confirm_button_makes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = installed(&tmp.path().join("home"));
+        let v = p.uninstall_view().expect("something to uninstall");
+        let Job::Uninstall { choices, .. } = v.job() else {
+            panic!("not an uninstall job");
+        };
+        assert!(!choices.remove.is_empty());
+    }
+
+    #[test]
+    fn set_row_does_what_picking_it_with_keys_does() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut by_keys = ready(&tmp.path().join("home"));
+        let mut by_call = ready(&tmp.path().join("home"));
+        pick(&mut by_keys, RowKind::Speakers, 2);
+        assert!(by_call.set_row(RowKind::Speakers, 2));
+        assert_eq!(by_keys.plan().speakers, by_call.plan().speakers);
+        let chosen = |p: &Panel| p.rows().map(|r| r.chosen).collect::<Vec<_>>();
+        assert_eq!(chosen(&by_keys), chosen(&by_call));
+    }
+
+    #[test]
+    fn set_row_ignores_an_index_that_isnt_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = ready(&tmp.path().join("home"));
+        let before = p.row(RowKind::Speakers).unwrap().chosen;
+        assert!(!p.set_row(RowKind::Speakers, 999));
+        assert_eq!(p.row(RowKind::Speakers).unwrap().chosen, before);
+    }
+
+    #[test]
+    fn set_ticked_ignores_a_setting_that_isnt_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = ready(&tmp.path().join("home"));
+        assert!(!p.set_ticked("No such setting", true));
     }
 
     fn fix(title: &str, status: Status, keys: &[&str]) -> Fix {

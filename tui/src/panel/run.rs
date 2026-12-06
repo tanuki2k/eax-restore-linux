@@ -22,7 +22,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-pub(super) enum Msg {
+pub enum Msg {
     Step(String),
     /// One thing the current step did.
     Detail(String),
@@ -128,7 +128,7 @@ impl RunView {
 
     /// Takes the worker's messages; one that opens or closes a pop-up comes
     /// back.
-    pub(super) fn poll(&mut self) -> Option<Msg> {
+    pub fn poll(&mut self) -> Option<Msg> {
         while let Ok(m) = self.rx.try_recv() {
             match m {
                 Msg::Step(s) => self.steps.push((s, Vec::new())),

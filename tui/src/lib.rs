@@ -15,6 +15,7 @@ pub mod library;
 pub mod panel;
 pub mod picker;
 pub mod prefs;
+pub mod prefs_fields;
 pub mod prefs_screen;
 pub mod profile;
 pub mod runlog;

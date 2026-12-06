@@ -4,7 +4,7 @@
 use crate::state::PrefsPatch;
 use eax_restore::build_choice::BuildInfo;
 use eax_restore::prefs::Prefs;
-use eax_restore::prefs_screen::{Field, FIELDS};
+use eax_restore::prefs_fields::{Field, FIELDS};
 use serde::Serialize;
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
