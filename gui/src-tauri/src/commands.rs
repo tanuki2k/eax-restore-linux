@@ -492,3 +492,127 @@ pub fn editor_move(
 ) -> Result<(), String> {
     crate::editor_commands::move_game(&state.gui_config, &state.home, &id, &from, &to)
 }
+
+// ---- Submit: sending profiles to the project
+
+fn account_name() -> String {
+    std::env::var("USER")
+        .or_else(|_| std::env::var("LOGNAME"))
+        .unwrap_or_default()
+}
+
+/// What sending needs and whether each piece is there.
+#[tauri::command]
+pub async fn submit_needs() -> Result<crate::submit::prepare::Needs, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        crate::submit::prepare::needs(
+            &crate::submit::gh::real,
+            crate::editor::build::jq_on_path(),
+            &crate::submit::send::target(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// The profiles that differ from what the project has.
+#[tauri::command]
+pub fn submit_changed(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
+    Ok(crate::submit::prepare::changed(&home))
+}
+
+/// What stops this profile being sent, and what in it looks personal.
+#[tauri::command]
+pub fn submit_check(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<crate::submit::prepare::Check, String> {
+    let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
+    crate::submit::prepare::check(&home, &id, &state.home.to_string_lossy(), &account_name())
+}
+
+#[derive(serde::Serialize, Clone)]
+struct SubmitUpdate {
+    id: String,
+    phase: crate::submit::send::Phase,
+}
+
+/// Sends one saved profile as a pull request and returns its address. Each
+/// finished phase arrives as a `submit-update` event.
+#[tauri::command]
+pub async fn submit_send(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    note: String,
+    checked_install: bool,
+    checked_ids: bool,
+    ok_private: bool,
+) -> Result<String, String> {
+    use tauri::Emitter;
+    let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
+    let user_home = state.home.to_string_lossy().into_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _busy = crate::submit::lock_in(&crate::submit::SENDING)?;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+            .to_string();
+        let user = account_name();
+        let req = crate::submit::Request {
+            id: &id,
+            note: &note,
+            checked_install,
+            checked_ids,
+            ok_private,
+            user_home: &user_home,
+            user: &user,
+            stamp: &stamp,
+        };
+        let who = id.clone();
+        crate::submit::run_send(
+            &home,
+            &req,
+            &crate::submit::gh::real,
+            &crate::submit::real_jq,
+            &|| std::thread::sleep(std::time::Duration::from_millis(1500)),
+            &mut |phase| {
+                let _ = app.emit(
+                    "submit-update",
+                    SubmitUpdate {
+                        id: who.clone(),
+                        phase,
+                    },
+                );
+            },
+        )
+    })
+    .await
+    .map_err(|e| format!("Sending stopped unexpectedly ({e})."))?
+}
+
+/// GitHub's new-file page with this profile filled in.
+#[tauri::command]
+pub fn submit_browser(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<crate::submit::browser::Page, String> {
+    let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
+    let text = crate::submit::saved_text(&home, &id)?;
+    Ok(crate::submit::browser::page(
+        &crate::submit::send::target(),
+        &id,
+        &text,
+    ))
+}
+
+/// Opens a GitHub page in the player's browser.
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), String> {
+    if !crate::submit::github_url(&url) {
+        return Err("Only GitHub's own pages can be opened from here.".to_string());
+    }
+    crate::folder::open_target(std::ffi::OsStr::new(&url))
+        .map_err(|()| "The page couldn't be opened.".to_string())
+}

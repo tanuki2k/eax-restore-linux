@@ -73,7 +73,7 @@ pub fn set_editor(
 }
 
 /// The folder to work in, when Editor mode is on and its files are there.
-fn open(cfg: &Path, home: &Path) -> Result<Home, String> {
+pub(crate) fn open(cfg: &Path, home: &Path) -> Result<Home, String> {
     let c = config::load(cfg);
     if !c.enabled {
         return Err("Editor mode is off. Turn it on in Settings.".to_string());

@@ -12,7 +12,6 @@ mod review;
 mod runner;
 mod settings;
 mod state;
-#[allow(dead_code)] // until the commands use it (plan task 7)
 mod submit;
 #[cfg(test)]
 mod testing;
@@ -82,6 +81,12 @@ pub fn run() {
             commands::editor_new,
             commands::rebuild_database,
             commands::editor_stale,
+            commands::submit_needs,
+            commands::submit_changed,
+            commands::submit_check,
+            commands::submit_send,
+            commands::submit_browser,
+            commands::open_url,
             commands::editor_schema,
             commands::editor_validate,
             commands::editor_move,
