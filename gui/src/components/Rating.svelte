@@ -32,7 +32,8 @@
     stroke-width: 2;
   }
   .verified { color: var(--teal); }
-  .playable { color: var(--brass); }
+  /* Yellow in every theme: lighter on dark themes, deeper on light ones so it stays readable (the second line is skipped where light-dark() isn't supported). */
+  .playable { color: #e8bc3a; color: light-dark(#9a6f00, #e8bc3a); }
   .unsupported { color: var(--red); }
   .unknown { color: var(--mute); }
 </style>
