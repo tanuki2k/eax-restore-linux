@@ -90,3 +90,75 @@ pub fn choose_setting(
 pub fn reset_settings(state: State<'_, AppState>) -> Result<(), String> {
     state::apply_patch(state.prefs_file()?, &crate::settings::reset_patch())
 }
+
+fn prefs_for(state: &AppState) -> Result<Prefs, String> {
+    Ok(Prefs::load_from(state.prefs_file()?))
+}
+
+/// Opening a page reads the game's folder, its prefix and its launcher, which
+/// takes a moment, so it runs off the window's own thread.
+#[tauri::command]
+pub async fn open_install(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<crate::install::SetupDto, String> {
+    let (home, database, prefs) = (
+        state.home.clone(),
+        state.database.clone(),
+        prefs_for(&state)?,
+    );
+    let builds = state
+        .builds
+        .lock()
+        .map_err(|_| "Settings are busy.")?
+        .clone();
+    let sessions = state.sessions.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::install::open_install(
+            &home,
+            database.as_deref(),
+            prefs,
+            builds.as_ref(),
+            &sessions,
+            &key,
+        )
+    })
+    .await
+    .map_err(|e| format!("The install page stopped unexpectedly ({e})."))?
+}
+
+#[tauri::command]
+pub fn set_choice(
+    state: State<'_, AppState>,
+    key: String,
+    row: String,
+    index: usize,
+) -> Result<crate::install::SetupDto, String> {
+    crate::install::set_choice(&state.sessions, &key, &row, index)
+}
+
+#[tauri::command]
+pub fn set_tick(
+    state: State<'_, AppState>,
+    key: String,
+    title: String,
+    on: bool,
+) -> Result<crate::install::SetupDto, String> {
+    crate::install::set_tick(&state.sessions, &key, &title, on)
+}
+
+#[tauri::command]
+pub async fn check_again(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<crate::install::SetupDto, String> {
+    let sessions = state.sessions.clone();
+    tauri::async_runtime::spawn_blocking(move || crate::install::check_again(&sessions, &key))
+        .await
+        .map_err(|e| format!("The check stopped unexpectedly ({e})."))?
+}
+
+#[tauri::command]
+pub fn close_install(state: State<'_, AppState>, key: String) {
+    crate::install::close_install(&state.sessions, &key);
+}

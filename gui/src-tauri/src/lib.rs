@@ -1,6 +1,7 @@
 mod art;
 mod commands;
 mod detail;
+mod install;
 mod model;
 mod settings;
 mod state;
@@ -19,6 +20,11 @@ pub fn run() {
             commands::load_builds,
             commands::choose_setting,
             commands::reset_settings,
+            commands::open_install,
+            commands::set_choice,
+            commands::set_tick,
+            commands::check_again,
+            commands::close_install,
         ])
         .run(tauri::generate_context!())
         .expect("the window failed to start");

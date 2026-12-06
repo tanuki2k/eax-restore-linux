@@ -20,6 +20,8 @@ pub struct AppState {
     /// The DSOAL and OpenAL Soft build lists, once GitHub (or the saved
     /// lookup) has answered; the settings screen lists only saved choices until then.
     pub builds: std::sync::Mutex<Option<eax_restore::build_choice::BuildInfo>>,
+    /// The install pages that are open, by game.
+    pub sessions: std::sync::Arc<crate::install::Sessions>,
 }
 
 impl AppState {
@@ -32,6 +34,7 @@ impl AppState {
             database: std::env::var_os("EAX_RESTORE_GAME_DATABASE_FILE").map(PathBuf::from),
             prefs_file: eax_restore::prefs::path(),
             builds: std::sync::Mutex::new(None),
+            sessions: Default::default(),
         })
     }
 
@@ -60,7 +63,7 @@ pub struct PrefsPatch {
 }
 
 /// The database and this PC's games, as the TUI builds them.
-fn entries(home: &Path, own_db: Option<&Path>) -> Result<Vec<games::Entry>, String> {
+pub(crate) fn entries(home: &Path, own_db: Option<&Path>) -> Result<Vec<games::Entry>, String> {
     let (db, _) = fetch::reload(own_db, home).map_err(|e| {
         let why = format!("{e:#}");
         if why.contains("game database") {

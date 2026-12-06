@@ -410,6 +410,27 @@ impl Panel {
     /// Looks at the game folder and everything around it, as the headless
     /// commands do.
     pub fn open(name: &str, dir: &Path, game: Option<Game>, home: &Path) -> Self {
+        // Tests start from the shipped defaults, whatever this PC saved, and
+        // fill the build lists in themselves rather than ask GitHub.
+        let prefs = if cfg!(test) {
+            crate::prefs::Prefs::default()
+        } else {
+            crate::prefs::Prefs::load()
+        };
+        Self::open_with(name, dir, game, home, prefs, !cfg!(test))
+    }
+
+    /// [`Panel::open`] with the player's defaults handed in, and whether to
+    /// look the build lists up from GitHub (a front end that has them already
+    /// hands them over with `set_build_info`).
+    pub fn open_with(
+        name: &str,
+        dir: &Path,
+        game: Option<Game>,
+        home: &Path,
+        prefs: crate::prefs::Prefs,
+        look_up_builds: bool,
+    ) -> Self {
         let pt = crate::cli::protontricks();
         // A library hands over the install's top folder; the game's files
         // go next to its exe, which can be folders below it.
@@ -450,15 +471,9 @@ impl Panel {
             info_scroll: 0,
             home: home.to_path_buf(),
             untested: ops::untested_from_env(),
-            // Tests start from the shipped defaults, whatever this PC saved.
-            prefs: if cfg!(test) {
-                crate::prefs::Prefs::default()
-            } else {
-                crate::prefs::Prefs::load()
-            },
+            prefs,
             dsoal_row: None,
-            // Tests fill the lists in themselves rather than ask GitHub.
-            builds_rx: (!cfg!(test)).then(|| crate::build_choice::spawn(home.to_path_buf())),
+            builds_rx: look_up_builds.then(|| crate::build_choice::spawn(home.to_path_buf())),
             build_info: None,
         };
         p.build();
@@ -1872,12 +1887,19 @@ impl Panel {
 
     /// Reads the game again, after a change or a "Check again".
     pub fn reload(&mut self) {
-        let fresh = Panel::open(
+        // The build lists are looked up again only if they never arrived.
+        let look_up = self.build_info.is_none() && self.builds_rx.is_some();
+        let mut fresh = Panel::open_with(
             &self.name,
             &self.facts.game_dir,
             self.game.clone(),
             &self.home,
+            self.prefs.clone(),
+            look_up,
         );
+        if let Some(info) = self.build_info.take() {
+            fresh.set_build_info(info);
+        }
         let changed = self.changed_disk;
         *self = fresh;
         self.changed_disk = changed;
