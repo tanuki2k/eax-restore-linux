@@ -124,13 +124,13 @@
           <span></span><span>{library.columns.game}</span><span class="wide">{library.columns.year}</span><span class="wide">{library.columns.store}</span><span>{library.columns.rating}</span><span>{library.columns.status}</span><span></span>
         </div>
         {#each shown as game (game.key)}
-          <GameCard {game} layout={kept.layout} onstar={star} {onopen} />
+          <GameCard {game} layout={kept.layout} active={kept.last === game.key} onstar={star} onopen={(g) => { kept.last = g.key; onopen(g); }} />
         {/each}
       </div>
     {:else}
       <div class="grid">
         {#each shown as game (game.key)}
-          <GameCard {game} layout={kept.layout} onstar={star} {onopen} />
+          <GameCard {game} layout={kept.layout} active={kept.last === game.key} onstar={star} onopen={(g) => { kept.last = g.key; onopen(g); }} />
         {/each}
       </div>
     {/if}
