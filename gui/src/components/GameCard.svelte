@@ -59,12 +59,16 @@
 
 <style>
   .card { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  /* Hovering a card lifts it and brings up a 2px brass edge; nothing stays once the pointer leaves. */
+  /* Hovering a card lifts it and brings up a 2px brass edge; nothing stays once the pointer leaves.
+     The edge is drawn over the cover, so the art can't cover it at the rounded corners. */
+  .card::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--brass); opacity: 0; pointer-events: none; }
   @media (prefers-reduced-motion: no-preference) {
-    .card { transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease; }
+    .card { transition: transform 0.16s ease, box-shadow 0.16s ease; }
+    .card::after { transition: opacity 0.16s ease; }
     .row { transition: background-color 0.12s ease; }
   }
-  .card:hover { transform: translateY(-3px); border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass), 0 10px 22px -10px #000c; }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 10px 22px -10px #000c; }
+  .card:hover::after { opacity: 1; }
   .row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .open { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; cursor: pointer; }
   .body { display: grid; gap: 9px; padding: 12px 13px 14px; }
