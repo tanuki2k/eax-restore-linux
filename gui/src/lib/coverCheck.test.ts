@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkCovers, resetCoverChecks } from "./coverCheck";
 
 beforeEach(resetCoverChecks);
+afterEach(() => vi.useRealTimers());
 
 describe("checkCovers", () => {
   it("reloads only when covers were saved, and looks once per scope", async () => {
@@ -16,5 +17,18 @@ describe("checkCovers", () => {
   });
   it("swallows a failed download", async () => {
     await expect(checkCovers("editor", async () => Promise.reject("no network"), vi.fn())).resolves.toBeUndefined();
+  });
+  it("reloads while the download is still going, so covers appear as they arrive", async () => {
+    vi.useFakeTimers();
+    const reload = vi.fn();
+    let finish!: (n: number) => void;
+    const done = checkCovers("library", () => new Promise<number>((r) => (finish = r)), reload, 1000);
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(reload).toHaveBeenCalledTimes(3);
+    finish(4);
+    await done;
+    expect(reload).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(reload).toHaveBeenCalledTimes(4);
   });
 });
