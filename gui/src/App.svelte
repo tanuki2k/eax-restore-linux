@@ -12,6 +12,9 @@
   import Settings from "./screens/Settings.svelte";
   import Editor from "./screens/Editor.svelte";
   import EditorGame from "./screens/EditorGame.svelte";
+  import Confirm from "./components/Confirm.svelte";
+  import { guard } from "./lib/guard.svelte";
+  import { editorText } from "./lib/strings";
 
   // Where the player is inside the Library: the list, a game's page, or a
   // step of installing or changing one.
@@ -46,11 +49,20 @@
     view = next;
   }
 
+  // Leaving an editor page with changes asks first; `pending` is where the player was heading.
+  let pending: (() => void) | null = $state(null);
+  function guarded(action: () => void) {
+    if (guard.dirty) pending = action;
+    else action();
+  }
+
   function go(s: Screen) {
-    leave();
-    screen = s;
-    editing = null;
-    view = { kind: "library" };
+    guarded(() => {
+      leave();
+      screen = s;
+      editing = null;
+      view = { kind: "library" };
+    });
   }
 
   function toGame(card: GameCard) {
@@ -58,6 +70,22 @@
     show({ kind: "game", card });
   }
 </script>
+
+{#if pending}
+  <Confirm
+    message={editorText.form.leaveAsk}
+    ok={editorText.form.leaveYes}
+    cancel={editorText.form.leaveStay}
+    danger
+    onok={() => {
+      guard.dirty = false;
+      const run = pending;
+      pending = null;
+      run?.();
+    }}
+    oncancel={() => (pending = null)}
+  />
+{/if}
 
 <div class="shell">
   <Sidebar active={screen} onnavigate={go} editor={editorOn} />
@@ -74,7 +102,7 @@
           <EditorGame
             folder={editing.folder}
             id={editing.id}
-            onback={() => (editing = null)}
+            onback={() => guarded(() => (editing = null))}
             onmoved={(to) => editing && (editing = { folder: to, id: editing.id })}
           />
         {/key}

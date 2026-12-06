@@ -5,19 +5,28 @@
   import SettingCards from "./SettingCards.svelte";
   import Confirm from "../Confirm.svelte";
   import type { Schema } from "../../lib/api";
+  import { tick as settle } from "svelte";
   import type { FormCtx } from "../../lib/form/ctx";
-  import { parseProblem, prune, sectionOf, setAt, removeAt, type Section } from "../../lib/form/paths";
+  import { parseProblem, pathKey, prune, sectionOf, setAt, removeAt, type Path, type Section } from "../../lib/form/paths";
   import { resolveRef } from "../../lib/form/schema";
   import { editorText } from "../../lib/strings";
   import "./form.css";
 
   let {
     game,
+    saved,
     schema,
     problems,
     checking,
     onchange,
-  }: { game: Record<string, unknown>; schema: Schema; problems: string[]; checking: boolean; onchange: () => void } = $props();
+  }: {
+    game: Record<string, unknown>;
+    saved: Record<string, unknown>;
+    schema: Schema;
+    problems: string[];
+    checking: boolean;
+    onchange: () => void;
+  } = $props();
 
   const t = editorText.form;
   let section: Section = $state("overview");
@@ -67,13 +76,43 @@
   const overview = ["name", "description", "released", "exe", "compatibility", "eax", "sources", "notes"];
   const tabs: Section[] = ["overview", "stores", "audio", "settings"];
 
-  // The jump arrives in a later task; for now a problem opens its section.
-  function jump(problem: string) {
-    section = sectionOf(parseProblem(problem).path);
+  /** Switches to the problem's section, opens the cards around it, then scrolls to it, flashes it and focuses it. */
+  async function jump(problem: string) {
+    const { path } = parseProblem(problem);
+    section = sectionOf(path);
+    revealPath = path;
+    await settle();
+    await settle();
+    // The exact field if it's there, else the nearest thing around it (a missing block shows its parent).
+    const all = [...document.querySelectorAll<HTMLElement>("[data-path]")];
+    for (let n = path.length; n >= 0; n--) {
+      const want = pathKey(path.slice(0, n));
+      const el = all.find((e) => e.getAttribute("data-path") === want);
+      if (!el) continue;
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.classList.add("flash");
+      setTimeout(() => el.classList.remove("flash"), 1400);
+      el.querySelector<HTMLElement>("input, select, textarea, button")?.focus({ preventScroll: true });
+      break;
+    }
+    revealPath = null;
   }
+  let revealPath: Path | null = $state(null);
+  const errors = $derived.by(() => {
+    const out: Record<string, string> = {};
+    for (const p of problems) {
+      const { path, message } = parseProblem(p);
+      const k = pathKey(path);
+      out[k] = out[k] ? `${out[k]} ${message}` : message;
+    }
+    return out;
+  });
   const fctx: FormCtx = {
     get root() { return schema; },
     get game() { return game; },
+    get saved() { return saved; },
+    get errors() { return errors; },
+    get reveal() { return revealPath; },
     change: changed,
   };
 </script>
@@ -148,6 +187,8 @@
   .stack { display: grid; gap: 12px; }
   .stack h3 { margin: 4px 0 0; font-size: 14px; }
   .note { margin: 0; color: var(--brass); font-size: 12.5px; }
+  :global(.flash) { animation: flash 1.4s ease-out; }
+  @keyframes flash { from { background: rgb(224 112 90 / 0.28); } to { background: transparent; } }
   .row { display: flex; justify-content: space-between; align-items: center; }
   .quiet, .add { padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); color: var(--text); cursor: pointer; }
   .add { justify-self: start; }

@@ -8,12 +8,14 @@
     wide = false,
     req = false,
     pkey = "",
+    error = "",
+    unsaved = false,
     extra,
     children,
-  }: { label: string; help?: string; wide?: boolean; req?: boolean; pkey?: string; extra?: Snippet; children: Snippet } = $props();
+  }: { label: string; help?: string; wide?: boolean; req?: boolean; pkey?: string; error?: string; unsaved?: boolean; extra?: Snippet; children: Snippet } = $props();
 </script>
 
-<div class="f" class:wide data-path={pkey || undefined}>
+<div class="f" class:wide class:unsaved class:bad={!!error} data-path={pkey || undefined}>
   <div class="flabel">
     <span>{label}{#if req}<b class="req" aria-hidden="true">*</b>{/if}</span>
     {#if help}<span class="qm" title={help} role="img" aria-label="What is this?">?</span>{/if}
@@ -22,4 +24,11 @@
     {@render children()}
     {#if extra}{@render extra()}{/if}
   </div>
+  {#if error}<div class="err" role="alert">{error}</div>{/if}
 </div>
+
+<style>
+  .unsaved { border-left: 3px solid var(--brass); padding-left: 8px; }
+  .bad :global(input), .bad :global(select), .bad :global(textarea) { border-color: var(--red); }
+  .err { color: var(--red); font-size: 12px; }
+</style>

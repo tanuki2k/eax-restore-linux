@@ -7,6 +7,7 @@
   import type { FormCtx } from "../../lib/form/ctx";
   import { ALSOFT_CHOICES, BASES, BASE_HELP, human } from "../../lib/form/labels";
   import { isUrl, joinLocation, rowFromSource, sourceFromRow, splitLocation } from "../../lib/form/rows";
+  import { isUnsaved } from "../../lib/form/unsaved";
   import { getAt, pathKey, setAt, type Path } from "../../lib/form/paths";
   import { fieldKind, noneLabel, resolveRef } from "../../lib/form/schema";
   import { editorText as t } from "../../lib/strings";
@@ -16,6 +17,8 @@
   const s = $derived(resolveRef(ctx.root, schema));
   const kind = $derived(fieldKind(ctx.root, schema, name));
   const key = $derived(pathKey(path));
+  const error = $derived(ctx.errors[key] ?? "");
+  const unsaved = $derived(isUnsaved(ctx.game, ctx.saved, path));
   const lab = $derived(label ?? human(name));
   // A description written beside a $ref is about this field, so it wins over the shared definition's.
   const help = $derived((schema?.description as string | undefined) ?? (s.description as string | undefined) ?? "");
@@ -42,7 +45,7 @@
 </script>
 
 {#if route === "locations"}
-  <Field pkey={key} label={lab} {help} wide>
+  <Field pkey={key} {error} {unsaved} label={lab} {help} wide>
     <ListField items={list as string[]} blank="game_exe:" addLabel={t.form.addLocation} reorder onchange={(next) => set(next)}>
       {#snippet row(item, update)}
         {@const loc = splitLocation(item)}
@@ -55,7 +58,7 @@
     </ListField>
   </Field>
 {:else if route === "sources"}
-  <Field pkey={key} label={lab} {help} wide>
+  <Field pkey={key} {error} {unsaved} label={lab} {help} wide>
     <ListField items={list} blank="" addLabel={t.form.addSource} reorder onchange={(next) => set(next)}>
       {#snippet row(item, update)}
         {@const r = rowFromSource(item)}
@@ -72,14 +75,14 @@
     </ListField>
   </Field>
 {:else if route === "choice"}
-  <Field pkey={key} label={lab} {help}>
+  <Field pkey={key} {error} {unsaved} label={lab} {help}>
     <select value={typeof value === "string" ? value : ""} onchange={(e) => set(e.currentTarget.value)}>
       <option value="">{noneLabel(path, s)}</option>
       {#each choiceList as o}<option value={o}>{o}</option>{/each}
     </select>
   </Field>
 {:else if kind === "group"}
-  <div class="group" data-path={key}>
+  <div class="group" class:unsaved data-path={key}>
     <div class="flabel">{lab}{#if help}<span class="qm" title={help}>?</span>{/if}</div>
     <div class="grid">
       {#each Object.entries(s.properties ?? {}) as [k, sub] (k)}
@@ -90,21 +93,21 @@
     </div>
   </div>
 {:else if kind === "enum"}
-  <Field pkey={key} label={lab} {help}>
+  <Field pkey={key} {error} {unsaved} label={lab} {help}>
     <select value={typeof value === "string" ? value : ""} onchange={(e) => set(e.currentTarget.value)}>
       <option value="">{noneLabel(path, s)}</option>
       {#each options as o}<option value={o}>{o}</option>{/each}
     </select>
   </Field>
 {:else if kind === "boolean"}
-  <Field pkey={key} label={lab} {help}>
+  <Field pkey={key} {error} {unsaved} label={lab} {help}>
     <label class="switch">
       <input type="checkbox" checked={!!value} onchange={(e) => set(e.currentTarget.checked || undefined)} />
       <span class="muted">{value ? "Yes" : "No"}</span>
     </label>
   </Field>
 {:else if kind === "integer"}
-  <Field pkey={key} label={lab} {help} req={name === "id"}>
+  <Field pkey={key} {error} {unsaved} label={lab} {help} req={name === "id"}>
     <input
       type="number"
       value={typeof value === "number" ? value : ""}
@@ -112,7 +115,7 @@
     />
   </Field>
 {:else if kind === "text" || kind === "long"}
-  <Field pkey={key} label={lab} {help} wide={kind === "long"} req={name === "name"}>
+  <Field pkey={key} {error} {unsaved} label={lab} {help} wide={kind === "long"} req={name === "name"}>
     {#if kind === "long"}
       <textarea maxlength={s.maxLength} value={text} oninput={(e) => set(e.currentTarget.value)}></textarea>
     {:else}
@@ -123,11 +126,11 @@
     {/snippet}
   </Field>
 {:else if kind === "chips"}
-  <Field pkey={key} label={lab} {help}>
+  <Field pkey={key} {error} {unsaved} label={lab} {help}>
     <Chips {options} {selected} onchange={(next) => set(next)} />
   </Field>
 {:else if kind === "list"}
-  <Field pkey={key} label={lab} {help} wide>
+  <Field pkey={key} {error} {unsaved} label={lab} {help} wide>
     <ListField items={list as string[]} blank="" addLabel={t.form.addItem} reorder onchange={(next) => set(next)}>
       {#snippet row(item, update)}
         <input type="text" value={item} oninput={(e) => update(e.currentTarget.value)} />
@@ -135,7 +138,11 @@
     </ListField>
   </Field>
 {:else}
-  <Field pkey={key} label={lab} {help} wide>
+  <Field pkey={key} {error} {unsaved} label={lab} {help} wide>
     <span class="muted">{kind === "unsupported" ? t.form.unsupported : t.form.useJson}</span>
   </Field>
 {/if}
+
+<style>
+  .group.unsaved { border-left: 3px solid var(--brass); }
+</style>

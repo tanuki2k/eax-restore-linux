@@ -7,6 +7,7 @@
   import type { Schema } from "../../lib/api";
   import type { FormCtx } from "../../lib/form/ctx";
   import { setAt } from "../../lib/form/paths";
+  import { isUnsaved, revertAt } from "../../lib/form/unsaved";
   import { resolveRef } from "../../lib/form/schema";
   import { changeCount, clearVerifiedOnEdit, moveBetween, moveItem, unverifiedCount } from "../../lib/form/settings";
   import { editorText } from "../../lib/strings";
@@ -33,6 +34,19 @@
 
   const other = $derived(kind === "audio_settings" ? "optional_settings" : "audio_settings");
   const condition = (s: Setting) => [...(s.only_if?.stores ?? []), ...(s.only_if?.speakers ?? [])].join(", ");
+
+  // A problem inside a closed card opens it.
+  $effect(() => {
+    const r = ctx.reveal;
+    if (r && r[0] === "game_config" && r[1] === kind && typeof r[2] === "number") {
+      const s = items[r[2]];
+      if (s) opened.set(s, true);
+    }
+  });
+  function undo(i: number) {
+    revertAt(ctx.game, ctx.saved, ["game_config", kind, i]);
+    ctx.change();
+  }
 
   function put(list: Setting[]) {
     setAt(ctx.game, ["game_config", kind], list, { keep: true });
@@ -77,7 +91,7 @@
     {#if items.length > 0 && unverifiedCount(items) > 0}<span class="pill warn">{t.notVerified(unverifiedCount(items))}</span>{/if}
   </h3>
   {#each items as s, i (s)}
-    <div class="card" data-path={JSON.stringify(["game_config", kind, i])}>
+    <div class="card" class:unsaved={isUnsaved(ctx.game, ctx.saved, ["game_config", kind, i])} data-path={JSON.stringify(["game_config", kind, i])}>
       <header>
         <button class="title" aria-expanded={isOpen(s)} onclick={() => opened.set(s, !isOpen(s))}>
           <span class="caret">{isOpen(s) ? "▾" : "▸"}</span>
@@ -86,6 +100,9 @@
         {#if condition(s)}<span class="pill">{t.onlyIf(condition(s))}</span>{/if}
         <span class="pill">{t.changesCount(changeCount(s))}</span>
         <VerifiedChip verified={!!s.verified} onchange={(on) => setVerified(s, on)} />
+        {#if isUnsaved(ctx.game, ctx.saved, ["game_config", kind, i])}
+          <button class="undo" title={t.undoHelp} onclick={() => undo(i)}>{t.undo}</button>
+        {/if}
         <button class="icon" aria-label={t.moveUp} title={t.moveUp} disabled={i === 0} onclick={() => move(i, -1)}>↑</button>
         <button class="icon" aria-label={t.moveDown} title={t.moveDown} disabled={i === items.length - 1} onclick={() => move(i, 1)}>↓</button>
       </header>
@@ -138,5 +155,6 @@
   .title { background: none; border: 0; }
   .icon:disabled { opacity: 0.4; cursor: default; }
   .danger { color: var(--red); }
+  .card.unsaved { border-left: 3px solid var(--brass); }
   .add { justify-self: start; }
 </style>

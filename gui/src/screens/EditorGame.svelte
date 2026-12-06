@@ -13,6 +13,8 @@
   } from "../lib/api";
   import { diffLines, isGameObject, unsavedEdits } from "../lib/editor";
   import { prune } from "../lib/form/paths";
+  import { guard } from "../lib/guard.svelte";
+  import Confirm from "../components/Confirm.svelte";
   import Form from "../components/form/Form.svelte";
   import { editorText as t } from "../lib/strings";
 
@@ -31,6 +33,9 @@
   // The form edits this object in place; the JSON view edits `text`. Switching converts one into the other.
   let view: "form" | "json" = $state("form");
   let game: Record<string, unknown> = $state({});
+  // The game as last saved, for marking and undoing what differs.
+  let savedGame: Record<string, unknown> = $state({});
+  let asking = $state(false);
   let schema: Schema | null = $state(null);
   let liveProblems: string[] = $state([]);
   let checking = $state(false);
@@ -39,6 +44,18 @@
   /** What would be written now, as text, from whichever view is showing. */
   const currentText = () => (view === "form" ? JSON.stringify(prune(game), null, 2) : text);
   const dirty = $derived(unsavedEdits(currentText(), savedText));
+  $effect(() => {
+    guard.dirty = dirty;
+    return () => (guard.dirty = false);
+  });
+
+  function revertAll() {
+    asking = false;
+    game = JSON.parse(savedText);
+    text = savedText;
+    error = null;
+    edited();
+  }
 
   function edited() {
     saved = false;
@@ -112,6 +129,7 @@
       problems = r.errors;
       text = r.json;
       game = JSON.parse(r.json);
+      savedGame = JSON.parse(r.json);
       savedText = r.json;
       saved = true;
       preview = null;
@@ -127,6 +145,7 @@
       const loadedGame = await editorGame(folder, id);
       text = JSON.stringify(loadedGame, null, 2);
       game = loadedGame as Record<string, unknown>;
+      savedGame = JSON.parse(text);
       savedText = text;
       schema = await editorSchema();
       edited();
@@ -150,12 +169,13 @@
       <button role="tab" aria-selected={view === "json"} class:on={view === "json"} onclick={() => show("json")}>{t.form.viewJson}</button>
     </div>
     {#if view === "form" && schema}
-      <Form {game} {schema} problems={liveProblems} {checking} onchange={edited} />
+      <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} onchange={edited} />
     {:else}
       <textarea spellcheck="false" bind:value={text} oninput={() => (saved = false)} aria-label={id}></textarea>
     {/if}
     <div class="actions">
       {#if saved}<span class="mute">{t.saved}</span>{/if}
+      {#if dirty}<button onclick={() => (asking = true)}>{t.form.revertAll}</button>{/if}
       {#if tools}<button disabled={dirty} title={dirty ? t.moveUnsaved : ""} onclick={move}>{folder === "games" ? t.moveToDrafts : t.moveToDatabase}</button>{/if}
       <button class="primary" onclick={ask}>{t.review}</button>
     </div>
@@ -169,6 +189,10 @@
     {/if}
   {/if}
 </section>
+
+{#if asking}
+  <Confirm message={t.form.revertAsk} ok={t.form.revertYes} cancel={t.cancel} danger onok={revertAll} oncancel={() => (asking = false)} />
+{/if}
 
 {#if review}
   <div class="backdrop" role="presentation">
