@@ -1,5 +1,5 @@
 import { editorGames, editorStale, getEditor, prepareEditor, rebuildDatabase } from "./api";
-import type { EditorRow } from "./editor";
+import type { EditorGroup, EditorRow, EditorSort } from "./editor";
 
 /** What the editor's sidebar list and its page share: the profiles and the state of the files behind them. */
 export const ed = $state({
@@ -15,6 +15,11 @@ export const ed = $state({
   // Kept here so the search is still there after a trip to the Library.
   query: "",
   shut: [] as string[],
+  // The front page's filters and layout, kept for the same reason.
+  group: "all" as EditorGroup,
+  store: "",
+  sort: "name" as EditorSort,
+  layout: "grid" as "grid" | "list",
 });
 
 export async function loadEditorList() {

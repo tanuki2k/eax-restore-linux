@@ -104,3 +104,66 @@ export function groupByRating(rows: EditorRow[]): { group: string; rows: EditorR
   const rank = (k: string) => (k === "draft" ? Infinity : GROUP_ORDER.includes(k) ? GROUP_ORDER.indexOf(k) : GROUP_ORDER.length);
   return [...groups].map(([group, rows]) => ({ group, rows })).sort((a, b) => rank(a.group) - rank(b.group));
 }
+
+export type EditorGroup = "all" | "verified" | "playable" | "unknown" | "unsupported" | "draft";
+export type EditorSort = "name" | "rating";
+
+const RATINGS = ["verified", "playable", "unknown", "unsupported"];
+
+/** The group a profile counts under: its rating, with anything unrecognised as unknown, and every draft as a draft. */
+function groupOf(r: EditorRow): EditorGroup {
+  if (r.folder === "drafts") return "draft";
+  return (RATINGS.includes(r.compatibility) ? r.compatibility : "unknown") as EditorGroup;
+}
+
+/** The chips above the grid: All, each rating, and Draft when there are drafts, each with its count. */
+export function editorChips(rows: EditorRow[]): { id: EditorGroup; count: number }[] {
+  const count = (g: EditorGroup) => rows.filter((r) => groupOf(r) === g).length;
+  const chips: { id: EditorGroup; count: number }[] = [
+    { id: "all", count: rows.length },
+    ...RATINGS.map((id) => ({ id: id as EditorGroup, count: count(id as EditorGroup) })),
+  ];
+  if (count("draft") > 0) chips.push({ id: "draft", count: count("draft") });
+  return chips;
+}
+
+/** Rows in a rating group, from a store, and matching every word of the search. */
+export function filterEditorRows(
+  rows: EditorRow[],
+  f: { group: EditorGroup; query: string; store: string },
+): EditorRow[] {
+  const words = f.query.toLowerCase().split(/\s+/).filter(Boolean);
+  return rows.filter((r) => {
+    if (f.group !== "all" && groupOf(r) !== f.group) return false;
+    if (f.store === "steam" && r.steam == null) return false;
+    if (f.store === "gog" && r.gog == null) return false;
+    const name = r.name.toLowerCase();
+    return words.every((w) => name.includes(w));
+  });
+}
+
+/** By name, or by rating (verified first, drafts last) with ties by name. */
+export function sortEditorRows(rows: EditorRow[], key: EditorSort): EditorRow[] {
+  const rank = (r: EditorRow) => {
+    const g = groupOf(r);
+    return g === "draft" ? RATINGS.length : RATINGS.indexOf(g);
+  };
+  return [...rows].sort(
+    (a, b) => (key === "rating" ? rank(a) - rank(b) : 0) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+  );
+}
+
+export interface EditorTag {
+  kind: "draft" | "changed" | "notbuilt" | "unverified";
+  text: string;
+}
+
+/** What to flag on a card: a draft, a file that differs from the built database or isn't in it, and unverified settings. */
+export function editorTags(r: EditorRow): EditorTag[] {
+  const tags: EditorTag[] = [];
+  if (r.folder === "drafts") tags.push({ kind: "draft", text: "Draft" });
+  const b = buildTag(r);
+  if (b) tags.push(b.kind === "changed" ? { kind: "changed", text: "Changed" } : { kind: "notbuilt", text: "Not built" });
+  if (r.unverified > 0) tags.push({ kind: "unverified", text: `${r.unverified} unverified` });
+  return tags;
+}
