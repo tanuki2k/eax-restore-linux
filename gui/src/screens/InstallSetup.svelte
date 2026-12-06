@@ -176,7 +176,7 @@
   .back, .gate button, .checks + .verdict + button, .primary {
     padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer;
   }
-  .back { margin-bottom: 18px; }
+  .back { position: sticky; top: 10px; z-index: 5; margin-bottom: 18px; }
   .primary { background: var(--brass); border-color: var(--brass); color: #11161a; font-weight: 600; }
   .primary:disabled { opacity: 0.5; cursor: default; }
   .gate { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }

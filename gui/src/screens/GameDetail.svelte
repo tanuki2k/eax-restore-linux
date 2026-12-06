@@ -82,7 +82,7 @@
 
 <style>
   section { padding: 22px 28px; max-width: 900px; }
-  .back { margin-bottom: 18px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+  .back { position: sticky; top: 10px; z-index: 5; margin-bottom: 18px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
   .hero { display: flex; gap: 24px; margin-bottom: 18px; }
   .cover { flex: 0 0 180px; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; }
   .info { display: grid; gap: 8px; align-content: start; }

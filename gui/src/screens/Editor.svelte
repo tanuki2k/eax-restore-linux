@@ -143,7 +143,8 @@
   h1 { font-size: 22px; }
   .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
-  .bar { display: flex; gap: 10px; align-items: center; margin: 16px 0; }
+  /* Stays at the top of the window while the profiles scroll under it. */
+  .bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 10px; align-items: center; margin: 0 0 12px; padding: 12px 0; background: var(--bg); }
   .bar input[type="search"] { flex: 1; }
   .count { white-space: nowrap; }
   ul { list-style: none; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }

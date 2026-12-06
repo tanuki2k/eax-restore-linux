@@ -69,5 +69,5 @@
   .tile:hover { border-color: var(--brass); }
   .games { display: grid; gap: 6px; padding: 0; list-style: none; margin-top: 8px; }
   .games button, .back, section > button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); cursor: pointer; }
-  .back { margin-bottom: 8px; }
+  .back { position: sticky; top: 10px; z-index: 5; margin-bottom: 8px; }
 </style>

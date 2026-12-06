@@ -180,7 +180,7 @@
 <style>
   .form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 22px; align-items: start; }
   .main { min-width: 0; display: grid; gap: 14px; }
-  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+  .tabs { position: sticky; top: var(--head-h, 0px); z-index: 15; display: flex; gap: 4px; border-bottom: 1px solid var(--line); background: var(--bg); }
   .tabs button { position: relative; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--mute); cursor: pointer; }
   .tabs button.on { color: var(--text); border-bottom-color: var(--brass); }
   .dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--red); }

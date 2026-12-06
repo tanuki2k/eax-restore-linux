@@ -158,16 +158,20 @@
 </script>
 
 <section>
-  <button class="back" onclick={onback}>← {t.back}</button>
-  <h1>{id}</h1>
+  <div class="head">
+    <button class="back" onclick={onback}>← {t.back}</button>
+    <h1>{id}</h1>
+    {#if loaded}
+      <div class="views" role="tablist">
+        <button role="tab" aria-selected={view === "form"} class:on={view === "form"} onclick={() => show("form")}>{t.form.viewForm}</button>
+        <button role="tab" aria-selected={view === "json"} class:on={view === "json"} onclick={() => show("json")}>{t.form.viewJson}</button>
+      </div>
+    {/if}
+  </div>
   {#if !loaded && !error}<p class="mute">{t.loading}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   {#if loaded}
-    <div class="views" role="tablist">
-      <button role="tab" aria-selected={view === "form"} class:on={view === "form"} onclick={() => show("form")}>{t.form.viewForm}</button>
-      <button role="tab" aria-selected={view === "json"} class:on={view === "json"} onclick={() => show("json")}>{t.form.viewJson}</button>
-    </div>
     {#if view === "form" && schema}
       <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} onchange={edited} />
     {:else}
@@ -214,11 +218,14 @@
 {/if}
 
 <style>
-  section { padding: 22px 28px; max-width: 1280px; }
-  .views { display: inline-flex; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  /* The row of back, name and view switch stays at the top; the form's section tabs pin just under it. */
+  section { --head-h: 56px; padding: 0 28px 22px; max-width: 1280px; }
+  .head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; height: var(--head-h); background: var(--bg); }
+  .head h1 { flex: 1; margin: 0; font-size: 20px; }
+  .views { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .views button { border: 0; border-radius: 0; background: var(--panel); color: var(--mute); }
   .views button.on { background: var(--panel2); color: var(--text); }
-  h1 { margin: 10px 0 14px; font-size: 22px; font-family: var(--mono); }
+  h1 { font-family: var(--mono); }
   h2 { margin: 18px 0 8px; font-size: 14px; }
   .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
