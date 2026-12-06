@@ -224,3 +224,6 @@ export async function onLibraryStale(cb: () => void): Promise<() => void> {
 export async function onCloseBlocked(cb: () => void): Promise<() => void> {
   return listen("close-blocked", () => cb());
 }
+
+/** Downloads covers no launcher has; resolves with how many arrived. */
+export const fetchCovers = (): Promise<number> => invoke("fetch_covers");

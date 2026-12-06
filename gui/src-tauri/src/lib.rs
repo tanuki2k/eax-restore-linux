@@ -1,5 +1,6 @@
 mod art;
 mod commands;
+mod covers;
 mod detail;
 mod install;
 mod model;
@@ -51,6 +52,7 @@ pub fn run() {
             commands::run_snapshot,
             commands::dismiss_run,
             commands::quit_now,
+            commands::fetch_covers,
         ])
         .run(tauri::generate_context!())
         .expect("the window failed to start");

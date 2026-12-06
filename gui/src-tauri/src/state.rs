@@ -199,6 +199,21 @@ pub fn apply_patch(prefs_file: &Path, patch: &PrefsPatch) -> Result<(), String> 
     })
 }
 
+/// Downloads covers for the games on this PC that no launcher has art for.
+/// Returns how many it saved, so the window knows whether to reload.
+pub fn fetch_covers(
+    home: &Path,
+    own_db: Option<&Path>,
+    get: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Result<usize, String> {
+    let wants: Vec<_> = entries(home, own_db)?
+        .iter()
+        .filter(|e| e.path.is_some() && art::cover_for(e, home).is_none())
+        .map(crate::covers::Want::of)
+        .collect();
+    Ok(crate::covers::fetch(home, &wants, get))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

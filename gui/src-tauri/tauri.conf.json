@@ -26,7 +26,8 @@
         "scope": [
           "$HOME/.steam/**",
           "$HOME/.local/share/Steam/**",
-          "$HOME/.config/heroic/**"
+          "$HOME/.config/heroic/**",
+          "$HOME/.local/share/eax-restore-linux/covers/**"
         ]
       }
     }

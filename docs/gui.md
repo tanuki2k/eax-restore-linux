@@ -10,7 +10,7 @@ A desktop window for the same job as the script and the terminal app: find the c
 - Installs the fix into a game, changes its choices later, and uninstalls it. You see what will change before anything does, and the answers it asks for during an install (such as closing Steam) come up in the window.
 - Has a Settings page with the same defaults as the terminal app's settings screen. Change one in either and the other shows it.
 
-Covers come from the art Steam and Heroic have already saved on your PC. A game without one gets a plain coloured cover with its name.
+Covers come from the art Steam and Heroic have already saved on your PC. For a game neither has art for, the app downloads one once, from Steam's image server by the game's Steam id, or from GOG's by its GOG id, and keeps it in `~/.local/share/eax-restore-linux/covers`. That needs `curl`, and the only thing it sends is that id. A game that has no art anywhere is asked about again after a week, and until then gets a plain coloured cover with its name.
 
 ## What it can't do yet
 

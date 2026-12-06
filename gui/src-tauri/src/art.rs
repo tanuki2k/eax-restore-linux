@@ -1,4 +1,5 @@
 //! Cover art, from what Steam and Heroic already cached on this machine.
+//! A game neither has art for falls back to one `covers` downloaded earlier.
 //! Every failure is `None`: a game without art gets the gradient cover.
 //!
 //! Steam keeps `<steam>/appcache/librarycache/<appid>/library_600x900.jpg`,
@@ -36,7 +37,10 @@ pub fn cover_for(e: &Entry, home: &Path) -> Option<PathBuf> {
             return Some(art);
         }
     }
-    e.path.as_deref().and_then(|p| heroic_cover(home, p))
+    e.path
+        .as_deref()
+        .and_then(|p| heroic_cover(home, p))
+        .or_else(|| crate::covers::cached(home, &crate::covers::Want::of(e)))
 }
 
 fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
@@ -345,5 +349,19 @@ mod tests {
             br#"{"games":[{"app_name":"42","art_cover":"https://x/cover"}]}"#,
         );
         assert_eq!(heroic_cover(home.path(), Path::new("/games/magic")), None);
+    }
+
+    #[test]
+    fn a_downloaded_cover_is_used_when_no_launcher_has_one() {
+        let home = tempfile::tempdir().unwrap();
+        let db = eax_restore::db::Database::parse(
+            r#"{"games":[{"id":"g","name":"G","exe":"g.exe","stores":{"steam":{"id":7}},"eax":{"api":"directsound3d"}}]}"#,
+        )
+        .unwrap();
+        let entry = Entry::database_only(db.games[0].clone());
+        assert_eq!(cover_for(&entry, home.path()), None);
+        let kept = crate::covers::dir(home.path()).join("steam-7.jpg");
+        put(&kept, b"jpg");
+        assert_eq!(cover_for(&entry, home.path()), Some(kept));
     }
 }

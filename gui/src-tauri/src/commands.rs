@@ -241,3 +241,14 @@ pub fn dismiss_run(state: State<'_, AppState>) {
 pub fn quit_now(app: tauri::AppHandle) {
     app.exit(0);
 }
+
+/// Fetches missing covers after the list is on screen, which can take a while.
+#[tauri::command]
+pub async fn fetch_covers(state: State<'_, AppState>) -> Result<usize, String> {
+    let (home, database) = (state.home.clone(), state.database.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        state::fetch_covers(&home, database.as_deref(), &crate::covers::curl)
+    })
+    .await
+    .map_err(|e| format!("The cover download stopped unexpectedly ({e})."))?
+}

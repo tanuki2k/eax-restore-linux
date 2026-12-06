@@ -13,7 +13,9 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   script. A change to engine behaviour goes in bash and Rust as CLAUDE.md says, and the
   GUI picks it up.
 - **Rust side:** `model.rs` (a game as a card), `art.rs` (cover art from Steam's and
-  Heroic's own caches; no outside requests), `detail.rs` (the game page), `settings.rs`
+  Heroic's own caches, then from `covers.rs`'s kept downloads) and `covers.rs` (downloads
+  one cover by Steam or GOG id with `curl`, into `~/.local/share/eax-restore-linux/covers`;
+  the downloader is passed in so tests never use the network), `detail.rs` (the game page), `settings.rs`
   (the settings rows, served from the TUI's `prefs_fields`), `state.rs` (plain
   functions over paths, where the tests are), `commands.rs` (thin wrappers the window calls).
 - **Install flow:** `install.rs` keeps one `Session { panel, pending }` per open game, in

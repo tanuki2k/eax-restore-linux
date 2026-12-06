@@ -1,0 +1,294 @@
+//! Covers for games no launcher has art for, downloaded once and kept.
+//!
+//! Steam's own image server has one for nearly every game by its Steam id,
+//! and GOG's catalogue has one by its GOG id, so the database's ids are enough:
+//! no search by name and no key. A game that comes up empty is left alone for a
+//! week, so a game with no art anywhere isn't asked about on every start.
+
+use eax_restore::games::Entry;
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, SystemTime};
+
+const RETRY_AFTER: Duration = Duration::from_secs(7 * 24 * 3600);
+
+/// The store ids a game's cover can be found by.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Want {
+    pub steam: Option<u64>,
+    pub gog: Option<u64>,
+}
+
+impl Want {
+    pub fn of(e: &Entry) -> Want {
+        let stores = e.game.as_ref().map(|g| &g.stores);
+        Want {
+            steam: stores.and_then(|s| s.steam.as_ref()).map(|s| s.id),
+            gog: stores.and_then(|s| s.gog.as_ref()).map(|s| s.id),
+        }
+    }
+
+    /// The file name the cover is kept under.
+    fn stem(&self) -> Option<String> {
+        match (self.steam, self.gog) {
+            (Some(id), _) => Some(format!("steam-{id}")),
+            (None, Some(id)) => Some(format!("gog-{id}")),
+            _ => None,
+        }
+    }
+}
+
+pub fn dir(home: &Path) -> PathBuf {
+    home.join(".local/share/eax-restore-linux/covers")
+}
+
+pub fn cached(home: &Path, w: &Want) -> Option<PathBuf> {
+    let path = dir(home).join(format!("{}.jpg", w.stem()?));
+    fs::metadata(&path)
+        .is_ok_and(|m| m.is_file() && m.len() > 0)
+        .then_some(path)
+}
+
+/// Has an id to ask by, no cover yet, and no recent empty answer.
+pub fn needs_download(home: &Path, w: &Want) -> bool {
+    let Some(stem) = w.stem() else { return false };
+    if cached(home, w).is_some() {
+        return false;
+    }
+    let tried = fs::metadata(dir(home).join(format!("{stem}.none")))
+        .and_then(|m| m.modified())
+        .ok();
+    tried.is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > RETRY_AFTER)
+}
+
+fn is_image(b: &[u8]) -> bool {
+    b.starts_with(&[0xFF, 0xD8, 0xFF]) || b.starts_with(&[0x89, b'P', b'N', b'G'])
+}
+
+fn steam_urls(id: u64) -> [String; 2] {
+    ["library_600x900.jpg", "header.jpg"]
+        .map(|f| format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/{f}"))
+}
+
+/// GOG's catalogue says where a game's tall cover is.
+fn gog_url(id: u64, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
+    let body = get(&format!(
+        "https://gamesdb.gog.com/platforms/gog/external_releases/{id}"
+    ))?;
+    let json: Value = serde_json::from_slice(&body).ok()?;
+    let format = json["game"]["vertical_cover"]["url_format"].as_str()?;
+    // An empty formatter is the image at its full size.
+    Some(format.replace("{formatter}", "").replace("{ext}", "jpg"))
+}
+
+fn download(w: &Want, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
+    let from_steam = w
+        .steam
+        .into_iter()
+        .flat_map(steam_urls)
+        .find_map(|u| get(&u).filter(|b| is_image(b)));
+    from_steam.or_else(|| {
+        let url = gog_url(w.gog?, get)?;
+        get(&url).filter(|b| is_image(b))
+    })
+}
+
+/// Downloads what's wanted and returns how many covers were saved.
+pub fn fetch(home: &Path, wants: &[Want], get: &dyn Fn(&str) -> Option<Vec<u8>>) -> usize {
+    let folder = dir(home);
+    if fs::create_dir_all(&folder).is_err() {
+        return 0;
+    }
+    let mut saved = 0;
+    for w in wants.iter().filter(|w| needs_download(home, w)) {
+        let Some(stem) = w.stem() else { continue };
+        match download(w, get) {
+            Some(bytes) if fs::write(folder.join(format!("{stem}.jpg")), &bytes).is_ok() => {
+                let _ = fs::remove_file(folder.join(format!("{stem}.none")));
+                saved += 1;
+            }
+            _ => {
+                let _ = fs::write(folder.join(format!("{stem}.none")), b"");
+            }
+        }
+    }
+    saved
+}
+
+/// One download with curl, the way the rest of the app fetches things.
+pub fn curl(url: &str) -> Option<Vec<u8>> {
+    let out = Command::new("curl")
+        .args(["-fsSL", "--connect-timeout", "5", "--max-time", "20", url])
+        .output()
+        .ok()?;
+    out.status.success().then_some(out.stdout)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::fs;
+
+    const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+
+    fn want(steam: Option<u64>, gog: Option<u64>) -> Want {
+        Want { steam, gog }
+    }
+
+    /// A downloader that knows some addresses and records every request.
+    fn net<'a>(
+        known: &'a [(&'a str, &'a [u8])],
+        asked: &'a RefCell<Vec<String>>,
+    ) -> impl Fn(&str) -> Option<Vec<u8>> + 'a {
+        move |url| {
+            asked.borrow_mut().push(url.to_string());
+            known
+                .iter()
+                .find(|(u, _)| *u == url)
+                .map(|(_, b)| b.to_vec())
+        }
+    }
+
+    const STEAM_COVER: &str =
+        "https://cdn.cloudflare.steamstatic.com/steam/apps/7/library_600x900.jpg";
+    const STEAM_HEADER: &str = "https://cdn.cloudflare.steamstatic.com/steam/apps/7/header.jpg";
+
+    #[test]
+    fn a_steam_cover_is_downloaded_and_kept() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        let got = fetch(
+            home.path(),
+            &[want(Some(7), None)],
+            &net(&[(STEAM_COVER, JPEG)], &asked),
+        );
+        assert_eq!(got, 1);
+        assert_eq!(
+            fs::read(cached(home.path(), &want(Some(7), None)).unwrap()).unwrap(),
+            JPEG
+        );
+    }
+
+    #[test]
+    fn the_header_is_used_when_there_is_no_tall_cover() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        fetch(
+            home.path(),
+            &[want(Some(7), None)],
+            &net(&[(STEAM_HEADER, JPEG)], &asked),
+        );
+        assert_eq!(*asked.borrow(), [STEAM_COVER, STEAM_HEADER]);
+        assert!(cached(home.path(), &want(Some(7), None)).is_some());
+    }
+
+    #[test]
+    fn a_gog_cover_comes_from_the_address_gog_gives() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        let api = "https://gamesdb.gog.com/platforms/gog/external_releases/99";
+        let json: &[u8] =
+            br#"{"game":{"vertical_cover":{"url_format":"https://images.gog.com/abc{formatter}.{ext}"}}}"#;
+        let got = fetch(
+            home.path(),
+            &[want(None, Some(99))],
+            &net(
+                &[(api, json), ("https://images.gog.com/abc.jpg", JPEG)],
+                &asked,
+            ),
+        );
+        assert_eq!(got, 1);
+        assert!(cached(home.path(), &want(None, Some(99))).is_some());
+    }
+
+    #[test]
+    fn steam_is_tried_before_gog_and_gog_is_skipped_once_steam_has_it() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        fetch(
+            home.path(),
+            &[want(Some(7), Some(99))],
+            &net(&[(STEAM_COVER, JPEG)], &asked),
+        );
+        assert_eq!(*asked.borrow(), [STEAM_COVER]);
+    }
+
+    #[test]
+    fn something_that_isnt_an_image_is_not_kept() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        let got = fetch(
+            home.path(),
+            &[want(Some(7), None)],
+            &net(
+                &[(STEAM_COVER, b"<html>nope</html>"), (STEAM_HEADER, b"")],
+                &asked,
+            ),
+        );
+        assert_eq!(got, 0);
+        assert!(cached(home.path(), &want(Some(7), None)).is_none());
+    }
+
+    #[test]
+    fn a_game_that_found_nothing_is_not_asked_again_for_a_week() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        let w = want(Some(7), None);
+        fetch(home.path(), std::slice::from_ref(&w), &net(&[], &asked));
+        assert!(!asked.borrow().is_empty());
+        asked.borrow_mut().clear();
+        assert!(
+            !needs_download(home.path(), &w),
+            "marker should hold it back"
+        );
+        fetch(home.path(), std::slice::from_ref(&w), &net(&[], &asked));
+        assert!(asked.borrow().is_empty());
+    }
+
+    #[test]
+    fn an_old_marker_lets_it_try_again() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        fetch(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[], &RefCell::new(vec![])),
+        );
+        let marker = dir(home.path()).join("steam-7.none");
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(8 * 24 * 3600);
+        fs::File::options()
+            .write(true)
+            .open(&marker)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        assert!(needs_download(home.path(), &w));
+    }
+
+    #[test]
+    fn a_game_with_no_store_id_has_nothing_to_ask_for() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        assert_eq!(
+            fetch(home.path(), &[want(None, None)], &net(&[], &asked)),
+            0
+        );
+        assert!(asked.borrow().is_empty());
+        assert!(!needs_download(home.path(), &want(None, None)));
+    }
+
+    #[test]
+    fn a_kept_cover_is_not_downloaded_again() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        fetch(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(STEAM_COVER, JPEG)], &RefCell::new(vec![])),
+        );
+        assert!(!needs_download(home.path(), &w));
+    }
+}
