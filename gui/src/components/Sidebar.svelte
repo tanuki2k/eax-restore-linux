@@ -67,7 +67,7 @@
     width: 26px;
     height: 26px;
     border-radius: 7px;
-    background: conic-gradient(from 200deg, var(--brass), #7a5f22, var(--brass));
+    background: conic-gradient(from 200deg, var(--brass), color-mix(in srgb, var(--brass) 60%, var(--bg)), var(--brass));
   }
   .brand i::after {
     content: "";

@@ -275,6 +275,6 @@
   .dialog h2 { margin: 0 0 10px; font-size: 16px; }
   .diff { overflow: auto; margin: 10px 0; padding: 10px; border-radius: 8px; background: var(--bg); font: 12px/1.5 var(--mono); }
   .diff span { display: block; white-space: pre; }
-  .add { background: rgb(63 184 166 / 0.14); color: var(--teal); }
-  .del { background: rgb(224 112 90 / 0.14); color: var(--red); }
+  .add { background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); }
+  .del { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
 </style>

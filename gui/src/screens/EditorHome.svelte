@@ -181,7 +181,7 @@
   .changed { color: var(--brass); }
   .acts { display: flex; gap: 10px; }
   :global(.tag) { padding: 1px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: 11.5px; white-space: nowrap; }
-  :global(.tag.changed) { border-color: #2f4660; color: #7fb0e6; }
-  :global(.tag.notbuilt) { border-color: #5d3a22; color: #e3a06b; }
+  :global(.tag.changed) { border-color: var(--blue-line); color: var(--blue); }
+  :global(.tag.notbuilt) { border-color: var(--warn-line); color: var(--warn); }
   :global(.tag.draft) { border-color: var(--brass); color: var(--brass); }
 </style>

@@ -9,5 +9,5 @@
 <style>
   button { padding: 5px 13px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--mute); font-size: 13px; cursor: pointer; }
   button:hover { color: var(--text); }
-  button.on { border-color: #3a4854; background: var(--panel2); color: var(--text); }
+  button.on { border-color: var(--line-strong); background: var(--panel2); color: var(--text); }
 </style>

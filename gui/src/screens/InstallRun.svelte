@@ -171,7 +171,7 @@
   .warned .mark { color: var(--brass); }
   ol, ul:not(.steps):not(.details) { padding-left: 20px; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .notice { position: fixed; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 8px; max-width: 380px; padding: 14px; border: 1px solid #5a4a22; border-radius: 10px; background: #231d0e; }
+  .notice { position: fixed; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 8px; max-width: 380px; padding: 14px; border: 1px solid var(--brass-line); border-radius: 10px; background: var(--brass-bg); }
   .notice p { flex-basis: 100%; }
   .notice button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
 </style>

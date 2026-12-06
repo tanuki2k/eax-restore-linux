@@ -16,7 +16,7 @@
   li { display: flex; gap: 8px; align-items: center; }
   .n { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }
   .on { color: var(--text); }
-  .on .n { border-color: var(--brass); background: var(--brass); color: #1a1405; font-weight: 600; }
-  .done .n { border-color: #245a52; background: #12241f; color: var(--teal); }
+  .on .n { border-color: var(--brass); background: var(--brass); color: var(--on-accent); font-weight: 600; }
+  .done .n { border-color: var(--teal-line); background: var(--teal-bg); color: var(--teal); }
   hr { flex: 0 0 28px; border: 0; border-top: 1px solid var(--line); }
 </style>

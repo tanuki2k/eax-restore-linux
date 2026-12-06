@@ -13,6 +13,20 @@
   --blue: #6fa8ff;
   --red: #e0705a;
   --warn: #d9825b;
+  /* Text and marks that sit on the accent colour (the primary button, the active step). */
+  --on-accent: #1a1405;
+  /* Tints made from the colours above, so a theme only has to set those. */
+  --line-strong: color-mix(in srgb, var(--text) 18%, var(--bg));
+  --dim: color-mix(in srgb, var(--mute) 70%, var(--bg));
+  --brass-line: color-mix(in srgb, var(--brass) 38%, var(--bg));
+  --brass-bg: color-mix(in srgb, var(--brass) 10%, var(--bg));
+  --teal-line: color-mix(in srgb, var(--teal) 38%, var(--bg));
+  --teal-bg: color-mix(in srgb, var(--teal) 10%, var(--bg));
+  --red-line: color-mix(in srgb, var(--red) 38%, var(--bg));
+  --red-bg: color-mix(in srgb, var(--red) 10%, var(--bg));
+  --blue-line: color-mix(in srgb, var(--blue) 38%, var(--bg));
+  --blue-bg: color-mix(in srgb, var(--blue) 8%, var(--bg));
+  --warn-line: color-mix(in srgb, var(--warn) 38%, var(--bg));
   --fs-title: 20px;
   --fs-head: 14px;
   --fs-hero: 26px;

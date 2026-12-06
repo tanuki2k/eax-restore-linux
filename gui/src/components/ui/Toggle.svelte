@@ -6,8 +6,8 @@
 <button type="button" role="switch" class:on={checked} aria-checked={checked} aria-label={label} onclick={() => onchange?.()}></button>
 
 <style>
-  button { position: relative; flex: none; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 99px; background: #2b3742; cursor: pointer; }
-  button::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #9aa7b3; transition: left 0.12s; }
+  button { position: relative; flex: none; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 99px; background: var(--line-strong); cursor: pointer; }
+  button::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--mute); transition: left 0.12s; }
   button.on { background: var(--teal); }
-  button.on::after { left: 19px; background: #06231f; }
+  button.on::after { left: 19px; background: var(--on-accent); }
 </style>

@@ -19,12 +19,12 @@
     font-weight: 500;
     white-space: nowrap;
   }
-  i { width: 7px; height: 7px; border-radius: 50%; background: #55626d; }
-  .good { color: var(--teal); border-color: #245a52; background: #12241f; }
+  i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+  .good { color: var(--teal); border-color: var(--teal-line); background: var(--teal-bg); }
   .good i { background: var(--teal); }
-  .warn { color: var(--brass); border-color: #5a4a22; background: #231d0e; }
+  .warn { color: var(--brass); border-color: var(--brass-line); background: var(--brass-bg); }
   .warn i { background: var(--brass); }
-  .bad { color: var(--red); border-color: #5a2e26; background: #24130f; }
+  .bad { color: var(--red); border-color: var(--red-line); background: var(--red-bg); }
   .bad i { background: var(--red); }
   .none { color: var(--mute); }
 </style>

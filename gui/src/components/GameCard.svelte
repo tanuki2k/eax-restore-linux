@@ -89,7 +89,7 @@
   .title { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--mute); font-size: var(--fs-small); }
   .over { position: absolute; top: 10px; right: 10px; }
-  .over .star { background: #0b0f12cc; }
+  .over .star { background: color-mix(in srgb, var(--sidebar) 80%, transparent); }
   .star { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--mute); font-size: 15px; cursor: pointer; }
   .star.on { color: var(--brass); }
   .star:disabled { opacity: 0.3; cursor: default; }

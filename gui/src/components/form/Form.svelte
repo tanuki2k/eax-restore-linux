@@ -196,12 +196,12 @@
   .stack { display: grid; gap: 12px; }
   .stack h3 { margin: 4px 0 0; font-size: 14px; }
   .note { margin: 0; color: var(--brass); font-size: 12.5px; }
-  .problems { margin: 0 28px 24px; padding: 14px 16px; border: 1px solid #4a3328; border-radius: var(--r-card); background: #1c1512; color: #e0c9b8; font-size: 13.5px; }
+  .problems { margin: 0 28px 24px; padding: 14px 16px; border: 1px solid var(--red-line); border-radius: var(--r-card); background: var(--red-bg); color: var(--text); font-size: 13.5px; }
   .problems.none { color: var(--mute); }
   .problems ul { display: grid; gap: 6px; margin-top: 8px; padding: 0; list-style: none; }
   .problems button { padding: 0; border: 0; background: none; color: var(--red); font: 12.5px/1.4 var(--mono); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
   :global(.flash) { animation: flash 1.4s ease-out; }
-  @keyframes flash { from { background: rgb(224 112 90 / 0.28); } to { background: transparent; } }
+  @keyframes flash { from { background: color-mix(in srgb, var(--red) 28%, transparent); } to { background: transparent; } }
   .row { display: flex; justify-content: space-between; align-items: center; }
   .quiet, .add { padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); color: var(--text); cursor: pointer; }
   .add { justify-self: start; }

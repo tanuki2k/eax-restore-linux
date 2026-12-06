@@ -75,6 +75,6 @@
   .page { display: grid; gap: 18px; max-width: 900px; padding: 24px 28px 40px; }
   .mute { color: var(--mute); }
   .error { color: var(--red); }
-  .caution { margin-bottom: 12px; padding: 12px 14px; border: 1px solid #5a4a22; border-radius: var(--r-input); background: #231d0e; white-space: pre-line; }
+  .caution { margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--brass-line); border-radius: var(--r-input); background: var(--brass-bg); white-space: pre-line; }
   .bottom { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
 </style>

@@ -34,7 +34,7 @@
     white-space: nowrap;
   }
   button:hover:not(:disabled) { background: var(--panel2); }
-  .primary { background: var(--brass); border-color: var(--brass); color: #1a1405; font-weight: 600; }
+  .primary { background: var(--brass); border-color: var(--brass); color: var(--on-accent); font-weight: 600; }
   .primary:hover:not(:disabled) { background: var(--brass); filter: brightness(1.08); }
   .danger { color: var(--warn); }
   button:disabled { opacity: 0.5; cursor: default; }
