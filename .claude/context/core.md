@@ -123,7 +123,7 @@ install time) and `Exact(version)`; installs record the versions as `# DSOAL:` /
 `# OpenAL Soft:` manifest comments, as the script does.
 
 The checks before an install (`Panel::status_lines`): `Panel::blocked` is true while a fresh install should be stopped (a
-FAIL line, a gate or a problem), which the GUI's game page obeys but its install page does not yet; a prefix counts only with `drive_c`; the folders the install
+FAIL line, a gate or a problem), which the GUI's game page and install page both obey; a prefix counts only with `drive_c`; the folders the install
 writes to must be writable (`Facts::unwritable`, `checks::unwritable_problem`); `built_in` and a
 `removed_by_patch` game off its EAX beta branch (`Facts::eax_caution`) get a WARN line and the
 script's "Install anyway?". `checks::protontricks()` is empty when neither protontricks nor its

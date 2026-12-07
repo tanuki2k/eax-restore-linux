@@ -84,6 +84,8 @@ pub struct SetupDto {
     pub gate: Option<Vec<String>>,
     /// Something wrong with the game's folder that stops the install.
     pub problem: Option<String>,
+    /// There's nothing to review until what the checks found is fixed.
+    pub stopped: bool,
     pub verdict: String,
     pub checks: Vec<CheckDto>,
     pub sections: Vec<SectionDto>,
@@ -148,6 +150,7 @@ fn setup(key: &str, p: &mut Panel) -> SetupDto {
         sound_log: p.sound_log_job().map(|_| p.sound_log_on),
         gate: p.gate_lines(),
         problem: p.problem.clone(),
+        stopped: crate::review::stopped(p),
         verdict: p.preflight_verdict().to_string(),
         checks: p
             .status_lines()

@@ -48,8 +48,14 @@ pub struct UninstallDto {
     pub options: Vec<UninstallOptionDto>,
 }
 
+/// A failed check stops a fresh install only: a game that has the fix keeps
+/// its way to change it.
+pub(crate) fn stopped(p: &Panel) -> bool {
+    p.gate.is_some() || p.problem.is_some() || (p.installed.is_none() && p.blocked())
+}
+
 fn not_ready(p: &Panel) -> Option<String> {
-    (p.gate.is_some() || p.problem.is_some()).then(|| {
+    stopped(p).then(|| {
         format!(
             "{} can't be set up yet. Fix what the checks found, then check again.",
             p.name
@@ -231,6 +237,26 @@ mod tests {
 
     const BUILT_IN: &str = r#"{"games":[{"id":"test-game","name":"Test Game","exe":"game.exe",
         "stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d","built_in":true}}]}"#;
+
+    #[test]
+    fn a_failed_check_stops_a_fresh_install() {
+        let w = world();
+        let ss = sessions();
+        std::fs::remove_file(w.game_dir().join("game.exe")).unwrap();
+        open(&w, &ss);
+        assert!(review_install(&ss, &w.key).is_err());
+        assert!(ss.lock().unwrap()[&w.key].pending.is_none());
+    }
+
+    #[test]
+    fn a_game_with_the_fix_can_still_be_changed_when_a_check_fails() {
+        let w = world();
+        let ss = sessions();
+        w.mark_installed();
+        std::fs::remove_file(w.game_dir().join("game.exe")).unwrap();
+        open(&w, &ss);
+        assert!(review_apply(&ss, &w.key).is_ok());
+    }
 
     #[test]
     fn review_install_lists_the_plan_summary() {

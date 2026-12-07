@@ -175,6 +175,8 @@ export interface Setup {
   /** Why there's nothing to choose yet, in the engine's own words. */
   gate: string[] | null;
   problem: string | null;
+  /** There's nothing to review until what the checks found is fixed. */
+  stopped: boolean;
   verdict: string;
   checks: Check[];
   sections: SetupSection[];

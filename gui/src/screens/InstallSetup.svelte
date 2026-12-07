@@ -158,7 +158,7 @@
 
             <div class="bottom">
               <span class="mute">{t.nothingYet}</span>
-              <Button kind="primary" disabled={busy} onclick={() => onreview(setup?.installed ?? false)}>
+              <Button kind="primary" disabled={busy || setup.stopped} onclick={() => onreview(setup?.installed ?? false)}>
                 {setup.installed ? t.reviewChanges : t.reviewInstall}
               </Button>
             </div>
