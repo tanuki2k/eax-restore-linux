@@ -11,7 +11,7 @@ rebuild committed files, commit or push unless the user asks.
 1. **List the changed files:** `git status --short` (including untracked) and
    `git diff --name-only @{upstream}...HEAD` for unpushed commits. With no
    upstream, compare with `refs/heads/dev` (a tag is also named `dev`).
-2. **Pick the workflows.** Read `.github/workflows/test.yml`, `tui.yml` and
+2. **Pick the workflows.** Read `.github/workflows/test.yml`, `core.yml` and
    `game-database.yml`. A workflow applies when a changed file matches its
    `paths:`. One change often triggers more than one. If none apply, say so and
    stop.

@@ -1,4 +1,4 @@
-name: TUI
+name: Core
 
 on:
   push:
@@ -6,7 +6,6 @@ on:
     branches-ignore: [dev]
     paths:
       - "core/**"
-      - "tui/**"
       - "src/**"
       # core/tests/config_oracle.rs replays the editors' bats cases, and
       # uninstall_oracle.rs builds the script and runs it in the fake world.
@@ -15,11 +14,10 @@ on:
       - "tests/fixtures/**"
       - "build.sh"
       - "game-database.json"
-      - ".github/workflows/tui.yml"
+      - ".github/workflows/core.yml"
   pull_request:
     paths:
       - "core/**"
-      - "tui/**"
       - "src/**"
       # core/tests/config_oracle.rs replays the editors' bats cases, and
       # uninstall_oracle.rs builds the script and runs it in the fake world.
@@ -28,17 +26,17 @@ on:
       - "tests/fixtures/**"
       - "build.sh"
       - "game-database.json"
-      - ".github/workflows/tui.yml"
+      - ".github/workflows/core.yml"
 
 permissions:
   contents: read
 
 jobs:
-  tui:
+  core:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: tui
+        working-directory: core
     steps:
       - uses: actions/checkout@v4
 
@@ -53,17 +51,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             core/target
-            tui/target
-          key: tui-${{ runner.os }}-${{ hashFiles('core/Cargo.lock', 'tui/Cargo.lock') }}
-          restore-keys: tui-${{ runner.os }}-
-
-      # The shared crate first: the engine and its comparisons with the script.
-      - name: Shared crate
-        working-directory: core
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
+          key: core-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}
+          restore-keys: core-${{ runner.os }}-
 
       - name: Format
         run: cargo fmt --check
@@ -71,5 +60,6 @@ jobs:
       - name: Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
 
+      # The engine and its comparisons with the script.
       - name: Tests
         run: cargo test --locked

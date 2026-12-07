@@ -1,6 +1,4 @@
-//! What the programs share: the engine, the game list, the preferences and the
-//! game panel's model. Nothing here draws anything, so the GUI and the
-//! terminal app both build on it.
+//! The engine and everything else the window needs that draws nothing.
 
 pub mod build_choice;
 pub mod build_info;

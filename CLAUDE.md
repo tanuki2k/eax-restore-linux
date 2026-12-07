@@ -30,7 +30,7 @@ edit the eleven config formats (`ini`, `ini_braces`, `set_commands`, `key_value`
   installed); profiler:
   `cd tools/profiler && python3 -m unittest discover -s tests`.
   **Add a test with each bug fix.**
-- Rust: in `core/` (what the GUI and TUI share) and in `tui/`, `cargo fmt --check &&
+- Rust: in `core/` (the engine the GUI is built on), `cargo fmt --check &&
   cargo clippy --locked --all-targets -- -D warnings && cargo test --locked`
 - Run: `./dist/eax-restore-linux.sh`. Handy while iterating:
   `EAX_RESTORE_SKIP_PREFLIGHT=1`, `EAX_RESTORE_SKIP_CACHE_CHECK=1`,
@@ -57,7 +57,7 @@ passes its checks publishes the rolling prerelease on the `nightly` tag.
   with colour vars. Every user answer goes through `read_answer`.
 - **Shared globals:** the `src/*.sh` files talk through globals, not parameters.
 - **Bash and Rust:** `core/src/engine/` is a port of `src/`. A change to ported
-  behaviour goes in both (see `.claude/context/tui.md`). `tests/run.sh` doesn't
+  behaviour goes in both (see `.claude/context/core.md`). `tests/run.sh` doesn't
   compare them; the oracle tests in `cargo test` do.
 - **Comments** explain why, not what.
 - **Docs:** keep `README.md`, `docs/` and the script's header comments in step
@@ -71,6 +71,6 @@ passes its checks publishes the rolling prerelease on the `nightly` tag.
 | Releases, version bumps, `main` vs `dev`, CI workflows | `.claude/context/release.md` |
 | Any `src/*.sh` file, the manifest, uninstall, caching | `.claude/context/architecture.md` |
 | Output helpers, colours, menus, tick lists, prompts | `.claude/context/output-style.md` |
-| The Rust TUI, the shared crate or the engine port (`tui/`, `core/`) | `.claude/context/tui.md` |
+| The shared Rust crate or the engine port (`core/`) | `.claude/context/core.md` |
 | The GUI (`gui/`) | `.claude/context/gui.md` |
 | Database fields and workflow | `docs/database/game-file-reference.md`, `docs/database/contributing.md` |

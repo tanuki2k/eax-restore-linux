@@ -17,8 +17,7 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-# The engine, the game list and the preferences are the shared crate's; the
-# terminal app builds on it too, so both programs run the same code.
+# The engine, kept in its own crate apart from the window.
 eax-restore-core = { path = "../../core" }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }

@@ -1,11 +1,11 @@
 # The GUI
 
-A desktop window for the same job as the script and the terminal app: find the classic games on your PC and restore their EAX sound. It's a preview, so it can only look so far.
+A desktop window for the same job as the script: find the classic games on your PC and restore their EAX sound. It's a preview, so it can only look so far.
 
 ## What it does now
 
 - Lists your games as a grid of covers or as a list, with the game's rating and whether the fix is on it.
-- Searches, sorts and filters the list, and keeps your favourites. They're the same favourites the terminal app shows.
+- Searches, sorts and filters the list, and keeps your favourites.
 - Opens a game's page, which says whether the game is ready to install and what to do first if it isn't. Below that are the notes for your store's copy, the settings an install would offer, and links that open the game folder and Wine prefix.
 - Installs the fix into a game, changes its choices later, and uninstalls it. You see what will change before anything does, and the answers it asks for during an install (such as closing Steam) come up in the window.
 - Turns DSOAL's sound log on or off for a game that has a launcher to put it in, and opens a game's folder.
@@ -14,7 +14,7 @@ A desktop window for the same job as the script and the terminal app: find the c
 - Adds a game the libraries don't list. At the bottom of the Library, "add it by its folder" opens a folder picker, then the usual install pages. It only goes ahead for a game that already has a Wine prefix from Steam or Heroic; otherwise you're asked to launch the game once. A better way to add one is in Heroic or Steam first and scan again, which also gives it artwork.
 - Sends a finished profile to the project from the Editor, as its own pull request for each profile. **Submit changes** on the Editor page (or **Submit** on a profile's page) opens four steps: Choose the changed profiles, Check them (it flags anything that looks like it came from your computer, such as your home folder or user name, and you tick that it's fine), Send, then Done with a link for each pull request. It uses the GitHub CLI (`gh`, signed in) and `jq`. Without them, or if you choose the browser, it opens GitHub's new-file page with one profile filled in at a time. A pull request carries only the profile's own file and its `game-database.json` entry, to the `dev` branch; the browser route carries the profile file alone, and a maintainer adds the database entry when merging. A profile already sent isn't offered again until you edit it.
 - Remembers the window's size, position and whether it was maximised. On Wayland the desktop decides where a window opens, so the position may not come back there.
-- Has a Settings page with the same defaults as the terminal app's settings screen. Change one in either and the other shows it.
+- Has a Settings page for the defaults a new install starts with.
 - Has a choice of colour themes under Settings, in Appearance: the default Brass, the colours of the old profile editor (light and dark), Nord, Dracula, Catppuccin (Mocha, Macchiato and Latte), Tokyo Night, Everforest, Gruvbox, Solarized, Ayu, Adwaita, Breeze and Doomed, or Match my system. A theme applies straight away and is kept on this computer. The community themes follow the palettes their projects publish: Nord, Dracula, Catppuccin, Tokyo Night, GNOME's Adwaita, KDE's Breeze and the Doom One style of Noctalia's Doomed palette.
 - Shows a banner when a newer version is out, with a link to the releases page. It stays off until the GUI is published there, and `EAX_RESTORE_SKIP_UPDATE_CHECK=1` turns it off.
 
@@ -24,7 +24,7 @@ For games that only have a wide banner, or none, you can add a free [SteamGridDB
 
 ## What it can't do yet
 
-The Editor has no AI helpers yet, and there's no page for removing an install or a prefix. Use the script or the terminal app for updates.
+The Editor has no AI helpers yet, and there's no page for removing an install or a prefix. Use the script for updates.
 
 ## Running it
 
@@ -37,4 +37,4 @@ npm install
 cargo tauri dev
 ```
 
-On start it downloads the game database from GitHub, as the terminal app does, and uses its saved copy when you're offline.
+On start it downloads the game database from GitHub, and uses its saved copy when you're offline.

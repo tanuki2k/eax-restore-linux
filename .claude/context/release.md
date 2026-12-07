@@ -19,7 +19,7 @@ that isn't on `main` or doesn't match `SCRIPT_VERSION`, builds (a stable build: 
 `-dev`, `DATA_BRANCH="main"`), writes `eax-restore-linux.sh.sha256` (bare file name, so
 `sha256sum -c` works as in README's "Verifying the download") and creates the release
 with the script, the checksum and `eax-restore-linux.desktop` attached, marked Latest
-so the `releases/latest/download/` URLs resolve to it. The TUI is not released. `main`
+so the `releases/latest/download/` URLs resolve to it. `main`
 also carries a small `eax-restore-linux.sh` stub that fetches the latest release, for
 launchers and `curl` lines saved from 0.28.x that point at the raw `main` file; keep it
 out of `dev` (`dist/` is where the real script is built). `SCRIPT_DATE` is **not**
@@ -39,10 +39,10 @@ the workflow updates the single `nightly`-tagged release (named so it can't be c
 with `dist/eax-restore-linux.sh` and its `.sha256` attached, but only after `bash -n`,
 `shellcheck --severity=error`, the bats suites, the profiler's Python tests and
 `jq empty game-database.json` pass. A push to `dev` runs no other test workflow:
-`test.yml` and `tui.yml` skip it, so its `rust-checks` job runs the format, Clippy and Rust tests. It's marked `--prerelease` so
+`test.yml` and `core.yml` skip it, so its `rust-checks` job runs the format, Clippy and Rust tests. It's marked `--prerelease` so
 `releases/latest` keeps resolving to the stable `vX.Y`, and the workflow fails if that
 ever stops holding. The `dev` prerelease never carries the `.desktop` launcher (the
-launcher hardcodes `releases/latest`). No TUI binary is built or published.
+launcher hardcodes `releases/latest`).
 
 **Compatibility ratings and the old fields (from 0.30).** Game files rate
 compatibility (`compatibility`, per store if overridden) instead of the
@@ -51,7 +51,7 @@ compatibility (`compatibility`, per store if overridden) instead of the
 fields, so the build still writes them (`legacy_fields` in `tools/game-database.jq`):
 `tested: false` for a game with no rated store, `eax.status`/`eax.fix_in_place`
 worked out from the rating, `built_in` and the rollback fields, and settings'
-`tested` / `install.alsoft_tested`. 0.30's script and the TUI read only the new
+`tested` / `install.alsoft_tested`. 0.30's script and the Rust engine read only the new
 fields, upgrading an older database themselves. Drop `legacy_fields` once no
 supported release older than 0.30 is left in use (a release or two after 0.30).
 0.30's release notes should say games now show a compatibility rating and settings

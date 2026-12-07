@@ -54,7 +54,7 @@ struct Scenario {
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("tui/ sits in the repository")
+        .expect("core/ sits in the repository")
         .to_path_buf()
 }
 

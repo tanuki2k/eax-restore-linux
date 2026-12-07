@@ -27,6 +27,8 @@ It also does the fiddly parts around that: it works out whether the game is 32 o
 
 Setting up DSOAL by hand works, but it takes a lot of steps: hunting down the right files, copying them to the right places, editing the registry. kevinlekiller's **[reshade-steam-proton](https://github.com/kevinlekiller/reshade-steam-proton)** showed me this kind of thing could be automated. I'm not a coder, so I built the first version with Google Gemini, and it has kept growing with Claude's help.
 
+There was also a terminal app. It's no longer developed, and it's archived at [eax-restore-tui](https://github.com/tanuki2k/eax-restore-tui).
+
 ## Install
 
 You need a terminal and a few common tools. The script checks for them when it starts and offers to install what's missing on apt, pacman and dnf systems. On other distros it asks you to install them yourself, and on SteamOS it points you to Discover.

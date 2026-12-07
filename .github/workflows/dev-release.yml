@@ -81,8 +81,7 @@ jobs:
           echo "Latest release is: $latest"
           [ "$latest" != "nightly" ] || { echo "::error::nightly became the Latest release"; exit 1; }
 
-  # tui.yml skips pushes to dev, so the Rust checks run here. Nothing is built
-  # or published: the TUI is no longer developed.
+  # core.yml skips pushes to dev, so the shared crate's checks run here.
   rust-checks:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/dev'
@@ -102,19 +101,11 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             core/target
-            tui/target
-          key: tui-dev-${{ runner.os }}-${{ hashFiles('core/Cargo.lock', 'tui/Cargo.lock') }}
-          restore-keys: tui-dev-${{ runner.os }}-
+          key: core-dev-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}
+          restore-keys: core-dev-${{ runner.os }}-
 
       - name: Shared crate
         working-directory: core
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
-
-      - name: TUI
-        working-directory: tui
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings

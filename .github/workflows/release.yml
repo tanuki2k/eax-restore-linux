@@ -3,7 +3,7 @@ name: Release
 # A vX.Y or vX.Y.Z tag publishes the stable release: the script, its checksum
 # and the desktop launcher, marked as the Latest release (what the README's
 # download links and the launcher resolve). It only runs for a commit that is
-# on main, after the same checks as every push. The TUI is not part of it.
+# on main, after the same checks as every push.
 # Run by hand (Actions -> Release -> Run workflow) with "dry run" ticked, it does
 # every step except creating the release and the tag checks, so the workflow can
 # be tried on a branch before a real tag exists.

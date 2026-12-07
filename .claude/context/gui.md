@@ -2,14 +2,13 @@
 
 Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says when to read it.
 
-- **What it is:** a Tauri 2 window (`gui/`) with a Svelte 5 front end. It does what the
-  TUI does, in a grid or list library. Design: `docs/superpowers/specs/2026-12-05-gui-design.md`.
+- **What it is:** a Tauri 2 window (`gui/`) with a Svelte 5 front end. A grid or list library of games. Design: `docs/superpowers/specs/2026-12-05-gui-design.md`.
 - **Layout:** `gui/src-tauri/` is the Rust side (its own Cargo package and `Cargo.lock`,
-  not part of a workspace, so `core/` and `tui/` build and test on their own).
+  not part of a workspace, so `core/` builds and tests on its own).
   `gui/src/` is the Svelte side: `lib/` (strings, api, filter, tokens), `components/`,
   `screens/`.
 - **The engine is shared:** `gui/src-tauri` depends on the `eax-restore-core` crate in
-  `core/` by path, and nothing in `tui/`. The GUI never reimplements the engine, and it never runs the Bash
+  `core/` by path. The GUI never reimplements the engine, and it never runs the Bash
   script. A change to engine behaviour goes in bash and Rust as CLAUDE.md says, and the
   GUI picks it up.
 - **Rust side:** `model.rs` (a game as a card), `art.rs` (cover art from Steam's and
@@ -19,26 +18,26 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   filtering are `core`'s `describe.rs`), `status.rs` (its this-PC half: builds a `Panel`, reads the
   checks and drops it, so looking at a game opens no install session; `lib/gamePage.ts` turns both into
   the status box), `settings.rs`
-  (the settings rows, served from the TUI's `prefs_fields`), `state.rs` (plain
+  (the settings rows, served from `core`'s `prefs_fields`), `state.rs` (plain
   functions over paths, where the tests are), `commands.rs` (thin wrappers the window calls).
 - **Install flow:** `install.rs` keeps one `Session { panel, pending }` per open game, in
-  `AppState.sessions`; the panel is the TUI's `panel::Panel`, so choices, checks and gates
-  are the TUI's own. `review.rs` turns `Panel::review_install`/`review_apply`/
+  `AppState.sessions`; the panel is `core`'s `panel::Panel`, which owns the choices, checks and
+  gates. `review.rs` turns `Panel::review_install`/`review_apply`/
   `uninstall_view` into what the window shows and parks the reviewed jobs in `pending`;
-  any change to the choices drops them. `runner.rs` starts the TUI's `panel::run` worker
+  any change to the choices drops them. `runner.rs` starts the `panel::run` worker
   and sends the window a `RunSnapshot` (`run-update` event) every 100 ms; the countdown
   question answers itself in the backend. One run at a time (`AppState.run`); closing the
   window mid-run is blocked and the window is told (`close-blocked`). **A change to what
   the panel does goes in `core/src/panel/` only**; the GUI never adds its own install logic.
   The frontend side is `lib/run.ts` and `screens/Install*.svelte`, `Uninstall.svelte`.
-- **Shared settings file:** the GUI and TUI both use `~/.config/eax-restore-linux/tui.json`.
-  `state::update_prefs` re-reads it, changes one field and writes it back, so a favourite
-  the TUI added and a field a newer TUI wrote are kept. A file it can't parse is left alone.
+- **Settings file:** `~/.config/eax-restore-linux/tui.json`, a name kept from the archived terminal app.
+  `state::update_prefs` re-reads it, changes one field and writes it back, so anything else
+  that wrote to it is kept. A file it can't parse is left alone.
 - **Words:** every string a player reads is in `gui/src/lib/strings.ts`, except what the
-  Rust side returns as errors and what comes from the TUI's settings rows. Run the
+  Rust side returns as errors and what comes from `core`'s settings rows. Run the
   `player-text` skill and the `copy-editor` agent on all three.
 - **Run:** `cd gui && cargo tauri dev` (needs `cargo install tauri-cli --version '^2'`
-  and Node). The database is fetched on start, as the TUI does; `EAX_RESTORE_GAME_DATABASE_FILE`
+  and Node). The database is fetched on start, `EAX_RESTORE_GAME_DATABASE_FILE`
   names a file instead.
 - **Gates, as `.github/workflows/gui.yml` runs them** (frontend first, because the Rust build
   embeds `gui/dist`): `cd gui && npm ci && npm run check && npm test && npm run build`, then
@@ -46,10 +45,9 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   && cargo test --locked`.
 - **Pins:** `svelte-check` crashes on TypeScript 7, so `typescript` stays on `^5`.
 - **Tools and extras:** `folder.rs` (`folder_of` picks the path and every error sentence; `open`
-  spawns `xdg-open`), `review::queue_sound_log` (parks `Panel::sound_log_job()`, which the TUI's
-  button also calls, so the two can't drift). The Tools page (`screens/Tools.svelte`,
+  spawns `xdg-open`), `review::queue_sound_log` (parks `Panel::sound_log_job()`, so the job is the panel's own). The Tools page (`screens/Tools.svelte`,
   `lib/tools.ts`) has no engine calls of its own: a tile picks an installed game and opens its
-  setup page at a row (`data-row`). **Update and Verify were left out on purpose**: the TUI has
+  setup page at a row (`data-row`). **Update and Verify were left out on purpose**: the engine has
   neither (they were only in the mockup); Apply already reinstalls where it needs to.
 - **Editor mode** (`src-tauri/src/editor/`, `editor_commands.rs`; design in
   `docs/superpowers/specs/2026-12-06-gui-editor-core-design.md`): `format.rs` is a port of the
@@ -107,4 +105,4 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Not built yet:** in milestone 3 AI and Manage installs. Add a game by folder is built: `install::open_folder`, session key `folder:<canonical path>`
   (`open_install` reopens one), `screens/AddFolder.svelte` and the dialog plugin; the Library offers it
   as a fallback under "Not listed?". The panel's own no-prefix gate stops a folder without a Wine prefix.
-  There is no Uninstall everything tool: the script and TUI don't have one. See the plan files in `docs/superpowers/plans/`.
+  There is no Uninstall everything tool: the script doesn't have one. See the plan files in `docs/superpowers/plans/`.
