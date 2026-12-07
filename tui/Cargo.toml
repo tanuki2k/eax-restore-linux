@@ -6,16 +6,19 @@ description = "TUI for restoring EAX/DirectSound3D audio in classic Windows game
 license = "MIT"
 publish = false
 
+[lib]
+# The shared crate is `eax_restore`, so the screens' own library needs another name.
+name = "eax_restore_tui"
+
 [dependencies]
+eax-restore-core = { path = "../core" }
 anyhow = "1"
 nucleo-matcher = "0.3"
-regex = "1"
 ratatui = "0.29"
-serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-sha2 = "0.10"
 
 [dev-dependencies]
+eax-restore-core = { path = "../core", features = ["testing"] }
 tempfile = "3"
 
 [profile.release]

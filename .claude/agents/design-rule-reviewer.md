@@ -1,6 +1,6 @@
 ---
 name: design-rule-reviewer
-description: Checks eax-restore-linux code for game- or engine-specific special cases that belong in the game database. Use after changing src/*.sh or tui/src/engine/, before handing over. Give it the diff or the changed file paths, since it can't run git. Read-only.
+description: Checks eax-restore-linux code for game- or engine-specific special cases that belong in the game database. Use after changing src/*.sh or core/src/engine/, before handing over. Give it the diff or the changed file paths, since it can't run git. Read-only.
 tools: Read, Grep, Glob
 model: sonnet
 ---
@@ -10,7 +10,7 @@ lives in the database, never as a special case in the code.** The code only
 knows how to read and edit config formats, not which game needs what. Report
 nothing else: no bugs, style or refactoring.
 
-Review the diff or files you're given, in `src/*.sh` and `tui/src/engine/`. If
+Review the diff or files you're given, in `src/*.sh` and `core/src/engine/`. If
 you're given neither, say so and stop. In a whole file, check all of it.
 
 ## Violations

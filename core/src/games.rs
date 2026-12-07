@@ -235,6 +235,15 @@ pub fn build(db: &Database, home: &Path, state_file: &Path) -> Vec<Entry> {
     entries
 }
 
+/// What a game is starred under: its database id, else its folder.
+pub fn favorite_key(e: &Entry) -> Option<String> {
+    match (&e.game, &e.path) {
+        (Some(g), _) if !g.id.is_empty() => Some(g.id.clone()),
+        (_, Some(p)) => Some(p.display().to_string()),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

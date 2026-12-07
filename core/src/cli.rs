@@ -188,7 +188,7 @@ fn home() -> Result<PathBuf> {
 /// How to run protontricks: the program on PATH, or the Flatpak; empty when
 /// neither is installed. Unit tests get the test stub, whatever this PC has.
 pub fn protontricks() -> Vec<String> {
-    if cfg!(test) {
+    if cfg!(any(test, feature = "testing")) {
         let stub = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/bin/protontricks");
         return vec![stub.display().to_string()];
     }

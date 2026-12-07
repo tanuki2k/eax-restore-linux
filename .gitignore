@@ -1,5 +1,6 @@
 dist/
 __pycache__/
+core/target/
 tui/target/
 gui/node_modules/
 gui/src-tauri/target/

@@ -166,8 +166,18 @@ name = "eax-restore"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "eax-restore-core",
  "nucleo-matcher",
  "ratatui",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "eax-restore-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
  "regex",
  "serde",
  "serde_json",

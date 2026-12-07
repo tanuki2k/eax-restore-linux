@@ -148,7 +148,7 @@ impl RunView {
     }
 
     /// A run that's over, for tests of how it's drawn.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub fn finished_with(
         steps: Vec<(String, Vec<String>)>,
         notes: Vec<String>,
@@ -171,8 +171,8 @@ impl RunView {
     }
 
     /// A run still going, with the worker's ends of its channels.
-    #[cfg(test)]
-    pub(super) fn fake() -> (Self, Sender<Msg>, Receiver<Answer>) {
+    #[cfg(any(test, feature = "testing"))]
+    pub fn fake() -> (Self, Sender<Msg>, Receiver<Answer>) {
         let (tx, rx) = mpsc::channel();
         let (answers, answer_rx) = mpsc::channel();
         let view = RunView {

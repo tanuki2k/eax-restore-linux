@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
-use eax_restore::engine::config;
-use eax_restore::{app, cli, db, fetch, games, library, prefs, profile, settings, ui};
+use eax_restore_tui::engine::config;
+use eax_restore_tui::{app, cli, db, fetch, games, library, prefs, profile, settings, ui};
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
 use std::io::Write;
 use std::path::PathBuf;
@@ -65,15 +65,15 @@ fn main() -> Result<()> {
     // `--build` prints the bare build number, for CI and the update check's
     // tests; `--version` the label the bottom bar shows.
     if args.first().is_some_and(|a| a == "--build") {
-        let n = eax_restore::build_info::number().context("This build has no build number.")?;
+        let n = eax_restore_tui::build_info::number().context("This build has no build number.")?;
         println!("{n}");
         return Ok(());
     }
     if args.first().is_some_and(|a| a == "--version") {
-        println!("eax-restore {}", eax_restore::build_info::label());
+        println!("eax-restore {}", eax_restore_tui::build_info::label());
         return Ok(());
     }
-    if eax_restore::engine::process::running_as_root() {
+    if eax_restore_tui::engine::process::running_as_root() {
         anyhow::bail!("Running Wine or Protontricks as root will permanently break your prefix permissions, so run eax-restore as your normal user, without sudo.");
     }
     if args.first().is_some_and(|a| a == "config") {
@@ -142,10 +142,10 @@ fn main() -> Result<()> {
 
     let mut app = app::App::new(entries);
     app.set_home(home.clone());
-    if eax_restore::update::wanted() {
+    if eax_restore_tui::update::wanted() {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let _ = tx.send(eax_restore::update::check());
+            let _ = tx.send(eax_restore_tui::update::check());
         });
         app.update_rx = Some(rx);
     }
@@ -172,7 +172,7 @@ fn main() -> Result<()> {
 /// in and start it in this one's place. On any failure the TUI comes back
 /// with a pop-up saying why.
 fn update_and_restart(terminal: &mut ratatui::DefaultTerminal, app: &mut app::App, build: u32) {
-    use eax_restore::update;
+    use eax_restore_tui::update;
     let Some(exe) = update::current_exe() else {
         app.update_failed(build, &update::Failed::ReadOnly);
         return;

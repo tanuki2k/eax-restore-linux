@@ -94,7 +94,7 @@ launcher).
   `src/*.sh` directly, one file per src file it tests (`<src>.bats`, or `<src>-<topic>.bats`
   where one src file has several, e.g. `game-config-keys.bats`); put a new test in the file
   for the function's src file. `tests/helpers.bash` has `load_src`, `use_temp_home` and
-  `write_db` for setups. `tui/tests/config_oracle.rs` replays the `write_file "$F" '…'`
+  `write_db` for setups. `core/tests/config_oracle.rs` replays the `write_file "$F" '…'`
   cases of three `game-config-*.bats` files through the Rust editors, so keep that shape.
   `tests/integration/` runs the built script against a fake Steam world in a temp
   `$HOME` (`env.bash`: fake library, prefix, caches, PE stubs; `tests/fixtures/bin`

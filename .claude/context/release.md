@@ -39,11 +39,10 @@ the workflow updates the single `nightly`-tagged release (named so it can't be c
 with `dist/eax-restore-linux.sh` and its `.sha256` attached, but only after `bash -n`,
 `shellcheck --severity=error`, the bats suites, the profiler's Python tests and
 `jq empty game-database.json` pass. A push to `dev` runs no other test workflow:
-`test.yml` and `tui.yml` skip it, so `dev-tui` runs the format, Clippy and Rust tests. It's marked `--prerelease` so
+`test.yml` and `tui.yml` skip it, so its `rust-checks` job runs the format, Clippy and Rust tests. It's marked `--prerelease` so
 `releases/latest` keeps resolving to the stable `vX.Y`, and the workflow fails if that
 ever stops holding. The `dev` prerelease never carries the `.desktop` launcher (the
-launcher hardcodes `releases/latest`). Its `dev-tui` job adds the TUI binary, its `.sha256` and
-`eax-restore-linux-tui-x86_64.build` (the commit count the TUI's update check compares).
+launcher hardcodes `releases/latest`). No TUI binary is built or published.
 
 **Compatibility ratings and the old fields (from 0.30).** Game files rate
 compatibility (`compatibility`, per store if overridden) instead of the

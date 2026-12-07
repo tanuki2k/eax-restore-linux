@@ -372,13 +372,8 @@ impl App {
         self.refilter();
     }
 
-    /// What a game is starred under: its database id, else its folder.
     pub fn favorite_key(e: &Entry) -> Option<String> {
-        match (&e.game, &e.path) {
-            (Some(g), _) if !g.id.is_empty() => Some(g.id.clone()),
-            (_, Some(p)) => Some(p.display().to_string()),
-            _ => None,
-        }
+        crate::games::favorite_key(e)
     }
 
     pub fn is_favorite(&self, e: &Entry) -> bool {
@@ -1053,7 +1048,7 @@ impl App {
 
     fn handle_panel_key(&mut self, key: KeyEvent) {
         let Some(p) = self.panel.as_mut() else { return };
-        p.handle_key(key);
+        p.handle_key(crate::keys::event(key));
         if p.changed_disk {
             self.rescan = true;
         }

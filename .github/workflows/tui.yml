@@ -5,9 +5,10 @@ on:
     # A push to dev runs these checks in Dev Build, before it publishes.
     branches-ignore: [dev]
     paths:
+      - "core/**"
       - "tui/**"
       - "src/**"
-      # tui/tests/config_oracle.rs replays the editors' bats cases, and
+      # core/tests/config_oracle.rs replays the editors' bats cases, and
       # uninstall_oracle.rs builds the script and runs it in the fake world.
       - "tests/unit/**"
       - "tests/integration/**"
@@ -17,9 +18,10 @@ on:
       - ".github/workflows/tui.yml"
   pull_request:
     paths:
+      - "core/**"
       - "tui/**"
       - "src/**"
-      # tui/tests/config_oracle.rs replays the editors' bats cases, and
+      # core/tests/config_oracle.rs replays the editors' bats cases, and
       # uninstall_oracle.rs builds the script and runs it in the fake world.
       - "tests/unit/**"
       - "tests/integration/**"
@@ -50,9 +52,18 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
+            core/target
             tui/target
-          key: tui-${{ runner.os }}-${{ hashFiles('tui/Cargo.lock') }}
+          key: tui-${{ runner.os }}-${{ hashFiles('core/Cargo.lock', 'tui/Cargo.lock') }}
           restore-keys: tui-${{ runner.os }}-
+
+      # The shared crate first: the engine and its comparisons with the script.
+      - name: Shared crate
+        working-directory: core
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
 
       - name: Format
         run: cargo fmt --check
@@ -62,7 +73,3 @@ jobs:
 
       - name: Tests
         run: cargo test --locked
-
-      # The release profile uses LTO, which a debug build doesn't exercise.
-      - name: Release build
-        run: cargo build --release --locked

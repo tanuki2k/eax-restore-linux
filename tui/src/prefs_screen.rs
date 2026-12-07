@@ -108,7 +108,7 @@ impl PrefsScreen {
 
     pub fn handle_key(&mut self, key: KeyEvent) {
         if self.asking {
-            if let Some(reset) = crate::panel::view::question_key(key.code, &mut self.yes) {
+            if let Some(reset) = crate::panel_view::question_key(key.code, &mut self.yes) {
                 self.asking = false;
                 if reset {
                     // The starred games aren't a setting on this screen, so
@@ -168,7 +168,7 @@ impl PrefsScreen {
 
     pub fn keys(&self) -> Vec<(&'static str, &'static str)> {
         if self.asking {
-            crate::panel::view::QUESTION_KEYS.to_vec()
+            crate::panel_view::QUESTION_KEYS.to_vec()
         } else if self.list.is_some() {
             vec![("↑/↓", "choose"), ("Enter", "pick"), ("Esc", "keep it")]
         } else {
@@ -297,7 +297,7 @@ impl PrefsScreen {
         f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
 
         if let (Some(sel), Some(field)) = (self.list, FIELDS.get(self.focus)) {
-            crate::panel::view::draw_dropdown(
+            crate::panel_view::draw_dropdown(
                 f,
                 field.title(),
                 &field.options(&self.prefs, self.build_info.as_ref()),
@@ -307,7 +307,7 @@ impl PrefsScreen {
             );
         }
         if self.asking {
-            crate::panel::view::draw_question(f, RESET_TEXT, RESET_ASK, self.yes, area);
+            crate::panel_view::draw_question(f, RESET_TEXT, RESET_ASK, self.yes, area);
         }
     }
 }

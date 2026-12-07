@@ -4,7 +4,8 @@
 //! This TUI adds a "System details" block, the install screen's own heading, for
 //! what it knows about this PC.
 
-use crate::db::{Compat, Game, OnlyIf, Setting, Source, Store};
+use crate::db::{Compat, Game, Source, Store};
+use crate::describe::{key_of, offered, release_date};
 use crate::engine::install::Engine;
 use crate::games::Entry;
 use crate::library::StoreKind;
@@ -29,13 +30,6 @@ pub(crate) fn compat_span(c: Compat) -> Span<'static> {
         Compat::Unknown => theme::note(),
     };
     Span::styled(c.label(), style)
-}
-
-fn key_of(k: StoreKind) -> &'static str {
-    match k {
-        StoreKind::Steam => "steam",
-        StoreKind::Gog => "gog",
-    }
 }
 
 /// The game's store entries, Steam's first; just `only` when a copy of it is known.
@@ -100,44 +94,6 @@ fn api_name(api: &str) -> &'static str {
         "OpenAL"
     } else {
         "DirectSound3D"
-    }
-}
-
-/// A setting this store's build is offered: all of them, unless it names stores.
-pub fn offered(s: &Setting, k: StoreKind) -> bool {
-    match s.only_if.as_ref().and_then(|o| o.stores.as_ref()) {
-        None => true,
-        Some(_) => OnlyIf::list(&s.only_if.as_ref().and_then(|o| o.stores.clone()))
-            .iter()
-            .any(|x| x == key_of(k)),
-    }
-}
-
-/// `2000-06-23` as `23 June 2000`; `2000-06` as `June 2000`; `2000` as it is.
-pub fn release_date(s: &str) -> String {
-    const MONTHS: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
-    let mut parts = s.split('-');
-    let (y, m, d) = (parts.next().unwrap_or(""), parts.next(), parts.next());
-    let month = m
-        .and_then(|m| m.parse::<usize>().ok())
-        .and_then(|m| MONTHS.get(m.wrapping_sub(1)));
-    match (d.and_then(|d| d.parse::<u32>().ok()), month) {
-        (Some(d), Some(month)) => format!("{d} {month} {y}"),
-        (_, Some(month)) => format!("{month} {y}"),
-        _ => y.to_string(),
     }
 }
 
@@ -1390,13 +1346,6 @@ mod tests {
         assert!(t.contains("System details:"));
         assert!(t.contains("  The game database has no profile for Obscure."));
         assert!(!t.contains("Game details"));
-    }
-
-    #[test]
-    fn release_dates_read_in_full_when_the_day_is_known() {
-        assert_eq!(release_date("2000-06-23"), "23 June 2000");
-        assert_eq!(release_date("2000-06"), "June 2000");
-        assert_eq!(release_date("2000"), "2000");
     }
 
     #[test]

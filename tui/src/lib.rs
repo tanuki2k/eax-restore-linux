@@ -1,25 +1,18 @@
-//! The EAX Restore TUI as a library, so `tests/` can reach the engine. The
-//! binary in `main.rs` is the only other user.
+//! The terminal app: its screens, over the shared crate in `core/`.
+
+// The shared modules keep the paths the screens already use.
+pub use eax_restore::{
+    build_choice, build_info, cli, db, describe, engine, fetch, filters, games, library, panel,
+    prefs, prefs_fields, runlog, update,
+};
 
 pub mod app;
-pub mod build_choice;
-pub mod build_info;
-pub mod cli;
-pub mod db;
-pub mod engine;
-pub mod fetch;
-pub mod filters;
-pub mod games;
 pub mod help;
-pub mod library;
-pub mod panel;
+pub mod keys;
+pub mod panel_view;
 pub mod picker;
-pub mod prefs;
-pub mod prefs_fields;
 pub mod prefs_screen;
 pub mod profile;
-pub mod runlog;
 pub mod settings;
 pub mod theme;
 pub mod ui;
-pub mod update;

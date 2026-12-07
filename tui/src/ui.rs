@@ -177,7 +177,7 @@ fn draw_screen(f: &mut Frame, app: &App) {
 fn draw_overlays(f: &mut Frame, app: &App, body: Rect) {
     // A game's page is a pop-up: what's behind stays in sight round it.
     if let Some(p) = &app.panel {
-        crate::panel::view::draw(f, p, body);
+        crate::panel_view::draw(f, p, body);
         if app.help {
             draw_help(f, app, body);
         }
@@ -392,7 +392,7 @@ fn draw_details(f: &mut Frame, app: &App, d: &crate::app::Details, area: Rect) {
     // The button sits where the install page's buttons will be, so the page
     // opens with them right where it was: the page's last row inside its
     // border, with the page a row short of the screen at the bottom.
-    let below = area.y + area.height - (area.height - crate::panel::view::page_height(area)) / 2;
+    let below = area.y + area.height - (area.height - crate::panel_view::page_height(area)) / 2;
     let button_y = below.saturating_sub(2).max(boxes.y + 3);
     let button = Rect::new(boxes.x, button_y, boxes.width, 1);
     let boxes = Rect::new(
@@ -1223,7 +1223,7 @@ fn bar_items(app: &App) -> Vec<(&'static str, &'static str)> {
     } else if let Some(s) = &app.prefs {
         s.keys()
     } else if let Some(p) = &app.panel {
-        crate::panel::view::keys(p)
+        crate::panel_view::keys(p)
     } else if app.picker.is_some() {
         vec![
             ("↑/↓", "move"),
@@ -1667,7 +1667,7 @@ mod tests {
     /// Where the page's pop-up should sit on a `w` by `h` screen.
     fn page_spot(app: &App, w: u16, h: u16) -> (usize, usize) {
         let body = Rect::new(0, 0, w, h - bar_rows(app, w));
-        let r = crate::panel::view::page_area(app.panel.as_ref().unwrap(), body);
+        let r = crate::panel_view::page_area(app.panel.as_ref().unwrap(), body);
         (usize::from(r.y), usize::from(r.x))
     }
 
@@ -1902,7 +1902,7 @@ mod tests {
         );
         let spot = page_spot(&app, 120, 40);
         assert_eq!(page_corner(&app, 120, 40), spot);
-        assert_eq!(spot.1, usize::from((120 - crate::panel::view::LEFT_W) / 2));
+        assert_eq!(spot.1, usize::from((120 - crate::panel_view::LEFT_W) / 2));
         assert!(s.contains(" Status "));
         // Ctrl-L and Ctrl-F are the list's; the page ignores them.
         ctrl_key(&mut app, 'l');

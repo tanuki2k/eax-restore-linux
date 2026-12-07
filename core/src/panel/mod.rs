@@ -1,9 +1,11 @@
 //! The game panel: everything for one game on one screen. Its status, every
 //! choice an install takes, its own settings, then one action, which runs
-//! inside the TUI (`run`). State and keys only; `view` draws it.
+//! inside the program showing it (`run`). State and keys only; the terminal
+//! app draws it, and the GUI sets it with `set_row` and `set_ticked`.
 
 pub mod run;
-pub mod view;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 
 use crate::db::Game;
 use crate::engine::apply::RevertGroup;
@@ -17,10 +19,55 @@ use crate::engine::ops;
 use crate::engine::prepare::{self, EaxCaution, Facts};
 use crate::engine::speakers::{Layout, Listening, Speakers};
 use crate::engine::uninstall::{self, Choices, Location, Surveyed};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
+
+/// A key the panel acts on. Its own type, so nothing here needs a terminal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyCode {
+    Up,
+    Down,
+    Left,
+    Right,
+    Tab,
+    BackTab,
+    PageUp,
+    PageDown,
+    Home,
+    End,
+    Enter,
+    Esc,
+    Char(char),
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyEvent {
+    pub code: KeyCode,
+}
+
+impl KeyEvent {
+    pub fn new(code: KeyCode) -> Self {
+        KeyEvent { code }
+    }
+}
+
+/// A key pressed while a yes/no question shows: the arrows and Tab move
+/// between Yes and No, Enter presses the highlighted one, and y, n and Esc
+/// answer straight away. `None` while there's no answer yet.
+pub fn question_key(code: KeyCode, yes: &mut bool) -> Option<bool> {
+    match code {
+        KeyCode::Char('y' | 'Y') => Some(true),
+        KeyCode::Char('n' | 'N') | KeyCode::Esc => Some(false),
+        KeyCode::Enter => Some(*yes),
+        KeyCode::Left | KeyCode::Right | KeyCode::Tab | KeyCode::BackTab => {
+            *yes = !*yes;
+            None
+        }
+        _ => None,
+    }
+}
 
 /// One value a row can take, and a sentence about it.
 #[derive(Debug, Clone)]
@@ -364,7 +411,8 @@ pub struct Panel {
     pub changed_disk: bool,
     /// How far a finished run's log is scrolled.
     pub info_scroll: u16,
-    pub(crate) home: PathBuf,
+    /// The player's home folder, for showing paths with ~.
+    pub home: PathBuf,
     untested: bool,
     /// The player's defaults for a new install, from the settings screen.
     pub prefs: crate::prefs::Prefs,
@@ -412,12 +460,13 @@ impl Panel {
     pub fn open(name: &str, dir: &Path, game: Option<Game>, home: &Path) -> Self {
         // Tests start from the shipped defaults, whatever this PC saved, and
         // fill the build lists in themselves rather than ask GitHub.
-        let prefs = if cfg!(test) {
+        let prefs = if cfg!(any(test, feature = "testing")) {
             crate::prefs::Prefs::default()
         } else {
             crate::prefs::Prefs::load()
         };
-        Self::open_with(name, dir, game, home, prefs, !cfg!(test))
+        let look_up = !cfg!(any(test, feature = "testing"));
+        Self::open_with(name, dir, game, home, prefs, look_up)
     }
 
     /// [`Panel::open`] with the player's defaults handed in, and whether to
@@ -729,7 +778,8 @@ impl Panel {
         self.running() || self.builds_rx.is_some()
     }
 
-    fn build(&mut self) {
+    /// Rebuilds the page from the facts. Public for the drawing tests, which change them.
+    pub fn build(&mut self) {
         let f = &self.facts;
         let name = &self.name;
         self.gate = None;
@@ -1532,7 +1582,7 @@ impl Panel {
         } else {
             // Any key stops the countdown: someone is there to answer.
             q.kind = Ask::YesNo;
-            view::question_key(key.code, &mut q.yes)
+            question_key(key.code, &mut q.yes)
         };
         let Some(answer) = answer else {
             return;
@@ -1975,228 +2025,9 @@ impl Panel {
 
 #[cfg(test)]
 mod tests {
+    use super::testing::*;
     use super::*;
     use crate::engine::builds::Build;
-    use crate::theme;
-    use ratatui::crossterm::event::KeyModifiers;
-
-    fn key(code: KeyCode) -> KeyEvent {
-        KeyEvent::new(code, KeyModifiers::NONE)
-    }
-
-    fn touch(path: &Path, text: &str) {
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, text).unwrap();
-    }
-
-    /// A Steam game with a prefix, as the integration tests' fake world has.
-    fn steam_game(home: &Path) -> PathBuf {
-        let steam = home.join(".local/share/Steam/steamapps");
-        touch(
-            &steam.join("appmanifest_424242.acf"),
-            "\"AppState\"\n{\n\t\"appid\"\t\t\"424242\"\n\t\"name\"\t\t\"Test Game\"\n\t\"installdir\"\t\t\"Test Game\"\n}\n",
-        );
-        touch(
-            &steam.join("libraryfolders.vdf"),
-            &format!(
-                "\"libraryfolders\"\n{{\n\t\"0\"\n\t{{\n\t\t\"path\"\t\t\"{}\"\n\t}}\n}}\n",
-                steam.parent().unwrap().display()
-            ),
-        );
-        std::fs::create_dir_all(steam.join("compatdata/424242/pfx/drive_c/windows/syswow64"))
-            .unwrap();
-        let game = steam.join("common/Test Game");
-        let exe = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/pe32.exe");
-        std::fs::create_dir_all(&game).unwrap();
-        std::fs::copy(exe, game.join("game.exe")).unwrap();
-        game
-    }
-
-    fn pick(p: &mut Panel, kind: RowKind, option: usize) {
-        p.focus = p
-            .items()
-            .iter()
-            .position(|i| match i {
-                Item::Choice(si, ri) => p.choice(*si, *ri).kind == kind,
-                _ => false,
-            })
-            .unwrap();
-        p.handle_key(key(KeyCode::Enter));
-        let at = p.list.unwrap();
-        for _ in 0..at {
-            p.handle_key(key(KeyCode::Up));
-        }
-        for _ in 0..option {
-            p.handle_key(key(KeyCode::Down));
-        }
-        p.handle_key(key(KeyCode::Enter));
-    }
-
-    #[test]
-    fn a_fresh_game_installs_with_the_choices_made() {
-        let tmp = tempfile::tempdir().unwrap();
-        let home = tmp.path().join("home");
-        let game = steam_game(&home);
-        // Before the game's first run Proton hasn't made its prefix.
-        let pfx = home.join(".local/share/Steam/steamapps/compatdata/424242/pfx");
-        let away = pfx.with_extension("away");
-        std::fs::rename(&pfx, &away).unwrap();
-        let p = Panel::open("Test Game", &game, None, &home);
-        assert!(p.problem.is_some());
-        assert_eq!(p.gate, Some(Gate::NoPrefix));
-        assert_eq!(p.buttons(), [Button::CheckAgain]);
-        // Once it has, it's found in compatdata, with no protontricks needed.
-        std::fs::rename(&away, &pfx).unwrap();
-        let mut p = Panel::open("Test Game", &game, None, &home);
-        assert_eq!(p.facts.prefix.as_deref(), Some(pfx.as_path()));
-        p.build();
-        assert!(p.problem.is_none(), "{:?}", p.problem);
-        assert_eq!(p.gate, None);
-        assert_eq!(p.buttons(), [Button::Install]);
-        let default = p.facts.default_plan();
-        assert_eq!(p.plan().speakers, default.speakers);
-        assert!(!p.dirty());
-
-        pick(&mut p, RowKind::Speakers, 6);
-        pick(&mut p, RowKind::Arch, 1);
-        let plan = p.plan();
-        assert_eq!(plan.speakers, Speakers::surround(Layout::Surround51));
-        assert_eq!(plan.arch, 64);
-        assert!(p.dirty());
-
-        // Leaving with choices made asks first, with Yes and No buttons;
-        // "no" stays.
-        p.handle_key(key(KeyCode::Esc));
-        assert!(p.question.is_some());
-        let rows = screen(&p, 160, 50);
-        assert!(
-            rows.iter().any(|r| r.contains("[ Yes ]  [ No ]")),
-            "{}",
-            rows.join("\n")
-        );
-        p.handle_key(key(KeyCode::Char('n')));
-        assert!(!p.closed);
-        // The arrows move to No, and Enter presses it.
-        p.handle_key(key(KeyCode::Esc));
-        p.handle_key(key(KeyCode::Right));
-        assert!(p.question.as_ref().is_some_and(|q| !q.yes));
-        p.handle_key(key(KeyCode::Enter));
-        assert!(p.question.is_none() && !p.closed);
-        // Enter on Yes, highlighted to start with, leaves.
-        p.handle_key(key(KeyCode::Esc));
-        p.handle_key(key(KeyCode::Enter));
-        assert!(p.closed);
-        // y still answers straight away.
-        p.closed = false;
-        p.handle_key(key(KeyCode::Esc));
-        p.handle_key(key(KeyCode::Char('y')));
-        assert!(p.closed);
-    }
-
-    /// A page in the middle of a run, with both ends of the worker's channels.
-    fn running_page() -> (
-        tempfile::TempDir,
-        Panel,
-        std::sync::mpsc::Sender<run::Msg>,
-        Receiver<run::Answer>,
-    ) {
-        let tmp = tempfile::tempdir().unwrap();
-        let home = tmp.path().join("home");
-        let game = steam_game(&home);
-        let mut p = Panel::open("Test Game", &game, None, &home);
-        let (view, tx, answers) = run::RunView::fake();
-        p.screen = Screen::Run(view);
-        (tmp, p, tx, answers)
-    }
-
-    #[test]
-    fn the_close_question_answers_yes_by_itself_unless_a_key_stops_it() {
-        let (_tmp, mut p, tx, answers) = running_page();
-        let ask = || run::Msg::Question("Steam is running.".into(), "Close it?".into(), true);
-        tx.send(ask()).unwrap();
-        p.tick();
-        let shown = screen(&p, 160, 50);
-        assert!(shown.iter().any(|r| r.contains("Yes in 25s")), "{shown:#?}");
-        p.question.as_mut().unwrap().kind = Ask::Countdown(std::time::Instant::now());
-        p.tick();
-        assert!(p.question.is_none());
-        assert_eq!(answers.try_recv(), Ok(run::Answer::TimedOut));
-        // Moving between the buttons stops the countdown.
-        tx.send(ask()).unwrap();
-        p.tick();
-        p.handle_key(key(KeyCode::Right));
-        assert!(matches!(p.question.as_ref().unwrap().kind, Ask::YesNo));
-        p.handle_key(key(KeyCode::Enter));
-        assert_eq!(answers.try_recv(), Ok(run::Answer::No));
-        // A question with no countdown shows none.
-        tx.send(run::Msg::Question(
-            "No checksum.".into(),
-            "Install?".into(),
-            false,
-        ))
-        .unwrap();
-        p.tick();
-        assert!(!screen(&p, 160, 50).iter().any(|r| r.contains("Yes in")));
-    }
-
-    #[test]
-    fn the_wait_pop_up_offers_only_skip_and_goes_once_the_launcher_closes() {
-        let (_tmp, mut p, tx, answers) = running_page();
-        let waiting = || run::Msg::Waiting("A game is running.".into(), "Close Heroic.".into());
-        tx.send(waiting()).unwrap();
-        p.tick();
-        let shown = screen(&p, 160, 50);
-        assert!(shown.iter().any(|r| r.contains("[ Skip ]")), "{shown:#?}");
-        assert!(!shown.iter().any(|r| r.contains("[ Yes ]")));
-        // y and n are no answer to it.
-        p.handle_key(key(KeyCode::Char('y')));
-        p.handle_key(key(KeyCode::Char('n')));
-        assert!(p.question.is_some() && answers.try_recv().is_err());
-        tx.send(run::Msg::WaitOver).unwrap();
-        p.tick();
-        assert!(p.question.is_none() && answers.try_recv().is_err());
-        for code in [KeyCode::Enter, KeyCode::Esc, KeyCode::Char('s')] {
-            tx.send(waiting()).unwrap();
-            p.tick();
-            p.handle_key(key(code));
-            assert!(p.question.is_none());
-            assert_eq!(answers.try_recv(), Ok(run::Answer::No));
-        }
-    }
-
-    #[test]
-    fn an_installed_game_names_its_builds_and_keeps_them() {
-        let tmp = tempfile::tempdir().unwrap();
-        let home = tmp.path().join("home");
-        let game = steam_game(&home);
-        touch(&game.join("dsound.dll"), "x");
-        touch(
-            &game.join(crate::engine::manifest::FILE_NAME),
-            &format!(
-                "{}\n# DSOAL: r690\n# OpenAL Soft: 1.24.3\n{g}/dsound.dll\n",
-                crate::engine::manifest::HEADER,
-                g = game.display()
-            ),
-        );
-        let mut p = Panel::open("Test Game", &game, None, &home);
-        let banner: String = view::banner_lines(&p)[0]
-            .spans
-            .iter()
-            .map(|s| s.content.as_ref())
-            .collect();
-        assert_eq!(banner, " ● DSOAL r690 and OpenAL Soft 1.24.3 are installed");
-        let keep = p.row(RowKind::DsoalBuild).unwrap();
-        assert_eq!(keep.value(), "Keep the installed one");
-        assert_eq!(
-            keep.options[0].help,
-            "Keeps DSOAL r690, which is in the game now."
-        );
-        // A reinstall for another reason puts the same versions back.
-        pick(&mut p, RowKind::Arch, 1);
-        let plan = p.plan();
-        assert_eq!(plan.dsoal_build, Build::Exact("r690".into()));
-        assert_eq!(plan.openal_build, Build::Exact("1.24.3".into()));
-    }
 
     #[test]
     fn an_installed_game_whose_prefix_is_gone_still_opens_its_page() {
@@ -2360,89 +2191,6 @@ mod tests {
         assert!(p.changes().1.is_empty(), "no reinstall for leaving it");
     }
 
-    fn screen(p: &Panel, w: u16, h: u16) -> Vec<String> {
-        use ratatui::backend::TestBackend;
-        let mut t = ratatui::Terminal::new(TestBackend::new(w, h)).unwrap();
-        t.draw(|f| view::draw(f, p, f.area())).unwrap();
-        let buf = t.backend().buffer().clone();
-        (0..h)
-            .map(|y| (0..w).map(|x| buf[(x, y)].symbol()).collect())
-            .collect()
-    }
-
-    /// The fake Steam game with its prefix found, ready to install.
-    fn ready(home: &Path) -> Panel {
-        let game = steam_game(home);
-        let mut p = Panel::open("Test Game", &game, None, home);
-        p.facts.prefix = Some(home.join(".local/share/Steam/steamapps/compatdata/424242/pfx"));
-        p.build();
-        p
-    }
-
-    #[test]
-    fn a_game_with_only_its_kept_override_left_is_partly_uninstalled() {
-        let tmp = tempfile::tempdir().unwrap();
-        let home = tmp.path().join("home");
-        let game = steam_game(&home);
-        let vdf = home.join("localconfig.vdf");
-        touch(&vdf, "x");
-        touch(
-            &game.join(crate::engine::manifest::FILE_NAME),
-            &format!(
-                "{}\nLAUNCHER:steam\t{}\t424242\t__ABSENT__\tWINEDLLOVERRIDES=\"dsound=n,b\" %command%\n",
-                crate::engine::manifest::HEADER,
-                vdf.display()
-            ),
-        );
-        let mut p = Panel::open("Test Game", &game, None, &home);
-        p.facts.prefix = Some(home.join(".local/share/Steam/steamapps/compatdata/424242/pfx"));
-        p.build();
-        // DSOAL and OpenAL Soft are gone, so it isn't shown as installed...
-        assert!(p.installed.is_none());
-        assert!(p.kept.is_some());
-        // ...but Uninstall is still there to take the override out.
-        assert_eq!(p.buttons(), vec![Button::Install, Button::Uninstall]);
-        let banner: String = view::banner_lines(&p)
-            .iter()
-            .map(|l| l.to_string())
-            .collect();
-        assert!(
-            banner.contains(
-                "Partly uninstalled, as the DLL override in Steam's launch options is still there"
-            ),
-            "{banner}"
-        );
-    }
-
-    #[test]
-    fn every_choice_shows_in_full_at_the_pop_ups_fixed_width() {
-        let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-        p.facts.wants_cpu_limit = true;
-        p.build();
-        let inner = usize::from(view::LEFT_W - 2);
-        let (_, field_w) = view::field_geometry(&p, inner);
-        for r in p.rows() {
-            for o in &r.options {
-                assert!(
-                    o.label.chars().count() <= field_w,
-                    "\"{}\" in {} is cut at {field_w} columns",
-                    o.label,
-                    r.title
-                );
-            }
-        }
-        // The widest title column any game can have ("Profile's sound
-        // values", shown only with a profile) still leaves room for them.
-        let longest = p
-            .rows()
-            .flat_map(|r| r.options.iter().map(|o| o.label.chars().count()))
-            .max()
-            .unwrap();
-        let widest_title = "Profile's sound values".chars().count() + 2;
-        assert!(inner >= 2 + 2 + widest_title + 6 + 11 + longest);
-    }
-
     #[test]
     fn the_cpu_limit_row_shows_only_when_the_profile_flags_it_and_starts_on() {
         let tmp = tempfile::tempdir().unwrap();
@@ -2457,73 +2205,6 @@ mod tests {
         assert!(p.plan().cpu_limit);
         pick(&mut p, RowKind::CpuLimit, 0);
         assert!(!p.plan().cpu_limit);
-    }
-
-    fn col_of(row: &str, s: &str) -> usize {
-        row[..row.find(s).unwrap()].chars().count()
-    }
-
-    #[test]
-    fn the_boxes_follow_the_scripts_steps() {
-        let tmp = tempfile::tempdir().unwrap();
-        let p = ready(&tmp.path().join("home"));
-        let titles: Vec<&str> = p.sections.iter().map(|s| s.title).collect();
-        assert_eq!(
-            titles,
-            [
-                "Audio engine",
-                "Runtimes",
-                "Speakers",
-                "Compatibility tweaks",
-                "DLL override"
-            ]
-        );
-        // One column (a narrow window), so the boxes read top to bottom.
-        let rows = screen(&p, 100, 60);
-        let order: Vec<usize> = [
-            "1. Audio engine",
-            "2. Runtimes",
-            "3. Speakers",
-            "4. Compatibility tweaks",
-            "5. DLL override",
-            "6. Game settings",
-        ]
-        .iter()
-        .map(|t| row_of(&rows, t))
-        .collect();
-        assert!(order.windows(2).all(|w| w[0] < w[1]), "{}", rows.join("\n"));
-    }
-
-    #[test]
-    fn a_pop_up_on_a_narrow_window_with_only_the_checks_that_need_a_look() {
-        let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-
-        let rows = screen(&p, 100, 50);
-        let title = row_of(&rows, "Test Game ─ Steam");
-        let left = (100 - usize::from(view::LEFT_W)) / 2;
-        let corner: Vec<char> = rows[title].chars().collect();
-        assert_eq!(corner[left], '╭', "{}", rows.join("\n"));
-        assert_eq!(corner[left + usize::from(view::LEFT_W) - 1], '╮');
-        assert!(!rows.iter().any(|r| r.contains("Console")));
-        assert!(rows.iter().any(|r| r.contains("[ Install ]")));
-        // Every check came out fine, so the Status box has only its one line.
-        assert!(!rows.iter().any(|r| r.contains("[ OK ]")));
-        assert!(!rows
-            .iter()
-            .any(|r| r.contains("[WARN]") || r.contains("[FAIL]")));
-
-        // A problem shows in the Status box, above the choices.
-        p.facts.store = None;
-        p.build();
-        let rows = screen(&p, 160, 50);
-        let warn = row_of(&rows, "[WARN] Store");
-        assert!(
-            warn < row_of(&rows, "1. Audio engine"),
-            "{}",
-            rows.join("\n")
-        );
-        assert!(!rows.iter().any(|r| r.contains("[ OK ]")));
     }
 
     #[test]
@@ -2571,58 +2252,6 @@ mod tests {
     }
 
     #[test]
-    fn detected_values_say_so_until_changed() {
-        let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-        // The test game's .exe is 32-bit, so the architecture was detected;
-        // the builds are a default.
-        assert!(p.row(RowKind::Arch).unwrap().shows_detected());
-        assert!(!p.row(RowKind::DsoalBuild).unwrap().shows_detected());
-        assert!(!p.row(RowKind::OpenalBuild).unwrap().shows_detected());
-        let rows = screen(&p, 160, 50);
-        let arch = &rows[row_of(&rows, "Architecture")];
-        assert!(
-            arch.contains("[ 32-bit") && arch.contains("▾ ] (detected)"),
-            "{arch}"
-        );
-        assert!(!rows[row_of(&rows, "DSOAL build")].contains("(detected)"));
-
-        // Where the override goes is the page's choice, never "detected".
-        assert!(!p.row(RowKind::Override).unwrap().shows_detected());
-        assert!(!rows[row_of(&rows, "DLL override  ")].contains("(detected)"));
-
-        pick(&mut p, RowKind::Arch, 1);
-        let rows = screen(&p, 160, 50);
-        assert!(!rows[row_of(&rows, "Architecture")].contains("(detected)"));
-        pick(&mut p, RowKind::Arch, 0);
-        assert!(p.row(RowKind::Arch).unwrap().shows_detected());
-    }
-
-    #[test]
-    fn the_page_uses_the_lists_colours() {
-        use ratatui::backend::TestBackend;
-        let tmp = tempfile::tempdir().unwrap();
-        let p = ready(&tmp.path().join("home"));
-        let mut t = ratatui::Terminal::new(TestBackend::new(160, 50)).unwrap();
-        t.draw(|f| view::draw(f, &p, f.area())).unwrap();
-        let buf = t.backend().buffer().clone();
-        let rows = screen(&p, 160, 50);
-        let cell = |row: usize, s: &str| {
-            let x = col_of(&rows[row], s) as u16;
-            buf[(x, row as u16)].clone()
-        };
-        // The focused first row: list selection colours.
-        let engine = row_of(&rows, "Audio engine  ");
-        let c = cell(engine, "Audio engine  ");
-        assert_eq!(c.fg, theme::SELECT_TEXT);
-        assert_eq!(c.bg, theme::SELECT_BG);
-        // Another row's name: the filters' colour; a detected value: green.
-        let arch = row_of(&rows, "Architecture");
-        assert_eq!(cell(arch, "Architecture").fg, theme::FILTER_LABEL);
-        assert_eq!(cell(arch, "32-bit").fg, ratatui::style::Color::Green);
-    }
-
-    #[test]
     fn install_shows_what_it_will_do_first() {
         let tmp = tempfile::tempdir().unwrap();
         let mut p = ready(&tmp.path().join("home"));
@@ -2647,23 +2276,6 @@ mod tests {
         assert_eq!(p.buttons(), [Button::Confirm, Button::Back]);
         p.handle_key(key(KeyCode::Esc));
         assert!(matches!(p.screen, Screen::Main));
-    }
-
-    /// A game that has the fix, as the Apply tests set one up.
-    fn installed(home: &Path) -> Panel {
-        let game = steam_game(home);
-        touch(&game.join("alsoft.ini"), "[general]\nchannels=surround51\n");
-        // DSOAL's dll has its name inside, which is how an uninstall knows it.
-        touch(&game.join("dsound.dll"), "DSOAL");
-        touch(
-            &game.join(crate::engine::manifest::FILE_NAME),
-            &format!(
-                "{}\n{g}/dsound.dll\n{g}/alsoft.ini\n",
-                crate::engine::manifest::HEADER,
-                g = game.display()
-            ),
-        );
-        Panel::open("Test Game", &game, None, home)
     }
 
     #[test]
@@ -2755,160 +2367,6 @@ mod tests {
         assert!(!p.set_ticked("No such setting", true));
     }
 
-    fn fix(title: &str, status: Status, keys: &[&str]) -> Fix {
-        use crate::engine::config::Value;
-        use crate::engine::game_settings::ViewRow;
-        Fix {
-            category: Category::Optional,
-            index: 0,
-            title: title.into(),
-            reason: String::new(),
-            follow_up: String::new(),
-            untested: false,
-            status,
-            plan: Vec::new(),
-            view: keys
-                .iter()
-                .map(|k| ViewRow {
-                    path: PathBuf::from("/g/autoexec.cfg"),
-                    section: String::new(),
-                    key: k.to_string(),
-                    old: None,
-                    new: Value::text("1"),
-                })
-                .collect(),
-            missing_file: Some("Quake4Config.cfg".into()),
-            absent_files: Vec::new(),
-            files: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn settings_read_like_the_settings_pane() {
-        let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-        let many = [
-            "com_videoRam",
-            "r_renderer",
-            "r_shadows",
-            "image_anisotropy",
-        ];
-        p.fixes = vec![
-            fix("Fix low image quality", Status::Offer, &many),
-            fix("Fix blurry text", Status::Offer, &["gui_smallFontLimit"]),
-            fix("Fix low-res textures", Status::Missing, &[]),
-        ];
-        let rows = screen(&p, 160, 60);
-        // Each title with its tag at the right; an unfocused big setting says
-        // how many keys, a small one lists them.
-        let big = row_of(&rows, "Fix low image quality");
-        assert!(rows[big].contains("(verified)"));
-        assert!(
-            rows[big + 1].contains("4 changes in autoexec.cfg"),
-            "{}",
-            rows.join("\n")
-        );
-        let small = row_of(&rows, "Fix blurry text");
-        assert!(rows[small + 1].contains("autoexec.cfg"));
-        assert!(rows[small + 2].contains("gui_smallFontLimit  (not set) → 1"));
-        let waits = row_of(&rows, "Fix low-res textures");
-        assert!(rows[waits + 1].contains("Needs Quake4Config.cfg, which Test Game creates"));
-
-        // Focused, the big one lists every key, the arrows in one column.
-        p.focus = p
-            .items()
-            .iter()
-            .position(|i| *i == Item::Setting(0))
-            .unwrap();
-        let rows = screen(&p, 160, 60);
-        let big = row_of(&rows, "Fix low image quality");
-        let arrows: Vec<usize> = (0..many.len())
-            .map(|k| col_of(&rows[big + 2 + k], "→"))
-            .collect();
-        assert!(rows[big + 2].contains("com_videoRam"));
-        assert!(
-            arrows.windows(2).all(|w| w[0] == w[1]),
-            "{}",
-            rows.join("\n")
-        );
-    }
-
-    #[test]
-    fn the_banner_says_whether_its_installed() {
-        let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-        let text = |p: &Panel| -> Vec<String> {
-            view::banner_lines(p)
-                .iter()
-                .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
-                .collect()
-        };
-        assert_eq!(text(&p), [" ● Not installed"]);
-        p.facts.prefix = None;
-        p.build();
-        assert_eq!(
-            text(&p)[0],
-            " ● Can't install yet, because Test Game has no Wine prefix"
-        );
-        // The Status card is the left column's first box; no Game profile.
-        let rows = screen(&p, 160, 50);
-        let status = row_of(&rows, " Status ");
-        assert_eq!(
-            status,
-            row_of(&rows, "Test Game ─ Steam") + 1,
-            "{}",
-            rows.join("\n")
-        );
-        assert!(!rows.iter().any(|r| r.contains("Game profile")));
-        assert!(!rows.iter().any(|r| r.contains("ompatib")));
-    }
-
-    #[test]
-    fn choices_are_dropdowns_that_open_in_the_middle() {
-        let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-        let rows = screen(&p, 160, 50);
-        let chevrons: Vec<usize> = [
-            "Audio engine  ",
-            "DSOAL build",
-            "OpenAL Soft build",
-            "Architecture",
-            "COM routing",
-        ]
-        .iter()
-        .map(|name| {
-            let r = &rows[row_of(&rows, name)];
-            assert!(r.contains("[ "), "{r}");
-            col_of(r, "▾")
-        })
-        .collect();
-        assert!(
-            chevrons.windows(2).all(|w| w[0] == w[1]),
-            "{}",
-            rows.join("\n")
-        );
-
-        // Enter on a build: its list opens in the middle of the screen,
-        // not under the field.
-        pick_focus(&mut p, RowKind::OpenalBuild);
-        p.handle_key(key(KeyCode::Enter));
-        let rows = screen(&p, 160, 50);
-        let top = row_of(&rows, " OpenAL Soft build ─");
-        let list = open_list(&p, "OpenAL Soft build");
-        let height = list.len() + 1;
-        assert_eq!(top, (50 - height) / 2, "{}", rows.join("\n"));
-        let title = rows[top].find(" OpenAL Soft build ").unwrap();
-        let left = rows[top][..title]
-            .rfind('╭')
-            .map(|b| rows[top][..b].chars().count());
-        assert_eq!(
-            left,
-            Some((160 - usize::from(view::LIST_W)) / 2),
-            "{}",
-            rows.join("\n")
-        );
-    }
-
     #[test]
     fn the_dsoal_build_is_only_offered_while_the_engine_uses_dsoal() {
         let tmp = tempfile::tempdir().unwrap();
@@ -2989,63 +2447,6 @@ mod tests {
     }
 
     #[test]
-    fn a_long_list_scrolls_to_keep_the_highlight_on_screen() {
-        let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-        let revs: Vec<String> = (660..=697).rev().map(|n| format!("r{n}")).collect();
-        p.set_build_info(crate::build_choice::BuildInfo {
-            catalog: crate::engine::builds::Catalog {
-                dsoal: revs
-                    .iter()
-                    .map(|r| crate::engine::builds::Release {
-                        tag: r.clone(),
-                        date: "2026-01-01".into(),
-                    })
-                    .collect(),
-                openal: Vec::new(),
-            },
-            ..crate::build_choice::BuildInfo::default()
-        });
-        pick_focus(&mut p, RowKind::DsoalBuild);
-        p.handle_key(key(KeyCode::Enter));
-        let list = open_list(&p, "DSOAL build");
-        let rows = screen(&p, 160, 50);
-        // No taller than the screen, with a scroll bar inside its right edge.
-        assert!(list.len() < 50, "{}", rows.join("\n"));
-        assert!(list.iter().any(|r| r.contains("Latest")));
-        assert!(
-            list.iter().any(|r| r.ends_with("││")),
-            "{}",
-            list.join("\n")
-        );
-
-        // End: the last build in full, the first options scrolled away.
-        p.handle_key(key(KeyCode::End));
-        let list = open_list(&p, "DSOAL build");
-        // The last build in full: its name, then when it came out.
-        let at = list
-            .iter()
-            .position(|r| r.contains("DSOAL r660"))
-            .unwrap_or_else(|| panic!("{}", list.join("\n")));
-        assert!(
-            list[at + 1].contains("Released on 2026-01-01."),
-            "{}",
-            list.join("\n")
-        );
-        assert!(!list.iter().any(|r| r.contains("Latest")));
-        // PgUp moves five builds up and the window follows.
-        p.handle_key(key(KeyCode::PageUp));
-        let list = open_list(&p, "DSOAL build");
-        assert!(
-            list.iter().any(|r| r.contains("r665")),
-            "{}",
-            list.join("\n")
-        );
-        p.handle_key(key(KeyCode::Enter));
-        assert_eq!(p.plan().dsoal_build, Build::Exact("r665".into()));
-    }
-
-    #[test]
     fn when_the_files_dont_say_the_preflight_leans_on_the_profile() {
         let tmp = tempfile::tempdir().unwrap();
         let mut p = ready(&tmp.path().join("home"));
@@ -3081,35 +2482,6 @@ mod tests {
         assert_eq!(config.value, "no Quake4Config.cfg yet: run the game once");
         // A warning isn't a failure: still ready.
         assert_eq!(p.preflight_verdict(), "Ready to install.");
-    }
-
-    #[test]
-    fn a_run_takes_the_choices_place() {
-        use super::run::{Finish, RunView};
-        let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-        p.screen = Screen::Run(RunView::finished_with(
-            vec![(
-                "Copying the files into the game's folder".into(),
-                Vec::new(),
-            )],
-            Vec::new(),
-            Finish {
-                ok: true,
-                title: "Installed".into(),
-                next: Vec::new(),
-                settings: Vec::new(),
-                lines: Vec::new(),
-                log: None,
-            },
-        ));
-        let rows = screen(&p, 160, 50);
-        let status = row_of(&rows, " Status ");
-        let done = row_of(&rows, " Installed ");
-        let step = row_of(&rows, "Copying the files");
-        assert!(status < done && done < step, "{}", rows.join("\n"));
-        assert!(!rows.iter().any(|r| r.contains("1. Audio engine")));
-        assert!(rows.iter().any(|r| r.contains("[ Back to the game ]")));
     }
 
     #[test]
@@ -3201,84 +2573,6 @@ mod tests {
         }
     }
 
-    /// The open pop-up's rows, from its top border to its bottom one, cut to
-    /// its own columns.
-    fn open_list(p: &Panel, title: &str) -> Vec<String> {
-        let rows = screen(p, 160, 50);
-        let top = rows
-            .iter()
-            .position(|r| {
-                r.contains(&format!("╭─ {title} ")) || r.contains(&format!("─ {title} ─"))
-            })
-            .unwrap_or_else(|| panic!("{}", rows.join("\n")));
-        // The list's own corner: the last one before its title, since a
-        // full-height list shares its top row with the page's border.
-        let chars: Vec<char> = rows[top].chars().collect();
-        let at = chars
-            .iter()
-            .collect::<String>()
-            .find(&format!(" {title} "))
-            .map(|b| rows[top][..b].chars().count())
-            .unwrap();
-        let left = chars[..at].iter().rposition(|&c| c == '╭').unwrap();
-        let width = chars[left..].iter().position(|&c| c == '╮').unwrap() + 1;
-        rows[top..]
-            .iter()
-            .map(|r| r.chars().skip(left).take(width).collect::<String>())
-            .take_while(|r| !r.starts_with('╰'))
-            .collect()
-    }
-
-    #[test]
-    fn setting_pop_ups_are_one_width_with_room_around_their_text() {
-        let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-        let mut widths = Vec::new();
-        for (kind, title) in [
-            (RowKind::Speakers, "Speakers"),
-            (RowKind::Arch, "Architecture"),
-        ] {
-            pick_focus(&mut p, kind);
-            p.handle_key(key(KeyCode::Enter));
-            let list = open_list(&p, title);
-            widths.push(list[0].chars().count());
-            // A blank margin row under the top border, and nothing in the two
-            // columns inside the side borders.
-            assert_eq!(list[1].trim_matches('│').trim(), "", "{}", list.join("\n"));
-            for r in &list[1..] {
-                let inside: Vec<char> = r.chars().collect();
-                assert_eq!(&inside[1..3], [' ', ' '], "{}", list.join("\n"));
-            }
-            p.handle_key(key(KeyCode::Esc));
-        }
-        assert_eq!(widths, [usize::from(view::LIST_W); 2]);
-
-        // Options sit apart: a blank row before each label after the first, and
-        // a description too long for one row wraps instead of widening the box.
-        pick_focus(&mut p, RowKind::Speakers);
-        p.handle_key(key(KeyCode::Enter));
-        let list = open_list(&p, "Speakers");
-        let second = list
-            .iter()
-            .position(|r| r.contains("Headphones, without 3D"))
-            .unwrap();
-        assert_eq!(list[second - 1].trim_matches('│').trim(), "");
-        let mut row = p.row(RowKind::Speakers).unwrap().clone();
-        row.options[0].help = "word ".repeat(40);
-        let lines = view::list_lines(&row.options, row.chosen, 0, 40);
-        assert!(lines.iter().take_while(|l| !l.spans.is_empty()).count() > 3);
-    }
-
-    fn profile(eax: &str) -> crate::db::Game {
-        crate::db::Database::parse(&format!(
-            r#"{{"games":[{{"id":"t","name":"Test Game EE","stores":{{"steam":{{"id":424242}}}},
-              "eax":{eax}}}]}}"#
-        ))
-        .unwrap()
-        .games
-        .remove(0)
-    }
-
     #[test]
     fn a_patch_that_removed_eax_with_a_fix_in_place_still_installs() {
         let tmp = tempfile::tempdir().unwrap();
@@ -3290,38 +2584,6 @@ mod tests {
         p.build();
         assert!(p.problem.is_none());
         assert_eq!(p.buttons(), [Button::Install]);
-    }
-
-    fn pick_focus(p: &mut Panel, kind: RowKind) {
-        p.focus = p
-            .items()
-            .iter()
-            .position(|i| matches!(i, Item::Choice(si, ri) if p.choice(*si, *ri).kind == kind))
-            .unwrap();
-    }
-
-    fn row_of(rows: &[String], s: &str) -> usize {
-        rows.iter().position(|r| r.contains(s)).unwrap()
-    }
-
-    #[test]
-    fn the_page_is_a_pop_up_even_on_a_wide_window_with_its_settings_after_the_choices() {
-        let tmp = tempfile::tempdir().unwrap();
-        let p = ready(&tmp.path().join("home"));
-        let rows = screen(&p, 160, 50);
-        let title = row_of(&rows, "Test Game ─ Steam");
-        let left = (160 - usize::from(view::LEFT_W)) / 2;
-        assert_eq!(
-            rows[title].chars().nth(left),
-            Some('╭'),
-            "{}",
-            rows.join("\n")
-        );
-        // One column: the game settings box comes after the DLL override.
-        assert!(row_of(&rows, "5. DLL override") < row_of(&rows, "6. Game settings"));
-        assert!(rows
-            .iter()
-            .any(|r| r.contains("There's no profile for this game")));
     }
 
     #[test]

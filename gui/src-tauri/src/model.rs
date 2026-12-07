@@ -1,10 +1,9 @@
 //! What the library screen needs to draw one game, built from the engine's
 //! `games::Entry`. The labels are the frontend's; this only names the states.
 
-use eax_restore::app::App;
 use eax_restore::db::Compat;
 use eax_restore::filters::entry_compat;
-use eax_restore::games::{Entry, Status};
+use eax_restore::games::{favorite_key, Entry, Status};
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -42,7 +41,7 @@ pub enum StatusKind {
 pub struct GameCard {
     /// Unique per copy of a game: the game, then the store it was found in.
     pub key: String,
-    /// What the TUI stars it under (`App::favorite_key`), shared by both
+    /// What the TUI stars it under (`favorite_key`), shared by both
     /// copies of a game that is in two stores.
     pub favourite_key: Option<String>,
     pub name: String,
@@ -73,7 +72,7 @@ pub fn card(
     icon: Option<PathBuf>,
 ) -> GameCard {
     let rating = Rating::from(entry_compat(e));
-    let favourite_key = App::favorite_key(e);
+    let favourite_key = favorite_key(e);
     let store = e.store.map(|s| s.key().to_string());
     let identity = favourite_key.clone().unwrap_or_else(|| e.name.clone());
     GameCard {
@@ -191,7 +190,7 @@ mod tests {
         };
         let (ca, cb) = (card(&a, &none(), None, None), card(&b, &none(), None, None));
         assert_ne!(ca.key, cb.key);
-        assert_eq!(ca.favourite_key, eax_restore::app::App::favorite_key(&a));
+        assert_eq!(ca.favourite_key, eax_restore::games::favorite_key(&a));
         assert_eq!(ca.store.as_deref(), Some("steam"));
         assert_eq!(cb.store.as_deref(), Some("gog"));
     }

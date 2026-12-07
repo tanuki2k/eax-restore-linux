@@ -1,11 +1,10 @@
 //! What the game page shows from the database, for the copy being looked at.
-//! The wording of file places and settings is the TUI's own.
+//! The wording of file places and settings is the shared crate's.
 
 use eax_restore::db::{Game, OnlyIf, Setting, Source};
+use eax_restore::describe::{alsoft_help, offered, places, show_value, speaker_name};
 use eax_restore::games::Entry;
 use eax_restore::library::StoreKind;
-use eax_restore::profile::offered;
-use eax_restore::settings::{alsoft_help, places, show_value, speaker_name};
 use serde::Serialize;
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]

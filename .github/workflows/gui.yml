@@ -5,13 +5,13 @@ on:
     branches-ignore: [dev]
     paths:
       - "gui/**"
-      # The GUI links the TUI crate by path, so a change there can break it.
-      - "tui/**"
+      # The GUI links the shared crate by path, so a change there can break it.
+      - "core/**"
       - ".github/workflows/gui.yml"
   pull_request:
     paths:
       - "gui/**"
-      - "tui/**"
+      - "core/**"
       - ".github/workflows/gui.yml"
 
 permissions:
@@ -45,7 +45,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             gui/src-tauri/target
-          key: gui-${{ runner.os }}-${{ hashFiles('gui/src-tauri/Cargo.lock', 'tui/Cargo.lock') }}
+          key: gui-${{ runner.os }}-${{ hashFiles('gui/src-tauri/Cargo.lock', 'core/Cargo.lock') }}
           restore-keys: gui-${{ runner.os }}-
 
       # The frontend goes first: the Rust build embeds gui/dist.

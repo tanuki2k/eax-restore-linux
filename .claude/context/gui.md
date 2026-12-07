@@ -5,18 +5,18 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **What it is:** a Tauri 2 window (`gui/`) with a Svelte 5 front end. It does what the
   TUI does, in a grid or list library. Design: `docs/superpowers/specs/2026-12-05-gui-design.md`.
 - **Layout:** `gui/src-tauri/` is the Rust side (its own Cargo package and `Cargo.lock`,
-  not part of a workspace, so `cd tui && cargo ...` and the oracle tests are untouched).
+  not part of a workspace, so `core/` and `tui/` build and test on their own).
   `gui/src/` is the Svelte side: `lib/` (strings, api, filter, tokens), `components/`,
   `screens/`.
-- **The engine is the TUI's:** `gui/src-tauri` depends on the `eax-restore` crate in
-  `tui/` by path. The GUI never reimplements the engine, and it never runs the Bash
+- **The engine is shared:** `gui/src-tauri` depends on the `eax-restore-core` crate in
+  `core/` by path, and nothing in `tui/`. The GUI never reimplements the engine, and it never runs the Bash
   script. A change to engine behaviour goes in bash and Rust as CLAUDE.md says, and the
   GUI picks it up.
 - **Rust side:** `model.rs` (a game as a card), `art.rs` (cover art from Steam's and
   Heroic's own caches, then from `covers.rs`'s kept downloads) and `covers.rs` (downloads
   one cover by Steam or GOG id with `curl`, into `~/.local/share/eax-restore-linux/covers`;
   the downloader is passed in so tests never use the network), `detail.rs` (the game page's database half, for this copy's store only; file places and setting
-  filtering are the TUI crate's functions), `status.rs` (its this-PC half: builds a `Panel`, reads the
+  filtering are `core`'s `describe.rs`), `status.rs` (its this-PC half: builds a `Panel`, reads the
   checks and drops it, so looking at a game opens no install session; `lib/gamePage.ts` turns both into
   the status box), `settings.rs`
   (the settings rows, served from the TUI's `prefs_fields`), `state.rs` (plain
@@ -29,7 +29,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   and sends the window a `RunSnapshot` (`run-update` event) every 100 ms; the countdown
   question answers itself in the backend. One run at a time (`AppState.run`); closing the
   window mid-run is blocked and the window is told (`close-blocked`). **A change to what
-  the panel does goes in `tui/src/panel/` only**; the GUI never adds its own install logic.
+  the panel does goes in `core/src/panel/` only**; the GUI never adds its own install logic.
   The frontend side is `lib/run.ts` and `screens/Install*.svelte`, `Uninstall.svelte`.
 - **Shared settings file:** the GUI and TUI both use `~/.config/eax-restore-linux/tui.json`.
   `state::update_prefs` re-reads it, changes one field and writes it back, so a favourite

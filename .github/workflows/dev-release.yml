@@ -81,15 +81,12 @@ jobs:
           echo "Latest release is: $latest"
           [ "$latest" != "nightly" ] || { echo "::error::nightly became the Latest release"; exit 1; }
 
-  # The TUI binary goes on the same rolling prerelease once the script is
-  # published. It is its own job so a problem with the Rust build can't hold
-  # back the script, which is what the dev update channel installs.
-  dev-tui:
-    needs: dev-release
+  # tui.yml skips pushes to dev, so the Rust checks run here. Nothing is built
+  # or published: the TUI is no longer developed.
+  rust-checks:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/dev'
     steps:
-      # The build number is the commit count, which a shallow clone gets wrong.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -98,59 +95,27 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component clippy --component rustfmt
           rustup default stable
-          rustup target add x86_64-unknown-linux-musl
 
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
+            core/target
             tui/target
-          key: tui-dev-${{ runner.os }}-${{ hashFiles('tui/Cargo.lock') }}
+          key: tui-dev-${{ runner.os }}-${{ hashFiles('core/Cargo.lock', 'tui/Cargo.lock') }}
           restore-keys: tui-dev-${{ runner.os }}-
 
-      # tui.yml skips pushes to dev, so its checks run here.
-      - name: Format and Clippy
-        working-directory: tui
-        run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
-
-      - name: Tests
-        working-directory: tui
-        run: cargo test --locked
-
-      # A static (musl) build, so one file runs on SteamOS, Debian and Fedora
-      # whatever their glibc.
-      # The dev channel turns on the update check and logs to tui-logs/dev/.
-      - name: Build
-        working-directory: tui
-        env:
-          EAX_RESTORE_CHANNEL: dev
-        run: cargo build --release --locked --target x86_64-unknown-linux-musl
-
-      - name: Check it is static and runs
+      - name: Shared crate
+        working-directory: core
         run: |
-          bin=tui/target/x86_64-unknown-linux-musl/release/eax-restore
-          if ldd "$bin" 2>&1 | grep -q '=>'; then
-            echo "::error::The TUI binary is not statically linked"; exit 1
-          fi
-          # With no libraries or installs on this machine the list is empty.
-          HOME="$(mktemp -d)" "$bin" game-database.json --list
-          # The number the update check compares; 1 would mean a shallow clone.
-          build="$(git rev-list --count HEAD)"
-          [ "$build" -gt 1 ] || { echo "::error::Build number $build: is the checkout shallow?"; exit 1; }
-          "$bin" --build | grep -qx "$build" || { echo "::error::The binary isn't stamped with build $build"; exit 1; }
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
 
-      - name: Name and checksum
+      - name: TUI
+        working-directory: tui
         run: |
-          mkdir -p dist
-          cp tui/target/x86_64-unknown-linux-musl/release/eax-restore dist/eax-restore-linux-tui-x86_64
-          (cd dist && sha256sum eax-restore-linux-tui-x86_64 > eax-restore-linux-tui-x86_64.sha256)
-          # Uploaded with the binary, so a failed build leaves the old number up
-          # and no TUI is offered an update that isn't there.
-          git rev-list --count HEAD > dist/eax-restore-linux-tui-x86_64.build
-
-      - name: Add to the dev prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload nightly dist/eax-restore-linux-tui-x86_64 dist/eax-restore-linux-tui-x86_64.sha256 dist/eax-restore-linux-tui-x86_64.build --clobber
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked

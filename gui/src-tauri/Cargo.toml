@@ -17,9 +17,9 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-# The engine, the game list and the preferences are the TUI crate's library;
-# the GUI reads it by path so both programs run the same code.
-eax-restore = { path = "../../tui" }
+# The engine, the game list and the preferences are the shared crate's; the
+# terminal app builds on it too, so both programs run the same code.
+eax-restore-core = { path = "../../core" }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

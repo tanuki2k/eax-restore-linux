@@ -2,9 +2,20 @@
 
 Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says when to read it.
 
+- **Two crates:** `core/` (package `eax-restore-core`, library `eax_restore`) holds everything
+  that draws nothing: the engine, database, library scan, preferences, update check, headless
+  commands (`cli.rs`), the game panel's state and keys (`panel/`) and the shared wording of
+  database values (`describe.rs`). `tui/` holds only the terminal screens (library
+  `eax_restore_tui`, which re-exports the core modules). The GUI depends on `core/` alone, so
+  no ratatui type belongs there; the panel takes its own `KeyCode` and `tui/src/keys.rs`
+  translates. Each crate has its own `Cargo.lock`. `core`'s `testing` feature gives the TUI's
+  drawing tests the panel fixtures and the same no-network, no-real-prefs defaults. Cargo turns
+  it on for every `cargo test` build in `tui/`, the program `headless.rs` runs included; a plain
+  or release build never has it.
+
 - **Rust TUI (`tui/`):** a full-screen front end that lists database, library and
   manually installed games and does everything to them with its own Rust engine; it
-  never runs the Bash script (the oracle tests do, to compare the two). Checks, as `.github/workflows/tui.yml` runs them: `cd tui && cargo fmt --check
+  never runs the Bash script (the oracle tests do, to compare the two). Checks, as `.github/workflows/tui.yml` runs them, in `core/` then `tui/`: `cargo fmt --check
   && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked`.
   Run it with `cargo run -- ../game-database.json` after `./build.sh`. Its colours copy the old fzf browser's (the colours are in `tui/src/theme.rs`,
   taken from fzf's palette and the script's `GREEN`/`YELLOW`/`WHITE`; the script's bold
@@ -38,8 +49,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   a setting's follow-up is headed "Before you play" here and "Afterwards:" in Bash). The Games list keeps its window between redraws (`App::list_offset`) and moves it only
   when the highlight is within 3 rows of an edge, like fzf's `--scroll-off`. `EAX_RESTORE_CHANNEL=dev` at build
   time makes a dev build (`fetch::CHANNEL`: the update check, `tui-logs/dev/`). The engine is moving into Rust a stage at a time under
-  `tui/src/engine/` (no TUI types in there; the crate is a library, `src/lib.rs`, plus
-  a thin `main.rs`). Stages 1 to 8 are done, and the game page and the headless
+  `core/src/engine/`. Stages 1 to 8 are done, and the game page and the headless
   commands run on them. Stage 1: `engine/config/` is
   `config_get_key` / `config_set_key`, `config_values_equal`, `config_row_is_safe` and
   `resolve_config_file` for the eleven formats. Stage 2: `engine/files.rs` is the
@@ -47,7 +57,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `engine/manifest.rs` reads a manifest for an uninstall (`read`, the guard against a
   forged one), parses `CONFIG:` lines and has the writers (`start`, `append`,
   `dedupe`, `forget`); `engine/config/revert.rs` puts one recorded setting back.
-  `tui/tests/config_oracle.rs` and `tui/tests/manifest_oracle.rs` run each case
+  `core/tests/config_oracle.rs` and `core/tests/manifest_oracle.rs` run each case
   through the Bash functions and the Rust ones and compare the answers and the files
   byte for byte (the bats tests' own cases, a generated corpus, every setting in the
   database), so a change to one of those functions in `src/` needs the same change in
@@ -64,7 +74,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   game-running and wineserver waits come from a `Host` the caller supplies),
   `engine/installed.rs` (an install's alsoft.ini files, prefix and recorded settings,
   the start of `src/settings-flow.sh`) and `engine/process.rs` (`game_exe_running`).
-  Checked by `tui/tests/speakers_oracle.rs` and `tui/tests/game_settings_oracle.rs`;
+  Checked by `core/tests/speakers_oracle.rs` and `core/tests/game_settings_oracle.rs`;
   `installed.rs` copies inline flow code, so it has unit tests only.
   Stage 4 (engine only): `engine/launcher/` is `src/launcher-config.sh` plus the change
   half of `src/dsoal-log-flow.sh`. `options.rs` is the launch-option string functions
@@ -74,7 +84,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   prints it; `target.rs` finds the settings file (`steam_localconfig_for_app`);
   `changes.rs` writes and reverts the DLL override and turns the sound logs on and off;
   `control.rs` sees, closes and reopens a launcher from `/proc`. Asking the player
-  whether to close a launcher is the caller's. Checked by `tui/tests/launcher_oracle.rs`.
+  whether to close a launcher is the caller's. Checked by `core/tests/launcher_oracle.rs`.
   Stage 5 (engine only): `engine/uninstall.rs` is `src/uninstall-flow.sh` without its
   questions (both also look in the game's launcher settings for what no manifest line
   covers: the sound log, turned off unless the player keeps it, and the install's own override
@@ -83,7 +93,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   the VC++ runtime), `Choices` (its answers) and `execute` (Phase 2, then the manifest
   rewrite or the "uninstalled" marker). The registry keys, VC++, EAX Unified, companion
   prefixes and closing a launcher go through an `UninstallHost`, until Stage 7 ports the
-  Wine side. `tui/tests/uninstall_oracle.rs` builds the script (`./build.sh`), installs
+  Wine side. `core/tests/uninstall_oracle.rs` builds the script (`./build.sh`), installs
   the same game twice in the integration tests' fake world, uninstalls one copy with the
   script and the other with the engine, and compares the home folders file for file.
   Stage 6 (engine only): `engine/builds.rs` is the download half of `src/cache.sh` and
@@ -93,7 +103,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `openal_source_dll`. The network is the `Net` trait (`Curl` runs curl with the
   script's options); unpacking still shells out to `unzip`, which the script needs too.
   Installing a build with no published checksum is a callback, not a prompt.
-  `tui/tests/builds_oracle.rs` serves a fake GitHub through a stub curl to both sides.
+  `core/tests/builds_oracle.rs` serves a fake GitHub through a stub curl to both sides.
   Stage 7a (engine only): `engine/wine.rs` runs things in a prefix (`Runner`:
   protontricks with the AppID for Steam, Heroic's own Wine build otherwise): `regedit`,
   waiting for wineserver, Creative's OpenAL runtime, `steam_prefix_for_appid`, Heroic's
@@ -101,14 +111,14 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   from their PE headers. `engine/prefix.rs` is the registry patches (with the override
   read back from user.reg), their removal and the DLL copy into system32/syswow64;
   `engine/deploy.rs` is `handle_conflict` and `deploy_copy`. Checked by
-  `tui/tests/prefix_oracle.rs` (the protontricks stub for Steam, a fake wine for Heroic).
+  `core/tests/prefix_oracle.rs` (the protontricks stub for Steam, a fake wine for Heroic).
   Stage 7b (engine only): `engine/vcrun.rs` is `src/vcrun.sh` (genuine-DLL check, the
   package manager then Microsoft's installer, in repair mode when it's registered, the
   DLL overrides, the uninstall with its Programs and Features clean-up);
   `engine/eax_unified.rs` is EAX Unified's install and removal; `engine/host.rs` is
   `SystemHost`, the real `Host` / `UninstallHost` (the game running from `/proc`,
   wineserver, the Wine side above, a companion app's own prefix), with closing a
-  launcher left to a callback. Checked by `tui/tests/vcrun_oracle.rs` (a fake
+  launcher left to a callback. Checked by `core/tests/vcrun_oracle.rs` (a fake
   protontricks and wine that act as the Windows installers). Finding a Heroic game's
   prefix is detection, so it comes with Stage 8.
   Stage 8a (engine only): `engine/install.rs` is Phase 4 of `src/install-flow.sh`, run
@@ -117,14 +127,14 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   settings, companion apps) through an `InstallHost`, with the last install's records
   carried over on a reinstall. `engine/alsoft_template.rs` is the alsoft.ini text,
   copied out of `install-flow.sh` by a script, so keep the two in step.
-  `tui/tests/install_oracle.rs` installs the same game in two copies of the fake world,
+  `core/tests/install_oracle.rs` installs the same game in two copies of the fake world,
   one with the script and one with the engine, and compares the home folders. Still to
   come in 8b: Phases 1-3, the detection that makes a `Plan`.
   Stage 8b (engine only): `engine/detect.rs` is the detection in `src/detection.sh`
   without its questions (name matching with the `regex` crate, the ranked exe folders,
   Linux builds, extra exe folders, the audio API from the game's files, the Steam AppID,
   companion apps, a Heroic game's prefix); `engine/prepare.rs` gathers it into `Facts`
-  and the `Plan` the script's defaults make. Checked by `tui/tests/detect_oracle.rs`, and
+  and the `Plan` the script's defaults make. Checked by `core/tests/detect_oracle.rs`, and
   end to end by `install_oracle.rs`, which installs with a detected plan too. Every
   oracle test puts `tests/fixtures/bin` first on PATH for the Rust side as well, so the
   machine's own winetricks or Wine never runs.
@@ -145,15 +155,15 @@ the pane beside the list) have a "Restore EAX with" row under Audio API and put 
 above the store details (`profile::Shape`); `--profile` keeps the script's order, each scrolling,
 and an Install (or Change or uninstall) button under them; only the top window has a cyan outline: every pop-up (help, settings, picker, notices, menus, the game page, its dropdowns and questions) opens through `ui::open_popup`, which greys the outlines drawn before it, so draw bottom to top. A new one also zooms in over 140 ms (an empty frame growing, then the text), and zooms out when it closes (the frame shrinking where `App::top_popup` says it was): add its bit to `App::open_layers`; only the main loop's `App::watch_popups` starts the timer, so tests draw full size;
 Tab goes round the three, F favourites, Esc back to the list; a rescan refreshes the entry it shows.
-The game panel (`tui/src/panel/`, the user's Optiscaler-Client-style design): Enter on the details
-of a game with a folder opens its page, one column `view::LEFT_W` wide in a pop-up over the details screen,
-always `view::page_height` tall (the body less a row top and bottom), so its buttons sit on the row of the
+The game panel (state in `core/src/panel/`, drawn by `tui/src/panel_view.rs`; the user's Optiscaler-Client-style design): Enter on the details
+of a game with a folder opens its page, one column `panel_view::LEFT_W` wide in a pop-up over the details screen,
+always `panel_view::page_height` tall (the body less a row top and bottom), so its buttons sit on the row of the
 details screen's Install button; the install choices' boxes, then Audio and Optional settings
-(`view::draw`, `view::page_area`), on the folder holding
+(`panel_view::draw`, `panel_view::page_area`), on the folder holding
 the profile's exe (`detect::exe_folder`, as the script moves `GAME_DIR` after a library scan
 and as the headless CLI does: a library gives the install's top folder, and BioShock's exe is
-in Builds/Release). The Status card (whether the fix is installed, `view::banner_lines`,
-then each preflight check that came out Warn or Fail, `view::status_card_lines`; the ones that
+in Builds/Release). The Status card (whether the fix is installed, `panel_view::banner_lines`,
+then each preflight check that came out Warn or Fail, `panel_view::status_card_lines`; the ones that
 came out fine aren't shown), then the choices in numbered boxes in the script's order (`Panel::sections`: audio engine,
 runtimes, speakers, compatibility tweaks, DLL override, then audio and optional settings),
 drawn into an off-screen buffer and scrolled to keep the focus in view; a value from the PC or
@@ -167,8 +177,8 @@ choice when the list arrives); the DSOAL one is hidden while the engine is OpenA
 (`Panel::place_dsoal_row`). `builds::Build` has `Numbered` (resolved to the newest at install
 time) and `Exact(version)` (cached in `dsoal/builds/<rev>`, `openal-soft/builds/<tag>`); installs
 record the versions as `# DSOAL:` / `# OpenAL Soft:` manifest comments (the script too), shown
-on the Status card. Setting dropdowns are all `view::LIST_W` wide and wrap their
-descriptions (`view::draw_dropdown`). The preflight (`Panel::status_lines`, `Check`
+on the Status card. Setting dropdowns are all `panel_view::LIST_W` wide and wrap their
+descriptions (`panel_view::draw_dropdown`). The preflight (`Panel::status_lines`, `Check`
 Ok/Warn/Fail/Unknown badges: exe, store, audio API from the profile vs. the files, arch, prefix,
 Wine, config files the settings need) is terse badge lines, not the script's full sentences.
 It carries the script's checks before install: a fresh install is offered only with no FAIL line
@@ -185,7 +195,7 @@ with Ctrl-A is matched to its database game by store ID (`App::open_folder`).
 A game with no EAX, or with no prefix yet and no install, gets a pop-up (`app::Notice`)
 instead of its page; the no-prefix one has Check again, which opens the page once the prefix is there.
 There's no Console any more: a run's steps and its finish take the choices' place
-(`view::draw_run`), following the end while it runs; PgUp/PgDn scroll it once the work is over. The game's database profile isn't on this
+(`panel_view::draw_run`), following the end while it runs; PgUp/PgDn scroll it once the work is over. The game's database profile isn't on this
 page (it's in the games list's right pane); `Facts::summary` still serves `eax-restore status`.
 F2 opens the settings screen (`src/prefs_screen.rs`): the View the list
 starts on (`ViewPref`, saved as `view`; an older file's `show` reads as it, and its starting
@@ -197,8 +207,8 @@ without the fix on them; an installed game opens on what it has. Tests never loa
 The list marks a game with the fix with a green ✓ (magenta when it isn't in the database), a starred one with ★, shows each entry's rating at the right (`filters::entry_compat`), and
 greys out the names of games not on this PC (`ui::marker`, `ui::game_line`). A name on this PC
 from both Steam and GOG gets a grey `[Steam]`/`[GOG]` after it (`App::both_stores`).
-Dropdowns are `view::LIST_W` wide
-and scroll (`view::list_window`, PgUp/PgDn/Home/End) when longer than the screen. The
+Dropdowns are `panel_view::LIST_W` wide
+and scroll (`panel_view::list_window`, PgUp/PgDn/Home/End) when longer than the screen. The
 preflight's first line is the game's exe (`Facts::exe`), a FAIL when the profile's exe isn't there. Colours all come from `theme.rs`, as the list uses them. `mod.rs`
 holds state and keys, `view.rs` draws, `run.rs` runs the jobs on a worker thread: steps,
 details and warnings come back over a channel (`Host::step`/`detail`/`warning`, which the
@@ -235,7 +245,7 @@ script's `block_if_eax_not_implemented`) opens no page: a pop-up over the list (
 `ui::draw_notice`) says why, with the profile's own problem and fix text. Engine code stays prompt-free: read state, take
 choices, plan, apply.
 
-Headless mode (`tui/src/cli.rs`): `eax-restore status|install|uninstall|speakers|settings|sound-log|vcrun|eax-unified
+Headless mode (`core/src/cli.rs`): `eax-restore status|install|uninstall|speakers|settings|sound-log|vcrun|eax-unified
 GAME_FOLDER [options]` (`eax-restore --help` lists them) runs the Rust engine with no TUI and
 no Bash script: the script's defaults, flags to change them, and one "(Y/n)" before any change
 (`--yes` skips it; with no terminal and no `--yes` nothing changes). A running Steam or Heroic is
