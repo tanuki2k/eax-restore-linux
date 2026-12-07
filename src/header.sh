@@ -5,7 +5,7 @@
 # ==============================================================================
 #
 # A streamlined Bash script designed to automate the restoration of EAX 3D
-# audio in older Windows games running on Linux via Steam or Heroic.
+# audio in older Windows games running on Linux via Steam, Heroic or Irori.
 #
 # --- Features ---
 # * Dual-Copy Architecture: Deploys DSOAL/OpenAL files to both the local game
@@ -19,15 +19,17 @@
 #   or each separately; only the builds picked are downloaded.
 #
 # * Smart Detection: Opt-in auto-detection for Steam AppIDs and the Wine
-#   prefixes of Heroic, Lutris, Bottles and Faugus games, plus an opt-in
-#   library scan that finds games with a profile already installed via Steam
-#   (native, Flatpak or Snap), Heroic, Lutris, Bottles or Faugus and lets you
-#   pick one instead of browsing.
+#   prefixes of Heroic, Irori, Lutris, Bottles and Faugus games, plus an
+#   opt-in library scan that finds games with a profile already installed via
+#   Steam (native, Flatpak or Snap), Heroic, Irori, Lutris, Bottles or Faugus
+#   and lets you pick one instead of browsing.
 #
-# * Proton Detection: Identifies Proton runners even within Heroic environments.
+# * Proton Detection: Identifies Proton runners even within Heroic or Irori
+#   environments.
 #
-# * Deep Validation: Confirms Heroic/GOG prefixes are initialised via drive_c,
-#   and points you to launch the game first if the prefix isn't ready yet.
+# * Deep Validation: Confirms Heroic, Irori or GOG prefixes are initialised
+#   via drive_c, and points you to launch the game first if the prefix isn't
+#   ready yet.
 #
 # * Architecture Detection: Scans the game's .exe files for 32-bit vs 64-bit
 #   PE headers to auto-select the matching wrapper build, with a manual
@@ -61,19 +63,21 @@
 # * Advanced Tweaks: Optional COM registry routing, expanded audio limits, and
 #   HRTF headphone output.
 #
-# * Auto-Overrides: Sets WINEDLLOVERRIDES in the game's Steam launch options or
-#   Heroic environment variables (merged with what's already there), or in the
-#   Wine registry — tracked so uninstall can put it back automatically.
+# * Auto-Overrides: Sets WINEDLLOVERRIDES in the game's Steam launch options,
+#   Heroic environment variables or Irori game settings (merged with what's
+#   already there), or in the Wine registry — tracked so uninstall can put it
+#   back automatically.
 #
 # * Change an installed game: Tools → [G]ame settings turns its audio and
 #   optional game settings on or off, and [S]peaker configuration switches its speaker
 #   setup and the game settings that go with it, without reinstalling.
 #
 # * DSOAL Logging: Tools → [D]SOAL logging turns DSOAL's own log on or off
-#   for a game (DSOAL_LOGLEVEL/DSOAL_LOGFILE in its Steam launch options or
-#   Heroic environment variables), writing dsoal.log to the game folder, plus
-#   OpenAL Soft's own log (ALSOFT_LOGLEVEL/ALSOFT_LOGFILE, openal.log); a game
-#   with OpenAL Soft alone gets only the latter.
+#   for a game (DSOAL_LOGLEVEL/DSOAL_LOGFILE in its Steam launch options,
+#   Heroic environment variables or Irori game settings), writing dsoal.log
+#   to the game folder, plus OpenAL Soft's own log
+#   (ALSOFT_LOGLEVEL/ALSOFT_LOGFILE, openal.log); a game with OpenAL Soft
+#   alone gets only the latter.
 #
 # * EAX Unified: Tools → [E]AX Unified install puts Creative's EAX Unified into a
 #   game's prefix without a full install, recorded so uninstall removes it.
@@ -138,9 +142,9 @@
 #
 # * EAX_RESTORE_DSOAL_LOG=1  Turns DSOAL's own log on at its fullest level (4,
 #   every EAX call) as part of an install, the way Tools → DSOAL logging does
-#   (DSOAL_LOGLEVEL/DSOAL_LOGFILE in the game's Steam launch options or Heroic
-#   environment variables), writing dsoal.log to the game folder, plus
-#   ALSOFT_LOGLEVEL=3/ALSOFT_LOGFILE for openal.log. For debugging.
+#   (DSOAL_LOGLEVEL/DSOAL_LOGFILE in the game's Steam launch options, Heroic
+#   environment variables or Irori game settings), writing dsoal.log to the
+#   game folder, plus ALSOFT_LOGLEVEL=3/ALSOFT_LOGFILE for openal.log. For debugging.
 #
 # * EAX_RESTORE_GAME_DATABASE_FILE=/path/to/file.json  Uses a local file instead
 #   of fetching game-database.json from GitHub. For testing schema/data

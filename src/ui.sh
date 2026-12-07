@@ -645,7 +645,7 @@ paged_select() {
     done
 }
 
-# Usage: print_key_option "[S]can your Steam/Heroic library"
+# Usage: print_key_option "[S]can your Steam/Heroic/Irori library"
 # One row of a letter menu, where the bracketed letter is what to type. Same
 # indent as print_option; the caller owns the header, blank lines and prompt.
 print_key_option() {
