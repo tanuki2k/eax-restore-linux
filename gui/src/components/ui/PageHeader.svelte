@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { title, crumb, actions, children }: { title: string; crumb?: Snippet; actions?: Snippet; children?: Snippet } = $props();
+  let { title, crumb, actions, children }: { title?: string; crumb?: Snippet; actions?: Snippet; children?: Snippet } = $props();
 </script>
 
 <header>
   {#if crumb}<div class="crumb">{@render crumb()}</div>{/if}
-  <h1>{title}</h1>
+  {#if title}<h1>{title}</h1>{/if}
   {#if children}<div class="mid">{@render children()}</div>{/if}
   {#if actions}<div class="actions">{@render actions()}</div>{/if}
 </header>

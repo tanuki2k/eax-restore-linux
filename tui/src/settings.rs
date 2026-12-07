@@ -73,7 +73,7 @@ fn wrap_with(text: &str, width: usize, indent: &str, break_long: bool) -> Vec<St
 }
 
 /// A value as the player reads it.
-fn show_value(v: &Value) -> String {
+pub fn show_value(v: &Value) -> String {
     match v {
         Value::Null => "(removed)".into(),
         Value::Bool(true) => "on".into(),
@@ -107,19 +107,26 @@ fn location_label(loc: &str, file: &str) -> String {
 
 /// `Quake4Config.cfg (folder with the game's .exe: q4base/Quake4Config.cfg)`
 fn file_label(name: &str, def: Option<&ConfigFile>) -> String {
-    let Some(def) = def.filter(|d| !d.locations.is_empty()) else {
-        return name.to_string();
-    };
+    match places(name, def) {
+        Some(p) => format!("{name}  ({p})"),
+        None => name.to_string(),
+    }
+}
+
+/// Where the file `name` is looked for, in plain words; None when the
+/// database doesn't say.
+pub fn places(name: &str, def: Option<&ConfigFile>) -> Option<String> {
+    let def = def.filter(|d| !d.locations.is_empty())?;
     let places: Vec<String> = def
         .locations
         .iter()
         .map(|l| location_label(l, name))
         .collect();
     let joiner = if def.all_locations { " and " } else { " or " };
-    format!("{name}  ({})", places.join(joiner))
+    Some(places.join(joiner))
 }
 
-fn speaker_name(s: &str) -> &str {
+pub fn speaker_name(s: &str) -> &str {
     match s {
         "stereo" => "Stereo",
         "headphones" => "Headphones",
@@ -261,7 +268,7 @@ fn push_setting(out: &mut Vec<Line<'static>>, s: &Setting, game: &Game, width: u
 }
 
 /// What a known alsoft.ini key does, in plain words.
-fn alsoft_help(section: &str, key: &str) -> Option<&'static str> {
+pub fn alsoft_help(section: &str, key: &str) -> Option<&'static str> {
     Some(match (section, key) {
         ("reverb", "boost") => "Makes all reverb louder by this many decibels.",
         ("general", "sources") => "How many sounds the game can play at once.",

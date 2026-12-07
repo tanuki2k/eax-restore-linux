@@ -1,0 +1,294 @@
+//! What this PC says about a game before anything is installed: the engine's
+//! own checks, and where the game and its prefix are. It builds a panel, reads
+//! it and drops it, so looking at a game leaves no install page open.
+
+use crate::install::{level, CheckDto};
+use crate::{model, state};
+use eax_restore::cli;
+use eax_restore::engine::detect::Api;
+use eax_restore::engine::identify::Store;
+use eax_restore::engine::install::Engine;
+use eax_restore::games::Status;
+use eax_restore::panel::{Check, Gate, Panel, StatusLine};
+use eax_restore::prefs::Prefs;
+use serde::Serialize;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+/// A check that needs a look, as the facts a sentence is made from. The
+/// engine's own lines are written for a terminal.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Concern {
+    /// A file the game writes on first launch, and the settings waiting on it.
+    Config {
+        file: String,
+        settings: Vec<String>,
+    },
+    /// What the engine says before asking "Install anyway?".
+    Eax {
+        text: String,
+    },
+    SharedPrefix,
+    Companion {
+        name: String,
+    },
+    Ntfs,
+    NoLauncher,
+    Api {
+        found: &'static str,
+        used: &'static str,
+    },
+    NoExe {
+        exe: String,
+    },
+    NoWine,
+    /// A Steam game's changes go through protontricks.
+    NoProtontricks,
+    /// One with no sentence yet, shown as the engine words it.
+    Other {
+        label: String,
+        value: String,
+    },
+}
+
+fn api_name(openal: bool) -> &'static str {
+    if openal {
+        "OpenAL"
+    } else {
+        "DirectSound3D"
+    }
+}
+
+fn concerns(p: &Panel, lines: &[StatusLine], at: Check) -> Vec<Concern> {
+    let f = &p.facts;
+    let mut out = Vec::new();
+    for l in lines.iter().filter(|l| l.level == at) {
+        let other = || Concern::Other {
+            label: l.label.to_string(),
+            value: l.value.clone(),
+        };
+        out.push(match l.label {
+            // These two are built from the facts below, one for each.
+            "Config" | "Also" => continue,
+            "EAX" => p
+                .game
+                .as_ref()
+                .and_then(|g| cli::eax_caution_text(f, g, &p.name))
+                .map_or_else(other, |text| Concern::Eax { text }),
+            "Prefix" if f.prefix.is_some() => Concern::SharedPrefix,
+            "Drive" => Concern::Ntfs,
+            "Store" => Concern::NoLauncher,
+            "Audio" => f.files_api.as_ref().map_or_else(other, |e| Concern::Api {
+                found: api_name(e.api == Api::OpenAl),
+                used: api_name(f.engine() == Engine::OpenAlSoft),
+            }),
+            "Exe" => Concern::NoExe {
+                exe: f.exe_hint.clone(),
+            },
+            "Wine" if f.store == Some(Store::Steam) => Concern::NoProtontricks,
+            "Wine" => Concern::NoWine,
+            _ => other(),
+        });
+    }
+    if at != Check::Warn {
+        return out;
+    }
+    for c in f.companions.iter().filter(|c| c.prefix.is_none()) {
+        out.push(Concern::Companion {
+            name: c.name.clone(),
+        });
+    }
+    let mut files: Vec<(String, Vec<String>)> = Vec::new();
+    for fix in &p.fixes {
+        let Some(file) = &fix.missing_file else {
+            continue;
+        };
+        match files.iter_mut().find(|(name, _)| name == file) {
+            Some((_, titles)) => titles.push(fix.title.clone()),
+            None => files.push((file.clone(), vec![fix.title.clone()])),
+        }
+    }
+    out.extend(
+        files
+            .into_iter()
+            .map(|(file, settings)| Concern::Config { file, settings }),
+    );
+    out
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct StatusDto {
+    /// "no_prefix", "linux_build" or "not_rolled_back".
+    pub gate: Option<&'static str>,
+    pub gate_lines: Vec<String>,
+    /// Something wrong with the game's folder that stops the install.
+    pub problem: Option<String>,
+    /// The engine would refuse a fresh install.
+    pub blocked: bool,
+    pub checks: Vec<CheckDto>,
+    pub warnings: Vec<Concern>,
+    pub failures: Vec<Concern>,
+    /// The library counts the fix as installed. An expansion covered by its
+    /// base game's install has no record of its own, only this.
+    pub enabled: bool,
+    /// What an installed fix put in, with versions when it recorded them.
+    pub installed: Vec<String>,
+    pub folder: String,
+    pub prefix: Option<String>,
+}
+
+fn open(
+    home: &Path,
+    own_db: Option<&Path>,
+    prefs: Prefs,
+    key: &str,
+) -> Result<(Panel, bool), String> {
+    let entries = state::entries(home, own_db)?;
+    let entry = entries
+        .iter()
+        .find(|e| model::card(e, &BTreeSet::new(), None, None).key == key)
+        .ok_or(
+            "That game isn't in your library any more. Go back to the library and pick another.",
+        )?;
+    let Some(dir) = entry.path.as_deref().filter(|p| p.is_dir()) else {
+        return Err(format!("{} isn't on this PC.", entry.name));
+    };
+    // No build lookup: nothing here offers a build to pick.
+    let panel = Panel::open_with(&entry.name, dir, entry.game.clone(), home, prefs, false);
+    let enabled = matches!(entry.status, Status::Installed | Status::Manual);
+    Ok((panel, enabled))
+}
+
+/// The game's Wine prefix, for opening it. Resolved here so the window never
+/// hands a path to the desktop.
+pub fn prefix_of(home: &Path, own_db: Option<&Path>, key: &str) -> Result<PathBuf, String> {
+    let (p, _) = open(home, own_db, Prefs::default(), key)?;
+    p.facts
+        .prefix
+        .clone()
+        .filter(|d| d.is_dir())
+        .ok_or_else(|| {
+            format!(
+            "{} doesn't have a Wine prefix yet. Please launch the game at least once and close it.",
+            p.name
+        )
+        })
+}
+
+pub fn status(
+    home: &Path,
+    own_db: Option<&Path>,
+    prefs: Prefs,
+    key: &str,
+) -> Result<StatusDto, String> {
+    let (p, enabled) = open(home, own_db, prefs, key)?;
+    let tilde = |d: &Path| eax_restore::library::tilde(d, home);
+    let lines = p.status_lines();
+    let installed = p.installed.as_ref().map_or_else(Vec::new, |i| {
+        let named = |name: &str, v: &Option<String>| match v {
+            Some(v) => format!("{name} {v}"),
+            None => name.to_string(),
+        };
+        let openal = named("OpenAL Soft", &i.state.openal_version);
+        match i.state.engine {
+            Engine::Dsoal => vec![named("DSOAL", &i.state.dsoal_version), openal],
+            Engine::OpenAlSoft => vec![openal],
+        }
+    });
+    Ok(StatusDto {
+        gate: p.gate.map(|g| match g {
+            Gate::NoPrefix => "no_prefix",
+            Gate::LinuxBuild => "linux_build",
+            Gate::NotRolledBack => "not_rolled_back",
+        }),
+        gate_lines: p.gate_lines().unwrap_or_default(),
+        problem: p.problem.clone(),
+        blocked: p.problem.is_some()
+            || p.gate.is_some()
+            || lines.iter().any(|l| l.level == Check::Fail),
+        warnings: concerns(&p, &lines, Check::Warn),
+        failures: concerns(&p, &lines, Check::Fail),
+        checks: lines
+            .into_iter()
+            .map(|l| CheckDto {
+                level: level(l.level),
+                label: l.label.to_string(),
+                value: l.value,
+            })
+            .collect(),
+        enabled,
+        installed,
+        folder: tilde(&p.facts.game_dir),
+        prefix: p.facts.prefix.as_deref().map(tilde),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+    use std::fs;
+
+    #[test]
+    fn a_game_with_a_prefix_says_where_things_are() {
+        let w = world();
+        let s = status(&w.home, Some(&w.db), Prefs::default(), &w.key).unwrap();
+        assert_eq!(s.gate, None);
+        assert!(s.installed.is_empty() && !s.enabled);
+        assert!(s.folder.starts_with('~'), "{}", s.folder);
+        assert!(s.prefix.as_deref().is_some_and(|p| p.contains("424242")));
+        assert!(!s.checks.is_empty());
+    }
+
+    #[test]
+    fn a_game_that_has_never_run_is_blocked() {
+        let w = world();
+        fs::remove_dir_all(w.prefix()).unwrap();
+        let s = status(&w.home, Some(&w.db), Prefs::default(), &w.key).unwrap();
+        assert_eq!(s.gate, Some("no_prefix"));
+        assert!(s.blocked);
+        assert!(!s.gate_lines.is_empty());
+        assert_eq!(s.prefix, None);
+        let err = prefix_of(&w.home, Some(&w.db), &w.key).unwrap_err();
+        assert!(err.contains("doesn't have a Wine prefix yet"), "{err}");
+    }
+
+    #[test]
+    fn the_prefix_to_open_is_found_from_the_key() {
+        let w = world();
+        let got = prefix_of(&w.home, Some(&w.db), &w.key).unwrap();
+        assert!(got.starts_with(w.prefix()), "{got:?}");
+    }
+
+    #[test]
+    fn settings_waiting_on_one_file_make_one_warning() {
+        let w = world_with(
+            r#"{"games":[{"id":"test-game","name":"Test Game","exe":"game.exe",
+            "stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d"},
+            "game_config":{
+              "files":{"a.ini":{"format":"ini","locations":["game_exe:a.ini"]}},
+              "audio_settings":[{"title":"Enable EAX","verified":true,"changes":{"a.ini":{"A":{"b":"1"}}}}],
+              "optional_settings":[{"title":"Fix textures","verified":true,"changes":{"a.ini":{"A":{"c":"1"}}}}]}}]}"#,
+        );
+        let s = status(&w.home, Some(&w.db), Prefs::default(), &w.key).unwrap();
+        let config = Concern::Config {
+            file: "a.ini".into(),
+            settings: vec!["Enable EAX".into(), "Fix textures".into()],
+        };
+        assert!(s.warnings.contains(&config), "{:?}", s.warnings);
+        assert!(!s
+            .warnings
+            .iter()
+            .any(|c| matches!(c, Concern::Other { .. })));
+    }
+
+    #[test]
+    fn an_installed_game_lists_what_it_has() {
+        let w = world();
+        w.mark_installed();
+        let s = status(&w.home, Some(&w.db), Prefs::default(), &w.key).unwrap();
+        assert_eq!(s.installed, ["DSOAL", "OpenAL Soft"]);
+        assert!(s.enabled);
+    }
+}

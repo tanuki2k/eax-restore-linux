@@ -35,32 +35,81 @@ export const getPrefs = (): Promise<Record<string, unknown>> => invoke("get_pref
 export const savePrefs = (patch: Record<string, unknown>): Promise<void> =>
   invoke("save_prefs", { patch });
 
-export interface StoreInfo {
-  store: string;
-  id: string;
-  compatibility: Rating;
-  problem: string;
-  store_details: string;
-  patches: string;
-  rollback: boolean;
-  delisted: boolean;
+export interface FileChange {
+  name: string;
+  /** Where the file is, in words; empty when the database doesn't say. */
+  place: string;
+  lines: string[];
 }
 
+export interface SettingInfo {
+  title: string;
+  reason: string;
+  follow_up: string;
+  verified: boolean;
+  speakers: string[];
+  store_only: boolean;
+  files: FileChange[];
+}
+
+/** What the database says about the copy being looked at, and only its store. */
 export interface GameDetail {
   name: string;
+  in_database: boolean;
   description: string;
   released: string;
   notes: string;
   eax_api: string | null;
   eax_versions: string[];
-  rating: Rating;
+  sound_system: string | null;
+  restore_with: string | null;
+  store: string | null;
+  store_id: string;
+  delisted: boolean;
+  store_details: string;
+  patches: string;
   problem: string;
-  stores: StoreInfo[];
-  status: StatusKind;
-  folder: string | null;
+  fix: string;
+  rollback: boolean;
+  built_in: boolean;
+  audio_settings: SettingInfo[];
+  optional_settings: SettingInfo[];
+  openal: { section: string; key: string; value: string; help: string }[];
+  openal_verified: boolean;
+  eax_unified: boolean;
+  directmusic: boolean;
+  sources: { title: string; url: string }[];
+}
+
+/** A check that needs a look, as the facts a sentence is made from. */
+export type Concern =
+  | { kind: "config"; file: string; settings: string[] }
+  | { kind: "eax"; text: string }
+  | { kind: "companion"; name: string }
+  | { kind: "api"; found: string; used: string }
+  | { kind: "no_exe"; exe: string }
+  | { kind: "shared_prefix" | "ntfs" | "no_launcher" | "no_wine" | "no_protontricks" }
+  | { kind: "other"; label: string; value: string };
+
+/** What this PC says about the game: the engine's checks and where things are. */
+export interface GameStatus {
+  gate: "no_prefix" | "linux_build" | "not_rolled_back" | null;
+  gate_lines: string[];
+  problem: string | null;
+  blocked: boolean;
+  checks: Check[];
+  warnings: Concern[];
+  failures: Concern[];
+  /** The library counts the fix as installed. */
+  enabled: boolean;
+  installed: string[];
+  folder: string;
+  prefix: string | null;
 }
 
 export const getGame = (key: string): Promise<GameDetail> => invoke("get_game", { key });
+export const gameStatus = (key: string): Promise<GameStatus> => invoke("game_status", { key });
+export const openSource = (key: string, index: number): Promise<void> => invoke("open_source", { key, index });
 
 export interface SettingOption {
   label: string;
@@ -245,7 +294,7 @@ export const openReleasesPage = (): Promise<void> => invoke("open_releases_page"
 export const fetchEditorCovers = (): Promise<number> => invoke("fetch_editor_covers");
 
 export const queueSoundLog = (key: string): Promise<void> => invoke("queue_sound_log", { key });
-export const openFolder = (key: string): Promise<void> => invoke("open_folder", { key });
+export const openFolder = (key: string, prefix = false): Promise<void> => invoke("open_folder", { key, prefix });
 
 // ---- Editor mode
 

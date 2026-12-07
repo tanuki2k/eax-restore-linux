@@ -104,7 +104,7 @@ fn api_name(api: &str) -> &'static str {
 }
 
 /// A setting this store's build is offered: all of them, unless it names stores.
-fn offered(s: &Setting, k: StoreKind) -> bool {
+pub fn offered(s: &Setting, k: StoreKind) -> bool {
     match s.only_if.as_ref().and_then(|o| o.stores.as_ref()) {
         None => true,
         Some(_) => OnlyIf::list(&s.only_if.as_ref().and_then(|o| o.stores.clone()))

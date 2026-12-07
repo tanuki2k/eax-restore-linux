@@ -117,7 +117,7 @@ fn kind_from(name: &str) -> Option<RowKind> {
     KINDS.iter().find(|(n, _)| *n == name).map(|(_, k)| *k)
 }
 
-fn level(c: Check) -> &'static str {
+pub fn level(c: Check) -> &'static str {
     match c {
         Check::Ok => "ok",
         Check::Warn => "warn",

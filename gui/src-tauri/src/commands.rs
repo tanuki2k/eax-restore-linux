@@ -51,6 +51,42 @@ pub async fn get_game(
 }
 
 #[tauri::command]
+pub async fn game_status(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<crate::status::StatusDto, String> {
+    let (home, database, prefs) = (
+        state.home.clone(),
+        state.database.clone(),
+        prefs_for(&state)?,
+    );
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::status::status(&home, database.as_deref(), prefs, &key)
+    })
+    .await
+    .map_err(|e| format!("The check stopped unexpectedly ({e})."))?
+}
+
+/// Opens one of the game's sources. The window names it by position, so only
+/// an address that's in the database can be opened.
+#[tauri::command]
+pub async fn open_source(
+    state: State<'_, AppState>,
+    key: String,
+    index: usize,
+) -> Result<(), String> {
+    let (home, database) = (state.home.clone(), state.database.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let game = state::game_detail(&home, database.as_deref(), &key)?;
+        let url = crate::detail::source_url(&game, index)?;
+        crate::folder::open_target(std::ffi::OsStr::new(url))
+            .map_err(|()| "The page couldn't be opened.".to_string())
+    })
+    .await
+    .map_err(|e| format!("The page couldn't be opened ({e})."))?
+}
+
+#[tauri::command]
 pub fn get_settings(
     state: State<'_, AppState>,
 ) -> Result<Vec<crate::settings::SettingDto>, String> {
@@ -363,10 +399,19 @@ pub fn queue_sound_log(state: State<'_, AppState>, key: String) -> Result<(), St
 }
 
 #[tauri::command]
-pub async fn open_folder(state: State<'_, AppState>, key: String) -> Result<(), String> {
+pub async fn open_folder(
+    state: State<'_, AppState>,
+    key: String,
+    prefix: Option<bool>,
+) -> Result<(), String> {
     let (home, database) = (state.home.clone(), state.database.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        crate::folder::open(&crate::folder::folder_of(&home, database.as_deref(), &key)?)
+        let path = if prefix == Some(true) {
+            crate::status::prefix_of(&home, database.as_deref(), &key)?
+        } else {
+            crate::folder::folder_of(&home, database.as_deref(), &key)?
+        };
+        crate::folder::open(&path)
     })
     .await
     .map_err(|e| format!("The folder couldn't be opened ({e})."))?

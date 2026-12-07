@@ -198,6 +198,13 @@
           onback={() => show({ kind: "library" })}
           oninstall={() => view.kind === "game" && show({ kind: "setup", card: view.card })}
           onuninstall={() => view.kind === "game" && show({ kind: "uninstall", card: view.card })}
+          onfavourite={(on) => {
+            if (view.kind !== "game") return;
+            const key = view.card.favourite_key;
+            view.card = { ...view.card, favourite: on };
+            // The library draws from this before it reloads, and both stores' copies share the star.
+            listed.games = listed.games?.map((g) => (g.favourite_key === key ? { ...g, favourite: on } : g)) ?? null;
+          }}
         />
       {/key}
     {:else if view.kind === "setup"}

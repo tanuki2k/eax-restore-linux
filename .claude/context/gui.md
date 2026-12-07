@@ -15,7 +15,10 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Rust side:** `model.rs` (a game as a card), `art.rs` (cover art from Steam's and
   Heroic's own caches, then from `covers.rs`'s kept downloads) and `covers.rs` (downloads
   one cover by Steam or GOG id with `curl`, into `~/.local/share/eax-restore-linux/covers`;
-  the downloader is passed in so tests never use the network), `detail.rs` (the game page), `settings.rs`
+  the downloader is passed in so tests never use the network), `detail.rs` (the game page's database half, for this copy's store only; file places and setting
+  filtering are the TUI crate's functions), `status.rs` (its this-PC half: builds a `Panel`, reads the
+  checks and drops it, so looking at a game opens no install session; `lib/gamePage.ts` turns both into
+  the status box), `settings.rs`
   (the settings rows, served from the TUI's `prefs_fields`), `state.rs` (plain
   functions over paths, where the tests are), `commands.rs` (thin wrappers the window calls).
 - **Install flow:** `install.rs` keeps one `Session { panel, pending }` per open game, in

@@ -12,6 +12,7 @@ mod review;
 mod runner;
 mod settings;
 mod state;
+mod status;
 mod submit;
 #[cfg(test)]
 mod testing;
@@ -43,6 +44,8 @@ pub fn run() {
             commands::get_prefs,
             commands::save_prefs,
             commands::get_game,
+            commands::game_status,
+            commands::open_source,
             commands::get_settings,
             commands::load_builds,
             commands::choose_setting,

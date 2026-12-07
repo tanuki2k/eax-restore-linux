@@ -1,82 +1,235 @@
-//! What the game page shows, from the engine's `games::Entry`. It mirrors the
-//! database half of the TUI's profile (`profile::database_lines`).
+//! What the game page shows from the database, for the copy being looked at.
+//! The wording of file places and settings is the TUI's own.
 
-use crate::model::{status_kind, Rating, StatusKind};
-use eax_restore::filters::entry_compat;
+use eax_restore::db::{Game, OnlyIf, Setting, Source};
 use eax_restore::games::Entry;
+use eax_restore::library::StoreKind;
+use eax_restore::profile::offered;
+use eax_restore::settings::{alsoft_help, places, show_value, speaker_name};
 use serde::Serialize;
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
-pub struct StoreInfo {
-    pub store: String,
-    pub id: String,
-    pub compatibility: Rating,
-    /// This store's problem text, else the game's (`Game::problem`).
-    pub problem: String,
-    pub store_details: String,
-    pub patches: String,
-    pub rollback: bool,
-    pub delisted: bool,
+pub struct SourceInfo {
+    pub title: String,
+    pub url: String,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct FileChange {
+    pub name: String,
+    /// Where the file is, as the TUI words it; empty when the database doesn't say.
+    pub place: String,
+    pub lines: Vec<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct SettingInfo {
+    pub title: String,
+    pub reason: String,
+    pub follow_up: String,
+    pub verified: bool,
+    /// The speaker setups it's limited to, named; empty when it isn't.
+    pub speakers: Vec<String>,
+    /// Only the copy from this store gets it.
+    pub store_only: bool,
+    pub files: Vec<FileChange>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct OpenalValue {
+    pub section: String,
+    pub key: String,
+    pub value: String,
+    pub help: String,
+}
+
+/// Everything the database says about the copy being looked at. Only that
+/// copy's store is here, never the other one's.
+#[derive(Serialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct GameDetail {
     pub name: String,
+    pub in_database: bool,
     pub description: String,
     pub released: String,
     pub notes: String,
     pub eax_api: Option<String>,
     pub eax_versions: Vec<String>,
-    pub rating: Rating,
+    pub sound_system: Option<String>,
+    /// What the fix puts in; None when there's nothing to restore.
+    pub restore_with: Option<String>,
+    /// "steam" or "gog": the store the copy came from, else the first that sells it.
+    pub store: Option<String>,
+    pub store_id: String,
+    pub delisted: bool,
+    pub store_details: String,
+    pub patches: String,
     pub problem: String,
-    pub stores: Vec<StoreInfo>,
-    pub status: StatusKind,
-    pub folder: Option<String>,
+    /// Extra steps from the database.
+    pub fix: String,
+    /// This store's copy can go back to a build with EAX; the engine's own
+    /// checks say whether it still has to.
+    pub rollback: bool,
+    pub built_in: bool,
+    pub audio_settings: Vec<SettingInfo>,
+    pub optional_settings: Vec<SettingInfo>,
+    pub openal: Vec<OpenalValue>,
+    pub openal_verified: bool,
+    pub eax_unified: bool,
+    pub directmusic: bool,
+    pub sources: Vec<SourceInfo>,
+}
+
+fn changes(g: &Game, s: &Setting) -> Vec<FileChange> {
+    s.changes
+        .iter()
+        .map(|(file, body)| {
+            let mut lines = Vec::new();
+            for (key, value) in body.as_object().into_iter().flatten() {
+                match value.as_object() {
+                    Some(section) => {
+                        lines.push(format!("[{key}]"));
+                        lines.extend(
+                            section
+                                .iter()
+                                .map(|(k, v)| format!("{k} = {}", show_value(v))),
+                        );
+                    }
+                    None => lines.push(format!("{key} = {}", show_value(value))),
+                }
+            }
+            FileChange {
+                name: file.clone(),
+                place: places(file, g.game_config.files.get(file)).unwrap_or_default(),
+                lines,
+            }
+        })
+        .collect()
+}
+
+fn settings(g: &Game, list: &[Setting], store: Option<StoreKind>) -> Vec<SettingInfo> {
+    list.iter()
+        .filter(|s| store.is_none_or(|k| offered(s, k)))
+        .map(|s| {
+            let only = s.only_if.as_ref();
+            SettingInfo {
+                title: s.title.clone(),
+                reason: s.reason.clone(),
+                follow_up: s.follow_up.clone().unwrap_or_default(),
+                verified: s.verified,
+                speakers: only
+                    .map(|o| OnlyIf::list(&o.speakers))
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|x| speaker_name(x).to_string())
+                    .collect(),
+                store_only: only.is_some_and(|o| o.stores.is_some()),
+                files: changes(g, s),
+            }
+        })
+        .collect()
+}
+
+fn source(s: &Source) -> SourceInfo {
+    match s {
+        Source::Url(url) => SourceInfo {
+            title: url.clone(),
+            url: url.clone(),
+        },
+        Source::Page { title, url } => SourceInfo {
+            title: title.clone(),
+            url: url.clone(),
+        },
+    }
+}
+
+/// The address of source number `index`, if it's a web page.
+pub fn source_url(d: &GameDetail, index: usize) -> Result<&str, String> {
+    d.sources
+        .get(index)
+        .map(|s| s.url.as_str())
+        .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+        .ok_or_else(|| "The page couldn't be opened.".to_string())
 }
 
 pub fn detail(e: &Entry) -> GameDetail {
-    let rating = Rating::from(entry_compat(e));
-    let found_in = e.store.map(|s| s.key());
     let Some(g) = &e.game else {
         return GameDetail {
             name: e.name.clone(),
-            description: String::new(),
-            released: String::new(),
-            notes: String::new(),
-            eax_api: None,
-            eax_versions: Vec::new(),
-            rating,
-            problem: String::new(),
-            stores: Vec::new(),
-            status: status_kind(e.status, rating),
-            folder: e.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
+            ..GameDetail::default()
         };
     };
+    let sold = g.store_list();
+    let shown = e
+        .store
+        .map(StoreKind::key)
+        .filter(|k| sold.iter().any(|(s, _)| s == k))
+        .or_else(|| sold.first().map(|(k, _)| *k));
+    let store = sold
+        .iter()
+        .find(|(k, _)| Some(*k) == shown)
+        .map(|(_, s)| *s);
+    let kind = shown.map(|k| match k {
+        "gog" => StoreKind::Gog,
+        _ => StoreKind::Steam,
+    });
+    let api = store
+        .and_then(|s| s.api.clone())
+        .unwrap_or_else(|| g.eax.api.clone());
+    let restores = !g.none_to_restore(shown) && !g.eax.built_in;
     GameDetail {
         name: e.name.clone(),
+        in_database: true,
         description: g.description.clone(),
         released: g.released.clone(),
         notes: g.notes.clone(),
-        eax_api: Some(g.eax.api.clone()).filter(|a| !a.is_empty()),
+        restore_with: restores.then(|| {
+            if api == "openal" {
+                "OpenAL Soft"
+            } else {
+                "DSOAL + OpenAL Soft"
+            }
+            .to_string()
+        }),
+        eax_api: Some(api).filter(|a| !a.is_empty()),
         eax_versions: g.eax.versions.clone(),
-        rating,
-        problem: g.problem(found_in).to_string(),
-        stores: g
-            .store_list()
-            .into_iter()
-            .map(|(key, s)| StoreInfo {
-                store: key.to_string(),
-                id: s.id.to_string(),
-                compatibility: Rating::from(g.compat(Some(key))),
-                problem: g.problem(Some(key)).to_string(),
-                store_details: s.store_details.clone(),
-                patches: s.patches.clone(),
-                rollback: s.has_rollback(),
-                delisted: s.delisted,
+        sound_system: g.eax.sound_system.clone(),
+        store: shown.map(str::to_string),
+        store_id: store.map(|s| s.id.to_string()).unwrap_or_default(),
+        delisted: store.is_some_and(|s| s.delisted),
+        store_details: store.map(|s| s.store_details.clone()).unwrap_or_default(),
+        patches: store.map(|s| s.patches.clone()).unwrap_or_default(),
+        problem: g.problem(shown).to_string(),
+        fix: g.fix(shown).to_string(),
+        rollback: g.has_rollback(shown),
+        built_in: g.eax.built_in,
+        audio_settings: settings(g, &g.game_config.audio_settings, kind),
+        optional_settings: settings(g, &g.game_config.optional_settings, kind),
+        openal: g
+            .install
+            .alsoft_ini
+            .iter()
+            .flatten()
+            .flat_map(|(section, keys)| {
+                keys.as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(move |(key, value)| OpenalValue {
+                        section: section.clone(),
+                        key: key.clone(),
+                        value: show_value(value),
+                        help: alsoft_help(section, key).unwrap_or_default().to_string(),
+                    })
             })
             .collect(),
-        status: status_kind(e.status, rating),
-        folder: e.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
+        openal_verified: g.install.alsoft_verified == Some(true),
+        eax_unified: g.install.tweaks.iter().any(|t| t == "eax_unified"),
+        directmusic: g.install.tweaks.iter().any(|t| t == "directmusic"),
+        sources: g
+            .sources
+            .iter()
+            .map(source)
+            .filter(|s| !s.url.is_empty())
+            .collect(),
     }
 }
 
@@ -85,83 +238,112 @@ mod tests {
     use super::*;
     use eax_restore::db::Database;
     use eax_restore::games::{Entry, Status};
-    use std::path::PathBuf;
 
     const TWO_STORES: &str = r#"{"games":[{
         "id":"deus-ex","name":"Deus Ex","description":"A cyberpunk RPG.","released":"2000-06-23",
         "notes":"Run the launcher once.",
-        "eax":{"api":"directsound3d","versions":["EAX 2.0"],"problem":"Reverb is thin."},
+        "eax":{"api":"directsound3d","versions":["2.0"],"problem":"Reverb is thin."},
         "stores":{
-          "steam":{"id":6910,"compatibility":"verified","store_details":"Steam copy.","patches":"1.112fm"},
-          "gog":{"id":1207658,"compatibility":"playable","problem":"GOG-only problem.","delisted":true}}}]}"#;
+          "steam":{"id":6910,"store_details":"Steam copy.","patches":"1.112fm"},
+          "gog":{"id":1207658,"problem":"GOG-only problem.","delisted":true,"api":"openal"}},
+        "install":{"tweaks":["directmusic"],"alsoft_ini":{"reverb":{"boost":"6"}}},
+        "game_config":{
+          "files":{"a.ini":{"format":"ini","locations":["game_exe:a.ini"]}},
+          "audio_settings":[
+            {"title":"Enable EAX","reason":"r","verified":true,"changes":{"a.ini":{"Audio":{"UseEAX":"1"}}}},
+            {"title":"GOG one","only_if":{"stores":["gog"]},"changes":{}},
+            {"title":"Pro Logic","only_if":{"speakers":"matrix"},"changes":{}}]},
+        "sources":["https://example.org/a",{"title":"Wiki","url":"https://example.org/b"}]}]}"#;
 
-    fn entry(json: &str) -> Entry {
-        let g = Database::parse(json).unwrap().games.remove(0);
+    fn entry(store: Option<StoreKind>) -> Entry {
+        let g = Database::parse(TWO_STORES).unwrap().games.remove(0);
         Entry {
             status: Status::OnThisPc,
+            store,
             ..Entry::database_only(g)
         }
     }
 
     #[test]
-    fn two_stores_give_two_rows_with_their_own_ratings() {
-        let d = detail(&entry(TWO_STORES));
-        assert_eq!(d.stores.len(), 2);
-        let steam = d.stores.iter().find(|s| s.store == "steam").unwrap();
-        let gog = d.stores.iter().find(|s| s.store == "gog").unwrap();
-        assert_eq!(steam.compatibility, crate::model::Rating::Verified);
-        assert_eq!(gog.compatibility, crate::model::Rating::Playable);
-        assert_eq!(steam.id, "6910");
-        assert_eq!(steam.patches, "1.112fm");
-        assert!(gog.delisted && !steam.delisted);
-    }
+    fn only_the_store_of_this_copy_comes_through() {
+        let d = detail(&entry(Some(StoreKind::Gog)));
+        assert_eq!(d.store.as_deref(), Some("gog"));
+        assert_eq!(d.store_id, "1207658");
+        assert!(d.delisted);
+        assert_eq!(d.store_details, "");
+        assert_eq!(d.problem, "GOG-only problem.");
+        assert_eq!(d.restore_with.as_deref(), Some("OpenAL Soft"));
 
-    #[test]
-    fn the_games_problem_is_used_when_the_store_has_none() {
-        let d = detail(&entry(TWO_STORES));
+        let d = detail(&entry(Some(StoreKind::Steam)));
+        assert_eq!(d.store_details, "Steam copy.");
+        assert_eq!(d.patches, "1.112fm");
         assert_eq!(d.problem, "Reverb is thin.");
-        let steam = d.stores.iter().find(|s| s.store == "steam").unwrap();
-        let gog = d.stores.iter().find(|s| s.store == "gog").unwrap();
-        assert_eq!(steam.problem, "Reverb is thin.");
-        assert_eq!(gog.problem, "GOG-only problem.");
+        assert_eq!(d.restore_with.as_deref(), Some("DSOAL + OpenAL Soft"));
+        assert!(!d.delisted);
     }
 
     #[test]
-    fn the_found_stores_problem_beats_the_games() {
-        let mut e = entry(TWO_STORES);
-        e.store = Some(eax_restore::library::StoreKind::Gog);
-        assert_eq!(detail(&e).problem, "GOG-only problem.");
+    fn the_other_stores_settings_are_left_out() {
+        let d = detail(&entry(Some(StoreKind::Steam)));
+        let titles: Vec<_> = d.audio_settings.iter().map(|s| s.title.as_str()).collect();
+        assert_eq!(titles, ["Enable EAX", "Pro Logic"]);
+        assert_eq!(d.audio_settings[1].speakers, ["Matrix encoding"]);
+        assert!(!d.audio_settings[1].verified);
+
+        let d = detail(&entry(Some(StoreKind::Gog)));
+        assert!(d
+            .audio_settings
+            .iter()
+            .any(|s| s.title == "GOG one" && s.store_only));
     }
 
     #[test]
-    fn the_game_fields_come_through() {
-        let d = detail(&entry(TWO_STORES));
-        assert_eq!(d.name, "Deus Ex");
-        assert_eq!(d.description, "A cyberpunk RPG.");
-        assert_eq!(d.released, "2000-06-23");
-        assert_eq!(d.notes, "Run the launcher once.");
-        assert_eq!(d.eax_api.as_deref(), Some("directsound3d"));
-        assert_eq!(d.eax_versions, vec!["EAX 2.0".to_string()]);
+    fn a_setting_says_which_file_where_and_what() {
+        let d = detail(&entry(Some(StoreKind::Steam)));
+        let f = &d.audio_settings[0].files[0];
+        assert_eq!(f.name, "a.ini");
+        assert_eq!(f.place, "folder with the game's .exe");
+        assert_eq!(f.lines, ["[Audio]", "UseEAX = 1"]);
     }
 
     #[test]
-    fn a_game_with_no_record_has_the_folder_and_empty_text() {
+    fn extras_and_sources_come_through() {
+        let d = detail(&entry(Some(StoreKind::Steam)));
+        assert!(d.directmusic && !d.eax_unified);
+        assert_eq!(d.openal[0].key, "boost");
+        assert_eq!(
+            d.openal[0].help,
+            "Makes all reverb louder by this many decibels."
+        );
+        assert!(!d.openal_verified);
+        assert_eq!(d.sources[0].title, "https://example.org/a");
+        assert_eq!(d.sources[1].title, "Wiki");
+    }
+
+    #[test]
+    fn only_a_web_source_can_be_opened() {
+        let mut d = detail(&entry(Some(StoreKind::Steam)));
+        assert_eq!(source_url(&d, 1).unwrap(), "https://example.org/b");
+        assert!(source_url(&d, 2).is_err());
+        d.sources[0].url = "file:///etc/passwd".into();
+        assert!(source_url(&d, 0).is_err());
+    }
+
+    #[test]
+    fn a_game_with_no_record_has_only_its_name() {
         let e = Entry {
             name: "Old Game".into(),
             status: Status::Manual,
             game: None,
             store: None,
             via: None,
-            path: Some(PathBuf::from("/games/old")),
+            path: None,
             engine: None,
         };
         let d = detail(&e);
         assert_eq!(d.name, "Old Game");
-        assert_eq!(d.description, "");
-        assert_eq!(d.problem, "");
-        assert!(d.stores.is_empty());
-        assert_eq!(d.eax_api, None);
-        assert_eq!(d.folder.as_deref(), Some("/games/old"));
-        assert_eq!(d.rating, crate::model::Rating::Unknown);
+        assert!(!d.in_database);
+        assert_eq!(d.restore_with, None);
+        assert!(d.sources.is_empty());
     }
 }
