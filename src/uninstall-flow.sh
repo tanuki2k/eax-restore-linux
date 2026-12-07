@@ -104,8 +104,9 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
                 # Game settings changed in the game's own config files —
                 # reverted in step 7, never removed as files.
                 CONFIG:*) upgrade_config_line "$manifest_entry"; CONFIG_LINES+=("$UPGRADED_LINE"); continue ;;
-                # The DLL override added to Steam's launch options / Heroic's
-                # environment variables — reverted in step 5.
+                # The DLL override added to Steam's launch options, Heroic's
+                # environment variables or Irori's game settings — reverted in
+                # step 5.
                 LAUNCHER:*) LAUNCHER_LINES+=("$manifest_entry"); continue ;;
                 # A variable set beside the override in Heroic (the CPU
                 # thread limit) — reverted with it in step 5.

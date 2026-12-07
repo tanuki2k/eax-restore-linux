@@ -49,6 +49,7 @@ print_choices_summary() {
     _choice game "Game" "${GAME_NAME}"
     _choice game "Location" "$(tilde_path "$GAME_DIR")"
     if [ "$LAUNCHER_TYPE" == "1" ]; then _choice game "Launcher" "Steam"
+    elif [ "$LAUNCHER_TYPE" == "3" ]; then _choice game "Launcher" "Irori"
     elif [ -n "${HEROIC_APP_NAME:-}" ]; then _choice game "Launcher" "Heroic"
     else _choice game "Launcher" "Wine prefix"; fi
     [ -n "$PREFIX_PATH" ] && _choice game "Prefix" "$(tilde_path "$PREFIX_PATH")"
@@ -211,10 +212,12 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
     # A title that launches more than one exe from its own folders (GOG's
     # F.E.A.R. Platinum and its expansions) gets the game-folder files in
     # each of them too — checked for write access now, like GAME_DIR above.
+    # The non-Steam id comes from whichever of Heroic and Irori found the
+    # game, the same fallback detect_game_environment's prefix step uses.
     if [ "$LAUNCHER_TYPE" == "1" ]; then
         resolve_extra_exe_folders "$APPID" "steam"
     else
-        resolve_extra_exe_folders "${HEROIC_APP_NAME:-}" "gog"
+        resolve_extra_exe_folders "${IRORI_APP_NAME:-${HEROIC_APP_NAME:-}}" "gog"
     fi
     if [ ${#EXTRA_GAME_DIRS[@]} -gt 0 ]; then
         for extra_dir in "${EXTRA_GAME_DIRS[@]}"; do
@@ -235,7 +238,7 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
     if [ "$LAUNCHER_TYPE" == "1" ]; then
         confirm_continue_if_openal_native "$APPID" "steam" "$GAME_NAME"
     else
-        confirm_continue_if_openal_native "$HEROIC_APP_NAME" "gog" "$GAME_NAME"
+        confirm_continue_if_openal_native "${IRORI_APP_NAME:-${HEROIC_APP_NAME:-}}" "gog" "$GAME_NAME"
     fi
 
     # 5. Architecture Scan
@@ -384,7 +387,7 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
         if [ "$LAUNCHER_TYPE" == "1" ]; then
             resolve_recommended_tweaks "$APPID" "steam"
         else
-            resolve_recommended_tweaks "$HEROIC_APP_NAME" "gog"
+            resolve_recommended_tweaks "${IRORI_APP_NAME:-${HEROIC_APP_NAME:-}}" "gog"
         fi
     fi
 
@@ -530,10 +533,10 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
     print_paragraph "$(runner_label) needs to be told to load the new ${PRIMARY_DLL_FILENAME} instead of its built-in one." \
         "Where would you like to set that up?"
 
-    # The launcher choice (the default for Steam and Heroic games) writes the
-    # override where a player would by hand — Steam's launch options or
-    # Heroic's environment variables for this game — so it's visible there and
-    # easy to undo.
+    # The launcher choice (the default for Steam, Heroic and Irori games)
+    # writes the override where a player would by hand — Steam's launch
+    # options, Heroic's environment variables or Irori's game settings for
+    # this game — so it's visible there and easy to undo.
     choose_override_method
     choose_companion_overrides
 
