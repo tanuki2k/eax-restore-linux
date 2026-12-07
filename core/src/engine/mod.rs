@@ -16,6 +16,7 @@ pub mod host;
 pub mod identify;
 pub mod install;
 pub mod installed;
+pub mod irori;
 pub mod launcher;
 pub mod manifest;
 pub mod ops;

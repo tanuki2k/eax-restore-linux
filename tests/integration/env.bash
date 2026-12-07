@@ -291,5 +291,5 @@ irori_install_answers() {
 
 # Uninstall of the Irori game: prefix identification takes two answers.
 irori_uninstall_answers() {
-    answers "$1" u 1 "" "" "" "" "" ""
+    answers "$1" u 1 "" "" "" "" "" "" ""
 }

@@ -2716,7 +2716,10 @@ _env_find_irori_prefix() {
     fi
     # No ID means no Irori install matched — not an Irori game.
     [ -n "$IRORI_GAME_ID" ] || return 1
-    IRORI_APP_NAME="$IRORI_GAME_ID"
+    # IRORI_APP_NAME is the GOG app name for GOG games (used for profile
+    # lookups), empty for Epic and sideloaded games. IRORI_GAME_ID is the
+    # Irori ID (always set, but not necessarily a GOG ID).
+    IRORI_APP_NAME="$gog"
     IRORI_STORE=""
     case "$IRORI_RUNNER" in
         gog) IRORI_STORE="gog" ;;
@@ -2837,6 +2840,11 @@ _env_verify_wine_prefix() {
                 if ! check_irori_prefix_match; then PREFIX_PATH=""; continue; fi
             elif ! check_heroic_prefix_match; then PREFIX_PATH=""; continue; fi
             gog_id_for_profile="${IRORI_APP_NAME:-${HEROIC_APP_NAME:-}}"
+            if [ -z "$gog_id_for_profile" ] && [ "$LAUNCHER_TYPE" == "3" ] \
+                && identify_game_dir "$GAME_DIR" && [ "$GAME_ID_STORE" == "gog" ]; then
+                gog_id_for_profile="$GAME_ID"
+                [ -z "$GAME_NAME" ] && GAME_NAME="$GAME_ID_NAME"
+            fi
             if [ -z "$GAME_NAME" ] && [ -n "$gog_id_for_profile" ]; then
                 # Same source the GOG ID already comes from, not the
                 # curated JSON — the launcher's own install folder name.
@@ -2885,17 +2893,38 @@ detect_game_environment() {
         print_task "Verifying Wine Prefix"
         _env_verify_steam_prefix
     else
-        # Irori first: its per-game settings and store records are only
-        # consulted when the game folder matches one of its libraries, so a
-        # manual prefix, a Heroic game or a Lutris/Bottles/Faugus one falls
-        # through to it below unchanged.
+        # Check both launchers: when both track the same game folder, ask
+        # which one to use (they may have different prefixes and settings).
+        local irori_found=0 heroic_found=0
         if _env_find_irori_prefix; then
+            irori_found=1
+        fi
+        if _env_find_heroic_prefix; then
+            heroic_found=1
+        fi
+        
+        if [ "$irori_found" -eq 1 ] && [ "$heroic_found" -eq 1 ]; then
+            # Both found: ask the user which launcher runs this game.
+            print_paragraph "${GAME_NAME:-This game} is tracked by both Irori and Heroic." \
+                "They may use different Wine prefixes and settings."
+            if confirm "Use Irori instead of Heroic?"; then
+                LAUNCHER_TYPE="3"
+                print_result "Irori installation detected!" "$GREEN"
+                # Clear Heroic values so launcher settings and profile lookups
+                # follow the selected Irori installation.
+                HEROIC_APP_NAME=""; HEROIC_GAME_ID=""; HEROIC_EXPECTED_PREFIX=""; HEROIC_PREFIX_SOURCE=""; HEROIC_GAME_TITLE=""; HEROIC_ROOT=""; HEROIC_RUNNER_TYPE=""; HEROIC_JSON=""
+            else
+                LAUNCHER_TYPE="2"
+                print_result "Heroic installation detected!" "$GREEN"
+                # Clear Irori values so the Heroic path is used.
+                IRORI_APP_NAME=""; IRORI_GAME_ID=""; IRORI_EXPECTED_PREFIX=""; IRORI_PREFIX_SOURCE=""; IRORI_GAME_TITLE=""; IRORI_ROOT=""; IRORI_JSON=""; IRORI_RUNNER=""; IRORI_STORE=""; IRORI_RUNNER_TYPE=""
+            fi
+        elif [ "$irori_found" -eq 1 ]; then
             LAUNCHER_TYPE="3"
             print_result "Irori installation detected!" "$GREEN"
         else
             LAUNCHER_TYPE="2"
             print_result "Non-Steam installation detected (Heroic, Lutris, Bottles, Faugus, or a Wine prefix you made yourself)!" "$GREEN"
-            _env_find_heroic_prefix
         fi
         _env_verify_wine_prefix || return
 

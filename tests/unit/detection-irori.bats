@@ -247,6 +247,7 @@ irori_detect() { detect_irori_prefix_verbose "$1" 2>/dev/null; }
     [ "$IRORI_STORE" == "epic" ]
     [ "$IRORI_GAME_ID" == "epic" ]
     [ "$IRORI_RUNNER" == "legendary" ]
+    [ -z "$IRORI_APP_NAME" ]
 }
 
 @test "_env_find_irori_prefix: a game Irori doesn't know leaves it unset" {
@@ -255,6 +256,60 @@ irori_detect() { detect_irori_prefix_verbose "$1" 2>/dev/null; }
     local attempt_auto_detect=0
     ! _env_find_irori_prefix > /dev/null
     [ -z "$IRORI_GAME_ID" ]
+}
+
+@test "detect_game_environment: choosing Irori clears Heroic before selecting its override target" {
+    GAME_DIR="$HOME/Games/Shared"
+    GAME_NAME="Shared"
+    IRORI_ROOT="$HOME/irori"
+    HEROIC_ROOT="$HOME/heroic"
+    mkdir -p "$IRORI_ROOT/games/gog" "$HEROIC_ROOT/GamesConfig"
+    printf '{}' > "$IRORI_ROOT/games/gog/77.json"
+    printf '{}' > "$HEROIC_ROOT/GamesConfig/88.json"
+
+    _env_find_irori_prefix() {
+        IRORI_APP_NAME="77"; IRORI_GAME_ID="77"; IRORI_EXPECTED_PREFIX="$HOME/irori-prefix"
+        IRORI_ROOT="$HOME/irori"; IRORI_RUNNER="gog"
+        PREFIX_PATH="$IRORI_EXPECTED_PREFIX"
+        return 0
+    }
+    _env_find_heroic_prefix() {
+        HEROIC_APP_NAME="88"; HEROIC_GAME_ID="88"; HEROIC_EXPECTED_PREFIX="$HOME/heroic-prefix"
+        HEROIC_ROOT="$HOME/heroic"
+        PREFIX_PATH="$HEROIC_EXPECTED_PREFIX"
+        return 0
+    }
+    _env_verify_wine_prefix() { return 0; }
+    resolve_irori_runner() { :; }
+    confirm() { [ "$1" == "Use Irori instead of Heroic?" ]; }
+
+    detect_game_environment >/dev/null
+    [ "$LAUNCHER_TYPE" == "3" ]
+    [ -z "$HEROIC_GAME_ID" ]
+    launcher_override_target
+    [ "$OVERRIDE_LAUNCHER" == "irori" ]
+    [ "$OVERRIDE_FILE" == "$IRORI_ROOT/games/gog/77.json" ]
+}
+
+@test "_env_verify_wine_prefix: a sideloaded GOG game uses its install metadata for the profile" {
+    GAME_DIR="$HOME/Games/Sideload"
+    PREFIX_PATH="$HOME/prefix"
+    mkdir -p "$GAME_DIR" "$PREFIX_PATH/drive_c"
+    printf '{"gameId":123,"rootGameId":123,"name":"Known GOG Game"}' > "$GAME_DIR/goggame-123.info"
+    GAME_NAME=""
+    LAUNCHER_TYPE="3"
+    IRORI_GAME_ID="sideload-generated-id"
+    IRORI_APP_NAME=""
+    IRORI_ROOT="$ROOT"
+    IRORI_RUNNER="sideload"
+    PROFILE_LOOKUP_ID=""
+    show_profile_if_unseen() { PROFILE_LOOKUP_ID="$1"; }
+    confirm_continue_if_eax_impossible() { :; }
+    local attempt_auto_detect=0
+
+    _env_verify_wine_prefix >/dev/null
+    [ "$PROFILE_LOOKUP_ID" == "123" ]
+    [ "$GAME_NAME" == "Known GOG Game" ]
 }
 
 # ---- the Wine build Irori runs the game on ----------------------------------
