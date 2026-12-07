@@ -110,6 +110,16 @@ answers() {
     printf '%s\n' "$@" > "$f"
 }
 
+# Usage: fake_threads <n>
+# An nproc that reports <n>, for the CPU thread limit's "more than 8 threads"
+# check. Puts it first on PATH for the rest of the test.
+fake_threads() {
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    printf '#!/bin/sh\necho %s\n' "$1" > "$BATS_TEST_TMPDIR/bin/nproc"
+    chmod +x "$BATS_TEST_TMPDIR/bin/nproc"
+    export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
 # A Steam install of the fake game: Steam's "manually type the path" route,
 # every default accepted except the VC++ download (the network is off).
 # OVERRIDE_CHOICE picks step 10's DLL override method (default 1: launch options;
@@ -222,5 +232,64 @@ heroic_install_answers() {
 
 # Uninstall of the Heroic game: prefix identification takes two answers.
 heroic_uninstall_answers() {
+    answers "$1" u 1 "" "" "" "" "" ""
+}
+
+# Usage: make_irori_world
+# A GOG game in Irori instead of Steam or Heroic: Irori's library record for
+# it, its own per-game settings with a prefix and a variable of its own, the
+# game under ~/Games/Irori. Same caches and stubs as make_world.
+IRORI_ID=1207658995
+make_irori_world() {
+    make_world
+    rm -rf "$STEAM"
+    local conf="$HOME/.config/irori"
+    GAME="$HOME/Games/Irori/Test Game"
+    PREFIX="$HOME/Games/Irori/Prefixes/Test Game"
+    export STUB_PREFIX="$PREFIX"
+    mkdir -p "$GAME" "$PREFIX/drive_c/windows/system32" "$PREFIX/drive_c/windows/syswow64" \
+        "$conf/stores/gog" "$conf/games/gog"
+    cp "$REPO_ROOT/tests/fixtures/pe32.exe" "$GAME/game.exe"
+    printf 'original dsound\n' > "$GAME/dsound.dll"
+    printf 'WINE REGISTRY Version 2\n;; All keys relative to \\Machine\n\n' > "$PREFIX/system.reg"
+    printf 'WINE REGISTRY Version 2\n;; All keys relative to \\User\\S-1-5-21-0-0-0-1000\n\n' > "$PREFIX/user.reg"
+    cat > "$conf/stores/gog/installed.json" <<JSON
+{
+  "installed": [
+    {
+      "appName": "$IRORI_ID",
+      "install_path": "$GAME",
+      "is_dlc": false
+    }
+  ]
+}
+JSON
+    # The game's settings live under games/<runner>/<app name>, named the way
+    # Irori's sanitize() does. Irori writes them pretty-printed with no
+    # trailing newline, which is jq's own layout.
+    jq -n --arg p "$PREFIX" '{winePrefix: $p, wineVersion: {name: "Wine-GE", type: "wine"},
+            enviromentOptions: [{key: "FOO", value: "1"}]}' \
+        | { out="$(cat)"; printf '%s' "$out"; } > "$conf/games/gog/$IRORI_ID.json"
+    printf '{\n  "defaultWinePrefixDir": "~/Games/Irori/Prefixes"\n}\n' > "$conf/settings.json"
+}
+
+# Irori has no AppID step either, so the install takes the same answers as
+# Heroic's.
+irori_install_answers() {
+    answers "$1" m "" "$GAME" \
+        "" "" \
+        "" "" \
+        "" "" \
+        "" "" \
+        "" n \
+        "" "" "" \
+        "" \
+        "" \
+        "" \
+        ""
+}
+
+# Uninstall of the Irori game: prefix identification takes two answers.
+irori_uninstall_answers() {
     answers "$1" u 1 "" "" "" "" "" ""
 }
