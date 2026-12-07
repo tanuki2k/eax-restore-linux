@@ -221,6 +221,7 @@ mod tests {
     use super::*;
     use crate::install::{open_install, set_choice, Pending, Sessions};
     use crate::testing::*;
+    use eax_restore::engine::wine::Runner;
     use eax_restore::prefs::Prefs;
 
     fn open(w: &World, ss: &Sessions) {
@@ -233,6 +234,16 @@ mod tests {
             &w.key,
         )
         .unwrap();
+        // A failed check stops the review, so what the PC running the tests
+        // happens to have installed mustn't be one.
+        let mut ss = ss.lock().unwrap();
+        let panel = &mut ss.get_mut(&w.key).unwrap().panel;
+        panel.problem = None;
+        panel.facts.missing_tools.clear();
+        panel.facts.runner = Some(Runner::Protontricks {
+            cmd: vec!["protontricks".into()],
+            app_id: "424242".into(),
+        });
     }
 
     const BUILT_IN: &str = r#"{"games":[{"id":"test-game","name":"Test Game","exe":"game.exe",
