@@ -282,8 +282,8 @@ install_packages() {
 
 # Usage: xdg_home <data|config>
 # $XDG_DATA_HOME or $XDG_CONFIG_HOME, else its default under $HOME. A relative
-# value is ignored, as the XDG spec says. Heroic, Lutris, Bottles and Faugus
-# keep their files there; Steam doesn't follow it.
+# value is ignored, as the XDG spec says. Heroic, Irori, Lutris, Bottles and
+# Faugus keep their files there; Steam doesn't follow it.
 xdg_home() {
     local v
     if [ "$1" == "data" ]; then

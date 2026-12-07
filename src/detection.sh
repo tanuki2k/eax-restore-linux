@@ -73,11 +73,20 @@ pick_directory_gui() {
     # desktop environments without pulling in a new dependency by default.
     # Prints the chosen path (empty if cancelled/unavailable/failed). Opens
     # in the Steam library if there is one, else Heroic's games folder, else
-    # home, so most players start right among their games.
-    local start="$HOME" root
+    # Irori's default install folder, else home, so most players start right
+    # among their games.
+    local start="$HOME" root conf path
     root="$(steam_roots | head -n 1 | cut -f2)"
     if [ -n "$root" ] && [ -d "$root/steamapps/common" ]; then start="$root/steamapps/common"
-    elif [ -d "$HOME/Games/Heroic" ]; then start="$HOME/Games/Heroic"; fi
+    elif [ -d "$HOME/Games/Heroic" ]; then start="$HOME/Games/Heroic"
+    else
+        while IFS=$'\t' read -r _ conf; do
+            path="$(jq -r '.defaultInstallPath // empty' "$conf/settings.json" 2>/dev/null)"
+            [ -n "$path" ] || continue
+            path="${path/#\~/$HOME}"
+            [ -d "$path" ] && { start="$path"; break; }
+        done < <(irori_roots)
+    fi
     if command -v zenity &>/dev/null; then
         zenity --file-selection --directory --filename="$start/" --title="Select the game's .exe folder" 2>/dev/null
     elif command -v kdialog &>/dev/null; then
@@ -126,7 +135,7 @@ _locate_menu() {
     # the one available action avoids asking a one-choice "choice".
     local -a menu_keys=() menu_actions=()
     if [ "$can_scan" -eq 1 ]; then
-        print_key_option "[S]can your Steam/Heroic library"
+        print_key_option "[S]can your Steam/Heroic/Irori library"
         menu_keys+=("s"); menu_actions+=("scan")
     fi
     if [ "$have_gui_picker" -eq 1 ]; then
@@ -755,6 +764,426 @@ find_heroic_install_path() {
     done | head -n 1
 }
 
+# ---- Irori -------------------------------------------------------------------
+# Irori is a launcher in its own right rather than a Wine build inside
+# Heroic: it keeps its libraries and per-game settings under its own config
+# folder, and its games get the DLL override in those settings, the way
+# Heroic's do.
+
+irori_roots() {
+    # Usage: irori_roots
+    # Prints "label<TAB>dir" for each Irori config folder present — native
+    # first, then Flatpak (app.irori.Irori). Both can exist side by side,
+    # each with its own libraries and per-game settings, so every lookup
+    # walks both. Irori's portable layouts aren't covered: the script only
+    # knows the default folders.
+    local native
+    native="$(xdg_home config)/irori"
+    [ -d "$native" ] && printf 'native\t%s\n' "$native"
+    [ -d "$HOME/.var/app/app.irori.Irori/config/irori" ] && printf 'flatpak\t%s\n' "$HOME/.var/app/app.irori.Irori/config/irori"
+    return 0
+}
+
+irori_sanitize() {
+    # Usage: irori_sanitize <string>
+    # The folder/file name Irori derives from a title or app name
+    # (paths.rs's sanitize()): / \ : * ? " < > | each become _, and a name
+    # of only dots and spaces becomes _. Unlike Heroic's title scrubbing
+    # (heroic_prefix_name), apostrophes and spaces are KEPT, so "Baldur's
+    # Gate 2" gets a settings file and prefix folder named "Baldur's Gate 2".
+    local s="$1"
+    s="${s//\//_}"
+    s="${s//\\/_}"
+    s="${s//:/_}"
+    s="${s//\*/_}"
+    s="${s//\?/_}"
+    s="${s//\"/_}"
+    s="${s//</_}"
+    s="${s//>/_}"
+    s="${s//|/_}"
+    if [ -n "$s" ] && [[ "$s" =~ ^[.[:space:]]*$ ]]; then s="_"; fi
+    printf '%s' "$s"
+}
+
+irori_record_files() {
+    # Usage: irori_record_files [root]
+    # Every installed-games record file under an Irori config folder
+    # (native and Flatpak), one "runner<TAB>path" line per file — the
+    # runner is the folder name Irori keeps its per-game settings under
+    # (games/<runner>/<app>.json). The three shapes differ (irori_records
+    # below); Irori's other stores (nile, zoom, itch, xbox, emulation)
+    # aren't looked up: the game database has no profiles for them and
+    # their record shapes vary. With a root, only that install's record
+    # files: a game matched in one install has to be resolved against that
+    # same install's settings and reported with that install's root, or its
+    # prefix and DLL override land in the other Irori.
+    local root want="$1"
+    while IFS=$'\t' read -r _ root; do
+        [ -n "$want" ] && [ "$root" != "$want" ] && continue
+        [ -f "$root/stores/gog/installed.json" ] && printf 'gog\t%s\n' "$root/stores/gog/installed.json"
+        [ -f "$root/stores/legendary/installs.json" ] && printf 'legendary\t%s\n' "$root/stores/legendary/installs.json"
+        [ -f "$root/stores/sideload/library.json" ] && printf 'sideload\t%s\n' "$root/stores/sideload/library.json"
+    done < <(irori_roots)
+    return 0
+}
+
+irori_records() {
+    # Usage: irori_records <runner> <file>
+    # One \x1f-separated line per installed game: install_path, app_name,
+    # title, prefix_name (sideload only), store_prefix (Epic only — the
+    # prefix an imported install came from), is_dlc, executable (sideload
+    # only — the file the record launches). A sideloaded game's record has
+    # nothing else to go by: its app_name is one Irori made up, and the game
+    # database has no profiles for a store that isn't Steam or GOG. \x1f
+    # rather than tab, like the runner reads above: several fields are
+    # routinely empty, and tab is IFS whitespace, so read would collapse runs
+    # of them and shift the rest to the left. GOG's file is camelCase under
+    # "installed", Epic's installs.json is a map keyed by app name
+    # (legendary-compatible, snake_case fields, app_name defaulting to the
+    # key), sideload's library.json nests its apps under "apps" and names
+    # their folder install_folder (or, like Irori's install_dir(), the exe's
+    # folder).
+    case "$1" in
+        gog) jq -r '.installed[]? | [(.install_path // ""), (.appName // ""), "", "", "", ((.is_dlc // false) | tostring)] | join("\u001f")' "$2" 2>/dev/null ;;
+        legendary) jq -r 'to_entries[]? | [(.value.install_path // ""), (if (.value.app_name // "") != "" then .value.app_name else .key end), (.value.title // ""), "", (.value.wine_prefix // ""), ((.value.is_dlc // false) | tostring)] | join("\u001f")' "$2" 2>/dev/null ;;
+        sideload) jq -r '.apps[]? | . as $a | [(($a.install_folder // "") | if . != "" then . else ($a.executable // "" | sub("/[^/]*$"; "")) end), ($a.app_name // ""), ($a.title // ""), ($a.prefix_name // ""), "", "false", ($a.executable // "")] | join("\u001f")' "$2" 2>/dev/null ;;
+    esac
+    return 0
+}
+
+irori_prefixes_root() {
+    # Usage: irori_prefixes_root <settings.json>
+    # Where Irori creates a game's default prefix: defaultWinePrefixDir
+    # when set, else <defaultInstallPath>/Prefixes (its prefixes_root()).
+    # Prints nothing when neither is configured or the file is missing.
+    local settings="$1" dwp="" di=""
+    [ -f "$settings" ] || return 0
+    dwp=$(jq -r '.defaultWinePrefixDir // ""' "$settings" 2>/dev/null); dwp="${dwp/#\~/$HOME}"
+    di=$(jq -r '.defaultInstallPath // ""' "$settings" 2>/dev/null); di="${di/#\~/$HOME}"
+    if [ -n "$dwp" ]; then printf '%s' "${dwp%/}"
+    elif [ -n "$di" ]; then printf '%s' "${di%/}/Prefixes"
+    fi
+    return 0
+}
+
+irori_configs_for_prefix() {
+    # Usage: irori_configs_for_prefix <prefix>
+    # Every games/<runner>/<app>.json (native and Flatpak) whose winePrefix
+    # is exactly this prefix — spelled as-is, with a trailing slash, or
+    # with a leading ~ that expands to $HOME.
+    local p="${1%/}" root f
+    while IFS=$'\t' read -r _ root; do
+        [ -z "$root" ] && continue
+        while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            jq -e --arg p "$p" --arg home "$HOME" '
+                (.winePrefix // "") as $wp
+                | (if ($wp | startswith("~")) then $home + ($wp | ltrimstr("~")) else $wp end) as $e
+                | $e != "" and (($e | rtrimstr("/")) == ($p | rtrimstr("/")))' "$f" >/dev/null 2>&1 && printf '%s\n' "$f"
+        done < <(find "$root/games" -mindepth 2 -maxdepth 2 -type f -name '*.json' 2>/dev/null)
+    done < <(irori_roots)
+    return 0
+}
+
+# The steps of detect_irori_prefix_verbose below. They share its locals
+# (target_dir, root, id, gog, title, runner, store, prefix_name,
+# store_prefix and is_sideload) through bash's dynamic scope, so they only
+# run from it.
+
+# Matches target_dir against the install paths in the record files of the
+# Irori config folder in $root, and sets id, gog, title, runner, store,
+# prefix_name, store_prefix and is_sideload when the game is there. Only
+# that folder's records: _irori_resolve_prefix below reads that folder's
+# settings, so a game from the other Irori would be resolved against the
+# wrong prefix and reported under the wrong root.
+_irori_find_installed() {
+    local rec_runner record_file install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc exact take
+    local best_path="" best_app="" best_title="" best_prefix="" best_store_prefix="" best_runner="" best_dlc="" best_exact=0
+    print_status "Looking for the game in $shown Irori's library..." "" >&2
+    while IFS=$'\t' read -r rec_runner record_file; do
+        [ -z "$record_file" ] && continue
+        while IFS=$'\x1f' read -r install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc _; do
+            [ -z "$install_path" ] && continue
+            install_path="${install_path%/}"
+            [ "$install_path" != "/" ] || continue
+            # Match by install path rather than a raw substring search, like
+            # _heroic_find_installed: the user-supplied GAME_DIR may point at
+            # a subfolder of the install (e.g. GameName/System) rather than
+            # the install root itself. A record matching the folder exactly
+            # beats one that merely contains it, and a base game beats a DLC
+            # claiming the same folder (DLCs install inside their base game's).
+            if [ "$target_dir" == "$install_path" ] || [[ "$target_dir" == "$install_path"/* ]]; then
+                exact=0
+                [ "$target_dir" == "$install_path" ] && exact=1
+                take=0
+                if [ -z "$best_path" ]; then take=1
+                elif [ "$exact" -eq 1 ] && [ "$best_exact" -eq 0 ]; then take=1
+                elif [ "$exact" -eq "$best_exact" ] && [ "$best_dlc" == "true" ] && [ "$rec_dlc" != "true" ]; then take=1
+                fi
+                if [ "$take" -eq 1 ]; then
+                    best_path="$install_path"; best_app="$rec_app"; best_title="$rec_title"
+                    best_prefix="$rec_prefix"; best_store_prefix="$rec_store_prefix"
+                    best_runner="$rec_runner"; best_dlc="$rec_dlc"; best_exact="$exact"
+                fi
+            fi
+        done < <(irori_records "$rec_runner" "$record_file")
+    done < <(irori_record_files "$root")
+    [ -z "$best_path" ] && { log_cmd "irori: not in any store library"; return 1; }
+    id="$best_app"
+    runner="$best_runner"
+    case "$best_runner" in
+        gog) store="gog"; gog="$best_app" ;;
+        legendary) store="epic" ;;
+        sideload) store="sideload"; is_sideload=1 ;;
+    esac
+    title="${best_title:-$(basename "$best_path")}"
+    prefix_name="$best_prefix"
+    store_prefix="$best_store_prefix"
+    log_cmd "irori: matched $best_path ($store store, ID $id, runner $runner)"
+    return 0
+}
+
+# Works out the prefix Irori launches the game with, following the same
+# order as Irori's own runtime (prefix_path()): the per-game settings'
+# winePrefix, else the global settings.json winePrefix, else the game's own
+# record (an Epic import keeps its prefix; GOG's launch records —
+# wine_contexts.json / prefix_setup.json — name the prefix Irori really
+# used), else the default prefix folder (defaultWinePrefixDir, or
+# <defaultInstallPath>/Prefixes, plus the title). Sets prefix and source.
+# Irori has no Heroic-style "shared" prefix — its global winePrefix plays
+# that role.
+_irori_resolve_prefix() {
+    local settings="$root/settings.json" conf wp="" proot ctx=""
+    conf="$root/games/$runner/$(irori_sanitize "$id").json"
+    if [ -f "$conf" ]; then
+        wp=$(jq -r '.winePrefix // ""' "$conf" 2>/dev/null)
+        log_cmd "irori: $conf winePrefix=\"$wp\""
+    else
+        log_cmd "irori: $conf not found"
+    fi
+    if [ -n "$wp" ]; then
+        prefix="${wp/#\~/$HOME}"; prefix="${prefix%/}"; source="explicit"; return 0
+    fi
+    if [ -f "$settings" ]; then
+        wp=$(jq -r '.winePrefix // ""' "$settings" 2>/dev/null)
+        log_cmd "irori: $settings winePrefix=\"$wp\""
+        if [ -n "$wp" ]; then
+            prefix="${wp/#\~/$HOME}"; prefix="${prefix%/}"; source="global"; return 0
+        fi
+    fi
+    if [ -n "$store_prefix" ]; then
+        prefix="${store_prefix/#\~/$HOME}"; prefix="${prefix%/}"; source="record"; return 0
+    fi
+    # GOG's own launch records: wine_contexts.json is rewritten on every
+    # launch with the prefix and Wine binary Irori actually used, and
+    # prefix_setup.json records which games were set up in each prefix.
+    # Both beat the default guess below, which names the prefix after the
+    # game's title — the store's title can differ from the install folder's
+    # name ("Deus Ex(TM) GOTY Edition" vs "Deus Ex GOTY").
+    if [ "$runner" == "gog" ]; then
+        if [ -f "$root/stores/gog/wine_contexts.json" ]; then
+            ctx=$(jq -r --arg id "$id" '.[$id].prefix // ""' "$root/stores/gog/wine_contexts.json" 2>/dev/null)
+            log_cmd "irori: wine_contexts.json prefix=\"$ctx\""
+            if [ -n "$ctx" ]; then
+                prefix="${ctx/#\~/$HOME}"; prefix="${prefix%/}"; source="record"; return 0
+            fi
+        fi
+        if [ -f "$root/stores/gog/prefix_setup.json" ]; then
+            ctx=$(jq -r --arg id "$id" 'to_entries[]? | select(.value.games[$id] != null) | .key' "$root/stores/gog/prefix_setup.json" 2>/dev/null | head -n 1)
+            log_cmd "irori: prefix_setup.json prefix=\"$ctx\""
+            if [ -n "$ctx" ]; then
+                prefix="${ctx/#\~/$HOME}"; prefix="${prefix%/}"; source="record"; return 0
+            fi
+        fi
+    fi
+    proot=$(irori_prefixes_root "$settings")
+    if [ -n "$proot" ] && [ -n "${prefix_name:-$title}" ]; then
+        prefix="$proot/$(irori_sanitize "${prefix_name:-$title}")"
+        source="default"
+        log_cmd "irori: no prefix set, so Irori uses $prefix ($( [ -d "$prefix" ] && echo "exists" || echo "not created yet"))"
+        return 0
+    fi
+    log_cmd "irori: no winePrefix and no default prefix folder configured"
+    return 1
+}
+
+detect_irori_prefix_verbose() {
+    # Usage: detect_irori_prefix_verbose <game dir>
+    # Finds the game in Irori's libraries (stores/gog/installed.json,
+    # stores/legendary/installs.json and stores/sideload/library.json) in
+    # every Irori install present, and works out the prefix Irori launches
+    # it with (_irori_resolve_prefix). Progress goes to stderr and the
+    # details to the run log; when the game is found, stdout gets one
+    # \x1f-separated line:
+    #   prefix, GOG app_name (empty for non-GOG stores), Irori ID,
+    #   prefix source (explicit|global|record|default, empty if none),
+    #   title, config root, runner
+    local target_dir="$1"
+    local label root
+    local -a m_root=() m_id=() m_gog=() m_title=() m_prefix=() m_source=() m_runner=()
+
+    print_task "Scanning Irori configuration files" >&2
+    log_cmd "irori: looking up $target_dir"
+    if [ -z "$(irori_roots)" ]; then log_cmd "irori: no config folder (native or flatpak) found"; return 0; fi
+
+    while IFS=$'\t' read -r label root; do
+        [ -z "$root" ] && continue
+        log_cmd "irori: $label config folder $root"
+        local id="" gog="" title="" runner="" store="" prefix_name="" store_prefix="" is_sideload=0 shown="$label"
+        [ "$label" == "flatpak" ] && shown="Flatpak"
+
+        _irori_find_installed || continue
+
+        if [ "$is_sideload" -eq 1 ]; then
+            print_status "Found in $shown Irori's manually added games: ${BOLD}${title:-$id}${NC}" "" >&2
+        else
+            print_status "Found in $shown Irori's library: ${BOLD}${title:-$id}${NC}" "" >&2
+        fi
+        print_status "Reading ${title:-the game}'s Irori settings..." "" >&2
+        local prefix="" source=""
+        _irori_resolve_prefix
+
+        # Callers treat the returned app_name as a GOG ID (game database
+        # lookups, find_irori_install_path). An Epic or sideloaded game's
+        # app_name isn't a GOG ID, so hand back an empty one for those.
+        m_root+=("$root"); m_id+=("$id"); m_gog+=("$gog")
+        m_title+=("$title"); m_prefix+=("$prefix"); m_source+=("$source"); m_runner+=("$runner")
+    done < <(irori_roots)
+
+    [ "${#m_id[@]}" -eq 0 ] && { print_status "Search complete. No prefix found." "$YELLOW" >&2; return 0; }
+
+    # First install that yields a prefix wins. Unlike Heroic, native and
+    # Flatpak Irori knowing the game under different prefixes is rare
+    # enough not to warrant a differing-prefix note.
+    local i pick=0
+    for i in "${!m_id[@]}"; do
+        if [ -n "${m_prefix[$i]}" ]; then pick=$i; break; fi
+    done
+
+    [ -z "${m_prefix[$pick]}" ] && print_status "Search complete. No prefix found." "$YELLOW" >&2
+    printf '%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n' "${m_prefix[$pick]}" "${m_gog[$pick]}" "${m_id[$pick]}" \
+        "${m_source[$pick]}" "${m_title[$pick]}" "${m_root[$pick]}" "${m_runner[$pick]}"
+}
+
+check_irori_prefix_match() {
+    # Usage: check_irori_prefix_match   (returns 1 to ask for a new prefix)
+    # Same job as check_heroic_prefix_match for Irori: a prefix can pass
+    # the drive_c check and still not be the one Irori launches this game
+    # with — typed by hand, or left over from an earlier pick — and then
+    # the DLL override lands where the game never looks. Compares
+    # PREFIX_PATH with the game's own Irori settings and with which
+    # per-game settings claim that prefix. A guessed default that doesn't
+    # exist never warns, to avoid false alarms.
+    [ -n "$IRORI_GAME_ID" ] || return 0
+    local current expected title="${IRORI_GAME_TITLE:-this game}" f claimers="" own=0 other=0 reason=""
+    current=$(realpath -m "$PREFIX_PATH" 2>/dev/null || echo "${PREFIX_PATH%/}")
+    expected=""
+    [ -n "$IRORI_EXPECTED_PREFIX" ] && expected=$(realpath -m "$IRORI_EXPECTED_PREFIX" 2>/dev/null || echo "${IRORI_EXPECTED_PREFIX%/}")
+    while IFS= read -r f; do
+        [ -z "$f" ] && continue
+        claimers+="${claimers:+, }$f"
+        if [ "$(basename "$f" .json)" == "$(irori_sanitize "$IRORI_GAME_ID")" ]; then own=1; else other=1; fi
+    done < <(irori_configs_for_prefix "$PREFIX_PATH")
+    log_cmd "irori prefix check: ID $IRORI_GAME_ID, Irori's prefix ${expected:-unknown} (${IRORI_PREFIX_SOURCE:-none}), using $current, claimed by: ${claimers:-no game settings}"
+
+    # own=1 means this game's own settings (in either Irori install) use
+    # this prefix, which is never a mismatch.
+    if [ "$own" -eq 1 ]; then
+        :
+    elif [[ "$IRORI_PREFIX_SOURCE" == "explicit" || "$IRORI_PREFIX_SOURCE" == "global" || "$IRORI_PREFIX_SOURCE" == "record" ]] && [ "$expected" != "$current" ]; then
+        reason="$IRORI_PREFIX_SOURCE"
+    elif [ "$other" -eq 1 ] && [ "$expected" != "$current" ]; then
+        reason="other"
+    fi
+    [ -z "$reason" ] && return 0
+
+    # No prefix of its own: Irori launches the game in its global prefix, so
+    # that's simply where EAX has to go -- no reason to ask. If Irori hasn't
+    # created it yet, the same launch-once-and-check-again loop as the prefix
+    # step; No keeps the prefix already chosen.
+    if [ "$reason" == "global" ]; then
+        while [ ! -d "$IRORI_EXPECTED_PREFIX/drive_c" ]; do
+            print_note "$title has no prefix of its own in Irori, so it runs in Irori's" \
+                "global prefix, which Irori hasn't created yet:" \
+                "  $IRORI_EXPECTED_PREFIX"
+            print_paragraph "Irori creates it the first time it launches $title." \
+                "Please launch the game at least once, close it, and try again."
+            if ! confirm "Check for Irori's global prefix again?"; then
+                log_cmd "irori prefix check: global prefix $IRORI_EXPECTED_PREFIX not created; user kept $PREFIX_PATH"
+                return 0
+            fi
+        done
+        print_note "$title has no prefix of its own in Irori, so it runs in Irori's" \
+            "global prefix — using that one instead:" \
+            "  $IRORI_EXPECTED_PREFIX" \
+            "Other games without a prefix of their own use it too."
+        PREFIX_PATH="$IRORI_EXPECTED_PREFIX"
+        print_status "Using: $PREFIX_PATH" "$GREEN"
+        log_cmd "irori prefix check: no prefix of its own, switched to Irori's global prefix $PREFIX_PATH"
+        return 0
+    fi
+
+    if [ "$reason" == "explicit" ] || [ "$reason" == "record" ]; then
+        print_warning "Irori runs $title in a different prefix" \
+            "from the one you entered, so EAX wouldn't reach the game from there:" \
+            "  $IRORI_EXPECTED_PREFIX"
+    else
+        print_warning "This prefix belongs to a different game in Irori's library," \
+            "so it's probably not where $title runs. Its Irori settings" \
+            "(Settings -> Compatibility layer) show the Wine prefix folder the game actually uses."
+        log_cmd "irori prefix check: prefix belongs to $claimers"
+    fi
+
+    if [ -n "$IRORI_EXPECTED_PREFIX" ] && [ -d "$IRORI_EXPECTED_PREFIX/drive_c" ]; then
+        [ "$reason" == "other" ] && print_status "A prefix named after $title exists: $IRORI_EXPECTED_PREFIX" "$WHITE"
+        if confirm "Use the prefix Irori uses for $title instead?" Y; then
+            PREFIX_PATH="$IRORI_EXPECTED_PREFIX"
+            print_status "Using: $PREFIX_PATH" "$GREEN"
+            log_cmd "irori prefix check: switched to $PREFIX_PATH"
+            return 0
+        fi
+    elif confirm "Enter a different prefix path?" N; then
+        log_cmd "irori prefix check: user chose to enter another prefix"
+        return 1
+    fi
+    log_cmd "irori prefix check: user kept $PREFIX_PATH"
+    return 0
+}
+
+find_irori_install_path() {
+    # Usage: find_irori_install_path <app_name_id>
+    # Looks up an Irori-tracked game's install_path by its store app name —
+    # GOG's numeric appName (the common case), an Epic app_name, or a
+    # sideload app name — like find_heroic_install_path does for Heroic.
+    # Store app names don't collide in practice; a first match wins either
+    # way.
+    local want="$1" rec_runner record_file install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc
+    [ -z "$want" ] && return 0
+    while IFS=$'\t' read -r rec_runner record_file; do
+        while IFS=$'\x1f' read -r install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc _; do
+            if [ "$rec_app" == "$want" ]; then printf '%s' "$install_path"; return 0; fi
+        done < <(irori_records "$rec_runner" "$record_file")
+    done < <(irori_record_files)
+    return 0
+}
+
+find_irori_gog_id() {
+    # Usage: find_irori_gog_id <install dir>
+    # The GOG appName Irori's library records for the install in <dir>, for
+    # identify_game_dir's ID correction — the same job heroic_installed_jsons'
+    # jq does for Heroic. Empty when Irori doesn't know the install.
+    local want="${1%/}" rec_runner record_file install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc
+    while IFS=$'\t' read -r rec_runner record_file; do
+        [ "$rec_runner" == "gog" ] || continue
+        while IFS=$'\x1f' read -r install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc; do
+            [ -z "$install_path" ] && continue
+            install_path="${install_path%/}"
+            if [ "$install_path" == "$want" ]; then printf '%s' "$rec_app"; return 0; fi
+        done < <(irori_records gog "$record_file")
+    done < <(irori_record_files)
+    return 0
+}
+
 # ---- Wine launchers: Lutris, Bottles and Faugus -----------------------------
 # Each records the Windows games it runs with their exe, prefix and Wine
 # build. None of them keeps a settings file this script edits for the DLL
@@ -1201,6 +1630,10 @@ identify_game_dir() {
             id="$(heroic_installed_jsons | xargs -r -d '\n' jq -r --arg p "$dir" \
                 '.installed[]? | select((.install_path // "" | rtrimstr("/")) == $p) | .appName // empty' 2>/dev/null | head -n 1)"
             [ -n "$id" ] && GAME_ID="$id"
+            # Irori's record of the install next: same job for games added
+            # there — its appName is the ID the database uses.
+            id="$(find_irori_gog_id "$dir")"
+            [ -n "$id" ] && GAME_ID="$id"
             return 0
         fi
         dir="${dir%/*}"
@@ -1267,11 +1700,16 @@ install_is_linux_build() {
 }
 
 print_linux_build_note() {
-    # Usage: print_linux_build_note <steam|gog> [beta_branch]
+    # Usage: print_linux_build_note <steam|gog> [beta_branch] [steam|heroic|irori]
     # How to swap a native Linux install for the Windows build. A profile's
     # beta_branch wins on Steam: it's the build with EAX (KOTOR 2's legacypc),
-    # where forcing Proton would fetch the current one without it.
-    if [ "$1" == "gog" ]; then
+    # where forcing Proton would fetch the current one without it. The third
+    # argument names the launcher whose library the install came from — the
+    # store alone can't tell a Heroic and an Irori GOG install apart.
+    if [ "${3:-}" == "irori" ]; then
+        print_note "To get the Windows version, uninstall ${GAME_NAME:-the game} in Irori and install it again" \
+            "with Windows chosen as the platform."
+    elif [ "$1" == "gog" ]; then
         print_note "To get the Windows version, uninstall ${GAME_NAME:-the game} in Heroic and install it again" \
             "with Windows chosen as the platform."
     elif [ -n "$2" ]; then
@@ -1470,16 +1908,21 @@ _exe_collect_candidates() {
 
 # Nothing to pick: a Linux build gets the way to the Windows one and a
 # look again; otherwise the player can still use the install root.
-# Returns resolve_exe_folder's status. Uses its root, store, beta_branch and
-# orig_args.
+# Returns resolve_exe_folder's status. Uses its root, store, beta_branch,
+# launcher and orig_args.
 _exe_none_found() {
     if install_is_linux_build "$root"; then
         # The install root would only take Windows files a Linux game
         # never loads, so the way on is the Windows build, then a look again.
-        local launcher_name="Steam"
-        [ "$store" == "gog" ] && launcher_name="Heroic"
+        local launcher_name
+        case "$launcher" in
+            steam) launcher_name="Steam" ;;
+            heroic) launcher_name="Heroic" ;;
+            irori) launcher_name="Irori" ;;
+            *) [ "$store" == "gog" ] && launcher_name="Heroic" || launcher_name="Steam" ;;
+        esac
         print_warning "$launcher_name installed the Linux version of ${GAME_NAME:-this game}, which this script can't fix."
-        print_linux_build_note "$store" "$beta_branch"
+        print_linux_build_note "$store" "$beta_branch" "$launcher"
         while confirm "Look for ${GAME_NAME:-the game}'s .exe again?"; do
             if ! install_is_linux_build "$root"; then
                 RESOLVE_EXE_RETRY=1 resolve_exe_folder "${orig_args[@]}"
@@ -1551,7 +1994,7 @@ _exe_pick_fallback() {
 }
 
 resolve_exe_folder() {
-    # Usage: resolve_exe_folder <install_root> [beta_branch] [exe_hint] [steam|gog]
+    # Usage: resolve_exe_folder <install_root> [beta_branch] [exe_hint] [steam|gog] [steam|heroic|irori]
     # A scanned install root isn't always the .exe folder — many titles nest
     # it (e.g. GameName/bin/x64), and get_game_directory's own detection
     # comment notes exactly this. Mirrors the prefix stage's shape: first
@@ -1581,10 +2024,15 @@ resolve_exe_folder() {
     #
     # store (optional, the scan's match) picks the Linux-build advice; without
     # it, a path under steamapps/common is Steam and anything else Heroic's.
+    # launcher (optional, which launcher's library the scan matched — steam,
+    # heroic or irori) names that launcher in the Linux-build advice; without
+    # it the advice goes by store alone, which can't tell a Heroic and an
+    # Irori GOG install apart.
     local root="$1"
     local beta_branch="$2"
     local exe_hint="$3"
     local store="$4"
+    local launcher="${5:-}"
     [ -n "$store" ] || { [[ "$root" == */steamapps/common/* ]] && store="steam" || store="gog"; }
     GAME_DIR=""
     local -a orig_args=("$@")
@@ -2245,6 +2693,48 @@ _env_verify_steam_prefix() {
     done
 }
 
+# Non-Steam: Irori's prefix for the game folder, offered for confirmation.
+# Returns 1 when no Irori config folder exists or the game folder isn't in
+# any of Irori's libraries, so detect_game_environment can fall back to
+# Heroic and the Wine launchers.
+_env_find_irori_prefix() {
+    IRORI_APP_NAME=""
+    IRORI_GAME_ID=""; IRORI_EXPECTED_PREFIX=""; IRORI_PREFIX_SOURCE=""; IRORI_GAME_TITLE=""; IRORI_ROOT=""; IRORI_JSON=""; IRORI_RUNNER=""; IRORI_STORE=""; IRORI_RUNNER_TYPE=""
+    # The other launchers' values go too: the prefix check, the game
+    # settings and the run log all read them by name, and a previous game's
+    # would name the wrong launcher for this one.
+    HEROIC_APP_NAME=""; HEROIC_GAME_ID=""; WINE_LAUNCHER=""; WINE_LAUNCHER_WINE=""
+    local gog
+    if [ "$attempt_auto_detect" -eq 1 ]; then
+        IFS=$'\x1f' read -r IRORI_EXPECTED_PREFIX gog IRORI_GAME_ID IRORI_PREFIX_SOURCE IRORI_GAME_TITLE IRORI_ROOT IRORI_RUNNER \
+            <<< "$(detect_irori_prefix_verbose "$GAME_DIR")"
+    else
+        # Still look the game up (quietly) so the prefix check below can
+        # compare a hand-typed prefix with the one Irori uses.
+        IFS=$'\x1f' read -r IRORI_EXPECTED_PREFIX gog IRORI_GAME_ID IRORI_PREFIX_SOURCE IRORI_GAME_TITLE IRORI_ROOT IRORI_RUNNER \
+            <<< "$(detect_irori_prefix_verbose "$GAME_DIR" 2>/dev/null)"
+    fi
+    # No ID means no Irori install matched — not an Irori game.
+    [ -n "$IRORI_GAME_ID" ] || return 1
+    IRORI_APP_NAME="$IRORI_GAME_ID"
+    IRORI_STORE=""
+    case "$IRORI_RUNNER" in
+        gog) IRORI_STORE="gog" ;;
+        legendary) IRORI_STORE="epic" ;;
+        sideload) IRORI_STORE="sideload" ;;
+    esac
+    if [ "$attempt_auto_detect" -eq 1 ]; then
+        if [ -n "$IRORI_EXPECTED_PREFIX" ]; then
+            print_detected "Detected Prefix" "$IRORI_EXPECTED_PREFIX"
+            [ "$IRORI_PREFIX_SOURCE" == "global" ] && print_status "This is Irori's global prefix, because ${IRORI_GAME_TITLE:-this game} has no prefix of its own." "$DIM"
+            if confirm "Use this detected prefix?"; then
+                PREFIX_PATH="$IRORI_EXPECTED_PREFIX"
+            fi
+        fi
+    fi
+    return 0
+}
+
 # Non-Steam: Heroic's prefix for the game folder, offered for confirmation.
 _env_find_heroic_prefix() {
     HEROIC_APP_NAME=""
@@ -2313,10 +2803,17 @@ _env_find_wine_launcher_prefix() {
 # Non-Steam: confirms the prefix, asking for a path by hand when needed.
 # Returns 1 on an early exit (RESTART_REQUESTED, or the player quit).
 _env_verify_wine_prefix() {
+    local gog_id_for_profile install_path="" irori_example=""
     while true; do
         if [ -z "$PREFIX_PATH" ]; then
             print_result "Enter the Wine prefix path: " "$YELLOW"
-            echo -e "${WHITE} Example Heroic: ~/Games/Heroic/Prefixes/[Game-Name]${NC}"
+            if [ "$LAUNCHER_TYPE" == "3" ]; then
+                irori_example=""
+                [ -n "$IRORI_ROOT" ] && irori_example="$(irori_prefixes_root "$IRORI_ROOT/settings.json")"
+                echo -e "${WHITE} Example Irori: ${irori_example:-<your Irori prefixes folder>}/[Game-Name]${NC}"
+            else
+                echo -e "${WHITE} Example Heroic: ~/Games/Heroic/Prefixes/[Game-Name]${NC}"
+            fi
             echo -e -n "> "
             if ! read_answer PREFIX_PATH; then
                 # stdin closed (piped/exhausted) — can't keep prompting, so
@@ -2336,16 +2833,23 @@ _env_verify_wine_prefix() {
         if [ -d "$PREFIX_PATH/drive_c" ]; then
             echo ""
             print_status "Prefix verified!" "$GREEN"
-            if ! check_heroic_prefix_match; then PREFIX_PATH=""; continue; fi
-            if [ -z "$GAME_NAME" ] && [ -n "$HEROIC_APP_NAME" ]; then
+            if [ "$LAUNCHER_TYPE" == "3" ]; then
+                if ! check_irori_prefix_match; then PREFIX_PATH=""; continue; fi
+            elif ! check_heroic_prefix_match; then PREFIX_PATH=""; continue; fi
+            gog_id_for_profile="${IRORI_APP_NAME:-${HEROIC_APP_NAME:-}}"
+            if [ -z "$GAME_NAME" ] && [ -n "$gog_id_for_profile" ]; then
                 # Same source the GOG ID already comes from, not the
-                # curated JSON — Heroic's own install folder name.
-                HEROIC_INSTALL_PATH=$(find_heroic_install_path "$HEROIC_APP_NAME")
-                [ -n "$HEROIC_INSTALL_PATH" ] && GAME_NAME="$(basename "$HEROIC_INSTALL_PATH")"
-                [ -z "$GAME_NAME" ] && GAME_NAME="GOG ID $HEROIC_APP_NAME"
+                # curated JSON — the launcher's own install folder name.
+                if [ "$LAUNCHER_TYPE" == "3" ]; then
+                    install_path=$(find_irori_install_path "$gog_id_for_profile")
+                else
+                    install_path=$(find_heroic_install_path "$gog_id_for_profile")
+                fi
+                [ -n "$install_path" ] && GAME_NAME="$(basename "$install_path")"
+                [ -z "$GAME_NAME" ] && GAME_NAME="GOG ID $gog_id_for_profile"
             fi
-            show_profile_if_unseen "$HEROIC_APP_NAME" "gog"
-            confirm_continue_if_eax_impossible "$HEROIC_APP_NAME" "gog" "$(game_install_root)"
+            show_profile_if_unseen "$gog_id_for_profile" "gog"
+            confirm_continue_if_eax_impossible "$gog_id_for_profile" "gog" "$(game_install_root)"
             # User chose to go back and pick a different game — unwind to
             # the config flow's Step 1-2 loop.
             [ -n "$RESTART_REQUESTED" ] && return 1
@@ -2381,9 +2885,18 @@ detect_game_environment() {
         print_task "Verifying Wine Prefix"
         _env_verify_steam_prefix
     else
-        LAUNCHER_TYPE="2"
-        print_result "Non-Steam installation detected (Heroic, Lutris, Bottles, Faugus, or a Wine prefix you made yourself)!" "$GREEN"
-        _env_find_heroic_prefix
+        # Irori first: its per-game settings and store records are only
+        # consulted when the game folder matches one of its libraries, so a
+        # manual prefix, a Heroic game or a Lutris/Bottles/Faugus one falls
+        # through to it below unchanged.
+        if _env_find_irori_prefix; then
+            LAUNCHER_TYPE="3"
+            print_result "Irori installation detected!" "$GREEN"
+        else
+            LAUNCHER_TYPE="2"
+            print_result "Non-Steam installation detected (Heroic, Lutris, Bottles, Faugus, or a Wine prefix you made yourself)!" "$GREEN"
+            _env_find_heroic_prefix
+        fi
         _env_verify_wine_prefix || return
 
         # Runs for uninstall too: its registry cleanup goes through the
@@ -2392,8 +2905,13 @@ detect_game_environment() {
         # settings of the prefix just confirmed rather than guessing, and
         # any other Wine would reintroduce the mismatch this fixes.
         if [ -n "$PREFIX_PATH" ]; then
-            print_task "Checking which Wine version ${WINE_LAUNCHER:-Heroic} uses for ${GAME_NAME:-this game}"
-            resolve_heroic_runner
+            if [ "$LAUNCHER_TYPE" == "3" ]; then
+                print_task "Checking which Wine version Irori launches ${GAME_NAME:-this game} with"
+                resolve_irori_runner
+            else
+                print_task "Checking which Wine version ${WINE_LAUNCHER:-Heroic} uses for ${GAME_NAME:-this game}"
+                resolve_heroic_runner
+            fi
         fi
     fi
 }
@@ -2461,6 +2979,67 @@ resolve_heroic_runner() {
             "If EAX doesn't show up in-game, that's the likely cause."
     elif [ -n "$WINE_CMD" ]; then
         print_warning_arrow "No Heroic settings were found for this prefix, so $WINE_CMD will be used." \
+            "If ${GAME_NAME:-the game} runs on Proton or a different Wine build, EAX may not show up in-game."
+    fi
+    return 1
+}
+
+resolve_irori_runner() {
+    # Same job as resolve_heroic_runner for Irori: point WINE_CMD/
+    # WINESERVER_CMD at the Wine build Irori actually runs this game with.
+    # Irori's wineVersion is flat ({bin,name,type,...}) and sits either in
+    # the game's own settings (games/<runner>/<app>.json) or in the global
+    # settings.json — the game's own entry wins, matching how Irori reads
+    # them. Wine and Proton keep the registry in different layouts between
+    # versions, so the game's own runner is the only one whose changes are
+    # sure to land where the game will read them.
+    local json="" runner_type runner_bin runner_name server_bin dir wine_bin=""
+    json="$IRORI_ROOT/games/$IRORI_RUNNER/$(irori_sanitize "$IRORI_GAME_ID").json"
+    # A game's settings only count when they name a Wine binary, the way
+    # Irori's own runtime treats an entry without .bin as unset.
+    if ! jq -e '(.wineVersion // {}) | (.bin // "") != ""' "$json" >/dev/null 2>&1; then
+        json="$IRORI_ROOT/settings.json"
+    fi
+    log_cmd "irori runner: reading ${json:-no settings found}"
+    IRORI_JSON="$json"
+    if [ -n "$json" ]; then
+        # \x1f-separated rather than @tsv: tab is IFS whitespace, so an
+        # empty field (no "name", say) would shift the rest one to the left.
+        IFS=$'\x1f' read -r runner_type runner_bin runner_name server_bin <<< "$(jq -r \
+            '(.wineVersion // {}) | [.type // "", .bin // "", .name // "", .wineserver // ""] | join("\u001f")' \
+            "$json" 2>/dev/null)"
+        IRORI_RUNNER_TYPE="$runner_type"
+        case "$runner_type" in
+            proton)
+                dir=$(dirname "$runner_bin")
+                for d in "$dir/files/bin" "$dir/dist/bin"; do
+                    if [ -x "$d/wine" ]; then wine_bin="$d/wine"; server_bin="$d/wineserver"; break; fi
+                done
+                ;;
+            wine)
+                [ -x "$runner_bin" ] && wine_bin="$runner_bin"
+                [ -z "$server_bin" ] && server_bin="$(dirname "$runner_bin")/wineserver"
+                ;;
+        esac
+    fi
+
+    if [ -n "$wine_bin" ]; then
+        WINE_CMD="$wine_bin"
+        WINESERVER_CMD=""
+        [ -x "$server_bin" ] && WINESERVER_CMD="$server_bin"
+        # Name only, as Irori's own Wine Version dropdown shows it; the
+        # full path goes in the run log's "Wine used:" summary line.
+        print_status "Using the same Wine version Irori launches ${GAME_NAME:-this game} with: ${runner_name:-$runner_type}" "$GREEN"
+        return 0
+    fi
+
+    WINESERVER_CMD=""
+    if [ -n "$runner_type" ]; then
+        print_warning_arrow "Irori's Wine version for ${GAME_NAME:-this game} (${runner_name:-$runner_type}) wasn't found." \
+            "Expected at $runner_bin, so ${WINE_CMD:-no Wine binary} will be used instead." \
+            "If EAX doesn't show up in-game, that's the likely cause."
+    elif [ -n "$WINE_CMD" ]; then
+        print_warning_arrow "No Irori settings were found for this prefix, so $WINE_CMD will be used." \
             "If ${GAME_NAME:-the game} runs on Proton or a different Wine build, EAX may not show up in-game."
     fi
     return 1
@@ -2563,7 +3142,7 @@ apply_registry_patch() {
         log_cmd "protontricks regedit $reg_file (AppID $APPID)"; sed 's/^/  | /' "$reg_file" >> "$EAX_LOG_FILE" 2>/dev/null
         run_with_spinner "Updating the prefix's registry..." "$EAX_LOG_FILE" protontricks -c "regedit $(shell_quote "$reg_file")" "$APPID"
         rc=$?; echo "[exit $rc]" >> "$EAX_LOG_FILE"
-    elif [ "$LAUNCHER_TYPE" == "2" ] && [ -d "$PREFIX_PATH/drive_c" ] && [ -n "$WINE_CMD" ]; then
+    elif [[ "$LAUNCHER_TYPE" == "2" || "$LAUNCHER_TYPE" == "3" ]] && [ -d "$PREFIX_PATH/drive_c" ] && [ -n "$WINE_CMD" ]; then
         log_cmd "$WINE_CMD regedit $reg_file (prefix $PREFIX_PATH)"; sed 's/^/  | /' "$reg_file" >> "$EAX_LOG_FILE" 2>/dev/null
         run_with_spinner "Updating the prefix's registry..." "$EAX_LOG_FILE" env WINEPREFIX="$PREFIX_PATH" "$WINE_CMD" regedit "$reg_file"
         rc=$?; echo "[exit $rc]" >> "$EAX_LOG_FILE"

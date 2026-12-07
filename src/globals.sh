@@ -198,13 +198,22 @@ UNINSTALL_VCRUN="n"
 
 # DLL override (src/launcher-config.sh). OVERRIDE_METHOD is step 10's choice:
 # registry | launcher | manual. OVERRIDE_LAUNCHER / OVERRIDE_FILE / OVERRIDE_ID
-# name the launcher settings it goes into (Steam localconfig.vdf + AppID, or
-# Heroic GamesConfig file + app name). LAUNCHER_LINES / LAUNCHER_LINES_KEPT are
-# uninstall's LAUNCHER: manifest lines and the ones left in place.
+# name the launcher settings it goes into (Steam localconfig.vdf + AppID, Heroic
+# GamesConfig file + app name, or Irori's per-game settings file). LAUNCHER_LINES /
+# LAUNCHER_LINES_KEPT are uninstall's LAUNCHER: manifest lines and the ones left
+# in place.
 OVERRIDE_METHOD=""
 # "proton" or "wine", from the Heroic, Lutris, Bottles or Faugus game's own
 # settings (empty when unknown).
 HEROIC_RUNNER_TYPE=""
+# Irori's counterparts of the HEROIC_* game variables (detection.sh's
+# _env_find_irori_prefix fills them, resolve_irori_runner adds IRORI_JSON):
+# IRORI_APP_NAME / IRORI_GAME_ID (the store's app name, empty for a game Irori
+# doesn't know), IRORI_EXPECTED_PREFIX / IRORI_PREFIX_SOURCE / IRORI_GAME_TITLE,
+# IRORI_ROOT (the config folder), IRORI_RUNNER (the store's folder under
+# games/) and IRORI_STORE. LAUNCHER_TYPE "3" marks an Irori game, the way "2"
+# marks a Heroic, Lutris, Bottles or Faugus one.
+IRORI_RUNNER_TYPE=""
 # The Lutris, Bottles or Faugus game the prefix step found (detection.sh's
 # _env_find_wine_launcher_prefix): the launcher's name and its Wine binary.
 WINE_LAUNCHER=""
@@ -214,7 +223,8 @@ OVERRIDE_FILE=""
 OVERRIDE_ID=""
 LAUNCHER_LINES=()
 LAUNCHER_LINES_KEPT=()
-# Uninstall: the LAUNCHERENV: lines (a variable set beside a Heroic override).
+# Uninstall: the LAUNCHERENV: lines (a variable set beside a Heroic or Irori
+# override).
 LAUNCHER_ENV_LINES=()
 # Uninstall: the LAUNCHER: manifest lines whose override the player chose
 # to keep in Phase 1.
