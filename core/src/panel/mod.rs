@@ -514,7 +514,14 @@ impl Panel {
                     line(Check::Ok, "Wine", "Proton".into())
                 }
                 Some(crate::engine::wine::Runner::Wine { .. }) => {
-                    line(Check::Ok, "Wine", "plain Wine".into())
+                    let text = if f.irori.is_some() {
+                        "Irori's Wine"
+                    } else if f.heroic.is_some() {
+                        "Heroic's Wine"
+                    } else {
+                        "plain Wine"
+                    };
+                    line(Check::Ok, "Wine", text.into())
                 }
                 None if f.store == Some(Store::Steam) => {
                     line(Check::Fail, "Wine", "protontricks isn't installed".into())
