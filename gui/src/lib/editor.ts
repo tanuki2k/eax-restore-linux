@@ -1,3 +1,4 @@
+import { search } from "./search";
 import { stableJson } from "./form/paths";
 // Small pure helpers for the editor's screens, so they can be tested without
 // a window.
@@ -105,19 +106,18 @@ export function editorChips(rows: EditorRow[]): { id: EditorGroup; count: number
   return chips;
 }
 
-/** Rows in a rating group, from a store, and matching every word of the search. */
+/** Rows in a rating group, from a store, and matching the search. */
 export function filterEditorRows(
   rows: EditorRow[],
   f: { group: EditorGroup; query: string; store: string },
 ): EditorRow[] {
-  const words = f.query.toLowerCase().split(/\s+/).filter(Boolean);
-  return rows.filter((r) => {
+  const shown = rows.filter((r) => {
     if (f.group !== "all" && groupOf(r) !== f.group) return false;
     if (f.store === "steam" && r.steam == null) return false;
     if (f.store === "gog" && r.gog == null) return false;
-    const name = r.name.toLowerCase();
-    return words.every((w) => name.includes(w));
+    return true;
   });
+  return search(shown, f.query, (r) => r.name);
 }
 
 /** By name, or by rating (verified first, drafts last) with ties by name. */

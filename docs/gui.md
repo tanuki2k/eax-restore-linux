@@ -5,7 +5,7 @@ A desktop window for the same job as the script: find the classic games on your 
 ## What it does now
 
 - Lists your games as a grid of covers or as a list, with the game's rating and whether the fix is on it.
-- Searches, sorts and filters the list, and keeps your favourites.
+- Searches, sorts and filters the list, and keeps your favourites. When what you type matches no game, the search allows for a typo, a skipped letter or initials, so "theif", "bshock" and "kotor" still find theirs.
 - Opens a game's page, which says whether the game is ready to install and what to do first if it isn't. Below that are the notes for your store's copy, the settings an install would offer, and links that open the game folder and Wine prefix.
 - Installs the fix into a game, changes its choices later, and uninstalls it. You see what will change before anything does, and the answers it asks for during an install (such as closing Steam) come up in the window.
 - Turns DSOAL's sound log on or off for a game that has a launcher to put it in, and opens a game's folder.

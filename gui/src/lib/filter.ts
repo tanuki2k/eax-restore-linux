@@ -1,4 +1,5 @@
 import type { GameCard, Rating } from "./api";
+import { search } from "./search";
 
 export type View = "all" | "mine" | "patched" | "favourites";
 /** The Library's starting view from the saved "view" setting. */
@@ -31,16 +32,15 @@ const ratingRank: Record<Rating, number> = { verified: 0, playable: 1, unsupport
 const statusRank = { enabled: 0, ready: 1, cant_install: 2, not_on_pc: 3 } as const;
 
 export function applyFilters(games: GameCard[], f: Filters): GameCard[] {
-  const words = f.query.toLowerCase().split(/\s+/).filter(Boolean);
-  return games.filter((g) => {
+  const shown = games.filter((g) => {
     if (f.view === "mine" && g.status === "not_on_pc") return false;
     if (f.view === "patched" && g.status !== "enabled") return false;
     if (f.view === "favourites" && !g.favourite) return false;
     if (f.ratings.length && !f.ratings.includes(g.rating)) return false;
     if (f.stores.length && !(g.store && f.stores.includes(g.store))) return false;
-    const name = g.name.toLowerCase();
-    return words.every((w) => name.includes(w));
+    return true;
   });
+  return search(shown, f.query, (g) => g.name);
 }
 
 export function sortGames(games: GameCard[], key: SortKey, descending: boolean): GameCard[] {
