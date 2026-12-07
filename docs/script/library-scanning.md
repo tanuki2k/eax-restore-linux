@@ -8,9 +8,10 @@ What it recognises comes from the [game database](../database/database-overview.
 
 * Steam, native, Flatpak or Snap, in every library folder it knows about. A game that's still downloading shows up once Steam has finished installing it.
 * Heroic, native or Flatpak, for GOG and Epic games and the ones you added yourself.
+* Irori, native or Flatpak, for the GOG games you installed through it and the ones you added yourself.
 * Lutris, Bottles and Faugus, native or Flatpak, for the Windows games they run. The list says which launcher has the game, for example "(Lutris)".
 
-Steam and Heroic games are matched by their store IDs. For the other three, the script reads the GOG ID from the game's own folder when it's a GOG install, and otherwise matches the `.exe` the launcher starts against the one the database names.
+Steam, Heroic and Irori's GOG games are matched by their store IDs. For the games you added to Irori yourself, and for the other three launchers, the script reads the GOG ID from the game's own folder when it's a GOG install, and otherwise matches the `.exe` the launcher starts against the one the database names.
 
 The script also takes the Wine prefix and the Wine version from the launcher, so the DLL override is written with the same Wine the game runs on. Lutris, Bottles and Faugus have no launch options the script edits, so for their games the override goes in the prefix's registry.
 

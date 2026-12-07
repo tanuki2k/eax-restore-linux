@@ -1,6 +1,6 @@
 # Your first install
 
-This walks you through restoring EAX sound in one old game and then taking the fix out again. EAX is the set of reverb and 3D positioning effects those games used on Creative sound cards. The example is a Steam game, and a game from Heroic goes the same way.
+This walks you through restoring EAX sound in one old game and then taking the fix out again. EAX is the set of reverb and 3D positioning effects those games used on Creative sound cards. The example is a Steam game, and a game from Heroic or Irori goes the same way.
 
 ## Before you start
 
@@ -23,11 +23,11 @@ On a Steam Deck, the [README](https://github.com/tanuki2k/eax-restore-linux#stea
 ./eax-restore-linux.sh
 ```
 
-The script first checks that your tools are there: `curl`, `unzip`, `file`, `grep`, `awk` and `jq`, plus `protontricks` for Steam games or `winetricks` for Heroic. On apt, pacman and dnf systems it offers to install what's missing. On other distros it tells you what to install.
+The script first checks that your tools are there: `curl`, `unzip`, `file`, `grep`, `awk` and `jq`, plus `protontricks` for Steam games or `winetricks` for Heroic or Irori. On apt, pacman and dnf systems it offers to install what's missing. On other distros it tells you what to install.
 
 ## 3. Pick your game
 
-The main menu asks what you want to do. Press `S` to scan your game libraries (Steam, Heroic, Lutris, Bottles and Faugus), and the script lists the games it recognises. Pick yours by number. If it isn't listed, press `M` and type the path to the folder that holds the game's `.exe`. The script then guesses the audio API from the game's files, and asks you if it can't tell.
+The main menu asks what you want to do. Press `S` to scan your game libraries (Steam, Heroic, Irori, Lutris, Bottles and Faugus), and the script lists the games it recognises. Pick yours by number. If it isn't listed, press `M` and type the path to the folder that holds the game's `.exe`. The script then guesses the audio API from the game's files, and asks you if it can't tell.
 
 For a game in the database, the script prints its profile before it asks anything else. It shows which EAX versions the game supports, which audio API it uses, and anything you should know about it. Read it, because it tells you what the install is going to do. [Library scanning](../script/library-scanning.md) explains what the profile contains.
 
@@ -38,7 +38,7 @@ The script asks a series of questions and changes nothing yet.
 * Which engine and builds to install. Latest is the default, and Stable is a build that has been tested with this script.
 * Whether to install the VC++ runtime, which older Proton and Wine builds need before they can load the new files.
 * Whether you use stereo, headphones or surround sound. The script writes an `alsoft.ini` to match.
-* Where to put the DLL override, the setting that tells Wine to load the new sound files instead of the game's own. The default is the game's Steam launch options or Heroic environment variables, where you can see it and undo it.
+* Where to put the DLL override, the setting that tells Wine to load the new sound files instead of the game's own. The default is the game's Steam launch options, Heroic environment variables or Irori game settings, where you can see it and undo it.
 * Which of the game's own settings to change. The script shows each file, the current value and the new one, and asks first.
 
 [How it works](../script/how-it-works.md) covers each of these in detail.
