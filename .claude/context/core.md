@@ -10,9 +10,9 @@ never runs the Bash script; the oracle tests do, to compare the two. Checks, as
 --all-targets -- -D warnings && cargo test --locked`.
 
 The terminal app that used to sit on this crate is archived at
-https://github.com/tanuki2k/eax-restore-tui. Some of what only it used is still here: the panel's
-key handling, the headless commands (`cli.rs`, whose other functions the panel does use), the
-self-update (`update.rs`) and the `testing` feature.
+https://github.com/tanuki2k/eax-restore-tui. A few names are kept from it, because players have
+files under them: `tui.json`, `tui-logs/`, `eax-restore-tui-*.log` and
+`game-database.tui.v3.json`.
 
 ## The engine
 
@@ -122,15 +122,15 @@ requests an hour without a login). `builds::Build` has `Numbered` (resolved to t
 install time) and `Exact(version)`; installs record the versions as `# DSOAL:` /
 `# OpenAL Soft:` manifest comments, as the script does.
 
-The checks before an install (`Panel::status_lines`): a fresh install is offered only with no
-FAIL line (`Panel::has_fail`); a prefix counts only with `drive_c`; the folders the install
-writes to must be writable (`Facts::unwritable`, `cli::unwritable_problem`); `built_in` and a
+The checks before an install (`Panel::status_lines`): `Panel::blocked` is true while a fresh install should be stopped (a
+FAIL line, a gate or a problem), which the GUI's game page obeys but its install page does not yet; a prefix counts only with `drive_c`; the folders the install
+writes to must be writable (`Facts::unwritable`, `checks::unwritable_problem`); `built_in` and a
 `removed_by_patch` game off its EAX beta branch (`Facts::eax_caution`) get a WARN line and the
-script's "Install anyway?". `cli::protontricks()` is empty when neither protontricks nor its
+script's "Install anyway?". `checks::protontricks()` is empty when neither protontricks nor its
 Flatpak is installed, and because a Steam prefix is found in compatdata without protontricks,
-the install job first checks protontricks sees it (`cli::protontricks_problem`).
+the install job first checks protontricks sees it (`checks::protontricks_problem`).
 `Facts::missing_tools` (curl and unzip, winetricks for a plain-Wine runner) gives a `Tools` FAIL
-line and `cli::tools_problem`'s sentence.
+line and `checks::tools_problem`'s sentence.
 
 `panel/run.rs` runs the jobs on a worker thread: steps,
 details and warnings come back over a channel (`Host::step`/`detail`/`warning`, which the
@@ -140,7 +140,7 @@ a second channel. Closing a launcher works as the script's `offer_close_launcher
 do: the question answers Yes after `panel::COUNTDOWN` (25 s) unless the player answers, and when the launcher can't be
 closed for the player (a game running from it, no way to reopen it, or it didn't close in 30 s) a question with only
 Skip waits, looking every second, and goes once it's closed. A step that raised a warning shows ! rather than ✓
-(`RunView::warned`), so a skipped override isn't ticked off. The headless commands in `cli.rs` don't wait. An uninstall asks about a launcher left open only once. `comet`, Heroic's
+(`RunView::warned`), so a skipped override isn't ticked off. An uninstall asks about a launcher left open only once. `comet`, Heroic's
 GOG helper, doesn't count as Heroic. `manifest::recover_set_aside` merges back a
 `.prev` manifest left by an install that was cut short (the script does it on exit, and `recover_set_aside` before
 its next install or uninstall), before an install, uninstall or

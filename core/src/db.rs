@@ -126,15 +126,6 @@ impl Compat {
             _ => Compat::Unknown,
         }
     }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Compat::Verified => "Verified",
-            Compat::Playable => "Playable",
-            Compat::Unsupported => "Unsupported",
-            Compat::Unknown => "Unknown",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -206,13 +197,6 @@ impl Game {
             Some(c) if all.iter().all(|x| x == c) => *c,
             _ => Compat::Unknown,
         }
-    }
-
-    /// Someone has rated at least one of its stores.
-    pub fn rated(&self) -> bool {
-        self.store_list()
-            .iter()
-            .any(|(k, _)| self.compat(Some(k)) != Compat::Unknown)
     }
 
     /// This store's problem text, else the game's.
@@ -419,7 +403,6 @@ mod tests {
         );
         assert_eq!(g.problem(Some("gog")), "GOG text.");
         assert!(g.has_rollback(Some("steam")) && !g.has_rollback(Some("gog")));
-        assert!(g.rated());
     }
 
     #[test]
@@ -444,7 +427,6 @@ mod tests {
             !db.games[3].none_to_restore(Some("steam")) && db.games[3].has_rollback(Some("steam"))
         );
         assert!(db.games[4].eax.built_in);
-        assert!(!db.games[1].rated());
     }
 
     #[test]
@@ -452,5 +434,25 @@ mod tests {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../game-database.json");
         let db = Database::load(&path).unwrap();
         assert!(db.games.len() > 50);
+    }
+
+    /// A store's own fix replaces the game's for that store only; a copy
+    /// from no store (a retail disc) keeps the game's.
+    #[test]
+    fn a_stores_own_fix_wins_for_that_store() {
+        let db = Database::parse(
+            r#"{"games":[{"id":"k","name":"Patched Game",
+                 "stores":{"steam":{"id":1,"rollback_steps":"Switch to the legacypc branch."},"gog":{"id":2}},
+                 "eax":{"status":"removed_by_patch","problem":"A patch took EAX out.","fix":"Use a retail copy."}}]}"#,
+        )
+        .unwrap();
+        let g = &db.games[0];
+        assert_eq!(g.fix(Some("steam")), "Switch to the legacypc branch.");
+        assert_eq!(
+            g.fix(Some("gog")),
+            "Use a retail copy.",
+            "an empty fix falls back"
+        );
+        assert_eq!(g.fix(None), "Use a retail copy.");
     }
 }

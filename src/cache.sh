@@ -525,7 +525,7 @@ start_manifest() {
     if [ -n "${2:-}" ] && [ -s "$1" ] && ! manifest_is_uninstalled "$1"; then
         cp -p "$1" "$1.prev" 2>/dev/null || { rm -f "$1.prev" 2>/dev/null; return 1; }
         MANIFEST_PREV="$1.prev"
-        # Locked until the script ends, however it ends: the TUI merges back a
+        # Locked until the script ends, however it ends: the desktop app merges back a
         # set-aside copy it finds unlocked, taking its run to have been cut short.
         if command -v flock >/dev/null 2>&1 && exec {MANIFEST_LOCK_FD}<"$MANIFEST_PREV"; then
             flock -n "$MANIFEST_LOCK_FD" || true

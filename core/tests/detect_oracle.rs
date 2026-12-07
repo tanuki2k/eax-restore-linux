@@ -321,7 +321,7 @@ fn exe_folders_and_api_match() {
         rust.push_str(".\n");
         assert_eq!(b, rust, "{}", dir.display());
     }
-    // The page and the headless install both move to the exe's folder.
+    // The page moves to the exe's folder.
     let (top, hint) = list
         .iter()
         .find(|(d, _)| d.ends_with("BioShock Layout"))

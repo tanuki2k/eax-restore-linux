@@ -1,4 +1,4 @@
-//! What the headless commands and the TUI's game panel both need around a
+//! What the game panel needs around a
 //! `Plan`: the game's settings looked at for this install, the profile's
 //! alsoft.ini values, crash markers, companion apps' overrides, and changing
 //! an installed game's speakers and settings.

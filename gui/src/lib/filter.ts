@@ -1,7 +1,7 @@
 import type { GameCard, Rating } from "./api";
 
 export type View = "all" | "mine" | "patched" | "favourites";
-/** The Library's starting view from the saved "view" setting (the terminal app writes the same value). */
+/** The Library's starting view from the saved "view" setting. */
 export function viewFromPref(saved: unknown): View {
   switch (saved) {
     case "my-library":
@@ -26,7 +26,7 @@ export interface Filters {
   stores: string[];
 }
 
-// The TUI's order (filters::rating_rank), so both apps sort alike.
+// Best rating first.
 const ratingRank: Record<Rating, number> = { verified: 0, playable: 1, unsupported: 2, unknown: 3 };
 const statusRank = { enabled: 0, ready: 1, cant_install: 2, not_on_pc: 3 } as const;
 

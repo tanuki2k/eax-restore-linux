@@ -7,7 +7,7 @@ import dbio, library
 
 MANIFEST = ".eax-restore-manifest.txt"
 KEYWORD = re.compile(r"^(VCRUN|REGISTRY:|LAUNCHER:|CONFIG:)")
-# The end of a backup's name, as the script and the TUI make them.
+# The end of a backup's name, as the script and the desktop app make them.
 BACKUP_STAMP_RE = re.compile(r"\.bak\.\d.*_\d")
 STEAM_ROOT_RE = re.compile(r"^(.*/steamapps/compatdata/\d+)(/|$)")
 MAX_DEPTH = 5

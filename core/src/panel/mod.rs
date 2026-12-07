@@ -1,11 +1,11 @@
-//! The game panel: everything for one game on one screen. Its status, every
-//! choice an install takes, its own settings, then one action, which runs
-//! inside the program showing it (`run`). State and keys only; the terminal
-//! app draws it, and the GUI sets it with `set_row` and `set_ticked`.
+//! The game panel: everything for one game. Its status, every choice an
+//! install takes, its own settings, then one action, which runs inside the
+//! program showing it (`run`). State only: the window draws it and sets it
+//! with `set_row` and `set_ticked`.
 
 pub mod run;
-#[cfg(any(test, feature = "testing"))]
-pub mod testing;
+#[cfg(test)]
+mod testing;
 
 use crate::db::Game;
 use crate::engine::apply::RevertGroup;
@@ -22,52 +22,6 @@ use crate::engine::uninstall::{self, Choices, Location, Surveyed};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
-
-/// A key the panel acts on. Its own type, so nothing here needs a terminal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KeyCode {
-    Up,
-    Down,
-    Left,
-    Right,
-    Tab,
-    BackTab,
-    PageUp,
-    PageDown,
-    Home,
-    End,
-    Enter,
-    Esc,
-    Char(char),
-    Other,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct KeyEvent {
-    pub code: KeyCode,
-}
-
-impl KeyEvent {
-    pub fn new(code: KeyCode) -> Self {
-        KeyEvent { code }
-    }
-}
-
-/// A key pressed while a yes/no question shows: the arrows and Tab move
-/// between Yes and No, Enter presses the highlighted one, and y, n and Esc
-/// answer straight away. `None` while there's no answer yet.
-pub fn question_key(code: KeyCode, yes: &mut bool) -> Option<bool> {
-    match code {
-        KeyCode::Char('y' | 'Y') => Some(true),
-        KeyCode::Char('n' | 'N') | KeyCode::Esc => Some(false),
-        KeyCode::Enter => Some(*yes),
-        KeyCode::Left | KeyCode::Right | KeyCode::Tab | KeyCode::BackTab => {
-            *yes = !*yes;
-            None
-        }
-        _ => None,
-    }
-}
 
 /// One value a row can take, and a sentence about it.
 #[derive(Debug, Clone)]
@@ -139,10 +93,6 @@ impl Row {
         self.detected = yes;
         self
     }
-    /// Shown as detected: it came from the PC or profile and wasn't changed.
-    pub fn shows_detected(&self) -> bool {
-        self.detected && !self.changed()
-    }
     pub fn value(&self) -> &str {
         &self.options[self.chosen].label
     }
@@ -208,31 +158,6 @@ pub fn speakers_label(s: &Speakers) -> String {
         .into_iter()
         .find(|(_, _, x)| x == s)
         .map_or_else(|| s.label(), |(l, _, _)| l.to_string())
-}
-
-/// What has focus: a row, a game setting, or a button.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Item {
-    /// (section, row) in [`Panel::sections`].
-    Choice(usize, usize),
-    Setting(usize),
-    Button(Button),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Button {
-    Install,
-    Apply,
-    Uninstall,
-    SoundLog,
-    CheckAgain,
-    // On the confirm and uninstall screens.
-    Confirm,
-    Back,
-    KeepSettings,
-    KeepOverride,
-    SoundLogOff,
-    RemoveVcrun,
 }
 
 /// A job for the worker.
@@ -322,52 +247,11 @@ impl UninstallView {
     }
 }
 
-pub enum Screen {
-    Main,
-    /// What Install or Apply will do, and the jobs that do it.
-    Confirm {
-        /// The box's title: "Install" or "Apply changes".
-        title: &'static str,
-        /// The line above the list.
-        heading: String,
-        lines: Vec<(String, String)>,
-        jobs: Vec<Job>,
-    },
-    Uninstall(UninstallView),
-    Run(run::RunView),
-}
-
 /// How long the question about closing a launcher waits before it answers
 /// Yes, as the script's does.
 pub const COUNTDOWN: std::time::Duration = std::time::Duration::from_secs(25);
 
-/// What a pop-up over the panel takes for an answer.
-pub enum Ask {
-    YesNo,
-    /// Yes or No, and Yes by itself at this time unless a key is pressed.
-    Countdown(std::time::Instant),
-    /// Only Skip: the work carries on once a launcher is closed.
-    Waiting,
-}
-
-/// A question asked over the panel.
-pub struct Question {
-    pub text: String,
-    pub ask: String,
-    /// Yes is the highlighted button, rather than No.
-    pub yes: bool,
-    pub kind: Ask,
-    /// Where the answer goes: the worker, or the panel itself.
-    pub to: Asker,
-}
-
-pub enum Asker {
-    Worker,
-    /// Leaving with choices not applied.
-    Leave,
-}
-
-/// Why the page gives way to a pop-up: the game hasn't made its Wine prefix
+/// Why the page has nothing to choose: the game hasn't made its Wine prefix
 /// yet, or it's installed as its Linux version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Gate {
@@ -389,7 +273,7 @@ pub struct Panel {
     pub kept: Option<Installed>,
     /// A Linux build or a missing prefix: there's nothing to choose yet.
     pub problem: Option<String>,
-    /// The page has nothing to choose yet, so the list shows a short pop-up
+    /// The page has nothing to choose yet, so the window says why
     /// instead of it.
     pub gate: Option<Gate>,
     pub sections: Vec<Section>,
@@ -397,20 +281,7 @@ pub struct Panel {
     pub fixes: Vec<Fix>,
     pub ticked: HashSet<String>,
     pub ticked_before: HashSet<String>,
-    pub focus: usize,
-    /// The open list of the focused row's values, and its highlight.
-    pub list: Option<usize>,
-    /// The first line of that list that shows, when it's too long to fit.
-    pub list_top: std::cell::Cell<usize>,
-    pub screen: Screen,
-    pub question: Option<Question>,
     pub sound_log_on: bool,
-    /// The panel asked to close; the app drops it.
-    pub closed: bool,
-    /// Something was changed on disk, so the game list needs reading again.
-    pub changed_disk: bool,
-    /// How far a finished run's log is scrolled.
-    pub info_scroll: u16,
     /// The player's home folder, for showing paths with ~.
     pub home: PathBuf,
     untested: bool,
@@ -443,35 +314,19 @@ pub enum Check {
     Unknown,
 }
 
-impl Check {
-    pub fn badge(self) -> &'static str {
-        match self {
-            Check::Ok => "[ OK ]",
-            Check::Warn => "[WARN]",
-            Check::Fail => "[FAIL]",
-            Check::Unknown => "[ -- ]",
-        }
-    }
-}
-
 impl Panel {
-    /// Looks at the game folder and everything around it, as the headless
-    /// commands do.
-    pub fn open(name: &str, dir: &Path, game: Option<Game>, home: &Path) -> Self {
-        // Tests start from the shipped defaults, whatever this PC saved, and
-        // fill the build lists in themselves rather than ask GitHub.
-        let prefs = if cfg!(any(test, feature = "testing")) {
-            crate::prefs::Prefs::default()
-        } else {
-            crate::prefs::Prefs::load()
-        };
-        let look_up = !cfg!(any(test, feature = "testing"));
-        Self::open_with(name, dir, game, home, prefs, look_up)
+    /// [`Panel::open_with`] as the tests want it: the shipped defaults,
+    /// whatever this PC saved, and no asking GitHub for the build lists.
+    #[cfg(test)]
+    fn open(name: &str, dir: &Path, game: Option<Game>, home: &Path) -> Self {
+        let prefs = crate::prefs::Prefs::default();
+        Self::open_with(name, dir, game, home, prefs, false)
     }
 
-    /// [`Panel::open`] with the player's defaults handed in, and whether to
-    /// look the build lists up from GitHub (a front end that has them already
-    /// hands them over with `set_build_info`).
+    /// Looks at the game folder and everything around it, with the player's
+    /// defaults handed in, and whether to look the build lists up from GitHub
+    /// (a front end that has them already hands them over with
+    /// `set_build_info`).
     pub fn open_with(
         name: &str,
         dir: &Path,
@@ -480,7 +335,7 @@ impl Panel {
         prefs: crate::prefs::Prefs,
         look_up_builds: bool,
     ) -> Self {
-        let pt = crate::cli::protontricks();
+        let pt = crate::checks::protontricks();
         // A library hands over the install's top folder; the game's files
         // go next to its exe, which can be folders below it.
         let launcher_exe = crate::engine::wine_launchers::launcher_exe_for_root(home, dir);
@@ -509,15 +364,7 @@ impl Panel {
             fixes: Vec::new(),
             ticked: HashSet::new(),
             ticked_before: HashSet::new(),
-            focus: 0,
-            list: None,
-            list_top: std::cell::Cell::new(0),
-            screen: Screen::Main,
-            question: None,
             sound_log_on: false,
-            closed: false,
-            changed_disk: false,
-            info_scroll: 0,
             home: home.to_path_buf(),
             untested: ops::untested_from_env(),
             prefs,
@@ -700,12 +547,16 @@ impl Panel {
     /// The script's "Install anyway? (y/N)" and what it says first.
     fn eax_caution_text(&self) -> Option<String> {
         let g = self.game.as_ref()?;
-        crate::cli::eax_caution_text(&self.facts, g, &self.name)
+        crate::checks::eax_caution_text(&self.facts, g, &self.name)
             .map(|t| format!("{t} Install anyway?"))
     }
 
-    fn has_fail(&self) -> bool {
-        self.status_lines().iter().any(|l| l.level == Check::Fail)
+    /// Whether a fresh install is stopped: something has to be done first, or
+    /// a check failed, which the script stops at before it changes anything.
+    pub fn blocked(&self) -> bool {
+        self.problem.is_some()
+            || self.gate.is_some()
+            || self.status_lines().iter().any(|l| l.level == Check::Fail)
     }
 
     /// The job the sound-log button runs: switches the log on when it's off
@@ -716,9 +567,9 @@ impl Panel {
             .then(|| Job::SoundLog((!self.sound_log_on).then_some(LogLevel::Full)))
     }
 
-    /// The console's last preflight line: what happens next.
+    /// The install page's verdict line: what happens next.
     pub fn preflight_verdict(&self) -> &'static str {
-        if self.problem.is_some() || self.has_fail() {
+        if self.blocked() {
             "Not ready."
         } else if self.installed.is_some() {
             "Already installed."
@@ -727,7 +578,7 @@ impl Panel {
         }
     }
 
-    /// What the pop-up says in place of the page, a paragraph per line.
+    /// What is said in place of the choices, a paragraph per line.
     pub fn gate_lines(&self) -> Option<Vec<String>> {
         let name = &self.name;
         Some(match self.gate? {
@@ -736,7 +587,7 @@ impl Panel {
             )],
             Gate::NotRolledBack => {
                 let g = self.game.as_ref()?;
-                crate::cli::not_rolled_back_lines(&self.facts, g, name, "check again")?
+                crate::checks::not_rolled_back_lines(&self.facts, g, name, "check again")?
             }
             Gate::LinuxBuild => vec![
                 format!("{name} is installed as its Linux version, and the EAX fix only works on the Windows version."),
@@ -772,12 +623,6 @@ impl Panel {
         }
     }
 
-    /// Something on the page moves by itself: the work's progress, or the
-    /// build lists still on their way.
-    pub fn animating(&self) -> bool {
-        self.running() || self.builds_rx.is_some()
-    }
-
     /// Rebuilds the page from the facts. Public for the drawing tests, which change them.
     pub fn build(&mut self) {
         let f = &self.facts;
@@ -786,18 +631,18 @@ impl Panel {
         self.problem = if f.linux_build && self.installed.is_none() {
             self.gate = Some(Gate::LinuxBuild);
             Some(format!("{name} is installed as its Linux version, which the EAX fix can't work with. Switch it to the Windows version in its launcher, then check again."))
-        } else if let Some(why) = crate::cli::unwritable_problem(f, &self.home, "check again")
+        } else if let Some(why) = crate::checks::unwritable_problem(f, &self.home, "check again")
             .filter(|_| self.installed.is_none())
         {
             Some(why)
-        } else if let Some(why) =
-            crate::cli::tools_problem(f, name, "check again").filter(|_| self.installed.is_none())
+        } else if let Some(why) = crate::checks::tools_problem(f, name, "check again")
+            .filter(|_| self.installed.is_none())
         {
             Some(why)
         } else if let Some(lines) = self
             .game
             .as_ref()
-            .and_then(|g| crate::cli::not_rolled_back_lines(f, g, name, "check again"))
+            .and_then(|g| crate::checks::not_rolled_back_lines(f, g, name, "check again"))
             .filter(|_| self.installed.is_none())
         {
             self.gate = Some(Gate::NotRolledBack);
@@ -1161,7 +1006,6 @@ impl Panel {
         self.dsoal_row = None;
         self.place_dsoal_row();
         self.survey_settings(true);
-        self.focus = 0;
     }
 
     /// The DSOAL and OpenAL Soft versions the game has now, when its install
@@ -1327,170 +1171,15 @@ impl Panel {
         matches!(f.status, Status::Offer | Status::Applied)
     }
 
-    pub fn buttons(&self) -> Vec<Button> {
-        match &self.screen {
-            Screen::Confirm { .. } => vec![Button::Confirm, Button::Back],
-            Screen::Uninstall(_) => vec![Button::Confirm, Button::Back],
-            Screen::Run(_) => vec![Button::Back],
-            Screen::Main if self.problem.is_some() => vec![Button::CheckAgain],
-            // A FAIL in the Status card is something the install can't get
-            // past, as the script stops there before it changes anything.
-            Screen::Main if self.installed.is_none() && self.has_fail() => {
-                vec![Button::CheckAgain]
-            }
-            Screen::Main if self.installed.is_some() => {
-                let mut b = vec![Button::Apply, Button::Uninstall];
-                if self.facts.launcher.is_some() {
-                    b.push(Button::SoundLog);
-                }
-                b
-            }
-            Screen::Main if self.kept.is_some() => vec![Button::Install, Button::Uninstall],
-            Screen::Main => vec![Button::Install],
-        }
-    }
-
-    /// Everything that can have focus, top to bottom.
-    pub fn items(&self) -> Vec<Item> {
-        let mut out = Vec::new();
-        match &self.screen {
-            Screen::Main if self.problem.is_none() => {
-                for (si, sec) in self.sections.iter().enumerate() {
-                    out.extend((0..sec.rows.len()).map(|ri| Item::Choice(si, ri)));
-                }
-                out.extend((0..self.fixes.len()).map(Item::Setting));
-            }
-            Screen::Uninstall(u) => {
-                if !u.survey.settings.is_empty() {
-                    out.push(Item::Button(Button::KeepSettings));
-                }
-                if !u.survey.launcher_lines().is_empty() {
-                    out.push(Item::Button(Button::KeepOverride));
-                }
-                if u.survey.sound_log.is_some() {
-                    out.push(Item::Button(Button::SoundLogOff));
-                }
-                if u.survey.vcrun_present {
-                    out.push(Item::Button(Button::RemoveVcrun));
-                }
-            }
-            _ => {}
-        }
-        out.extend(self.buttons().into_iter().map(Item::Button));
-        out
-    }
-
-    pub fn focused(&self) -> Option<Item> {
-        self.items().get(self.focus).copied()
-    }
-
-    fn rows_mut(&mut self, item: Item) -> Option<&mut Row> {
-        match item {
-            Item::Choice(s, r) => self.sections.get_mut(s)?.rows.get_mut(r),
-            _ => None,
-        }
-    }
-
-    /// The panel's choices differ from what it opened with.
-    pub fn dirty(&self) -> bool {
-        self.rows().any(Row::changed) || self.ticked != self.ticked_before
-    }
-
-    pub fn handle_key(&mut self, key: KeyEvent) {
-        if self.question.is_some() {
-            return self.answer_key(key);
-        }
-        if let Some(sel) = self.list {
-            return self.list_key(key, sel);
-        }
-        if let Screen::Run(r) = &self.screen {
-            if !r.finished() {
-                return;
-            }
-        }
-        let n = self.items().len();
-        match key.code {
-            KeyCode::Up => self.focus = self.focus.saturating_sub(1),
-            KeyCode::Down => self.focus = (self.focus + 1).min(n.saturating_sub(1)),
-            KeyCode::Left | KeyCode::Right if matches!(self.focused(), Some(Item::Button(_))) => {
-                let items = self.items();
-                let step: isize = if key.code == KeyCode::Left { -1 } else { 1 };
-                let next = self.focus as isize + step;
-                if next >= 0
-                    && (next as usize) < n
-                    && matches!(items[next as usize], Item::Button(_))
-                {
-                    self.focus = next as usize;
-                }
-            }
-            KeyCode::Tab => self.next_section(),
-            KeyCode::PageUp => self.info_scroll = self.info_scroll.saturating_sub(5),
-            KeyCode::PageDown => self.info_scroll = self.info_scroll.saturating_add(5),
-            KeyCode::Char(' ') => match self.focused() {
-                Some(Item::Setting(i)) => self.toggle(i),
-                Some(Item::Button(
-                    b @ (Button::KeepSettings
-                    | Button::KeepOverride
-                    | Button::SoundLogOff
-                    | Button::RemoveVcrun),
-                )) => self.button(b),
-                _ => {}
-            },
-            KeyCode::Enter => self.press(),
-            KeyCode::Esc => self.escape(),
-            _ => {}
-        }
-    }
-
-    fn next_section(&mut self) {
-        let items = self.items();
-        let kind = |i: &Item| match i {
-            Item::Choice(s, _) => *s,
-            Item::Setting(f) => 100 + usize::from(self.fixes[*f].category != Category::Audio),
-            Item::Button(_) => 1000,
-        };
-        let here = items.get(self.focus).map_or(0, kind);
-        self.focus = items.iter().position(|i| kind(i) > here).unwrap_or(0);
-    }
-
-    fn toggle(&mut self, i: usize) {
-        let Some(f) = self.fixes.get(i) else { return };
-        if !Self::tickable(f) {
-            return;
-        }
-        if !self.ticked.remove(&f.title) {
-            self.ticked.insert(f.title.clone());
-        }
-    }
-
-    fn escape(&mut self) {
-        match &self.screen {
-            Screen::Main => {
-                if self.dirty() {
-                    self.question = Some(Question {
-                        text: "Your changes for this game haven't been applied.".into(),
-                        ask: "Leave without applying them?".into(),
-                        yes: true,
-                        kind: Ask::YesNo,
-                        to: Asker::Leave,
-                    });
-                } else {
-                    self.closed = true;
-                }
-            }
-            Screen::Run(_) => self.reload(),
-            _ => {
-                self.screen = Screen::Main;
-                self.focus = 0;
-            }
-        }
-    }
-
     /// Sets a row to an option, and what follows from it: the DSOAL row
     /// comes or goes, and the settings tied to a speaker layout follow it.
-    fn apply_choice(&mut self, item: Item, sel: usize) {
+    fn apply_choice(&mut self, section: usize, row: usize, sel: usize) {
         let speakers_before = self.speakers();
-        if let Some(r) = self.rows_mut(item) {
+        if let Some(r) = self
+            .sections
+            .get_mut(section)
+            .and_then(|s| s.rows.get_mut(row))
+        {
             r.chosen = sel;
         }
         self.place_dsoal_row();
@@ -1511,6 +1200,19 @@ impl Panel {
         }
     }
 
+    /// Takes the build lists once their lookup has answered.
+    pub fn tick(&mut self) {
+        let Some(rx) = &self.builds_rx else { return };
+        match rx.try_recv() {
+            Ok(info) => {
+                self.builds_rx = None;
+                self.set_build_info(info);
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => self.builds_rx = None,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+        }
+    }
+
     /// Picks an option of a row, as choosing it from its list does. False for
     /// a row the page doesn't have now, or an option that isn't there.
     pub fn set_row(&mut self, kind: RowKind, index: usize) -> bool {
@@ -1518,15 +1220,15 @@ impl Panel {
             sec.rows
                 .iter()
                 .position(|r| r.kind == kind)
-                .map(|ri| Item::Choice(si, ri))
+                .map(|ri| (si, ri))
         });
-        let Some(item @ Item::Choice(s, r)) = at else {
+        let Some((s, r)) = at else {
             return false;
         };
         if index >= self.choice(s, r).options.len() {
             return false;
         }
-        self.apply_choice(item, index);
+        self.apply_choice(s, r, index);
         true
     }
 
@@ -1545,145 +1247,6 @@ impl Panel {
             self.ticked.remove(title);
         }
         true
-    }
-
-    fn list_key(&mut self, key: KeyEvent, sel: usize) {
-        let Some(item) = self.focused() else { return };
-        let len = match item {
-            Item::Choice(s, r) => self.choice(s, r).options.len(),
-            _ => 0,
-        };
-        match key.code {
-            KeyCode::Up => self.list = Some(sel.saturating_sub(1)),
-            KeyCode::Down => self.list = Some((sel + 1).min(len.saturating_sub(1))),
-            KeyCode::PageUp => self.list = Some(sel.saturating_sub(5)),
-            KeyCode::PageDown => self.list = Some((sel + 5).min(len.saturating_sub(1))),
-            KeyCode::Home => self.list = Some(0),
-            KeyCode::End => self.list = Some(len.saturating_sub(1)),
-            KeyCode::Esc => self.list = None,
-            KeyCode::Enter => {
-                self.apply_choice(item, sel);
-                self.list = None;
-            }
-            _ => {}
-        }
-    }
-
-    fn answer_key(&mut self, key: KeyEvent) {
-        let Some(q) = self.question.as_mut() else {
-            return;
-        };
-        let answer = if matches!(q.kind, Ask::Waiting) {
-            matches!(
-                key.code,
-                KeyCode::Enter | KeyCode::Esc | KeyCode::Char('s' | 'S')
-            )
-            .then_some(false)
-        } else {
-            // Any key stops the countdown: someone is there to answer.
-            q.kind = Ask::YesNo;
-            question_key(key.code, &mut q.yes)
-        };
-        let Some(answer) = answer else {
-            return;
-        };
-        let Some(q) = self.question.take() else {
-            return;
-        };
-        match q.to {
-            Asker::Leave => {
-                if answer {
-                    self.closed = true;
-                }
-            }
-            Asker::Worker => {
-                if let Screen::Run(r) = &mut self.screen {
-                    r.answer(if answer {
-                        run::Answer::Yes
-                    } else {
-                        run::Answer::No
-                    });
-                }
-            }
-        }
-    }
-
-    fn press(&mut self) {
-        let Some(item) = self.focused() else { return };
-        match item {
-            Item::Choice(s, r) => {
-                self.list_top.set(0);
-                self.list = Some(self.choice(s, r).chosen);
-            }
-            Item::Setting(i) => self.toggle(i),
-            Item::Button(b) => self.button(b),
-        }
-    }
-
-    fn button(&mut self, b: Button) {
-        match b {
-            Button::Install => {
-                let r = self.review_install();
-                self.screen = Screen::Confirm {
-                    title: r.title,
-                    heading: r.heading,
-                    lines: r.lines,
-                    jobs: r.jobs,
-                };
-                // Back first after a caution, as the script's question is (y/N).
-                self.focus = usize::from(r.caution);
-            }
-            Button::Apply => {
-                let r = self.review_apply();
-                self.screen = Screen::Confirm {
-                    title: r.title,
-                    heading: r.heading,
-                    lines: r.lines,
-                    jobs: r.jobs,
-                };
-                self.focus = 0;
-            }
-            Button::Uninstall => self.open_uninstall(),
-            Button::SoundLog => {
-                if let Some(job) = self.sound_log_job() {
-                    self.start(vec![job]);
-                }
-            }
-            Button::CheckAgain => self.reload(),
-            Button::Back => {
-                if matches!(self.screen, Screen::Run(_)) {
-                    self.reload();
-                } else {
-                    self.screen = Screen::Main;
-                    self.focus = 0;
-                }
-            }
-            Button::Confirm => match std::mem::replace(&mut self.screen, Screen::Main) {
-                Screen::Confirm { jobs, .. } if !jobs.is_empty() => self.start(jobs),
-                Screen::Uninstall(u) => self.start(vec![u.job()]),
-                _ => self.focus = 0,
-            },
-            Button::KeepSettings
-            | Button::KeepOverride
-            | Button::SoundLogOff
-            | Button::RemoveVcrun => {
-                if let Screen::Uninstall(u) = &mut self.screen {
-                    match b {
-                        Button::KeepSettings => u.put_back_settings = !u.put_back_settings,
-                        Button::KeepOverride => u.keep_override = !u.keep_override,
-                        Button::SoundLogOff => u.turn_off_sound_log = !u.turn_off_sound_log,
-                        _ => u.remove_vcrun = !u.remove_vcrun,
-                    }
-                }
-            }
-        }
-    }
-
-    fn open_uninstall(&mut self) {
-        if let Some(view) = self.uninstall_view() {
-            self.screen = Screen::Uninstall(view);
-            self.focus = 0;
-        }
     }
 
     /// What an uninstall would take out, with the choices it starts on; None
@@ -1932,18 +1495,6 @@ impl Panel {
         )
     }
 
-    /// The database marks this game as not yet checked on a real install.
-    pub fn untested(&self) -> bool {
-        self.untested
-    }
-
-    fn start(&mut self, jobs: Vec<Job>) {
-        let view = self.start_run(jobs);
-        self.screen = Screen::Run(view);
-        self.focus = 0;
-        self.changed_disk = true;
-    }
-
     /// Reads the game again, after a change or a "Check again".
     pub fn reload(&mut self) {
         // The build lists are looked up again only if they never arrived.
@@ -1959,67 +1510,7 @@ impl Panel {
         if let Some(info) = self.build_info.take() {
             fresh.set_build_info(info);
         }
-        let changed = self.changed_disk;
         *self = fresh;
-        self.changed_disk = changed;
-    }
-
-    /// Called often while work runs: takes the worker's messages, and opens
-    /// its questions.
-    pub fn tick(&mut self) {
-        if let Some(rx) = &self.builds_rx {
-            match rx.try_recv() {
-                Ok(info) => {
-                    self.builds_rx = None;
-                    self.set_build_info(info);
-                }
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.builds_rx = None,
-                Err(std::sync::mpsc::TryRecvError::Empty) => {}
-            }
-        }
-        if let Screen::Run(r) = &mut self.screen {
-            let (text, ask, kind) = match r.poll() {
-                Some(run::Msg::Question(text, ask, timed)) => {
-                    let kind = if timed {
-                        Ask::Countdown(std::time::Instant::now() + COUNTDOWN)
-                    } else {
-                        Ask::YesNo
-                    };
-                    (text, ask, kind)
-                }
-                Some(run::Msg::Waiting(text, ask)) => (text, ask, Ask::Waiting),
-                Some(run::Msg::WaitOver) => {
-                    if matches!(&self.question, Some(q) if matches!(q.kind, Ask::Waiting)) {
-                        self.question = None;
-                    }
-                    return;
-                }
-                _ => return self.end_countdown(),
-            };
-            self.question = Some(Question {
-                text,
-                ask,
-                yes: true,
-                kind,
-                to: Asker::Worker,
-            });
-        }
-    }
-
-    /// Answers the question whose countdown has run out.
-    fn end_countdown(&mut self) {
-        let over = matches!(&self.question, Some(Question { kind: Ask::Countdown(at), .. }) if std::time::Instant::now() >= *at);
-        if !over {
-            return;
-        }
-        self.question = None;
-        if let Screen::Run(r) = &mut self.screen {
-            r.answer(run::Answer::TimedOut);
-        }
-    }
-
-    pub fn running(&self) -> bool {
-        matches!(&self.screen, Screen::Run(r) if !r.finished())
     }
 }
 
@@ -2068,7 +1559,6 @@ mod tests {
         );
         let mut p = Panel::open("Test Game", &game, None, &home);
         assert!(p.installed.is_some());
-        assert_eq!(p.buttons()[..2], [Button::Apply, Button::Uninstall]);
         assert_eq!(p.speakers(), Speakers::surround(Layout::Surround51));
         let (lines, jobs) = p.changes();
         assert!(lines.is_empty() && jobs.is_empty());
@@ -2254,71 +1744,28 @@ mod tests {
     #[test]
     fn install_shows_what_it_will_do_first() {
         let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-        p.focus = p.items().len() - 1;
-        assert_eq!(p.focused(), Some(Item::Button(Button::Install)));
-        p.handle_key(key(KeyCode::Enter));
-        let Screen::Confirm {
-            title,
-            heading,
-            lines,
-            jobs,
-        } = &p.screen
-        else {
-            panic!("no confirm screen");
-        };
-        assert_eq!(*title, "Install");
-        assert_eq!(heading, "Ready to install the EAX fix for Test Game:");
-        assert!(lines
+        let p = ready(&tmp.path().join("home"));
+        assert!(!p.blocked());
+        let r = p.review_install();
+        assert_eq!(r.title, "Install");
+        assert_eq!(r.heading, "Ready to install the EAX fix for Test Game:");
+        assert!(!r.caution);
+        assert!(r
+            .lines
             .iter()
             .any(|(l, v)| l == "Audio engine" && v == "DSOAL with OpenAL Soft"));
-        assert!(matches!(jobs[..], [Job::Install { .. }]));
-        assert_eq!(p.buttons(), [Button::Confirm, Button::Back]);
-        p.handle_key(key(KeyCode::Esc));
-        assert!(matches!(p.screen, Screen::Main));
+        assert!(matches!(r.jobs[..], [Job::Install { .. }]));
     }
 
     #[test]
-    fn review_install_gives_what_the_install_button_shows() {
-        let tmp = tempfile::tempdir().unwrap();
-        let mut p = ready(&tmp.path().join("home"));
-        let r = p.review_install();
-        p.button(Button::Install);
-        let Screen::Confirm {
-            title,
-            heading,
-            lines,
-            jobs,
-        } = &p.screen
-        else {
-            panic!("no confirm screen");
-        };
-        assert_eq!(r.title, *title);
-        assert_eq!(&r.heading, heading);
-        assert_eq!(&r.lines, lines);
-        assert!(!r.caution);
-        assert!(
-            matches!(r.jobs[..], [Job::Install { .. }])
-                && matches!(jobs[..], [Job::Install { .. }])
-        );
-    }
-
-    #[test]
-    fn review_apply_matches_the_apply_button() {
+    fn review_apply_lists_the_change_and_its_job() {
         let tmp = tempfile::tempdir().unwrap();
         let mut p = installed(&tmp.path().join("home"));
         pick(&mut p, RowKind::Speakers, 0);
         let r = p.review_apply();
-        p.button(Button::Apply);
-        let Screen::Confirm {
-            title, lines, jobs, ..
-        } = &p.screen
-        else {
-            panic!("no confirm screen");
-        };
-        assert_eq!(r.title, *title);
-        assert_eq!(&r.lines, lines);
-        assert_eq!(r.jobs.len(), jobs.len());
+        assert_eq!(r.title, "Apply changes");
+        assert_eq!(r.lines.len(), 1);
+        assert!(matches!(r.jobs[..], [Job::Speakers(_)]));
     }
 
     #[test]
@@ -2329,7 +1776,7 @@ mod tests {
     }
 
     #[test]
-    fn uninstall_view_makes_the_job_the_confirm_button_makes() {
+    fn uninstall_view_makes_a_job_that_removes_the_files() {
         let tmp = tempfile::tempdir().unwrap();
         let p = installed(&tmp.path().join("home"));
         let v = p.uninstall_view().expect("something to uninstall");
@@ -2340,15 +1787,13 @@ mod tests {
     }
 
     #[test]
-    fn set_row_does_what_picking_it_with_keys_does() {
+    fn set_row_changes_the_plan() {
         let tmp = tempfile::tempdir().unwrap();
-        let mut by_keys = ready(&tmp.path().join("home"));
-        let mut by_call = ready(&tmp.path().join("home"));
-        pick(&mut by_keys, RowKind::Speakers, 2);
-        assert!(by_call.set_row(RowKind::Speakers, 2));
-        assert_eq!(by_keys.plan().speakers, by_call.plan().speakers);
-        let chosen = |p: &Panel| p.rows().map(|r| r.chosen).collect::<Vec<_>>();
-        assert_eq!(chosen(&by_keys), chosen(&by_call));
+        let mut p = ready(&tmp.path().join("home"));
+        let before = p.plan().speakers;
+        assert!(p.set_row(RowKind::Speakers, 2));
+        assert_eq!(p.row(RowKind::Speakers).unwrap().chosen, 2);
+        assert_ne!(p.plan().speakers, before);
     }
 
     #[test]
@@ -2372,14 +1817,11 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let mut p = ready(&tmp.path().join("home"));
         pick(&mut p, RowKind::DsoalBuild, 0);
-        pick_focus(&mut p, RowKind::Engine);
-        p.list = Some(1);
-        p.handle_key(key(KeyCode::Enter));
+        pick(&mut p, RowKind::Engine, 1);
         assert!(p.row(RowKind::DsoalBuild).is_none());
         assert!(p.row(RowKind::OpenalBuild).is_some());
         // Back to DSOAL: the row returns under the engine, as it was left.
-        p.list = Some(0);
-        p.handle_key(key(KeyCode::Enter));
+        pick(&mut p, RowKind::Engine, 0);
         let sound: Vec<RowKind> = p.sections[0].rows.iter().map(|r| r.kind).collect();
         assert_eq!(
             sound[..3],
@@ -2583,7 +2025,7 @@ mod tests {
         p.facts.prefix = Some(home.join(".local/share/Steam/steamapps/compatdata/424242/pfx"));
         p.build();
         assert!(p.problem.is_none());
-        assert_eq!(p.buttons(), [Button::Install]);
+        assert!(!p.blocked());
     }
 
     #[test]
@@ -2600,7 +2042,7 @@ mod tests {
             .find(|l| l.label == "Exe")
             .unwrap();
         assert_eq!(exe.level, Check::Fail);
-        assert_eq!(p.buttons(), [Button::CheckAgain]);
+        assert!(p.blocked());
         assert_eq!(p.preflight_verdict(), "Not ready.");
     }
 
@@ -2620,7 +2062,7 @@ mod tests {
             (wine.level, wine.value.as_str()),
             (Check::Fail, "protontricks isn't installed")
         );
-        assert_eq!(p.buttons(), [Button::CheckAgain]);
+        assert!(p.blocked());
     }
 
     #[test]
@@ -2640,7 +2082,7 @@ mod tests {
         assert_eq!(p.facts.unwritable, std::slice::from_ref(&game));
         let why = p.problem.as_deref().unwrap();
         assert!(why.contains("can't be written to"), "{why}");
-        assert_eq!(p.buttons(), [Button::CheckAgain]);
+        assert!(p.blocked());
     }
 
     #[test]
@@ -2662,7 +2104,7 @@ mod tests {
             p.problem.as_deref(),
             Some("curl and unzip aren't installed, and the EAX fix needs them to download and unpack its files. Install them with your distro's package manager, then check again.")
         );
-        assert_eq!(p.buttons(), [Button::CheckAgain]);
+        assert!(p.blocked());
     }
 
     #[test]
@@ -2671,22 +2113,23 @@ mod tests {
         let home = tmp.path().join("home");
         let game = steam_game(&home);
         let g = profile(r#"{"status":"built_in"}"#);
-        let mut p = Panel::open("Test Game", &game, Some(g), &home);
+        let p = Panel::open("Test Game", &game, Some(g), &home);
         let eax = p
             .status_lines()
             .into_iter()
             .find(|l| l.label == "EAX")
             .unwrap();
         assert_eq!(eax.level, Check::Warn);
-        assert_eq!(p.buttons(), [Button::Install]);
-        p.button(Button::Install);
-        let Screen::Confirm { heading, .. } = &p.screen else {
-            panic!("no confirm screen")
-        };
-        assert!(heading.contains("already has working EAX"), "{heading}");
-        assert!(heading.contains("Install anyway?"), "{heading}");
-        // Back is first, as the script's question is (y/N).
-        assert_eq!(p.items()[p.focus], Item::Button(Button::Back));
+        assert!(!p.blocked());
+        let r = p.review_install();
+        assert!(
+            r.heading.contains("already has working EAX"),
+            "{}",
+            r.heading
+        );
+        assert!(r.heading.contains("Install anyway?"), "{}", r.heading);
+        // The answer starts on No, as the script's question is (y/N).
+        assert!(r.caution);
     }
 
     #[test]
@@ -2758,7 +2201,7 @@ mod tests {
         .games
         .remove(0);
         // On Steam's default branch there's nothing to install until the
-        // player switches: a pop-up with the steps instead of the page.
+        // player switches: the steps are given instead of the choices.
         let p = Panel::open("Test Game", &game, Some(g.clone()), &home);
         assert_eq!(p.facts.eax_caution(&g), Some(EaxCaution::NotRolledBack));
         assert_eq!(p.gate, Some(Gate::NotRolledBack));
@@ -2804,7 +2247,7 @@ mod tests {
             also.value,
             "Resurrection of Evil has no prefix yet: run it once"
         );
-        assert_eq!(p.buttons(), [Button::Install]);
+        assert!(!p.blocked());
     }
 
     #[test]
@@ -2820,7 +2263,6 @@ mod tests {
         let mut p = installed(&tmp.path().join("home"));
         p.facts.launcher = None;
         assert!(p.sound_log_job().is_none());
-        assert!(!p.buttons().contains(&Button::SoundLog));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! The install page's sessions: one `Panel` per open game, held between the
 //! window's calls so a choice made now is still there when the review asks
-//! for the plan. The panel is the TUI's own model, so the rows, the checks
+//! for the plan. The panel is `core`'s model, so the rows, the checks
 //! and the plan come from the same code in both apps.
 
 use crate::{model, state};

@@ -64,7 +64,7 @@ describe("rating and store groups", () => {
 });
 
 describe("sorting", () => {
-  it("orders ratings like the TUI: verified, playable, unsupported, unknown", () => {
+  it("orders ratings: verified, playable, unsupported, unknown", () => {
     const games = [
       g({ name: "u", rating: "unknown" }),
       g({ name: "s", rating: "unsupported" }),

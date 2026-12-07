@@ -1,4 +1,4 @@
-//! The player's defaults for new installs, from the F2 settings screen, kept
+//! The player's defaults for new installs, from the Settings page, kept
 //! between runs in `$XDG_CONFIG_HOME/eax-restore-linux/tui.json`. A game that
 //! already has the fix opens on what it has, not on these.
 
@@ -107,20 +107,10 @@ pub enum ViewPref {
     Favorites,
 }
 
-impl ViewPref {
-    pub fn view(self) -> crate::filters::View {
-        use crate::filters::View;
-        match self {
-            ViewPref::All => View::All,
-            ViewPref::MyLibrary => View::MyLibrary,
-            ViewPref::Patched => View::Patched,
-            ViewPref::Favorites => View::Favorites,
-        }
-    }
-}
+impl ViewPref {}
 
 /// The settings an older file has but this version doesn't use (the list's
-/// starting compatibility filter, now the Filters pop-up's tick boxes) are
+/// starting compatibility filter) are
 /// skipped when it's read.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -162,25 +152,6 @@ impl Prefs {
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default()
     }
-
-    pub fn save(&self) -> std::io::Result<()> {
-        match path() {
-            Some(p) => self.save_to(&p),
-            None => Ok(()),
-        }
-    }
-
-    /// Written beside the file and renamed over it, so a crash never leaves
-    /// half a file.
-    pub fn save_to(&self, path: &Path) -> std::io::Result<()> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let tmp = path.with_extension("json.tmp");
-        let text = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
-        std::fs::write(&tmp, text + "\n")?;
-        std::fs::rename(&tmp, path)
-    }
 }
 
 #[cfg(test)]
@@ -202,7 +173,8 @@ mod tests {
             vcrun: VcPref::InstallIfMissing,
             speakers: SpeakerPref::Surround51,
         };
-        p.save_to(&file).unwrap();
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(Prefs::load_from(&file), p);
 
         std::fs::write(&file, "{ not json").unwrap();

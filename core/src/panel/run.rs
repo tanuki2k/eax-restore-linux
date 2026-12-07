@@ -1,4 +1,4 @@
-//! Runs the panel's jobs on a worker thread, so the TUI keeps drawing. The
+//! Runs the panel's jobs on a worker thread, so the window stays responsive. The
 //! worker sends each step as it starts, notes, questions (closing a
 //! launcher, a build with no checksum) and a summary; the panel answers
 //! questions over a second channel.
@@ -126,7 +126,7 @@ impl RunView {
         self.result.is_some()
     }
 
-    /// Takes the worker's messages; one that opens or closes a pop-up comes
+    /// Takes the worker's messages; one that opens or closes a question comes
     /// back.
     pub fn poll(&mut self) -> Option<Msg> {
         while let Ok(m) = self.rx.try_recv() {
@@ -148,7 +148,7 @@ impl RunView {
     }
 
     /// A run that's over, for tests of how it's drawn.
-    #[cfg(any(test, feature = "testing"))]
+    #[cfg(test)]
     pub fn finished_with(
         steps: Vec<(String, Vec<String>)>,
         notes: Vec<String>,
@@ -171,7 +171,7 @@ impl RunView {
     }
 
     /// A run still going, with the worker's ends of its channels.
-    #[cfg(any(test, feature = "testing"))]
+    #[cfg(test)]
     pub fn fake() -> (Self, Sender<Msg>, Receiver<Answer>) {
         let (tx, rx) = mpsc::channel();
         let (answers, answer_rx) = mpsc::channel();
@@ -187,7 +187,7 @@ impl RunView {
     }
 }
 
-/// What the player said to a pop-up. On the waiting one, `No` is Skip.
+/// What the player said to a question. On the waiting one, `No` is Skip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
     Yes,
@@ -352,7 +352,7 @@ impl Worker {
         self.out.send(Msg::Note(s));
     }
     fn ask(&self, text: String, ask: String) -> Answer {
-        // An answer to a pop-up that has since gone isn't one to this.
+        // An answer to a question that has since gone isn't one to this.
         while self.answers.try_recv().is_ok() {}
         self.out
             .send(Msg::Question(text.clone(), ask.clone(), true));
@@ -485,10 +485,10 @@ impl Worker {
                 revert,
                 audio_done,
             } => {
-                if let Some(why) = crate::cli::tools_problem(facts, &name, "try again") {
+                if let Some(why) = crate::checks::tools_problem(facts, &name, "try again") {
                     return Err(why);
                 }
-                if let Some(why) = crate::cli::protontricks_problem(facts, &name) {
+                if let Some(why) = crate::checks::protontricks_problem(facts, &name) {
                     return Err(why);
                 }
                 self.step("Getting DSOAL and OpenAL Soft");
@@ -557,7 +557,7 @@ impl Worker {
                         )
                     };
                     let mut h = host(facts, game, &mut net, &mut close, &mut on_step, &cache, log);
-                    install::execute(&plan, &cache, &crate::cli::eax_installer(), &mut h)
+                    install::execute(&plan, &cache, &crate::checks::eax_installer(), &mut h)
                 };
                 if r.no_sources {
                     return Err(format!(
@@ -588,10 +588,10 @@ impl Worker {
                 }
             }
             Job::Vcrun(mut plan) => {
-                if let Some(why) = crate::cli::tools_problem(facts, &name, "try again") {
+                if let Some(why) = crate::checks::tools_problem(facts, &name, "try again") {
                     return Err(why);
                 }
-                if let Some(why) = crate::cli::protontricks_problem(facts, &name) {
+                if let Some(why) = crate::checks::protontricks_problem(facts, &name) {
                     return Err(why);
                 }
                 plan.log_to(self.out.log_path().as_deref());
@@ -612,10 +612,10 @@ impl Worker {
                 ));
             }
             Job::EaxUnified(mut plan) => {
-                if let Some(why) = crate::cli::tools_problem(facts, &name, "try again") {
+                if let Some(why) = crate::checks::tools_problem(facts, &name, "try again") {
                     return Err(why);
                 }
-                if let Some(why) = crate::cli::protontricks_problem(facts, &name) {
+                if let Some(why) = crate::checks::protontricks_problem(facts, &name) {
                     return Err(why);
                 }
                 plan.log_to(self.out.log_path().as_deref());
@@ -624,7 +624,7 @@ impl Worker {
                         &plan,
                         &facts.game_dir,
                         &cache,
-                        &crate::cli::eax_installer(),
+                        &crate::checks::eax_installer(),
                         h,
                     )
                 });
@@ -823,10 +823,10 @@ fn host<'a>(
         },
         game_dir: facts.game_dir.clone(),
         game_exe: game.map(|g| g.exe.clone()).unwrap_or_default(),
-        protontricks: crate::cli::protontricks(),
+        protontricks: crate::checks::protontricks(),
         net,
         cache: cache.root.clone(),
-        eax_unified: crate::cli::eax_installer(),
+        eax_unified: crate::checks::eax_installer(),
         close_launcher: close,
         on_step,
     }

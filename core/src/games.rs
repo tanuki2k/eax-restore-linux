@@ -1,7 +1,7 @@
 //! The home list: database games and manual installs, each with a status for
 //! this machine.
 
-use crate::db::{Database, Game};
+use crate::db::{Compat, Database, Game};
 use crate::engine::install::Engine;
 use crate::engine::installed::engine_in;
 use crate::library::{self, Found, StoreKind};
@@ -20,18 +20,7 @@ pub enum Status {
     Manual,
 }
 
-impl Status {
-    /// What the profile's Status row says. `part` is what the game gets:
-    /// "DSOAL" or "OpenAL Soft".
-    pub fn label(self, part: &str) -> String {
-        match self {
-            Status::Installed => format!("{part} installed"),
-            Status::OnThisPc => "Not installed".into(),
-            Status::NotOnThisPc => "Not found".into(),
-            Status::Manual => format!("{part} installed (manual)"),
-        }
-    }
-}
+impl Status {}
 
 #[derive(Debug, Clone)]
 pub struct Entry {
@@ -242,6 +231,13 @@ pub fn favorite_key(e: &Entry) -> Option<String> {
         (_, Some(p)) => Some(p.display().to_string()),
         _ => None,
     }
+}
+
+/// An entry's own rating: its store's, else the game's; a game the database
+/// doesn't list is unknown.
+pub fn entry_compat(e: &Entry) -> Compat {
+    let key = e.store.map(StoreKind::key);
+    e.game.as_ref().map_or(Compat::Unknown, |g| g.compat(key))
 }
 
 #[cfg(test)]
@@ -504,8 +500,7 @@ mod tests {
     }
 
     #[test]
-    fn the_store_filter_follows_the_copy_not_the_game() {
-        use crate::filters::{Filters, Item};
+    fn each_copy_carries_its_own_store() {
         let w = World::new();
         w.write(".local/share/Steam/steamapps/common/Both/both.exe", "");
         w.write(
@@ -520,16 +515,14 @@ mod tests {
             w.home.path(),
             &w.state_file(),
         );
-        let shown = |f: Item| -> Vec<String> {
-            let mut filters = Filters::default();
-            filters.toggle(f);
+        let shown = |store: StoreKind| -> Vec<String> {
             copies(&entries, "Both")
                 .into_iter()
-                .filter(|e| filters.passes(e))
+                .filter(|e| e.store == Some(store))
                 .map(|e| e.path.as_ref().unwrap().display().to_string())
                 .collect()
         };
-        let (steam, gog) = (shown(Item::Steam), shown(Item::Gog));
+        let (steam, gog) = (shown(StoreKind::Steam), shown(StoreKind::Gog));
         assert_eq!((steam.len(), gog.len()), (1, 1));
         assert!(steam[0].contains("steamapps/common"));
         assert!(gog[0].contains("Heroic"));

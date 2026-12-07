@@ -1,10 +1,6 @@
-//! What the panel's tests share, here and in the terminal app's drawing tests.
+//! What the panel's tests share.
 
 use super::*;
-
-pub fn key(code: KeyCode) -> KeyEvent {
-    KeyEvent::new(code)
-}
 
 pub fn touch(path: &Path, text: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -34,39 +30,7 @@ pub fn steam_game(home: &Path) -> PathBuf {
 }
 
 pub fn pick(p: &mut Panel, kind: RowKind, option: usize) {
-    p.focus = p
-        .items()
-        .iter()
-        .position(|i| match i {
-            Item::Choice(si, ri) => p.choice(*si, *ri).kind == kind,
-            _ => false,
-        })
-        .unwrap();
-    p.handle_key(key(KeyCode::Enter));
-    let at = p.list.unwrap();
-    for _ in 0..at {
-        p.handle_key(key(KeyCode::Up));
-    }
-    for _ in 0..option {
-        p.handle_key(key(KeyCode::Down));
-    }
-    p.handle_key(key(KeyCode::Enter));
-}
-
-/// A page in the middle of a run, with both ends of the worker's channels.
-pub fn running_page() -> (
-    tempfile::TempDir,
-    Panel,
-    std::sync::mpsc::Sender<run::Msg>,
-    Receiver<run::Answer>,
-) {
-    let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().join("home");
-    let game = steam_game(&home);
-    let mut p = Panel::open("Test Game", &game, None, &home);
-    let (view, tx, answers) = run::RunView::fake();
-    p.screen = Screen::Run(view);
-    (tmp, p, tx, answers)
+    assert!(p.set_row(kind, option), "no {kind:?} option {option}");
 }
 
 /// The fake Steam game with its prefix found, ready to install.
@@ -131,12 +95,4 @@ pub fn profile(eax: &str) -> crate::db::Game {
     .unwrap()
     .games
     .remove(0)
-}
-
-pub fn pick_focus(p: &mut Panel, kind: RowKind) {
-    p.focus = p
-        .items()
-        .iter()
-        .position(|i| matches!(i, Item::Choice(si, ri) if p.choice(*si, *ri).kind == kind))
-        .unwrap();
 }

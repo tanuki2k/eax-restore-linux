@@ -1,4 +1,4 @@
-//! The settings screen's rows, served from the TUI's own `prefs_screen::Field`
+//! The settings screen's rows, served from the `core`'s `prefs_fields::Field`
 //! so the wording, the order and what each option saves stay the same in both.
 
 use crate::state::PrefsPatch;

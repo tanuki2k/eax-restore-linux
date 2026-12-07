@@ -16,7 +16,7 @@ pub struct SourceInfo {
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct FileChange {
     pub name: String,
-    /// Where the file is, as the TUI words it; empty when the database doesn't say.
+    /// Where the file is, as `describe` words it; empty when the database doesn't say.
     pub place: String,
     pub lines: Vec<String>,
 }

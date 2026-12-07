@@ -1,9 +1,9 @@
-//! Downloads the TUI needs from GitHub: the game database, and which
+//! Downloads the app needs from GitHub: the game database, and which
 //! channel this build came from (the update check and the run log's folder
 //! follow it).
 
 use crate::db::Database;
-use anyhow::{anyhow, bail, Result};
+use anyhow::{bail, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -17,13 +17,13 @@ pub const CHANNEL: &str = match option_env!("EAX_RESTORE_CHANNEL") {
 const DATABASE_URL: &str =
     "https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/dev/game-database.json";
 
-/// The TUI's own cache file, beside the script's: [`DATABASE_URL`] is dev's
+/// The app's own cache file, beside the script's: [`DATABASE_URL`] is dev's
 /// copy, which a stable script mustn't fall back to when it's offline.
 pub fn database_cache(home: &Path) -> PathBuf {
     home.join(".local/share/eax-restore-linux/game-database.tui.v3.json")
 }
 
-/// [`refresh_database`] into the TUI's cache under `home`. With no download
+/// [`refresh_database`] into the app's cache under `home`. With no download
 /// and no copy of its own yet, the script's saved copy is read (never
 /// written), so the first offline run still has a database.
 fn refresh_cached(
@@ -91,15 +91,6 @@ pub fn refresh_database(
     bail!("Couldn't download the game database, and there's no saved copy to use instead, so check your internet connection and try again.")
 }
 
-/// The database to use when none was named: fetched, or the saved copy.
-pub fn ensure_database() -> Result<PathBuf> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .ok_or_else(|| anyhow!("Couldn't find your home folder."))?;
-    eprintln!("Updating the game database...");
-    refresh_cached(&curl_database, &home).map(|(path, _)| path)
-}
-
 /// Where the database F5 got came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DbSource {
@@ -130,7 +121,7 @@ pub fn reload_database(
     Ok((db, source))
 }
 
-/// [`reload_database`] with curl, as the TUI runs it.
+/// [`reload_database`] with curl.
 pub fn reload(own_file: Option<&Path>, home: &Path) -> Result<(Database, DbSource)> {
     reload_database(own_file, &curl_database, home)
 }
@@ -227,7 +218,7 @@ mod tests {
             (db.games[0].id.as_str(), from),
             ("old", DbSource::SavedCopy)
         );
-        // A download goes to the TUI's own file.
+        // A download goes to the app's own file.
         reload_database(None, &serve_db(DB_NEW), home.path()).unwrap();
         assert_eq!(fs::read_to_string(scripts).unwrap(), DB_OLD);
     }

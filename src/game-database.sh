@@ -700,8 +700,8 @@ _scan_open_pick() {
     # User chose "pick a different game" at the EAX-impossible prompt — bail
     # back to get_game_directory's menu instead of asking to continue with it.
     [ -n "$RESTART_REQUESTED" ] && return 1
-    # On the update with a way back: wait here for the rollback, as the TUI's
-    # pop-up does, rather than at the prefix step.
+    # On the update with a way back: wait here for the rollback, as the desktop app
+    # does, rather than at the prefix step.
     block_if_not_rolled_back "${ids[$idx]}" "${stores[$idx]}" "${paths[$idx]}"
     [ -n "$RESTART_REQUESTED" ] && return 1
 

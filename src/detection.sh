@@ -1715,7 +1715,7 @@ detect_api_from_binary() {
     # game, while the Bink video DLL beside it names dsound.dll. The profile's
     # exe, when given, goes first of all: the sort put Quake4Ded.exe (the dedicated server) ahead
     # of Quake4.exe. Files are sorted byte by byte (LC_ALL=C), so the file shown
-    # is the same in every locale, and the same as the TUI's. "both" is common (an engine with more than
+    # is the same in every locale, and the same as the Rust engine's. "both" is common (an engine with more than
     # one backend) and the caller treats it as a low-confidence DirectSound3D
     # guess, not a confirmation. On a reinstall, this script's own
     # previously-deployed dsound.dll/dsoal-aldrv.dll/OpenAL32.dll would

@@ -4,7 +4,7 @@
 //! output of the Wine / winetricks / protontricks runs that the screen hides
 //! (the prefix's `log` points here), and a summary of what was found.
 //!
-//! The TUI's logs are kept apart from the script's: their own folder
+//! The desktop app's logs are kept apart from the script's: their own folder
 //! (`tui-logs/`, `tui-logs/dev/` for a dev build), their own file names
 //! (`eax-restore-tui-<stamp>.log`), their own `latest.log` and their own
 //! newest 10, so neither program rotates the other's out.
@@ -20,7 +20,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-pub const BUG_REPORT_PAGE: &str = "https://github.com/tanuki2k/eax-restore-linux/issues";
 pub const BUG_REPORT_URL: &str =
     "https://github.com/tanuki2k/eax-restore-linux/issues/new?template=bug_report.md";
 const PREFIX: &str = "eax-restore-tui-";
@@ -83,7 +82,7 @@ pub fn tilde_text(s: &str, home: &Path) -> String {
     out
 }
 
-/// Keeps the newest `KEEP` of the TUI's logs in `dir`. The stamp in the name
+/// Keeps the newest `KEEP` of the app's logs in `dir`. The stamp in the name
 /// sorts them by time.
 fn rotate(dir: &Path) {
     let Ok(rd) = fs::read_dir(dir) else { return };
@@ -356,9 +355,9 @@ fn header(home: &Path, what: &str) -> String {
         .collect();
     vars.sort();
     let lines = [
-        "=== eax-restore-linux TUI run log ===".to_string(),
+        "=== eax-restore-linux desktop app run log ===".to_string(),
         format!(
-            "Program:         eax-restore TUI {}",
+            "Program:         eax-restore desktop app {}",
             crate::build_info::label()
         ),
         format!("Run:             {what}"),
@@ -440,7 +439,7 @@ mod tests {
             &["Something went wrong.".into()],
         );
         let text = fs::read_to_string(log.path()).unwrap();
-        assert!(text.contains("Program:         eax-restore TUI "));
+        assert!(text.contains("Program:         eax-restore desktop app "));
         assert!(text.contains("Run:             Install BioShock"));
         assert!(text.contains("--- Installing the EAX fix ---"));
         assert!(text.contains("    Copied ~/game/dsound.dll"));
@@ -470,7 +469,7 @@ mod tests {
         fs::write(script_logs.join("eax-restore-20200101-000000.log"), "").unwrap();
 
         let log = RunLog::start_in(&dir, t.path(), "Uninstall").unwrap();
-        let tui: Vec<_> = fs::read_dir(&dir)
+        let ours: Vec<_> = fs::read_dir(&dir)
             .unwrap()
             .flatten()
             .filter(|e| {
@@ -479,7 +478,7 @@ mod tests {
                 n.starts_with("eax-restore-tui-")
             })
             .collect();
-        assert_eq!(tui.len(), KEEP);
+        assert_eq!(ours.len(), KEEP);
         assert!(log.path().exists());
         assert!(!dir.join("eax-restore-tui-202001000-000000.log").exists());
         assert!(dir.join("eax-restore-20200101-000000.log").exists());

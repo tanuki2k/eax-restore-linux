@@ -9,7 +9,7 @@
 //! - OpenAL Soft stable: the newest tagged release.
 //! - OpenAL Soft latest: its rolling "latest" pre-release.
 //!
-//! The TUI also offers any numbered build kcat has published ([`Build::Exact`]:
+//! The desktop app also offers any numbered build kcat has published ([`Build::Exact`]:
 //! a DSOAL archive revision or an OpenAL Soft release), the newest numbered
 //! one at install time ([`Build::Numbered`]), and a tested OpenAL Soft
 //! release ([`Pins::openal_tag`]). Each exact build has a cache folder of its
@@ -789,7 +789,7 @@ pub fn lookup(cache: &Cache, net: &mut dyn Net, github: bool, pins: &Pins) -> Ve
 pub enum Build {
     Stable,
     Latest,
-    /// What the TUI's "Latest" installs: DSOAL's newest archived revision;
+    /// What the app's "Latest" installs: DSOAL's newest archived revision;
     /// for OpenAL Soft, the rolling pre-release (`Latest`). OpenAL Soft's
     /// releases trail its master, and DSOAL's builds come from master, so the
     /// newest release can disagree with DSOAL; 1.25.2 still names the panning

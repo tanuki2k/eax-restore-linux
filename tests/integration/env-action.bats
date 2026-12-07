@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # EAX_RESTORE_ACTION / EAX_RESTORE_GAME_DIR / EAX_RESTORE_GAME: a program with
-# its own menu (the TUI) picks what runs and which game, so the script asks
+# its own menu picks what runs and which game, so the script asks
 # neither.
 
 load env

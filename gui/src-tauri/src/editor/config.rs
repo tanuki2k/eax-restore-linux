@@ -1,4 +1,4 @@
-//! The window's own settings for Editor mode, in `gui.json` beside the TUI's
+//! The window's own settings for Editor mode, in `gui.json` beside the preferences file
 //! `tui.json`, which this never touches.
 
 use super::files::{self, Home};

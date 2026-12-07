@@ -130,7 +130,7 @@ _rollback_db() {
 }
 
 # Picked from the library scan: the same wait runs at once, before "Continue
-# with this game?", as the TUI's pop-up does on Enter.
+# with this game?", as pressing Enter does.
 @test "block_if_not_rolled_back: waits at the pick, and spares the prefix step a second look" {
     _rollback_db
     local root="$BATS_TEST_TMPDIR/game"

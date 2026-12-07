@@ -1,10 +1,20 @@
-//! The update check, as the terminal app's: the nightly release carries a
+//! The update check: the nightly release carries a
 //! small file with each binary's build number, and a higher number there than
 //! this build's means a newer one is up. Nothing publishes a GUI build yet, so
 //! a build with no number baked in (every dev build) never checks, and every
 //! failure is silent: being offline mustn't cost the player anything.
 
-use eax_restore::update::{newer, parse_build, BASE, RELEASES_PAGE};
+const BASE: &str = "https://github.com/tanuki2k/eax-restore-linux/releases/download/nightly";
+const RELEASES_PAGE: &str = "https://github.com/tanuki2k/eax-restore-linux/releases";
+
+fn parse_build(text: &str) -> Option<u32> {
+    text.trim().parse().ok()
+}
+
+/// The nightly's number, when it's newer than this build's.
+fn newer(remote: Option<u32>, local: Option<u32>) -> Option<u32> {
+    remote.filter(|r| local.is_some_and(|l| *r > l))
+}
 
 /// The release file that carries the GUI's build number.
 const BUILD_FILE: &str = "eax-restore-linux-gui-x86_64.build";
@@ -14,7 +24,7 @@ pub fn local_build() -> Option<u32> {
     option_env!("EAX_GUI_BUILD").and_then(|v| v.trim().parse().ok())
 }
 
-/// The player has turned the check off, as for the script and the terminal app.
+/// The player has turned the check off, as for the script.
 pub fn skipped(var: Option<&str>) -> bool {
     var.is_some_and(|v| matches!(v.to_lowercase().as_str(), "1" | "true" | "yes" | "y"))
 }
@@ -55,6 +65,17 @@ mod tests {
             assert!(url.ends_with("eax-restore-linux-gui-x86_64.build"), "{url}");
             Some(text.to_string())
         }
+    }
+
+    #[test]
+    fn only_a_higher_number_is_an_update() {
+        assert_eq!(newer(Some(1850), Some(1842)), Some(1850));
+        assert_eq!(newer(Some(1842), Some(1842)), None);
+        assert_eq!(newer(Some(1800), Some(1842)), None);
+        assert_eq!(newer(None, Some(1842)), None);
+        assert_eq!(newer(Some(1850), None), None);
+        assert_eq!(parse_build("1850\n"), Some(1850));
+        assert_eq!(parse_build("<html>"), None);
     }
 
     #[test]

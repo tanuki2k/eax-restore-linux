@@ -1,4 +1,4 @@
-//! The TUI's build number, stamped by `build.rs`: the commit count on its
+//! This crate's build number, stamped by `build.rs`: the commit count on its
 //! branch. It stands in for a version number in the bottom bar, the run log
 //! and the update check.
 
@@ -40,8 +40,7 @@ mod tests {
 
     #[test]
     fn this_build_is_stamped_with_the_commit_count() {
-        // The tests run from a git checkout; a shallow one (the TUI
-        // workflow's) counts only what it has, so compare with git itself.
+        // The tests run from a git checkout; a shallow one counts only what it has, so compare with git itself.
         let count = std::process::Command::new("git")
             .args([
                 "-C",

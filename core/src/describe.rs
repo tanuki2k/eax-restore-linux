@@ -45,14 +45,6 @@ pub fn location_label(loc: &str, file: &str) -> String {
     }
 }
 
-/// `Quake4Config.cfg (folder with the game's .exe: q4base/Quake4Config.cfg)`
-pub fn file_label(name: &str, def: Option<&ConfigFile>) -> String {
-    match places(name, def) {
-        Some(p) => format!("{name}  ({p})"),
-        None => name.to_string(),
-    }
-}
-
 /// Where the file `name` is looked for, in plain words; None when the
 /// database doesn't say.
 pub fn places(name: &str, def: Option<&ConfigFile>) -> Option<String> {
@@ -104,34 +96,6 @@ pub fn offered(s: &Setting, k: StoreKind) -> bool {
     }
 }
 
-/// `2000-06-23` as `23 June 2000`; `2000-06` as `June 2000`; `2000` as it is.
-pub fn release_date(s: &str) -> String {
-    const MONTHS: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
-    let mut parts = s.split('-');
-    let (y, m, d) = (parts.next().unwrap_or(""), parts.next(), parts.next());
-    let month = m
-        .and_then(|m| m.parse::<usize>().ok())
-        .and_then(|m| MONTHS.get(m.wrapping_sub(1)));
-    match (d.and_then(|d| d.parse::<u32>().ok()), month) {
-        (Some(d), Some(month)) => format!("{d} {month} {y}"),
-        (_, Some(month)) => format!("{month} {y}"),
-        _ => y.to_string(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,12 +111,5 @@ mod tests {
             "game's install folder: sub/a.cfg"
         );
         assert_eq!(location_label("prefix:user.reg", "user.reg"), "Wine prefix");
-    }
-
-    #[test]
-    fn release_dates_read_in_full_when_the_day_is_known() {
-        assert_eq!(release_date("2000-06-23"), "23 June 2000");
-        assert_eq!(release_date("2000-06"), "June 2000");
-        assert_eq!(release_date("2000"), "2000");
     }
 }

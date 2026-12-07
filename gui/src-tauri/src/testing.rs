@@ -31,8 +31,7 @@ impl World {
             .join(".local/share/Steam/steamapps/compatdata/424242")
     }
 
-    /// Puts files in the game that an install leaves, with a manifest, as the
-    /// TUI's own tests do.
+    /// Puts files in the game that an install leaves, with a manifest.
     pub fn mark_installed(&self) {
         let g = self.game_dir();
         touch(

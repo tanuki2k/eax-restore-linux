@@ -2,7 +2,7 @@
 //! `games::Entry`. The labels are the frontend's; this only names the states.
 
 use eax_restore::db::Compat;
-use eax_restore::filters::entry_compat;
+use eax_restore::games::entry_compat;
 use eax_restore::games::{favorite_key, Entry, Status};
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -41,7 +41,7 @@ pub enum StatusKind {
 pub struct GameCard {
     /// Unique per copy of a game: the game, then the store it was found in.
     pub key: String,
-    /// What the TUI stars it under (`favorite_key`), shared by both
+    /// What it's starred under (`favorite_key`), shared by both
     /// copies of a game that is in two stores.
     pub favourite_key: Option<String>,
     pub name: String,

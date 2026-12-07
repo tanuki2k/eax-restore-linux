@@ -4,7 +4,7 @@
 
 use crate::install::{level, CheckDto};
 use crate::{model, state};
-use eax_restore::cli;
+use eax_restore::checks;
 use eax_restore::engine::detect::Api;
 use eax_restore::engine::identify::Store;
 use eax_restore::engine::install::Engine;
@@ -74,7 +74,7 @@ fn concerns(p: &Panel, lines: &[StatusLine], at: Check) -> Vec<Concern> {
             "EAX" => p
                 .game
                 .as_ref()
-                .and_then(|g| cli::eax_caution_text(f, g, &p.name))
+                .and_then(|g| checks::eax_caution_text(f, g, &p.name))
                 .map_or_else(other, |text| Concern::Eax { text }),
             "Prefix" if f.prefix.is_some() => Concern::SharedPrefix,
             "Drive" => Concern::Ntfs,
@@ -204,9 +204,7 @@ pub fn status(
         }),
         gate_lines: p.gate_lines().unwrap_or_default(),
         problem: p.problem.clone(),
-        blocked: p.problem.is_some()
-            || p.gate.is_some()
-            || lines.iter().any(|l| l.level == Check::Fail),
+        blocked: p.blocked(),
         warnings: concerns(&p, &lines, Check::Warn),
         failures: concerns(&p, &lines, Check::Fail),
         checks: lines

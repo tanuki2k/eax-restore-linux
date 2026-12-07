@@ -13,11 +13,11 @@ use std::path::{Path, PathBuf};
 
 pub struct AppState {
     pub home: PathBuf,
-    /// A database named with `EAX_RESTORE_GAME_DATABASE_FILE`, as the TUI reads it.
+    /// A database named with `EAX_RESTORE_GAME_DATABASE_FILE`, as `core` reads it.
     pub database: Option<PathBuf>,
-    /// The TUI's own preferences file, which the GUI shares.
+    /// The preferences file (`tui.json`, a name kept from the terminal app).
     pub prefs_file: Option<PathBuf>,
-    /// The window's own settings file (Editor mode), beside the TUI's.
+    /// The window's own settings file (Editor mode), beside it.
     pub gui_config: PathBuf,
     /// The DSOAL and OpenAL Soft build lists, once GitHub (or the saved
     /// lookup) has answered; the settings screen lists only saved choices until then.
@@ -68,7 +68,7 @@ pub struct PrefsPatch {
     pub speakers: Option<SpeakerPref>,
 }
 
-/// The database and this PC's games, as the TUI builds them.
+/// The database and this PC's games, as `core` builds them.
 pub(crate) fn entries(home: &Path, own_db: Option<&Path>) -> Result<Vec<games::Entry>, String> {
     let (db, _) = fetch::reload(own_db, home).map_err(|e| {
         let why = format!("{e:#}");
@@ -133,8 +133,8 @@ fn why(e: &std::io::Error) -> String {
 }
 
 /// Re-reads the file, changes what `edit` changes and writes it back beside
-/// itself, so a star the TUI added a moment ago, or a field a newer TUI
-/// wrote, is kept. A file that can't be read is left alone.
+/// itself, so anything else that wrote to it
+/// since is kept. A file that can't be read is left alone.
 fn update_prefs(file: &Path, edit: impl FnOnce(&mut Map<String, Value>)) -> Result<(), String> {
     let mut map = match fs::read_to_string(file) {
         Ok(text) => match serde_json::from_str::<Value>(&text) {

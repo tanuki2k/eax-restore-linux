@@ -122,7 +122,7 @@ PY
     [ "$(cat "$m")" == "$MANIFEST_HEADER" ]
 }
 
-@test "start_manifest locks the set-aside copy while the install runs, so the TUI leaves it alone" {
+@test "start_manifest locks the set-aside copy while the install runs, so the desktop app leaves it alone" {
     command -v flock >/dev/null 2>&1 || skip "flock isn't installed"
     load_script_functions
     load_src cache
