@@ -3,6 +3,7 @@
 //! engine's loaders and the one atomic writer below.
 
 use crate::{art, model};
+use eax_restore::games::Entry;
 use eax_restore::prefs::{BuildPref, OverridePref, Prefs, SpeakerPref, VcPref, ViewPref};
 use eax_restore::{fetch, games, library};
 use serde::{Deserialize, Serialize};
@@ -22,6 +23,8 @@ pub struct AppState {
     /// The DSOAL and OpenAL Soft build lists, once GitHub (or the saved
     /// lookup) has answered; the settings screen lists only saved choices until then.
     pub builds: std::sync::Mutex<Option<eax_restore::build_choice::BuildInfo>>,
+    /// The games as last scanned, for the pages opened from the list.
+    pub scan: std::sync::Arc<Scan>,
     /// The install pages that are open, by game.
     pub sessions: std::sync::Arc<crate::install::Sessions>,
     /// The install, change or uninstall that is running or has just finished.
@@ -39,6 +42,7 @@ impl AppState {
             prefs_file: eax_restore::prefs::path(),
             gui_config: crate::editor::config::path(&home),
             builds: std::sync::Mutex::new(None),
+            scan: Default::default(),
             sessions: Default::default(),
             run: Default::default(),
         })
@@ -48,6 +52,67 @@ impl AppState {
         self.prefs_file
             .as_deref()
             .ok_or_else(|| "Couldn't find your home folder.".to_string())
+    }
+}
+
+/// The last scan of this PC's games. A scan takes a fifth of a second or more,
+/// which a game page would pay twice over before it could finish drawing, so it
+/// reads what the list was built from: each game's folder, status and database
+/// record. The checks still look at the game itself each time. The list scans
+/// anew whenever it loads; anything else that changes what a scan would find
+/// has to `forget` it.
+#[derive(Default)]
+pub struct Scan(std::sync::Mutex<Option<std::sync::Arc<Vec<Entry>>>>);
+
+impl Scan {
+    fn kept(&self) -> std::sync::MutexGuard<'_, Option<std::sync::Arc<Vec<Entry>>>> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// An install or uninstall has changed what a scan would find.
+    pub fn forget(&self) {
+        *self.kept() = None;
+    }
+
+    fn fresh(
+        &self,
+        home: &Path,
+        own_db: Option<&Path>,
+    ) -> Result<std::sync::Arc<Vec<Entry>>, String> {
+        let entries = std::sync::Arc::new(entries(home, own_db)?);
+        *self.kept() = Some(entries.clone());
+        Ok(entries)
+    }
+
+    /// The game a card's key names, scanning again for one the kept scan
+    /// doesn't have.
+    pub fn entry(&self, home: &Path, own_db: Option<&Path>, key: &str) -> Result<Entry, String> {
+        let find = |all: &[Entry]| {
+            all.iter()
+                .find(|e| model::card(e, &BTreeSet::new(), None, None).key == key)
+                .cloned()
+        };
+        let kept = self.kept().clone();
+        if let Some(found) = kept.and_then(|all| find(&all)) {
+            return Ok(found);
+        }
+        find(&self.fresh(home, own_db)?).ok_or_else(|| {
+            "That game isn't in your library any more. Go back to the library and pick another."
+                .to_string()
+        })
+    }
+
+    /// The list for the window, always from a new scan.
+    pub fn library(
+        &self,
+        home: &Path,
+        own_db: Option<&Path>,
+        prefs_file: &Path,
+    ) -> Result<LibraryDto, String> {
+        let entries = self.fresh(home, own_db)?;
+        Ok(cards(&entries, home, prefs_file))
     }
 }
 
@@ -85,14 +150,9 @@ pub(crate) fn entries(home: &Path, own_db: Option<&Path>) -> Result<Vec<games::E
     ))
 }
 
-pub fn library(
-    home: &Path,
-    own_db: Option<&Path>,
-    prefs_file: &Path,
-) -> Result<LibraryDto, String> {
-    let entries = entries(home, own_db)?;
+fn cards(entries: &[Entry], home: &Path, prefs_file: &Path) -> LibraryDto {
     let favourites = Prefs::load_from(prefs_file).favorites;
-    Ok(LibraryDto {
+    LibraryDto {
         games: entries
             .iter()
             .map(|e| {
@@ -104,24 +164,27 @@ pub fn library(
                 )
             })
             .collect(),
-    })
+    }
 }
 
-/// The entry a card's key names, built the same way `library` builds them.
+#[cfg(test)]
+pub fn library(
+    home: &Path,
+    own_db: Option<&Path>,
+    prefs_file: &Path,
+) -> Result<LibraryDto, String> {
+    Scan::default().library(home, own_db, prefs_file)
+}
+
+#[cfg(test)]
 pub fn game_detail(
     home: &Path,
     own_db: Option<&Path>,
     key: &str,
 ) -> Result<crate::detail::GameDetail, String> {
-    let entries = entries(home, own_db)?;
-    entries
-        .iter()
-        .find(|e| model::card(e, &BTreeSet::new(), None, None).key == key)
-        .map(crate::detail::detail)
-        .ok_or_else(|| {
-            "That game isn't in your library any more. Go back to the library and pick another."
-                .to_string()
-        })
+    Ok(crate::detail::detail(
+        &Scan::default().entry(home, own_db, key)?,
+    ))
 }
 
 /// Why a file operation failed, in words rather than an OS error number.
@@ -238,6 +301,24 @@ mod tests {
     use eax_restore::prefs::{Prefs, ViewPref};
     use std::fs;
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn a_kept_scan_is_reused_until_its_forgotten() {
+        use crate::testing::world;
+        let w = world();
+        let scan = Scan::default();
+        let on_pc = |scan: &Scan| {
+            scan.entry(&w.home, Some(&w.db), &w.key)
+                .map(|e| e.status)
+                .unwrap()
+        };
+        let before = on_pc(&scan);
+        w.mark_installed();
+        assert_eq!(on_pc(&scan), before, "the scan was read again");
+        scan.forget();
+        assert_ne!(on_pc(&scan), before);
+        assert!(scan.entry(&w.home, Some(&w.db), "no-such-game").is_err());
+    }
 
     const DB: &str = r#"{"games":[
         {"id":"deus-ex","name":"Deus Ex","released":"2000-06-23","compatibility":"verified"},

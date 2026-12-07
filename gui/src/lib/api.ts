@@ -108,7 +108,7 @@ export interface GameStatus {
 }
 
 export const getGame = (key: string): Promise<GameDetail> => invoke("get_game", { key });
-export const gameStatus = (key: string): Promise<GameStatus> => invoke("game_status", { key });
+export const gameStatus = (key: string, again = false): Promise<GameStatus> => invoke("game_status", { key, again });
 export const openSource = (key: string, index: number): Promise<void> => invoke("open_source", { key, index });
 
 export interface SettingOption {

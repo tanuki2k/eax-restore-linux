@@ -20,6 +20,10 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   the status box), `settings.rs`
   (the settings rows, served from `core`'s `prefs_fields`), `state.rs` (plain
   functions over paths, where the tests are), `commands.rs` (thin wrappers the window calls).
+- **Kept scan:** `state::Scan` holds the last library scan, and the game page and its checks
+  read it so they draw at once. `list_games` replaces it; a finished run and "Check again"
+  forget it. New code that changes what a scan finds without reloading the list must call
+  `forget`.
 - **Install flow:** `install.rs` keeps one `Session { panel, pending }` per open game, in
   `AppState.sessions`; the panel is `core`'s `panel::Panel`, which owns the choices, checks and
   gates. `review.rs` turns `Panel::review_install`/`review_apply`/

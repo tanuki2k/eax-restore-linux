@@ -42,12 +42,12 @@
   let checking = $state(false);
   let tab = $state("notes");
 
-  async function check() {
+  async function check(again = false) {
     // A game that isn't on this PC has nothing to look at.
     if (card.status === "not_on_pc") return;
     checking = true;
     try {
-      status = await gameStatus(card.key);
+      status = await gameStatus(card.key, again);
       checkError = null;
     } catch (e) {
       checkError = String(e);
@@ -185,7 +185,7 @@
             {/if}
           </div>
           <div class="acts">
-            {#if box.recheck}<Button disabled={checking} onclick={check}>{ti.checkAgain}</Button>{/if}
+            {#if box.recheck}<Button disabled={checking} onclick={() => check(true)}>{ti.checkAgain}</Button>{/if}
             {#if box.action === "install"}
               <Button kind="primary" disabled={box.disabled || checking} onclick={oninstall}>{ti.openInstall}</Button>
             {:else if box.action === "installed"}
@@ -296,7 +296,8 @@
   dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
   .desc { display: -webkit-box; margin-top: 10px; overflow: hidden; color: var(--mute); -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 
-  .status { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 12px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--r-card); background: var(--fill); }
+  /* As tall while checking as a ready game's box, so the tabs below don't jump when the answer lands. */
+  .status { min-height: 70px; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 12px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--r-card); background: var(--fill); }
   .status.ready { --c: var(--teal); --edge: var(--teal-line); --fill: var(--teal-bg); }
   .status.catch { --c: var(--brass); --edge: var(--brass-line); --fill: var(--brass-bg); }
   .status.warn { --c: var(--warn); --edge: var(--warn-line); --fill: color-mix(in srgb, var(--warn) 9%, var(--bg)); }

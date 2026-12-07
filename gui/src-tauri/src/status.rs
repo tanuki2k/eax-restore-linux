@@ -3,16 +3,15 @@
 //! it and drops it, so looking at a game leaves no install page open.
 
 use crate::install::{level, CheckDto};
-use crate::{model, state};
+use crate::state;
 use eax_restore::checks;
 use eax_restore::engine::detect::Api;
 use eax_restore::engine::identify::Store;
 use eax_restore::engine::install::Engine;
-use eax_restore::games::Status;
+use eax_restore::games::{Entry, Status};
 use eax_restore::panel::{Check, Gate, Panel, StatusLine};
 use eax_restore::prefs::Prefs;
 use serde::Serialize;
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// A check that needs a look, as the facts a sentence is made from. The
@@ -138,19 +137,7 @@ pub struct StatusDto {
     pub prefix: Option<String>,
 }
 
-fn open(
-    home: &Path,
-    own_db: Option<&Path>,
-    prefs: Prefs,
-    key: &str,
-) -> Result<(Panel, bool), String> {
-    let entries = state::entries(home, own_db)?;
-    let entry = entries
-        .iter()
-        .find(|e| model::card(e, &BTreeSet::new(), None, None).key == key)
-        .ok_or(
-            "That game isn't in your library any more. Go back to the library and pick another.",
-        )?;
+fn open(entry: &Entry, home: &Path, prefs: Prefs) -> Result<(Panel, bool), String> {
     let Some(dir) = entry.path.as_deref().filter(|p| p.is_dir()) else {
         return Err(format!("{} isn't on this PC.", entry.name));
     };
@@ -163,7 +150,8 @@ fn open(
 /// The game's Wine prefix, for opening it. Resolved here so the window never
 /// hands a path to the desktop.
 pub fn prefix_of(home: &Path, own_db: Option<&Path>, key: &str) -> Result<PathBuf, String> {
-    let (p, _) = open(home, own_db, Prefs::default(), key)?;
+    let entry = state::Scan::default().entry(home, own_db, key)?;
+    let (p, _) = open(&entry, home, Prefs::default())?;
     p.facts
         .prefix
         .clone()
@@ -176,13 +164,20 @@ pub fn prefix_of(home: &Path, own_db: Option<&Path>, key: &str) -> Result<PathBu
         })
 }
 
+#[cfg(test)]
 pub fn status(
     home: &Path,
     own_db: Option<&Path>,
     prefs: Prefs,
     key: &str,
 ) -> Result<StatusDto, String> {
-    let (p, enabled) = open(home, own_db, prefs, key)?;
+    let entry = state::Scan::default().entry(home, own_db, key)?;
+    of(&entry, home, prefs)
+}
+
+/// The checks for a game the list showed.
+pub fn of(entry: &Entry, home: &Path, prefs: Prefs) -> Result<StatusDto, String> {
+    let (p, enabled) = open(entry, home, prefs)?;
     let tilde = |d: &Path| eax_restore::library::tilde(d, home);
     let lines = p.status_lines();
     let installed = p.installed.as_ref().map_or_else(Vec::new, |i| {

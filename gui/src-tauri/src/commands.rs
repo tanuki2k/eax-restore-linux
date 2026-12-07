@@ -12,7 +12,8 @@ pub async fn list_games(state: State<'_, AppState>) -> Result<LibraryDto, String
     let home = state.home.clone();
     let database = state.database.clone();
     let prefs = state.prefs_file()?.to_path_buf();
-    tauri::async_runtime::spawn_blocking(move || state::library(&home, database.as_deref(), &prefs))
+    let scan = state.scan.clone();
+    tauri::async_runtime::spawn_blocking(move || scan.library(&home, database.as_deref(), &prefs))
         .await
         .map_err(|e| format!("The game list stopped unexpectedly ({e})."))?
 }
@@ -43,8 +44,10 @@ pub async fn get_game(
 ) -> Result<crate::detail::GameDetail, String> {
     let home = state.home.clone();
     let database = state.database.clone();
+    let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        state::game_detail(&home, database.as_deref(), &key)
+        let entry = scan.entry(&home, database.as_deref(), &key)?;
+        Ok(crate::detail::detail(&entry))
     })
     .await
     .map_err(|e| format!("The game page stopped unexpectedly ({e})."))?
@@ -54,14 +57,21 @@ pub async fn get_game(
 pub async fn game_status(
     state: State<'_, AppState>,
     key: String,
+    again: bool,
 ) -> Result<crate::status::StatusDto, String> {
     let (home, database, prefs) = (
         state.home.clone(),
         state.database.clone(),
         prefs_for(&state)?,
     );
+    let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::status::status(&home, database.as_deref(), prefs, &key)
+        // "Check again" may follow a game being moved or reinstalled.
+        if again {
+            scan.forget();
+        }
+        let entry = scan.entry(&home, database.as_deref(), &key)?;
+        crate::status::of(&entry, &home, prefs)
     })
     .await
     .map_err(|e| format!("The check stopped unexpectedly ({e})."))?
@@ -76,8 +86,9 @@ pub async fn open_source(
     index: usize,
 ) -> Result<(), String> {
     let (home, database) = (state.home.clone(), state.database.clone());
+    let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let game = state::game_detail(&home, database.as_deref(), &key)?;
+        let game = crate::detail::detail(&scan.entry(&home, database.as_deref(), &key)?);
         let url = crate::detail::source_url(&game, index)?;
         crate::folder::open_target(std::ffi::OsStr::new(url))
             .map_err(|()| "The page couldn't be opened.".to_string())
@@ -274,6 +285,7 @@ pub fn start_run(
 ) -> Result<(), String> {
     use tauri::Emitter;
     let (progress, done) = (app.clone(), app);
+    let scan = state.scan.clone();
     crate::runner::start_run(
         &state.sessions,
         &state.run,
@@ -282,6 +294,7 @@ pub fn start_run(
             let _ = progress.emit("run-update", snapshot);
         },
         move || {
+            scan.forget();
             let _ = done.emit("library-stale", ());
         },
     )
