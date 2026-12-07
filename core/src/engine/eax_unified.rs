@@ -9,7 +9,7 @@ use super::builds::{sha256_of, Net};
 use super::files::{find_existing_variant, is_genuine_dll};
 use super::wine::Prefix;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 
 /// The installer, kept in this project's own repository, and its checksums.
@@ -76,7 +76,7 @@ pub fn ensure_installer(cache: &Path, inst: &Installer, net: &mut dyn Net) -> Op
     let part = PathBuf::from(part);
     let ok = net.download(&inst.zip_url, &zip)
         && sha256_of(&zip).is_some_and(|s| s == inst.zip_sha256)
-        && Command::new("unzip")
+        && crate::host_env::command("unzip")
             .arg("-p")
             .arg(&zip)
             .arg(&inst.exe)

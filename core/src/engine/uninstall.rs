@@ -362,7 +362,7 @@ pub struct Report {
 
 /// The time now, as the "uninstalled" marker writes it.
 pub fn utc_now() -> String {
-    std::process::Command::new("date")
+    crate::host_env::command("date")
         .args(["-u", "+%Y-%m-%dT%H:%M:%SZ"])
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())

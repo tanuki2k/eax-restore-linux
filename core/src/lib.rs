@@ -9,6 +9,7 @@ pub mod engine;
 pub mod fetch;
 pub mod filters;
 pub mod games;
+pub mod host_env;
 pub mod library;
 pub mod panel;
 pub mod prefs;

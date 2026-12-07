@@ -9,7 +9,6 @@ use super::roots::{heroic_dirs, steam_roots, xdg_home};
 use serde_json::Value;
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// One game a Wine launcher runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -741,7 +740,7 @@ fn lutris(home: &Path, out: &mut Vec<LauncherGame>) {
             .unwrap_or_else(|| data.join("runners"));
         let rows = if pga.is_file() {
             // Read-only: a running Lutris keeps the file open.
-            Command::new("sqlite3")
+            crate::host_env::command("sqlite3")
                 .arg("-readonly")
                 .arg("-separator")
                 .arg("\x1f")

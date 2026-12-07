@@ -24,7 +24,7 @@
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// The pinned stable DSOAL build. Advancing it after testing a newer
 /// archive build is part of the release routine.
@@ -272,7 +272,7 @@ impl Default for Curl {
 
 impl Curl {
     fn run(&self, args: &[&str]) -> (bool, String) {
-        match Command::new(&self.program)
+        match crate::host_env::command(&self.program)
             .args(args)
             .stdin(Stdio::null())
             .stderr(Stdio::null())
@@ -330,7 +330,7 @@ impl Net for Curl {
 }
 
 fn unzip(args: &[&std::ffi::OsStr]) -> bool {
-    Command::new("unzip")
+    crate::host_env::command("unzip")
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

@@ -9,7 +9,7 @@
 use super::target::{Launcher, Target};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 /// One process, read from `/proc`.
@@ -132,7 +132,7 @@ impl Control {
 
     pub fn running(&self) -> bool {
         if self.flatpak {
-            return Command::new("flatpak")
+            return crate::host_env::command("flatpak")
                 .args(["ps", "--columns=application"])
                 .stderr(Stdio::null())
                 .output()
@@ -207,7 +207,7 @@ impl Control {
             ]),
             (Launcher::Steam, false) => spawn_detached(&["timeout", "20", "steam", "-shutdown"]),
             (Launcher::Heroic, true) => {
-                let _ = Command::new("flatpak")
+                let _ = crate::host_env::command("flatpak")
                     .args(["kill", Launcher::Heroic.flatpak_id()])
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
@@ -217,7 +217,7 @@ impl Control {
                 for p in processes(&self.proc_root) {
                     // Electron's helpers (--type=…) go with the main process.
                     if is_heroic(&p.args) && !p.flatpak && !p.args.contains("--type=") {
-                        let _ = Command::new("kill")
+                        let _ = crate::host_env::command("kill")
                             .args(["-TERM", &p.pid.to_string()])
                             .stderr(Stdio::null())
                             .status();
@@ -237,7 +237,7 @@ impl Control {
 }
 
 fn spawn_detached(cmd: &[&str]) {
-    let _ = Command::new(cmd[0])
+    let _ = crate::host_env::command(cmd[0])
         .args(&cmd[1..])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -248,7 +248,7 @@ fn spawn_detached(cmd: &[&str]) {
 /// Starts a launcher again, detached from this program so it keeps running
 /// after it ends.
 pub fn reopen(cmd: &[String]) -> bool {
-    Command::new("setsid")
+    crate::host_env::command("setsid")
         .arg("-f")
         .args(cmd)
         .stdin(Stdio::null())

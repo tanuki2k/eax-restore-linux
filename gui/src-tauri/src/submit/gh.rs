@@ -24,8 +24,8 @@ pub fn run_program(
     limit: Duration,
 ) -> Result<Out, String> {
     use std::io::{Read, Write};
-    use std::process::{Command, Stdio};
-    let mut child = Command::new(program)
+    use std::process::Stdio;
+    let mut child = eax_restore::host_env::command(program)
         .args(args)
         .stdin(if stdin.is_some() {
             Stdio::piped()

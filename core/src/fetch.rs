@@ -6,7 +6,6 @@ use crate::db::Database;
 use anyhow::{anyhow, bail, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// "dev" for the rolling prerelease build, set by CI; otherwise "stable".
 pub const CHANNEL: &str = match option_env!("EAX_RESTORE_CHANNEL") {
@@ -42,7 +41,7 @@ fn refresh_cached(
 }
 
 pub fn curl_database(url: &str) -> Result<Vec<u8>> {
-    let out = Command::new("curl")
+    let out = crate::host_env::command("curl")
         .args([
             "-fsSL",
             "--compressed",

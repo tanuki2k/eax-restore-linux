@@ -3,7 +3,7 @@
 use crate::{model, state};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// The folder of the game a card's key names.
 pub fn folder_of(home: &Path, own_db: Option<&Path>, key: &str) -> Result<PathBuf, String> {
@@ -34,7 +34,7 @@ pub fn open(path: &Path) -> Result<(), String> {
 
 /// Asks the desktop to open a path or an address.
 pub fn open_target(target: &std::ffi::OsStr) -> Result<(), ()> {
-    Command::new("xdg-open")
+    eax_restore::host_env::command("xdg-open")
         .arg(target)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

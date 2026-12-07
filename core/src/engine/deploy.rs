@@ -7,11 +7,10 @@ use super::{files, manifest};
 use std::collections::HashSet;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// The local time as `YYYYmmdd_HHMMSS`, for a backup's name, as `date` gives it.
 pub fn timestamp() -> String {
-    Command::new("date")
+    crate::host_env::command("date")
         .arg("+%Y%m%d_%H%M%S")
         .output()
         .ok()

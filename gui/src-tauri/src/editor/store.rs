@@ -257,7 +257,7 @@ pub fn promote(home: &Home, id: &str, from: &str, to: &str) -> Result<(), String
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let git = |args: &[&std::ffi::OsStr]| {
-        std::process::Command::new("git")
+        eax_restore::host_env::command("git")
             .args(args)
             .current_dir(home.root())
             .output()

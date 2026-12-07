@@ -327,7 +327,7 @@ pub fn mount_of(dir: &Path) -> Option<Mount> {
             .and_then(|l| l.split(' ').next())
             .unwrap_or_default()
             .to_string();
-        let out = std::process::Command::new("lsblk")
+        let out = crate::host_env::command("lsblk")
             .args(["-no", "FSTYPE", &source])
             .stderr(std::process::Stdio::null())
             .output();

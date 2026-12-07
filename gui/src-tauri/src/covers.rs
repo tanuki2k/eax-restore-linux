@@ -10,7 +10,6 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 const RETRY_AFTER: Duration = Duration::from_secs(7 * 24 * 3600);
@@ -348,7 +347,7 @@ pub fn fetch(
 
 /// One download with curl, the way the rest of the app fetches things.
 pub fn curl(url: &str) -> Option<Vec<u8>> {
-    let out = Command::new("curl")
+    let out = eax_restore::host_env::command("curl")
         .args([
             "-fsSL",
             "--proto",
@@ -370,7 +369,7 @@ pub fn curl_auth(url: &str, key: &str) -> Option<Vec<u8>> {
     use std::io::Write;
     use std::process::Stdio;
     let config = curl_config(url, key)?;
-    let mut child = Command::new("curl")
+    let mut child = eax_restore::host_env::command("curl")
         .args([
             "-fsS",
             "--connect-timeout",

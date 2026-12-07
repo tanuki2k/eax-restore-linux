@@ -10,7 +10,7 @@ use std::fs;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub const BINARY: &str = "eax-restore-linux-tui-x86_64";
 pub const BASE: &str = "https://github.com/tanuki2k/eax-restore-linux/releases/download/nightly";
@@ -32,7 +32,7 @@ pub fn wanted() -> bool {
 
 /// The text of a small file, or none on any failure.
 fn fetch_text(curl: &str, url: &str) -> Option<String> {
-    let out = Command::new(curl)
+    let out = crate::host_env::command(curl)
         .args(["-fsSL", "--max-time", "5", url])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -102,7 +102,7 @@ fn download(curl: &str, tmp: &Path) -> Result<(), Failed> {
         .and_then(|t| t.split_whitespace().next().map(str::to_lowercase))
         .filter(|s| s.len() == 64)
         .ok_or(Failed::Download)?;
-    let ok = Command::new(curl)
+    let ok = crate::host_env::command(curl)
         .args(["-fsSL", "--max-time", "120", "-o"])
         .arg(tmp)
         .arg(url(BINARY))
@@ -122,7 +122,9 @@ fn download(curl: &str, tmp: &Path) -> Result<(), Failed> {
 pub fn restart(exe: &Path) -> std::io::Error {
     use std::os::unix::process::CommandExt;
     let _ = std::io::stdout().flush();
-    Command::new(exe).args(std::env::args_os().skip(1)).exec()
+    crate::host_env::command(exe)
+        .args(std::env::args_os().skip(1))
+        .exec()
 }
 
 /// The running binary's path, read before it's replaced (afterwards Linux

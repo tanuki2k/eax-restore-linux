@@ -18,7 +18,7 @@ use crate::engine::wine::Runner;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub const BUG_REPORT_PAGE: &str = "https://github.com/tanuki2k/eax-restore-linux/issues";
 pub const BUG_REPORT_URL: &str =
@@ -47,7 +47,7 @@ pub fn disabled() -> bool {
 
 /// One line of a command's output, or none when it isn't there or fails.
 fn first_line(prog: &str, args: &[&str]) -> Option<String> {
-    let out = Command::new(prog)
+    let out = crate::host_env::command(prog)
         .args(args)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -334,7 +334,7 @@ fn header(home: &Path, what: &str) -> String {
     let protontricks = first_line("protontricks", &["--version"])
         .map(|v| format!("{v} (native)"))
         .or_else(|| {
-            let info = Command::new("flatpak")
+            let info = crate::host_env::command("flatpak")
                 .args(["info", "com.github.Matoking.protontricks"])
                 .stdin(Stdio::null())
                 .stderr(Stdio::null())

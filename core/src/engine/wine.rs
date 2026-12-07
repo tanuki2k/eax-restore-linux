@@ -85,7 +85,7 @@ impl Prefix {
     }
 
     fn protontricks(cmd: &[String]) -> Command {
-        let mut c = Command::new(&cmd[0]);
+        let mut c = crate::host_env::command(&cmd[0]);
         c.args(&cmd[1..]);
         c
     }
@@ -128,7 +128,7 @@ impl Prefix {
             }
             Some(Runner::Wine { wine, .. }) if self.path.join("drive_c").is_dir() => {
                 self.log_line(&format!("{} regedit {}", wine.display(), reg.display()));
-                let mut c = Command::new(wine);
+                let mut c = crate::host_env::command(wine);
                 c.env("WINEPREFIX", &self.path).arg("regedit").arg(reg);
                 self.run(c)
             }
@@ -154,7 +154,7 @@ impl Prefix {
             }
             Some(Runner::Wine { wine, wineserver }) => {
                 let server = Self::wineserver(wine, wineserver.as_deref());
-                let mut c = Command::new("timeout");
+                let mut c = crate::host_env::command("timeout");
                 c.env("WINEPREFIX", &self.path)
                     .arg("60")
                     .arg(server)
@@ -182,7 +182,7 @@ impl Prefix {
             }
             Some(Runner::Wine { wine, wineserver }) => {
                 // --force gets past winetricks' safety blocks in Heroic's prefixes.
-                let mut c = Command::new("winetricks");
+                let mut c = crate::host_env::command("winetricks");
                 c.env("WINEPREFIX", &self.path)
                     .env("WINE", wine)
                     .env(
@@ -219,7 +219,7 @@ impl Prefix {
                 self.run(self.protontricks_line(cmd, app_id, &format!("wine{line}")))
             }
             Some(Runner::Wine { wine, .. }) if !self.path.as_os_str().is_empty() => {
-                let mut c = Command::new(wine);
+                let mut c = crate::host_env::command(wine);
                 c.env("WINEPREFIX", &self.path).args(args);
                 self.run(c)
             }
@@ -236,7 +236,7 @@ impl Prefix {
                 self.run(self.protontricks_line(cmd, app_id, &line))
             }
             Some(Runner::Wine { wine, .. }) => {
-                let mut c = Command::new(wine);
+                let mut c = crate::host_env::command(wine);
                 c.env("WINEPREFIX", &self.path)
                     .arg(exe)
                     .args(flags)
@@ -258,7 +258,7 @@ impl Prefix {
                 self.run(c)
             }
             Some(Runner::Wine { wine, wineserver }) => {
-                let mut c = Command::new("winetricks");
+                let mut c = crate::host_env::command("winetricks");
                 c.env("WINEPREFIX", &self.path)
                     .env("WINE", wine)
                     .env(
@@ -284,7 +284,7 @@ impl Prefix {
                 &format!("wine reg query \"{hive}\" /s /f \"Visual C++\" /d"),
             ),
             Some(Runner::Wine { wine, .. }) => {
-                let mut c = Command::new(wine);
+                let mut c = crate::host_env::command(wine);
                 c.env("WINEPREFIX", &self.path).args([
                     "reg",
                     "query",
@@ -308,7 +308,7 @@ impl Prefix {
                 self.protontricks_line(cmd, app_id, &format!("wine reg delete \"{key}\" /f"))
             }
             Some(Runner::Wine { wine, .. }) => {
-                let mut c = Command::new(wine);
+                let mut c = crate::host_env::command(wine);
                 c.env("WINEPREFIX", &self.path)
                     .args(["reg", "delete", key, "/f"]);
                 c
@@ -361,7 +361,7 @@ pub fn protontricks_sees(protontricks: &[String], app_id: &str, prefix: &Path) -
 
 fn steam_prefix_from_protontricks(protontricks: &[String], app_id: &str) -> Option<PathBuf> {
     let (program, args) = protontricks.split_first()?;
-    let out = Command::new(program)
+    let out = crate::host_env::command(program)
         .args(args)
         .arg("-c")
         .arg("echo $WINEPREFIX")

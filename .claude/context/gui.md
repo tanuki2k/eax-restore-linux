@@ -43,6 +43,9 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   embeds `gui/dist`): `cd gui && npm ci && npm run check && npm test && npm run build`, then
   `cd gui/src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
   && cargo test --locked`.
+- **Starting programs:** use `eax_restore::host_env::command`, never `Command::new`. The
+  AppImage sets `PYTHONHOME`, `LD_LIBRARY_PATH` and more, which stop protontricks and would
+  follow a reopened Steam into every game; a test in `core` fails on a raw `Command::new`.
 - **Pins:** `svelte-check` crashes on TypeScript 7, so `typescript` stays on `^5`.
 - **Tools and extras:** `folder.rs` (`folder_of` picks the path and every error sentence; `open`
   spawns `xdg-open`), `review::queue_sound_log` (parks `Panel::sound_log_job()`, so the job is the panel's own). The Tools page (`screens/Tools.svelte`,

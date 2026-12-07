@@ -30,7 +30,7 @@ pub fn check(local: Option<u32>, skip: bool, get: &dyn Fn(&str) -> Option<String
 
 /// A small text file with curl, giving up quickly.
 pub fn curl_text(url: &str) -> Option<String> {
-    let out = std::process::Command::new("curl")
+    let out = eax_restore::host_env::command("curl")
         .args(["-fsSL", "--max-time", "5", url])
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

@@ -85,7 +85,7 @@ const MAX_FILES: usize = 5000;
 
 /// The download, by `curl` like the engine's other downloads.
 pub fn curl(url: &str) -> Result<Vec<u8>, String> {
-    let out = std::process::Command::new("curl")
+    let out = eax_restore::host_env::command("curl")
         .args(["-fsSL", "--max-time", "120", url])
         .output()
         .map_err(|e| e.to_string())?;

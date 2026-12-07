@@ -17,7 +17,7 @@ pub struct BuildState {
 }
 
 pub(crate) fn jq_on_path() -> bool {
-    std::process::Command::new("jq")
+    eax_restore::host_env::command("jq")
         .arg("--version")
         .output()
         .is_ok_and(|o| o.status.success())
@@ -125,7 +125,7 @@ fn built_forms(root: &Path, games: serde_json::Map<String, Value>) -> HashMap<St
 
 /// One `jq` run over these games; None when it fails.
 fn run_jq(root: &Path, games: serde_json::Map<String, Value>) -> Option<HashMap<String, Value>> {
-    let mut child = std::process::Command::new("jq")
+    let mut child = eax_restore::host_env::command("jq")
         .args(["-c", "-L"])
         .arg(root.join("tools"))
         .arg(r#"include "game-database"; with_entries(.key as $id | .value |= built_entry($id))"#)
@@ -238,7 +238,7 @@ pub fn stale(home: &Home) -> Vec<String> {
 /// Runs `tools/build-game-database.sh`; the error is what it printed.
 pub fn rebuild(home: &Home) -> Result<String, String> {
     let root = home.root();
-    let out = std::process::Command::new("bash")
+    let out = eax_restore::host_env::command("bash")
         .arg(root.join("tools/build-game-database.sh"))
         .current_dir(root)
         .output()

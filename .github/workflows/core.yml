@@ -6,6 +6,8 @@ on:
     branches-ignore: [dev]
     paths:
       - "core/**"
+      # core's own test checks how the window starts programs too.
+      - "gui/src-tauri/src/**"
       - "src/**"
       # core/tests/config_oracle.rs replays the editors' bats cases, and
       # uninstall_oracle.rs builds the script and runs it in the fake world.
@@ -18,6 +20,8 @@ on:
   pull_request:
     paths:
       - "core/**"
+      # core's own test checks how the window starts programs too.
+      - "gui/src-tauri/src/**"
       - "src/**"
       # core/tests/config_oracle.rs replays the editors' bats cases, and
       # uninstall_oracle.rs builds the script and runs it in the fake world.
