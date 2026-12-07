@@ -1,0 +1,305 @@
+#!/usr/bin/env bats
+# Irori as a launcher of its own: where it keeps its config (native and
+# Flatpak), the three installed-games record files it reads, the prefix it
+# launches a game with, and the Wine build it runs the game on.
+
+load ../helpers
+
+setup() {
+    load_script_functions
+    load_src detection game-database
+    use_temp_home
+    log_cmd() { :; }
+    ROOT="$HOME/.config/irori"
+    FLATPAK="$HOME/.var/app/app.irori.Irori/config/irori"
+}
+
+# Usage: irori_root <dir> — an empty Irori config folder with its store dirs.
+irori_root() { mkdir -p "$1/stores/gog" "$1/stores/legendary" "$1/stores/sideload" "$1/games/gog"; }
+
+# Usage: irori_game [install dir] [app name] — a GOG game in Irori: its library
+# record, its own settings file (named the way Irori names them, after the app
+# name) and an exe. Prints the install dir; its settings file is
+# $ROOT/games/gog/<app name>.json.
+irori_game() {
+    local dir="${1:-$HOME/Games/Test Game}" id="${2:-1207658995}"
+    irori_root "$ROOT"
+    mkdir -p "$dir"
+    : > "$dir/game.exe"
+    jq -n --arg id "$id" --arg p "$dir" '{installed: [{appName: $id, install_path: $p, platform: "windows"}]}' \
+        > "$ROOT/stores/gog/installed.json"
+    printf '%s' "$dir"
+}
+
+# ---- where Irori keeps its config -------------------------------------------
+
+@test "irori_roots: native and Flatpak config folders, each labelled" {
+    irori_root "$ROOT"; irori_root "$FLATPAK"
+    run irori_roots
+    [ "$output" == "$(printf 'native\t%s\nflatpak\t%s' "$ROOT" "$FLATPAK")" ]
+}
+
+@test "irori_roots: nothing when Irori isn't installed, and follows XDG_CONFIG_HOME" {
+    [ -z "$(irori_roots)" ]
+    irori_root "$BATS_TEST_TMPDIR/cfg/irori"
+    XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/cfg" run irori_roots
+    [ "$output" == "$(printf 'native\t%s' "$BATS_TEST_TMPDIR/cfg/irori")" ]
+}
+
+@test "irori_sanitize: the characters Irori replaces, and the ones it keeps" {
+    [ "$(irori_sanitize 'a/b\c:d*e?f"g<h>i|j')" == "a_b_c_d_e_f_g_h_i_j" ]
+    [ "$(irori_sanitize "Baldur's Gate 2")" == "Baldur's Gate 2" ]
+    [ "$(irori_sanitize '...')" == "_" ]
+    [ "$(irori_sanitize '   ')" == "_" ]
+}
+
+# ---- the installed-games records --------------------------------------------
+
+@test "irori_records: GOG, Epic and sideloaded games, one line each" {
+    irori_root "$ROOT"
+    jq -n '{installed: [{appName: "111", install_path: "/g/one", is_dlc: false},
+                        {appName: "222", install_path: "/g/two", is_dlc: true}]}' > "$ROOT/stores/gog/installed.json"
+    jq -n '{epic: {install_path: "/e/one", title: "Epic One", wine_prefix: "/p/epic"},
+           "key-fallback": {install_path: "/e/two", title: "Two"}}' > "$ROOT/stores/legendary/installs.json"
+    jq -n '{version: 1, apps: [{app_name: "sid", title: "Sid", prefix_name: "SidPrefix", install_folder: "/s/sid"},
+                               {app_name: "exe", executable: "/s/exe/game.exe"}]}' > "$ROOT/stores/sideload/library.json"
+    run irori_record_files
+    [ "$output" == "$(printf 'gog\t%s\nlegendary\t%s\nsideload\t%s' \
+        "$ROOT/stores/gog/installed.json" "$ROOT/stores/legendary/installs.json" "$ROOT/stores/sideload/library.json")" ]
+    local out
+    out="$(irori_records gog "$ROOT/stores/gog/installed.json")"
+    [ "${out//$'\x1f'/|}" == "$(printf '%s\n' '/g/one|111||||false' '/g/two|222||||true')" ]
+    out="$(irori_records legendary "$ROOT/stores/legendary/installs.json")"
+    [ "${out//$'\x1f'/|}" == "$(printf '%s\n' '/e/one|epic|Epic One||/p/epic|false' '/e/two|key-fallback|Two|||false')" ]
+    out="$(irori_records sideload "$ROOT/stores/sideload/library.json")"
+    [ "${out//$'\x1f'/|}" == "$(printf '%s\n' '/s/sid|sid|Sid|SidPrefix||false|' '/s/exe|exe||||false|/s/exe/game.exe')" ]
+}
+
+@test "irori_records: an unreadable file gives nothing rather than a broken line" {
+    printf 'not json' > "$BATS_TEST_TMPDIR/bad.json"
+    run irori_records gog "$BATS_TEST_TMPDIR/bad.json"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+}
+
+@test "irori_record_files: one install's records when given a root" {
+    irori_root "$ROOT"; irori_root "$FLATPAK"
+    jq -n '{installed: []}' > "$ROOT/stores/gog/installed.json"
+    jq -n '{apps: []}' > "$FLATPAK/stores/sideload/library.json"
+    run irori_record_files "$FLATPAK"
+    [ "$output" == "$(printf 'sideload\t%s' "$FLATPAK/stores/sideload/library.json")" ]
+    # Without a root, every install's records, native first.
+    run irori_record_files
+    [ "$output" == "$(printf 'gog\t%s\nsideload\t%s' \
+        "$ROOT/stores/gog/installed.json" "$FLATPAK/stores/sideload/library.json")" ]
+}
+
+@test "find_irori_install_path and find_irori_gog_id look the game up by store ID" {
+    irori_root "$ROOT"
+    jq -n '{installed: [{appName: "111", install_path: "/g/one"}, {appName: "222", install_path: "/g/two"}]}' \
+        > "$ROOT/stores/gog/installed.json"
+    [ "$(find_irori_install_path 222)" == "/g/two" ]
+    [ "$(find_irori_gog_id /g/two/)" == "222" ]
+    [ -z "$(find_irori_install_path 999)" ]
+    [ -z "$(find_irori_gog_id /g/none)" ]
+    # A sideloaded game's record carries the exe it launches as a seventh
+    # field; the lookup still reads the line, and the folder comes from the exe.
+    jq -n '{apps: [{app_name: "sid1", title: "Sid", executable: "/s/one/game.exe"}]}' \
+        > "$ROOT/stores/sideload/library.json"
+    [ "$(find_irori_install_path sid1)" == "/s/one" ]
+}
+
+# ---- the prefix Irori launches the game with --------------------------------
+
+@test "irori_prefixes_root: defaultWinePrefixDir, else the install folder's Prefixes" {
+    irori_root "$ROOT"
+    printf '{"defaultInstallPath": "~/Games"}' > "$ROOT/settings.json"
+    [ "$(irori_prefixes_root "$ROOT/settings.json")" == "$HOME/Games/Prefixes" ]
+    printf '{"defaultInstallPath": "~/Games", "defaultWinePrefixDir": "~/Prefixes/"}' > "$ROOT/settings.json"
+    [ "$(irori_prefixes_root "$ROOT/settings.json")" == "$HOME/Prefixes" ]
+    [ -z "$(irori_prefixes_root "$BATS_TEST_TMPDIR/missing.json")" ]
+}
+
+@test "irori_configs_for_prefix: the game settings naming that prefix, as written, with a slash or a ~" {
+    irori_root "$ROOT"; irori_root "$FLATPAK"
+    printf '{"winePrefix": "/p/one"}' > "$ROOT/games/gog/One.json"
+    printf '{"winePrefix": "/p/one/"}' > "$FLATPAK/games/gog/One.json"
+    printf '{"winePrefix": "~/p/two"}' > "$ROOT/games/gog/Two.json"
+    printf '{"winePrefix": "/p/one-other"}' > "$ROOT/games/gog/Three.json"
+    local out
+    out="$(irori_configs_for_prefix /p/one | sort)"
+    [ "$out" == "$(printf '%s\n%s' "$FLATPAK/games/gog/One.json" "$ROOT/games/gog/One.json" | sort)" ]
+    out="$(irori_configs_for_prefix "$HOME/p/two")"
+    [ "$out" == "$ROOT/games/gog/Two.json" ]
+}
+
+# detect_irori_prefix_verbose reports progress on stderr and its one data
+# line on stdout, so run goes through a wrapper that drops the progress.
+irori_detect() { detect_irori_prefix_verbose "$1" 2>/dev/null; }
+
+@test "detect_irori_prefix_verbose: the game's prefix, ID, source, title, root and runner" {
+    local dir; dir="$(irori_game)"
+    mkdir -p "$dir/prefix"
+    printf '{"winePrefix": "%s/prefix"}' "$dir" > "$ROOT/games/gog/1207658995.json"
+    run irori_detect "$dir"
+    [ "$output" == "$(printf '%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s' \
+        "$dir/prefix" "1207658995" "1207658995" "explicit" "Test Game" "$ROOT" "gog")" ]
+}
+
+@test "detect_irori_prefix_verbose: a game with no prefix of its own gets the global one" {
+    local dir; dir="$(irori_game)"
+    printf '{"winePrefix": "%s/Global"}' "$HOME" > "$ROOT/settings.json"
+    run irori_detect "$dir"
+    IFS=$'\x1f' read -r prefix _gog _id source _title _root _runner <<< "$output"
+    [ "$prefix" == "$HOME/Global" ]
+    [ "$source" == "global" ]
+}
+
+@test "detect_irori_prefix_verbose: GOG's launch records name the prefix Irori really used" {
+    local dir; dir="$(irori_game)"
+    printf '{"1207658995": {"prefix": "%s/From Context"}}' "$dir" > "$ROOT/stores/gog/wine_contexts.json"
+    jq -n '{"/p/setup": {games: {"1207658995": true}}}' > "$ROOT/stores/gog/prefix_setup.json"
+    printf '{"defaultInstallPath": "%s/Games"}' "$HOME" > "$ROOT/settings.json"
+    run irori_detect "$dir"
+    IFS=$'\x1f' read -r prefix _gog _id source _title _root _runner <<< "$output"
+    [ "$prefix" == "$dir/From Context" ]
+    [ "$source" == "record" ]
+}
+
+@test "detect_irori_prefix_verbose: with no settings at all, the default prefix folder is named" {
+    local dir; dir="$(irori_game)"
+    printf '{"defaultInstallPath": "%s/Games"}' "$HOME" > "$ROOT/settings.json"
+    run irori_detect "$dir"
+    IFS=$'\x1f' read -r prefix _gog _id source title _root _runner <<< "$output"
+    [ "$prefix" == "$HOME/Games/Prefixes/Test Game" ]
+    [ "$source" == "default" ]
+    [ "$title" == "Test Game" ]
+}
+
+@test "detect_irori_prefix_verbose: a game Irori doesn't know gives nothing" {
+    irori_root "$ROOT"
+    run irori_detect "$HOME/Games/Unknown"
+    [ -z "$output" ]
+}
+
+@test "detect_irori_prefix_verbose: a DLC in its base game's folder loses to the base game" {
+    local dir="$HOME/Games/Base"
+    irori_root "$ROOT"; mkdir -p "$dir/System"
+    jq -n --arg p "$dir" '{installed: [{appName: "base", install_path: $p, is_dlc: false},
+                                       {appName: "dlc", install_path: $p, is_dlc: true}]}' \
+        > "$ROOT/stores/gog/installed.json"
+    run irori_detect "$dir/System"
+    IFS=$'\x1f' read -r _prefix gog _id _source _title _root _runner <<< "$output"
+    [ "$gog" == "base" ]
+}
+
+@test "detect_irori_prefix_verbose: a game only the Flatpak Irori knows is read from the Flatpak settings" {
+    irori_root "$ROOT"; irori_root "$FLATPAK"
+    local dir="$HOME/Games/Flat"
+    mkdir -p "$dir"
+    jq -n --arg p "$dir" '{installed: [{appName: "500", install_path: $p}]}' \
+        > "$FLATPAK/stores/gog/installed.json"
+    printf '{"winePrefix": "%s/Flat Global"}' "$HOME" > "$FLATPAK/settings.json"
+    # The native Irori is installed too, with its own settings. Reading the
+    # records of both installs while walking one would resolve this game
+    # against the native settings and report the native root, putting the DLL
+    # override in an Irori that doesn't launch the game.
+    printf '{"winePrefix": "%s/Native Global"}' "$HOME" > "$ROOT/settings.json"
+    run irori_detect "$dir"
+    IFS=$'\x1f' read -r prefix _gog _id source _title root _runner <<< "$output"
+    [ "$prefix" == "$HOME/Flat Global" ]
+    [ "$source" == "global" ]
+    [ "$root" == "$FLATPAK" ]
+}
+
+# ---- what the prefix step sets ----------------------------------------------
+
+@test "_env_find_irori_prefix: fills Irori's variables and clears the other launchers'" {
+    local dir; dir="$(irori_game)"
+    mkdir -p "$dir/prefix"
+    printf '{"winePrefix": "%s/prefix"}' "$dir" > "$ROOT/games/gog/1207658995.json"
+    GAME_DIR="$dir"; PREFIX_PATH=""; HEROIC_GAME_ID="999"; HEROIC_APP_NAME="999"; WINE_LAUNCHER="Lutris"
+    WINE_LAUNCHER_WINE="/stale/bin/wine"
+    confirm() { return 0; }
+    local attempt_auto_detect=1
+    _env_find_irori_prefix > /dev/null
+    [ "$IRORI_GAME_ID" == "1207658995" ]
+    [ "$IRORI_APP_NAME" == "1207658995" ]
+    [ "$IRORI_STORE" == "gog" ]
+    [ "$IRORI_RUNNER" == "gog" ]
+    [ "$IRORI_ROOT" == "$ROOT" ]
+    [ "$IRORI_EXPECTED_PREFIX" == "$dir/prefix" ]
+    [ "$IRORI_PREFIX_SOURCE" == "explicit" ]
+    [ -z "$HEROIC_GAME_ID" ] && [ -z "$HEROIC_APP_NAME" ]
+    [ -z "$WINE_LAUNCHER" ] && [ -z "$WINE_LAUNCHER_WINE" ]
+    [ "$PREFIX_PATH" == "$dir/prefix" ]
+}
+
+@test "_env_find_irori_prefix: an Epic game's ID isn't handed back as a GOG ID" {
+    irori_root "$ROOT"
+    mkdir -p "$HOME/Games/Epic"
+    jq -n --arg p "$HOME/Games/Epic" '{epic: {install_path: $p, app_name: "epic", title: "Epic", wine_prefix: "/p/epic"}}' \
+        > "$ROOT/stores/legendary/installs.json"
+    GAME_DIR="$HOME/Games/Epic"; PREFIX_PATH=""
+    confirm() { return 0; }
+    local attempt_auto_detect=0
+    _env_find_irori_prefix > /dev/null
+    [ "$IRORI_STORE" == "epic" ]
+    [ "$IRORI_GAME_ID" == "epic" ]
+    [ "$IRORI_RUNNER" == "legendary" ]
+}
+
+@test "_env_find_irori_prefix: a game Irori doesn't know leaves it unset" {
+    irori_root "$ROOT"
+    GAME_DIR="$HOME/Games/Unknown"
+    local attempt_auto_detect=0
+    ! _env_find_irori_prefix > /dev/null
+    [ -z "$IRORI_GAME_ID" ]
+}
+
+# ---- the Wine build Irori runs the game on ----------------------------------
+
+@test "resolve_irori_runner: the game's own Wine build wins over the global one" {
+    local dir; dir="$(irori_game)"
+    mkdir -p "$dir/wine-ge/bin" "$HOME/wine-global/bin"
+    printf '#!/bin/sh\n' > "$dir/wine-ge/bin/wine"; chmod +x "$dir/wine-ge/bin/wine"
+    printf '#!/bin/sh\n' > "$dir/wine-ge/bin/wineserver"; chmod +x "$dir/wine-ge/bin/wineserver"
+    printf '#!/bin/sh\n' > "$HOME/wine-global/bin/wine"; chmod +x "$HOME/wine-global/bin/wine"
+    printf '{"wineVersion": {"bin": "%s/wine-ge/bin/wine", "type": "wine", "name": "GE-Proton"}}' "$dir" \
+        > "$ROOT/games/gog/1207658995.json"
+    printf '{"wineVersion": {"bin": "%s/wine-global/bin/wine", "type": "wine", "name": "System"}}' "$HOME" \
+        > "$ROOT/settings.json"
+    IRORI_ROOT="$ROOT"; IRORI_RUNNER="gog"; IRORI_GAME_ID="1207658995"; WINE_CMD=""; WINESERVER_CMD=""
+    resolve_irori_runner > /dev/null
+    [ "$WINE_CMD" == "$dir/wine-ge/bin/wine" ]
+    [ "$WINESERVER_CMD" == "$dir/wine-ge/bin/wineserver" ]
+    [ "$IRORI_RUNNER_TYPE" == "wine" ]
+}
+
+@test "resolve_irori_runner: a Proton build resolves to its files/bin/wine" {
+    local dir; dir="$(irori_game)"
+    # Irori points a Proton build's wineVersion.bin at the proton script, not
+    # at the Wine binary inside it.
+    mkdir -p "$HOME/Proton/files/bin"
+    printf '#!/bin/sh\n' > "$HOME/Proton/proton"; chmod +x "$HOME/Proton/proton"
+    printf '#!/bin/sh\n' > "$HOME/Proton/files/bin/wine"; chmod +x "$HOME/Proton/files/bin/wine"
+    printf '{"wineVersion": {"bin": "%s/Proton/proton", "type": "proton", "name": "Proton"}}' "$HOME" \
+        > "$ROOT/settings.json"
+    IRORI_ROOT="$ROOT"; IRORI_RUNNER="gog"; IRORI_GAME_ID="1207658995"; WINE_CMD=""; WINESERVER_CMD=""
+    resolve_irori_runner > /dev/null
+    [ "$WINE_CMD" == "$HOME/Proton/files/bin/wine" ]
+    [ "$IRORI_RUNNER_TYPE" == "proton" ]
+    [ "$(runner_label)" == "Proton" ]
+}
+
+@test "resolve_irori_runner: a game's settings without a Wine binary fall back to the global one" {
+    local dir; dir="$(irori_game)"
+    mkdir -p "$HOME/wine-global/bin"
+    printf '#!/bin/sh\n' > "$HOME/wine-global/bin/wine"; chmod +x "$HOME/wine-global/bin/wine"
+    printf '{"wineVersion": {"type": "wine", "name": "No binary"}}' > "$ROOT/games/gog/1207658995.json"
+    printf '{"wineVersion": {"bin": "%s/wine-global/bin/wine", "type": "wine", "name": "System"}}' "$HOME" \
+        > "$ROOT/settings.json"
+    IRORI_ROOT="$ROOT"; IRORI_RUNNER="gog"; IRORI_GAME_ID="1207658995"; WINE_CMD=""
+    resolve_irori_runner > /dev/null
+    [ "$WINE_CMD" == "$HOME/wine-global/bin/wine" ]
+}
