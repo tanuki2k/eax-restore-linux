@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 pub enum Launcher {
     Steam,
     Heroic,
+    Irori,
 }
 
 impl Launcher {
@@ -20,6 +21,7 @@ impl Launcher {
         match self {
             Launcher::Steam => "steam",
             Launcher::Heroic => "heroic",
+            Launcher::Irori => "irori",
         }
     }
 
@@ -27,6 +29,7 @@ impl Launcher {
         match self {
             Launcher::Steam => "Steam",
             Launcher::Heroic => "Heroic",
+            Launcher::Irori => "Irori",
         }
     }
 
@@ -34,6 +37,7 @@ impl Launcher {
         match key {
             "steam" => Some(Launcher::Steam),
             "heroic" => Some(Launcher::Heroic),
+            "irori" => Some(Launcher::Irori),
             _ => None,
         }
     }
@@ -42,6 +46,7 @@ impl Launcher {
         match self {
             Launcher::Steam => "com.valvesoftware.Steam",
             Launcher::Heroic => "com.heroicgameslauncher.hgl",
+            Launcher::Irori => "com.irori_launcher.Irori",
         }
     }
 }
@@ -148,6 +153,19 @@ impl Target {
         (t.get() != Held::NoApp).then_some(t)
     }
 
+    /// An Irori game's target in the Irori config folder `root`, for the game
+    /// ID `id` in library `library`.
+    pub fn irori(root: &Path, library: &str, id: &str) -> Option<Self> {
+        Some(Target {
+            launcher: Launcher::Irori,
+            file: root
+                .join("games")
+                .join(library)
+                .join(format!("{}.json", super::irori::sanitize(id))),
+            id: id.to_string(),
+        })
+    }
+
     pub fn get(&self) -> Held {
         match self.launcher {
             Launcher::Steam => match vdf::get_file(&self.file, &self.id) {
@@ -156,6 +174,11 @@ impl Target {
                 LaunchOptions::Set(s) => Held::Set(s),
             },
             Launcher::Heroic => self.env(super::OVERRIDE_VAR),
+            Launcher::Irori => match super::irori::get_override(&self.file) {
+                super::EnvValue::NoApp => Held::NoApp,
+                super::EnvValue::Absent => Held::Absent,
+                super::EnvValue::Set(s) => Held::Set(s),
+            },
         }
     }
 
@@ -164,20 +187,35 @@ impl Target {
         match self.launcher {
             Launcher::Steam => vdf::set_file(&self.file, &self.id, value),
             Launcher::Heroic => self.set_env(super::OVERRIDE_VAR, value),
+            Launcher::Irori => super::irori::set_override_file(&self.file, value),
         }
     }
 
-    /// A Heroic environment variable.
+    /// A Heroic or Irori environment variable.
     pub fn env(&self, var: &str) -> Held {
-        match heroic::get_env(&self.file, &self.id, var) {
-            EnvValue::NoApp => Held::NoApp,
-            EnvValue::Absent => Held::Absent,
-            EnvValue::Set(s) => Held::Set(s),
+        match self.launcher {
+            Launcher::Heroic => match heroic::get_env(&self.file, &self.id, var) {
+                EnvValue::NoApp => Held::NoApp,
+                EnvValue::Absent => Held::Absent,
+                EnvValue::Set(s) => Held::Set(s),
+            },
+            Launcher::Irori => match super::irori::get_env(&self.file, var) {
+                super::EnvValue::NoApp => Held::NoApp,
+                super::EnvValue::Absent => Held::Absent,
+                super::EnvValue::Set(s) => Held::Set(s),
+            },
+            Launcher::Steam => Held::NoApp,
         }
     }
 
     pub fn set_env(&self, var: &str, value: Option<&str>) -> Result<()> {
-        heroic::set_env_file(&self.file, &self.id, var, value)
+        match self.launcher {
+            Launcher::Heroic => heroic::set_env_file(&self.file, &self.id, var, value),
+            Launcher::Irori => super::irori::set_env_file(&self.file, var, value),
+            Launcher::Steam => {
+                anyhow::bail!("Steam environment variables belong in launch options")
+            }
+        }
     }
 
     /// Whether the file belongs to the Flatpak copy of the launcher: decided

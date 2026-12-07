@@ -406,8 +406,8 @@ impl Panel {
         });
         out.push(line(Check::Ok, "Location", tilde(&f.game_dir)));
 
-        match (f.store, &f.heroic) {
-            (Some(Store::Steam), _) => {
+        match (f.store, &f.heroic, &f.irori) {
+            (Some(Store::Steam), _, _) => {
                 out.push(line(Check::Ok, "Store", "Steam".into()));
                 out.push(line(Check::Ok, "ID", f.id.clone()));
             }
@@ -422,7 +422,19 @@ impl Panel {
                     out.push(line(Check::Ok, "ID", f.id.clone()));
                 }
             }
-            (Some(Store::Gog), _) | (_, Some(_)) => {
+            (Some(Store::Gog), _, Some(_)) => {
+                out.push(line(Check::Ok, "Store", "GOG, through Irori".into()));
+                if !f.id.is_empty() {
+                    out.push(line(Check::Ok, "ID", f.id.clone()));
+                }
+            }
+            (_, _, Some(_)) => {
+                out.push(line(Check::Ok, "Store", "Irori".into()));
+                if !f.id.is_empty() {
+                    out.push(line(Check::Ok, "ID", f.id.clone()));
+                }
+            }
+            (Some(Store::Gog), _, _) | (_, Some(_), _) => {
                 out.push(line(Check::Ok, "Store", "GOG, through Heroic".into()));
                 if !f.id.is_empty() {
                     out.push(line(Check::Ok, "ID", f.id.clone()));
@@ -829,6 +841,10 @@ impl Panel {
                 Launcher::Heroic => (
                     "Heroic's environment variables",
                     "Adds WINEDLLOVERRIDES to the game's environment variables in Heroic.",
+                ),
+                Launcher::Irori => (
+                    "Irori's environment variables",
+                    "Adds WINEDLLOVERRIDES to the game's environment variables in Irori.",
                 ),
             };
             over.push((l.into(), h.into()));
@@ -1817,6 +1833,39 @@ mod tests {
         assert_eq!(prefix.level, Check::Fail);
         assert_eq!(prefix.value, "none yet: run the game once");
         assert_eq!(p.preflight_verdict(), "Not ready.");
+    }
+
+    #[test]
+    fn the_preflight_names_irori_as_the_games_store_launcher() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let mut p = ready(&home);
+        p.facts.store = Some(Store::Gog);
+        p.facts.id = "100".into();
+        p.facts.irori = Some(crate::engine::irori::IroriGame {
+            prefix: None,
+            source: None,
+            gog_app: "100".into(),
+            id: "100".into(),
+            title: "Test Game".into(),
+            root: home.join(".config/irori"),
+            library: crate::engine::irori::Library::Gog,
+        });
+        p.facts.launcher = Some(
+            crate::engine::launcher::target::Target::irori(
+                &home.join(".config/irori"),
+                "gog",
+                "100",
+            )
+            .unwrap(),
+        );
+
+        let store = p
+            .status_lines()
+            .into_iter()
+            .find(|line| line.label == "Store")
+            .unwrap();
+        assert_eq!(store.value, "GOG, through Irori");
     }
 
     #[test]

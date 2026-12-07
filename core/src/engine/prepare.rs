@@ -9,6 +9,7 @@ use super::eax_unified;
 use super::files;
 use super::identify::{identify_game_dir, Identified, Store};
 use super::install::{self, Engine, Override, Plan, Vcrun};
+use super::irori::{self, IroriGame};
 use super::launcher::target::Target;
 use super::speakers::{Listening, Speakers};
 use super::vcrun;
@@ -29,6 +30,7 @@ pub struct Facts {
     pub store: Option<Store>,
     pub id: String,
     pub heroic: Option<HeroicGame>,
+    pub irori: Option<IroriGame>,
     /// The Lutris, Bottles or Faugus game, for one Heroic doesn't know.
     pub wine_launcher: Option<LauncherGame>,
     pub prefix: Option<PathBuf>,
@@ -168,6 +170,7 @@ pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &
         store: None,
         id: String::new(),
         heroic: None,
+        irori: None,
         wine_launcher: None,
         prefix: None,
         runner: None,
@@ -226,10 +229,11 @@ pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &
             }
         }
     } else {
+        f.irori = irori::game(game_dir, home);
         f.heroic = detect::heroic_game(game_dir, home);
         // Not in Heroic's library: Lutris, Bottles or Faugus may run it, and
         // then its DLL override goes in the registry (no launcher target).
-        if f.heroic.is_none() {
+        if f.heroic.is_none() && f.irori.is_none() {
             f.wine_launcher = wine_launchers::for_dir(home, game_dir);
         }
         if let Some(w) = &f.wine_launcher {
@@ -255,6 +259,14 @@ pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &
             }
             f.launcher = Target::heroic(&h.root, &h.id);
         }
+        if let Some(i) = &f.irori {
+            f.prefix = i.prefix.clone();
+            if !i.gog_app.is_empty() {
+                f.store = Some(Store::Gog);
+                f.id = i.gog_app.clone();
+            }
+            f.launcher = Target::irori(&i.root, i.library.key(), &i.id);
+        }
         let prefix = f.prefix.clone().unwrap_or_default();
         let runner = if let Some(w) = &f.wine_launcher {
             w.wine.clone().map(|wine| {
@@ -265,6 +277,9 @@ pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &
                     ..Default::default()
                 }
             })
+        } else if let Some(i) = &f.irori {
+            let config = wine::irori_runner_config(&i.root, i.library.key(), &i.id);
+            wine::irori_runner(&config)
         } else {
             wine::heroic_runner_config(
                 home,
@@ -457,10 +472,16 @@ impl Facts {
     pub fn summary(&self, home: &Path) -> Vec<(bool, &'static str, String)> {
         let tilde = |p: &Path| crate::library::tilde(p, home);
         let mut out = Vec::new();
-        out.push(match (self.store, &self.heroic) {
-            (Some(Store::Steam), _) => (true, "Store", format!("Steam (AppID {})", self.id)),
-            (_, Some(_)) => (true, "Store", "GOG, through Heroic".to_string()),
-            _ => (false, "Store", "not found in Steam or Heroic".to_string()),
+        out.push(match (self.store, &self.heroic, &self.irori) {
+            (Some(Store::Steam), _, _) => (true, "Store", format!("Steam (AppID {})", self.id)),
+            (Some(Store::Gog), _, Some(_)) => (true, "Store", "GOG, through Irori".to_string()),
+            (_, _, Some(_)) => (true, "Store", "Irori".to_string()),
+            (_, Some(_), _) => (true, "Store", "GOG, through Heroic".to_string()),
+            _ => (
+                false,
+                "Store",
+                "not found in Steam, Heroic or Irori".to_string(),
+            ),
         });
         out.push(match &self.prefix {
             Some(p) => (true, "Prefix", tilde(p)),
@@ -474,7 +495,19 @@ impl Facts {
                     "Proton, through protontricks".to_string(),
                 ),
                 Some(Runner::Wine { wine, .. }) => {
-                    (true, "Runs with", format!("Wine, {}", tilde(wine)))
+                    let launcher = if self.irori.is_some() {
+                        "Irori's"
+                    } else if self.heroic.is_some() {
+                        "Heroic's"
+                    } else {
+                        ""
+                    };
+                    let text = if launcher.is_empty() {
+                        format!("Wine, {}", tilde(wine))
+                    } else {
+                        format!("{launcher} Wine, {}", tilde(wine))
+                    };
+                    (true, "Runs with", text)
                 }
                 None => (
                     false,
@@ -630,5 +663,151 @@ mod tests {
         std::fs::create_dir_all(pfx.join("drive_c")).unwrap();
         let f = gather(&game, None, home, &[]);
         assert_eq!(f.prefix.as_deref(), Some(pfx.as_path()));
+    }
+
+    #[test]
+    fn an_irori_game_uses_its_own_wine_version() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let game = home.join("Games/Irori/Test Game");
+        let prefix = home.join("Prefixes/Test");
+        let irori = home.join(".config/irori");
+        let wine = home.join("runners/custom/bin/wine");
+        let wineserver = home.join("runners/custom/bin/wineserver");
+        put(&game.join("game.exe"), "MZ");
+        std::fs::create_dir_all(prefix.join("drive_c")).unwrap();
+        for path in [&wine, &wineserver] {
+            put(path, "#!/bin/sh\nexit 0\n");
+            let mut permissions = std::fs::metadata(path).unwrap().permissions();
+            use std::os::unix::fs::PermissionsExt;
+            permissions.set_mode(0o755);
+            std::fs::set_permissions(path, permissions).unwrap();
+        }
+        put(
+            &irori.join("stores/gog/installed.json"),
+            &serde_json::json!({"installed": [
+                {"appName": "100", "install_path": game}
+            ]})
+            .to_string(),
+        );
+        put(
+            &irori.join("games/gog/100.json"),
+            &serde_json::json!({
+                "winePrefix": prefix,
+                "wineVersion": {
+                    "type": "wine",
+                    "name": "Custom",
+                    "bin": wine,
+                    "wineserver": wineserver
+                }
+            })
+            .to_string(),
+        );
+
+        let f = gather(&game, None, home, &[]);
+        assert_eq!(
+            f.runner,
+            Some(Runner::Wine {
+                wine: home.join("runners/custom/bin/wine"),
+                wineserver: Some(home.join("runners/custom/bin/wineserver")),
+            })
+        );
+        assert_eq!(
+            f.summary(home)[0],
+            (true, "Store", "GOG, through Irori".into())
+        );
+    }
+
+    #[test]
+    fn an_irori_game_uses_its_own_proton_version() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let game = home.join("Games/Irori/Test Game");
+        let prefix = home.join("Prefixes/Test");
+        let irori = home.join(".config/irori");
+        let proton = home.join("runners/custom/proton");
+        let wine = home.join("runners/custom/files/bin/wine");
+        let wineserver = home.join("runners/custom/files/bin/wineserver");
+        put(&game.join("game.exe"), "MZ");
+        std::fs::create_dir_all(prefix.join("drive_c")).unwrap();
+        for path in [&proton, &wine, &wineserver] {
+            put(path, "#!/bin/sh\nexit 0\n");
+            let mut permissions = std::fs::metadata(path).unwrap().permissions();
+            use std::os::unix::fs::PermissionsExt;
+            permissions.set_mode(0o755);
+            std::fs::set_permissions(path, permissions).unwrap();
+        }
+        put(
+            &irori.join("stores/gog/installed.json"),
+            &serde_json::json!({"installed": [
+                {"appName": "100", "install_path": game}
+            ]})
+            .to_string(),
+        );
+        put(
+            &irori.join("games/gog/100.json"),
+            &serde_json::json!({
+                "winePrefix": prefix,
+                "wineVersion": {
+                    "type": "proton",
+                    "name": "Custom Proton",
+                    "bin": proton
+                }
+            })
+            .to_string(),
+        );
+
+        let f = gather(&game, None, home, &[]);
+        assert_eq!(
+            f.runner,
+            Some(Runner::Wine {
+                wine: home.join("runners/custom/files/bin/wine"),
+                wineserver: Some(home.join("runners/custom/files/bin/wineserver")),
+            })
+        );
+    }
+
+    #[test]
+    fn an_irori_game_without_its_own_wine_version_uses_iroris_global_runner() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let game = home.join("Games/Irori/Test Game");
+        let prefix = home.join("Prefixes/Test");
+        let irori = home.join(".config/irori");
+        let wine = home.join("runners/global/bin/wine");
+        put(&game.join("game.exe"), "MZ");
+        std::fs::create_dir_all(prefix.join("drive_c")).unwrap();
+        put(&wine, "#!/bin/sh\nexit 0\n");
+        let mut permissions = std::fs::metadata(&wine).unwrap().permissions();
+        use std::os::unix::fs::PermissionsExt;
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(&wine, permissions).unwrap();
+        put(
+            &irori.join("stores/gog/installed.json"),
+            &serde_json::json!({"installed": [
+                {"appName": "100", "install_path": game}
+            ]})
+            .to_string(),
+        );
+        put(
+            &irori.join("games/gog/100.json"),
+            &serde_json::json!({"winePrefix": prefix, "wineVersion": {}}).to_string(),
+        );
+        put(
+            &irori.join("settings.json"),
+            &serde_json::json!({
+                "wineVersion": {"type": "wine", "bin": wine}
+            })
+            .to_string(),
+        );
+
+        let f = gather(&game, None, home, &[]);
+        assert_eq!(
+            f.runner,
+            Some(Runner::Wine {
+                wine: home.join("runners/global/bin/wine"),
+                wineserver: None,
+            })
+        );
     }
 }

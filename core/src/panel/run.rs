@@ -410,6 +410,7 @@ impl Worker {
         let what = match c.launcher {
             Launcher::Steam => format!("Steam's launch options for {game}"),
             Launcher::Heroic => format!("Heroic's environment variables for {game}"),
+            Launcher::Irori => format!("Irori's environment variables for {game}"),
         };
         let skip = format!("Choose Skip to {skip_does}.");
         let close_it = format!("Close {label} and this will carry on by itself. {skip}");

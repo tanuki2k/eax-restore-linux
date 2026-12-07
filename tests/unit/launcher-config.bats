@@ -275,6 +275,13 @@ make_irori() {
     [ "$(jq -r '.winePrefix' "$F")" == "~/p" ]
 }
 
+@test "irori: set override creates a missing settings file" {
+    local f="$BATS_TEST_TMPDIR/new/1207658995.json"
+    irori_set_override "$f" 'dsound=n,b'
+    [ "$(irori_get_override "$f")" == "dsound=n,b" ]
+    [ "$(jq -r '.iroriDllOverrides[0].dll' "$f")" == "dsound" ]
+}
+
 @test "irori: __DELETE__ drops the override and keeps the environment variables" {
     make_irori
     irori_set_override "$F" 'dsound=n,b'

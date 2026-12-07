@@ -325,7 +325,7 @@ fn launcher_override(
         r.cpu_limit_set = match t.launcher {
             // Went in with the override.
             Launcher::Steam => true,
-            Launcher::Heroic => match changes::write_env(
+            Launcher::Heroic | Launcher::Irori => match changes::write_env(
                 t,
                 options::CPU_LIMIT_VAR,
                 options::CPU_LIMIT_VALUE,
@@ -513,7 +513,7 @@ fn place(plan: &Plan, path: &Path) -> String {
 pub fn override_where(l: Launcher) -> &'static str {
     match l {
         Launcher::Steam => "Steam's launch options",
-        Launcher::Heroic => "Heroic's environment variables",
+        Launcher::Heroic | Launcher::Irori => "the launcher's environment variables",
     }
 }
 
