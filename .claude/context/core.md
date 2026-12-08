@@ -156,7 +156,9 @@ or EAX Unified out; speakers and settings change in place (`engine/ops.rs`), and
 installed game's EAX Unified row starts on what its manifest records. A DirectMusic row sits beside VC++
 for every game (`engine/directmusic.rs`: winetricks' ten `dm*` parts, plus `dsound` on an OpenAL Soft install, where no DSOAL replaces it); a profile listing `directmusic`
 only starts it on Install it, and a prefix with a real `dmusic.dll` shows Already there. It records nothing and
-uninstall leaves it, so an installed game opens on Skip, and picking Install it reinstalls.
+uninstall leaves it, so an installed game opens on Skip, and picking Install it reinstalls. The GUI's DirectMusic tool adds it on
+its own (`Job::DirectMusic`, `directmusic::standalone_engine`), picking the parts as `src/directmusic-flow.sh` does: `dsound` comes
+too unless DSOAL is already in the game or prefix.
 
 Engine code stays prompt-free: read state, take choices, plan, apply. A game whose profile has no
 EAX to restore (`Eax::none_to_restore`) gets no page.

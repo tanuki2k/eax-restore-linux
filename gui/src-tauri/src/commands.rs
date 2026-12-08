@@ -460,6 +460,28 @@ pub fn queue_sound_log(state: State<'_, AppState>, key: String) -> Result<(), St
 }
 
 #[tauri::command]
+pub async fn directmusic_survey(
+    state: State<'_, AppState>,
+) -> Result<crate::music::MusicDto, String> {
+    let (home, database) = (state.home.clone(), state.database.clone());
+    tauri::async_runtime::spawn_blocking(move || crate::music::survey(&home, database.as_deref()))
+        .await
+        .map_err(|e| format!("The DirectMusic list stopped unexpectedly ({e})."))?
+}
+
+#[tauri::command]
+pub fn queue_directmusic(state: State<'_, AppState>, key: String) -> Result<(), String> {
+    let prefs = Prefs::load_from(state.prefs_file()?);
+    crate::music::queue(
+        &state.home,
+        state.database.as_deref(),
+        prefs,
+        &state.sessions,
+        &key,
+    )
+}
+
+#[tauri::command]
 pub async fn open_folder(
     state: State<'_, AppState>,
     key: String,

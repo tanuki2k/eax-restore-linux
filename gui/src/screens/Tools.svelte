@@ -4,6 +4,8 @@
   import { gamesOnThisPc, installedGames, TOOLS, type InstalledGame, type Tool } from "../lib/tools";
   import { manageText as m, tools as t } from "../lib/strings";
   import ManageInstalls from "../components/ManageInstalls.svelte";
+  import DirectMusic from "../components/DirectMusic.svelte";
+  import { guard } from "../lib/guard.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import Button from "../components/ui/Button.svelte";
   import Card from "../components/ui/Card.svelte";
@@ -46,7 +48,7 @@
 
 <section>
   <PageHeader title={managing ? m.title : tool ? tool.title : t.title}>
-    {#snippet actions()}{#if tool || managing}<Button onclick={() => { tool = null; managing = false; }}>← {t.back}</Button>{/if}{/snippet}
+    {#snippet crumb()}{#if tool || managing}<Button disabled={guard.sending} onclick={() => { tool = null; managing = false; }}>← {t.back}</Button>{/if}{/snippet}
   </PageHeader>
 
   <div class="page">
@@ -54,6 +56,8 @@
 
     {#if managing}
       {#if loading}<p class="mute">…</p>{:else}<ManageInstalls games={present} {onremove} />{/if}
+    {:else if tool?.id === "direct-music"}
+      {#if loading}<p class="mute">…</p>{:else}<DirectMusic cards={present.map((g) => g.card)} />{/if}
     {:else if tool}
       {@const picked = tool}
       <Card title={picked.title}>

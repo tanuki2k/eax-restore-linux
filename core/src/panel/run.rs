@@ -6,6 +6,7 @@
 use super::Job;
 use crate::db::Game;
 use crate::engine::builds::{self, Cache, Curl, Got, Pins};
+use crate::engine::directmusic;
 use crate::engine::host::{Event, SystemHost};
 use crate::engine::install::{self, Engine, Override};
 use crate::engine::installed::Installed;
@@ -304,6 +305,7 @@ fn run_label(jobs: &[Job]) -> &'static str {
         Some(Job::SoundLog(_)) => "Sound log",
         Some(Job::Speakers(_)) => "Speakers",
         Some(Job::Vcrun(_)) => "VC++ runtime",
+        Some(Job::DirectMusic(_)) => "DirectMusic",
         Some(Job::EaxUnified(_)) => "EAX Unified",
         Some(Job::Settings { .. }) => "Game settings",
         None => "Nothing for",
@@ -320,6 +322,7 @@ fn titles(jobs: &[Job]) -> (&'static str, &'static str) {
         Some(Job::EaxUnified(_)) if jobs.len() == 1 => {
             ("EAX Unified installed", "EAX Unified not installed")
         }
+        Some(Job::DirectMusic(_)) => ("DirectMusic installed", "DirectMusic not installed"),
         Some(Job::Install { .. }) => ("Installed", "Not fully installed"),
         Some(Job::Uninstall { .. }) => ("Uninstalled", "Not fully uninstalled"),
         Some(Job::SoundLog(Some(_))) => ("Sound log on", "Sound log not changed"),
@@ -636,6 +639,29 @@ impl Worker {
                 lines.push(format!(
                     "Creative's EAX Unified is installed in {name}'s prefix."
                 ));
+            }
+            Job::DirectMusic(engine) => {
+                if let Some(why) = crate::checks::tools_problem(facts, &name, "try again") {
+                    return Err(why);
+                }
+                if let Some(why) = crate::checks::protontricks_problem(facts, &name) {
+                    return Err(why);
+                }
+                let Some(path) = facts.prefix.clone() else {
+                    return Err(format!("{name} doesn't have a Wine prefix yet. Please launch the game at least once, close it, and try again."));
+                };
+                self.step("Installing DirectMusic into the prefix");
+                let prefix = Prefix {
+                    path,
+                    runner: facts.runner.clone(),
+                    log: self.out.log_path(),
+                };
+                if directmusic::install(&prefix, engine) == directmusic::Outcome::Failed {
+                    return Err(format!(
+                        "DirectMusic didn't install, so it isn't in {name}'s prefix."
+                    ));
+                }
+                lines.push(format!("DirectMusic is in {name}'s prefix."));
             }
             Job::Speakers(new) => {
                 let Some(inst) = inst else {

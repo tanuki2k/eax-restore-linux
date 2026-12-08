@@ -175,6 +175,8 @@ pub enum Job {
     Vcrun(Box<Plan>),
     /// EAX Unified on its own, on a game that has the fix.
     EaxUnified(Box<Plan>),
+    /// DirectMusic on its own, into any game with a prefix.
+    DirectMusic(Engine),
     Speakers(Speakers),
     Settings {
         revert: Vec<RevertGroup>,
@@ -565,6 +567,19 @@ impl Panel {
     pub fn sound_log_job(&self) -> Option<Job> {
         (self.installed.is_some() && self.facts.launcher.is_some())
             .then(|| Job::SoundLog((!self.sound_log_on).then_some(LogLevel::Full)))
+    }
+
+    /// DirectMusic on its own, as the script's Music install tool does it. None
+    /// without a prefix, or when the prefix already has what it needs.
+    pub fn directmusic_job(&self) -> Option<Job> {
+        use crate::engine::directmusic;
+        let prefix = self
+            .facts
+            .prefix
+            .as_deref()
+            .filter(|p| p.join("drive_c").is_dir())?;
+        let engine = directmusic::standalone_engine(&self.facts.game_dir, prefix);
+        (!directmusic::installed(prefix, engine)).then_some(Job::DirectMusic(engine))
     }
 
     /// The install page's verdict line: what happens next.
@@ -2248,6 +2263,25 @@ mod tests {
             "Resurrection of Evil has no prefix yet: run it once"
         );
         assert!(!p.blocked());
+    }
+
+    #[test]
+    fn directmusic_goes_in_without_the_fix_but_only_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = ready(&tmp.path().join("home"));
+        let prefix = tmp.path().join("pfx");
+        p.facts.prefix = Some(prefix.clone());
+        assert!(p.directmusic_job().is_none(), "no drive_c yet");
+        let system = prefix.join("drive_c/windows/syswow64");
+        std::fs::create_dir_all(&system).unwrap();
+        assert!(matches!(
+            p.directmusic_job(),
+            Some(Job::DirectMusic(Engine::OpenAlSoft))
+        ));
+        for dll in ["dmusic.dll", "dsound.dll"] {
+            std::fs::write(system.join(dll), b"MZ the real one").unwrap();
+        }
+        assert!(p.directmusic_job().is_none(), "already there");
     }
 
     #[test]

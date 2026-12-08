@@ -309,6 +309,16 @@ export const openReleasesPage = (): Promise<void> => invoke("open_releases_page"
 export const fetchEditorCovers = (): Promise<number> => invoke("fetch_editor_covers");
 
 export const queueSoundLog = (key: string): Promise<void> => invoke("queue_sound_log", { key });
+
+export interface MusicGame {
+  key: string;
+  engine: "DSOAL" | "OpenAL Soft";
+  state: "installed" | "missing" | "no_prefix";
+  parts: number;
+  dsound: boolean;
+}
+export const directMusicSurvey = (): Promise<{ games: MusicGame[]; parts: string[] }> => invoke("directmusic_survey");
+export const queueDirectMusic = (key: string): Promise<void> => invoke("queue_directmusic", { key });
 export const openFolder = (key: string, prefix = false): Promise<void> => invoke("open_folder", { key, prefix });
 
 // ---- Editor mode

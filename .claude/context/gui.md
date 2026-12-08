@@ -53,8 +53,10 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Pins:** `svelte-check` crashes on TypeScript 7, so `typescript` stays on `^5`.
 - **Tools and extras:** `folder.rs` (`folder_of` picks the path and every error sentence; `open`
   spawns `xdg-open`), `review::queue_sound_log` (parks `Panel::sound_log_job()`, so the job is the panel's own). The Tools page (`screens/Tools.svelte`,
-  `lib/tools.ts`) has no engine calls of its own: a tile picks an installed game and opens its
-  setup page at a row (`data-row`). **Update and Verify were left out on purpose**: the engine has
+  `lib/tools.ts`): most tiles pick an installed game and open its
+  setup page at a row (`data-row`). **DirectMusic is its own table** (`music.rs`, `components/DirectMusic.svelte`): every game on
+  this PC whose profile asks for it, with or without the fix. The window runs the ticked ones one at a time (`queue_directmusic`,
+  then `start_run`) with `guard.sending` locking navigation. VC++ and sound logging are to get the same table. **Update and Verify were left out on purpose**: the engine has
   neither (they were only in the mockup); Apply already reinstalls where it needs to.
 - **Editor mode** (`src-tauri/src/editor/`, `editor_commands.rs`; design in
   `docs/superpowers/specs/2026-12-06-gui-editor-core-design.md`): `format.rs` is a port of the

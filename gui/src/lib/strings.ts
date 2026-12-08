@@ -241,6 +241,34 @@ export const prefixText = {
   done: (name: string) => `Deleted ${owned(name)} prefix.`,
 };
 
+const games = (n: number): string => (n === 1 ? "1 game" : `${n} games`);
+
+export const musicText = {
+  lead: "Some games play their menu and level music through Microsoft's DirectMusic, which Wine doesn't fully provide, so the music is silent. This adds it to a game's Wine prefix. You don't need to install the EAX fix first.",
+  loading: "Checking your games…",
+  none: "None of the games on this PC need DirectMusic.",
+  game: "Games that need it",
+  now: "In the prefix now",
+  willAdd: "Will add",
+  state: { installed: "Installed", missing: "Not installed", no_prefix: "No prefix yet" },
+  launchFirst: "Launch it once, close it, and check again.",
+  nothing: "Nothing to do",
+  parts: (n: number) => `${n} parts`,
+  addsDsound: "includes dsound",
+  waiting: "Waiting",
+  installing: "Installing…",
+  failed: "Didn't install",
+  selected: (n: number) => `${games(n)} selected`,
+  selectAll: "Select all that need it",
+  add: (n: number) => (n === 0 ? "Add DirectMusic" : `Add DirectMusic to ${games(n)}`),
+  checkAgain: "Check again",
+  whatTitle: "What gets added",
+  what: "These parts are installed into the game's prefix.",
+  dsound: "dsound is only added to games where DSOAL isn't installed yet. Installing DSOAL later replaces that dsound.",
+  keptTitle: "DirectMusic stays after an uninstall.",
+  kept: "It can't be removed once installed, so uninstalling the EAX fix leaves it in the prefix.",
+} as const;
+
 export const manageText = {
   title: "Manage installs",
   blurb: "Uninstall EAX from a game, or delete its Wine prefix to start fresh.",

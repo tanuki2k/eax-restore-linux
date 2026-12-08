@@ -41,6 +41,26 @@ fn genuine(prefix: &Path, dll: &str) -> bool {
         .any(|d| is_genuine_dll(&prefix.join("drive_c/windows").join(d).join(dll)))
 }
 
+/// The engine to pick the parts by when DirectMusic goes in on its own, as the
+/// script's Music install tool decides it: with DSOAL in the game or its prefix,
+/// DSOAL's `dsound.dll` is the DirectSound DirectMusic uses. Without it, the
+/// prefix needs Microsoft's, and a DSOAL install that comes later replaces it.
+pub fn standalone_engine(game_dir: &Path, prefix: &Path) -> Engine {
+    let windows = prefix.join("drive_c/windows");
+    let dsoal = [
+        game_dir.to_path_buf(),
+        windows.join("syswow64"),
+        windows.join("system32"),
+    ]
+    .iter()
+    .any(|d| d.join("dsoal-aldrv.dll").exists());
+    if dsoal {
+        Engine::Dsoal
+    } else {
+        Engine::OpenAlSoft
+    }
+}
+
 /// A real dmusic.dll is in the prefix (Wine's own is a stub, with its mark in
 /// it), and for an OpenAL Soft install a real dsound.dll beside it.
 pub fn installed(prefix: &Path, engine: Engine) -> bool {
@@ -75,6 +95,19 @@ mod tests {
         assert!(!installed(tmp.path(), Engine::Dsoal), "Wine's stub");
         dll(tmp.path(), "system32", "dmusic.dll", b"MZ the real one");
         assert!(installed(tmp.path(), Engine::Dsoal));
+    }
+
+    #[test]
+    fn on_its_own_it_adds_dsound_unless_dsoal_is_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (game, prefix) = (tmp.path().join("game"), tmp.path().join("pfx"));
+        std::fs::create_dir_all(&game).unwrap();
+        assert_eq!(standalone_engine(&game, &prefix), Engine::OpenAlSoft);
+        dll(&prefix, "system32", "dsoal-aldrv.dll", b"MZ");
+        assert_eq!(standalone_engine(&game, &prefix), Engine::Dsoal);
+        std::fs::remove_dir_all(&prefix).unwrap();
+        std::fs::write(game.join("dsoal-aldrv.dll"), b"MZ").unwrap();
+        assert_eq!(standalone_engine(&game, &prefix), Engine::Dsoal);
     }
 
     #[test]

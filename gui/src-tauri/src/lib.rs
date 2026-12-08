@@ -8,6 +8,7 @@ mod editor_commands;
 mod folder;
 mod install;
 mod model;
+mod music;
 mod prefix_reset;
 mod review;
 mod runner;
@@ -70,6 +71,8 @@ pub fn run() {
             commands::get_art_key,
             commands::set_art_key,
             commands::queue_sound_log,
+            commands::directmusic_survey,
+            commands::queue_directmusic,
             commands::open_folder,
             commands::get_editor,
             commands::set_editor,
