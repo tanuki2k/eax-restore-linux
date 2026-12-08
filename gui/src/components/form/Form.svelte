@@ -186,7 +186,7 @@
   @container page (max-width: 1000px) {
     .work.side { grid-template-columns: minmax(0, 1fr); }
     .work.side > :global(*) { grid-area: 1 / 1; }
-    .work.side > :global(aside) { z-index: 16; justify-self: end; width: min(340px, 100%); box-shadow: -18px 0 30px -18px #000c; }
+    .work.side > :global(aside) { z-index: 16; justify-self: end; width: min(340px, 100%); box-shadow: -18px 0 30px -18px rgb(0 0 0 / 0.8); }
   }
   @container page (max-width: 640px) {
     .tabbar, .body { padding-left: 16px; padding-right: 16px; }
