@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editorChips, editorTags, filterEditorRows, sortEditorRows, type EditorRow, clickEditorSort } from "./editor";
+import { editorChips, editorTags, filterEditorRows, sortEditorRows, type EditorRow, clickEditorSort, unprofiled } from "./editor";
 
 const row = (id: string, name: string, over: Partial<EditorRow> = {}): EditorRow => ({
   id,
@@ -94,5 +94,17 @@ describe("sorting by a column", () => {
     expect(clickEditorSort({ key: "name", descending: false }, "edited")).toEqual({ key: "edited", descending: true });
     expect(clickEditorSort({ key: "edited", descending: true }, "api")).toEqual({ key: "api", descending: false });
     expect(clickEditorSort({ key: "api", descending: false }, "api")).toEqual({ key: "api", descending: true });
+  });
+});
+
+describe("games to start a profile from", () => {
+  const installed = [
+    { store: "steam" as const, id: 1, name: "Quake 4" },
+    { store: "gog" as const, id: 2, name: "Deus Ex" },
+    { store: "gog" as const, id: 1, name: "Another" },
+  ];
+
+  it("leaves out games a profile already covers, matched by that store's ID", () => {
+    expect(unprofiled(installed, [row("q", "Quake 4", { steam: 1 }), row("d", "Deus Ex", { gog: 2 })]).map((g) => g.name)).toEqual(["Another"]);
   });
 });

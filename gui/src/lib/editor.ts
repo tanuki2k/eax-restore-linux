@@ -76,6 +76,19 @@ export function unsavedEdits(text: string, saved: string): boolean {
 }
 
 /** A game's file name from its name: lower case, letters and digits, dashes between. */
+/** An installed store game, as the Add game dialog offers it. */
+export interface InstalledTitle {
+  store: "steam" | "gog";
+  id: number;
+  name: string;
+  /** A picture file on this PC, when the launcher kept one. */
+  icon?: string | null;
+}
+
+/** The installed games no profile lists yet, in drafts included. */
+export const unprofiled = (installed: InstalledTitle[], rows: EditorRow[]): InstalledTitle[] =>
+  installed.filter((g) => !rows.some((r) => r[g.store] === g.id));
+
 export function slugify(name: string): string {
   return name
     .toLowerCase()

@@ -1,23 +1,31 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { listGames, type GameCard } from "../lib/api";
-  import { installedGames, TOOLS, type InstalledGame, type Tool } from "../lib/tools";
-  import { tools as t } from "../lib/strings";
+  import { gamesOnThisPc, installedGames, TOOLS, type InstalledGame, type Tool } from "../lib/tools";
+  import { manageText as m, tools as t } from "../lib/strings";
+  import ManageInstalls from "../components/ManageInstalls.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import Button from "../components/ui/Button.svelte";
   import Card from "../components/ui/Card.svelte";
 
-  let { onpick, onlibrary }: { onpick: (card: GameCard, row: string) => void; onlibrary: () => void } =
-    $props();
+  let {
+    onpick,
+    onremove,
+    onlibrary,
+  }: { onpick: (card: GameCard, row: string) => void; onremove: (card: GameCard) => void; onlibrary: () => void } = $props();
 
   let games: InstalledGame[] = $state([]);
+  let present: InstalledGame[] = $state([]);
+  let managing = $state(false);
   let loading = $state(true);
   let error: string | null = $state(null);
   let tool: Tool | null = $state(null);
 
   onMount(async () => {
     try {
-      games = installedGames((await listGames()).games);
+      const all = (await listGames()).games;
+      games = installedGames(all);
+      present = gamesOnThisPc(all);
     } catch (e) {
       error = String(e);
     } finally {
@@ -37,14 +45,16 @@
 </script>
 
 <section>
-  <PageHeader title={tool ? tool.title : t.title}>
-    {#snippet actions()}{#if tool}<Button onclick={() => (tool = null)}>← {t.back}</Button>{/if}{/snippet}
+  <PageHeader title={managing ? m.title : tool ? tool.title : t.title}>
+    {#snippet actions()}{#if tool || managing}<Button onclick={() => { tool = null; managing = false; }}>← {t.back}</Button>{/if}{/snippet}
   </PageHeader>
 
   <div class="page">
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-    {#if tool}
+    {#if managing}
+      {#if loading}<p class="mute">…</p>{:else}<ManageInstalls games={present} {onremove} />{/if}
+    {:else if tool}
       {@const picked = tool}
       <Card title={picked.title}>
         <p class="mute">{picked.blurb}</p>
@@ -73,6 +83,12 @@
             <div><Button onclick={() => (tool = item)}>{t.open}</Button></div>
           </article>
         {/each}
+        <article class="tile">
+          <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" /></svg></span>
+          <h3>{m.title}</h3>
+          <p class="mute">{m.blurb}</p>
+          <div><Button onclick={() => (managing = true)}>{m.open}</Button></div>
+        </article>
       </div>
     {/if}
   </div>

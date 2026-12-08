@@ -108,6 +108,16 @@ export interface GameStatus {
   prefix: string | null;
 }
 
+export interface PrefixPlan {
+  path: string | null;
+  bytes: number;
+  launcher: string;
+  blocked: string | null;
+  installed: boolean;
+  shared_with: string[];
+}
+export const prefixPlan = (key: string): Promise<PrefixPlan> => invoke("prefix_plan", { key });
+export const deletePrefix = (key: string): Promise<void> => invoke("delete_prefix", { key });
 export const getGame = (key: string): Promise<GameDetail> => invoke("get_game", { key });
 export const gameStatus = (key: string, again = false): Promise<GameStatus> => invoke("game_status", { key, again });
 export const openSource = (key: string, index: number): Promise<void> => invoke("open_source", { key, index });
@@ -343,8 +353,9 @@ export const editorPreview = (folder: string, id: string, game: unknown): Promis
   invoke("editor_preview", { folder, id, game });
 export const editorSave = (folder: string, id: string, game: unknown): Promise<EditorSaved> =>
   invoke("editor_save", { folder, id, game });
-export const editorNew = (id: string, name: string): Promise<EditorSaved> =>
-  invoke("editor_new", { id, name });
+export const editorNew = (id: string, name: string, store?: string, storeId?: number): Promise<EditorSaved> =>
+  invoke("editor_new", { id, name, store, storeId });
+export const installedTitles = (): Promise<import("./editor").InstalledTitle[]> => invoke("installed_titles");
 export const rebuildDatabase = (): Promise<string> => invoke("rebuild_database");
 export const editorStale = (): Promise<string[]> => invoke("editor_stale");
 export const editorMove = (id: string, from: string, to: string): Promise<void> =>

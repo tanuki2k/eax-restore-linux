@@ -215,6 +215,37 @@ export const extras = {
   },
 } as const;
 
+/** "Quake 4's", but "Psychonauts'". */
+const owned = (name: string): string => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
+
+export const prefixText = {
+  button: "Delete prefix",
+  title: (name: string) => `Delete ${owned(name)} Wine prefix?`,
+  checking: "Checking the prefix…",
+  rebuild: (launcher: string) => `${launcher} makes a new one the next time you launch the game.`,
+  saves: "Any saves and settings the game keeps inside the prefix are deleted with it. The game folder isn't touched.",
+  shared: (names: string[]) => {
+    const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+    return `${list} ${names.length === 1 ? "uses" : "use"} this prefix too, so ${names.length === 1 ? "its" : "their"} saves and settings in it are deleted as well.`;
+  },
+  installed: "Part of the EAX install is inside the prefix, so reinstall EAX after that first launch.",
+  ok: "Delete prefix",
+  deleting: "Deleting…",
+  cancel: "Cancel",
+  close: "Close",
+  done: (name: string) => `Deleted ${owned(name)} prefix.`,
+};
+
+export const manageText = {
+  title: "Manage installs",
+  blurb: "Uninstall EAX from a game, or delete its Wine prefix to start fresh.",
+  open: "Open",
+  search: "Search your games",
+  installed: "EAX installed",
+  none: "No games were found on this PC.",
+  noMatch: "No games match.",
+};
+
 export const tools = {
   title: "Tools",
   intro: "Pick a tool, then the game to use it on.",
@@ -364,6 +395,13 @@ export const editorText = {
   sortBy: (column: string) => `Sort by ${column}`,
   noValue: "–",
   changedSince: (n: number) => `${n} ${n === 1 ? "profile" : "profiles"} changed since the last build`,
+  addFromLibrary: "From your installed games",
+  addSearch: "Search your games",
+  addNone: "Every installed game already has a profile.",
+  addNoGames: "No installed Steam or GOG games were found.",
+  addNoMatch: "No games match.",
+  addFills: (store: string, id: number) => `The ${store} ID ${id} will be filled in.`,
+  addClear: "Leave it out",
   addName: "Game name",
   addId: "File name",
   addHint: "Lowercase letters, numbers and dashes.",

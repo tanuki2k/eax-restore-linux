@@ -245,6 +245,10 @@
           screen = "library";
           show({ kind: "setup", card, focus });
         }}
+        onremove={(card) => {
+          screen = "library";
+          show({ kind: "uninstall", card });
+        }}
         onlibrary={() => go("library")}
       />
     {:else}

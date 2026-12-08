@@ -487,6 +487,32 @@ pub fn dedupe(manifest: &Path) -> Result<()> {
     replace(manifest, &out)
 }
 
+/// Takes out what a deleted prefix held, so an uninstall doesn't look for it:
+/// the runtime and registry records, and any file or setting that was in there
+/// and is now gone. A companion app's tagged lines name its own prefix, so they
+/// stay.
+pub fn forget_prefix(manifest: &Path, prefix: &Path) -> Result<()> {
+    if !is_live(manifest) {
+        return Ok(());
+    }
+    let data =
+        std::fs::read(manifest).with_context(|| format!("can't read {}", manifest.display()))?;
+    let gone = |bytes: &[u8]| {
+        let path = Path::new(OsStr::from_bytes(bytes));
+        path.starts_with(prefix) && path.symlink_metadata().is_err()
+    };
+    let out = joined(lines(&data).filter(|line| {
+        if line.starts_with(b"VCRUN") || line.starts_with(b"REGISTRY:") {
+            return line.contains(&b'\t');
+        }
+        if line.starts_with(b"CONFIG:") {
+            return !line.split(|&b| b == b'\t').nth(2).is_some_and(gone);
+        }
+        !(line.starts_with(b"/") && gone(line.strip_suffix(b"\r").unwrap_or(line)))
+    }));
+    replace(manifest, &out)
+}
+
 /// Drops exactly these lines, for what an uninstall has dealt with.
 pub fn forget(manifest: &Path, gone: &[Vec<u8>]) -> Result<()> {
     if gone.is_empty() {
@@ -502,6 +528,41 @@ pub fn forget(manifest: &Path, gone: &[Vec<u8>]) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn forgetting_a_deleted_prefix_keeps_only_what_is_still_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = tmp.path().join(FILE_NAME);
+        let prefix = tmp.path().join("compatdata/7");
+        let game = tmp.path().join("game");
+        let kept = [
+            HEADER.to_string(),
+            format!("{}/dsound.dll", game.display()),
+            format!(
+                "CONFIG:audio\tEAX\t{}/a.ini\tini\ts\tk\t0\t1",
+                game.display()
+            ),
+            "LAUNCHER:steam\t7".to_string(),
+            "VCRUN\t9".to_string(),
+        ];
+        let dropped = [
+            "VCRUN".to_string(),
+            "VCRUN:OVERRIDES".to_string(),
+            "REGISTRY:COM".to_string(),
+            format!(
+                "{}/pfx/drive_c/windows/syswow64/dsound.dll",
+                prefix.display()
+            ),
+            format!(
+                "CONFIG:audio\tEAX\t{}/pfx/user.reg\tregistry\ts\tk\t0\t1",
+                prefix.display()
+            ),
+        ];
+        let all: Vec<&str> = kept.iter().chain(&dropped).map(String::as_str).collect();
+        std::fs::write(&m, all.join("\n") + "\n").unwrap();
+        forget_prefix(&m, &prefix).unwrap();
+        assert_eq!(std::fs::read_to_string(&m).unwrap(), kept.join("\n") + "\n");
+    }
 
     #[test]
     fn the_builds_an_install_put_in_are_recorded_as_comments() {

@@ -88,6 +88,19 @@ impl Scan {
 
     /// The game a card's key names, scanning again for one the kept scan
     /// doesn't have.
+    /// The games as last scanned, scanning when they haven't been.
+    pub fn all(
+        &self,
+        home: &Path,
+        own_db: Option<&Path>,
+    ) -> Result<std::sync::Arc<Vec<Entry>>, String> {
+        let kept = self.kept().clone();
+        match kept {
+            Some(all) => Ok(all),
+            None => self.fresh(home, own_db),
+        }
+    }
+
     pub fn entry(&self, home: &Path, own_db: Option<&Path>, key: &str) -> Result<Entry, String> {
         let find = |all: &[Entry]| {
             all.iter()

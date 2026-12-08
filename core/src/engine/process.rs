@@ -53,6 +53,11 @@ pub fn exe_running(exe: &str) -> bool {
     exe_running_in(&root, std::process::id(), exe)
 }
 
+/// [`exe_running`] against another `/proc`, for tests of what it guards.
+pub fn exe_running_under(proc_root: &Path, exe: &str) -> bool {
+    exe_running_in(proc_root, std::process::id(), exe)
+}
+
 fn exe_running_in(proc_root: &Path, me: u32, exe: &str) -> bool {
     if exe.is_empty() {
         return false;

@@ -36,8 +36,14 @@ export interface InstalledGame {
 }
 
 /** The games that have the fix, by name, for a tool to pick from. */
-export function installedGames(games: GameCard[]): InstalledGame[] {
-  const have = games.filter((g) => g.status === "enabled");
+export const installedGames = (games: GameCard[]): InstalledGame[] =>
+  labelled(games.filter((g) => g.status === "enabled"));
+
+/** Every game found on this PC: each has a prefix that might need deleting. */
+export const gamesOnThisPc = (games: GameCard[]): InstalledGame[] =>
+  labelled(games.filter((g) => g.status !== "not_on_pc"));
+
+function labelled(have: GameCard[]): InstalledGame[] {
   const count = new Map<string, number>();
   for (const g of have) count.set(g.name, (count.get(g.name) ?? 0) + 1);
   return have

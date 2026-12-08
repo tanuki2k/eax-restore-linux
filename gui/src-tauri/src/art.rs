@@ -159,6 +159,23 @@ pub fn icon_for(e: &Entry, home: &Path) -> Option<PathBuf> {
         .or_else(|| e.path.as_deref().and_then(|p| heroic_icon(home, p)))
 }
 
+/// [`icon_for`] for a game known only by its store id. A GOG game's app name
+/// in Heroic is that id.
+pub fn icon_for_ids(home: &Path, steam: Option<u64>, gog: Option<u64>) -> Option<PathBuf> {
+    steam.and_then(|id| steam_icon(home, id)).or_else(|| {
+        let id = gog?;
+        heroic_roots(home)
+            .into_iter()
+            .flat_map(|root| ["png", "jpg"].map(|x| root.join(format!("icons/{id}.{x}"))))
+            .find(|p| usable(p))
+    })
+}
+
+/// Any picture Heroic saved for the game in this folder, banner included.
+pub fn heroic_picture(home: &Path, game_folder: &Path) -> Option<PathBuf> {
+    heroic_cover(home, game_folder, true)
+}
+
 /// The small square icon Heroic keeps for a game, named by its app name.
 fn heroic_icon(home: &Path, game_folder: &Path) -> Option<PathBuf> {
     heroic_entry(home, game_folder)
@@ -424,6 +441,15 @@ mod tests {
             heroic_cover(home.path(), Path::new("/games/other"), true),
             None
         );
+    }
+
+    #[test]
+    fn a_gog_games_icon_is_found_by_its_id_alone() {
+        let home = tempfile::tempdir().unwrap();
+        let icon = home.path().join(".config/heroic/icons/555.png");
+        put(&icon, b"png");
+        assert_eq!(icon_for_ids(home.path(), None, Some(555)), Some(icon));
+        assert_eq!(icon_for_ids(home.path(), Some(555), None), None);
     }
 
     #[test]

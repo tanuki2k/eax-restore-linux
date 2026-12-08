@@ -8,6 +8,7 @@ mod editor_commands;
 mod folder;
 mod install;
 mod model;
+mod prefix_reset;
 mod review;
 mod runner;
 mod settings;
@@ -83,6 +84,9 @@ pub fn run() {
             commands::editor_preview,
             commands::editor_save,
             commands::editor_new,
+            commands::installed_titles,
+            commands::prefix_plan,
+            commands::delete_prefix,
             commands::rebuild_database,
             commands::editor_stale,
             commands::submit_needs,

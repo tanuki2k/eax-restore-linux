@@ -222,6 +222,97 @@ pub fn scan_heroic(home: &Path, gog_ids: &HashSet<String>) -> Vec<Found> {
     out
 }
 
+/// An installed store game, whether or not the database lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Title {
+    pub store: StoreKind,
+    pub id: u64,
+    pub name: String,
+    /// The store's install folder.
+    pub path: PathBuf,
+}
+
+/// Steam's own tools show up as installed apps; they aren't games.
+const NOT_GAMES: [&str; 3] = ["Proton", "Steam Linux Runtime", "Steamworks"];
+
+/// Every Steam and Heroic GOG game installed here, by name: what a new profile
+/// can be started from.
+pub fn installed_titles(home: &Path) -> Vec<Title> {
+    let mut out = Vec::new();
+    let mut steam = HashSet::new();
+    for lib in steam_library_dirs(home) {
+        for entry in fs::read_dir(&lib).into_iter().flatten().flatten() {
+            let file = entry.file_name().to_string_lossy().into_owned();
+            let Some(id) = file
+                .strip_prefix("appmanifest_")
+                .and_then(|r| r.strip_suffix(".acf"))
+                .and_then(|r| r.parse::<u64>().ok())
+            else {
+                continue;
+            };
+            steam.insert(id);
+        }
+    }
+    // `scan_steam` already knows what counts as installed.
+    for found in scan_steam(home, &steam) {
+        let Ok(id) = found.id.parse::<u64>() else {
+            continue;
+        };
+        let manifest = found
+            .path
+            .ancestors()
+            .nth(2)
+            .map(|lib| lib.join(format!("appmanifest_{id}.acf")));
+        let name = manifest
+            .and_then(|m| fs::read_to_string(m).ok())
+            .and_then(|t| vdf_values(&t, "name").into_iter().next())
+            .unwrap_or_default();
+        if !name.is_empty() && !NOT_GAMES.iter().any(|n| name.contains(n)) {
+            out.push(Title {
+                store: StoreKind::Steam,
+                id,
+                name,
+                path: found.path,
+            });
+        }
+    }
+    for root in heroic_roots(home) {
+        let titles = read_json(&root.join("store_cache/gog_library.json"));
+        let title_of = |app: &str| {
+            titles
+                .as_ref()?
+                .get("games")?
+                .as_array()?
+                .iter()
+                .find(|g| g.get("app_name").and_then(Value::as_str) == Some(app))?
+                .get("title")?
+                .as_str()
+                .map(str::to_string)
+        };
+        for json in find_files(&root.join("gog_store"), "installed.json", 2) {
+            let Some(v) = read_json(&json) else { continue };
+            let mut records = Vec::new();
+            install_records(&v, &mut records);
+            for (path, app) in records {
+                let Ok(id) = app.parse::<u64>() else { continue };
+                if !path.is_dir() {
+                    continue;
+                }
+                let folder = path.file_name().map(|n| n.to_string_lossy().into_owned());
+                out.push(Title {
+                    store: StoreKind::Gog,
+                    id,
+                    name: title_of(&app).or(folder).unwrap_or_else(|| app.clone()),
+                    path,
+                });
+            }
+        }
+    }
+    out.sort_by_key(|t| (t.name.to_lowercase(), t.id));
+    out.dedup();
+    out
+}
+
 /// Database games Lutris, Bottles or Faugus run: by the GOG install's own
 /// goggame-<id>.info when the database knows that ID, else by the exe name
 /// (`exe_ids`: lowercased exe to the store and ID, GOG's when the game has
@@ -310,6 +401,16 @@ pub fn heroic_game_folders(home: &Path) -> BTreeSet<PathBuf> {
 /// isn't the "uninstalled" marker an uninstall leaves behind.
 pub fn manifest_is_live(dir: &Path) -> bool {
     crate::engine::manifest::is_live(&dir.join(MANIFEST_NAME))
+}
+
+/// The folders holding a live install in `dir` and below: a game's exe folder
+/// is often further down than the folder its store installed it to.
+pub fn live_installs_under(dir: &Path) -> Vec<PathBuf> {
+    find_files(dir, MANIFEST_NAME, 5)
+        .into_iter()
+        .filter_map(|m| m.parent().map(Path::to_path_buf))
+        .filter(|d| manifest_is_live(d))
+        .collect()
 }
 
 /// Every folder holding a live install, found on disk under the Steam libraries
@@ -439,6 +540,39 @@ pub(crate) mod tests {
             ["10", "20"]
         );
         assert!(found[1].path.ends_with("games2/steamapps/common/Beta"));
+    }
+
+    #[test]
+    fn lists_every_installed_store_game_by_name_but_not_steams_tools() {
+        let w = World::new();
+        let named = |id: u64, name: &str| {
+            w.steam_game(".local/share/Steam", id, name);
+            w.write(
+                &format!(".local/share/Steam/steamapps/appmanifest_{id}.acf"),
+                &format!("\"AppState\"\n{{\n\t\"name\"\t\t\"{name}\"\n\t\"installdir\"\t\t\"{name}\"\n}}\n"),
+            );
+        };
+        named(30, "Zeta");
+        named(40, "Proton 9.0");
+        let game = w.p("Games/Heroic/Gamma");
+        fs::create_dir_all(&game).unwrap();
+        w.write(
+            ".config/heroic/gog_store/installed.json",
+            &format!(
+                r#"{{"installed":[{{"appName":"555","install_path":"{}"}}]}}"#,
+                game.display()
+            ),
+        );
+        w.write(
+            ".config/heroic/store_cache/gog_library.json",
+            r#"{"games":[{"app_name":"555","title":"Gamma Ray"}]}"#,
+        );
+        let titles = installed_titles(w.home.path());
+        let seen: Vec<_> = titles
+            .iter()
+            .map(|t| (t.store.key(), t.id, t.name.as_str()))
+            .collect();
+        assert_eq!(seen, [("gog", 555, "Gamma Ray"), ("steam", 30, "Zeta")]);
     }
 
     #[test]

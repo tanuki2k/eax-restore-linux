@@ -316,6 +316,48 @@ pub fn dismiss_run(state: State<'_, AppState>) {
     crate::runner::dismiss(&state.run);
 }
 
+/// What deleting this game's Wine prefix would do, or why it can't be done.
+#[tauri::command]
+pub async fn prefix_plan(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<crate::prefix_reset::PrefixPlan, String> {
+    let (scan, home, database) = (
+        state.scan.clone(),
+        state.home.clone(),
+        state.database.clone(),
+    );
+    tauri::async_runtime::spawn_blocking(move || {
+        let entry = scan.entry(&home, database.as_deref(), &key)?;
+        let all = scan.all(&home, database.as_deref())?;
+        Ok(crate::prefix_reset::plan(&home, &entry, &all))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn delete_prefix(state: State<'_, AppState>, key: String) -> Result<(), String> {
+    // An install or removal under way is writing into a prefix.
+    if crate::runner::run_in_progress(&state.run) {
+        return Err(
+            "An install or removal is still running. Wait for it to finish, then try again."
+                .to_string(),
+        );
+    }
+    let (scan, home, database) = (
+        state.scan.clone(),
+        state.home.clone(),
+        state.database.clone(),
+    );
+    tauri::async_runtime::spawn_blocking(move || {
+        let entry = scan.entry(&home, database.as_deref(), &key)?;
+        crate::prefix_reset::delete(&home, &entry)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Closes the app even with a run going, after the player was told what that risks.
 #[tauri::command]
 pub fn quit_now(app: tauri::AppHandle) {
@@ -505,6 +547,17 @@ pub fn editor_save(
     game: serde_json::Value,
 ) -> Result<crate::editor::store::Saved, String> {
     crate::editor_commands::save(&state.gui_config, &state.home, &folder, &id, &game)
+}
+
+/// What's installed, for starting a profile from it.
+#[tauri::command]
+pub async fn installed_titles(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::editor_commands::Installed>, String> {
+    let home = state.home.clone();
+    tauri::async_runtime::spawn_blocking(move || crate::editor_commands::installed(&home))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

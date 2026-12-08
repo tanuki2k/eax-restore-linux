@@ -147,6 +147,12 @@ fn open(entry: &Entry, home: &Path, prefs: Prefs) -> Result<(Panel, bool), Strin
     Ok((panel, enabled))
 }
 
+/// The prefix the game's page shows, which is also the one a reset deletes.
+pub fn shown_prefix(entry: &Entry, home: &Path) -> Option<PathBuf> {
+    let (p, _) = open(entry, home, Prefs::default()).ok()?;
+    p.facts.prefix.clone().filter(|d| d.is_dir())
+}
+
 /// The game's Wine prefix, for opening it. Resolved here so the window never
 /// hands a path to the desktop.
 pub fn prefix_of(home: &Path, own_db: Option<&Path>, key: &str) -> Result<PathBuf, String> {

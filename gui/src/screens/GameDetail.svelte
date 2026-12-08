@@ -8,12 +8,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { gameStatus, getGame, openFolder, openSource, setFavourite, type GameCard, type GameDetail, type GameStatus } from "../lib/api";
-  import { detail as t, extras, install as ti, library, tools, uninstall as tu } from "../lib/strings";
+  import { detail as t, extras, install as ti, library, prefixText, tools, uninstall as tu } from "../lib/strings";
   import { apiLabel, formatReleased, storeLabel } from "../lib/format";
   import { statusBox } from "../lib/gamePage";
   import Cover from "../components/Cover.svelte";
   import Rating from "../components/Rating.svelte";
   import SettingList from "../components/SettingList.svelte";
+  import PrefixDialog from "../components/PrefixDialog.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import Button from "../components/ui/Button.svelte";
   import Tabs from "../components/ui/Tabs.svelte";
@@ -41,6 +42,8 @@
   let openError: string | null = $state(null);
   let checking = $state(false);
   let tab = $state("notes");
+  let deletingPrefix = $state(false);
+  let prefixDeleted = $state(false);
 
   async function check(again = false) {
     // A game that isn't on this PC has nothing to look at.
@@ -260,11 +263,13 @@
                 <dd>
                   {#if status?.prefix}
                     <button class="link path" onclick={() => attempt(() => openFolder(card.key, true))}>{status.prefix}</button>
+                    <div class="reset"><Button kind="danger" onclick={() => (deletingPrefix = true)}>{prefixText.button}</Button></div>
                   {:else if status}
                     <span class="mute">{t.noPrefix}</span>
                   {/if}
                 </dd>
               </dl>
+              {#if prefixDeleted}<p role="status">{prefixText.done(card.name)}</p>{/if}
             {/if}
           </div>
         </div>
@@ -272,6 +277,18 @@
     {/if}
   </div>
 </section>
+
+{#if deletingPrefix}
+  <PrefixDialog
+    {card}
+    onclose={() => (deletingPrefix = false)}
+    ondeleted={() => {
+      deletingPrefix = false;
+      prefixDeleted = true;
+      void check(true);
+    }}
+  />
+{/if}
 
 <style>
   .page { display: grid; gap: 14px; max-width: 980px; padding: 24px 28px 40px; }
@@ -333,6 +350,7 @@
   .path { padding: 0; font-family: var(--mono); font-size: var(--fs-small); }
   .places { grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; align-items: baseline; }
   .places dd { font-weight: 400; }
+  .reset { margin-top: 8px; }
   .item { display: grid; gap: 3px; padding: 12px 0; border-top: 1px solid var(--line); }
   .item:first-child { padding-top: 0; border-top: 0; }
   .item b { font-weight: 500; }

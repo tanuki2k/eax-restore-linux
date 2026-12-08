@@ -6,6 +6,7 @@ use crate::editor::config::{self, EditorConfig};
 use crate::editor::dates;
 use crate::editor::files::{self, FetchReport, Home};
 use crate::editor::store::{self, Preview, Row, Saved};
+use eax_restore::library::StoreKind;
 use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
@@ -237,6 +238,37 @@ pub fn schema(cfg: &Path, home: &Path) -> Result<Value, String> {
 pub fn validate(cfg: &Path, home: &Path, game: &Value) -> Result<Vec<String>, String> {
     let h = open(cfg, home)?;
     Ok(crate::editor::validate::errors(&store::schema(&h)?, game))
+}
+
+/// An installed game a new profile can be started from.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct Installed {
+    pub store: &'static str,
+    pub id: u64,
+    pub name: String,
+    /// The launcher's icon, else a cover, as a file path.
+    pub icon: Option<String>,
+}
+
+pub fn installed(home: &Path) -> Vec<Installed> {
+    eax_restore::library::installed_titles(home)
+        .into_iter()
+        .map(|t| {
+            let (steam, gog) = match t.store {
+                StoreKind::Steam => (Some(t.id), None),
+                StoreKind::Gog => (None, Some(t.id)),
+            };
+            let icon = crate::art::icon_for_ids(home, steam, gog)
+                .or_else(|| crate::art::cover_for_ids(home, steam, gog))
+                .or_else(|| crate::art::heroic_picture(home, &t.path));
+            Installed {
+                store: t.store.key(),
+                id: t.id,
+                name: t.name,
+                icon: icon.map(|p| p.to_string_lossy().into_owned()),
+            }
+        })
+        .collect()
 }
 
 pub fn new_game(
