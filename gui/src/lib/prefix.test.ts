@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameCard } from "./api";
 import { formatSize } from "./format";
+import { nameMatches } from "./prefix";
 import { prefixText } from "./strings";
 import { gamesOnThisPc } from "./tools";
 
@@ -15,6 +16,14 @@ describe("deleting a prefix", () => {
   it("gives a name ending in s a bare apostrophe", () => {
     expect(prefixText.title("Psychonauts")).toBe("Delete Psychonauts' Wine prefix?");
     expect(prefixText.done("Quake 4")).toBe("Deleted Quake 4's prefix.");
+  });
+
+  it("wants the whole name typed, in any case", () => {
+    expect(nameMatches("Quake 4", "Quake 4")).toBe(true);
+    expect(nameMatches("  f.e.a.r. ", "F.E.A.R.")).toBe(true);
+    expect(nameMatches("Quake", "Quake 4")).toBe(false);
+    expect(nameMatches("FEAR", "F.E.A.R.")).toBe(false);
+    expect(nameMatches("", "Quake 4")).toBe(false);
   });
 
   it("says how big the folder is", () => {

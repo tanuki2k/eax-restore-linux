@@ -222,6 +222,8 @@ export const prefixText = {
   button: "Delete prefix",
   title: (name: string) => `Delete ${owned(name)} Wine prefix?`,
   checking: "Checking the prefix…",
+  want: "I want to delete this prefix",
+  understand: "I understand what will be deleted",
   rebuild: (launcher: string) => `${launcher} makes a new one the next time you launch the game.`,
   saves: "Any saves and settings the game keeps inside the prefix are deleted with it. The game folder isn't touched.",
   shared: (names: string[]) => {
@@ -229,6 +231,9 @@ export const prefixText = {
     return `${list} ${names.length === 1 ? "uses" : "use"} this prefix too, so ${names.length === 1 ? "its" : "their"} saves and settings in it are deleted as well.`;
   },
   installed: "Part of the EAX install is inside the prefix, so reinstall EAX after that first launch.",
+  // In two halves so the name can be set apart: with "F.E.A.R." the last dot has to read as part of it.
+  confirmBefore: "Type",
+  confirmAfter: "to confirm.",
   ok: "Delete prefix",
   deleting: "Deleting…",
   cancel: "Cancel",
