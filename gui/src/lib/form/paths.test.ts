@@ -117,13 +117,17 @@ describe("parseProblem", () => {
 });
 
 describe("sectionOf and pathKey", () => {
-  it("maps the four sections by the first key", () => {
-    expect(sectionOf(["name"])).toBe("overview");
-    expect(sectionOf(["eax", "api"])).toBe("overview");
+  it("maps each path to the tab that holds it", () => {
+    expect(sectionOf(["name"])).toBe("general");
+    expect(sectionOf(["eax", "api"])).toBe("eax");
+    expect(sectionOf(["compatibility"])).toBe("eax");
     expect(sectionOf(["stores", "steam", "id"])).toBe("stores");
-    expect(sectionOf(["install", "tweaks"])).toBe("audio");
-    expect(sectionOf(["game_config", "files"])).toBe("settings");
-    expect(sectionOf([])).toBe("overview");
+    expect(sectionOf(["install", "tweaks", 0])).toBe("compat");
+    expect(sectionOf(["install", "tweaks", "expand_audio_limits"])).toBe("openal");
+    expect(sectionOf(["install", "alsoft_ini", "reverb", "boost"])).toBe("openal");
+    expect(sectionOf(["install", "alsoft_verified"])).toBe("openal");
+    expect(sectionOf(["game_config", "files"])).toBe("game");
+    expect(sectionOf([])).toBe("general");
   });
 
   it("makes one stable key per path", () => {

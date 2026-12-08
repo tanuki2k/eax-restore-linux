@@ -105,18 +105,22 @@ export function parseProblem(text: string): { path: Path; message: string } {
   return { path, message };
 }
 
-export type Section = "overview" | "stores" | "audio" | "settings";
+export type Section = "general" | "eax" | "stores" | "compat" | "openal" | "game";
 
+/** The tab that holds a path. */
 export function sectionOf(path: Path): Section {
   switch (path[0]) {
+    case "eax":
+    case "compatibility":
+      return "eax";
     case "stores":
       return "stores";
     case "install":
-      return "audio";
+      return String(path[1]).startsWith("alsoft") || path[2] === "expand_audio_limits" ? "openal" : "compat";
     case "game_config":
-      return "settings";
+      return "game";
     default:
-      return "overview";
+      return "general";
   }
 }
 
