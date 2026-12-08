@@ -1,0 +1,21 @@
+name: Nightly
+
+# GitHub only runs schedules from the default branch, so this lives on main and
+# starts dev's own workflow, which decides whether there is anything to publish.
+on:
+  schedule:
+    # Midnight AEST. Cron is UTC, and GitHub often starts these late.
+    - cron: "0 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  dev-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the dev build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run dev-release.yml --ref dev --repo "$GITHUB_REPOSITORY"
