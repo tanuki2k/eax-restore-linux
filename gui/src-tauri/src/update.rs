@@ -1,7 +1,7 @@
 //! The update check: the nightly release carries a
 //! small file with each binary's build number, and a higher number there than
-//! this build's means a newer one is up. Nothing publishes a GUI build yet, so
-//! a build with no number baked in (every dev build) never checks, and every
+//! this build's means a newer one is up. Only the nightly AppImage has a number
+//! baked in, so a build from source never checks, and every
 //! failure is silent: being offline mustn't cost the player anything.
 
 const BASE: &str = "https://github.com/tanuki2k/eax-restore-linux/releases/download/nightly";
@@ -22,6 +22,15 @@ const BUILD_FILE: &str = "eax-restore-linux-gui-x86_64.build";
 /// This build's number, set when CI builds a release (`EAX_GUI_BUILD`).
 pub fn local_build() -> Option<u32> {
     option_env!("EAX_GUI_BUILD").and_then(|v| v.trim().parse().ok())
+}
+
+/// What the window shows: the release's number, or for any other build the
+/// commit count, marked so the two aren't taken for each other.
+pub fn shown_build(release: Option<u32>, commits: Option<&str>) -> Option<String> {
+    match release {
+        Some(n) => Some(n.to_string()),
+        None => commits.map(|c| format!("{c} (local)")),
+    }
 }
 
 /// The player has turned the check off, as for the script.
@@ -65,6 +74,13 @@ mod tests {
             assert!(url.ends_with("eax-restore-linux-gui-x86_64.build"), "{url}");
             Some(text.to_string())
         }
+    }
+
+    #[test]
+    fn a_build_without_a_release_number_is_marked_local() {
+        assert_eq!(shown_build(Some(1850), Some("1900")).unwrap(), "1850");
+        assert_eq!(shown_build(None, Some("1900")).unwrap(), "1900 (local)");
+        assert_eq!(shown_build(None, None), None);
     }
 
     #[test]

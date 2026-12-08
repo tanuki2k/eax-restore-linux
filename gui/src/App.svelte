@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { viewFromPref, type View as StartView } from "./lib/filter";
   import { restartView } from "./lib/libraryView.svelte";
-  import { closeInstall, getEditor, getPrefs, listGames, onLibraryStale, type GameCard, type OpenedFolder } from "./lib/api";
+  import { appBuild, closeInstall, getEditor, getPrefs, listGames, onLibraryStale, type GameCard, type OpenedFolder } from "./lib/api";
   import { listed } from "./lib/libraryView.svelte";
   import { sidebarStatus, type StatusRow } from "./lib/sidebarStatus";
   import UpdateBanner from "./components/UpdateBanner.svelte";
@@ -49,12 +49,13 @@
   let status: StatusRow[] = $state([]);
   async function loadStatus() {
     try {
-      const [prefs, lib] = await Promise.all([getPrefs(), listGames()]);
+      const [prefs, lib, build] = await Promise.all([getPrefs(), listGames(), appBuild().catch(() => null)]);
       const first = startView === null;
       startView = viewFromPref(prefs.view);
       if (!first) restartView("library", startView);
-      const b = prefs.openal_build;
-      status = sidebarStatus({ openal: typeof b === "string" && b !== "numbered" && b !== "rolling" ? b : null, games: lib.games });
+      // "numbered" and "rolling" are how the file says "Latest".
+      const pinned = (b: unknown) => (typeof b === "string" && b !== "numbered" && b !== "rolling" ? b : null);
+      status = sidebarStatus({ build, dsoal: pinned(prefs.dsoal_build), openal: pinned(prefs.openal_build), games: lib.games });
     } catch {
       status = [];
       startView ??= "all";

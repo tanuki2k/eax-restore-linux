@@ -76,6 +76,7 @@ pub fn run() {
             commands::update_game_files,
             commands::editor_games,
             commands::fetch_editor_covers,
+            commands::app_build,
             commands::check_update,
             commands::open_releases_page,
             commands::editor_game,

@@ -11,7 +11,7 @@
     { id: "installed", label: strings.nav.installed, icon: "M5 12l4 4 10-10" },
     { id: "tools", label: strings.nav.tools, icon: "M14 6a4 4 0 00-5 5l-6 6 2 2 6-6a4 4 0 005-5l-3 3-2-2z" },
     { id: "editor", label: strings.nav.editor, icon: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4" },
-    { id: "settings", label: strings.nav.settings, icon: "M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3" },
+    { id: "settings", label: strings.nav.settings, icon: "M10.3 2.5h3.4l.5 2.7 1.7.7 2.300-1.6 2.4 2.4-1.6 2.3.7 1.7 2.8.5v3.4l-2.800.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.800h-3.4l-.5-2.800-1.700-.7-2.300 1.6-2.4-2.4 1.6-2.3-.7-1.700-2.700-.5v-3.4l2.700-.5.7-1.700-1.6-2.3 2.4-2.4 2.3 1.6 1.700-.7zM12 8.800a3.200 3.200 0 100 6.4 3.200 3.200 0 000-6.4z" },
   ];
   // With Editor mode on, the Library/Editor switch replaces the Editor nav item.
   const items = $derived(all.filter((i) => i.id !== "editor"));

@@ -192,10 +192,11 @@
   .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; align-items: start; }
-  .col { display: grid; gap: 18px; align-content: start; }
+  /* minmax(0, …): without it a long folder path widens the column past the window. */
+  .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
   .gate { display: grid; gap: 10px; }
   .checks { display: grid; gap: 8px; padding: 0; list-style: none; }
-  .checks li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: baseline; }
+  .checks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
   .mark { text-align: center; font-weight: 700; }
   .ok .mark { color: var(--teal); }
   .warn .mark { color: var(--brass); }
