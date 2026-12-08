@@ -67,7 +67,7 @@ sha256sum -c eax-restore-linux.sh.sha256
 </details>
 
 > [!NOTE]
-> Every change on the `dev` branch is published as a pre-release you can try at `https://github.com/tanuki2k/eax-restore-linux/releases/download/nightly/eax-restore-linux.sh`. Its startup banner shows a `-dev` version with the build date and commit. It's unstable and unsupported, and the `.desktop` launcher below only ever fetches the stable release.
+> A pre-release of the `dev` branch is built each night it has changed. You can try it at `https://github.com/tanuki2k/eax-restore-linux/releases/download/nightly/eax-restore-linux.sh`. Its startup banner shows a `-dev` version with the build date and commit. It's unstable and unsupported, and the `.desktop` launcher below only ever fetches the stable release.
 
 ## Steam Deck
 

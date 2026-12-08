@@ -95,9 +95,9 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   in `tokens.css`, which is the default (Brass, no attribute). The choice is in `localStorage` and `index.html` applies it
   before the first paint. A screen uses only tokens: no hex colours in components (tints come from `color-mix` off the
   tokens, e.g. `--brass-bg`). `themes.test.ts` checks `themes.css` against `themes.ts` and text contrast; change both together.
-- **Update banner** (`update.rs`, `components/UpdateBanner.svelte`): compares `EAX_GUI_BUILD`, set at compile time by a
-  release build, with `eax-restore-linux-gui-x86_64.build` on the nightly release. A build with no number never checks, so
-  it's off until CI publishes the GUI. The page address is fixed in Rust.
+- **Update banner** (`update.rs`, `components/UpdateBanner.svelte`): compares `EAX_GUI_BUILD`, set at compile time by the
+  nightly build, with `eax-restore-linux-gui-x86_64.build` on the nightly release. A build with no number never checks, so
+  one built from source stays quiet. The page address is fixed in Rust.
 - **Submit** (`src-tauri/src/submit/`, `screens/Submit.svelte`, `components/submit/`, `lib/submit.ts`; spec
   `docs/superpowers/specs/2026-12-06-gui-submit-design.md`, plan `docs/superpowers/plans/2026-12-06-gui-submit.md`): a port of
   `tools/profiler/submit.py`. `gh.rs` is the GitHub CLI behind an injected `Run` (tests never reach GitHub), `send.rs` makes one

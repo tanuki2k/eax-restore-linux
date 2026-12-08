@@ -31,8 +31,12 @@ those stay roughly current. Game data reaches `main` by cherry-picking the
 `data/games/**` source files and re-running `tools/build-game-database.sh`, not the
 generated `game-database.json`.
 
-Every push to `dev` (and manual `workflow_dispatch`) instead auto-publishes a rolling
-**`dev` prerelease** via `.github/workflows/dev-release.yml`: `build.sh` itself
+The rolling **`dev` prerelease** comes from `.github/workflows/dev-release.yml`. A push
+to `dev` runs its checks and publishes nothing. A `workflow_dispatch` on `dev` publishes
+if `dev` has moved past the `nightly` tag or the AppImage's `.build` number (or its
+`force` input is ticked). `.github/workflows/nightly.yml`, which has to live on `main`
+because schedules only run from the default branch, dispatches it at 14:00 UTC
+(midnight AEST). When publishing, `build.sh` itself
 stamps the version `<base>-dev` (base from `src/globals.sh`, triggered by
 `GITHUB_REF_NAME=dev`) and puts the commit date + short SHA in the date field, then
 the workflow updates the single `nightly`-tagged release (named so it can't be confused with the `dev` branch) in place
@@ -42,7 +46,9 @@ with `dist/eax-restore-linux.sh` and its `.sha256` attached, but only after `bas
 `test.yml` and `core.yml` skip it, so its `rust-checks` job runs the format, Clippy and Rust tests. It's marked `--prerelease` so
 `releases/latest` keeps resolving to the stable `vX.Y`, and the workflow fails if that
 ever stops holding. The `dev` prerelease never carries the `.desktop` launcher (the
-launcher hardcodes `releases/latest`).
+launcher hardcodes `releases/latest`). Its `dev-gui` job (on `ubuntu-22.04`, for the older glibc) checks
+the GUI, then adds `eax-restore-linux-gui-x86_64.AppImage`, its `.sha256` and the `.build` file
+(the commit count the app's update banner compares).
 
 **Compatibility ratings and the old fields (from 0.30).** Game files rate
 compatibility (`compatibility`, per store if overridden) instead of the

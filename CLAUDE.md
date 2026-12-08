@@ -43,8 +43,9 @@ edit the eleven config formats (`ini`, `ini_braces`, `set_commands`, `key_value`
 ## Branches
 
 `dev` takes new work; `main` is stable and only takes fixes, game data and code
-a database game needs to work, all through `dev` first. Every push to `dev` that
-passes its checks publishes the rolling prerelease on the `nightly` tag.
+a database game needs to work, all through `dev` first. A push to `dev` only runs
+checks; the rolling prerelease on the `nightly` tag is published at midnight AEST
+when `dev` has changed.
 
 ## Conventions that apply to most changes
 

@@ -1,23 +1,60 @@
 name: Dev Build
 
+# A push only runs the checks. Publishing is a workflow_dispatch: main's
+# nightly.yml starts one at midnight, and it can be run by hand.
 on:
   push:
     branches: [dev]
   workflow_dispatch:
+    inputs:
+      force:
+        description: Publish even if nothing changed
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: dev-release
+  # Split by event so a push just after midnight can't cancel the publish.
+  group: dev-release-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
-  dev-release:
+  plan:
     runs-on: ubuntu-latest
     # A manual run from another branch would move the rolling nightly tag and
     # replace the asset the dev update channel installs.
     if: github.ref == 'refs/heads/dev'
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          publish=false
+          if [ "$EVENT" = workflow_dispatch ]; then
+            tagged=$(git rev-parse -q --verify 'refs/tags/nightly^{commit}' || true)
+            # The AppImage is checked on its own: if only its build failed, the
+            # tag has already moved and the next night still has to retry it.
+            app=$(gh release download nightly -p eax-restore-linux-gui-x86_64.build -O - 2>/dev/null || true)
+            if [ "$FORCE" = true ] || [ "$tagged" != "$GITHUB_SHA" ] || [ "$app" != "$(git rev-list --count HEAD)" ]; then
+              publish=true
+            fi
+          fi
+          echo "publish=$publish" | tee -a "$GITHUB_OUTPUT"
+
+  dev-release:
+    needs: plan
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || needs.plan.outputs.publish == 'true'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,13 +92,14 @@ jobs:
         run: jq empty game-database.json && tools/build-game-database.sh --check && tools/format-game-database.sh --check
 
       - name: Publish rolling dev prerelease
+        if: needs.plan.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           STAMP_VERSION: ${{ steps.stamp.outputs.version }}
           STAMP_DATE: ${{ steps.stamp.outputs.date }}
         run: |
           title="Dev build ${STAMP_VERSION} (${STAMP_DATE})"
-          notes="Automated build from the \`dev\` branch. **Not a stable release.** The startup banner reads \`v${STAMP_VERSION}  (${STAMP_DATE})\`. Stable users: use the Latest release instead."
+          notes="Automated build from the \`dev\` branch. **Not a stable release.** The script's startup banner reads \`v${STAMP_VERSION}  (${STAMP_DATE})\`. The desktop app is an early preview, and it's the \`.AppImage\` file. If you want the stable release, use the Latest release instead."
           if gh release view nightly >/dev/null 2>&1; then
             git tag -f nightly
             git push -f origin refs/tags/nightly
@@ -74,6 +112,7 @@ jobs:
           fi
 
       - name: Assert stable Latest release did not move
+        if: needs.plan.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -83,8 +122,9 @@ jobs:
 
   # core.yml skips pushes to dev, so the shared crate's checks run here.
   rust-checks:
+    needs: plan
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/dev'
+    if: github.event_name == 'push' || needs.plan.outputs.publish == 'true'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -110,3 +150,86 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+
+  # The desktop app goes on the same rolling prerelease once the script is
+  # published. It is its own job so a problem with it can't hold back the
+  # script, which is what the dev update channel installs. gui.yml skips pushes
+  # to dev, so its checks run here too.
+  dev-gui:
+    needs: [plan, dev-release]
+    # An AppImage needs at least the glibc it was built against, so build on the
+    # oldest runner that has WebKitGTK 4.1.
+    runs-on: ubuntu-22.04
+    steps:
+      # The build number is the commit count, which a shallow clone gets wrong.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Tauri's system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev patchelf file
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          rustup default stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            gui/src-tauri/target
+          key: gui-dev-${{ runner.os }}-2204-${{ hashFiles('gui/src-tauri/Cargo.lock', 'core/Cargo.lock') }}
+          restore-keys: gui-dev-${{ runner.os }}-2204-
+
+      # The frontend goes first: the Rust build embeds gui/dist.
+      - name: Frontend
+        working-directory: gui
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+
+      - name: Format, Clippy and tests
+        working-directory: gui/src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
+      - name: Build the AppImage
+        if: needs.plan.outputs.publish == 'true'
+        working-directory: gui
+        env:
+          # The runner has no FUSE, which the bundler's own AppImages would need.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
+        run: |
+          EAX_GUI_BUILD="$(git rev-list --count HEAD)" npx --yes @tauri-apps/cli@2.13.0 build --bundles appimage --config src-tauri/appimage.conf.json
+
+      - name: Name and checksum
+        if: needs.plan.outputs.publish == 'true'
+        run: |
+          mkdir -p dist
+          cp gui/src-tauri/target/release/bundle/appimage/*.AppImage dist/eax-restore-linux-gui-x86_64.AppImage
+          (cd dist && sha256sum eax-restore-linux-gui-x86_64.AppImage > eax-restore-linux-gui-x86_64.AppImage.sha256)
+          # Uploaded with the app, so a failed build leaves the old number up and
+          # no window offers an update that isn't there.
+          git rev-list --count HEAD > dist/eax-restore-linux-gui-x86_64.build
+
+      - name: Add to the dev prerelease
+        if: needs.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload nightly dist/eax-restore-linux-gui-x86_64.AppImage dist/eax-restore-linux-gui-x86_64.AppImage.sha256 dist/eax-restore-linux-gui-x86_64.build --clobber
