@@ -16,6 +16,7 @@
     "description": {
       "description": "One sentence on what the game is, shown only in the database browser: modes, perspective, genres and series in PCGamingWiki's pattern (\"X is a singleplayer first-person shooter game in the Y series.\"), in our own words. Starts with the game's name. Doesn't repeat what other fields (e.g. store_details) say, such as what a bundle includes.",
       "type": "string",
+      "maxLength": 300,
       "minLength": 1
     },
     "released": {
@@ -64,11 +65,13 @@
         },
         "problem": {
           "description": "In plain words, what's wrong: for a playable game, what sounds wrong with EAX restored; for an unsupported one, why the script can't restore EAX. A verified game can use it for a known limitation that isn't the fix's fault, for example maps with no environmental audio. Shown in the game profile.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 300
         },
         "fix": {
           "description": "How to get a build where EAX works, when it isn't the one the stores sell (for example an older retail release).",
-          "type": "string"
+          "type": "string",
+          "maxLength": 300
         }
       }
     },
@@ -162,7 +165,8 @@
     },
     "notes": {
       "description": "Anything worth telling the player that the other fields don't cover.",
-      "type": "string"
+      "type": "string",
+      "maxLength": 350
     }
   },
   "$defs": {
@@ -229,9 +233,9 @@
           "default": []
         },
         "compatibility": { "$ref": "#/$defs/compatibility", "description": "Set only when this store's copy rates differently from the game's compatibility, for example when only one store's copy was checked." },
-        "problem": { "type": "string", "description": "This store's own problem text, shown in place of eax.problem for this store. Set it with a store compatibility of playable or unsupported when the problem differs." },
-        "store_details": { "type": "string", "description": "What's different about this store's listing.\nDon't mention an Enhanced Edition, remaster or remake of a game that isn't one, unless the store sells them together. Then name every game in it." },
-        "patches": { "type": "string" }
+        "problem": { "type": "string", "maxLength": 300, "description": "This store's own problem text, shown in place of eax.problem for this store. Set it with a store compatibility of playable or unsupported when the problem differs." },
+        "store_details": { "type": "string", "maxLength": 300, "description": "What's different about this store's listing.\nDon't mention an Enhanced Edition, remaster or remake of a game that isn't one, unless the store sells them together. Then name every game in it." },
+        "patches": { "type": "string", "maxLength": 450 }
       }
     },
     "name_part": {
@@ -316,6 +320,7 @@
         "reason": {
           "description": "What the game does out of the box, in one or two short sentences.",
           "type": "string",
+          "maxLength": 300,
           "minLength": 1
         },
         "only_if": {
@@ -363,7 +368,8 @@
         },
         "follow_up": {
           "description": "Something the player should do after installing. It's shown in the final summary.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 300
         },
         "verified": {
           "description": "True once this setting is checked on a real install. Without it, or while false, it's unverified: it's hidden unless the player asks for unverified settings, and tagged \"(unverified)\" when shown.",

@@ -461,6 +461,7 @@ export const editorText = {
     hints: {
       name: "As the stores show it.",
       description: "One sentence on what the game is.",
+      released: "Earliest date in any region.",
       exe: "Exact capitals, no folders.",
       "eax.versions": "From a source you can check.",
       "eax.built_in": "The install is still offered, but asks first.",
@@ -567,6 +568,9 @@ export const editorText = {
     allLocationsHelp: "Not just the first.",
     allLocationsNeeds: "Needs a second place above.",
     help: "What is this?",
+    browse: "Browse…",
+    pickExe: (game: string) => `Choose ${game ? `${game}'s` : "the game's"} program file`,
+    programFiles: "Windows programs (*.exe)",
     unsupported: "(unsupported)",
     useJson: "Edit this in the JSON view for now.",
     addStore: (store: string) => `Add ${store}`,

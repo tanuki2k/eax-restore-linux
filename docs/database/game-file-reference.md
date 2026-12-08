@@ -18,6 +18,7 @@ Only three things are required: `name`, `stores` (each store with an `id`) and `
 
 > [!TIP]
 > Leave a field out when it's empty or at its default. Long text fields can hold line breaks, covered [at the end](#line-breaks-in-long-text).
+> `description`, `reason`, `follow_up`, `problem`, `fix` and `store_details` take up to 300 characters, `notes` up to 350 and `patches` up to 450.
 
 ## Basics
 

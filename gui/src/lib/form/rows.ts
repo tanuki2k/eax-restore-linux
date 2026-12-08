@@ -31,3 +31,12 @@ export function rowFromSource(s: unknown): SourceRow {
 
 /** The schema's address rule: http or https, no spaces. */
 export const isUrl = (v: string): boolean => /^https?:\/\/\S+$/.test(v);
+
+/** The name at the end of a picked file's path. The game file stores no folders for its program. */
+export const fileName = (path: string): string => path.split(/[/\\]/).pop() ?? path;
+
+/** What a typed store ID is saved as. */
+export function idValue(text: string): number | string | undefined {
+  const t = text.trim();
+  return t === "" ? undefined : /^\d+$/.test(t) ? Number(t) : t;
+}

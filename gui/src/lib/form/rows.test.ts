@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUrl, joinLocation, rowFromSource, sourceFromRow, splitLocation } from "./rows";
+import { isUrl, joinLocation, rowFromSource, sourceFromRow, splitLocation, fileName, idValue } from "./rows";
 
 describe("locations", () => {
   it("splits at the first colon only, so a Windows-style path keeps its own", () => {
@@ -42,5 +42,25 @@ describe("sources", () => {
     expect(isUrl("a.example")).toBe(false);
     expect(isUrl("https://a b")).toBe(false);
     expect(isUrl("")).toBe(false);
+  });
+});
+
+describe("fileName", () => {
+  it("keeps only the file's own name, with its capitals", () => {
+    expect(fileName("/home/x/Steam Games/Deus Ex/System/DeusEx.exe")).toBe("DeusEx.exe");
+    expect(fileName("DeusEx.exe")).toBe("DeusEx.exe");
+  });
+  it("splits on Windows separators too", () => {
+    expect(fileName("C:\\Games\\FEAR\\FEAR.exe")).toBe("FEAR.exe");
+  });
+});
+
+describe("idValue", () => {
+  it("saves digits as a number and an empty box as nothing", () => {
+    expect(idValue(" 6910 ")).toBe(6910);
+    expect(idValue("")).toBeUndefined();
+  });
+  it("keeps anything else as typed, so the check can point at it", () => {
+    expect(idValue("69a")).toBe("69a");
   });
 });

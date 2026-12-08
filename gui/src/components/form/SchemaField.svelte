@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { open } from "@tauri-apps/plugin-dialog";
   import Select from "../ui/Select.svelte";
+  import Button from "../ui/Button.svelte";
   import RatingSelect from "../ui/RatingSelect.svelte";
   import Field from "./Field.svelte";
   import Chips from "./Chips.svelte";
@@ -8,7 +10,7 @@
   import type { Schema } from "../../lib/api";
   import type { FormCtx } from "../../lib/form/ctx";
   import { ALSOFT_CHOICES, BASES, BASE_HELP, human } from "../../lib/form/labels";
-  import { isUrl, joinLocation, rowFromSource, sourceFromRow, splitLocation } from "../../lib/form/rows";
+  import { fileName, idValue, isUrl, joinLocation, rowFromSource, sourceFromRow, splitLocation } from "../../lib/form/rows";
   import { isUnsaved, revertAt } from "../../lib/form/unsaved";
   import { getAt, pathKey, setAt, stableJson, type Path } from "../../lib/form/paths";
   import { fieldKind, noneLabel, resolveRef } from "../../lib/form/schema";
@@ -47,6 +49,11 @@
   function set(v: unknown) {
     setAt(ctx.game, path, v);
     ctx.change();
+  }
+  async function browse() {
+    // Both capitalisations: the picker's filter on Linux can be case-sensitive.
+    const picked = await open({ multiple: false, title: t.pickExe(typeof ctx.game.name === "string" ? ctx.game.name : ""), filters: [{ name: t.programFiles, extensions: ["exe", "EXE"] }] });
+    if (typeof picked === "string") set(fileName(picked));
   }
   const revert = () => {
     revertAt(ctx.game, ctx.saved, path);
@@ -134,11 +141,12 @@
   {:else if kind === "boolean"}
     <Switch checked={!!value} title={lab} help={line} onchange={() => set(!value || undefined)} />
   {:else if kind === "integer"}
-    <input type="number" class="short" value={typeof value === "number" ? value : ""} onchange={(e) => set(e.currentTarget.value === "" ? undefined : parseInt(e.currentTarget.value, 10))} />
+    <input type="text" inputmode="numeric" class="short" aria-label={lab} value={value ?? ""} onchange={(e) => set(idValue(e.currentTarget.value))} />
   {:else if kind === "long"}
     <textarea maxlength={s.maxLength} aria-label={lab} value={text} oninput={(e) => set(e.currentTarget.value)}></textarea>
   {:else if kind === "text"}
     <input type="text" maxlength={s.maxLength} aria-label={lab} {placeholder} value={text} oninput={(e) => set(e.currentTarget.value)} />
+    {#if name === "exe"}<Button onclick={browse}>{t.browse}</Button>{/if}
   {:else if kind === "chips"}
     <Chips {options} selected={list as string[]} onchange={(next) => set(next)} />
   {:else}
