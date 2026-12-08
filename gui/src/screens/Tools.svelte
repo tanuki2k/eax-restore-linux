@@ -107,7 +107,7 @@
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
   .tile { display: grid; gap: 8px; align-content: start; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   .icon { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 4px; border-radius: 8px; background: var(--panel2); color: var(--brass); }
-  svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   h3 { font-size: 15px; font-weight: 600; }
   .tile p { font-size: 13.5px; }
   .tile div { margin-top: 6px; }

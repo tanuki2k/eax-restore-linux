@@ -88,8 +88,8 @@
     color: var(--text);
   }
   svg {
-    width: 17px;
-    height: 17px;
+    width: 21px;
+    height: 21px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.7;
