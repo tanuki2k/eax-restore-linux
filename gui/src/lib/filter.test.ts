@@ -14,6 +14,7 @@ const g = (o: Partial<GameCard>): GameCard => ({
   favourite: false,
   art: null,
   icon: null,
+  api: null,
   ...o,
 });
 
@@ -121,5 +122,12 @@ describe("clicking a column header", () => {
   it("sorts by store, with games that have no store last", () => {
     const list = [g({ name: "b", store: null }), g({ name: "c", store: "steam" }), g({ name: "a", store: "gog" })];
     expect(sortGames(list, "store", false).map((x) => x.name)).toEqual(["a", "c", "b"]);
+  });
+});
+
+describe("sorting by API", () => {
+  it("orders by name of the API, with games that have none last", () => {
+    const list = [g({ name: "c" }), g({ name: "b", api: "openal" }), g({ name: "a", api: "directsound3d" })];
+    expect(sortGames(list, "api", false).map((g) => g.name)).toEqual(["a", "b", "c"]);
   });
 });

@@ -18,7 +18,7 @@ export function viewFromPref(saved: unknown): View {
   }
 }
 
-export type SortKey = "name" | "rating" | "year" | "status" | "store";
+export type SortKey = "name" | "rating" | "year" | "status" | "store" | "api";
 
 export interface Filters {
   view: View;
@@ -55,6 +55,8 @@ export function sortGames(games: GameCard[], key: SortKey, descending: boolean):
       case "store":
         // A game with no store goes last when ascending.
         return (a.store ?? "\uffff").localeCompare(b.store ?? "\uffff");
+      case "api":
+        return (a.api ?? "\uffff").localeCompare(b.api ?? "\uffff");
       default:
         return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
     }

@@ -113,6 +113,9 @@
   });
   const active = $derived(tabs.some((x) => x.id === tab) ? tab : (tabs[0]?.id ?? ""));
 
+  // The card knows the store at once; a game that isn't on this PC only learns it with the details.
+  const shownStore = $derived((game as GameDetail | null)?.store ?? card.store);
+
   const delisted = $derived.by(() => {
     const g = game as GameDetail | null;
     return g?.delisted && g.store ? t.delisted(storeLabel(g.store)) : "";
@@ -132,6 +135,7 @@
       <div class="panel hero">
         <div class="cover">
           <Cover art={card.art} name={card.name} />
+          {#if shownStore}<span class="store">{storeLabel(shownStore)}</span>{/if}
           <span class="rate"><Rating rating={card.rating} bare size={18} /></span>
           <button class="star" class:on={card.favourite} onclick={star} disabled={!card.favourite_key}
             aria-label={card.favourite ? library.unstar : library.star} aria-pressed={card.favourite}>{card.favourite ? "★" : "☆"}</button>
@@ -144,7 +148,7 @@
             <p class="mute">{t.noRecord}</p>
           {:else}
             <dl>
-              {#if game.store}<dt>{t.facts.store}</dt><dd>{storeLabel(game.store)} ({game.store_id})</dd>{/if}
+              {#if game.store}<dt>{t.facts.id}</dt><dd>{game.store_id}</dd>{/if}
               {#if game.released}<dt>{t.facts.released}</dt><dd>{formatReleased(game.released)}</dd>{/if}
               <dt>{t.facts.versions}</dt><dd>{game.eax_versions.join(", ") || t.none}</dd>
               {#if game.eax_api}
@@ -280,6 +284,7 @@
   .hero { display: flex; gap: 22px; align-items: flex-start; padding: 18px; }
   .cover { position: relative; flex: none; width: 180px; overflow: hidden; border-radius: var(--r-card); }
   .cover :global(.frame), .cover :global(.fallback) { border-radius: var(--r-card); }
+  .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); }
   .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); }
   .star { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--mute); font-size: 15px; cursor: pointer; opacity: 0; }
   .star.on { color: var(--brass); }

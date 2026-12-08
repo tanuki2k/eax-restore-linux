@@ -21,6 +21,12 @@ export interface EditorRow {
   has_config: boolean;
   settings: number;
   unverified: number;
+  /** The release year and audio API as the file has them; "" when it doesn't. */
+  year: string;
+  api: string;
+  /** Seconds since 1970, where they can be told. */
+  created: number | null;
+  edited: number | null;
   /** The kept cover's path, when one is downloaded. */
   art?: string | null;
   /** Against the built database; only with a clone and `jq`. */
@@ -85,7 +91,7 @@ export function buildTag(r: EditorRow): { kind: "changed" | "new"; fields: strin
 }
 
 export type EditorGroup = "all" | "verified" | "playable" | "unknown" | "unsupported" | "draft";
-export type EditorSort = "name" | "rating";
+export type EditorSort = "name" | "year" | "api" | "settings" | "unverified" | "rating" | "edited" | "created";
 
 const RATINGS = ["verified", "playable", "unknown", "unsupported"];
 
@@ -120,15 +126,43 @@ export function filterEditorRows(
   return search(shown, f.query, (r) => r.name);
 }
 
-/** By name, or by rating (verified first, drafts last) with ties by name. */
-export function sortEditorRows(rows: EditorRow[], key: EditorSort): EditorRow[] {
-  const rank = (r: EditorRow) => {
-    const g = groupOf(r);
-    return g === "draft" ? RATINGS.length : RATINGS.indexOf(g);
-  };
-  return [...rows].sort(
-    (a, b) => (key === "rating" ? rank(a) - rank(b) : 0) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-  );
+/** What a profile sorts on; null when it has nothing, which keeps it at the end. */
+function sortValue(r: EditorRow, key: EditorSort): string | number | null {
+  switch (key) {
+    case "name":
+      return r.name;
+    case "rating": {
+      const g = groupOf(r);
+      return g === "draft" ? RATINGS.length : RATINGS.indexOf(g);
+    }
+    case "year":
+    case "api":
+      return r[key] || null;
+    case "settings":
+    case "unverified":
+      return r[key] || null;
+    default:
+      return r[key];
+  }
+}
+
+/** Ties go by name, A first, whichever way the column runs. */
+export function sortEditorRows(rows: EditorRow[], key: EditorSort, descending = false): EditorRow[] {
+  const byName = (a: EditorRow, b: EditorRow) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  return [...rows].sort((a, b) => {
+    const [x, y] = [sortValue(a, key), sortValue(b, key)];
+    if (x === null || y === null) return Number(x === null) - Number(y === null) || byName(a, b);
+    const order = typeof x === "number" ? x - (y as number) : x.localeCompare(y as string, undefined, { sensitivity: "base" });
+    return (descending ? -order : order) || byName(a, b);
+  });
+}
+
+/** Counts and dates are most useful from the top: the most settings, the latest edit. */
+export const startsDescending = (key: EditorSort): boolean => ["settings", "unverified", "edited", "created"].includes(key);
+
+/** A click on a column header: sort by it, or turn it round if it's the sort already. */
+export function clickEditorSort(now: { key: EditorSort; descending: boolean }, key: EditorSort): { key: EditorSort; descending: boolean } {
+  return { key, descending: now.key === key ? !now.descending : startsDescending(key) };
 }
 
 export interface EditorTag {

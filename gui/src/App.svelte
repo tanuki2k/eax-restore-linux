@@ -127,7 +127,7 @@
 
   /** A card for a folder the library doesn't list, so the install pages have something to show. */
   const folderCard = (key: string, name: string): GameCard => ({
-    key, favourite_key: null, name, year: "", store: null, via: null, rating: "unknown",
+    key, favourite_key: null, name, year: "", store: null, via: null, api: null, rating: "unknown",
     status: "ready", favourite: false, art: null, icon: null,
   });
 

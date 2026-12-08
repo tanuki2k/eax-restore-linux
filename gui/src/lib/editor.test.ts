@@ -11,6 +11,10 @@ const row = (id: string, name: string, folder: "games" | "drafts" = "games"): Ed
   has_config: false,
   settings: 0,
   unverified: 0,
+  year: "",
+  api: "",
+  created: null,
+  edited: null,
   build: null,
 });
 

@@ -18,6 +18,7 @@ export const ed = $state({
   group: "all" as EditorGroup,
   store: "",
   sort: "name" as EditorSort,
+  descending: false,
   layout: "grid" as "grid" | "list",
 });
 

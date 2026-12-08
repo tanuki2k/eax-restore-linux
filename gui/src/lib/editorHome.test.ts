@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editorChips, editorTags, filterEditorRows, sortEditorRows, type EditorRow } from "./editor";
+import { editorChips, editorTags, filterEditorRows, sortEditorRows, type EditorRow, clickEditorSort } from "./editor";
 
 const row = (id: string, name: string, over: Partial<EditorRow> = {}): EditorRow => ({
   id,
@@ -11,6 +11,10 @@ const row = (id: string, name: string, over: Partial<EditorRow> = {}): EditorRow
   has_config: false,
   settings: 0,
   unverified: 0,
+  year: "",
+  api: "",
+  created: null,
+  edited: null,
   build: null,
   ...over,
 });
@@ -68,5 +72,27 @@ describe("editorTags", () => {
       { kind: "notbuilt", text: "Not built" },
       { kind: "unverified", text: "2 unverified settings" },
     ]);
+  });
+});
+
+describe("sorting by a column", () => {
+  const list = [
+    row("a", "A", { settings: 2, edited: 100, year: "2003" }),
+    row("b", "B", { settings: 0, edited: null, year: "" }),
+    row("c", "C", { settings: 7, edited: 300, year: "1999" }),
+  ];
+  const ids = (key: Parameters<typeof sortEditorRows>[1], descending: boolean) => sortEditorRows(list, key, descending).map((r) => r.id);
+
+  it("keeps profiles with nothing to sort by at the end, either way round", () => {
+    expect(ids("edited", false)).toEqual(["a", "c", "b"]);
+    expect(ids("edited", true)).toEqual(["c", "a", "b"]);
+    expect(ids("year", false)).toEqual(["c", "a", "b"]);
+    expect(ids("settings", true)).toEqual(["c", "a", "b"]);
+  });
+
+  it("starts dates and counts with the newest or most, and words from A", () => {
+    expect(clickEditorSort({ key: "name", descending: false }, "edited")).toEqual({ key: "edited", descending: true });
+    expect(clickEditorSort({ key: "edited", descending: true }, "api")).toEqual({ key: "api", descending: false });
+    expect(clickEditorSort({ key: "api", descending: false }, "api")).toEqual({ key: "api", descending: true });
   });
 });

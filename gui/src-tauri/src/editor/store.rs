@@ -19,6 +19,12 @@ pub struct Row {
     pub has_config: bool,
     pub settings: usize,
     pub unverified: usize,
+    /// The release year and audio API, as the file has them; empty when it doesn't.
+    pub year: String,
+    pub api: String,
+    /// Seconds since 1970, where `dates` can tell.
+    pub created: Option<u64>,
+    pub edited: Option<u64>,
     /// Where the file stands against the built database; a clone with `jq` only.
     pub build: Option<super::build::BuildState>,
     /// The cover kept for this game's store id, if one is already downloaded.
@@ -118,6 +124,18 @@ fn row(folder: &str, id: &str, g: &Value) -> Row {
             .is_some_and(|c| !c.is_null() && c != &Value::Object(Default::default())),
         settings,
         unverified,
+        year: g
+            .get("released")
+            .and_then(Value::as_str)
+            .map(|d| d.chars().take(4).collect())
+            .unwrap_or_default(),
+        api: g
+            .pointer("/eax/api")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        created: None,
+        edited: None,
         build: None,
         art: None,
     }
@@ -316,6 +334,26 @@ mod tests {
 
     fn valid(name: &str) -> Value {
         json!({"name": name, "stores": {"steam": {"id": 1}}, "eax": {"api": "directsound3d"}})
+    }
+
+    #[test]
+    fn list_reads_the_year_and_api() {
+        let (_t, home) = world();
+        std::fs::write(
+            home.root().join("data/games/alpha.json"),
+            r#"{"released": "2000-06-23", "eax": {"api": "openal"}}"#,
+        )
+        .unwrap();
+        let rows = list(&home);
+        let of = |id: &str| rows.iter().find(|r| r.id == id).unwrap();
+        assert_eq!(
+            (of("alpha").year.as_str(), of("alpha").api.as_str()),
+            ("2000", "openal")
+        );
+        assert_eq!(
+            (of("beta").year.as_str(), of("beta").api.as_str()),
+            ("", "")
+        );
     }
 
     #[test]

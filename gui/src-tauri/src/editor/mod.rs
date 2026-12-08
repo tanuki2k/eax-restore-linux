@@ -3,6 +3,7 @@
 
 pub mod build;
 pub mod config;
+pub mod dates;
 pub mod files;
 pub mod format;
 pub mod store;

@@ -48,6 +48,8 @@ pub struct GameCard {
     pub year: String,
     pub store: Option<String>,
     pub via: Option<String>,
+    /// `directsound3d` or `openal`, for the list view's column.
+    pub api: Option<String>,
     pub rating: Rating,
     pub status: StatusKind,
     pub favourite: bool,
@@ -89,6 +91,7 @@ pub fn card(
             .unwrap_or_default(),
         store,
         via: e.via.map(String::from),
+        api: crate::detail::copy_api(e),
         rating,
         status: status_kind(e.status, rating),
         art: art.map(|p| p.to_string_lossy().into_owned()),
@@ -193,6 +196,21 @@ mod tests {
         assert_eq!(ca.favourite_key, eax_restore::games::favorite_key(&a));
         assert_eq!(ca.store.as_deref(), Some("steam"));
         assert_eq!(cb.store.as_deref(), Some("gog"));
+    }
+
+    #[test]
+    fn the_api_is_the_copys_own_where_its_store_differs() {
+        const MIXED: &str = r#"{"id":"x","name":"X","eax":{"api":"directsound3d"},
+            "stores":{"steam":{"id":1},"gog":{"id":2,"api":"openal"}}}"#;
+        let on = |store| Entry {
+            store: Some(store),
+            ..entry(MIXED, Status::OnThisPc)
+        };
+        let api = |e: &Entry| card(e, &none(), None, None).api;
+        assert_eq!(api(&on(StoreKind::Gog)).as_deref(), Some("openal"));
+        assert_eq!(api(&on(StoreKind::Steam)).as_deref(), Some("directsound3d"));
+        // A game with no record has none to show.
+        assert_eq!(api(&entry(DEUS, Status::NotOnThisPc)), None);
     }
 
     #[test]

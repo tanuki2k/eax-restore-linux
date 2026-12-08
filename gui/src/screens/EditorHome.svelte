@@ -8,6 +8,7 @@
     editorTags,
     filterEditorRows,
     sortEditorRows,
+    startsDescending,
     type EditorFolder,
     type EditorGroup,
     type EditorRow,
@@ -18,6 +19,7 @@
   import { editorText as t, library, strings } from "../lib/strings";
   import EditorBanner from "../components/EditorBanner.svelte";
   import GameCard from "../components/GameCard.svelte";
+  import EditorList from "../components/EditorList.svelte";
   import Rating from "../components/Rating.svelte";
   import Button from "../components/ui/Button.svelte";
   import Chip from "../components/ui/Chip.svelte";
@@ -25,7 +27,7 @@
 
   let { onopen, onsubmit }: { onopen: (folder: EditorFolder, id: string) => void; onsubmit: () => void } = $props();
 
-  const shown = $derived(sortEditorRows(filterEditorRows(ed.rows, { group: ed.group, query: ed.query, store: ed.store }), ed.sort));
+  const shown = $derived(sortEditorRows(filterEditorRows(ed.rows, { group: ed.group, query: ed.query, store: ed.store }), ed.sort, ed.descending));
   const chips = $derived(editorChips(ed.rows));
   const changed = $derived(ed.rows.filter((r) => buildTag(r) !== null).length);
 
@@ -33,14 +35,15 @@
 
   /** A profile as the Library's card, so the Editor shows the same cards. */
   function card(r: EditorRow): Card {
-    const store = r.steam != null ? "steam" : r.gog != null ? "gog" : null;
     const known = ["verified", "playable", "unsupported", "unknown"];
     return {
       key: `${r.folder}/${r.id}`,
       favourite_key: null,
+      api: null,
       name: r.name,
       year: "",
-      store,
+      // A profile covers every store, so a card names none. The store filter reads the row instead.
+      store: null,
       via: null,
       rating: (known.includes(r.compatibility) ? r.compatibility : "unknown") as Card["rating"],
       status: "not_on_pc",
@@ -100,7 +103,7 @@
         {/each}
       </div>
       <Select value={ed.store} label="Store" onchange={(v) => (ed.store = v)} choices={[{ id: "", text: t.anyStore }, ...Object.entries(t.stores).map(([id, text]) => ({ id, text }))]} />
-      <Select value={ed.sort} label="Sort by" onchange={(v) => (ed.sort = v as typeof ed.sort)} choices={Object.entries(t.sorts).map(([id, text]) => ({ id, text }))} />
+      <Select value={ed.sort} label="Sort by" onchange={(v) => { ed.sort = v as typeof ed.sort; ed.descending = startsDescending(ed.sort); }} choices={Object.entries(t.sorts).map(([id, text]) => ({ id, text }))} />
       <div class="toggle">
         <button class:on={ed.layout === "grid"} onclick={() => (ed.layout = "grid")} aria-label={library.grid} aria-pressed={ed.layout === "grid"}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg>
@@ -118,16 +121,7 @@
       {#if shown.length === 0}
         <p class="note">{t.none}</p>
       {:else if ed.layout === "list"}
-        <div class="list">
-          <div class="cols">
-            <span></span><span>{library.columns.game}</span><span class="wide"></span><span class="wide">{library.columns.store}</span><span>{library.columns.rating}</span><span>{t.columnTags}</span><span></span>
-          </div>
-          {#each shown as r (r.folder + "/" + r.id)}
-            <GameCard game={card(r)} layout="list" onopen={open}>
-              {#snippet tags()}{@render tagsFor(r)}{/snippet}
-            </GameCard>
-          {/each}
-        </div>
+        <EditorList rows={shown} sort={ed.sort} descending={ed.descending} onsort={(next) => ({ key: ed.sort, descending: ed.descending } = next)} onopen={(r) => onopen(r.folder, r.id)} />
       {:else}
         <div class="grid">
           {#each shown as r (r.folder + "/" + r.id)}
@@ -170,9 +164,6 @@
   .toggle .on { background: var(--panel2); color: var(--text); }
   .toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
-  .list { --cols: 32px minmax(160px, 2.2fr) 60px 90px 120px 150px 90px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  .cols { display: grid; grid-template-columns: var(--cols); gap: 12px; padding: 12px 14px; color: var(--mute); font-size: 12.5px; font-weight: 500; }
-  @media (max-width: 1100px) { .list { --cols: 32px minmax(160px, 1fr) 120px 150px 90px; } .wide { display: none; } }
   /* Pinned to the bottom of the scrolling page, with the page's own padding clearing it. */
   footer { position: sticky; bottom: 0; z-index: 10; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
   .info strong { color: var(--text); font-weight: 500; }

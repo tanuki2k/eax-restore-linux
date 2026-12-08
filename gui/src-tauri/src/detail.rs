@@ -150,6 +150,26 @@ pub fn source_url(d: &GameDetail, index: usize) -> Result<&str, String> {
         .ok_or_else(|| "The page couldn't be opened.".to_string())
 }
 
+/// The store whose listing describes this copy: its own, or the first the game
+/// is sold on when it isn't on this PC.
+fn shown_store<'a>(e: &Entry, g: &'a Game) -> Option<&'a str> {
+    let sold = g.store_list();
+    e.store
+        .map(StoreKind::key)
+        .filter(|k| sold.iter().any(|(s, _)| s == k))
+        .or_else(|| sold.first().map(|(k, _)| *k))
+}
+
+/// The audio API this copy uses, where the database says.
+pub fn copy_api(e: &Entry) -> Option<String> {
+    let g = e.game.as_ref()?;
+    let api = g
+        .store(shown_store(e, g))
+        .and_then(|s| s.api.clone())
+        .unwrap_or_else(|| g.eax.api.clone());
+    Some(api).filter(|a| !a.is_empty())
+}
+
 pub fn detail(e: &Entry) -> GameDetail {
     let Some(g) = &e.game else {
         return GameDetail {
@@ -157,23 +177,13 @@ pub fn detail(e: &Entry) -> GameDetail {
             ..GameDetail::default()
         };
     };
-    let sold = g.store_list();
-    let shown = e
-        .store
-        .map(StoreKind::key)
-        .filter(|k| sold.iter().any(|(s, _)| s == k))
-        .or_else(|| sold.first().map(|(k, _)| *k));
-    let store = sold
-        .iter()
-        .find(|(k, _)| Some(*k) == shown)
-        .map(|(_, s)| *s);
+    let shown = shown_store(e, g);
+    let store = g.store(shown);
     let kind = shown.map(|k| match k {
         "gog" => StoreKind::Gog,
         _ => StoreKind::Steam,
     });
-    let api = store
-        .and_then(|s| s.api.clone())
-        .unwrap_or_else(|| g.eax.api.clone());
+    let api = copy_api(e).unwrap_or_default();
     let restores = !g.none_to_restore(shown) && !g.eax.built_in;
     GameDetail {
         name: e.name.clone(),

@@ -13,6 +13,7 @@ export interface GameCard {
   year: string;
   store: string | null;
   via: string | null;
+  api: string | null;
   rating: Rating;
   status: StatusKind;
   favourite: boolean;

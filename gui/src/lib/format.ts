@@ -17,3 +17,9 @@ export const storeLabel = (store: string): string => detail.store[store] ?? stor
 
 const APIS: Record<string, string> = { directsound3d: "DirectSound3D", openal: "OpenAL" };
 export const apiLabel = (api: string): string => APIS[api] ?? api;
+
+/** A file's date for a list column: "7 Nov 2026" from seconds since 1970. */
+export function formatDay(seconds: number): string {
+  const d = new Date(seconds * 1000);
+  return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
+}

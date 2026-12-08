@@ -3,6 +3,7 @@
 
 use crate::editor::build;
 use crate::editor::config::{self, EditorConfig};
+use crate::editor::dates;
 use crate::editor::files::{self, FetchReport, Home};
 use crate::editor::store::{self, Preview, Row, Saved};
 use serde::Serialize;
@@ -130,6 +131,7 @@ pub fn update_files(cfg: &Path, home: &Path, get: Get) -> Result<FetchReport, St
 pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
     let h = open(cfg, home)?;
     let mut rows = store::list(&h);
+    dates::fill(&h, &mut rows);
     for r in &mut rows {
         r.art = crate::art::cover_for_ids(home, r.steam, r.gog)
             .map(|p| p.to_string_lossy().into_owned());

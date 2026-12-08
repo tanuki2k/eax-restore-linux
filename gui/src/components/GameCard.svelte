@@ -3,11 +3,10 @@
   import type { Snippet } from "svelte";
   import type { GameCard } from "../lib/api";
   import { editorText, library } from "../lib/strings";
-  import { storeLabel } from "../lib/format";
+  import { apiLabel, storeLabel } from "../lib/format";
   import Cover from "./Cover.svelte";
   import Rating from "./Rating.svelte";
   import StatusBadge from "./StatusBadge.svelte";
-  import Button from "./ui/Button.svelte";
 
   let {
     game,
@@ -21,7 +20,7 @@
     layout: "grid" | "list";
     onstar?: (g: GameCard) => void;
     onopen: (g: GameCard) => void;
-    /** Shown in place of the install status, the star and the list's Install button (the Editor's front page). */
+    /** Shown in place of the install status and the star on a grid card (the Editor's front page). */
     tags?: Snippet;
     /** A draft has no rating yet, so a grid card draws the draft mark where the rating would go. */
     draft?: boolean;
@@ -58,7 +57,7 @@
   </article>
 {:else}
   <div class="row">
-    {#if tags}<span></span>{:else}{@render star()}{/if}
+    {@render star()}
     <button class="name" onclick={() => onopen(game)} title={game.name}>
       <span class="thumb" class:muted>
         {#if game.icon}
@@ -71,14 +70,9 @@
     </button>
     <span class="meta wide">{game.year}</span>
     <span class="meta wide">{game.store ? storeLabel(game.store) : ""}</span>
+    <span class="meta">{game.api ? apiLabel(game.api) : ""}</span>
     <Rating rating={game.rating} />
-    {#if tags}
-      <span class="tags">{@render tags()}</span>
-      <span></span>
-    {:else}
-      <StatusBadge status={game.status} />
-      <span class="act"><Button onclick={() => onopen(game)}>{game.status === "enabled" ? library.open : game.status === "ready" ? library.install : library.view}</Button></span>
-    {/if}
+    <StatusBadge status={game.status} />
   </div>
 {/if}
 
@@ -120,7 +114,6 @@
   .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .thumb { flex: none; width: 22px; height: 22px; overflow: hidden; border-radius: 4px; }
   .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .act { justify-self: end; }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
   @media (max-width: 1100px) { .wide { display: none; } }
 </style>

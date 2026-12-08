@@ -113,12 +113,11 @@
       <div class="list">
         <div class="cols">
           <span></span>
-          {#each [["name", library.columns.game, ""], ["year", library.columns.year, "wide"], ["store", library.columns.store, "wide"], ["rating", library.columns.rating, ""], ["status", library.columns.status, ""]] as [key, label, cls] (key)}
+          {#each [["name", library.columns.game, ""], ["year", library.columns.year, "wide"], ["store", library.columns.store, "wide"], ["api", library.columns.api, ""], ["rating", library.columns.rating, ""], ["status", library.columns.status, ""]] as [key, label, cls] (key)}
             <button class="colbtn {cls}" class:on={kept.sort === key} onclick={() => ({ key: kept.sort, descending: kept.descending } = clickSort({ key: kept.sort, descending: kept.descending }, key as SortKey))} aria-label={`Sort by ${label}`}>
               {label}{#if kept.sort === key}<span class="dir" aria-hidden="true">{kept.descending ? "▼" : "▲"}</span>{/if}
             </button>
           {/each}
-          <span></span>
         </div>
         {#each shown as game (game.key)}
           <GameCard {game} layout={kept.layout} onstar={star} {onopen} />
@@ -157,12 +156,12 @@
   svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
   /* The year and store columns drop out in a narrow window so the name keeps room. */
-  .list { --cols: 32px minmax(160px, 2.2fr) 60px 90px 120px 150px 90px; overflow: clip; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+  .list { --cols: 32px minmax(160px, 2.2fr) 60px 90px 120px 120px 150px; overflow: clip; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   /* The header row stays just under the page's own pinned title bar while the list scrolls under it. */
   .cols { position: sticky; top: var(--head-h, 62px); z-index: 3; display: grid; grid-template-columns: var(--cols); gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--mute); font-size: 12.5px; font-weight: 500; }
   .colbtn { display: inline-flex; gap: 5px; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .colbtn:hover, .colbtn.on { color: var(--text); }
   .dir { font-size: 9px; }
   .note { color: var(--mute); }
-  @media (max-width: 1100px) { .list { --cols: 32px minmax(160px, 1fr) 120px 150px 90px; } .wide { display: none; } }
+  @media (max-width: 1100px) { .list { --cols: 32px minmax(160px, 1fr) 120px 120px 150px; } .wide { display: none; } }
 </style>
