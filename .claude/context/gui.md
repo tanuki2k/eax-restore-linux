@@ -66,14 +66,22 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   one file at a time; `validate.rs` uses the `jsonschema` crate. `build.rs` only calls the repo's
   own `jq` and `tools/build-game-database.sh`, so the build stays in one place. Commands are plain
   functions in `editor_commands.rs` that `commands.rs` wraps. Editor mode is off by default.
-- **Editor forms** (`src/components/form/`, `src/lib/form/`; plan
-  `docs/superpowers/plans/2026-12-06-gui-editor-forms.md`): the logic is pure TypeScript with tests —
-  `paths.ts` (a path is an array of keys, never a dotted string; `prune` drops empty values except
-  inside a setting's `changes`; `parseProblem` turns a validator line into a path), `settings.ts` (the
-  changes table, move, rename, the Verified rule), `schema.ts` (which control a schema node gets),
-  `rows.ts`, `unsaved.ts`. The Svelte files are layout over those. Fields are generated from
-  `data/schema.json` through the `editor_schema` and `editor_validate` commands; each carries a
-  `data-path` so a problem can find it. `lib/guard.svelte.ts` tells `App` there are unwritten changes.
+- **Editor forms** (`src/components/form/`, `src/lib/form/`; design
+  `docs/superpowers/specs/2026-12-08-gui-editor-profile-redesign-design.md`): the logic is pure
+  TypeScript with tests — `layout.ts` (which tab and section holds each field; its test walks
+  `data/schema.json`, so a new schema field fails until it's placed), `paths.ts` (a path is an array
+  of keys, never a dotted string; `prune` drops empty values except inside a setting's `changes`;
+  `parseProblem` turns a validator line into a path), `settings.ts` (change rows and their grouping,
+  move, rename, the Verified rule), `schema.ts` (which control a schema node gets), `marks.ts` and
+  `unsaved.ts` (what differs from the saved file), `visible.ts`, `highlight.ts` (JSON colours). The
+  Svelte files are layout over those: `Form` holds the six tabs and one `*Tab` component each.
+  - A field with a value, an unsaved change or a problem is never hidden or folded (`keeps`).
+  - Every field carries a `data-path` so a problem can find it.
+  - Game settings stays mounted once opened, so half-typed rows survive switching tabs.
+  - The page is a size container (`@container page`). Draw dialogs outside it (`onask`), or they're
+    boxed into the page instead of covering the window.
+  - `form.css` classes are global; don't reuse names like `plain` elsewhere under the form.
+  `lib/guard.svelte.ts` tells `App` there are unwritten changes.
 - **Shared UI parts** (`src/components/ui/`, tokens in `src/lib/tokens.css`; plan
   `docs/superpowers/plans/2026-12-06-gui-ui-pass.md`): `Button`, `Pill`, `Chip`, `Toggle`, `Segmented`,
   `Tabs`, `Stepper`, `PageHeader` (sticky, 62px by default via `--head-h`), `Card`, `Row`, `Field`. The

@@ -34,6 +34,8 @@
   }
   /* For a page with more actions than a narrow window holds: they drop to a second row. */
   .wrap { flex-wrap: wrap; height: auto; min-height: var(--head-h, 62px); padding-top: 12px; padding-bottom: 12px; row-gap: 10px; }
+  /* The name keeps this much before the actions give way, rather than being squeezed to a letter. */
+  .wrap .mid { flex: 1 1 220px; }
   .wrap .actions { flex-wrap: wrap; }
   h1 { flex: none; max-width: 40%; overflow: hidden; font-size: var(--fs-title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .crumb { color: var(--mute); }

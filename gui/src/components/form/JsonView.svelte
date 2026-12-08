@@ -6,7 +6,7 @@
 </script>
 
 <div class="json" class:editable>
-  <pre aria-hidden={editable}>{#each tokens(value) as token}<span class={token.kind}>{token.text}</span>{/each}{"\n"}</pre>
+  <pre aria-hidden={editable}>{#each tokens(value) as token}<span class="j-{token.kind}">{token.text}</span>{/each}{"\n"}</pre>
   {#if editable}
     <textarea spellcheck="false" aria-label={label} {value} oninput={(e) => oninput?.(e.currentTarget.value)}></textarea>
   {/if}
@@ -22,9 +22,10 @@
   .editable pre, .editable textarea { padding: 12px 14px; }
   textarea, textarea:focus-visible { width: 100%; height: 100%; overflow: hidden; resize: none; border: 0; box-shadow: none; background: transparent; color: transparent; caret-color: var(--text); }
   textarea::selection { background: color-mix(in srgb, var(--blue) 30%, transparent); }
-  .plain { color: var(--text); }
-  .key { color: var(--blue); }
-  .string { color: var(--teal); }
-  .number { color: var(--brass); }
-  .word { color: var(--warn); }
+  /* Prefixed: the form's own button classes are global and would box these up. */
+  .json :global(.j-plain) { color: var(--text); }
+  .json :global(.j-key) { color: var(--blue); }
+  .json :global(.j-string) { color: var(--teal); }
+  .json :global(.j-number) { color: var(--brass); }
+  .json :global(.j-word) { color: var(--warn); }
 </style>
