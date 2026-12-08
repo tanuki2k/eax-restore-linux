@@ -205,7 +205,7 @@ pub struct Review {
 pub struct UninstallView {
     pub survey: Box<uninstall::Survey>,
     pub put_back_settings: bool,
-    pub keep_override: bool,
+    pub remove_override: bool,
     pub turn_off_sound_log: bool,
     pub remove_vcrun: bool,
 }
@@ -216,10 +216,10 @@ impl UninstallView {
         let u = self;
         let choices = Choices {
             remove: u.survey.files.iter().map(|f| f.path.clone()).collect(),
-            keep_launcher: if u.keep_override {
-                u.survey.launcher_lines()
-            } else {
+            keep_launcher: if u.remove_override {
                 Vec::new()
+            } else {
+                u.survey.launcher_lines()
             },
             keep_sound_log: !u.turn_off_sound_log,
             registry_without_manifest: false,
@@ -1270,7 +1270,7 @@ impl Panel {
             Surveyed::Found(s) => Some(UninstallView {
                 survey: s,
                 put_back_settings: true,
-                keep_override: false,
+                remove_override: true,
                 turn_off_sound_log: true,
                 remove_vcrun: false,
             }),

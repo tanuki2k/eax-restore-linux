@@ -127,21 +127,25 @@ fn uninstall_dto(name: &str, v: &eax_restore::panel::UninstallView, home: &Path)
         let titles: Vec<&str> = s.settings.iter().map(|g| g.title.as_str()).collect();
         options.push(UninstallOptionDto {
             id: "put_back_settings",
-            label: format!("Put back {}'s settings: {}", name, titles.join(", ")),
+            label: format!(
+                "Remove the settings changes made to {}: {}",
+                name,
+                titles.join(", ")
+            ),
             on: v.put_back_settings,
         });
     }
     if !s.launcher_lines().is_empty() {
         options.push(UninstallOptionDto {
-            id: "keep_override",
-            label: "Keep the DLL override in the launcher".into(),
-            on: v.keep_override,
+            id: "remove_override",
+            label: "Remove the DLL override from the launcher".into(),
+            on: v.remove_override,
         });
     }
     if let Some(t) = &s.sound_log {
         options.push(UninstallOptionDto {
             id: "turn_off_sound_log",
-            label: format!("Turn off sound logging in {}", t.launcher.label()),
+            label: format!("Remove sound logging from {}", t.launcher.label()),
             on: v.turn_off_sound_log,
         });
     }
@@ -208,7 +212,7 @@ pub fn set_uninstall_option(
         }
         match option {
             "put_back_settings" => v.put_back_settings = on,
-            "keep_override" => v.keep_override = on,
+            "remove_override" => v.remove_override = on,
             "turn_off_sound_log" => v.turn_off_sound_log = on,
             _ => v.remove_vcrun = on,
         }
@@ -361,7 +365,41 @@ mod tests {
         assert!(u.files.iter().any(|f| f.path.ends_with("dsound.dll")));
         let ids: Vec<_> = u.options.iter().map(|o| o.id).collect();
         assert!(ids.contains(&"remove_vcrun"), "{ids:?}");
-        assert!(!ids.contains(&"keep_override"), "{ids:?}");
+        assert!(!ids.contains(&"remove_override"), "{ids:?}");
+    }
+
+    #[test]
+    fn every_uninstall_tick_box_removes_something() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        open(&w, &ss);
+        review_uninstall(&ss, &w.key, &w.home).unwrap();
+        let mut guard = ss.lock().unwrap();
+        let Some(Pending::Uninstall(v)) = &mut guard.get_mut(&w.key).unwrap().pending else {
+            panic!("no uninstall lined up");
+        };
+        // Any file will do for the launcher's settings: the choice only needs it to exist.
+        let settings = w.home.join("launcher.vdf");
+        std::fs::write(&settings, "").unwrap();
+        let line = format!("LAUNCHER:steam\t{}\t1\t\tx", settings.display());
+        v.survey.recorded.launcher.push(line.into_bytes());
+
+        let u = uninstall_dto("Quake 4", v, &w.home);
+        assert!(u.options.iter().all(|o| o.label.starts_with("Remove ")));
+        let dll = u
+            .options
+            .iter()
+            .find(|o| o.id == "remove_override")
+            .unwrap();
+        assert!(dll.on, "the override goes unless the player unticks it");
+        let kept = |v: &eax_restore::panel::UninstallView| match v.job() {
+            eax_restore::panel::Job::Uninstall { choices, .. } => choices.keep_launcher.len(),
+            _ => panic!("not an uninstall"),
+        };
+        assert_eq!(kept(v), 0);
+        v.remove_override = false;
+        assert_eq!(kept(v), 1);
     }
 
     #[test]
@@ -386,7 +424,7 @@ mod tests {
         let ss = sessions();
         open(&w, &ss);
         review_uninstall(&ss, &w.key, &w.home).unwrap();
-        assert!(set_uninstall_option(&ss, &w.key, "keep_override", true, &w.home).is_err());
+        assert!(set_uninstall_option(&ss, &w.key, "remove_override", true, &w.home).is_err());
         assert!(set_uninstall_option(&ss, &w.key, "colour", true, &w.home).is_err());
     }
 

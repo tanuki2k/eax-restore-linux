@@ -210,7 +210,7 @@ export interface Review {
 }
 
 export interface UninstallOption {
-  id: "put_back_settings" | "keep_override" | "turn_off_sound_log" | "remove_vcrun";
+  id: "put_back_settings" | "remove_override" | "turn_off_sound_log" | "remove_vcrun";
   label: string;
   on: boolean;
 }
