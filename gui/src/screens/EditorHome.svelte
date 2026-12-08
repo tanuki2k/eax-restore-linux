@@ -147,6 +147,8 @@
 </section>
 
 <style>
+  /* Fills the window even with a result or two, so the footer stays at the bottom. */
+  section { display: flex; flex-direction: column; min-height: 100%; }
   .search { width: 300px; }
   .add { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--panel); color: var(--text); cursor: pointer; }
   .add:hover { background: var(--panel2); }
@@ -156,7 +158,7 @@
   /* Pinned under the page header, so the filters stay in reach while the profiles scroll. */
   .bar { position: sticky; top: 62px; z-index: 10; display: flex; gap: 10px; align-items: center; padding: 16px 28px; background: var(--bg); }
   .chips { display: flex; flex: 1; gap: 8px; min-width: 0; flex-wrap: wrap; }
-  .page { padding: 4px 28px 28px; }
+  .page { flex: 1; padding: 4px 28px 28px; }
   .toggle { display: flex; }
   .toggle button { display: grid; place-items: center; width: 40px; height: 34px; border: 1px solid var(--line); border-left-width: 0; background: var(--panel); color: var(--mute); cursor: pointer; }
   .toggle button:first-child { border-left-width: 1px; border-radius: var(--r-btn) 0 0 var(--r-btn); }
@@ -165,11 +167,12 @@
   .toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
   /* Pinned to the bottom of the scrolling page, with the page's own padding clearing it. */
-  footer { position: sticky; bottom: 0; z-index: 10; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
+  footer { position: sticky; bottom: 0; z-index: 10; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 7px 28px; border-top: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
   .info strong { color: var(--text); font-weight: 500; }
   .sep { margin: 0 8px; }
   .changed { color: var(--brass); }
-  .acts { display: flex; gap: 10px; }
+  .acts { display: flex; gap: 8px; }
+  .acts :global(button) { height: 28px; padding: 0 12px; font-size: var(--fs-small); }
   :global(.tag) { padding: 1px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: 11.5px; white-space: nowrap; }
   :global(.tag.changed) { border-color: var(--blue-line); color: var(--blue); }
   :global(.tag.notbuilt) { border-color: var(--warn-line); color: var(--warn); }

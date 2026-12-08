@@ -13,8 +13,8 @@
   import Chip from "../components/ui/Chip.svelte";
   import { libraryView, listed } from "../lib/libraryView.svelte";
 
-  // `preset` is the view the page opens on (the Settings choice, or Patched for Installed); `slot` keeps each entry point's search and filters apart.
-  let { onopen, onaddfolder, preset = "all", slot = "library" }: { onopen: (g: Card) => void; onaddfolder: () => void; preset?: View; slot?: string } = $props();
+  // `preset` is the view the page opens on, as chosen in Settings.
+  let { onopen, onaddfolder, preset = "all" }: { onopen: (g: Card) => void; onaddfolder: () => void; preset?: View } = $props();
 
   // A list from an earlier visit shows straight away and is refreshed behind it.
   let games: Card[] = $state(listed.games ?? []);
@@ -23,7 +23,7 @@
   let refreshing = $state(false);
   // Kept outside the page, so the search and filters are still there after opening a game.
   // svelte-ignore state_referenced_locally
-  const kept = libraryView(slot, preset);
+  const kept = libraryView(preset);
 
   const filters = (v: View) => ({ view: v, query: kept.query, ratings: kept.rating ? [kept.rating as Card["rating"]] : [], stores: kept.store ? [kept.store] : [] });
   const stores = $derived([...new Set(games.map((g) => g.store).filter((s): s is string => !!s))].sort());
@@ -71,7 +71,7 @@
 </script>
 
 <section>
-  <PageHeader title={preset === "patched" ? strings.nav.installed : strings.nav.library}>
+  <PageHeader title={strings.nav.library}>
     {#snippet actions()}
       <input class="search" type="search" placeholder={library.search} bind:value={kept.query} aria-label={library.search} />
       <button class="refresh" class:spin={refreshing} onclick={() => void load()} title={library.scan} aria-label={library.scan}>
@@ -130,7 +130,7 @@
         {/each}
       </div>
     {/if}
-    {#if preset === "all" && !loading}
+    {#if !loading}
       <p class="notlisted">{library.notListed} <button class="link" onclick={onaddfolder}>{library.byFolder}</button>.</p>
     {/if}
   </div>

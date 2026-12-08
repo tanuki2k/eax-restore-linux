@@ -4,7 +4,6 @@
   import { restartView } from "./lib/libraryView.svelte";
   import { appBuild, closeInstall, getEditor, getPrefs, listGames, onLibraryStale, type GameCard, type OpenedFolder } from "./lib/api";
   import { listed } from "./lib/libraryView.svelte";
-  import { sidebarStatus, type StatusRow } from "./lib/sidebarStatus";
   import UpdateBanner from "./components/UpdateBanner.svelte";
   import Sidebar, { type Screen } from "./components/Sidebar.svelte";
   import GameDetail from "./screens/GameDetail.svelte";
@@ -46,18 +45,14 @@
 
   // The Library's starting view from Settings; null until the saved choice has been read.
   let startView: StartView | null = $state(null);
-  let status: StatusRow[] = $state([]);
+  let build: string | null = $state(null);
   async function loadStatus() {
     try {
-      const [prefs, lib, build] = await Promise.all([getPrefs(), listGames(), appBuild().catch(() => null)]);
+      const prefs = await getPrefs();
       const first = startView === null;
       startView = viewFromPref(prefs.view);
-      if (!first) restartView("library", startView);
-      // "numbered" and "rolling" are how the file says "Latest".
-      const pinned = (b: unknown) => (typeof b === "string" && b !== "numbered" && b !== "rolling" ? b : null);
-      status = sidebarStatus({ build, dsoal: pinned(prefs.dsoal_build), openal: pinned(prefs.openal_build), games: lib.games });
+      if (!first) restartView(startView);
     } catch {
-      status = [];
       startView ??= "all";
     }
   }
@@ -79,6 +74,7 @@
 
   onMount(() => {
     void loadStatus();
+    void appBuild().then((b) => (build = b)).catch(() => {});
     let off: (() => void) | undefined;
     void onLibraryStale(() => void loadStatus()).then((f) => (off = f));
     return () => off?.();
@@ -162,7 +158,7 @@
 {/if}
 
 <div class="shell">
-  <Sidebar active={screen} onnavigate={go} editor={editorOn} {status} locked={guard.sending} />
+  <Sidebar active={screen} onnavigate={go} editor={editorOn} {build} locked={guard.sending} />
   <div class="stage">
   <UpdateBanner />
   <main>
@@ -252,11 +248,9 @@
         onlibrary={() => go("library")}
       />
     {:else}
-      {#key screen}
-        {#if screen === "installed" || startView !== null}
-        <Library slot={screen === "installed" ? "installed" : "library"} preset={screen === "installed" ? "patched" : (startView ?? "all")} onopen={(g) => show({ kind: "game", card: g })} onaddfolder={() => show({ kind: "addfolder" })} />
-        {/if}
-      {/key}
+      {#if startView !== null}
+        <Library preset={startView} onopen={(g) => show({ kind: "game", card: g })} onaddfolder={() => show({ kind: "addfolder" })} />
+      {/if}
     {/if}
   </main>
   </div>

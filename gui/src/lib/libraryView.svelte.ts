@@ -11,17 +11,16 @@ export type LibraryView = {
   store: string;
 };
 
-// One per entry point: Library and Installed open the same page on different views.
-const saved: Record<string, LibraryView> = $state({});
+let saved: LibraryView | null = $state(null);
 
-export function libraryView(key: string, view: View): LibraryView {
-  saved[key] ??= { view, query: "", sort: "name", descending: false, layout: "grid", rating: "", store: "" };
-  return saved[key];
+export function libraryView(view: View): LibraryView {
+  saved ??= { view, query: "", sort: "name", descending: false, layout: "grid", rating: "", store: "" };
+  return saved;
 }
 
 /** Moves a page that's already open to a new starting view, as when the setting changes. */
-export function restartView(key: string, view: View) {
-  if (saved[key]) saved[key].view = view;
+export function restartView(view: View) {
+  if (saved) saved.view = view;
 }
 
 /** The last list the Library loaded, shown at once next time while a fresh one loads behind it. */

@@ -3,7 +3,7 @@
 
 export const strings = {
   app: "EAXhumed",
-  nav: { mode: "Mode", library: "Library", installed: "Installed", tools: "Tools", editor: "Editor", settings: "Settings" },
+  nav: { library: "Library", tools: "Tools", editor: "Profile editor", settings: "Settings", build: "Build" },
   rating: {
     verified: "Verified",
     playable: "Playable",
@@ -340,7 +340,7 @@ export const submitText = {
     follow: "Follow them on GitHub",
     failed: (n: number) => (n === 1 ? "1 profile didn't send" : `${n} profiles didn't send`),
     retry: "Try again",
-    backToEditor: "Back to the editor",
+    backToEditor: "Back to the Profile editor",
   },
   browser: {
     heading: "GitHub is ready",
@@ -367,9 +367,10 @@ export const submitText = {
 } as const;
 
 export const editorText = {
-  pageTitle: "Editor",
-  banner: "Editor",
-  bannerText: "Changes here edit the game files only. They don't touch any game on this computer.",
+  pageTitle: "Profile editor",
+  banner: "Profile editor",
+  bannerText: "Changes here edit game profiles. Your installed games aren't touched.",
+  bannerDismiss: "Dismiss",
   submit: "Submit changes",
   submitProfile: "Submit",
   submitSaveFirst: "Save your changes first.",
@@ -407,7 +408,7 @@ export const editorText = {
   addHint: "Lowercase letters, numbers and dashes.",
   create: "Create",
   cancel: "Cancel",
-  back: "Editor",
+  back: "Profile editor",
   loading: "Opening the profile…",
   review: "Review changes",
   save: "Save",
@@ -693,7 +694,7 @@ export const editorSettings = {
   mode: "Editor mode",
   off: "Off",
   on: "On",
-  modeHelp: "Adds an Editor page for changing game profiles. Most people don't need it.",
+  modeHelp: "Adds the Profile editor page, for changing game profiles. Most people don't need it.",
   clone: "Project folder",
   clonePlaceholder: "Leave empty to use the app's own copy",
   cloneHelp: "To edit a separate copy of the project instead of the app's own, enter the folder it's in.",
