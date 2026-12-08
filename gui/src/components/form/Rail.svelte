@@ -1,20 +1,25 @@
 <script lang="ts">
+  import JsonView from "./JsonView.svelte";
+  import Segmented from "../ui/Segmented.svelte";
   import { editorText } from "../../lib/strings";
 
-  let { json, file }: { json: string; file: string } = $props();
+  /** The file as it will be written, beside the form or under it. */
+  let { json, file, dock, ondock }: { json: string; file: string; dock: "side" | "bottom"; ondock: (d: "side" | "bottom") => void } = $props();
   const t = editorText.form;
 </script>
 
-<aside class="rail">
-  <div class="top"><h3>{t.preview}</h3><span class="file">{file}</span></div>
-  <pre>{json}</pre>
+<aside class={dock}>
+  <div class="top">
+    <span>{file}</span>
+    <Segmented label={t.dockLabel} options={[{ id: "side", label: t.dockSide }, { id: "bottom", label: t.dockBottom }]} value={dock} onchange={(d) => ondock(d as "side" | "bottom")} />
+  </div>
+  <JsonView value={json} />
 </aside>
 
 <style>
-  /* A column of its own beside the form, as tall as the page, with the file's JSON as it will be written. */
-  .rail { position: sticky; top: calc(var(--head-h, 62px) + 0px); align-self: start; display: grid; gap: 12px; align-content: start; min-width: 0; max-height: calc(100vh - var(--head-h, 62px)); padding: 18px 20px; overflow: auto; border-left: 1px solid var(--line); }
-  .top { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
-  h3 { font-size: var(--fs-head); font-weight: 600; }
-  .file { overflow: hidden; color: var(--mute); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-  pre { margin: 0; overflow: auto; color: var(--mute); font: 12px/1.65 var(--mono); }
+  aside { min-width: 0; overflow: auto; padding: 0 20px 16px; background: var(--bg); }
+  .side { position: sticky; top: var(--top, 62px); align-self: start; max-height: calc(100vh - var(--top, 62px)); border-left: 1px solid var(--line); }
+  .bottom { position: sticky; bottom: 0; z-index: 18; max-height: 38vh; margin-top: auto; border-top: 1px solid var(--line); }
+  .top { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
+  .top span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

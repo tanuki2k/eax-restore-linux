@@ -4,6 +4,7 @@ import {
   changesToRows,
   clearVerifiedOnEdit,
   filesInUse,
+  groupRows,
   isSectioned,
   moveBetween,
   moveItem,
@@ -169,5 +170,23 @@ describe("review fixes", () => {
   it("keeps the section when the file's format isn't known", () => {
     const rows: ChangeRow[] = [{ file: "x.ini", section: "S", key: "k", value: "v" }];
     expect(rowsToChanges(rows, () => undefined)).toEqual({ "x.ini": { S: { k: "v" } } });
+  });
+});
+
+describe("groupRows", () => {
+  const row = (file: string, section: string, key: string, fresh?: number): ChangeRow => ({ file, section, key, value: "1", fresh });
+
+  it("groups by file then section, keeping the rows themselves and their order", () => {
+    const rows = [row("a.ini", "S", "x"), row("k.cfg", "", "y"), row("a.ini", "T", "z"), row("a.ini", "S", "")];
+    const groups = groupRows(rows);
+    expect(groups.map((g) => g.file)).toEqual(["a.ini", "k.cfg"]);
+    expect(groups[0].groups.map((g) => g.section)).toEqual(["S", "T"]);
+    expect(groups[0].groups[0].rows[0]).toBe(rows[0]);
+    expect(groups[0].groups[0].rows[1]).toBe(rows[3]);
+  });
+
+  it("keeps a newly added section apart from the keys with none", () => {
+    const groups = groupRows([row("a.ini", "", "x"), row("a.ini", "", "", 1)]);
+    expect(groups[0].groups).toHaveLength(2);
   });
 });

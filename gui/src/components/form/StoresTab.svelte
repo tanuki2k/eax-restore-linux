@@ -1,0 +1,151 @@
+<script lang="ts">
+  import Section from "./Section.svelte";
+  import SchemaField from "./SchemaField.svelte";
+  import SubTabs from "./SubTabs.svelte";
+  import Fold from "./Fold.svelte";
+  import Optional from "./Optional.svelte";
+  import Button from "../ui/Button.svelte";
+  import type { Schema } from "../../lib/api";
+  import type { FormCtx } from "../../lib/form/ctx";
+  import { removeAt, setAt, type Path } from "../../lib/form/paths";
+  import { keeps } from "../../lib/form/visible";
+  import { isUnsaved } from "../../lib/form/unsaved";
+  import { ratingOf, storeFields, type Store } from "../../lib/form/layout";
+  import { property, resolveRef } from "../../lib/form/schema";
+  import { editorText } from "../../lib/strings";
+
+  let { ctx, store = $bindable() }: { ctx: FormCtx; store: Store } = $props();
+  const t = editorText.form;
+  const stores = ["steam", "gog"] as const;
+  const names = { steam: "Steam", gog: "GOG" };
+
+  const listed = $derived((ctx.game.stores ?? {}) as Record<string, Record<string, unknown> | undefined>);
+  const block = $derived(listed[store]);
+  const storeSchema = $derived(resolveRef(ctx.root, property(ctx.root, ctx.root, "stores", "steam")));
+  const field = (k: string) => property(ctx.root, storeSchema, k) as Schema;
+  const at = (k: string): Path => ["stores", store, k];
+  const has = (k: string) => storeFields(store).includes(k);
+  const seen = (...ks: string[]) => ks.some((k) => has(k) && keeps(ctx, at(k)));
+
+  // A problem on a store's field switches to that store.
+  $effect(() => {
+    const r = ctx.reveal;
+    if (r?.[0] === "stores" && (r[1] === "steam" || r[1] === "gog")) store = r[1];
+  });
+
+  // The store's own API or rating is asked for only once someone wants it to differ.
+  let wanted: Record<string, boolean> = $state({});
+  const own = (k: string) => seen(k) || !!wanted[`${store}.${k}`];
+  function same(k: string) {
+    removeAt(ctx.game, at(k));
+    wanted[`${store}.${k}`] = false;
+    ctx.change();
+  }
+  const inherited = (k: string): string => {
+    if (k === "api") {
+      const api = (ctx.game.eax as { api?: "directsound3d" | "openal" } | undefined)?.api;
+      return api ? t.choices["eax.api"][api] : t.notSet;
+    }
+    const r = (ctx.game.compatibility as keyof typeof t.ratings | undefined) ?? "";
+    return t.ratings[r]?.[0] ?? String(r);
+  };
+
+  function add() {
+    setAt(ctx.game, ["stores", store], {}, { keep: true });
+    ctx.change();
+  }
+  function remove() {
+    const gone = store;
+    ctx.ask({
+      message: t.removeStoreAsk(names[gone]),
+      ok: t.remove,
+      onok: () => {
+        removeAt(ctx.game, ["stores", gone]);
+        ctx.change();
+      },
+    });
+  }
+</script>
+
+<div data-path={JSON.stringify(["stores"])}>
+  <SubTabs
+    value={store}
+    onchange={(id) => (store = id as Store)}
+    options={stores.map((k) => ({
+      id: k,
+      label: names[k],
+      note: listed[k] ? undefined : t.notSold,
+      edited: isUnsaved(ctx.game, ctx.saved, ["stores", k]),
+      problem: Object.keys(ctx.errors).some((e) => e.startsWith(`["stores","${k}"`)),
+    }))}
+  />
+
+  {#if !block}
+    {#if Object.keys(listed).length === 0}<p class="note" role="status">{t.needStore}</p>{/if}
+    <div class="empty">
+      <span>{t.noStore(names[store])}</span>
+      <Button onclick={add}>{t.addStore(names[store])}</Button>
+    </div>
+  {:else}
+    {#key store}
+      <Section title={t.parts.listing[0]} why={t.parts.listing[1](names[store])}>
+        <SchemaField {ctx} schema={field("id")} name="id" path={at("id")} label={t.labels["stores.id"](names[store])} hint={t.storeIdHint[store]} />
+        <SchemaField {ctx} schema={field("delisted")} name="delisted" path={at("delisted")} />
+        <SchemaField {ctx} schema={field("store_details")} name="store_details" path={at("store_details")} />
+        <SchemaField {ctx} schema={field("patches")} name="patches" path={at("patches")} />
+      </Section>
+
+      <Section title={t.parts.differences[0]} why={t.parts.differences[1](names[store])}>
+        {#each ["api", "compatibility"] as k (k)}
+          {#if own(k)}
+            <div class="reveal">
+              <SchemaField {ctx} schema={field(k)} name={k} path={at(k)} />
+              <button type="button" class="addlink" onclick={() => same(k)}>{t.useSame}</button>
+            </div>
+          {:else}
+            <div class="inherit">
+              <span>{k === "api" ? t.labels["stores.api"] : t.labels["stores.compatibility"]}</span>
+              <span class="muted">{t.sameAsEax(inherited(k))}</span>
+              <button type="button" class="plain" onclick={() => (wanted[`${store}.${k}`] = true)}>{t.changeFor(names[store])}</button>
+            </div>
+          {/if}
+        {/each}
+        {#if ["playable", "unsupported"].includes(ratingOf(ctx.game, store)) || seen("problem")}
+          <Optional shown={seen("problem")} link={t.addStoreProblem(names[store])}>
+            <SchemaField {ctx} schema={field("problem")} name="problem" path={at("problem")} label={t.labels["stores.problem"](names[store])} />
+          </Optional>
+        {/if}
+      </Section>
+
+      <Section title={t.parts.rollback[0]} why={t.parts.rollback[1]}>
+        {@const set = seen("beta_branch", "rollback_steps", "rollback_builds")}
+        <Fold summary={set ? t.foldSet : t.foldNothing} force={set}>
+          {#each ["beta_branch", "rollback_steps", "rollback_builds"].filter(has) as k (k)}
+            <SchemaField {ctx} schema={field(k)} name={k} path={at(k)} />
+          {/each}
+        </Fold>
+      </Section>
+
+      <Section title={t.parts.rare[0]} why={t.parts.rare[1]}>
+        {@const set = seen("extra_exe_folders", "companion_apps", "id_source")}
+        <Fold summary={set ? t.foldSet : t.foldRare} force={set}>
+          {#each ["extra_exe_folders", "companion_apps", "id_source"].filter(has) as k (k)}
+            <SchemaField {ctx} schema={field(k)} name={k} path={at(k)} />
+          {/each}
+        </Fold>
+      </Section>
+
+      <div class="foot"><button type="button" class="plain danger" onclick={remove}>{t.removeStore(names[store])}</button></div>
+    {/key}
+  {/if}
+</div>
+
+<style>
+  .inherit { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+  .foot { padding: 8px 0 24px; }
+  @container page (max-width: 640px) {
+    .inherit { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+    .inherit .muted { grid-column: 1; grid-row: 2; }
+    .inherit button { grid-column: 2; grid-row: 1 / span 2; }
+  }
+</style>

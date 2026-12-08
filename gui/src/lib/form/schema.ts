@@ -47,3 +47,10 @@ export function noneLabel(path: Path, s: Schema): string {
   if (s.default !== undefined) return `Default (${s.default})`;
   return "Not set";
 }
+
+/** A property of a schema node, with the references on the way followed. */
+export function property(root: Schema, node: Schema | undefined, ...keys: string[]): Schema {
+  let cur: Schema = node ?? root;
+  for (const k of keys) cur = ((resolveRef(root, cur).properties as Record<string, Schema> | undefined)?.[k] ?? {}) as Schema;
+  return cur;
+}

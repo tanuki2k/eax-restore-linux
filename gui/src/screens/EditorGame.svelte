@@ -19,6 +19,9 @@
   import PageHeader from "../components/ui/PageHeader.svelte";
   import Button from "../components/ui/Button.svelte";
   import Segmented from "../components/ui/Segmented.svelte";
+  import JsonView from "../components/form/JsonView.svelte";
+  import type { Question } from "../lib/form/ctx";
+  import { unsavedFields } from "../lib/form/marks";
   import EditorBanner from "../components/EditorBanner.svelte";
   import { refreshRows } from "../lib/editorList.svelte";
   import { editorText as t } from "../lib/strings";
@@ -57,6 +60,20 @@
     guard.problems = liveProblems.length;
     return () => (guard.problems = 0);
   });
+
+  let showProblems = $state(false);
+  let showFile = $state(false);
+  let headHeight = $state(0);
+  // A question a part of the form wants answered, drawn out here so the dialog covers the window.
+  let question: Question | null = $state(null);
+  function answer() {
+    const q = question;
+    question = null;
+    q?.onok();
+  }
+  const unsavedCount = $derived(view === "form" && loaded ? unsavedFields(game, savedGame).length : 0);
+  const move = $derived(tools ? { label: folder === "games" ? t.moveToDrafts : t.moveToDatabase, disabled: dirty, why: dirty ? t.moveUnsaved : "", run: () => void moveProfile() } : undefined);
+  const title = $derived((view === "form" && typeof game.name === "string" && game.name) || id);
 
   function revertAll() {
     asking = false;
@@ -126,7 +143,7 @@
     }
   }
 
-  async function move() {
+  async function moveProfile() {
     const to = folder === "games" ? "drafts" : "games";
     try {
       await editorMove(id, folder, to);
@@ -179,46 +196,46 @@
 
 <section>
   <EditorBanner />
-  <PageHeader title={t.pageTitle}>
+  <PageHeader wrap bind:height={headHeight}>
     {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
+    <div class="name">
+      <h1>{title}</h1>
+      <p>{id}.json{#if folder === "drafts"} <em>{t.draft}</em>{/if}{#if saved} <span>{t.saved}</span>{/if}</p>
+    </div>
     {#snippet actions()}
-      {#if dirty || liveProblems.length > 0}
-        <span class="counts">
-          {#if dirty}<span class="blue">{t.unsavedWord}</span>{/if}
-          {#if dirty && liveProblems.length > 0} · {/if}
-          {#if liveProblems.length > 0}<span class="blue">{liveProblems.length} {t.problemsWord(liveProblems.length)}</span>{/if}
-        </span>
+      {#if dirty}
+        <span class="unsaved">{unsavedCount > 0 ? t.form.unsavedCount(unsavedCount) : t.unsavedWord}</span>
+        <Button onclick={() => (asking = true)}>{t.form.discard}</Button>
       {/if}
-      {#if folder === "games"}<Button disabled={!loaded || dirty} title={dirty ? t.submitSaveFirst : ""} onclick={onsubmit}>{t.submitProfile}</Button>{/if}
-      <Button kind="primary" disabled={!loaded} onclick={ask}>{t.save}</Button>
-    {/snippet}
-  </PageHeader>
-
-  <div class="sub">
-    <h2>{id}{#if folder === "drafts"} <em>{t.draft}</em>{/if}</h2>
-    {#if saved}<span class="mute">{t.saved}</span>{/if}
-    {#if loaded}
-      <div class="tools">
-        {#if dirty}<Button onclick={() => (asking = true)}>{t.form.revertAll}</Button>{/if}
-        {#if tools}<Button disabled={dirty} title={dirty ? t.moveUnsaved : ""} onclick={move}>{folder === "games" ? t.moveToDrafts : t.moveToDatabase}</Button>{/if}
+      {#if view === "form" && liveProblems.length > 0}
+        <button type="button" class="count" aria-expanded={showProblems} onclick={() => (showProblems = !showProblems)}>{liveProblems.length} {t.problemsWord(liveProblems.length)}</button>
+      {/if}
+      {#if loaded}
+        {#if view === "form" && schema}
+          <Button onclick={() => (showFile = !showFile)}>{showFile ? t.form.hideFile : t.form.showFile}</Button>
+        {/if}
         <Segmented
           label={t.form.viewLabel}
           options={[{ id: "form", label: t.form.viewForm }, { id: "json", label: t.form.viewJson }]}
           value={view}
           onchange={(id) => show(id as "form" | "json")}
         />
-      </div>
-    {/if}
-  </div>
+      {/if}
+      {#if folder === "games"}<Button disabled={!loaded || dirty} title={dirty ? t.submitSaveFirst : ""} onclick={onsubmit}>{t.submitProfile}</Button>{/if}
+      <Button kind="primary" disabled={!loaded} onclick={ask}>{t.save}</Button>
+    {/snippet}
+  </PageHeader>
 
   {#if !loaded && !error}<p class="mute pad">{t.loading}</p>{/if}
   {#if error}<p class="error pad" role="alert">{error}</p>{/if}
 
   {#if loaded}
     {#if view === "form" && schema}
-      <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} file={`${id}.json`} onchange={edited} />
+      <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} file={`${id}.json`} bind:showProblems {showFile} top={headHeight} {move} onask={(q) => (question = q)} onchange={edited} />
     {:else}
-      <textarea spellcheck="false" bind:value={text} oninput={() => (saved = false)} aria-label={id}></textarea>
+      <div class="raw">
+        <JsonView editable label={id} value={text} oninput={(v) => { text = v; saved = false; }} />
+      </div>
     {/if}
     {#if problems}
       <div class="written">
@@ -232,6 +249,10 @@
     {/if}
   {/if}
 </section>
+
+{#if question}
+  <Confirm message={question.message} ok={question.ok} cancel={t.form.keep} danger onok={answer} oncancel={() => (question = null)} />
+{/if}
 
 {#if asking}
   <Confirm message={t.form.revertAsk} ok={t.form.revertYes} cancel={t.cancel} danger onok={revertAll} oncancel={() => (asking = false)} />
@@ -257,16 +278,18 @@
 {/if}
 
 <style>
-  .counts { color: var(--mute); font-size: var(--fs-small); }
-  .blue { color: var(--blue); }
-  .sub { display: flex; gap: 14px; align-items: center; padding: 14px 28px 0; }
-  .sub h2 { flex: 1; min-width: 0; overflow: hidden; font: 600 15px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
-  .sub em { font: 12px var(--font); font-style: normal; color: var(--brass); }
-  .tools { display: flex; gap: 10px; align-items: center; }
+  section { display: flex; flex-direction: column; min-height: 100%; container: page / inline-size; }
+  .name { min-width: 0; }
+  .name h1 { overflow: hidden; font-size: var(--fs-title); font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+  .name p { overflow: hidden; color: var(--mute); font-size: var(--fs-small); text-overflow: ellipsis; white-space: nowrap; }
+  .name em { color: var(--brass); font-style: normal; }
+  .name span { color: var(--teal); }
+  .unsaved { color: var(--brass); font-size: var(--fs-small); white-space: nowrap; }
+  .count { height: 34px; padding: 0 12px; border: 1px solid var(--red-line); border-radius: var(--r-btn); background: var(--red-bg); color: var(--red); font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+  .raw { padding: 18px 28px; }
   .pad { padding: 14px 28px; }
   .mute { color: var(--mute); }
   .error { color: var(--red); }
-  textarea { display: block; width: calc(100% - 56px); min-height: 55vh; margin: 14px 28px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); color: var(--text); font: 12.5px/1.5 var(--mono); resize: vertical; tab-size: 2; }
   .written { margin: 0 28px 24px; }
   .written h3 { margin-bottom: 6px; font-size: var(--fs-head); }
   .problems { padding-left: 18px; color: var(--red); }

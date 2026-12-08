@@ -2,7 +2,14 @@
 // and renaming, and when a setting stops counting as verified.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export type ChangeRow = { file: string; section: string; key: string; value: string | boolean | null };
+export type ChangeRow = {
+  file: string;
+  section: string;
+  key: string;
+  value: string | boolean | null;
+  /** Set on a section that was just added, so it isn't merged with the keys that have no section. */
+  fresh?: number;
+};
 
 /** These formats keep their keys under a section (or a registry key). */
 export const isSectioned = (format: string | undefined): boolean =>
@@ -114,3 +121,19 @@ export function syncRows(rows: ChangeRow[], changes: Record<string, any>, format
 
 const sortKeys = (v: any): any =>
   isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
+
+export type FileGroup = { file: string; groups: { section: string; rows: ChangeRow[] }[] };
+
+/** The rows by file, then section, in the order first seen. The row objects are the ones passed in. */
+export function groupRows(rows: ChangeRow[]): FileGroup[] {
+  const files = new Map<string, Map<string, { section: string; rows: ChangeRow[] }>>();
+  for (const r of rows) {
+    const sections = files.get(r.file) ?? new Map<string, { section: string; rows: ChangeRow[] }>();
+    files.set(r.file, sections);
+    const key = `${r.fresh ?? ""}\u0000${r.section}`;
+    const group = sections.get(key) ?? { section: r.section, rows: [] };
+    sections.set(key, group);
+    group.rows.push(r);
+  }
+  return [...files].map(([file, sections]) => ({ file, groups: [...sections.values()] }));
+}

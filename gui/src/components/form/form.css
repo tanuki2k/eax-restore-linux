@@ -1,17 +1,36 @@
 /* Shared by the editor's form components. */
-.f { display: grid; gap: 4px; min-width: 0; }
+.f { display: grid; gap: 5px; min-width: 0; }
 .f.wide { grid-column: 1 / -1; }
-.f .flabel, .group > .flabel { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mute); }
+.f .flabel { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 500; }
+.f .hint, .hint { color: var(--mute); font-size: var(--fs-small); }
 .f .req { margin-left: 3px; color: var(--brass); }
-.qm { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1px solid var(--line); border-radius: 50%; font-size: 10px; color: var(--mute); cursor: help; }
+.qm { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1px solid var(--line); border-radius: 50%; font-size: 10px; font-weight: 400; color: var(--mute); cursor: help; }
 .f .ctl { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-.f .ctl > input[type="text"], .f .ctl > input[type="number"], .f .ctl > select, .f .ctl > .rs, .f .ctl > textarea { flex: 1; min-width: 0; }
-.f input[type="text"], .f input[type="number"], .f textarea { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
-.f textarea { min-height: 86px; resize: vertical; }
+.f .ctl > input[type="text"], .f .ctl > input[type="number"], .f .ctl > .rs, .f .ctl > textarea { flex: 1; min-width: 0; }
+.f .ctl > .rs, .f .ctl > input.short { max-width: 320px; }
+.f .ctl > .stack { flex: 1; display: grid; gap: 8px; min-width: 0; }
+.f textarea { min-height: 56px; resize: vertical; field-sizing: content; }
 .f .counter { align-self: center; font-size: 11.5px; color: var(--mute); white-space: nowrap; }
 .f .counter.over { color: var(--red); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; }
-.group { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; }
-.group .group { border-style: dashed; }
-.switch { display: inline-flex; align-items: center; gap: 8px; }
-.muted { color: var(--mute); font-size: 12.5px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.choices { display: grid; gap: 8px; }
+.choices.row { grid-template-columns: 1fr 1fr; }
+.reveal { display: grid; gap: 14px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.addlink { justify-self: start; padding: 0; border: 0; background: none; color: var(--blue); font-size: 13px; cursor: pointer; }
+.plain { padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--r-input); background: var(--panel); cursor: pointer; }
+.plain:disabled { opacity: 0.45; cursor: default; }
+.plain.danger { color: var(--red); }
+.empty { display: grid; gap: 12px; justify-items: start; max-width: 896px; margin-top: 24px; padding: 28px; border: 1px dashed var(--line-strong); border-radius: var(--r-card); color: var(--mute); }
+.muted { color: var(--mute); font-size: var(--fs-small); }
+.note { margin: 0; color: var(--brass); font-size: var(--fs-small); }
+
+/* Unsaved. A text box or dropdown carries the mark itself; anything else gets the box around it. The box is drawn
+   with shadow spread, which adds its own width to the radius, so the radius stays small. */
+.boxmark { border-radius: 2px; background: var(--brass-bg); box-shadow: 0 0 0 8px var(--brass-bg), 0 0 0 9px var(--brass-line); }
+.inputmark input[type="text"], .inputmark input[type="number"], .inputmark textarea, .inputmark .face,
+input.changed, .changed .face { border-color: var(--brass); background-color: var(--brass-bg); }
+
+@container page (max-width: 640px) {
+  .two, .choices.row { grid-template-columns: minmax(0, 1fr); }
+}

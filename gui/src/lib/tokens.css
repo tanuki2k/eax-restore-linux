@@ -143,3 +143,21 @@ input[type="number"],
 input[type="url"] {
   height: 34px;
 }
+
+/* A mark beside a tab or list entry: brass for an unsaved change, red for a problem. */
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+
+.dot.edited {
+  background: var(--brass);
+}
+
+.dot.problem {
+  background: var(--red);
+}

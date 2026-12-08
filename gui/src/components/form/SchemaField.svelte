@@ -1,152 +1,150 @@
 <script lang="ts">
   import Select from "../ui/Select.svelte";
   import RatingSelect from "../ui/RatingSelect.svelte";
-  import SchemaField from "./SchemaField.svelte";
   import Field from "./Field.svelte";
   import Chips from "./Chips.svelte";
   import ListField from "./ListField.svelte";
+  import Switch from "./Switch.svelte";
   import type { Schema } from "../../lib/api";
   import type { FormCtx } from "../../lib/form/ctx";
   import { ALSOFT_CHOICES, BASES, BASE_HELP, human } from "../../lib/form/labels";
   import { isUrl, joinLocation, rowFromSource, sourceFromRow, splitLocation } from "../../lib/form/rows";
-  import { isUnsaved } from "../../lib/form/unsaved";
-  import { getAt, pathKey, setAt, type Path } from "../../lib/form/paths";
+  import { isUnsaved, revertAt } from "../../lib/form/unsaved";
+  import { getAt, pathKey, setAt, stableJson, type Path } from "../../lib/form/paths";
   import { fieldKind, noneLabel, resolveRef } from "../../lib/form/schema";
-  import { editorText as t } from "../../lib/strings";
+  import { fieldId } from "../../lib/form/ids";
+  import { editorText } from "../../lib/strings";
 
-  let { ctx, schema, name, path, label }: { ctx: FormCtx; schema: Schema; name: string; path: Path; label?: string } = $props();
+  let {
+    ctx,
+    schema,
+    name,
+    path,
+    label,
+    hint,
+    bare = false,
+  }: { ctx: FormCtx; schema: Schema; name: string; path: Path; label?: string; hint?: string; bare?: boolean } = $props();
+  const t = editorText.form;
 
   const s = $derived(resolveRef(ctx.root, schema));
   const kind = $derived(fieldKind(ctx.root, schema, name));
   const key = $derived(pathKey(path));
+  const id = $derived(fieldId(path));
   const error = $derived(ctx.errors[key] ?? "");
   const unsaved = $derived(isUnsaved(ctx.game, ctx.saved, path));
-  const lab = $derived(label ?? human(name));
+  const lab = $derived.by(() => {
+    if (label !== undefined) return label;
+    const l = (t.labels as Record<string, string | ((store: string) => string)>)[id];
+    return typeof l === "string" ? l : human(name);
+  });
+  const line = $derived(hint ?? (t.hints as Record<string, string>)[id] ?? "");
   // A description written beside a $ref is about this field, so it wins over the shared definition's.
   const help = $derived((schema?.description as string | undefined) ?? (s.description as string | undefined) ?? "");
   const value = $derived(getAt(ctx.game, path));
   const text = $derived(typeof value === "string" ? value : "");
-  const placeholder = $derived(
-    name === "released" ? "YYYY-MM-DD" : name === "exe" ? "Game.exe" : name === "name" ? "Game name as the store lists it" : "",
-  );
+  const placeholder = $derived(name === "released" ? "YYYY-MM-DD" : name === "exe" ? "Game.exe" : "");
 
   function set(v: unknown) {
     setAt(ctx.game, path, v);
     ctx.change();
   }
+  const revert = () => {
+    revertAt(ctx.game, ctx.saved, path);
+    ctx.change();
+  };
 
   const options = $derived(((kind === "chips" ? resolveRef(ctx.root, s.items).enum : s.enum) ?? []) as string[]);
   const list = $derived(Array.isArray(value) ? (value as unknown[]) : []);
-  const choices = $derived(path.includes("alsoft_ini") ? ALSOFT_CHOICES[name] : undefined);
+  const wasList = $derived.by(() => {
+    const was = getAt(ctx.saved, path);
+    return Array.isArray(was) ? (was as unknown[]) : [];
+  });
+  const differs = (i: number) => stableJson(list[i]) !== stableJson(wasList[i]);
+  const alsoft = $derived(path.includes("alsoft_ini") ? ALSOFT_CHOICES[name] : undefined);
   // A value that isn't one of the known choices stays selectable, so opening a profile never silently changes it.
-  const choiceList = $derived(
-    typeof value === "string" && value && !choices?.includes(value) ? [...(choices ?? []), value] : (choices ?? []),
-  );
-  const route = $derived(name === "locations" ? "locations" : name === "sources" ? "sources" : choices ? "choice" : kind);
-  const selected = $derived(Array.isArray(value) ? (value as string[]) : []);
+  const withCurrent = (known: string[]) => (typeof value === "string" && value && !known.includes(value) ? [...known, value] : known);
+  const names = $derived((t.choices as Record<string, Record<string, string>>)[id] ?? {});
+  const route = $derived(name === "locations" ? "locations" : name === "sources" ? "sources" : alsoft ? "choice" : kind);
+
+  const isList = $derived(route === "locations" || route === "sources" || route === "list");
+  const isControl = $derived(["choice", "enum", "integer", "text", "long"].includes(route));
+  // In a list only the rows that differ light up; a control carries its own mark; the rest get the box.
+  const mark = $derived(!unsaved ? "none" : ctx.boxed ? "box" : isList ? "none" : isControl ? "input" : "box");
+  const rowClass = (i: number) => !ctx.boxed && differs(i);
+  const registry = $derived(name === "locations" && getAt(ctx.game, [...path.slice(0, -1), "format"]) === "registry");
+  const bases = $derived(BASES.filter((b) => (b === "prefix") === registry));
 </script>
 
-{#if route === "locations"}
-  <Field pkey={key} {error} {unsaved} label={lab} {help} wide>
-    <ListField items={list as string[]} blank="" addLabel={t.form.addLocation} reorder onchange={(next) => set(next)}>
-      {#snippet row(item, update)}
+<Field
+  pkey={key}
+  {error}
+  {mark}
+  undo={unsaved ? revert : undefined}
+  label={bare || kind === "boolean" ? "" : lab}
+  {help}
+  hint={kind === "boolean" ? "" : line}
+  wide={kind === "long" || isList}
+  req={name === "name" || name === "id"}
+>
+  {#if route === "locations"}
+    <ListField items={list as string[]} blank="" addLabel={t.addLocation} reorder onchange={(next) => set(next)}>
+      {#snippet row(item, update, i)}
         {@const split = splitLocation(item)}
-        {@const loc = { ...split, base: split.base || BASES[0] }}
+        {@const loc = { ...split, base: split.base || bases[0] }}
         <Select
           value={loc.base}
           title={BASE_HELP[loc.base] ?? ""}
           label={lab}
           onchange={(v) => update(joinLocation({ ...loc, base: v }))}
-          choices={[...BASES.map((b) => ({ id: b, text: b, title: BASE_HELP[b] })), ...(loc.base && !(BASES as readonly string[]).includes(loc.base) ? [{ id: loc.base, text: loc.base }] : [])]}
+          choices={[...bases.map((b) => ({ id: b, text: b, title: BASE_HELP[b] })), ...(loc.base && !(bases as string[]).includes(loc.base) ? [{ id: loc.base, text: loc.base }] : [])]}
         />
-        <input type="text" placeholder={t.form.pathPlaceholder} value={loc.path} oninput={(e) => update(joinLocation({ ...loc, path: e.currentTarget.value }))} />
+        <input type="text" class:changed={rowClass(i)} placeholder={t.pathPlaceholder} value={loc.path} oninput={(e) => update(joinLocation({ ...loc, path: e.currentTarget.value }))} />
       {/snippet}
     </ListField>
-  </Field>
-{:else if route === "sources"}
-  <Field pkey={key} {error} {unsaved} label={lab} {help} wide>
-    <ListField items={list} blank="" addLabel={t.form.addSource} reorder onchange={(next) => set(next)}>
-      {#snippet row(item, update)}
+  {:else if route === "sources"}
+    <ListField items={list} blank="" addLabel={t.addSource} reorder onchange={(next) => set(next)}>
+      {#snippet row(item, update, i)}
         {@const r = rowFromSource(item)}
-        <input type="text" placeholder={t.form.sourceTitle} value={r.title} oninput={(e) => update(sourceFromRow({ ...r, title: e.currentTarget.value }))} />
+        <input type="text" class:changed={rowClass(i)} placeholder={t.sourceTitle} value={r.title} oninput={(e) => update(sourceFromRow({ ...r, title: e.currentTarget.value }))} />
         <input
           type="text"
+          class:changed={rowClass(i)}
           class:bad={r.url !== "" && !isUrl(r.url)}
-          title={r.url !== "" && !isUrl(r.url) ? t.form.badUrl : ""}
-          placeholder={t.form.sourceUrl}
+          title={r.url !== "" && !isUrl(r.url) ? t.badUrl : ""}
+          placeholder={t.sourceUrl}
           value={r.url}
           oninput={(e) => update(sourceFromRow({ ...r, url: e.currentTarget.value }))}
         />
       {/snippet}
     </ListField>
-  </Field>
-{:else if route === "choice"}
-  <Field pkey={key} {error} {unsaved} label={lab} {help}>
-    <Select value={typeof value === "string" ? value : ""} label={lab} onchange={set} choices={[{ id: "", text: noneLabel(path, s) }, ...choiceList.map((o) => ({ id: o, text: o }))]} />
-  </Field>
-{:else if kind === "group"}
-  <div class="group" class:unsaved data-path={key}>
-    <div class="flabel">{lab}{#if help}<span class="qm" title={help}>?</span>{/if}</div>
-    <div class="grid">
-      {#each Object.entries(s.properties ?? {}) as [k, sub] (k)}
-        {#if k !== "$schema"}
-          <SchemaField {ctx} schema={sub as Schema} name={k} path={[...path, k]} />
-        {/if}
-      {/each}
-    </div>
-  </div>
-{:else if kind === "enum" && name === "compatibility"}
-  <Field pkey={key} {error} {unsaved} label={lab} {help}>
-    <RatingSelect value={typeof value === "string" ? value : ""} none={noneLabel(path, s)} label={lab} onchange={set} />
-  </Field>
-{:else if kind === "enum"}
-  <Field pkey={key} {error} {unsaved} label={lab} {help}>
-    <Select value={typeof value === "string" ? value : ""} label={lab} onchange={set} choices={[{ id: "", text: noneLabel(path, s) }, ...options.map((o) => ({ id: o, text: o }))]} />
-  </Field>
-{:else if kind === "boolean"}
-  <Field pkey={key} {error} {unsaved} label={lab} {help}>
-    <label class="switch">
-      <input type="checkbox" checked={!!value} onchange={(e) => set(e.currentTarget.checked || undefined)} />
-      <span class="muted">{value ? "Yes" : "No"}</span>
-    </label>
-  </Field>
-{:else if kind === "integer"}
-  <Field pkey={key} {error} {unsaved} label={lab} {help} req={name === "id"}>
-    <input
-      type="number"
-      value={typeof value === "number" ? value : ""}
-      onchange={(e) => set(e.currentTarget.value === "" ? undefined : parseInt(e.currentTarget.value, 10))}
-    />
-  </Field>
-{:else if kind === "text" || kind === "long"}
-  <Field pkey={key} {error} {unsaved} label={lab} {help} wide={kind === "long"} req={name === "name"}>
-    {#if kind === "long"}
-      <textarea maxlength={s.maxLength} value={text} oninput={(e) => set(e.currentTarget.value)}></textarea>
-    {:else}
-      <input type="text" maxlength={s.maxLength} {placeholder} value={text} oninput={(e) => set(e.currentTarget.value)} />
-    {/if}
-    {#snippet extra()}
-      {#if s.maxLength}<span class="counter" class:over={text.length > s.maxLength - 5}>{text.length}/{s.maxLength}</span>{/if}
-    {/snippet}
-  </Field>
-{:else if kind === "chips"}
-  <Field pkey={key} {error} {unsaved} label={lab} {help}>
-    <Chips {options} {selected} onchange={(next) => set(next)} />
-  </Field>
-{:else if kind === "list"}
-  <Field pkey={key} {error} {unsaved} label={lab} {help} wide>
-    <ListField items={list as string[]} blank="" addLabel={t.form.addItem} reorder onchange={(next) => set(next)}>
-      {#snippet row(item, update)}
-        <input type="text" value={item} oninput={(e) => update(e.currentTarget.value)} />
+  {:else if route === "list"}
+    <ListField items={list} blank={""} addLabel={t.addItem} reorder onchange={(next) => set(next)}>
+      {#snippet row(item, update, i)}
+        <!-- Steam's app IDs are numbers in the file, so they stay numbers here. -->
+        {@const numeric = resolveRef(ctx.root, s.items).type === "integer"}
+        <input type="text" class:changed={rowClass(i)} value={String(item)} oninput={(e) => update(numeric && /^\d+$/.test(e.currentTarget.value) ? Number(e.currentTarget.value) : e.currentTarget.value)} />
       {/snippet}
     </ListField>
-  </Field>
-{:else}
-  <Field pkey={key} {error} {unsaved} label={lab} {help} wide>
-    <span class="muted">{kind === "unsupported" ? t.form.unsupported : t.form.useJson}</span>
-  </Field>
-{/if}
-
-<style>
-  .group.unsaved { padding: 6px 8px; margin: -6px -8px; border-radius: 8px; background: var(--brass-bg); box-shadow: inset 0 0 0 1px var(--brass-line); }
-</style>
+  {:else if route === "choice"}
+    <Select value={text} label={lab} onchange={set} choices={[{ id: "", text: t.alsoftDefault }, ...withCurrent(alsoft ?? []).map((o) => ({ id: o, text: o }))]} />
+  {:else if kind === "enum" && name === "compatibility"}
+    <RatingSelect value={text} none={noneLabel(path, s)} label={lab} onchange={set} />
+  {:else if kind === "enum"}
+    <Select value={text} label={lab} onchange={set} choices={[{ id: "", text: names[""] ?? noneLabel(path, s) }, ...withCurrent(options).map((o) => ({ id: o, text: names[o] ?? o }))]} />
+  {:else if kind === "boolean"}
+    <Switch checked={!!value} title={lab} help={line} onchange={() => set(!value || undefined)} />
+  {:else if kind === "integer"}
+    <input type="number" class="short" value={typeof value === "number" ? value : ""} onchange={(e) => set(e.currentTarget.value === "" ? undefined : parseInt(e.currentTarget.value, 10))} />
+  {:else if kind === "long"}
+    <textarea maxlength={s.maxLength} aria-label={lab} value={text} oninput={(e) => set(e.currentTarget.value)}></textarea>
+  {:else if kind === "text"}
+    <input type="text" maxlength={s.maxLength} aria-label={lab} {placeholder} value={text} oninput={(e) => set(e.currentTarget.value)} />
+  {:else if kind === "chips"}
+    <Chips {options} selected={list as string[]} onchange={(next) => set(next)} />
+  {:else}
+    <span class="muted">{kind === "unsupported" ? t.unsupported : t.useJson}</span>
+  {/if}
+  {#snippet extra()}
+    {#if (kind === "text" || kind === "long") && s.maxLength}<span class="counter" class:over={text.length > s.maxLength - 5}>{text.length}/{s.maxLength}</span>{/if}
+  {/snippet}
+</Field>
