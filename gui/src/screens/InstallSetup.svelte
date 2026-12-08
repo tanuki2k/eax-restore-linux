@@ -8,6 +8,7 @@
   import Row from "../components/ui/Row.svelte";
   import Button from "../components/ui/Button.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
+  import Toggle from "../components/ui/Toggle.svelte";
 
   let {
     card,
@@ -118,20 +119,19 @@
               </Card>
             {/each}
 
-            {#each [{ name: t.audio, list: audio }, { name: t.optional, list: optional }] as g}
+            {#each [{ id: "audio", name: t.audio, list: audio }, { id: "optional", name: t.optional, list: optional }] as g}
               {#if g.list.length}
                 <Card title={g.name}>
                   <div data-row="game_settings">
                     {#each g.list as s, i}
-                      <Row label={s.title} labelFor={`tick-${i}`}>
+                      <Row label={s.title} labelFor={`tick-${g.id}-${i}`}>
                         <div class="opt">
-                          <input
-                            type="checkbox"
-                            id={`tick-${i}`}
+                          <Toggle
+                            id={`tick-${g.id}-${i}`}
                             checked={s.ticked}
                             disabled={!s.tickable || busy}
-                            aria-label={s.title}
-                            onchange={(e) => run(() => setTick(card.key, s.title, e.currentTarget.checked))}
+                            label={s.title}
+                            onchange={() => run(() => setTick(card.key, s.title, !s.ticked))}
                           />
                           <span class="help">
                             {s.reason}
