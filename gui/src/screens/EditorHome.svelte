@@ -29,6 +29,8 @@
 
   const shown = $derived(sortEditorRows(filterEditorRows(ed.rows, { group: ed.group, query: ed.query, store: ed.store }), ed.sort, ed.descending));
   const chips = $derived(editorChips(ed.rows));
+  // The chips can wrap, so the list's column headers are told how tall the filter bar is.
+  let barHeight = $state(0);
   const changed = $derived(ed.rows.filter((r) => buildTag(r) !== null).length);
 
   const chipLabel = (id: EditorGroup) => (id === "all" ? t.chips.all : id === "draft" ? t.chips.draft : strings.rating[id]);
@@ -94,7 +96,7 @@
       <Button onclick={loadEditorList}>{t.retry}</Button>
     </div>
   {:else}
-    <div class="bar">
+    <div class="bar" bind:offsetHeight={barHeight}>
       <div class="chips">
         {#each chips as c (c.id)}
           <Chip on={ed.group === c.id} onclick={() => (ed.group = c.id)}>
@@ -114,7 +116,7 @@
       </div>
     </div>
 
-    <div class="page">
+    <div class="page" style:--bar-h="{barHeight}px">
       {#if ed.error}<p class="error" role="alert">{ed.error}</p>{/if}
       {#if ed.rebuilt}<p class="note">{t.rebuilt}</p>{/if}
       {#if ed.stale.length > 0}<p class="note">{t.stale(ed.stale)}</p>{/if}
