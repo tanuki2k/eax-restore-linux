@@ -39,6 +39,8 @@
   .wrap .actions { flex-wrap: wrap; }
   h1 { flex: none; max-width: 40%; overflow: hidden; font-size: var(--fs-title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .crumb { color: var(--mute); }
+  /* A page with nowhere to go back to shouldn't push its title along by the gap. */
+  .crumb:empty { display: none; }
   .mid { display: flex; flex: 1; gap: 10px; align-items: center; min-width: 0; }
   .actions { display: flex; gap: 10px; align-items: center; margin-left: auto; }
 </style>

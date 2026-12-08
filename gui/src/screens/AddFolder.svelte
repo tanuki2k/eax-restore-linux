@@ -34,7 +34,7 @@
 
 <section>
   <PageHeader title={t.title}>
-    {#snippet actions()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
+    {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
   </PageHeader>
   <div class="page">
     <p class="mute">{t.intro}</p>

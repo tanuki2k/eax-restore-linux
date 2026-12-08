@@ -77,7 +77,7 @@
 
 <section>
   <PageHeader title={setup ? (setup.installed ? t.changeTitle : t.installTitle) : card.name}>
-    {#snippet actions()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
+    {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
   </PageHeader>
 
   <div class="page">

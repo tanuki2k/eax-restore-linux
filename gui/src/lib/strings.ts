@@ -181,7 +181,6 @@ export const run = {
   settingsFollowUp: "Game settings to check",
   log: "Full log",
   backToLibrary: "Back to library",
-  backToGame: "Back to the game",
   uninstall: "Uninstall",
   closeBlocked: "An install is still running. Closing now can leave this game half set up. Wait for it to finish, or quit anyway.",
   quitAnyway: "Quit anyway",

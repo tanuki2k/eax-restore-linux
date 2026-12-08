@@ -41,7 +41,7 @@
 
 <section>
   <PageHeader title={t.reviewTitle}>
-    {#snippet actions()}<Button onclick={onback}>← {review?.caution ? t.back : t.changeChoices}</Button>{/snippet}
+    {#snippet crumb()}<Button onclick={onback}>← {review?.caution ? t.back : t.changeChoices}</Button>{/snippet}
   </PageHeader>
 
   <div class="page">

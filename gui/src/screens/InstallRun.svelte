@@ -75,7 +75,10 @@
 </script>
 
 <section>
-  <PageHeader title={result ? (result.ok ? result.title : t.failedTitle) : t.installing} />
+  <PageHeader title={result ? (result.ok ? result.title : t.failedTitle) : t.installing}>
+    <!-- Only once it's over: there's no leaving a run halfway. -->
+    {#snippet crumb()}{#if done}<Button onclick={() => leave(ongame)}>← {ti.back}</Button>{/if}{/snippet}
+  </PageHeader>
 
   <div class="page">
     <Stepper steps={[...ti.steps]} current={done ? 3 : 2} />
@@ -112,7 +115,6 @@
         {#if done}
           <div class="actions">
             <Button kind="primary" onclick={() => leave(ondone)}>{t.backToLibrary}</Button>
-            <Button onclick={() => leave(ongame)}>{t.backToGame}</Button>
             {#if onuninstall}<Button onclick={() => leave(onuninstall)}>{t.uninstall}</Button>{/if}
             <OpenFolder key={card.key} />
           </div>
