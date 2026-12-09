@@ -347,7 +347,7 @@ const bulkCommon = {
 
 export const vcrunTable = {
   ...bulkCommon,
-  lead: "Some games need Microsoft's VC++ runtime, which Wine doesn't provide. This puts it in the Wine prefix of each game that has the EAX fix.",
+  lead: "The latest DSOAL builds need Microsoft's VC++ runtime, and Proton 9 and older don't include it. This puts it in the Wine prefix of each game that has the EAX fix.",
   states: { have: "Installed", lack: "Not installed" },
   willDo: { have: "Nothing to do", lack: "Will install" },
   working: "Installing…",
