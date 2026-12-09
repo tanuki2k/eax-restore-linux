@@ -26,7 +26,7 @@ fn parts(home: &Path) -> Vec<(&'static str, Vec<PathBuf>)> {
     vec![
         ("Cover images", vec![crate::covers::dir(home)]),
         (
-            "Downloaded sound files",
+            "Downloaded install files",
             vec![
                 cache.dsoal(),
                 cache.openal(),
