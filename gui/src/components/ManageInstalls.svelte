@@ -50,8 +50,9 @@
 {/if}
 
 <style>
-  /* Pinned at the top of the scrolling part. The side margins reach the page's padding so the list doesn't show past the bar's edges. */
-  .bar { position: sticky; top: 0; z-index: 10; margin: 0 -28px; padding: 12px 28px; background: var(--bg); }
+  /* Pinned at the top of the scrolling part. The margins reach the page's padding (24px above, 28px beside) so the bar starts where it pins and
+     doesn't slide up when scrolling begins, and the list doesn't show past its edges. */
+  .bar { position: sticky; top: 0; z-index: 10; margin: -24px -28px 0; padding: 24px 28px 12px; background: var(--bg); }
   input { width: min(360px, 100%); }
   p { margin: 0 0 12px; }
   ul { max-width: 900px; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); list-style: none; }
