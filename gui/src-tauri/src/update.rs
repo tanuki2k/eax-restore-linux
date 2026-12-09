@@ -33,6 +33,31 @@ pub fn shown_build(release: Option<u32>, commits: Option<&str>) -> Option<String
     }
 }
 
+/// What the welcome dialog remembers a build by: a nightly by its number, any
+/// other build by its version. Only the version can name a notes file, so a
+/// numbered build carries none.
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct Identity {
+    pub key: String,
+    pub label: String,
+    pub version: Option<String>,
+}
+
+pub fn identity(build: Option<u32>, version: &str) -> Identity {
+    match build {
+        Some(n) => Identity {
+            key: format!("build:{n}"),
+            label: format!("Build {n}"),
+            version: None,
+        },
+        None => Identity {
+            key: format!("v:{version}"),
+            label: format!("v{version}"),
+            version: Some(version.to_string()),
+        },
+    }
+}
+
 /// The player has turned the check off, as for the script.
 pub fn skipped(var: Option<&str>) -> bool {
     var.is_some_and(|v| matches!(v.to_lowercase().as_str(), "1" | "true" | "yes" | "y"))
@@ -123,5 +148,31 @@ mod tests {
         assert_eq!(check(Some(1), true, &get), None);
         assert!(skipped(Some("YES")) && skipped(Some("1")));
         assert!(!skipped(Some("0")) && !skipped(None));
+    }
+
+    #[test]
+    fn a_numbered_build_is_known_by_its_number() {
+        let id = identity(Some(1850), "0.1.0");
+        assert_eq!(
+            id,
+            Identity {
+                key: "build:1850".into(),
+                label: "Build 1850".into(),
+                version: None
+            }
+        );
+    }
+
+    #[test]
+    fn a_build_without_a_number_is_known_by_its_version() {
+        let id = identity(None, "1.0.0");
+        assert_eq!(
+            id,
+            Identity {
+                key: "v:1.0.0".into(),
+                label: "v1.0.0".into(),
+                version: Some("1.0.0".into())
+            }
+        );
     }
 }

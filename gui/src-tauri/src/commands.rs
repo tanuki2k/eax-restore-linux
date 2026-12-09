@@ -416,6 +416,15 @@ pub fn app_build() -> Option<String> {
     crate::update::shown_build(crate::update::local_build(), option_env!("EAX_GUI_COMMITS"))
 }
 
+/// How the welcome dialog tells this build from the last one it was shown for.
+#[tauri::command]
+pub fn app_identity(app: tauri::AppHandle) -> crate::update::Identity {
+    crate::update::identity(
+        crate::update::local_build(),
+        &app.package_info().version.to_string(),
+    )
+}
+
 /// The newer build number on the release, or none: no newer build, no number in this build, offline or switched off.
 #[tauri::command]
 pub async fn check_update() -> Result<Option<u32>, String> {
