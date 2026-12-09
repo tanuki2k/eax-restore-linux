@@ -9,6 +9,7 @@
   import { storeLabel } from "../lib/format";
   import GameCard from "../components/GameCard.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Button from "../components/ui/Button.svelte";
   import Chip from "../components/ui/Chip.svelte";
   import { libraryView, listed } from "../lib/libraryView.svelte";
@@ -72,7 +73,8 @@
   });
 </script>
 
-<section>
+<ScrollPage>
+  {#snippet header()}
   <PageHeader title={strings.nav.library}>
     {#snippet actions()}
       <input class="search" type="search" placeholder={library.search} bind:value={kept.query} aria-label={library.search} />
@@ -81,6 +83,7 @@
       </button>
     {/snippet}
   </PageHeader>
+  {/snippet}
 
   <div class="bar" bind:offsetHeight={barHeight}>
     <div class="chips">
@@ -140,7 +143,7 @@
       <p class="notlisted">{library.notListed} <button class="link" onclick={onaddfolder}>{library.byFolder}</button>.</p>
     {/if}
   </div>
-</section>
+</ScrollPage>
 
 <style>
   .notlisted { margin-top: 22px; color: var(--mute); font-size: var(--fs-small); }
@@ -150,8 +153,8 @@
   .refresh:hover { background: var(--panel2); }
   @media (prefers-reduced-motion: no-preference) { .spin svg { animation: turn 0.9s linear infinite; } }
   @keyframes turn { to { transform: rotate(360deg); } }
-  /* Pinned under the page header, so the filters stay in reach while the games scroll. */
-  .bar { position: sticky; top: 62px; z-index: 10; display: flex; gap: 10px; align-items: center; padding: 16px 28px; background: var(--bg); }
+  /* Pinned at the top of the scrolling part (the page header sits above it), so the filters stay in reach while the games scroll. */
+  .bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 10px; align-items: center; padding: 16px 28px; background: var(--bg); }
   .chips { display: flex; flex: 1; gap: 8px; min-width: 0; flex-wrap: wrap; }
   .page { padding: 4px 28px 28px; }
   .toggle { display: flex; }
@@ -163,10 +166,10 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
   /* The year and store columns drop out in a narrow window so the name keeps room. */
   .list { --cols: 32px minmax(160px, 2.2fr) 60px 90px 120px 120px 150px; }
-  /* The header row stays just under the pinned title and filter bars. It is rounded, so the page colour
+  /* The header row stays just under the pinned filter bar. It is rounded, so the page colour
      behind it hides the rows passing its corners, and the list's border is drawn in two parts to match. */
   /* The margin and padding take in the page's 4px top gap, so the row pins where it rests and doesn't shift. */
-  .head { position: sticky; top: calc(var(--head-h, 62px) + var(--bar-h)); z-index: 3; margin-top: -4px; padding-top: 4px; background: var(--bg); }
+  .head { position: sticky; top: var(--bar-h); z-index: 3; margin-top: -4px; padding-top: 4px; background: var(--bg); }
   .cols, .rows { border: 1px solid var(--line); background: var(--panel); }
   .cols { border-radius: var(--r-card) var(--r-card) 0 0; }
   .rows { overflow: clip; border-top: 0; border-radius: 0 0 var(--r-card) var(--r-card); }
