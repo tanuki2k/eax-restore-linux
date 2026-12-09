@@ -1,0 +1,5 @@
+- Settings now has five pages: Library, Installs, Appearance, Cache and Advanced.
+- On the Library page in Settings, you can turn Steam, Heroic, Lutris, Bottles and Faugus on or off as places to look for games. A game with EAX already installed stays listed.
+- The new Cache page shows what the app has downloaded, opens the folder it's kept in, and clears it after you type to confirm.
+- The Advanced page opens the install logs and settings folders, and shows the app's version number.
+- On the Tools page, the search box in Manage installs stays at the top while you scroll.
