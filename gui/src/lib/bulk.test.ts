@@ -20,8 +20,12 @@ describe("the Tools tables", () => {
     expect(soundLogTable.logs.done(1, "2 MB")).toBe("Deleted 1 log file, freeing 2 MB.");
     expect(soundLogTable.logs.done(3, "2 MB")).toBe("Deleted 3 log files, freeing 2 MB.");
     expect(soundLogTable.logs.deleteAll("4.0 MB")).toBe("Delete all log files (4.0 MB)");
-    expect(soundLogTable.logs.confirmOne("120 MB")).toBe("Delete 120 MB of log files? This can't be undone.");
-    expect(soundLogTable.logs.confirmAll("4.0 MB")).toBe("Delete 4.0 MB of log files from every game? This can't be undone.");
+    expect(soundLogTable.logs.dialog.title("BioShock")).toBe("Delete BioShock's log files?");
+    expect(soundLogTable.logs.dialog.title("Thief Gold")).toBe("Delete Thief Gold's log files?");
+    expect(soundLogTable.logs.dialog.found("BioShock", "4.2 MB")).toBe("BioShock's log files take up 4.2 MB.");
+    expect(soundLogTable.logs.dialog.foundAll("9.1 MB")).toBe("The log files for all games take up 9.1 MB.");
+    expect(soundLogTable.logs.dialog.keepAll(1)).toContain("log files of 1 game.");
+    expect(soundLogTable.logs.dialog.keepAll(3)).toContain("log files of 3 games.");
   });
 
   it("gives every tool switches, and only EAX Unified and DirectMusic lock a game that has it on", () => {

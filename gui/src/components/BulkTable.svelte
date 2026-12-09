@@ -57,11 +57,8 @@
     logs?: {
       size: (size: string) => string;
       deleteOne: string;
-      confirmOne: (size: string) => string;
-      confirmAll: (size: string) => string;
-      confirm: string;
-      cancel: string;
       deleteAll: (size: string) => string;
+      dialog: LogDialogText;
       done: (files: number, size: string) => string;
       nothing: string;
       failed: (n: number) => string;
@@ -95,6 +92,7 @@
   import Segmented from "./ui/Segmented.svelte";
   import Card from "./ui/Card.svelte";
   import QuestionDialog from "./QuestionDialog.svelte";
+  import LogDeleteDialog, { type LogDialogText } from "./LogDeleteDialog.svelte";
 
   let {
     cards,
@@ -128,8 +126,8 @@
   /** The level picked for a game; a game not here keeps the one it has, or the basic one. */
   let picks: Record<string, "basic" | "full"> = $state({});
   let note: string | null = $state(null);
-  /** The log delete waiting for a second click: a game's key, or "all". */
-  let confirming: string | null = $state(null);
+  /** The log delete waiting in its confirmation dialog: the games, and the size going. */
+  let confirming: { lines: Line[]; bytes: number } | null = $state(null);
 
   const switches = $derived(!!t.apply);
   const addOnly = $derived(switches && !!t.keep);
@@ -249,7 +247,6 @@
   async function removeLogs(list: Line[]) {
     if (!t.logs) return;
     note = null;
-    confirming = null;
     try {
       const r: LogsDeleted = await deleteLogs(list.map((l) => l.row.key));
       note = r.files === 0 ? t.logs.nothing : t.logs.done(r.files, formatBytes(r.bytes));
@@ -311,14 +308,8 @@
                     {/if}
                     {#if t.logs && (row.logBytes ?? 0) > 0}
                       <small class="logs">
-                        {#if confirming === row.key}
-                          <span>{t.logs.confirmOne(formatBytes(row.logBytes ?? 0))}</span>
-                          <button type="button" class="link bad" disabled={guard.sending} onclick={() => removeLogs([line])}>{t.logs.confirm}</button>
-                          <button type="button" class="link" onclick={() => (confirming = null)}>{t.logs.cancel}</button>
-                        {:else}
-                          <span>{t.logs.size(formatBytes(row.logBytes ?? 0))}</span>
-                          <button type="button" class="link" disabled={guard.sending} onclick={() => (confirming = row.key)}>{t.logs.deleteOne}</button>
-                        {/if}
+                        <span>{t.logs.size(formatBytes(row.logBytes ?? 0))}</span>
+                        <button type="button" class="link" disabled={guard.sending} onclick={() => (confirming = { lines: [line], bytes: row.logBytes ?? 0 })}>{t.logs.deleteOne}</button>
                       </small>
                     {/if}
                   </div>
@@ -446,15 +437,7 @@
           <Button disabled={guard.sending} onclick={switchAllOn}>{t.switchAll}</Button>
         {/if}
         {#if t.logs && logBytes > 0}
-          {#if confirming === "all"}
-            <span class="ask">
-              {t.logs.confirmAll(formatBytes(logBytes))}
-              <Button kind="danger" disabled={guard.sending} onclick={() => removeLogs(rows)}>{t.logs.confirm}</Button>
-              <Button onclick={() => (confirming = null)}>{t.logs.cancel}</Button>
-            </span>
-          {:else}
-            <Button disabled={guard.sending} onclick={() => (confirming = "all")}>{t.logs.deleteAll(formatBytes(logBytes))}</Button>
-          {/if}
+          <Button disabled={guard.sending} onclick={() => (confirming = { lines: rows.filter((l) => (l.row.logBytes ?? 0) > 0), bytes: logBytes })}>{t.logs.deleteAll(formatBytes(logBytes))}</Button>
         {/if}
         <Button kind="primary" disabled={guard.sending || !work.length} onclick={() => go(work)}>{(t.apply ?? t.add)(work.length)}</Button>
       </div>
@@ -479,6 +462,20 @@
 
 {#if question}
   <QuestionDialog {question} onanswer={answer} />
+{/if}
+
+{#if confirming && t.logs}
+  {@const c = confirming}
+  <LogDeleteDialog
+    text={t.logs.dialog}
+    games={c.lines.map((l) => l.card.name)}
+    size={formatBytes(c.bytes)}
+    onclose={() => (confirming = null)}
+    onconfirm={() => {
+      confirming = null;
+      removeLogs(c.lines);
+    }}
+  />
 {/if}
 
 {#if blocked && guard.sending}
@@ -526,11 +523,9 @@
   /* Empty on a game that has the tool, so the pills still line up. */
   .act { display: flex; justify-content: flex-end; min-width: 76px; }
   .logs { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-variant-numeric: tabular-nums; }
-  .ask { display: inline-flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-right: auto; }
   .bare { margin: 0; padding: 0; border: 0; min-width: 0; }
   .link { padding: 0; border: 0; background: none; color: var(--brass); font: inherit; text-decoration: underline; cursor: pointer; }
   .link:disabled { opacity: 0.5; cursor: default; }
-  .link.bad { color: var(--red); }
   .link:hover:not(:disabled) { text-decoration-thickness: 2px; }
   .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }
   code { font-family: var(--mono); }
