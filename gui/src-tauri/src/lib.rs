@@ -1,5 +1,6 @@
 mod art;
 mod artkey;
+mod bulk;
 mod cache;
 mod commands;
 mod covers;
@@ -81,6 +82,8 @@ pub fn run() {
             commands::queue_sound_log,
             commands::directmusic_survey,
             commands::queue_directmusic,
+            commands::bulk_survey,
+            commands::queue_bulk,
             commands::open_folder,
             commands::get_editor,
             commands::set_editor,

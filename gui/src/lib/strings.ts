@@ -321,6 +321,61 @@ export const musicText = {
   kept: "It can't be removed once installed, so uninstalling the EAX fix leaves it in the prefix.",
 } as const;
 
+const bulkBlocked = {
+  no_prefix: "No prefix yet",
+  no_launcher: "No launcher settings",
+};
+
+/** What the tables for the VC++ runtime, EAX Unified and the sound log share. */
+const bulkCommon = {
+  loading: "Checking your games…",
+  none: "None of your games have the EAX fix yet.",
+  game: "Game",
+  now: "In the prefix now",
+  next: "Next",
+  blocked: bulkBlocked,
+  blockedHint: {
+    no_prefix: "Launch it once, close it, and check again.",
+    no_launcher: "There's nowhere to put the log for this game.",
+  },
+  waiting: "Waiting",
+  failed: "Didn't finish",
+  selected: (n: number) => `${games(n)} selected`,
+  selectAll: "Select all that need it",
+  checkAgain: "Check again",
+} as const;
+
+export const vcrunTable = {
+  ...bulkCommon,
+  lead: "Some games need Microsoft's VC++ runtime, which Wine doesn't provide. This puts it in the Wine prefix of each game that has the EAX fix.",
+  states: { have: "Installed", lack: "Not installed" },
+  willDo: { have: "Nothing to do", lack: "Will install" },
+  working: "Installing…",
+  add: (n: number) => (n === 0 ? "Install VC++ runtime" : `Install VC++ runtime in ${games(n)}`),
+} as const;
+
+export const eaxUnifiedTable = {
+  ...bulkCommon,
+  none: "None of your games with the EAX fix ask for EAX Unified.",
+  lead: "Some games look for Creative's eax.dll, which Wine doesn't provide. This puts Creative's EAX Unified in the Wine prefix of each game that asks for it and has the EAX fix.",
+  states: { have: "Installed", lack: "Not installed" },
+  willDo: { have: "Nothing to do", lack: "Will install" },
+  working: "Installing…",
+  add: (n: number) => (n === 0 ? "Install EAX Unified" : `Install EAX Unified in ${games(n)}`),
+} as const;
+
+export const soundLogTable = {
+  ...bulkCommon,
+  lead: "The sound log records what the audio fix does while a game runs, and it's mainly for bug reports. This turns it on or off for each game with the EAX fix that has a launcher to put it in.",
+  now: "Sound log now",
+  states: { have: "On", lack: "Off" },
+  willDo: { have: "Can turn off", lack: "Will turn on" },
+  working: "Working…",
+  selectAll: "Select all that are off",
+  add: (n: number) => (n === 0 ? "Turn on the log" : `Turn on the log in ${games(n)}`),
+  remove: (n: number) => (n === 0 ? "Turn off the log" : `Turn off the log in ${games(n)}`),
+} as const;
+
 export const manageText = {
   title: "Manage installs",
   blurb: "Uninstall EAX from a game, or delete its Wine prefix to start fresh.",
@@ -333,12 +388,13 @@ export const manageText = {
 
 export const tools = {
   title: "Tools",
-  intro: "Pick a tool, then the game to use it on.",
+  intro: "Pick a tool, then the game or games to use it on.",
   pickGame: "Which game?",
   none: "None of your games can use this tool yet.",
   toLibrary: "Go to the Library",
   back: "Back to the tools",
   open: "Choose a game",
+  openList: "Choose games",
   gameSettings: {
     title: "Game settings",
     blurb: "Turn a game's EAX options and other settings on or off.",

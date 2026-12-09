@@ -546,6 +546,38 @@ pub fn queue_directmusic(state: State<'_, AppState>, key: String) -> Result<(), 
 }
 
 #[tauri::command]
+pub async fn bulk_survey(
+    state: State<'_, AppState>,
+    tool: crate::bulk::Tool,
+) -> Result<Vec<crate::bulk::BulkGame>, String> {
+    let (home, database) = (state.home.clone(), state.database.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::bulk::survey(tool, &home, database.as_deref())
+    })
+    .await
+    .map_err(|e| format!("The list stopped unexpectedly ({e})."))?
+}
+
+#[tauri::command]
+pub fn queue_bulk(
+    state: State<'_, AppState>,
+    tool: crate::bulk::Tool,
+    action: crate::bulk::Action,
+    key: String,
+) -> Result<(), String> {
+    let prefs = Prefs::load_from(state.prefs_file()?);
+    crate::bulk::queue(
+        tool,
+        action,
+        &state.home,
+        state.database.as_deref(),
+        prefs,
+        &state.sessions,
+        &key,
+    )
+}
+
+#[tauri::command]
 pub async fn open_folder(
     state: State<'_, AppState>,
     key: String,

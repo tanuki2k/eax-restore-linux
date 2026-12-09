@@ -569,6 +569,34 @@ impl Panel {
             .then(|| Job::SoundLog((!self.sound_log_on).then_some(LogLevel::Full)))
     }
 
+    /// The sound log switched to a state, for a table that sets many games at
+    /// once. `sound_log_job` flips whatever it finds, which would turn a log
+    /// off that the player asked to turn on. None when the game is already in
+    /// that state, has no fix, or has no launcher settings.
+    pub fn sound_log_job_to(&self, on: bool) -> Option<Job> {
+        (self.installed.is_some() && self.facts.launcher.is_some() && self.sound_log_on != on)
+            .then(|| Job::SoundLog(on.then_some(LogLevel::Full)))
+    }
+
+    /// The VC++ runtime on its own, into a game that has the fix. None without
+    /// a prefix, or when the prefix already has it.
+    pub fn vcrun_job(&self) -> Option<Job> {
+        (self.installed.is_some() && self.facts.prefix.is_some() && !self.facts.vcrun_present)
+            .then(|| Job::Vcrun(Box::new(self.plan())))
+    }
+
+    /// EAX Unified on its own, into a game that has the fix and whose profile
+    /// asks for it. None without a prefix, or when the prefix already has it.
+    pub fn eax_unified_job(&self) -> Option<Job> {
+        let prefix = self.facts.prefix.as_deref()?;
+        let asked = self.facts.wants_eax_unified
+            || self.installed.as_ref().is_some_and(|i| i.state.eax_unified);
+        (self.installed.is_some()
+            && asked
+            && crate::engine::eax_unified::installed_dll(prefix).is_none())
+        .then(|| Job::EaxUnified(Box::new(self.plan())))
+    }
+
     /// DirectMusic on its own, as the script's Music install tool does it. None
     /// without a prefix, or when the prefix already has what it needs.
     pub fn directmusic_job(&self) -> Option<Job> {
@@ -2317,5 +2345,66 @@ mod tests {
         ));
         p.sound_log_on = true;
         assert!(matches!(p.sound_log_job(), Some(Job::SoundLog(None))));
+    }
+
+    #[test]
+    fn sound_log_job_to_never_flips_a_game_already_in_that_state() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = installed(&tmp.path().join("home"));
+        use crate::engine::launcher::target::{Launcher, Target};
+        p.facts.launcher = Some(Target {
+            launcher: Launcher::Heroic,
+            file: tmp.path().join("1.json"),
+            id: "1".into(),
+        });
+        p.sound_log_on = true;
+        assert!(p.sound_log_job_to(true).is_none(), "already on");
+        assert!(matches!(
+            p.sound_log_job_to(false),
+            Some(Job::SoundLog(None))
+        ));
+        p.sound_log_on = false;
+        assert!(p.sound_log_job_to(false).is_none(), "already off");
+        assert!(matches!(
+            p.sound_log_job_to(true),
+            Some(Job::SoundLog(Some(LogLevel::Full)))
+        ));
+        p.facts.launcher = None;
+        assert!(p.sound_log_job_to(true).is_none(), "no launcher");
+    }
+
+    #[test]
+    fn vcrun_goes_into_a_game_with_the_fix_only_while_the_prefix_lacks_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let p = ready(&home);
+        assert!(p.vcrun_job().is_none(), "no fix yet");
+        let mut p = installed(&home);
+        p.facts.prefix = None;
+        assert!(p.vcrun_job().is_none(), "no prefix");
+        p.facts.prefix = Some(home.join(".local/share/Steam/steamapps/compatdata/424242/pfx"));
+        p.facts.vcrun_present = false;
+        assert!(matches!(p.vcrun_job(), Some(Job::Vcrun(_))));
+        p.facts.vcrun_present = true;
+        assert!(p.vcrun_job().is_none(), "already there");
+    }
+
+    #[test]
+    fn eax_unified_goes_in_only_where_the_profile_asks_and_the_prefix_lacks_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let mut p = installed(&home);
+        let prefix = home.join(".local/share/Steam/steamapps/compatdata/424242/pfx");
+        p.facts.prefix = Some(prefix.clone());
+        assert!(p.eax_unified_job().is_none(), "the profile doesn't ask");
+        p.facts.wants_eax_unified = true;
+        assert!(matches!(p.eax_unified_job(), Some(Job::EaxUnified(_))));
+        touch(
+            &prefix.join("drive_c/windows/syswow64/eax.dll"),
+            "MZ EAX Unified",
+        );
+        assert!(p.eax_unified_job().is_none(), "already there");
+        let p = ready(&home);
+        assert!(p.eax_unified_job().is_none(), "no fix yet");
     }
 }

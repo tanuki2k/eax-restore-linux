@@ -337,6 +337,15 @@ export interface MusicGame {
 }
 export const directMusicSurvey = (): Promise<{ games: MusicGame[]; parts: string[] }> => invoke("directmusic_survey");
 export const queueDirectMusic = (key: string): Promise<void> => invoke("queue_directmusic", { key });
+export type BulkTool = "vcrun" | "eax_unified" | "sound_log";
+export interface BulkGame {
+  key: string;
+  state: "have" | "lack" | "blocked";
+  why: "no_prefix" | "no_launcher" | null;
+}
+export const bulkSurvey = (tool: BulkTool): Promise<BulkGame[]> => invoke("bulk_survey", { tool });
+export const queueBulk = (tool: BulkTool, action: "add" | "remove", key: string): Promise<void> =>
+  invoke("queue_bulk", { tool, action, key });
 export const openFolder = (key: string, prefix = false): Promise<void> => invoke("open_folder", { key, prefix });
 
 // ---- Editor mode

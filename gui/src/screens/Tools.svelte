@@ -5,6 +5,7 @@
   import { manageText as m, tools as t } from "../lib/strings";
   import ManageInstalls from "../components/ManageInstalls.svelte";
   import DirectMusic from "../components/DirectMusic.svelte";
+  import ToolTable from "../components/ToolTable.svelte";
   import { guard } from "../lib/guard.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
@@ -59,8 +60,10 @@
 
     {#if managing}
       {#if loading}<p class="mute">…</p>{:else}<ManageInstalls games={present} {onremove} />{/if}
-    {:else if tool?.id === "direct-music"}
+    {:else if tool?.table === "direct_music"}
       {#if loading}<p class="mute">…</p>{:else}<DirectMusic cards={present.map((g) => g.card)} />{/if}
+    {:else if tool?.table}
+      {#if loading}<p class="mute">…</p>{:else}<ToolTable tool={tool.table} cards={present.map((g) => g.card)} />{/if}
     {:else if tool}
       {@const picked = tool}
       <Card title={picked.title}>
@@ -87,7 +90,7 @@
             <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[item.id] ?? icons["game-settings"]} /></svg></span>
             <h3>{item.title}</h3>
             <p class="mute">{item.blurb}</p>
-            <div><Button onclick={() => (tool = item)}>{t.open}</Button></div>
+            <div><Button onclick={() => (tool = item)}>{item.table ? t.openList : t.open}</Button></div>
           </article>
         {/each}
         <article class="tile">

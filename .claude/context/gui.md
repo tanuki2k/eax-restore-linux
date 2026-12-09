@@ -57,10 +57,14 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Pins:** `svelte-check` crashes on TypeScript 7, so `typescript` stays on `^5`.
 - **Tools and extras:** `folder.rs` (`folder_of` picks the path and every error sentence; `open`
   spawns `xdg-open`), `review::queue_sound_log` (parks `Panel::sound_log_job()`, so the job is the panel's own). The Tools page (`screens/Tools.svelte`,
-  `lib/tools.ts`): most tiles pick an installed game and open its
-  setup page at a row (`data-row`). **DirectMusic is its own table** (`music.rs`, `components/DirectMusic.svelte`): every game on
-  this PC whose profile asks for it, with or without the fix. The window runs the ticked ones one at a time (`queue_directmusic`,
-  then `start_run`) with `guard.sending` locking navigation. VC++ and sound logging are to get the same table. **Update and Verify were left out on purpose**: the engine has
+  `lib/tools.ts`): Game settings and Speakers pick an installed game and open its
+  setup page at a row (`data-row`). The other four tiles (`Tool.table`) open a table that runs the ticked games one at a time
+  (`queue_*`, then `start_run`, with `guard.sending` locking navigation); `components/BulkTable.svelte` is the shared table and
+  each tool gives it its strings, a survey and a queue. **DirectMusic** (`music.rs`, `DirectMusic.svelte`) lists every game on this PC
+  whose profile asks for it, with or without the fix. **VC++, EAX Unified and the sound log** (`bulk.rs`, `ToolTable.svelte`) list games
+  that have the fix, built from `Panel::vcrun_job`, `eax_unified_job` and `sound_log_job_to` so the table and the setup page can't disagree;
+  EAX Unified only for a profile that asks, and only the sound log can be turned off there (`sound_log_job_to` never flips a game already in
+  the asked state, unlike the setup page's toggle). **Update and Verify were left out on purpose**: the engine has
   neither (they were only in the mockup); Apply already reinstalls where it needs to.
 - **Editor mode** (`src-tauri/src/editor/`, `editor_commands.rs`; design in
   `docs/superpowers/specs/2026-12-06-gui-editor-core-design.md`): `format.rs` is a port of the
