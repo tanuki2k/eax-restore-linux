@@ -6,6 +6,7 @@
 
 use crate::install::{Pending, Session, Sessions};
 use crate::{model, state};
+use eax_restore::engine::launcher::changes::{self, LogLevel};
 use eax_restore::games::Entry;
 use eax_restore::panel::{Job, Panel};
 use eax_restore::prefs::Prefs;
@@ -29,6 +30,30 @@ pub enum Action {
     Remove,
 }
 
+/// How much the sound log records. DSOAL's own log has the two; without
+/// DSOAL there's only the basic one.
+#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Level {
+    Basic,
+    Full,
+}
+
+impl Level {
+    fn of(l: LogLevel) -> Self {
+        match l {
+            LogLevel::Basic => Self::Basic,
+            LogLevel::Full => Self::Full,
+        }
+    }
+    fn engine(self) -> LogLevel {
+        match self {
+            Self::Basic => LogLevel::Basic,
+            Self::Full => LogLevel::Full,
+        }
+    }
+}
+
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct BulkGame {
     /// The library card's key.
@@ -38,6 +63,12 @@ pub struct BulkGame {
     pub state: &'static str,
     /// For a blocked game: "no_prefix" or "no_launcher".
     pub why: Option<&'static str>,
+    /// The sound log's level while it's on.
+    pub level: Option<Level>,
+    /// The game has DSOAL's log, so the level can be chosen.
+    pub levels: bool,
+    /// What the sound logs in the game folder take up.
+    pub log_bytes: u64,
 }
 
 fn key_of(e: &Entry) -> String {
@@ -82,7 +113,23 @@ fn row(tool: Tool, key: String, p: &Panel) -> Option<BulkGame> {
         (true, true) => ("lack", None),
         (true, false) => ("have", None),
     };
-    Some(BulkGame { key, state, why })
+    let sound = tool == Tool::SoundLog;
+    Some(BulkGame {
+        key,
+        state,
+        why,
+        level: (sound && p.sound_log_on)
+            .then(|| Level::of(p.sound_log_level.unwrap_or(LogLevel::Basic))),
+        levels: sound && p.has_dsoal_log(),
+        log_bytes: if sound {
+            changes::log_files(&p.facts.game_dir)
+                .iter()
+                .map(|(_, n)| n)
+                .sum()
+        } else {
+            0
+        },
+    })
 }
 
 pub fn survey(tool: Tool, home: &Path, own_db: Option<&Path>) -> Result<Vec<BulkGame>, String> {
@@ -92,22 +139,33 @@ pub fn survey(tool: Tool, home: &Path, own_db: Option<&Path>) -> Result<Vec<Bulk
         .collect())
 }
 
-fn job(tool: Tool, action: Action, p: &Panel) -> Option<Job> {
+fn job(tool: Tool, action: Action, level: Option<Level>, p: &Panel) -> Option<Job> {
     match (tool, action) {
         (Tool::Vcrun, Action::Add) => p.vcrun_job(),
         (Tool::EaxUnified, Action::Add) => p.eax_unified_job(),
-        (Tool::SoundLog, Action::Add) => p.sound_log_job_to(true),
-        (Tool::SoundLog, Action::Remove) => p.sound_log_job_to(false),
+        // The basic log unless the player picked the full one.
+        (Tool::SoundLog, Action::Add) => {
+            p.sound_log_job_at(Some(level.map_or(LogLevel::Basic, Level::engine)))
+        }
+        (Tool::SoundLog, Action::Remove) => p.sound_log_job_at(None),
         // Taking the other two out needs a reinstall, which the game's own page does.
         (Tool::Vcrun | Tool::EaxUnified, Action::Remove) => None,
     }
 }
 
+/// What a table asks of one game.
+#[derive(Debug, Clone, Copy)]
+pub struct Request {
+    pub tool: Tool,
+    pub action: Action,
+    /// For the sound log being switched on; the basic one when not given.
+    pub level: Option<Level>,
+}
+
 /// Lines up one tool's job for one game. The window follows it with
 /// `start_run`.
 pub fn queue(
-    tool: Tool,
-    action: Action,
+    ask: Request,
     home: &Path,
     own_db: Option<&Path>,
     prefs: Prefs,
@@ -120,7 +178,7 @@ pub fn queue(
         .find(|e| key_of(e) == key)
         .and_then(|e| panel(e, home, prefs))
         .ok_or("That game isn't in the list any more. Check the list again.")?;
-    let job = job(tool, action, &panel).ok_or_else(|| {
+    let job = job(ask.tool, ask.action, ask.level, &panel).ok_or_else(|| {
         format!(
             "There's nothing to change in {}. Check the list again.",
             panel.name
@@ -139,10 +197,53 @@ pub fn queue(
     Ok(())
 }
 
+/// What deleting the sound logs of some games did.
+#[derive(Serialize, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LogsDeleted {
+    pub files: usize,
+    pub bytes: u64,
+    pub failed: usize,
+}
+
+/// Deletes the sound logs in each game's folder. Straight away, with no run:
+/// it only removes `dsoal.log` and `openal.log`, which the logging wrote.
+pub fn delete_logs(
+    home: &Path,
+    own_db: Option<&Path>,
+    keys: &[String],
+) -> Result<LogsDeleted, String> {
+    let entries = state::entries(home, own_db)?;
+    let mut total = LogsDeleted::default();
+    for key in keys {
+        let Some(p) = entries
+            .iter()
+            .find(|e| key_of(e) == *key)
+            .and_then(|e| panel(e, home, Prefs::default()))
+        else {
+            continue;
+        };
+        let done = changes::remove_log_files(&p.facts.game_dir);
+        total.files += done.files;
+        total.bytes += done.bytes;
+        total.failed += done.failed;
+    }
+    Ok(total)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::*;
+
+    impl Request {
+        fn new(tool: Tool, action: Action) -> Self {
+            Self {
+                tool,
+                action,
+                level: None,
+            }
+        }
+    }
 
     const ASKS: &str = r#"{"games":[{"id":"test-game","name":"Test Game","released":"2000-01-01",
         "exe":"game.exe","stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d"},
@@ -196,8 +297,7 @@ mod tests {
             [("blocked", Some("no_launcher"))]
         );
         let err = queue(
-            Tool::SoundLog,
-            Action::Add,
+            Request::new(Tool::SoundLog, Action::Add),
             &w.home,
             Some(&w.db),
             Prefs::default(),
@@ -214,8 +314,7 @@ mod tests {
         let ss = sessions();
         for (tool, want) in [(Tool::Vcrun, "vcrun"), (Tool::EaxUnified, "eax_unified")] {
             queue(
-                tool,
-                Action::Add,
+                Request::new(tool, Action::Add),
                 &w.home,
                 Some(&w.db),
                 Prefs::default(),
@@ -241,8 +340,7 @@ mod tests {
         let w = world();
         w.mark_installed();
         let err = queue(
-            Tool::Vcrun,
-            Action::Remove,
+            Request::new(Tool::Vcrun, Action::Remove),
             &w.home,
             Some(&w.db),
             Prefs::default(),
@@ -258,5 +356,48 @@ mod tests {
         w.mark_installed();
         std::fs::remove_dir_all(w.prefix()).unwrap();
         assert_eq!(states(Tool::Vcrun, &w), [("blocked", Some("no_prefix"))]);
+    }
+
+    #[test]
+    fn the_sound_log_table_reports_what_the_logs_take_up_and_deleting_clears_them() {
+        let w = world();
+        w.mark_installed();
+        let dir = w.game_dir();
+        let size = |w: &World| survey(Tool::SoundLog, &w.home, Some(&w.db)).unwrap()[0].log_bytes;
+        assert_eq!(size(&w), 0);
+        touch(&dir.join("dsoal.log"), &"x".repeat(1000));
+        touch(&dir.join("openal.log"), &"y".repeat(500));
+        touch(&dir.join("notes.log"), "keep");
+        assert_eq!(size(&w), 1500);
+
+        let done = delete_logs(&w.home, Some(&w.db), std::slice::from_ref(&w.key)).unwrap();
+        assert_eq!(
+            done,
+            LogsDeleted {
+                files: 2,
+                bytes: 1500,
+                failed: 0
+            }
+        );
+        assert_eq!(size(&w), 0);
+        assert!(dir.join("notes.log").exists());
+    }
+
+    #[test]
+    fn deleting_logs_skips_a_game_that_isnt_in_the_list() {
+        let w = world();
+        w.mark_installed();
+        let done = delete_logs(&w.home, Some(&w.db), &["nope".into()]).unwrap();
+        assert_eq!(done, LogsDeleted::default());
+    }
+
+    #[test]
+    fn only_a_game_with_dsoal_offers_the_level_choice() {
+        let w = world();
+        w.mark_installed();
+        let levels = |w: &World| survey(Tool::SoundLog, &w.home, Some(&w.db)).unwrap()[0].levels;
+        assert!(!levels(&w));
+        touch(&w.game_dir().join("dsoal-aldrv.dll"), "MZ");
+        assert!(levels(&w));
     }
 }

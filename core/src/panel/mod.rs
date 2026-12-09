@@ -284,6 +284,8 @@ pub struct Panel {
     pub ticked: HashSet<String>,
     pub ticked_before: HashSet<String>,
     pub sound_log_on: bool,
+    /// The level the launcher has the log at; None when it's off.
+    pub sound_log_level: Option<LogLevel>,
     /// The player's home folder, for showing paths with ~.
     pub home: PathBuf,
     untested: bool,
@@ -367,6 +369,7 @@ impl Panel {
             ticked: HashSet::new(),
             ticked_before: HashSet::new(),
             sound_log_on: false,
+            sound_log_level: None,
             home: home.to_path_buf(),
             untested: ops::untested_from_env(),
             prefs,
@@ -563,19 +566,38 @@ impl Panel {
 
     /// The job the sound-log button runs: switches the log on when it's off
     /// and off when it's on. None when the game has no fix yet, or no
-    /// launcher settings to add the log to.
+    /// launcher settings to add the log to. The log starts at the basic level.
     pub fn sound_log_job(&self) -> Option<Job> {
         (self.installed.is_some() && self.facts.launcher.is_some())
-            .then(|| Job::SoundLog((!self.sound_log_on).then_some(LogLevel::Full)))
+            .then(|| Job::SoundLog((!self.sound_log_on).then_some(LogLevel::Basic)))
     }
 
-    /// The sound log switched to a state, for a table that sets many games at
-    /// once. `sound_log_job` flips whatever it finds, which would turn a log
-    /// off that the player asked to turn on. None when the game is already in
-    /// that state, has no fix, or has no launcher settings.
-    pub fn sound_log_job_to(&self, on: bool) -> Option<Job> {
-        (self.installed.is_some() && self.facts.launcher.is_some() && self.sound_log_on != on)
-            .then(|| Job::SoundLog(on.then_some(LogLevel::Full)))
+    /// DSOAL is the game's dsound.dll, so its own log, and the choice between
+    /// the basic and full level, exists. Without it only OpenAL Soft's basic log does.
+    pub fn has_dsoal_log(&self) -> bool {
+        self.facts.game_dir.join("dsoal-aldrv.dll").exists()
+    }
+
+    /// The sound log set to a level (`Some`) or off (`None`), for a table that
+    /// sets many games at once. `sound_log_job` flips whatever it finds, which
+    /// would turn off a log the player asked to turn on. None when the game is
+    /// already at that level, has no fix, or has no launcher settings.
+    pub fn sound_log_job_at(&self, level: Option<LogLevel>) -> Option<Job> {
+        if self.installed.is_none() || self.facts.launcher.is_none() {
+            return None;
+        }
+        // Without DSOAL there's only the one level, so Full would change nothing.
+        let level = level.map(|l| {
+            if self.has_dsoal_log() {
+                l
+            } else {
+                LogLevel::Basic
+            }
+        });
+        let now = self
+            .sound_log_on
+            .then(|| self.sound_log_level.unwrap_or(LogLevel::Basic));
+        (now != level).then_some(Job::SoundLog(level))
     }
 
     /// The VC++ runtime on its own, into a game that has the fix. None without
@@ -1046,6 +1068,10 @@ impl Panel {
             .launcher
             .as_ref()
             .is_some_and(|t| changes::log_state(t).on());
+        self.sound_log_level = f
+            .launcher
+            .as_ref()
+            .and_then(|t| changes::log_state(t).level());
         self.dsoal_row = None;
         self.place_dsoal_row();
         self.survey_settings(true);
@@ -2341,14 +2367,14 @@ mod tests {
         p.sound_log_on = false;
         assert!(matches!(
             p.sound_log_job(),
-            Some(Job::SoundLog(Some(LogLevel::Full)))
+            Some(Job::SoundLog(Some(LogLevel::Basic)))
         ));
         p.sound_log_on = true;
         assert!(matches!(p.sound_log_job(), Some(Job::SoundLog(None))));
     }
 
     #[test]
-    fn sound_log_job_to_never_flips_a_game_already_in_that_state() {
+    fn sound_log_job_at_sets_the_level_and_leaves_a_game_already_there_alone() {
         let tmp = tempfile::tempdir().unwrap();
         let mut p = installed(&tmp.path().join("home"));
         use crate::engine::launcher::target::{Launcher, Target};
@@ -2357,20 +2383,41 @@ mod tests {
             file: tmp.path().join("1.json"),
             id: "1".into(),
         });
+        touch(&p.facts.game_dir.join("dsoal-aldrv.dll"), "MZ");
+        let (basic, full) = (Some(LogLevel::Basic), Some(LogLevel::Full));
+
+        p.sound_log_on = false;
+        assert!(p.sound_log_job_at(None).is_none(), "already off");
+        assert!(matches!(p.sound_log_job_at(basic), Some(Job::SoundLog(l)) if l == basic));
+        assert!(matches!(p.sound_log_job_at(full), Some(Job::SoundLog(l)) if l == full));
+
         p.sound_log_on = true;
-        assert!(p.sound_log_job_to(true).is_none(), "already on");
+        p.sound_log_level = basic;
+        assert!(p.sound_log_job_at(basic).is_none(), "already basic");
+        assert!(matches!(p.sound_log_job_at(full), Some(Job::SoundLog(l)) if l == full));
         assert!(matches!(
-            p.sound_log_job_to(false),
+            p.sound_log_job_at(None),
             Some(Job::SoundLog(None))
         ));
-        p.sound_log_on = false;
-        assert!(p.sound_log_job_to(false).is_none(), "already off");
-        assert!(matches!(
-            p.sound_log_job_to(true),
-            Some(Job::SoundLog(Some(LogLevel::Full)))
-        ));
+
         p.facts.launcher = None;
-        assert!(p.sound_log_job_to(true).is_none(), "no launcher");
+        assert!(p.sound_log_job_at(full).is_none(), "no launcher");
+    }
+
+    #[test]
+    fn without_dsoal_full_is_the_same_as_basic() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = installed(&tmp.path().join("home"));
+        use crate::engine::launcher::target::{Launcher, Target};
+        p.facts.launcher = Some(Target {
+            launcher: Launcher::Heroic,
+            file: tmp.path().join("1.json"),
+            id: "1".into(),
+        });
+        assert!(!p.has_dsoal_log());
+        p.sound_log_on = true;
+        p.sound_log_level = Some(LogLevel::Basic);
+        assert!(p.sound_log_job_at(Some(LogLevel::Full)).is_none());
     }
 
     #[test]

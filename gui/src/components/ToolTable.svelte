@@ -10,11 +10,11 @@
     eax_unified: eaxUnifiedTable,
     sound_log: soundLogTable,
   };
+
+  async function load(): Promise<BulkRow[]> {
+    const found = await bulkSurvey(tool);
+    return found.map((g) => ({ key: g.key, state: g.state, why: g.why, level: g.level, levels: g.levels, logBytes: g.log_bytes }));
+  }
 </script>
 
-<BulkTable
-  {cards}
-  text={texts[tool]}
-  load={async (): Promise<BulkRow[]> => await bulkSurvey(tool)}
-  queue={(key, action) => queueBulk(tool, action, key)}
-/>
+<BulkTable {cards} text={texts[tool]} {load} queue={(key, action, level) => queueBulk(tool, action, key, level)} />

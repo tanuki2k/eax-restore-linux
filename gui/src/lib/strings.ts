@@ -357,14 +357,16 @@ export const vcrunTable = {
   changes: (n: number) => (n === 0 ? "Nothing to install" : `${games(n)} to install`),
   will: { on: "Will install", off: "" },
   selectAll: "Switch on all that need it",
-  before: {
-    title: "Good to know",
-    items: [
-      "Games on Proton 10 or newer don't need this.",
-      "The first install downloads Microsoft's installer, so you need to be online.",
-      "Installing the runtime here doesn't change a game's other settings.",
-    ],
-  },
+  cards: [
+    {
+      title: "Good to know",
+      items: [
+        "Games on Proton 10 or newer don't need this.",
+        "The first install downloads Microsoft's installer, so you need to be online.",
+        "Installing the runtime here doesn't change a game's other settings.",
+      ],
+    },
+  ],
 } as const;
 
 export const eaxUnifiedTable = {
@@ -379,7 +381,7 @@ export const eaxUnifiedTable = {
 
 export const soundLogTable = {
   ...bulkCommon,
-  lead: "The sound log records what the EAX fix does while a game runs, which mainly helps when reporting a bug. Turn it on or off for each game below, then apply.",
+  lead: "The sound log records what the EAX fix does while a game runs, which mainly helps when reporting a bug. Turn it on or off for each game below, choose how much it records, then apply.",
   now: "Sound log now",
   states: { have: "On", lack: "Off" },
   willDo: { have: "Will turn off", lack: "Will turn on" },
@@ -387,15 +389,34 @@ export const soundLogTable = {
   add: (n: number) => (n === 0 ? "Apply" : `Apply to ${games(n)}`),
   apply: (n: number) => (n === 0 ? "Apply" : `Apply to ${games(n)}`),
   changes: (n: number) => (n === 0 ? "No changes" : n === 1 ? "1 change" : `${n} changes`),
-  will: { on: "Will turn on", off: "Will turn off" },
-  before: {
-    title: "Before you apply",
-    items: [
-      "Steam or Heroic has to be closed while the changes are applied. If it's open, the app will ask to close it, then reopen it afterwards.",
-      "A game that's running has to be closed too.",
-      "Start each game again from its launcher for the change to take effect.",
-    ],
+  will: { on: "Will turn on", off: "Will turn off", level: (level: string) => `Will change to ${level}` },
+  levels: { label: "Log level", basic: "Basic", full: "Full" },
+  logs: {
+    size: (size: string) => `Log files: ${size}`,
+    deleteOne: "Delete",
+    deleteAll: (size: string) => `Delete all log files (${size})`,
+    done: (files: number, size: string) => `Deleted ${files === 1 ? "1 log file" : `${files} log files`}, freeing ${size}.`,
+    nothing: "There were no log files to delete.",
+    failed: (n: number) => (n === 1 ? "1 log file couldn't be deleted." : `${n} log files couldn't be deleted.`),
   },
+  cards: [
+    {
+      title: "Before you apply",
+      items: [
+        "Steam or Heroic has to be closed while the changes are applied. If it's open, the app will ask to close it, then reopen it afterwards.",
+        "A game that's running has to be closed too.",
+        "Start each game again from its launcher for the change to take effect.",
+      ],
+    },
+    {
+      title: "Log levels",
+      items: [
+        "Basic records startup, and which EAX versions the game asks for.",
+        "Full records every EAX call the game makes. The log grows fast, and the game may stutter.",
+        "A game without a Basic/Full picker only has the Basic log.",
+      ],
+    },
+  ],
 } as const;
 
 export const manageText = {

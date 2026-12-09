@@ -338,14 +338,27 @@ export interface MusicGame {
 export const directMusicSurvey = (): Promise<{ games: MusicGame[]; parts: string[] }> => invoke("directmusic_survey");
 export const queueDirectMusic = (key: string): Promise<void> => invoke("queue_directmusic", { key });
 export type BulkTool = "vcrun" | "eax_unified" | "sound_log";
+export type LogLevel = "basic" | "full";
 export interface BulkGame {
   key: string;
   state: "have" | "lack" | "blocked";
   why: "no_prefix" | "no_launcher" | null;
+  /** The sound log's level while it's on. */
+  level: LogLevel | null;
+  /** The game has DSOAL's log, so the level can be chosen. */
+  levels: boolean;
+  /** What the sound logs in the game folder take up. */
+  log_bytes: number;
+}
+export interface LogsDeleted {
+  files: number;
+  bytes: number;
+  failed: number;
 }
 export const bulkSurvey = (tool: BulkTool): Promise<BulkGame[]> => invoke("bulk_survey", { tool });
-export const queueBulk = (tool: BulkTool, action: "add" | "remove", key: string): Promise<void> =>
-  invoke("queue_bulk", { tool, action, key });
+export const queueBulk = (tool: BulkTool, action: "add" | "remove", key: string, level?: LogLevel): Promise<void> =>
+  invoke("queue_bulk", { tool, action, key, level: level ?? null });
+export const deleteLogs = (keys: string[]): Promise<LogsDeleted> => invoke("delete_logs", { keys });
 export const openFolder = (key: string, prefix = false): Promise<void> => invoke("open_folder", { key, prefix });
 
 // ---- Editor mode

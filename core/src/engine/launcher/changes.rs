@@ -439,6 +439,16 @@ impl LogState {
         !self.dsoal_level.is_empty() || !self.alsoft_level.is_empty()
     }
 
+    /// The level the logs are at: DSOAL's own when it is set, else OpenAL
+    /// Soft's, which is always the basic one. None when both are off.
+    pub fn level(&self) -> Option<LogLevel> {
+        match self.dsoal_level.as_str() {
+            "4" => Some(LogLevel::Full),
+            "" if self.alsoft_level.is_empty() => None,
+            _ => Some(LogLevel::Basic),
+        }
+    }
+
     /// Where the logs are written on this machine; a missing file name is
     /// the default one in the game folder.
     pub fn paths(&self, game_dir: &str) -> (String, String) {
@@ -512,6 +522,45 @@ pub fn restore_log(t: &Target, log: &LogState) -> bool {
             .all(|(var, v)| t.set_env(var, Some(v)).is_ok()),
     };
     saved && log_state(t) == *log
+}
+
+/// The log files an install's launcher settings write into the game folder.
+pub const LOG_FILES: [&str; 2] = ["dsoal.log", "openal.log"];
+
+/// The sound logs sitting in the game folder, with their sizes. Only the two
+/// default names count: a log the player pointed elsewhere isn't ours to delete.
+pub fn log_files(game_dir: &Path) -> Vec<(PathBuf, u64)> {
+    LOG_FILES
+        .iter()
+        .filter_map(|name| {
+            let path = game_dir.join(name);
+            let meta = std::fs::symlink_metadata(&path).ok()?;
+            meta.is_file().then_some((path, meta.len()))
+        })
+        .collect()
+}
+
+/// What deleting the sound logs did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LogsRemoved {
+    pub files: usize,
+    pub bytes: u64,
+    pub failed: usize,
+}
+
+/// Deletes the sound logs in the game folder. Safe while a game runs: the
+/// game keeps writing to the unlinked file until it closes.
+pub fn remove_log_files(game_dir: &Path) -> LogsRemoved {
+    let mut out = LogsRemoved::default();
+    for (path, bytes) in log_files(game_dir) {
+        if std::fs::remove_file(&path).is_ok() {
+            out.files += 1;
+            out.bytes += bytes;
+        } else {
+            out.failed += 1;
+        }
+    }
+    out
 }
 
 /// How much DSOAL logs: 3 traces startup and the API calls, 4 adds every
@@ -637,5 +686,62 @@ mod carry_tests {
     fn a_record_the_player_has_since_changed_is_dropped() {
         let (_tmp, _t, last) = after_an_install("mine=n");
         assert!(carried_over(&[last], b"").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod log_tests {
+    use super::*;
+
+    fn state(dsoal: &str, alsoft: &str) -> LogState {
+        LogState {
+            dsoal_level: dsoal.into(),
+            alsoft_level: alsoft.into(),
+            ..LogState::default()
+        }
+    }
+
+    #[test]
+    fn the_level_is_dsoals_when_it_is_set_and_basic_for_openal_soft_alone() {
+        assert_eq!(state("4", "3").level(), Some(LogLevel::Full));
+        assert_eq!(state("3", "3").level(), Some(LogLevel::Basic));
+        assert_eq!(state("", "3").level(), Some(LogLevel::Basic));
+        assert_eq!(state("", "").level(), None);
+    }
+
+    #[test]
+    fn only_the_two_default_logs_in_the_game_folder_are_found_and_deleted() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        assert!(log_files(dir).is_empty());
+        std::fs::write(dir.join("dsoal.log"), vec![0u8; 100]).unwrap();
+        std::fs::write(dir.join("openal.log"), vec![0u8; 50]).unwrap();
+        std::fs::write(dir.join("savegame.log"), "keep").unwrap();
+        let sizes: Vec<u64> = log_files(dir).iter().map(|(_, n)| *n).collect();
+        assert_eq!(sizes, [100, 50]);
+
+        let done = remove_log_files(dir);
+        assert_eq!(
+            done,
+            LogsRemoved {
+                files: 2,
+                bytes: 150,
+                failed: 0
+            }
+        );
+        assert!(dir.join("savegame.log").exists());
+        assert!(log_files(dir).is_empty());
+        assert_eq!(remove_log_files(dir), LogsRemoved::default());
+    }
+
+    #[test]
+    fn a_link_named_like_a_log_is_left_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let real = tmp.path().join("real.txt");
+        std::fs::write(&real, "precious").unwrap();
+        std::os::unix::fs::symlink(&real, tmp.path().join("dsoal.log")).unwrap();
+        assert!(log_files(tmp.path()).is_empty());
+        assert_eq!(remove_log_files(tmp.path()), LogsRemoved::default());
+        assert!(real.exists());
     }
 }

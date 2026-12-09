@@ -563,18 +563,35 @@ pub fn queue_bulk(
     state: State<'_, AppState>,
     tool: crate::bulk::Tool,
     action: crate::bulk::Action,
+    level: Option<crate::bulk::Level>,
     key: String,
 ) -> Result<(), String> {
     let prefs = Prefs::load_from(state.prefs_file()?);
     crate::bulk::queue(
-        tool,
-        action,
+        crate::bulk::Request {
+            tool,
+            action,
+            level,
+        },
         &state.home,
         state.database.as_deref(),
         prefs,
         &state.sessions,
         &key,
     )
+}
+
+#[tauri::command]
+pub async fn delete_logs(
+    state: State<'_, AppState>,
+    keys: Vec<String>,
+) -> Result<crate::bulk::LogsDeleted, String> {
+    let (home, database) = (state.home.clone(), state.database.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::bulk::delete_logs(&home, database.as_deref(), &keys)
+    })
+    .await
+    .map_err(|e| format!("Deleting the logs stopped unexpectedly ({e})."))?
 }
 
 #[tauri::command]

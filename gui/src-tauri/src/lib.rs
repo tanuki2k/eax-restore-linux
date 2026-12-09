@@ -84,6 +84,7 @@ pub fn run() {
             commands::queue_directmusic,
             commands::bulk_survey,
             commands::queue_bulk,
+            commands::delete_logs,
             commands::open_folder,
             commands::get_editor,
             commands::set_editor,

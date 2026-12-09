@@ -12,6 +12,10 @@ describe("the Tools tables", () => {
     expect(soundLogTable.apply(0)).toBe("Apply");
     expect(soundLogTable.apply(2)).toBe("Apply to 2 games");
     expect(soundLogTable.changes(1)).toBe("1 change");
+    expect(soundLogTable.will.level("Full")).toBe("Will change to Full");
+    expect(soundLogTable.logs.done(1, "2 MB")).toBe("Deleted 1 log file, freeing 2 MB.");
+    expect(soundLogTable.logs.done(3, "2 MB")).toBe("Deleted 3 log files, freeing 2 MB.");
+    expect(soundLogTable.logs.deleteAll("4.0 MB")).toBe("Delete all log files (4.0 MB)");
   });
 
   it("gives the sound log and the VC++ runtime switches, and only the sound log can switch off", () => {
@@ -19,7 +23,8 @@ describe("the Tools tables", () => {
     expect(vcrunTable.keep).toBe(true);
     expect("keep" in soundLogTable).toBe(false);
     expect("apply" in eaxUnifiedTable).toBe(false);
-    expect(soundLogTable.before.items.join(" ")).toContain("launcher");
+    expect(soundLogTable.cards[0].items.join(" ")).toContain("launcher");
+    expect(soundLogTable.levels.basic).toBe("Basic");
   });
 
   it("gives every tool but the two that need a game's own page a table", () => {

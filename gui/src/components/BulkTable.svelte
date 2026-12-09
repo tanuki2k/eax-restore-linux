@@ -10,6 +10,12 @@
     /** Replaces the default "what happens next" cell. */
     next?: string;
     tag?: string;
+    /** The sound log's level while it's on. */
+    level?: "basic" | "full" | null;
+    /** The level can be chosen. */
+    levels?: boolean;
+    /** What the game's log files take up. */
+    logBytes?: number;
   }
 
   export interface BulkText {
@@ -37,10 +43,21 @@
     keep?: boolean;
     /** How many switches have been flipped. */
     changes?: (n: number) => string;
-    /** A side card of things to know before applying. */
-    before?: { title: string; items: readonly string[] };
+    /** Side cards of things to know. */
+    cards?: readonly { title: string; items: readonly string[] }[];
     /** The pill on a game that has been flipped: what applying will do to it. */
-    will?: { on: string; off: string };
+    will?: { on: string; off: string; level?: (level: string) => string };
+    /** The choice of log level, shown on a game whose switch is on. */
+    levels?: { label: string; basic: string; full: string };
+    /** Deleting the log files a table's tool leaves behind. */
+    logs?: {
+      size: (size: string) => string;
+      deleteOne: string;
+      deleteAll: (size: string) => string;
+      done: (files: number, size: string) => string;
+      nothing: string;
+      failed: (n: number) => string;
+    };
   }
 </script>
 
@@ -50,6 +67,8 @@
   import {
     answerQuestion,
     closeInstall,
+    deleteLogs,
+    type LogsDeleted,
     dismissRun,
     onCloseBlocked,
     onRunUpdate,
@@ -59,12 +78,13 @@
     type GameCard,
     type RunSnapshot,
   } from "../lib/api";
-  import { storeLabel } from "../lib/format";
+  import { formatBytes, storeLabel } from "../lib/format";
   import { guard } from "../lib/guard.svelte";
   import { run as tr } from "../lib/strings";
   import Button from "./ui/Button.svelte";
   import Toggle from "./ui/Toggle.svelte";
   import Pill from "./ui/Pill.svelte";
+  import Segmented from "./ui/Segmented.svelte";
   import Card from "./ui/Card.svelte";
   import QuestionDialog from "./QuestionDialog.svelte";
 
@@ -78,7 +98,7 @@
     cards: GameCard[];
     text: BulkText;
     load: () => Promise<BulkRow[]>;
-    queue: (key: string, action: "add" | "remove") => Promise<void>;
+    queue: (key: string, action: "add" | "remove", level?: "basic" | "full") => Promise<void>;
     /** Extra cards beside the table. */
     side?: Snippet;
   } = $props();
@@ -86,7 +106,7 @@
   type Result = NonNullable<RunSnapshot["result"]>;
   type Progress = { state: "waiting" | "running" } | { state: "failed"; lines: string[]; log: string | null };
   type Line = { row: BulkRow; card: GameCard };
-  type Item = { line: Line; action: "add" | "remove" };
+  type Item = { line: Line; action: "add" | "remove"; level?: "basic" | "full" };
 
   let rows: Line[] = $state([]);
   let picked: Set<string> = $state(new Set());
@@ -97,14 +117,21 @@
   let blocked = $state(false);
   /** In switch mode: the setting each flipped game will get. A game not here stays as it is. */
   let want: Record<string, boolean> = $state({});
+  /** The level picked for a game; a game not here keeps the one it has, or the basic one. */
+  let picks: Record<string, "basic" | "full"> = $state({});
+  let note: string | null = $state(null);
 
   const switches = $derived(!!t.apply);
   const chosen = $derived(rows.filter((r) => picked.has(r.row.key)));
   const isOn = (r: Line) => want[r.row.key] ?? r.row.state === "have";
-  const flipped = $derived(rows.filter((r) => r.row.state !== "blocked" && isOn(r) !== (r.row.state === "have")));
+  const levelOf = (r: Line): "basic" | "full" => picks[r.row.key] ?? r.row.level ?? "basic";
+  const levelChanged = (r: Line) => r.row.state === "have" && isOn(r) && !!r.row.levels && levelOf(r) !== (r.row.level ?? "basic");
+  const isChanged = (r: Line) => r.row.state !== "blocked" && (isOn(r) !== (r.row.state === "have") || levelChanged(r));
+  const flipped = $derived(rows.filter(isChanged));
+  const logBytes = $derived(rows.reduce((n, r) => n + (r.row.logBytes ?? 0), 0));
   const work = $derived<Item[]>(
     switches
-      ? flipped.map((line) => ({ line, action: isOn(line) ? "add" : "remove" }))
+      ? flipped.map((line) => ({ line, action: isOn(line) ? "add" : "remove", level: isOn(line) ? levelOf(line) : undefined }))
       : chosen.filter((r) => r.row.state === "lack").map((line) => ({ line, action: "add" })),
   );
   const lacking = (list: Line[]) => new Set(list.filter((r) => r.row.state === "lack").map((r) => r.row.key));
@@ -122,6 +149,7 @@
         .sort((a, b) => a.card.name.localeCompare(b.card.name));
       picked = lacking(rows);
       want = {};
+      picks = {};
     } catch (e) {
       error = String(e);
     } finally {
@@ -173,14 +201,15 @@
   /** One run per game, so each has its own log and a failure doesn't stop the rest. */
   async function go(items: Item[]) {
     const todo = items.map((i) => i.line.row.key);
-    const actions = new Map(items.map((i) => [i.line.row.key, i.action]));
+    const actions = new Map(items.map((i) => [i.line.row.key, i]));
     guard.sending = true;
     progress = Object.fromEntries(todo.map((key) => [key, { state: "waiting" }]));
     try {
       for (const key of todo) {
         progress[key] = { state: "running" };
         try {
-          await queue(key, actions.get(key) ?? "add");
+          const item = actions.get(key);
+          await queue(key, item?.action ?? "add", item?.level);
           const r = await runToEnd(key);
           if (r.ok) delete progress[key];
           else progress[key] = { state: "failed", lines: r.lines, log: r.log };
@@ -198,6 +227,25 @@
     await load();
   }
 
+  /** Updates the log sizes without touching the switches the player has flipped. */
+  async function refreshSizes() {
+    const found = await survey();
+    for (const l of rows) l.row.logBytes = found.find((f) => f.key === l.row.key)?.logBytes ?? 0;
+  }
+
+  async function removeLogs(list: Line[]) {
+    if (!t.logs) return;
+    note = null;
+    try {
+      const r: LogsDeleted = await deleteLogs(list.map((l) => l.row.key));
+      note = r.files === 0 ? t.logs.nothing : t.logs.done(r.files, formatBytes(r.bytes));
+      if (r.failed) note += ` ${t.logs.failed(r.failed)}`;
+      await refreshSizes();
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
   async function answer(a: Answer) {
     question = null;
     try {
@@ -212,6 +260,7 @@
   function chip(l: Line, p: Progress | undefined): [Tone, string] {
     if (p) return p.state === "failed" ? ["bad", t.failed] : ["warn", p.state === "waiting" ? t.waiting : t.working];
     if (l.row.state === "blocked") return ["none", l.row.why ? t.blocked[l.row.why] : ""];
+    if (levelChanged(l) && isOn(l)) return ["warn", t.will?.level?.(t.levels?.[levelOf(l)] ?? "") ?? ""];
     if (isOn(l) !== (l.row.state === "have")) return ["warn", isOn(l) ? (t.will?.on ?? "") : (t.will?.off ?? "")];
     return l.row.state === "have" ? ["good", t.states.have] : ["neutral", t.states.lack];
   }
@@ -243,9 +292,28 @@
                   <div>
                     <b>{card.name}</b>
                     <small>{row.state === "blocked" && row.why ? t.blockedHint[row.why] : [where(card), row.engine].filter(Boolean).join(" · ")}</small>
+                    {#if t.logs && (row.logBytes ?? 0) > 0}
+                      <small>
+                        {t.logs.size(formatBytes(row.logBytes ?? 0))}
+                        <button type="button" class="link" disabled={guard.sending} onclick={() => removeLogs([line])}>{t.logs.deleteOne}</button>
+                      </small>
+                    {/if}
                   </div>
                 </div>
                 <div class="ctl">
+                  {#if t.levels && row.levels && isOn(line)}
+                    <fieldset class="bare" disabled={guard.sending}>
+                      <Segmented
+                        label={`${t.levels.label}: ${card.name}`}
+                        value={levelOf(line)}
+                        options={[
+                          { id: "basic", label: t.levels.basic },
+                          { id: "full", label: t.levels.full },
+                        ]}
+                        onchange={(id) => (picks[row.key] = id === "full" ? "full" : "basic")}
+                      />
+                    </fieldset>
+                  {/if}
                   <Pill {tone}>{label}</Pill>
                   <Toggle checked={isOn(line)} label={card.name} disabled={row.state === "blocked" || (!!t.keep && row.state === "have") || guard.sending} onchange={() => flip(line)} />
                 </div>
@@ -340,20 +408,26 @@
         {:else if t.keep}
           <Button disabled={guard.sending} onclick={switchAll}>{t.selectAll}</Button>
         {/if}
+        {#if t.logs && logBytes > 0}
+          <Button kind="danger" disabled={guard.sending} onclick={() => removeLogs(rows)}>{t.logs.deleteAll(formatBytes(logBytes))}</Button>
+        {/if}
         <Button kind="primary" disabled={guard.sending || !work.length} onclick={() => go(work)}>{(t.apply ?? t.add)(work.length)}</Button>
       </div>
+      {#if note}<p class="mute" role="status">{note}</p>{/if}
     {/if}
   </div>
 
   {#if side}
     <div class="col">{@render side()}</div>
-  {:else if t.before}
+  {:else if t.cards}
     <div class="col">
-      <Card title={t.before.title}>
-        <ul class="tips">
-          {#each t.before.items as item}<li>{item}</li>{/each}
-        </ul>
-      </Card>
+      {#each t.cards as c}
+        <Card title={c.title}>
+          <ul class="tips">
+            {#each c.items as item}<li>{item}</li>{/each}
+          </ul>
+        </Card>
+      {/each}
     </div>
   {/if}
 </div>
@@ -401,6 +475,9 @@
   .list .why { display: block; padding-top: 0; border-top: 0; color: var(--red); overflow-wrap: anywhere; }
   .list .game { flex: 1 1 260px; min-width: 0; }
   .ctl { display: flex; gap: 12px; align-items: center; margin-left: auto; }
+  .bare { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .link { padding: 0; border: 0; background: none; color: var(--brass); font: inherit; text-decoration: underline; cursor: pointer; }
+  .link:disabled { opacity: 0.5; cursor: default; }
   .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }
   code { font-family: var(--mono); }
   .notice { position: fixed; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 8px; max-width: 380px; padding: 14px; border: 1px solid var(--brass-line); border-radius: 10px; background: var(--brass-bg); }
