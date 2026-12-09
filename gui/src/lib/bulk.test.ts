@@ -6,6 +6,7 @@ describe("the Tools tables", () => {
   it("counts the games on each button", () => {
     expect(musicText.add(0)).toBe("Add DirectMusic");
     expect(musicText.add(2)).toBe("Add DirectMusic to 2 games");
+    expect(vcrunTable.apply(2)).toBe("Install in 2 games");
     expect(vcrunTable.add(1)).toBe("Install VC++ runtime in 1 game");
     expect(eaxUnifiedTable.add(3)).toBe("Install EAX Unified in 3 games");
     expect(soundLogTable.apply(0)).toBe("Apply");
@@ -13,8 +14,10 @@ describe("the Tools tables", () => {
     expect(soundLogTable.changes(1)).toBe("1 change");
   });
 
-  it("gives only the sound log switches and the launcher note", () => {
-    expect("apply" in vcrunTable).toBe(false);
+  it("gives the sound log and the VC++ runtime switches, and only the sound log can switch off", () => {
+    expect("apply" in vcrunTable).toBe(true);
+    expect(vcrunTable.keep).toBe(true);
+    expect("keep" in soundLogTable).toBe(false);
     expect("apply" in eaxUnifiedTable).toBe(false);
     expect(soundLogTable.before.items.join(" ")).toContain("launcher");
   });

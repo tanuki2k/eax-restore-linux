@@ -352,6 +352,19 @@ export const vcrunTable = {
   willDo: { have: "Nothing to do", lack: "Will install" },
   working: "Installing…",
   add: (n: number) => (n === 0 ? "Install VC++ runtime" : `Install VC++ runtime in ${games(n)}`),
+  apply: (n: number) => (n === 0 ? "Install" : `Install in ${games(n)}`),
+  keep: true,
+  changes: (n: number) => (n === 0 ? "Nothing to install" : `${games(n)} to install`),
+  will: { on: "Will install", off: "" },
+  selectAll: "Switch on all that need it",
+  before: {
+    title: "Good to know",
+    items: [
+      "Games on Proton 10 or newer don't need this.",
+      "The first install downloads Microsoft's installer, so you need to be online.",
+      "Installing the runtime here doesn't change a game's other settings.",
+    ],
+  },
 } as const;
 
 export const eaxUnifiedTable = {

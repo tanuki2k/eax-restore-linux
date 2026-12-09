@@ -63,7 +63,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   each tool gives it its strings, a survey and a queue. **DirectMusic** (`music.rs`, `DirectMusic.svelte`) lists every game on this PC
   whose profile asks for it, with or without the fix. **VC++, EAX Unified and the sound log** (`bulk.rs`, `ToolTable.svelte`) list games
   that have the fix, built from `Panel::vcrun_job`, `eax_unified_job` and `sound_log_job_to` so the table and the setup page can't disagree;
-  EAX Unified only for a profile that asks, and only the sound log is a set of switches with one Apply (`BulkText.apply`; the others tick games and add) (`sound_log_job_to` never flips a game already in
+  EAX Unified only for a profile that asks, and the sound log and VC++ are lists of switches with one Apply (`BulkText.apply`; VC++ also sets `keep`, so a game that has it stays on and locked; EAX Unified and DirectMusic tick games and add) (`sound_log_job_to` never flips a game already in
   the asked state, unlike the setup page's toggle). **Update and Verify were left out on purpose**: the engine has
   neither (they were only in the mockup); Apply already reinstalls where it needs to.
 - **Editor mode** (`src-tauri/src/editor/`, `editor_commands.rs`; design in

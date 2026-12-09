@@ -33,6 +33,8 @@
     add: (n: number) => string;
     /** Present when the table sets each game on or off with a switch, as the sound log does, and the switches wait for this button. */
     apply?: (n: number) => string;
+    /** Games that already have the tool keep their switch on and locked, because nothing here can take it out. */
+    keep?: boolean;
     /** How many switches have been flipped. */
     changes?: (n: number) => string;
     /** A side card of things to know before applying. */
@@ -138,6 +140,11 @@
     want[r.row.key] = !isOn(r);
   }
 
+  /** Switch mode, for a tool that only adds: flips every game that lacks it. */
+  function switchAll() {
+    for (const r of rows) if (r.row.state === "lack") want[r.row.key] = true;
+  }
+
   function tick(key: string, on: boolean) {
     const next = new Set(picked);
     if (on) next.add(key);
@@ -240,7 +247,7 @@
                 </div>
                 <div class="ctl">
                   <Pill {tone}>{label}</Pill>
-                  <Toggle checked={isOn(line)} label={card.name} disabled={row.state === "blocked" || guard.sending} onchange={() => flip(line)} />
+                  <Toggle checked={isOn(line)} label={card.name} disabled={row.state === "blocked" || (!!t.keep && row.state === "have") || guard.sending} onchange={() => flip(line)} />
                 </div>
               </li>
               {#if p?.state === "failed"}
@@ -330,6 +337,8 @@
         <Button disabled={loading || guard.sending} onclick={load}>{t.checkAgain}</Button>
         {#if !switches}
           <Button disabled={guard.sending} onclick={() => (picked = lacking(rows))}>{t.selectAll}</Button>
+        {:else if t.keep}
+          <Button disabled={guard.sending} onclick={switchAll}>{t.selectAll}</Button>
         {/if}
         <Button kind="primary" disabled={guard.sending || !work.length} onclick={() => go(work)}>{(t.apply ?? t.add)(work.length)}</Button>
       </div>
