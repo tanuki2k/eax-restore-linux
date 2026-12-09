@@ -366,14 +366,16 @@ export const eaxUnifiedTable = {
 
 export const soundLogTable = {
   ...bulkCommon,
-  lead: "The sound log records what the audio fix does while a game runs, and it's mainly for bug reports. This turns it on or off for each game with the EAX fix that has a launcher to put it in.",
+  lead: "The sound log records what the EAX fix does while a game runs, which mainly helps when reporting a bug. Turn it on or off for each game below, then apply.",
   now: "Sound log now",
   states: { have: "On", lack: "Off" },
-  willDo: { have: "Can turn off", lack: "Will turn on" },
+  willDo: { have: "Will turn off", lack: "Will turn on" },
   working: "Working…",
-  selectAll: "Select all that are off",
-  add: (n: number) => (n === 0 ? "Turn on the log" : `Turn on the log in ${games(n)}`),
-  remove: (n: number) => (n === 0 ? "Turn off the log" : `Turn off the log in ${games(n)}`),
+  add: (n: number) => (n === 0 ? "Apply" : `Apply to ${games(n)}`),
+  apply: (n: number) => (n === 0 ? "Apply" : `Apply to ${games(n)}`),
+  changes: (n: number) => (n === 0 ? "No changes" : n === 1 ? "1 change" : `${n} changes`),
+  notice:
+    "The change is a launch setting, so Steam or Heroic has to be closed while it's made. If it's open, you'll be asked first, and the app reopens it afterwards. Start each game again from its launcher for the change to take effect.",
 } as const;
 
 export const manageText = {

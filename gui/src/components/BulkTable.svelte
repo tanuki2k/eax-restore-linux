@@ -31,8 +31,12 @@
     selectAll: string;
     checkAgain: string;
     add: (n: number) => string;
-    /** Present when the table can also undo, as the sound log can. */
-    remove?: (n: number) => string;
+    /** Present when the table sets each game on or off with a switch, as the sound log does, and the switches wait for this button. */
+    apply?: (n: number) => string;
+    /** How many switches have been flipped. */
+    changes?: (n: number) => string;
+    /** A note under the buttons. */
+    notice?: string;
   }
 </script>
 
@@ -55,6 +59,7 @@
   import { guard } from "../lib/guard.svelte";
   import { run as tr } from "../lib/strings";
   import Button from "./ui/Button.svelte";
+  import Toggle from "./ui/Toggle.svelte";
   import Card from "./ui/Card.svelte";
   import QuestionDialog from "./QuestionDialog.svelte";
 
@@ -76,6 +81,7 @@
   type Result = NonNullable<RunSnapshot["result"]>;
   type Progress = { state: "waiting" | "running" } | { state: "failed"; lines: string[]; log: string | null };
   type Line = { row: BulkRow; card: GameCard };
+  type Item = { line: Line; action: "add" | "remove" };
 
   let rows: Line[] = $state([]);
   let picked: Set<string> = $state(new Set());
@@ -84,11 +90,18 @@
   let error: string | null = $state(null);
   let question: RunSnapshot["question"] = $state(null);
   let blocked = $state(false);
+  /** In switch mode: the setting each flipped game will get. A game not here stays as it is. */
+  let want: Record<string, boolean> = $state({});
 
-  const canUndo = $derived(!!t.remove);
+  const switches = $derived(!!t.apply);
   const chosen = $derived(rows.filter((r) => picked.has(r.row.key)));
-  const toAdd = $derived(chosen.filter((r) => r.row.state === "lack"));
-  const toRemove = $derived(chosen.filter((r) => r.row.state === "have"));
+  const isOn = (r: Line) => want[r.row.key] ?? r.row.state === "have";
+  const flipped = $derived(rows.filter((r) => r.row.state !== "blocked" && isOn(r) !== (r.row.state === "have")));
+  const work = $derived<Item[]>(
+    switches
+      ? flipped.map((line) => ({ line, action: isOn(line) ? "add" : "remove" }))
+      : chosen.filter((r) => r.row.state === "lack").map((line) => ({ line, action: "add" })),
+  );
   const lacking = (list: Line[]) => new Set(list.filter((r) => r.row.state === "lack").map((r) => r.row.key));
 
   async function load() {
@@ -103,6 +116,7 @@
         })
         .sort((a, b) => a.card.name.localeCompare(b.card.name));
       picked = lacking(rows);
+      want = {};
     } catch (e) {
       error = String(e);
     } finally {
@@ -116,6 +130,10 @@
     void onCloseBlocked(() => (blocked = true)).then((f) => (off = f));
     return () => off?.();
   });
+
+  function flip(r: Line) {
+    want[r.row.key] = !isOn(r);
+  }
 
   function tick(key: string, on: boolean) {
     const next = new Set(picked);
@@ -143,15 +161,16 @@
   }
 
   /** One run per game, so each has its own log and a failure doesn't stop the rest. */
-  async function go(list: Line[], action: "add" | "remove") {
-    const todo = list.map((r) => r.row.key);
+  async function go(items: Item[]) {
+    const todo = items.map((i) => i.line.row.key);
+    const actions = new Map(items.map((i) => [i.line.row.key, i.action]));
     guard.sending = true;
     progress = Object.fromEntries(todo.map((key) => [key, { state: "waiting" }]));
     try {
       for (const key of todo) {
         progress[key] = { state: "running" };
         try {
-          await queue(key, action);
+          await queue(key, actions.get(key) ?? "add");
           const r = await runToEnd(key);
           if (r.ok) delete progress[key];
           else progress[key] = { state: "failed", lines: r.lines, log: r.log };
@@ -202,13 +221,17 @@
               {@const art = card.icon ?? card.art}
               <tr>
                 <td class="tick">
-                  <input
-                    type="checkbox"
-                    aria-label={card.name}
-                    checked={picked.has(row.key)}
-                    disabled={row.state === "blocked" || (row.state === "have" && !canUndo) || guard.sending}
-                    onchange={(e) => tick(row.key, e.currentTarget.checked)}
-                  />
+                  {#if switches}
+                    <Toggle checked={isOn({ row, card })} label={card.name} disabled={row.state === "blocked" || guard.sending} onchange={() => flip({ row, card })} />
+                  {:else}
+                    <input
+                      type="checkbox"
+                      aria-label={card.name}
+                      checked={picked.has(row.key)}
+                      disabled={row.state === "blocked" || row.state === "have" || guard.sending}
+                      onchange={(e) => tick(row.key, e.currentTarget.checked)}
+                    />
+                  {/if}
                 </td>
                 <td>
                   <div class="game">
@@ -232,7 +255,11 @@
                   {/if}
                 </td>
                 <td class="mute">
-                  {#if row.state !== "blocked"}
+                  {#if row.state === "blocked"}
+                    <!-- Nothing can happen to it. -->
+                  {:else if switches}
+                    {#if isOn({ row, card }) !== (row.state === "have")}{isOn({ row, card }) ? t.willDo.lack : t.willDo.have}{/if}
+                  {:else}
                     {row.next ?? t.willDo[row.state]}
                     {#if row.tag}<span class="tag">{row.tag}</span>{/if}
                   {/if}
@@ -255,14 +282,14 @@
 
     {#if rows.length}
       <div class="bar">
-        <span class="mute">{t.selected(chosen.length)}</span>
+        <span class="mute">{switches ? t.changes?.(flipped.length) : t.selected(chosen.length)}</span>
         <Button disabled={loading || guard.sending} onclick={load}>{t.checkAgain}</Button>
-        <Button disabled={guard.sending} onclick={() => (picked = lacking(rows))}>{t.selectAll}</Button>
-        {#if t.remove}
-          <Button disabled={guard.sending || !toRemove.length} onclick={() => go(toRemove, "remove")}>{t.remove(toRemove.length)}</Button>
+        {#if !switches}
+          <Button disabled={guard.sending} onclick={() => (picked = lacking(rows))}>{t.selectAll}</Button>
         {/if}
-        <Button kind="primary" disabled={guard.sending || !toAdd.length} onclick={() => go(toAdd, "add")}>{t.add(toAdd.length)}</Button>
+        <Button kind="primary" disabled={guard.sending || !work.length} onclick={() => go(work)}>{(t.apply ?? t.add)(work.length)}</Button>
       </div>
+      {#if t.notice}<p class="mute notice-text">{t.notice}</p>{/if}
     {/if}
   </div>
 
@@ -307,6 +334,7 @@
   .tag { margin-left: 6px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; white-space: nowrap; }
   .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   .bar span { margin-right: auto; }
+  .notice-text { max-width: 72ch; font-size: var(--fs-small); }
   code { font-family: var(--mono); }
   .notice { position: fixed; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 8px; max-width: 380px; padding: 14px; border: 1px solid var(--brass-line); border-radius: 10px; background: var(--brass-bg); }
   .notice p { flex-basis: 100%; }
