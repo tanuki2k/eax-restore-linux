@@ -311,9 +311,10 @@ export const musicText = {
   installing: "Installing…",
   failed: "Didn't install",
   selected: (n: number) => `${games(n)} selected`,
-  selectAll: "Switch on all that need it",
+  selectAll: "Select all that need it",
   add: (n: number) => (n === 0 ? "Add DirectMusic" : `Add DirectMusic to ${games(n)}`),
   apply: (n: number) => (n === 0 ? "Add DirectMusic" : `Add DirectMusic to ${games(n)}`),
+  addOne: "Add",
   changes: (n: number) => (n === 0 ? "Nothing to add" : `${games(n)} to add`),
   checkAgain: "Check again",
   whatTitle: "What gets added",
@@ -357,7 +358,7 @@ export const vcrunTable = {
   apply: (n: number) => (n === 0 ? "Apply" : `Apply to ${games(n)}`),
   changes: (n: number) => (n === 0 ? "No changes" : n === 1 ? "1 change" : `${n} changes`),
   will: { on: "Will install", off: "Will remove" },
-  selectAll: "Switch on all that need it",
+  switchAll: "Switch on all that need it",
   cards: [
     {
       title: "Good to know",
@@ -379,11 +380,10 @@ export const eaxUnifiedTable = {
   willDo: { have: "Nothing to do", lack: "Will install" },
   working: "Installing…",
   add: (n: number) => (n === 0 ? "Install EAX Unified" : `Install EAX Unified in ${games(n)}`),
-  apply: (n: number) => (n === 0 ? "Install" : `Install in ${games(n)}`),
+  apply: (n: number) => (n === 0 ? "Install EAX Unified" : `Install EAX Unified in ${games(n)}`),
   keep: true,
+  addOne: "Install",
   changes: (n: number) => (n === 0 ? "Nothing to install" : `${games(n)} to install`),
-  will: { on: "Will install", off: "" },
-  selectAll: "Switch on all that need it",
   cards: [
     {
       title: "Good to know",

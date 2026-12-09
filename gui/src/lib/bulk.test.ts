@@ -29,9 +29,12 @@ describe("the Tools tables", () => {
     expect("keep" in vcrunTable).toBe(false);
     expect("keep" in soundLogTable).toBe(false);
     expect(vcrunTable.will.off).toBe("Will remove");
+    expect(vcrunTable.switchAll).toBe("Switch on all that need it");
     expect("apply" in eaxUnifiedTable).toBe(true);
     expect(eaxUnifiedTable.keep).toBe(true);
-    expect(eaxUnifiedTable.apply(2)).toBe("Install in 2 games");
+    expect(eaxUnifiedTable.addOne).toBe("Install");
+    expect(musicText.addOne).toBe("Add");
+    expect(eaxUnifiedTable.apply(2)).toBe("Install EAX Unified in 2 games");
     expect(soundLogTable.cards[0].items.join(" ")).toContain("launcher");
     expect(soundLogTable.levels.basic).toBe("Basic");
   });

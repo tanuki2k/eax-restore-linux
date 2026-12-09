@@ -41,8 +41,8 @@
     add: t.add,
     apply: t.apply,
     keep: true,
+    addOne: t.addOne,
     changes: t.changes,
-    will: { on: t.willAdd, off: "" },
   };
 </script>
 

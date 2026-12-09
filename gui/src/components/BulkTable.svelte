@@ -39,8 +39,12 @@
     add: (n: number) => string;
     /** Present when the table sets each game on or off with a switch, as the sound log does, and the switches wait for this button. */
     apply?: (n: number) => string;
-    /** Games that already have the tool keep their switch on and locked, because nothing here can take it out. */
+    /** The tool can only be added, never taken out, so a game has a button to add it, not a switch. */
     keep?: boolean;
+    /** The button on a game that lacks the tool, when it can only be added. */
+    addOne?: string;
+    /** A bar button that switches on every game that lacks the tool, for a switch list that goes both ways. */
+    switchAll?: string;
     /** How many switches have been flipped. */
     changes?: (n: number) => string;
     /** Side cards of things to know. */
@@ -128,6 +132,7 @@
   let confirming: string | null = $state(null);
 
   const switches = $derived(!!t.apply);
+  const addOnly = $derived(switches && !!t.keep);
   const chosen = $derived(rows.filter((r) => picked.has(r.row.key)));
   const isOn = (r: Line) => want[r.row.key] ?? r.row.state === "have";
   const levelOf = (r: Line): "basic" | "full" => picks[r.row.key] ?? r.row.level ?? "basic";
@@ -135,8 +140,11 @@
   const isChanged = (r: Line) => r.row.state !== "blocked" && (isOn(r) !== (r.row.state === "have") || levelChanged(r));
   const flipped = $derived(rows.filter(isChanged));
   const logBytes = $derived(rows.reduce((n, r) => n + (r.row.logBytes ?? 0), 0));
+  const lackers = $derived(rows.filter((r) => r.row.state === "lack"));
   const work = $derived<Item[]>(
-    switches
+    addOnly
+      ? lackers.map((line) => ({ line, action: "add" }))
+      : switches
       ? flipped.map((line) => ({ line, action: isOn(line) ? "add" : "remove", level: isOn(line) ? levelOf(line) : undefined }))
       : chosen.filter((r) => r.row.state === "lack").map((line) => ({ line, action: "add" })),
   );
@@ -174,8 +182,7 @@
     want[r.row.key] = !isOn(r);
   }
 
-  /** Switch mode, for a tool that only adds: flips every game that lacks it. */
-  function switchAll() {
+  function switchAllOn() {
     for (const r of rows) if (r.row.state === "lack") want[r.row.key] = true;
   }
 
@@ -317,6 +324,7 @@
                   </div>
                 </div>
                 <div class="ctl">
+                  {#if t.levels}
                   <!-- A cell of its own, empty when there's no choice, so the pill and switch line up from row to row. -->
                   <div class="levels">
                     {#if t.levels && row.levels && isOn(line)}
@@ -334,8 +342,17 @@
                     </fieldset>
                     {/if}
                   </div>
+                  {/if}
                   <div class="chip"><Pill {tone}>{label}</Pill></div>
-                  <Toggle checked={isOn(line)} label={card.name} disabled={row.state === "blocked" || (!!t.keep && row.state === "have") || guard.sending} onchange={() => flip(line)} />
+                  {#if addOnly}
+                    <div class="act">
+                      {#if row.state === "lack"}
+                        <Button disabled={guard.sending} onclick={() => go([{ line, action: "add" }])}>{t.addOne}</Button>
+                      {/if}
+                    </div>
+                  {:else}
+                    <Toggle checked={isOn(line)} label={card.name} disabled={row.state === "blocked" || guard.sending} onchange={() => flip(line)} />
+                  {/if}
                 </div>
               </li>
               {#if p?.state === "failed"}
@@ -421,12 +438,12 @@
 
     {#if rows.length}
       <div class="bar">
-        <span class="mute">{switches ? t.changes?.(flipped.length) : t.selected(chosen.length)}</span>
+        <span class="mute">{addOnly ? t.changes?.(lackers.length) : switches ? t.changes?.(flipped.length) : t.selected(chosen.length)}</span>
         <Button disabled={loading || guard.sending} onclick={load}>{t.checkAgain}</Button>
         {#if !switches}
           <Button disabled={guard.sending} onclick={() => (picked = lacking(rows))}>{t.selectAll}</Button>
-        {:else if t.keep}
-          <Button disabled={guard.sending} onclick={switchAll}>{t.selectAll}</Button>
+        {:else if t.switchAll}
+          <Button disabled={guard.sending} onclick={switchAllOn}>{t.switchAll}</Button>
         {/if}
         {#if t.logs && logBytes > 0}
           {#if confirming === "all"}
@@ -506,6 +523,8 @@
   /* Fixed cells: the picker comes and goes with the switch, and the pill and switch shouldn't move when it does. */
   .levels { display: flex; justify-content: flex-end; min-width: 118px; }
   .chip { display: flex; justify-content: flex-end; min-width: 150px; }
+  /* Empty on a game that has the tool, so the pills still line up. */
+  .act { display: flex; justify-content: flex-end; min-width: 76px; }
   .logs { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-variant-numeric: tabular-nums; }
   .ask { display: inline-flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-right: auto; }
   .bare { margin: 0; padding: 0; border: 0; min-width: 0; }
