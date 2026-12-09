@@ -7,6 +7,7 @@
   import ArtworkSettings from "../components/ArtworkSettings.svelte";
   import ThemeSettings from "../components/ThemeSettings.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Card from "../components/ui/Card.svelte";
   import Row from "../components/ui/Row.svelte";
   import Button from "../components/ui/Button.svelte";
@@ -65,18 +66,20 @@
   });
 </script>
 
-<section>
+<ScrollPage>
+  {#snippet header()}
   <PageHeader title={t.title}>
-    {#snippet actions()}
-      {#if asking}
-        <span class="mute">{t.resetAsk}</span>
-        <Button kind="danger" onclick={reset}>{t.resetYes}</Button>
-        <Button onclick={() => (asking = false)}>{t.resetNo}</Button>
-      {:else}
-        <Button onclick={() => (asking = true)}>{t.reset}</Button>
-      {/if}
-    {/snippet}
-  </PageHeader>
+      {#snippet actions()}
+        {#if asking}
+          <span class="mute">{t.resetAsk}</span>
+          <Button kind="danger" onclick={reset}>{t.resetYes}</Button>
+          <Button onclick={() => (asking = false)}>{t.resetNo}</Button>
+        {:else}
+          <Button onclick={() => (asking = true)}>{t.reset}</Button>
+        {/if}
+      {/snippet}
+    </PageHeader>
+  {/snippet}
 
   <div class="page">
     <p class="mute">{t.intro}</p>
@@ -114,7 +117,7 @@
 
     <EditorSettings onchange={oneditor} />
   </div>
-</section>
+</ScrollPage>
 
 <style>
   .page { display: grid; gap: 22px; max-width: 900px; padding: 24px 28px 40px; }

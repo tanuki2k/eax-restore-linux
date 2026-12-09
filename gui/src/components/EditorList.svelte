@@ -74,7 +74,7 @@
   /* The header row stays just under the pinned title and filter bars. It is rounded, so the page colour
      behind it hides the rows passing its corners, and the list's border is drawn in two parts to match. */
   /* The margin and padding take in the page's 4px top gap, so the row pins where it rests and doesn't shift. */
-  .head { position: sticky; top: calc(var(--head-h, 62px) + var(--bar-h)); z-index: 3; margin-top: -4px; padding-top: 4px; background: var(--bg); }
+  .head { position: sticky; top: var(--bar-h); z-index: 3; margin-top: -4px; padding-top: 4px; background: var(--bg); }
   .cols, .rows { border: 1px solid var(--line); background: var(--panel); }
   .cols { border-radius: var(--r-card) var(--r-card) 0 0; }
   .rows { overflow: clip; border-top: 0; border-radius: 0 0 var(--r-card) var(--r-card); }

@@ -16,6 +16,7 @@
   import SettingList from "../components/SettingList.svelte";
   import PrefixDialog from "../components/PrefixDialog.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Button from "../components/ui/Button.svelte";
   import Tabs from "../components/ui/Tabs.svelte";
 
@@ -125,10 +126,12 @@
   });
 </script>
 
-<section>
+<ScrollPage>
+  {#snippet header()}
   <PageHeader>
-    {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
-  </PageHeader>
+      {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
+    </PageHeader>
+  {/snippet}
 
   <div class="page">
     {#if error}
@@ -276,7 +279,7 @@
       {/if}
     {/if}
   </div>
-</section>
+</ScrollPage>
 
 {#if deletingPrefix}
   <PrefixDialog

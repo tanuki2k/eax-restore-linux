@@ -3,6 +3,7 @@
   import { openFolderGame, type OpenedFolder } from "../lib/api";
   import { addFolder as t } from "../lib/strings";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Card from "../components/ui/Card.svelte";
   import Row from "../components/ui/Row.svelte";
   import Button from "../components/ui/Button.svelte";
@@ -32,10 +33,12 @@
   }
 </script>
 
-<section>
+<ScrollPage>
+  {#snippet header()}
   <PageHeader title={t.title}>
-    {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
-  </PageHeader>
+      {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
+    </PageHeader>
+  {/snippet}
   <div class="page">
     <p class="mute">{t.intro}</p>
     <Card>
@@ -49,7 +52,7 @@
     </Card>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </div>
-</section>
+</ScrollPage>
 
 <style>
   .page { display: grid; gap: 16px; max-width: 900px; padding: 24px 28px 40px; }

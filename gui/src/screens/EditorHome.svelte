@@ -24,6 +24,7 @@
   import Button from "../components/ui/Button.svelte";
   import Chip from "../components/ui/Chip.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import ScrollPage from "../components/ui/ScrollPage.svelte";
 
   let { onopen, onsubmit }: { onopen: (folder: EditorFolder, id: string) => void; onsubmit: () => void } = $props();
 
@@ -77,16 +78,18 @@
   {/each}
 {/snippet}
 
-<section>
-  <EditorBanner />
-  <PageHeader title={t.pageTitle}>
-    {#snippet actions()}
-      <input class="search" type="search" placeholder={t.search} bind:value={ed.query} aria-label={t.search} />
-      <button class="add" onclick={() => (ed.adding = true)} title={t.add} aria-label={t.add}>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      </button>
-    {/snippet}
-  </PageHeader>
+<ScrollPage>
+  {#snippet header()}
+    <EditorBanner />
+    <PageHeader title={t.pageTitle}>
+      {#snippet actions()}
+        <input class="search" type="search" placeholder={t.search} bind:value={ed.query} aria-label={t.search} />
+        <button class="add" onclick={() => (ed.adding = true)} title={t.add} aria-label={t.add}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+      {/snippet}
+    </PageHeader>
+  {/snippet}
 
   {#if ed.phase === "preparing"}
     <p class="note pad">{t.preparing}</p>
@@ -134,31 +137,33 @@
         </div>
       {/if}
     </div>
-
-    <footer>
-      <span class="info">
-        {#if ed.branch}{t.branch} <strong>{ed.branch}</strong>{/if}
-        {#if ed.tools && changed > 0}<span class="sep">·</span><span class="changed">{t.changedSince(changed)}</span>{/if}
-      </span>
-      <span class="acts">
-        {#if ed.tools}<Button disabled={ed.rebuilding} onclick={rebuild}>{ed.rebuilding ? t.rebuilding : t.rebuild}</Button>{/if}
-        <Button kind="primary" onclick={onsubmit}>{t.submit}</Button>
-      </span>
-    </footer>
   {/if}
-</section>
+
+  {#snippet footer()}
+    {#if ed.phase !== "preparing" && ed.phase !== "failed"}
+      <footer>
+        <span class="info">
+          {#if ed.branch}{t.branch} <strong>{ed.branch}</strong>{/if}
+          {#if ed.tools && changed > 0}<span class="sep">·</span><span class="changed">{t.changedSince(changed)}</span>{/if}
+        </span>
+        <span class="acts">
+          {#if ed.tools}<Button disabled={ed.rebuilding} onclick={rebuild}>{ed.rebuilding ? t.rebuilding : t.rebuild}</Button>{/if}
+          <Button kind="primary" onclick={onsubmit}>{t.submit}</Button>
+        </span>
+      </footer>
+    {/if}
+  {/snippet}
+</ScrollPage>
 
 <style>
-  /* Fills the window even with a result or two, so the footer stays at the bottom. */
-  section { display: flex; flex-direction: column; min-height: 100%; }
   .search { width: 300px; }
   .add { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--panel); color: var(--text); cursor: pointer; }
   .add:hover { background: var(--panel2); }
   .pad { padding: 24px 28px; }
   .note { color: var(--mute); }
   .error { color: var(--red); }
-  /* Pinned under the page header, so the filters stay in reach while the profiles scroll. */
-  .bar { position: sticky; top: 62px; z-index: 10; display: flex; gap: 10px; align-items: center; padding: 16px 28px; background: var(--bg); }
+  /* Pinned at the top of the scrolling part (the page header sits above it), so the filters stay in reach while the profiles scroll. */
+  .bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 10px; align-items: center; padding: 16px 28px; background: var(--bg); }
   .chips { display: flex; flex: 1; gap: 8px; min-width: 0; flex-wrap: wrap; }
   .page { flex: 1; padding: 4px 28px 28px; }
   .toggle { display: flex; }
@@ -168,8 +173,8 @@
   .toggle .on { background: var(--panel2); color: var(--text); }
   .toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
-  /* Pinned to the bottom of the scrolling page, with the page's own padding clearing it. */
-  footer { position: sticky; bottom: 0; z-index: 10; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 7px 28px; border-top: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
+  /* Sits below the scrolling part, so the scrollbar ends above it. */
+  footer { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 7px 28px; border-top: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
   .info strong { color: var(--text); font-weight: 500; }
   .sep { margin: 0 8px; }
   .changed { color: var(--brass); }

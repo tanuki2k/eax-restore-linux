@@ -14,6 +14,7 @@
   import { progress, stepStates } from "../lib/run";
   import { install as ti, run as t } from "../lib/strings";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Card from "../components/ui/Card.svelte";
   import Row from "../components/ui/Row.svelte";
   import Button from "../components/ui/Button.svelte";
@@ -74,11 +75,13 @@
   }
 </script>
 
-<section>
+<ScrollPage>
+  {#snippet header()}
   <PageHeader title={result ? (result.ok ? result.title : t.failedTitle) : t.installing}>
-    <!-- Only once it's over: there's no leaving a run halfway. -->
-    {#snippet crumb()}{#if done}<Button onclick={() => leave(ongame)}>← {ti.back}</Button>{/if}{/snippet}
-  </PageHeader>
+      <!-- Only once it's over: there's no leaving a run halfway. -->
+      {#snippet crumb()}{#if done}<Button onclick={() => leave(ongame)}>← {ti.back}</Button>{/if}{/snippet}
+    </PageHeader>
+  {/snippet}
 
   <div class="page">
     <Stepper steps={[...ti.steps]} current={done ? 3 : 2} />
@@ -140,7 +143,7 @@
       </div>
     </div>
   </div>
-</section>
+</ScrollPage>
 
 
 {#if snap?.question}

@@ -7,6 +7,7 @@
   import DirectMusic from "../components/DirectMusic.svelte";
   import { guard } from "../lib/guard.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Button from "../components/ui/Button.svelte";
   import Card from "../components/ui/Card.svelte";
 
@@ -46,10 +47,12 @@
   };
 </script>
 
-<section>
+<ScrollPage>
+  {#snippet header()}
   <PageHeader title={managing ? m.title : tool ? tool.title : t.title}>
-    {#snippet crumb()}{#if tool || managing}<Button disabled={guard.sending} onclick={() => { tool = null; managing = false; }}>← {t.back}</Button>{/if}{/snippet}
-  </PageHeader>
+      {#snippet crumb()}{#if tool || managing}<Button disabled={guard.sending} onclick={() => { tool = null; managing = false; }}>← {t.back}</Button>{/if}{/snippet}
+    </PageHeader>
+  {/snippet}
 
   <div class="page">
     {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -96,7 +99,7 @@
       </div>
     {/if}
   </div>
-</section>
+</ScrollPage>
 
 <style>
   .page { padding: 24px 28px 40px; }

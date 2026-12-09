@@ -4,6 +4,7 @@
   import { checkAgain, openInstall, queueSoundLog, setChoice, setTick, startRun, type GameCard, type Setup } from "../lib/api";
   import { extras as te, install as t } from "../lib/strings";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Card from "../components/ui/Card.svelte";
   import Row from "../components/ui/Row.svelte";
   import Button from "../components/ui/Button.svelte";
@@ -75,10 +76,12 @@
   const optional = $derived(settings.filter((s) => s.category === "optional"));
 </script>
 
-<section>
+<ScrollPage>
+  {#snippet header()}
   <PageHeader title={setup ? (setup.installed ? t.changeTitle : t.installTitle) : card.name}>
-    {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
-  </PageHeader>
+      {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
+    </PageHeader>
+  {/snippet}
 
   <div class="page">
     {#if error && !setup}
@@ -184,7 +187,7 @@
       {/if}
     {/if}
   </div>
-</section>
+</ScrollPage>
 
 <style>
   .page { padding: 24px 28px 40px; }

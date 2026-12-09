@@ -17,6 +17,7 @@
   import Confirm from "../components/Confirm.svelte";
   import Form from "../components/form/Form.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Button from "../components/ui/Button.svelte";
   import Segmented from "../components/ui/Segmented.svelte";
   import JsonView from "../components/form/JsonView.svelte";
@@ -63,7 +64,6 @@
 
   let showProblems = $state(false);
   let showFile = $state(false);
-  let headHeight = $state(0);
   // A question a part of the form wants answered, drawn out here so the dialog covers the window.
   let question: Question | null = $state(null);
   function answer() {
@@ -194,44 +194,48 @@
   });
 </script>
 
-<section>
-  <EditorBanner />
-  <PageHeader wrap bind:height={headHeight}>
-    {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
-    <div class="name">
-      <h1>{title}</h1>
-      <p>{id}.json{#if folder === "drafts"} <em>{t.draft}</em>{/if}{#if saved} <span>{t.saved}</span>{/if}</p>
-    </div>
-    {#snippet actions()}
-      {#if dirty}
-        <span class="unsaved">{unsavedCount > 0 ? t.form.unsavedCount(unsavedCount) : t.unsavedWord}</span>
-        <Button onclick={() => (asking = true)}>{t.form.discard}</Button>
-      {/if}
-      {#if view === "form" && liveProblems.length > 0}
-        <button type="button" class="count" aria-expanded={showProblems} onclick={() => (showProblems = !showProblems)}>{liveProblems.length} {t.problemsWord(liveProblems.length)}</button>
-      {/if}
-      {#if loaded}
-        {#if view === "form" && schema}
-          <Button onclick={() => (showFile = !showFile)}>{showFile ? t.form.hideFile : t.form.showFile}</Button>
+<ScrollPage>
+  {#snippet header()}
+    <EditorBanner />
+    <PageHeader wrap>
+      {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
+      <div class="name">
+        <h1>{title}</h1>
+        <p>{id}.json{#if folder === "drafts"} <em>{t.draft}</em>{/if}{#if saved} <span>{t.saved}</span>{/if}</p>
+      </div>
+      {#snippet actions()}
+        {#if dirty}
+          <span class="unsaved">{unsavedCount > 0 ? t.form.unsavedCount(unsavedCount) : t.unsavedWord}</span>
+          <Button onclick={() => (asking = true)}>{t.form.discard}</Button>
         {/if}
-        <Segmented
-          label={t.form.viewLabel}
-          options={[{ id: "form", label: t.form.viewForm }, { id: "json", label: t.form.viewJson }]}
-          value={view}
-          onchange={(id) => show(id as "form" | "json")}
-        />
-      {/if}
-      {#if folder === "games"}<Button disabled={!loaded || dirty} title={dirty ? t.submitSaveFirst : ""} onclick={onsubmit}>{t.submitProfile}</Button>{/if}
-      <Button kind="primary" disabled={!loaded} onclick={ask}>{t.save}</Button>
-    {/snippet}
-  </PageHeader>
+        {#if view === "form" && liveProblems.length > 0}
+          <button type="button" class="count" aria-expanded={showProblems} onclick={() => (showProblems = !showProblems)}>{liveProblems.length} {t.problemsWord(liveProblems.length)}</button>
+        {/if}
+        {#if loaded}
+          {#if view === "form" && schema}
+            <Button onclick={() => (showFile = !showFile)}>{showFile ? t.form.hideFile : t.form.showFile}</Button>
+          {/if}
+          <Segmented
+            label={t.form.viewLabel}
+            options={[{ id: "form", label: t.form.viewForm }, { id: "json", label: t.form.viewJson }]}
+            value={view}
+            onchange={(id) => show(id as "form" | "json")}
+          />
+        {/if}
+        {#if folder === "games"}<Button disabled={!loaded || dirty} title={dirty ? t.submitSaveFirst : ""} onclick={onsubmit}>{t.submitProfile}</Button>{/if}
+        <Button kind="primary" disabled={!loaded} onclick={ask}>{t.save}</Button>
+      {/snippet}
+    </PageHeader>
+  {/snippet}
+
+  <div class="screen">
 
   {#if !loaded && !error}<p class="mute pad">{t.loading}</p>{/if}
   {#if error}<p class="error pad" role="alert">{error}</p>{/if}
 
   {#if loaded}
     {#if view === "form" && schema}
-      <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} file={`${id}.json`} bind:showProblems {showFile} top={headHeight} {move} onask={(q) => (question = q)} onchange={edited} />
+      <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} file={`${id}.json`} bind:showProblems {showFile} top={0} {move} onask={(q) => (question = q)} onchange={edited} />
     {:else}
       <div class="raw">
         <JsonView editable label={id} value={text} oninput={(v) => { text = v; saved = false; }} />
@@ -248,7 +252,8 @@
       </div>
     {/if}
   {/if}
-</section>
+  </div>
+</ScrollPage>
 
 {#if question}
   <Confirm message={question.message} ok={question.ok} cancel={t.form.keep} danger onok={answer} oncancel={() => (question = null)} />
@@ -278,7 +283,8 @@
 {/if}
 
 <style>
-  section { display: flex; flex-direction: column; min-height: 100%; container: page / inline-size; }
+  /* The size container for the form's @container rules; min-height keeps a docked file panel at the bottom. */
+  .screen { display: flex; flex-direction: column; min-height: 100%; container: page / inline-size; }
   .name { min-width: 0; }
   .name h1 { overflow: hidden; font-size: var(--fs-title); font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
   .name p { overflow: hidden; color: var(--mute); font-size: var(--fs-small); text-overflow: ellipsis; white-space: nowrap; }

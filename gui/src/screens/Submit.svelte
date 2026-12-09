@@ -18,6 +18,7 @@
   import { guard } from "../lib/guard.svelte";
   import { submitText as t } from "../lib/strings";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Button from "../components/ui/Button.svelte";
   import Card from "../components/ui/Card.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
@@ -144,12 +145,14 @@
   }
 </script>
 
-<section>
+<ScrollPage>
+  {#snippet header()}
   <PageHeader title={t.title}>
-    {#snippet actions()}
-      {#if canCancel(step)}<Button onclick={onclose}>{t.cancel}</Button>{/if}
-    {/snippet}
-  </PageHeader>
+      {#snippet actions()}
+        {#if canCancel(step)}<Button onclick={onclose}>{t.cancel}</Button>{/if}
+      {/snippet}
+    </PageHeader>
+  {/snippet}
 
   <div class="page">
     <Stepper steps={[...t.steps]} current={step} />
@@ -193,7 +196,7 @@
       </div>
     {/if}
   </div>
-</section>
+</ScrollPage>
 
 <style>
   .page { padding: 20px 28px 28px; }
