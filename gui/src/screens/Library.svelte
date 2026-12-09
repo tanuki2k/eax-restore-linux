@@ -10,6 +10,7 @@
   import GameCard from "../components/GameCard.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
+  import { wholeGrid } from "../lib/grid";
   import Button from "../components/ui/Button.svelte";
   import Chip from "../components/ui/Chip.svelte";
   import { libraryView, listed } from "../lib/libraryView.svelte";
@@ -133,7 +134,7 @@
         </div>
       </div>
     {:else}
-      <div class="grid">
+      <div class="grid" use:wholeGrid={{ min: 190, gap: 18 }}>
         {#each shown as game (game.key)}
           <GameCard {game} layout={kept.layout} onstar={star} {onopen} />
         {/each}
@@ -163,6 +164,7 @@
   .toggle button:last-child { border-radius: 0 var(--r-btn) var(--r-btn) 0; }
   .toggle .on { background: var(--panel2); color: var(--text); }
   svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+  /* The columns are then set to whole pixels by `wholeGrid`; this is how they look until it runs. */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
   /* The year and store columns drop out in a narrow window so the name keeps room. */
   .list { --cols: 32px minmax(160px, 2.2fr) 60px 90px 120px 120px 150px; }

@@ -25,6 +25,7 @@
   import Chip from "../components/ui/Chip.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
+  import { wholeGrid } from "../lib/grid";
 
   let { onopen, onsubmit }: { onopen: (folder: EditorFolder, id: string) => void; onsubmit: () => void } = $props();
 
@@ -128,7 +129,7 @@
       {:else if ed.layout === "list"}
         <EditorList rows={shown} sort={ed.sort} descending={ed.descending} onsort={(next) => ({ key: ed.sort, descending: ed.descending } = next)} onopen={(r) => onopen(r.folder, r.id)} />
       {:else}
-        <div class="grid">
+        <div class="grid" use:wholeGrid={{ min: 190, gap: 18 }}>
           {#each shown as r (r.folder + "/" + r.id)}
             <GameCard game={card(r)} layout="grid" draft={r.folder === "drafts"} onopen={open}>
               {#snippet tags()}{@render tagsFor(r)}{/snippet}
@@ -172,6 +173,7 @@
   .toggle button:last-child { border-radius: 0 var(--r-btn) var(--r-btn) 0; }
   .toggle .on { background: var(--panel2); color: var(--text); }
   .toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+  /* The columns are then set to whole pixels by `wholeGrid`; this is how they look until it runs. */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
   /* Sits below the scrolling part, so the scrollbar ends above it. */
   footer { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 7px 28px; border-top: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
