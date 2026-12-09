@@ -77,7 +77,9 @@
 {/if}
 
 <style>
-  .card { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+  /* will-change keeps every card on its own layer from the start. Without it WebKit makes the layer when a hover begins and drops it when it
+     ends, and the card's fractional grid width is rounded differently each way, so the right edge flashes as the hover starts and stops. */
+  .card { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); will-change: transform; }
   /* Hovering a card lifts it and brings up a 2px brass edge: its own border plus a 1px ring outside it,
      so the art can't cover it. Not a separate overlay: while one fades, WebKit gives it a layer of its own
      and rounds that to a different width from the card's, thinning the right edge. */
