@@ -6,6 +6,9 @@ describe("the Tools tables", () => {
   it("counts the games on each button", () => {
     expect(musicText.add(0)).toBe("Add DirectMusic");
     expect(musicText.add(2)).toBe("Add DirectMusic to 2 games");
+    expect(musicText.apply(1)).toBe("Add DirectMusic to 1 game");
+    expect(musicText.changes(0)).toBe("Nothing to add");
+    expect(musicText.changes(2)).toBe("2 games to add");
     expect(vcrunTable.apply(2)).toBe("Install in 2 games");
     expect(vcrunTable.add(1)).toBe("Install VC++ runtime in 1 game");
     expect(eaxUnifiedTable.add(3)).toBe("Install EAX Unified in 3 games");

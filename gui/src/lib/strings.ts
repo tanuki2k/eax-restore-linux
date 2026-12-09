@@ -311,14 +311,16 @@ export const musicText = {
   installing: "Installing…",
   failed: "Didn't install",
   selected: (n: number) => `${games(n)} selected`,
-  selectAll: "Select all that need it",
+  selectAll: "Switch on all that need it",
   add: (n: number) => (n === 0 ? "Add DirectMusic" : `Add DirectMusic to ${games(n)}`),
+  apply: (n: number) => (n === 0 ? "Add DirectMusic" : `Add DirectMusic to ${games(n)}`),
+  changes: (n: number) => (n === 0 ? "Nothing to add" : `${games(n)} to add`),
   checkAgain: "Check again",
   whatTitle: "What gets added",
   what: "These parts are installed into the game's prefix.",
   dsound: "dsound is only added to games where DSOAL isn't installed yet. Installing DSOAL later replaces that dsound.",
-  keptTitle: "DirectMusic stays after an uninstall.",
-  kept: "It can't be removed once installed, so uninstalling the EAX fix leaves it in the prefix.",
+  goodTitle: "Good to know",
+  kept: "DirectMusic can't be removed once it's installed, so uninstalling the EAX fix leaves it in the prefix.",
 } as const;
 
 const bulkBlocked = {

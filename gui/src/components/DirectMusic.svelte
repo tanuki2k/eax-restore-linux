@@ -39,6 +39,10 @@
     selectAll: t.selectAll,
     checkAgain: t.checkAgain,
     add: t.add,
+    apply: t.apply,
+    keep: true,
+    changes: t.changes,
+    will: { on: t.willAdd, off: "" },
   };
 </script>
 
@@ -52,7 +56,9 @@
         </ul>
         <p class="mute">{t.dsound}</p>
       </Card>
-      <p class="callout"><b>{t.keptTitle}</b> {t.kept}</p>
+      <Card title={t.goodTitle}>
+        <ul class="tips"><li>{t.kept}</li></ul>
+      </Card>
     {/if}
   {/snippet}
 </BulkTable>
@@ -61,6 +67,5 @@
   .mute { color: var(--mute); }
   .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; margin: 10px 0 14px; padding: 0; list-style: none; color: var(--mute); font: var(--fs-small) var(--mono); }
   .extra { color: var(--brass); }
-  .callout { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel2); color: var(--mute); font-size: var(--fs-small); }
-  .callout b { display: inline; color: var(--text); font-weight: 500; }
+  .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }
 </style>

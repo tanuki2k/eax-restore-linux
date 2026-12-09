@@ -299,6 +299,9 @@
                   <div>
                     <b>{card.name}</b>
                     <small>{row.state === "blocked" && row.why ? t.blockedHint[row.why] : [where(card), row.engine].filter(Boolean).join(" · ")}</small>
+                    {#if row.state === "lack" && (row.next || row.tag)}
+                      <small>{[row.next, row.tag].filter(Boolean).join(", ")}</small>
+                    {/if}
                     {#if t.logs && (row.logBytes ?? 0) > 0}
                       <small class="logs">
                         {#if confirming === row.key}
