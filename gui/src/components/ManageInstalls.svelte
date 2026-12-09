@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { convertFileSrc } from "@tauri-apps/api/core";
   import type { GameCard } from "../lib/api";
   import { search } from "../lib/search";
   import { manageText as t, prefixText, uninstall as tu } from "../lib/strings";
@@ -21,7 +22,9 @@
   {#if deleted}<p role="status">{deleted}</p>{/if}
   <ul>
     {#each shown as g (g.card.key)}
+      {@const art = g.card.icon ?? g.card.art}
       <li>
+        {#if art}<img src={convertFileSrc(art)} alt="" />{:else}<span class="noart"></span>{/if}
         <span class="name">{g.label}</span>
         {#if g.card.status === "enabled"}
           <span class="mute">{t.installed}</span>
@@ -54,6 +57,7 @@
   ul { max-width: 900px; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); list-style: none; }
   li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
   li:first-child { border-top: 0; }
+  img, .noart { flex: none; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: var(--panel2); }
   .name { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
   .mute { color: var(--mute); font-size: var(--fs-small); }
 </style>
