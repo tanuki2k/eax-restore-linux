@@ -273,6 +273,60 @@ pub fn add_vcrun(
     out
 }
 
+/// The MS VC++ 2022 runtime taken out on its own: from the game's prefix, then
+/// each companion app's, as an uninstall does it, and the manifest's records of
+/// it dropped so nothing later looks for it. `ok` is the game's own prefix being
+/// clear of it; a companion that still has it is named in `companions_failed`.
+pub fn remove_vcrun(
+    plan: &Plan,
+    game_dir: &Path,
+    cache: &super::builds::Cache,
+    host: &mut dyn super::install::InstallHost,
+) -> Added {
+    let mut out = Added::default();
+    let Some(p) = &plan.prefix else {
+        return out;
+    };
+    let m = super::manifest::path_in(game_dir);
+    let work = cache.root.join("vcrun2022");
+    host.step("Removing the MS VC++ 2022 Redistributable");
+    let rep = super::vcrun::uninstall(p, game_dir, &work, host.net());
+    if rep.left.is_empty() {
+        host.detail("Removed");
+        out.ok = true;
+        let _ = super::manifest::forget(&m, &[b"VCRUN".to_vec(), b"VCRUN:OVERRIDES".to_vec()]);
+    } else {
+        host.warning(&format!(
+            "The MS VC++ 2022 Redistributable is still in the prefix ({}).",
+            rep.left.join(", ")
+        ));
+    }
+    for c in &plan.companions {
+        host.step(&format!(
+            "Removing the MS VC++ 2022 Redistributable from {}'s prefix",
+            c.name
+        ));
+        let rep = super::vcrun::uninstall(&c.prefix, game_dir, &work, host.net());
+        if rep.left.is_empty() {
+            host.detail("Removed");
+            let _ = super::manifest::forget(
+                &m,
+                &[
+                    format!("VCRUN\t{}", c.app_id).into_bytes(),
+                    format!("VCRUN:OVERRIDES\t{}", c.app_id).into_bytes(),
+                ],
+            );
+        } else {
+            host.warning(&format!(
+                "The MS VC++ 2022 Redistributable is still in {}'s prefix.",
+                c.name
+            ));
+            out.companions_failed.push(c.name.clone());
+        }
+    }
+    out
+}
+
 /// Creative's EAX Unified on its own, as `src/eax-unified-flow.sh` does it,
 /// recorded in the manifest once it's in.
 pub fn add_eax_unified(

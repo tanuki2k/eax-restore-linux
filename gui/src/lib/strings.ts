@@ -349,15 +349,14 @@ const bulkCommon = {
 
 export const vcrunTable = {
   ...bulkCommon,
-  lead: "The latest DSOAL builds need Microsoft's VC++ runtime, and Proton 9 and older don't include it. This puts it in the Wine prefix of each game that has the EAX fix.",
+  lead: "The latest DSOAL builds need Microsoft's VC++ runtime, and Proton 9 and older don't include it. This installs it in, or removes it from, the Wine prefix of each game that has the EAX fix.",
   states: { have: "Installed", lack: "Not installed" },
   willDo: { have: "Nothing to do", lack: "Will install" },
-  working: "Installing…",
+  working: "Working…",
   add: (n: number) => (n === 0 ? "Install VC++ runtime" : `Install VC++ runtime in ${games(n)}`),
-  apply: (n: number) => (n === 0 ? "Install" : `Install in ${games(n)}`),
-  keep: true,
-  changes: (n: number) => (n === 0 ? "Nothing to install" : `${games(n)} to install`),
-  will: { on: "Will install", off: "" },
+  apply: (n: number) => (n === 0 ? "Apply" : `Apply to ${games(n)}`),
+  changes: (n: number) => (n === 0 ? "No changes" : n === 1 ? "1 change" : `${n} changes`),
+  will: { on: "Will install", off: "Will remove" },
   selectAll: "Switch on all that need it",
   cards: [
     {
@@ -365,7 +364,8 @@ export const vcrunTable = {
       items: [
         "Games on Proton 10 or newer shouldn't need this.",
         "The first install downloads Microsoft's installer, so you need to be online.",
-        "Installing the runtime here doesn't change a game's other settings.",
+        "Removing it also removes any copy the prefix had before this app installed one.",
+        "Installing or removing the runtime here doesn't change a game's other settings.",
       ],
     },
   ],

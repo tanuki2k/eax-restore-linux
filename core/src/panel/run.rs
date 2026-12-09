@@ -305,6 +305,7 @@ fn run_label(jobs: &[Job]) -> &'static str {
         Some(Job::SoundLog(_)) => "Sound log",
         Some(Job::Speakers(_)) => "Speakers",
         Some(Job::Vcrun(_)) => "VC++ runtime",
+        Some(Job::VcrunRemove(_)) => "Remove VC++ runtime from",
         Some(Job::DirectMusic(_)) => "DirectMusic",
         Some(Job::EaxUnified(_)) => "EAX Unified",
         Some(Job::Settings { .. }) => "Game settings",
@@ -319,6 +320,7 @@ fn titles(jobs: &[Job]) -> (&'static str, &'static str) {
         Some(Job::Vcrun(_)) if jobs.len() == 1 => {
             ("VC++ runtime installed", "VC++ runtime not installed")
         }
+        Some(Job::VcrunRemove(_)) => ("VC++ runtime removed", "VC++ runtime not removed"),
         Some(Job::EaxUnified(_)) if jobs.len() == 1 => {
             ("EAX Unified installed", "EAX Unified not installed")
         }
@@ -612,6 +614,30 @@ impl Worker {
                 }
                 lines.push(format!(
                     "The MS VC++ 2022 Redistributable is installed in {name}'s prefix."
+                ));
+            }
+            Job::VcrunRemove(mut plan) => {
+                if let Some(why) = crate::checks::tools_problem(facts, &name, "try again") {
+                    return Err(why);
+                }
+                if let Some(why) = crate::checks::protontricks_problem(facts, &name) {
+                    return Err(why);
+                }
+                plan.log_to(self.out.log_path().as_deref());
+                let gone = self.with_host(facts, game, &cache, |h| {
+                    ops::remove_vcrun(&plan, &facts.game_dir, &cache, h)
+                });
+                if !gone.ok {
+                    return Err(format!("The MS VC++ 2022 Redistributable is still in {name}'s prefix. See Warnings."));
+                }
+                if !gone.companions_failed.is_empty() {
+                    return Err(format!(
+                        "The MS VC++ 2022 Redistributable is removed from {name}'s prefix, but not from {}'s. See Warnings.",
+                        gone.companions_failed.join(" or ")
+                    ));
+                }
+                lines.push(format!(
+                    "The MS VC++ 2022 Redistributable is removed from {name}'s prefix."
                 ));
             }
             Job::EaxUnified(mut plan) => {

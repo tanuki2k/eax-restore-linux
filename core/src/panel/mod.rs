@@ -173,6 +173,8 @@ pub enum Job {
     },
     /// The VC++ runtime on its own, on a game that has the fix.
     Vcrun(Box<Plan>),
+    /// The VC++ runtime taken out on its own.
+    VcrunRemove(Box<Plan>),
     /// EAX Unified on its own, on a game that has the fix.
     EaxUnified(Box<Plan>),
     /// DirectMusic on its own, into any game with a prefix.
@@ -605,6 +607,13 @@ impl Panel {
     pub fn vcrun_job(&self) -> Option<Job> {
         (self.installed.is_some() && self.facts.prefix.is_some() && !self.facts.vcrun_present)
             .then(|| Job::Vcrun(Box::new(self.plan())))
+    }
+
+    /// The VC++ runtime taken out of a game's prefix, on its own. None without
+    /// a fix or a prefix, or when the prefix doesn't have it.
+    pub fn vcrun_remove_job(&self) -> Option<Job> {
+        (self.installed.is_some() && self.facts.prefix.is_some() && self.facts.vcrun_present)
+            .then(|| Job::VcrunRemove(Box::new(self.plan())))
     }
 
     /// EAX Unified on its own, into a game that has the fix and whose profile
@@ -2453,5 +2462,67 @@ mod tests {
         assert!(p.eax_unified_job().is_none(), "already there");
         let p = ready(&home);
         assert!(p.eax_unified_job().is_none(), "no fix yet");
+    }
+
+    #[test]
+    fn vcrun_comes_out_only_of_a_game_with_the_fix_and_the_runtime() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let prefix = home.join(".local/share/Steam/steamapps/compatdata/424242/pfx");
+        let mut p = installed(&home);
+        p.facts.prefix = Some(prefix.clone());
+        p.facts.vcrun_present = false;
+        assert!(p.vcrun_remove_job().is_none(), "nothing to take out");
+        p.facts.vcrun_present = true;
+        assert!(matches!(p.vcrun_remove_job(), Some(Job::VcrunRemove(_))));
+        p.facts.prefix = None;
+        assert!(p.vcrun_remove_job().is_none(), "no prefix");
+        let mut q = ready(&tmp.path().join("other-home"));
+        q.facts.vcrun_present = true;
+        assert!(q.vcrun_remove_job().is_none(), "no fix yet");
+    }
+
+    struct Quiet(crate::engine::builds::Curl);
+    impl crate::engine::apply::Host for Quiet {
+        fn game_running(&mut self) -> bool {
+            false
+        }
+        fn registry_quiet(&mut self) -> bool {
+            true
+        }
+    }
+    impl crate::engine::install::InstallHost for Quiet {
+        fn launcher_closed(&mut self, _: &crate::engine::launcher::target::Target) -> bool {
+            true
+        }
+        fn net(&mut self) -> &mut dyn crate::engine::builds::Net {
+            &mut self.0
+        }
+    }
+
+    #[test]
+    fn taking_the_runtime_out_drops_its_records_from_the_manifest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let mut p = installed(&home);
+        p.facts.prefix = Some(home.join(".local/share/Steam/steamapps/compatdata/424242/pfx"));
+        p.facts.vcrun_present = true;
+        let m = crate::engine::manifest::path_in(&p.facts.game_dir);
+        let before = std::fs::read_to_string(&m).unwrap();
+        std::fs::write(&m, format!("{before}VCRUN\nVCRUN:OVERRIDES\nVCRUN\t99\n")).unwrap();
+
+        let Some(Job::VcrunRemove(plan)) = p.vcrun_remove_job() else {
+            panic!("a game with the runtime should offer its removal");
+        };
+        let cache = crate::engine::builds::Cache::new(&home);
+        let mut host = Quiet(crate::engine::builds::Curl::default());
+        let gone = crate::engine::ops::remove_vcrun(&plan, &p.facts.game_dir, &cache, &mut host);
+        assert!(gone.ok && gone.companions_failed.is_empty());
+        let after = std::fs::read_to_string(&m).unwrap();
+        assert!(!after
+            .lines()
+            .any(|l| l == "VCRUN" || l == "VCRUN:OVERRIDES"));
+        // A companion's own line is left unless that companion is in the plan.
+        assert!(after.contains("VCRUN\t99"));
     }
 }

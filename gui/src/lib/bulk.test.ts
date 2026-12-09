@@ -9,7 +9,8 @@ describe("the Tools tables", () => {
     expect(musicText.apply(1)).toBe("Add DirectMusic to 1 game");
     expect(musicText.changes(0)).toBe("Nothing to add");
     expect(musicText.changes(2)).toBe("2 games to add");
-    expect(vcrunTable.apply(2)).toBe("Install in 2 games");
+    expect(vcrunTable.apply(2)).toBe("Apply to 2 games");
+    expect(vcrunTable.changes(2)).toBe("2 changes");
     expect(vcrunTable.add(1)).toBe("Install VC++ runtime in 1 game");
     expect(eaxUnifiedTable.add(3)).toBe("Install EAX Unified in 3 games");
     expect(soundLogTable.apply(0)).toBe("Apply");
@@ -23,10 +24,11 @@ describe("the Tools tables", () => {
     expect(soundLogTable.logs.confirmAll("4.0 MB")).toBe("Delete 4.0 MB of log files from every game? This can't be undone.");
   });
 
-  it("gives the sound log and the VC++ runtime switches, and only the sound log can switch off", () => {
+  it("gives every tool switches, and only EAX Unified and DirectMusic lock a game that has it on", () => {
     expect("apply" in vcrunTable).toBe(true);
-    expect(vcrunTable.keep).toBe(true);
+    expect("keep" in vcrunTable).toBe(false);
     expect("keep" in soundLogTable).toBe(false);
+    expect(vcrunTable.will.off).toBe("Will remove");
     expect("apply" in eaxUnifiedTable).toBe(true);
     expect(eaxUnifiedTable.keep).toBe(true);
     expect(eaxUnifiedTable.apply(2)).toBe("Install in 2 games");

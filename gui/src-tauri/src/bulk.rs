@@ -148,8 +148,9 @@ fn job(tool: Tool, action: Action, level: Option<Level>, p: &Panel) -> Option<Jo
             p.sound_log_job_at(Some(level.map_or(LogLevel::Basic, Level::engine)))
         }
         (Tool::SoundLog, Action::Remove) => p.sound_log_job_at(None),
-        // Taking the other two out needs a reinstall, which the game's own page does.
-        (Tool::Vcrun | Tool::EaxUnified, Action::Remove) => None,
+        (Tool::Vcrun, Action::Remove) => p.vcrun_remove_job(),
+        // Taking EAX Unified out needs a reinstall, which the game's own page does.
+        (Tool::EaxUnified, Action::Remove) => None,
     }
 }
 
@@ -336,11 +337,11 @@ mod tests {
     }
 
     #[test]
-    fn only_the_sound_log_can_be_taken_out_here() {
-        let w = world();
+    fn eax_unified_cant_be_taken_out_here() {
+        let w = world_with(ASKS);
         w.mark_installed();
         let err = queue(
-            Request::new(Tool::Vcrun, Action::Remove),
+            Request::new(Tool::EaxUnified, Action::Remove),
             &w.home,
             Some(&w.db),
             Prefs::default(),
@@ -399,5 +400,20 @@ mod tests {
         assert!(!levels(&w));
         touch(&w.game_dir().join("dsoal-aldrv.dll"), "MZ");
         assert!(levels(&w));
+    }
+
+    #[test]
+    fn vcrun_cant_be_taken_out_of_a_prefix_that_hasnt_got_it() {
+        let w = world();
+        w.mark_installed();
+        let err = queue(
+            Request::new(Tool::Vcrun, Action::Remove),
+            &w.home,
+            Some(&w.db),
+            Prefs::default(),
+            &sessions(),
+            &w.key,
+        );
+        assert!(err.unwrap_err().contains("nothing to change"));
     }
 }
