@@ -43,7 +43,7 @@
       <Button onclick={open}>{t.open}</Button>
     </Row>
     {#each info?.items ?? [] as item (item.label)}
-      <Row label={item.label}><span class="size">{formatBytes(item.bytes)}</span></Row>
+      <Row label={item.label} hint={item.hint || undefined}><span class="size">{formatBytes(item.bytes)}</span></Row>
     {/each}
     <Row label={t.total}>
       <span class="size">{formatBytes(total)}</span>

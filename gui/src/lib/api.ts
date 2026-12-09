@@ -42,7 +42,7 @@ export const getSources = (): Promise<LibrarySource[]> => invoke("get_sources");
 export const setSource = (key: string, on: boolean): Promise<void> => invoke("set_source", { key, on });
 export interface CacheInfo {
   path: string;
-  items: { label: string; bytes: number }[];
+  items: { label: string; hint: string; bytes: number }[];
 }
 export const cacheInfo = (): Promise<CacheInfo> => invoke("cache_info");
 /** Empties the cache; the bytes freed. */

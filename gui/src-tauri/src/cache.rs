@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 #[derive(Serialize, Debug, PartialEq, Eq)]
 pub struct Item {
     pub label: &'static str,
+    /// What it is, in a line; empty when the label says it.
+    pub hint: &'static str,
     pub bytes: u64,
 }
 
@@ -21,12 +23,13 @@ pub struct Info {
 }
 
 /// Each kept thing, by name, with the files and folders that make it up.
-fn parts(home: &Path) -> Vec<(&'static str, Vec<PathBuf>)> {
+fn parts(home: &Path) -> Vec<(&'static str, &'static str, Vec<PathBuf>)> {
     let cache = Cache::new(home);
     vec![
-        ("Cover images", vec![crate::covers::dir(home)]),
+        ("Cover images", "", vec![crate::covers::dir(home)]),
         (
             "Downloaded install files",
+            "The audio libraries and Visual C++ runtime that installs download.",
             vec![
                 cache.dsoal(),
                 cache.openal(),
@@ -34,8 +37,12 @@ fn parts(home: &Path) -> Vec<(&'static str, Vec<PathBuf>)> {
                 cache.root.join("vcrun2022"),
             ],
         ),
-        ("Build lists", vec![build_choice::saved_path(home)]),
-        ("Game database copy", vec![fetch::database_cache(home)]),
+        (
+            "List of available builds",
+            "",
+            vec![build_choice::saved_path(home)],
+        ),
+        ("Game list copy", "", vec![fetch::database_cache(home)]),
     ]
 }
 
@@ -62,8 +69,9 @@ pub fn info(home: &Path) -> Info {
         path: eax_restore::library::tilde(&folder(home), home),
         items: parts(home)
             .into_iter()
-            .map(|(label, paths)| Item {
+            .map(|(label, hint, paths)| Item {
                 label,
+                hint,
                 bytes: paths.iter().map(|p| size_of(p)).sum(),
             })
             .collect(),
@@ -74,7 +82,7 @@ pub fn info(home: &Path) -> Info {
 pub fn clear(home: &Path) -> Result<u64, String> {
     let mut freed = 0;
     let mut failed = false;
-    for path in parts(home).into_iter().flat_map(|(_, p)| p) {
+    for path in parts(home).into_iter().flat_map(|(_, _, p)| p) {
         let bytes = size_of(&path);
         let gone = match std::fs::symlink_metadata(&path) {
             Err(_) => Ok(()),
@@ -88,7 +96,7 @@ pub fn clear(home: &Path) -> Result<u64, String> {
     }
     if failed {
         return Err(
-            "Some of the cache couldn't be deleted. Check that you own the folder, then try again."
+            "Some of the cache couldn't be deleted. Check that you have permission to change that folder, then try again."
                 .into(),
         );
     }
@@ -123,6 +131,7 @@ mod tests {
             before.items[0],
             Item {
                 label: "Cover images",
+                hint: "",
                 bytes: 5
             }
         );
