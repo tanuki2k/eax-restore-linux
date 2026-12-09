@@ -714,6 +714,19 @@ export const updateBanner = {
   dismiss: "Dismiss",
 } as const;
 
+export const welcome = {
+  title: (app: string) => `Welcome to ${app}`,
+  disclaimer: {
+    heading: "Disclaimer",
+    body: [
+      "This isn't an official DSOAL or OpenAL Soft project, and it isn't affiliated with either team. It's a personal project with no commercial purpose, and you use it at your own risk.",
+      "Thanks to the DSOAL and OpenAL Soft teams. This tool is only possible because of their work.",
+    ],
+  },
+  changelog: { heading: "What's new", more: "View the full notes on GitHub" },
+  gotIt: "Got it",
+} as const;
+
 export const appearance = {
   heading: "Appearance",
   help: "Pick the colours the app uses. A theme applies straight away and is kept on this computer.",

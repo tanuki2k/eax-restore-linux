@@ -302,6 +302,9 @@ export const setArtKey = (key: string): Promise<boolean> => invoke("set_art_key"
 export const fetchCovers = (): Promise<number> => invoke("fetch_covers");
 /** This build's number as the sidebar shows it. */
 export const appBuild = (): Promise<string | null> => invoke("app_build");
+/** What the welcome dialog remembers this build by: a nightly's number, else the version (which names its notes). */
+export interface AppIdentity { key: string; label: string; version: string | null }
+export const appIdentity = (): Promise<AppIdentity> => invoke("app_identity");
 /** The newer build number on the release, or null when there is none to offer. */
 export const checkUpdate = (): Promise<number | null> => invoke("check_update");
 export const openReleasesPage = (): Promise<void> => invoke("open_releases_page");

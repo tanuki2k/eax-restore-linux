@@ -5,6 +5,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  // fs.allow: the welcome dialog bundles ../.github/release-notes, outside gui/.
+  server: { port: 1420, strictPort: true, fs: { allow: [".."] } },
   test: { include: ["src/**/*.test.ts"] },
 });

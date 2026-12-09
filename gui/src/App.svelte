@@ -5,6 +5,7 @@
   import { appBuild, closeInstall, getEditor, getPrefs, listGames, onLibraryStale, type GameCard, type OpenedFolder } from "./lib/api";
   import { listed } from "./lib/libraryView.svelte";
   import UpdateBanner from "./components/UpdateBanner.svelte";
+  import WelcomeDialog from "./components/WelcomeDialog.svelte";
   import Sidebar, { type Screen } from "./components/Sidebar.svelte";
   import GameDetail from "./screens/GameDetail.svelte";
   import InstallReview from "./screens/InstallReview.svelte";
@@ -152,6 +153,8 @@
     oncancel={() => (pending = null)}
   />
 {/if}
+
+<WelcomeDialog />
 
 {#if ed.adding}
   <AddGame oncreated={(folder, id) => guarded(() => (editing = { folder, id }))} />
