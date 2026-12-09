@@ -21,6 +21,7 @@
   import Button from "../components/ui/Button.svelte";
   import Segmented from "../components/ui/Segmented.svelte";
   import JsonView from "../components/form/JsonView.svelte";
+  import Rail from "../components/form/Rail.svelte";
   import type { Question } from "../lib/form/ctx";
   import { unsavedFields } from "../lib/form/marks";
   import EditorBanner from "../components/EditorBanner.svelte";
@@ -64,6 +65,14 @@
 
   let showProblems = $state(false);
   let showFile = $state(false);
+  const DOCK = "editor-file-dock";
+  let dock: "side" | "bottom" = $state(localStorage.getItem(DOCK) === "bottom" ? "bottom" : "side");
+  function setDock(d: "side" | "bottom") {
+    dock = d;
+    localStorage.setItem(DOCK, d);
+  }
+  /** The file as it will be written, for the preview beside or under the form. */
+  const fileText = $derived(JSON.stringify(prune(game), null, 2));
   // A question a part of the form wants answered, drawn out here so the dialog covers the window.
   let question: Question | null = $state(null);
   function answer() {
@@ -235,7 +244,7 @@
 
   {#if loaded}
     {#if view === "form" && schema}
-      <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} file={`${id}.json`} bind:showProblems {showFile} top={0} {move} onask={(q) => (question = q)} onchange={edited} />
+      <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} file={`${id}.json`} bind:showProblems {showFile} {dock} ondock={setDock} json={fileText} top={0} {move} onask={(q) => (question = q)} onchange={edited} />
     {:else}
       <div class="raw">
         <JsonView editable label={id} value={text} oninput={(v) => { text = v; saved = false; }} />
@@ -253,6 +262,12 @@
     {/if}
   {/if}
   </div>
+
+  {#snippet footer()}
+    {#if loaded && view === "form" && schema && showFile && dock === "bottom"}
+      <Rail json={fileText} file={`${id}.json`} {dock} ondock={setDock} />
+    {/if}
+  {/snippet}
 </ScrollPage>
 
 {#if question}
@@ -283,7 +298,7 @@
 {/if}
 
 <style>
-  /* The size container for the form's @container rules; min-height keeps a docked file panel at the bottom. */
+  /* The size container for the form's @container rules. */
   .screen { display: flex; flex-direction: column; min-height: 100%; container: page / inline-size; }
   .name { min-width: 0; }
   .name h1 { overflow: hidden; font-size: var(--fs-title); font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }

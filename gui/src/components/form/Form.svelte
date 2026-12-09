@@ -25,6 +25,9 @@
     file,
     showProblems = $bindable(),
     showFile,
+    dock,
+    ondock,
+    json,
     top,
     move,
     onask,
@@ -39,6 +42,11 @@
     file: string;
     showProblems: boolean;
     showFile: boolean;
+    /** Where the file preview sits; the bottom one is drawn by the page, under the scrolling part. */
+    dock: "side" | "bottom";
+    ondock: (d: "side" | "bottom") => void;
+    /** The file as it will be written. */
+    json: string;
     /** How far down the pinned header reaches, so the tabs pin under it. */
     top: number;
     move?: { label: string; disabled: boolean; why: string; run: () => void };
@@ -58,19 +66,8 @@
     if (section === "game") seenGame = true;
   });
 
-  const DOCK = "editor-file-dock";
-  let dock: "side" | "bottom" = $state(localStorage.getItem(DOCK) === "bottom" ? "bottom" : "side");
-  function setDock(d: "side" | "bottom") {
-    dock = d;
-    localStorage.setItem(DOCK, d);
-  }
-
-  // Bumped on every change so the preview recomputes; the game is edited in place.
+  // Bumped on every change so what is marked as edited recomputes; the game is edited in place.
   let tick = $state(0);
-  const json = $derived.by(() => {
-    void tick;
-    return JSON.stringify(prune(game), null, 2);
-  });
   const edited = $derived.by(() => {
     void tick;
     return new Set(unsavedFields(game, saved).map(sectionOf));
@@ -163,11 +160,8 @@
         <div hidden={section !== "game"}><GameTab ctx={boxed} /></div>
       {/if}
     </div>
-    {#if showFile && dock === "side"}<Rail {json} {file} {dock} ondock={setDock} />{/if}
+    {#if showFile && dock === "side"}<Rail {json} {file} {dock} {ondock} />{/if}
   </div>
-  {#if showFile && dock === "bottom"}
-    <Rail {json} {file} {dock} ondock={setDock} />
-  {/if}
 </div>
 
 <style>

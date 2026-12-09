@@ -19,7 +19,8 @@
 <style>
   aside { min-width: 0; overflow: auto; padding: 0 20px 16px; background: var(--bg); }
   .side { position: sticky; top: var(--top, 0px); align-self: start; max-height: calc(var(--scroll-h, 100vh) - var(--top, 0px)); border-left: 1px solid var(--line); }
-  .bottom { position: sticky; bottom: 0; z-index: 18; max-height: 38vh; margin-top: auto; border-top: 1px solid var(--line); }
+  /* Under the scrolling part (the page's footer), so the page scrollbar ends above it. */
+  .bottom { flex: none; max-height: 38vh; border-top: 1px solid var(--line); }
   .top { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
   .top span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
