@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { appIdentity, openUrl, type AppIdentity } from "../lib/api";
   import { parseNotes, pickNotes, type Block } from "../lib/notes";
-  import { acknowledge, due } from "../lib/welcome";
+  import { acknowledge, due, SHOW_WELCOME } from "../lib/welcome";
   import { strings, welcome as t } from "../lib/strings";
   import Button from "./ui/Button.svelte";
 
@@ -16,15 +16,23 @@
   let identity: AppIdentity | null = $state(null);
   let blocks: Block[] = $state([]);
 
-  onMount(() => {
+  /** `force` shows it even when this build's was already acknowledged. */
+  function show(force: boolean) {
     // A failed lookup just leaves the dialog out; the app stays usable.
     appIdentity()
       .then((id) => {
-        if (!due(localStorage, id.key)) return;
+        if (!force && !due(localStorage, id.key)) return;
         blocks = parseNotes(pickNotes(files, id.version) ?? "");
         identity = id;
       })
       .catch(() => {});
+  }
+
+  onMount(() => {
+    show(false);
+    const again = () => show(true);
+    window.addEventListener(SHOW_WELCOME, again);
+    return () => window.removeEventListener(SHOW_WELCOME, again);
   });
 
   function close() {

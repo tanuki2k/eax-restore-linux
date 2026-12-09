@@ -132,6 +132,59 @@ export const settings = {
   failed: "Couldn't load your settings.",
 } as const;
 
+export const settingsSections = {
+  library: "Library",
+  installs: "Installs",
+  appearance: "Appearance",
+  cache: "Cache",
+  advanced: "Advanced",
+} as const;
+
+export const cacheSettings = {
+  heading: "Cache",
+  help: "The app keeps what it downloads so it doesn't fetch it twice. Your settings, your profile edits and the games' own files aren't touched.",
+  location: "Cache folder",
+  open: "Open folder",
+  total: "In use",
+  clear: "Clear cache",
+  dialogTitle: "Clear the cache?",
+  want: "I want to clear the cache",
+  understand: "I understand what will be deleted",
+  redownload: "Whatever is needed is downloaded again, the next time you open the Library or install.",
+  offline: "Installs and the game list need an internet connection until then.",
+  prereleases: "Old OpenAL Soft pre-releases can't be downloaded again once the author has replaced them.",
+  // In two halves so the phrase can be set apart.
+  confirmBefore: "Type",
+  phrase: "clear cache",
+  confirmAfter: "to confirm.",
+  clearYes: "Clear cache",
+  clearNo: "Cancel",
+  clearing: "Clearing…",
+  cleared: (freed: string) => `Cleared ${freed}.`,
+} as const;
+
+export const advancedSettings = {
+  files: "Files",
+  filesHelp: "Where the app keeps things, for when you need to look or send a log with a bug report.",
+  logs: "Install logs",
+  settingsFolder: "Settings file",
+  open: "Open folder",
+  about: "About",
+  version: "Version",
+  welcome: "Welcome screen",
+  welcomeHelp: "Shows the first-run notice and what's changed again.",
+  showWelcome: "Show it again",
+  releases: "Releases",
+  releasesHelp: "Download or read about newer builds.",
+  openReleases: "Open the releases page",
+} as const;
+
+export const sourceSettings = {
+  heading: "Library sources",
+  help: "Choose where the Library looks for games. A game that already has EAX installed stays listed either way.",
+  failed: "Couldn't save that change.",
+} as const;
+
 export const install = {
   installTitle: "Install the EAX fix",
   changeTitle: "Change settings",

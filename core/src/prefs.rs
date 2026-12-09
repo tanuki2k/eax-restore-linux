@@ -125,6 +125,9 @@ pub struct Prefs {
     pub over: OverridePref,
     pub vcrun: VcPref,
     pub speakers: SpeakerPref,
+    /// The library sources the player turned off (`library::SOURCES` keys).
+    /// A list of what's off, so a source added later starts on.
+    pub skipped_sources: std::collections::BTreeSet<String>,
 }
 
 /// `$XDG_CONFIG_HOME`, else `~/.config`.
@@ -172,6 +175,7 @@ mod tests {
             over: OverridePref::Manual,
             vcrun: VcPref::InstallIfMissing,
             speakers: SpeakerPref::Surround51,
+            skipped_sources: ["lutris".to_string()].into(),
         };
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(&file, serde_json::to_string(&p).unwrap()).unwrap();

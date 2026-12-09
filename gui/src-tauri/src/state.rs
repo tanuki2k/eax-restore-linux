@@ -62,11 +62,15 @@ impl AppState {
 /// anew whenever it loads; anything else that changes what a scan would find
 /// has to `forget` it.
 #[derive(Default)]
-pub struct Scan(std::sync::Mutex<Option<std::sync::Arc<Vec<Entry>>>>);
+pub struct Scan {
+    kept: std::sync::Mutex<Option<std::sync::Arc<Vec<Entry>>>>,
+    /// The sources the player turned off, as of the last list load.
+    skipped: std::sync::Mutex<BTreeSet<String>>,
+}
 
 impl Scan {
     fn kept(&self) -> std::sync::MutexGuard<'_, Option<std::sync::Arc<Vec<Entry>>>> {
-        self.0
+        self.kept
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -81,7 +85,12 @@ impl Scan {
         home: &Path,
         own_db: Option<&Path>,
     ) -> Result<std::sync::Arc<Vec<Entry>>, String> {
-        let entries = std::sync::Arc::new(entries(home, own_db)?);
+        let skipped = self
+            .skipped
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        let entries = std::sync::Arc::new(entries_skipping(home, own_db, &skipped)?);
         *self.kept() = Some(entries.clone());
         Ok(entries)
     }
@@ -124,6 +133,11 @@ impl Scan {
         own_db: Option<&Path>,
         prefs_file: &Path,
     ) -> Result<LibraryDto, String> {
+        *self
+            .skipped
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            Prefs::load_from(prefs_file).skipped_sources;
         let entries = self.fresh(home, own_db)?;
         Ok(cards(&entries, home, prefs_file))
     }
@@ -148,6 +162,14 @@ pub struct PrefsPatch {
 
 /// The database and this PC's games, as `core` builds them.
 pub(crate) fn entries(home: &Path, own_db: Option<&Path>) -> Result<Vec<games::Entry>, String> {
+    entries_skipping(home, own_db, &BTreeSet::new())
+}
+
+fn entries_skipping(
+    home: &Path,
+    own_db: Option<&Path>,
+    skipped: &BTreeSet<String>,
+) -> Result<Vec<games::Entry>, String> {
     let (db, _) = fetch::reload(own_db, home).map_err(|e| {
         let why = format!("{e:#}");
         if why.contains("game database") {
@@ -156,10 +178,11 @@ pub(crate) fn entries(home: &Path, own_db: Option<&Path>) -> Result<Vec<games::E
             format!("Couldn't load the game database. {why}")
         }
     })?;
-    Ok(games::build(
+    Ok(games::build_from(
         &db,
         home,
         &library::installed_games_file(home),
+        skipped,
     ))
 }
 
@@ -285,6 +308,45 @@ pub fn apply_patch(prefs_file: &Path, patch: &PrefsPatch) -> Result<(), String> 
     })
 }
 
+/// One place the library looks for games, and whether it is on.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct SourceRow {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub on: bool,
+}
+
+pub fn sources(prefs_file: &Path) -> Vec<SourceRow> {
+    let skipped = Prefs::load_from(prefs_file).skipped_sources;
+    library::SOURCES
+        .iter()
+        .map(|&(key, label)| SourceRow {
+            key,
+            label,
+            on: !skipped.contains(key),
+        })
+        .collect()
+}
+
+/// Turns one source on or off. Only a key `library::SOURCES` names is saved.
+pub fn set_source(prefs_file: &Path, key: &str, on: bool) -> Result<(), String> {
+    if !library::SOURCES.iter().any(|(k, _)| *k == key) {
+        return Err("That isn't a place the library looks for games.".into());
+    }
+    update_prefs(prefs_file, |map| {
+        let mut off: BTreeSet<String> = map
+            .get("skipped_sources")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default();
+        if on {
+            off.remove(key);
+        } else {
+            off.insert(key.to_string());
+        }
+        map.insert("skipped_sources".into(), serde_json::json!(off));
+    })
+}
+
 /// Downloads covers for the listed games that no launcher has art for,
 /// including the ones that aren't on this PC, which the Library also shows.
 /// Returns how many it saved, so the window knows whether to reload.
@@ -314,6 +376,25 @@ mod tests {
     use eax_restore::prefs::{Prefs, ViewPref};
     use std::fs;
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn a_source_switched_off_is_kept_and_other_settings_survive() {
+        let t = tempfile::tempdir().unwrap();
+        let file = t.path().join("tui.json");
+        fs::write(&file, r#"{"view":"patched"}"#).unwrap();
+        assert!(sources(&file).iter().all(|s| s.on));
+        set_source(&file, "lutris", false).unwrap();
+        set_source(&file, "steam", false).unwrap();
+        set_source(&file, "steam", true).unwrap();
+        let off: Vec<_> = sources(&file)
+            .into_iter()
+            .filter(|s| !s.on)
+            .map(|s| s.key)
+            .collect();
+        assert_eq!(off, ["lutris"]);
+        assert_eq!(Prefs::load_from(&file).view, ViewPref::Patched);
+        assert!(set_source(&file, "gog", false).is_err());
+    }
 
     #[test]
     fn a_kept_scan_is_reused_until_its_forgotten() {

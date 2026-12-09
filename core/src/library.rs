@@ -67,6 +67,17 @@ fn steam_roots(home: &Path) -> Vec<PathBuf> {
 /// A path for display, with the home folder as `~`. A home of `/` (the app's
 /// before it learns the real one) would turn every path into `~/…`, so it's
 /// left alone.
+/// Where the library looks for games: the key saved in `Prefs::skipped_sources`
+/// and the name shown. Lutris, Bottles and Faugus are the Wine launchers
+/// `scan_wine_launchers` reads, named by `Found::via`.
+pub const SOURCES: [(&str, &str); 5] = [
+    ("steam", "Steam"),
+    ("heroic", "Heroic"),
+    ("lutris", "Lutris"),
+    ("bottles", "Bottles"),
+    ("faugus", "Faugus"),
+];
+
 pub fn tilde(p: &Path, home: &Path) -> String {
     if home.parent().is_none() {
         return p.display().to_string();

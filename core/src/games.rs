@@ -121,6 +121,18 @@ fn store_of_copy(g: &Game, dir: &Path, heroic: &BTreeSet<PathBuf>) -> Option<Sto
 }
 
 pub fn build(db: &Database, home: &Path, state_file: &Path) -> Vec<Entry> {
+    build_from(db, home, state_file, &Default::default())
+}
+
+/// `build`, leaving out the sources the player turned off (`library::SOURCES`
+/// keys). A game already patched is still listed: its install is found by its
+/// manifest, not by a library.
+pub fn build_from(
+    db: &Database,
+    home: &Path,
+    state_file: &Path,
+    skipped: &std::collections::BTreeSet<String>,
+) -> Vec<Entry> {
     let steam_ids: HashSet<u64> = db
         .games
         .iter()
@@ -143,9 +155,20 @@ pub fn build(db: &Database, home: &Path, state_file: &Path) -> Vec<Entry> {
         exe_ids.entry(g.exe.to_lowercase()).or_insert(key);
     }
     // Steam's copies first, so they are listed before a GOG copy of the same game.
-    let mut found = library::scan_steam(home, &steam_ids);
-    found.extend(library::scan_heroic(home, &gog_ids));
-    found.extend(library::scan_wine_launchers(home, &gog_ids, &exe_ids));
+    let on = |key: &str| !skipped.contains(key);
+    let mut found = if on("steam") {
+        library::scan_steam(home, &steam_ids)
+    } else {
+        Vec::new()
+    };
+    if on("heroic") {
+        found.extend(library::scan_heroic(home, &gog_ids));
+    }
+    found.extend(
+        library::scan_wine_launchers(home, &gog_ids, &exe_ids)
+            .into_iter()
+            .filter(|f| f.via.is_none_or(|v| on(&v.to_lowercase()))),
+    );
     let live = library::live_manifest_dirs(home, state_file);
     let heroic = library::heroic_game_folders(home);
 
@@ -276,6 +299,25 @@ mod tests {
         assert_eq!(by_name(&entries, "Beta").status, Status::OnThisPc);
         assert_eq!(by_name(&entries, "Gamma").status, Status::NotOnThisPc);
         assert_eq!(entries.len(), 4);
+    }
+
+    #[test]
+    fn a_source_turned_off_is_not_scanned_but_a_live_install_still_shows() {
+        let w = World::new();
+        w.steam_game(".local/share/Steam", 10, "Alpha");
+        w.steam_game(".local/share/Steam", 20, "Beta");
+        w.write(
+            ".local/share/Steam/steamapps/common/Alpha/.eax-restore-manifest.txt",
+            "/x/dsound.dll\n",
+        );
+        w.write(".local/share/Steam/steamapps/common/Alpha/alpha.exe", "");
+        let db = Database::parse(DB).unwrap();
+        let skipped = ["steam".to_string()].into();
+        let entries = build_from(&db, w.home.path(), &w.state_file(), &skipped);
+        assert_eq!(by_name(&entries, "Beta").status, Status::NotOnThisPc);
+        assert_eq!(by_name(&entries, "Alpha").status, Status::Installed);
+        let entries = build_from(&db, w.home.path(), &w.state_file(), &Default::default());
+        assert_eq!(by_name(&entries, "Beta").status, Status::OnThisPc);
     }
 
     #[test]

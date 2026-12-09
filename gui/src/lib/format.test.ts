@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiLabel, formatReleased, storeLabel } from "./format";
+import { apiLabel, formatBytes, formatReleased, storeLabel } from "./format";
 
 describe("formatReleased", () => {
   it("says a full date the way a person would", () => {
@@ -20,5 +20,17 @@ describe("labels", () => {
     expect(apiLabel("directsound3d")).toBe("DirectSound3D");
     expect(apiLabel("openal")).toBe("OpenAL");
     expect(apiLabel("other")).toBe("other");
+  });
+});
+
+
+describe("formatBytes", () => {
+  it("picks the unit a person would", () => {
+    expect(formatBytes(0)).toBe("0 bytes");
+    expect(formatBytes(1)).toBe("1 byte");
+    expect(formatBytes(12_400)).toBe("12 KB");
+    expect(formatBytes(3_400_000)).toBe("3.4 MB");
+    expect(formatBytes(48_000_000)).toBe("48 MB");
+    expect(formatBytes(2_100_000_000)).toBe("2.1 GB");
   });
 });

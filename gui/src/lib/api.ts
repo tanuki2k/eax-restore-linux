@@ -33,6 +33,21 @@ export const listGames = (): Promise<Library> => invoke("list_games");
 export const setFavourite = (favouriteKey: string, on: boolean): Promise<void> =>
   invoke("set_favourite", { favouriteKey, on });
 export const getPrefs = (): Promise<Record<string, unknown>> => invoke("get_prefs");
+export interface LibrarySource {
+  key: string;
+  label: string;
+  on: boolean;
+}
+export const getSources = (): Promise<LibrarySource[]> => invoke("get_sources");
+export const setSource = (key: string, on: boolean): Promise<void> => invoke("set_source", { key, on });
+export interface CacheInfo {
+  path: string;
+  items: { label: string; bytes: number }[];
+}
+export const cacheInfo = (): Promise<CacheInfo> => invoke("cache_info");
+/** Empties the cache; the bytes freed. */
+export const clearCache = (): Promise<number> => invoke("clear_cache");
+export const openPlace = (place: "cache" | "logs" | "settings"): Promise<void> => invoke("open_place", { place });
 export const savePrefs = (patch: Record<string, unknown>): Promise<void> =>
   invoke("save_prefs", { patch });
 

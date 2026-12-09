@@ -1,5 +1,8 @@
 const KEY = "eax-welcome-seen";
 
+/** Sent on `window` by Settings to open the welcome dialog again, whether or not it is due. */
+export const SHOW_WELCOME = "eax-show-welcome";
+
 interface Storage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;

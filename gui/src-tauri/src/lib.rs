@@ -1,5 +1,6 @@
 mod art;
 mod artkey;
+mod cache;
 mod commands;
 mod covers;
 mod detail;
@@ -46,6 +47,11 @@ pub fn run() {
             commands::list_games,
             commands::set_favourite,
             commands::get_prefs,
+            commands::get_sources,
+            commands::cache_info,
+            commands::clear_cache,
+            commands::open_place,
+            commands::set_source,
             commands::save_prefs,
             commands::get_game,
             commands::game_status,

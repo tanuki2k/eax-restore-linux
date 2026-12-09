@@ -17,7 +17,7 @@
 {#if games.length === 0}
   <p class="mute">{t.none}</p>
 {:else}
-  <input type="search" placeholder={t.search} aria-label={t.search} bind:value={query} />
+  <div class="bar"><input type="search" placeholder={t.search} aria-label={t.search} bind:value={query} /></div>
   {#if deleted}<p role="status">{deleted}</p>{/if}
   <ul>
     {#each shown as g (g.card.key)}
@@ -47,7 +47,9 @@
 {/if}
 
 <style>
-  input { width: min(360px, 100%); margin-bottom: 12px; }
+  /* Pinned at the top of the scrolling part. The side margins reach the page's padding so the list doesn't show past the bar's edges. */
+  .bar { position: sticky; top: 0; z-index: 10; margin: 0 -28px; padding: 12px 28px; background: var(--bg); }
+  input { width: min(360px, 100%); }
   p { margin: 0 0 12px; }
   ul { max-width: 900px; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); list-style: none; }
   li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }

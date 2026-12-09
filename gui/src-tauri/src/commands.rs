@@ -33,6 +33,61 @@ pub fn get_prefs(state: State<'_, AppState>) -> Result<Prefs, String> {
 }
 
 #[tauri::command]
+pub async fn cache_info(state: State<'_, AppState>) -> Result<crate::cache::Info, String> {
+    let home = state.home.clone();
+    tauri::async_runtime::spawn_blocking(move || crate::cache::info(&home))
+        .await
+        .map_err(|e| format!("The cache couldn't be read ({e})."))
+}
+
+/// Empties the app's cache and returns the bytes freed. Not while an install is running, which may be using it.
+#[tauri::command]
+pub async fn clear_cache(state: State<'_, AppState>) -> Result<u64, String> {
+    if crate::runner::run_in_progress(&state.run) {
+        return Err("Wait for the install to finish before clearing the cache.".into());
+    }
+    let home = state.home.clone();
+    let freed = tauri::async_runtime::spawn_blocking(move || crate::cache::clear(&home))
+        .await
+        .map_err(|e| format!("The cache couldn't be cleared ({e})."))??;
+    // The kept list was drawn with covers that are gone.
+    state.scan.forget();
+    Ok(freed)
+}
+
+/// Opens one of the app's own folders: its cache, its install logs or its settings file's folder.
+#[tauri::command]
+pub fn open_place(state: State<'_, AppState>, place: String) -> Result<(), String> {
+    let path = match place.as_str() {
+        "cache" => crate::cache::folder(&state.home),
+        "logs" => eax_restore::runlog::dir(&state.home),
+        "settings" => state
+            .prefs_file()?
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .ok_or("There's no settings folder to open.")?,
+        _ => return Err("That isn't one of the app's folders.".into()),
+    };
+    if !path.is_dir() {
+        return Err("Nothing has been saved there yet.".into());
+    }
+    crate::folder::open(&path)
+}
+
+#[tauri::command]
+pub fn get_sources(state: State<'_, AppState>) -> Result<Vec<state::SourceRow>, String> {
+    Ok(state::sources(state.prefs_file()?))
+}
+
+#[tauri::command]
+pub fn set_source(state: State<'_, AppState>, key: String, on: bool) -> Result<(), String> {
+    state::set_source(state.prefs_file()?, &key, on)?;
+    // The kept scan was made with the old choice.
+    state.scan.forget();
+    Ok(())
+}
+
+#[tauri::command]
 pub fn save_prefs(state: State<'_, AppState>, patch: PrefsPatch) -> Result<(), String> {
     state::apply_patch(state.prefs_file()?, &patch)
 }

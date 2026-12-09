@@ -37,6 +37,8 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Settings file:** `~/.config/eax-restore-linux/tui.json`, a name kept from the archived terminal app.
   `state::update_prefs` re-reads it, changes one field and writes it back, so anything else
   that wrote to it is kept. A file it can't parse is left alone.
+- **Library sources:** `library::SOURCES` (Steam, Heroic, Lutris, Bottles, Faugus) is the list; `Prefs::skipped_sources` holds what's off, so a new source starts on. `games::build_from` skips a scan for each; `Scan::library` reads the choice at every list load, and `set_source` forgets the kept scan. A game with a live install still lists, found by its manifest. The Settings page is a section list beside the selected section (`screens/Settings.svelte`: Library, Installs, Appearance, Cache, Advanced), which becomes a row of buttons under 700px. Reset stays in the header.
+- **Cache** (`cache.rs`, `components/CacheSettings.svelte`): lists, opens and empties what the app downloads under `~/.local/share/eax-restore-linux` (covers, build files, build lists, the app's database copy). It never touches `editor/` or the script's `game-database.v3.json`; a new cached thing goes in `cache::parts`. Clearing is refused during a run. Advanced's Files card opens the logs and settings folders through `open_place`.
 - **Words:** every string a player reads is in `gui/src/lib/strings.ts`, except what the
   Rust side returns as errors and what comes from `core`'s settings rows. Run the
   `player-text` skill and the `copy-editor` agent on all three.
