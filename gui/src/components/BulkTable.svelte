@@ -35,8 +35,10 @@
     apply?: (n: number) => string;
     /** How many switches have been flipped. */
     changes?: (n: number) => string;
-    /** A note under the buttons. */
-    notice?: string;
+    /** A side card of things to know before applying. */
+    before?: { title: string; items: readonly string[] };
+    /** The pill on a game that has been flipped: what applying will do to it. */
+    will?: { on: string; off: string };
   }
 </script>
 
@@ -60,6 +62,7 @@
   import { run as tr } from "../lib/strings";
   import Button from "./ui/Button.svelte";
   import Toggle from "./ui/Toggle.svelte";
+  import Pill from "./ui/Pill.svelte";
   import Card from "./ui/Card.svelte";
   import QuestionDialog from "./QuestionDialog.svelte";
 
@@ -197,6 +200,15 @@
     }
   }
 
+  type Tone = "neutral" | "good" | "warn" | "bad" | "none";
+  /** The pill at the end of a game's row in switch mode. */
+  function chip(l: Line, p: Progress | undefined): [Tone, string] {
+    if (p) return p.state === "failed" ? ["bad", t.failed] : ["warn", p.state === "waiting" ? t.waiting : t.working];
+    if (l.row.state === "blocked") return ["none", l.row.why ? t.blocked[l.row.why] : ""];
+    if (isOn(l) !== (l.row.state === "have")) return ["warn", isOn(l) ? (t.will?.on ?? "") : (t.will?.off ?? "")];
+    return l.row.state === "have" ? ["good", t.states.have] : ["neutral", t.states.lack];
+  }
+
   const where = (c: GameCard) => c.via ?? (c.store ? storeLabel(c.store) : null);
 </script>
 
@@ -211,6 +223,37 @@
       {:else if !rows.length}
         <p>{t.none}</p>
       {:else}
+        {#if switches}
+          <ul class="list">
+            {#each rows as line (line.row.key)}
+              {@const { row, card } = line}
+              {@const p = progress[row.key]}
+              {@const art = card.icon ?? card.art}
+              {@const [tone, label] = chip(line, p)}
+              <li>
+                <div class="game">
+                  {#if art}<img src={convertFileSrc(art)} alt="" />{:else}<span class="noart"></span>{/if}
+                  <div>
+                    <b>{card.name}</b>
+                    <small>{row.state === "blocked" && row.why ? t.blockedHint[row.why] : [where(card), row.engine].filter(Boolean).join(" · ")}</small>
+                  </div>
+                </div>
+                <div class="ctl">
+                  <Pill {tone}>{label}</Pill>
+                  <Toggle checked={isOn(line)} label={card.name} disabled={row.state === "blocked" || guard.sending} onchange={() => flip(line)} />
+                </div>
+              </li>
+              {#if p?.state === "failed"}
+                <li class="why">
+                  <div>
+                    {#each p.lines as text}<p>{text}</p>{/each}
+                    {#if p.log}<p class="mute">{tr.log}: <code>{p.log}</code></p>{/if}
+                  </div>
+                </li>
+              {/if}
+            {/each}
+          </ul>
+        {:else}
         <table>
           <thead>
             <tr><th></th><th>{t.game}</th><th>{t.now}</th><th>{t.next}</th></tr>
@@ -277,6 +320,7 @@
             {/each}
           </tbody>
         </table>
+        {/if}
       {/if}
     </Card>
 
@@ -289,12 +333,19 @@
         {/if}
         <Button kind="primary" disabled={guard.sending || !work.length} onclick={() => go(work)}>{(t.apply ?? t.add)(work.length)}</Button>
       </div>
-      {#if t.notice}<p class="mute notice-text">{t.notice}</p>{/if}
     {/if}
   </div>
 
   {#if side}
     <div class="col">{@render side()}</div>
+  {:else if t.before}
+    <div class="col">
+      <Card title={t.before.title}>
+        <ul class="tips">
+          {#each t.before.items as item}<li>{item}</li>{/each}
+        </ul>
+      </Card>
+    </div>
   {/if}
 </div>
 
@@ -334,7 +385,14 @@
   .tag { margin-left: 6px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; white-space: nowrap; }
   .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   .bar span { margin-right: auto; }
-  .notice-text { max-width: 72ch; font-size: var(--fs-small); }
+  .list { margin: 0; padding: 0; list-style: none; }
+  .list li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+  .list li:first-child { border-top: 0; padding-top: 0; }
+  .list li:last-child { padding-bottom: 0; }
+  .list .why { display: block; padding-top: 0; border-top: 0; color: var(--red); overflow-wrap: anywhere; }
+  .list .game { flex: 1 1 260px; min-width: 0; }
+  .ctl { display: flex; gap: 12px; align-items: center; margin-left: auto; }
+  .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }
   code { font-family: var(--mono); }
   .notice { position: fixed; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 8px; max-width: 380px; padding: 14px; border: 1px solid var(--brass-line); border-radius: 10px; background: var(--brass-bg); }
   .notice p { flex-basis: 100%; }

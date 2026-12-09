@@ -16,7 +16,7 @@ describe("the Tools tables", () => {
   it("gives only the sound log switches and the launcher note", () => {
     expect("apply" in vcrunTable).toBe(false);
     expect("apply" in eaxUnifiedTable).toBe(false);
-    expect(soundLogTable.notice).toContain("launcher");
+    expect(soundLogTable.before.items.join(" ")).toContain("launcher");
   });
 
   it("gives every tool but the two that need a game's own page a table", () => {

@@ -374,8 +374,15 @@ export const soundLogTable = {
   add: (n: number) => (n === 0 ? "Apply" : `Apply to ${games(n)}`),
   apply: (n: number) => (n === 0 ? "Apply" : `Apply to ${games(n)}`),
   changes: (n: number) => (n === 0 ? "No changes" : n === 1 ? "1 change" : `${n} changes`),
-  notice:
-    "The change is a launch setting, so Steam or Heroic has to be closed while it's made. If it's open, you'll be asked first, and the app reopens it afterwards. Start each game again from its launcher for the change to take effect.",
+  will: { on: "Will turn on", off: "Will turn off" },
+  before: {
+    title: "Before you apply",
+    items: [
+      "Steam or Heroic has to be closed while the changes are applied. If it's open, the app will ask to close it, then reopen it afterwards.",
+      "A game that's running has to be closed too.",
+      "Start each game again from its launcher for the change to take effect.",
+    ],
+  },
 } as const;
 
 export const manageText = {
