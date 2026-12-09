@@ -363,7 +363,7 @@ export const vcrunTable = {
     {
       title: "Good to know",
       items: [
-        "Games on Proton 10 or newer don't need this.",
+        "Games on Proton 10 or newer shouldn't need this.",
         "The first install downloads Microsoft's installer, so you need to be online.",
         "Installing the runtime here doesn't change a game's other settings.",
       ],
