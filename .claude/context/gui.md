@@ -50,6 +50,8 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Starting programs:** use `eax_restore::host_env::command`, never `Command::new`. The
   AppImage sets `PYTHONHOME`, `LD_LIBRARY_PATH` and more, which stop protontricks and would
   follow a reopened Steam into every game; a test in `core` fails on a raw `Command::new`.
+- **Nvidia:** `webview.rs` sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` at startup when `/proc/driver/nvidia/version` exists, unless the
+  player set it: with Nvidia's driver the DMABUF renderer made the grid and posters flicker (AppImage, 2026-12-09).
 - **Pins:** `svelte-check` crashes on TypeScript 7, so `typescript` stays on `^5`.
 - **Tools and extras:** `folder.rs` (`folder_of` picks the path and every error sentence; `open`
   spawns `xdg-open`), `review::queue_sound_log` (parks `Panel::sound_log_job()`, so the job is the panel's own). The Tools page (`screens/Tools.svelte`,
@@ -86,7 +88,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `lib/guard.svelte.ts` tells `App` there are unwritten changes.
 - **Shared UI parts** (`src/components/ui/`, tokens in `src/lib/tokens.css`; plan
   `docs/superpowers/plans/2026-12-06-gui-ui-pass.md`): `Button`, `Pill`, `Chip`, `Toggle`, `Segmented`,
-  `Tabs`, `Stepper`, `PageHeader` (sticky, 62px by default via `--head-h`), `Card`, `Row`, `Field`. The
+  `Tabs`, `Stepper`, `PageHeader` (62px by default via `--head-h`), `ScrollPage`, `Card`, `Row`, `Field`. **Every screen is a `ScrollPage`**: the header (and a footer) sit outside the scrolling part, so the scrollbar runs between them, and `main` itself never scrolls. Sticky things inside (a filter bar, a tab bar) pin at `top: 0` of that part, not under the header; `ScrollPage` publishes its visible height as `--scroll-h` for a sticky panel that needs it (the form's side file panel). The file panel's bottom dock is `EditorGame`'s footer slot, so `EditorGame` owns the dock choice and the file text and passes them down to `Form`. The
   mockup CSS in `~/Pictures/scratchpad/` is the spec. A screen uses these; it doesn't define its own
   buttons, cards or header bars. In Editor mode the Editor page is `screens/EditorHome.svelte`: the Library's `GameCard`s
   (its optional `tags` snippet replaces the star and install status) over `EditorRow`s, with the helpers in
@@ -108,6 +110,12 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Update banner** (`update.rs`, `components/UpdateBanner.svelte`): compares `EAX_GUI_BUILD`, set at compile time by the
   nightly build, with `eax-restore-linux-gui-x86_64.build` on the nightly release. A build with no number never checks, so
   one built from source stays quiet. The page address is fixed in Rust.
+- **Welcome dialog** (`components/WelcomeDialog.svelte`, `lib/welcome.ts`, `lib/notes.ts`, `update::identity`; design
+  `docs/superpowers/specs/2026-12-09-gui-welcome-dialog-design.md`): shows when the build's key isn't the one in `localStorage`
+  (`eax-welcome-seen`), so on first launch and after every update. The key comes from `app_identity`: `build:<n>` for a numbered
+  nightly, else `v:<version>` (Tauri's version, so bump `tauri.conf.json` for a release). Only a version can name notes: a Vite glob
+  bundles `.github/release-notes/gui-v<version>.md` (`vite.config.ts` lets the dev server read outside `gui/`), and no file means no
+  Changelog card. `notes.ts` draws paragraphs, bullets, bold and GitHub links only; never use `{@html}` for notes.
 - **Submit** (`src-tauri/src/submit/`, `screens/Submit.svelte`, `components/submit/`, `lib/submit.ts`; spec
   `docs/superpowers/specs/2026-12-06-gui-submit-design.md`, plan `docs/superpowers/plans/2026-12-06-gui-submit.md`): a port of
   `tools/profiler/submit.py`. `gh.rs` is the GitHub CLI behind an injected `Run` (tests never reach GitHub), `send.rs` makes one

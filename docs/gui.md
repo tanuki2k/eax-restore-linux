@@ -16,6 +16,7 @@ A desktop window for the same job as the script: find the classic games on your 
 - Remembers the window's size, position and whether it was maximised. On Wayland the desktop decides where a window opens, so the position may not come back there.
 - Has a Settings page for the defaults a new install starts with.
 - Has a choice of colour themes under Settings, in Appearance: the default Brass, the colours of the old profile editor (light and dark), Nord, Dracula, Catppuccin (Mocha, Macchiato and Latte), Tokyo Night, Everforest, Gruvbox, Solarized, Ayu, Adwaita, Breeze and Doomed, or Match my system. A theme applies straight away and is kept on this computer. The community themes follow the palettes their projects publish: Nord, Dracula, Catppuccin, Tokyo Night, GNOME's Adwaita, KDE's Breeze and the Doom One style of Noctalia's Doomed palette.
+- Shows a welcome window on the first launch and again after each update. It carries a short disclaimer and, for a release, what's new in it. Click "Got it" and it stays away until the next update.
 - Shows a banner when a newer version is out, with a link to the releases page. Setting `EAX_RESTORE_SKIP_UPDATE_CHECK=1` turns that check off, and a copy you build yourself never checks.
 
 Covers come from the art Steam and Heroic have already saved on your PC. For a game neither has art for, the app downloads one once, from Steam's image server by the game's Steam id, or from GOG's by its GOG id, and keeps it in `~/.local/share/eax-restore-linux/covers`. That needs `curl`, and the only thing it sends is that id. A game that has no art anywhere is asked about again after a week, and until then gets a plain coloured cover with its name. In list view each game shows Steam's own small icon beside its name when Steam has one.
@@ -36,6 +37,10 @@ chmod +x eax-restore-linux-gui-x86_64.AppImage
 ```
 
 If it says FUSE is missing, add `--appimage-extract-and-run` after the file name when you run it.
+
+The release also has `eax-restore-linux-gui-x86_64`, the same app as a plain program. It uses the WebKitGTK and GTK already on your PC (the packages `webkit2gtk-4.1` and `gtk3` on Arch, `libwebkit2gtk-4.1-0` on Debian and Ubuntu), so it needs those installed. Run it with `chmod +x` and then `./eax-restore-linux-gui-x86_64`.
+
+On a PC with Nvidia's driver, the app turns off WebKit's DMABUF renderer by itself, because the window flickers with it. To choose for yourself, set `WEBKIT_DISABLE_DMABUF_RENDERER` to `0` or `1` before starting the app, and the app leaves it alone.
 
 To build it yourself, from a clone of the repository with Rust and Node installed:
 

@@ -19,8 +19,10 @@ mod submit;
 #[cfg(test)]
 mod testing;
 mod update;
+mod webview;
 
 pub fn run() {
+    webview::prepare();
     let app_state = state::AppState::from_env().expect("HOME is not set");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -81,6 +83,7 @@ pub fn run() {
             commands::editor_games,
             commands::fetch_editor_covers,
             commands::app_build,
+            commands::app_identity,
             commands::check_update,
             commands::open_releases_page,
             commands::editor_game,

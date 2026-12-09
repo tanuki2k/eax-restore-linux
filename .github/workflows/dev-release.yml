@@ -99,7 +99,7 @@ jobs:
           STAMP_DATE: ${{ steps.stamp.outputs.date }}
         run: |
           title="Dev build ${STAMP_VERSION} (${STAMP_DATE})"
-          notes="Automated build from the \`dev\` branch. **Not a stable release.** The script's startup banner reads \`v${STAMP_VERSION}  (${STAMP_DATE})\`. The desktop app is an early preview, and it's the \`.AppImage\` file. If you want the stable release, use the Latest release instead."
+          notes="Automated build from the \`dev\` branch. **Not a stable release.** The script's startup banner reads \`v${STAMP_VERSION}  (${STAMP_DATE})\`. The desktop app is an early preview, and it's the \`.AppImage\` file. The plain \`eax-restore-linux-gui-x86_64\` program is the same app for a PC that already has WebKitGTK 4.1 and GTK 3. If you want the stable release, use the Latest release instead."
           if gh release view nightly >/dev/null 2>&1; then
             git tag -f nightly
             git push -f origin refs/tags/nightly
@@ -223,6 +223,10 @@ jobs:
           mkdir -p dist
           cp gui/src-tauri/target/release/bundle/appimage/*.AppImage dist/eax-restore-linux-gui-x86_64.AppImage
           (cd dist && sha256sum eax-restore-linux-gui-x86_64.AppImage > eax-restore-linux-gui-x86_64.AppImage.sha256)
+          # The bundler compiles this on the way to the AppImage. It has the window's page built in and uses the
+          # WebKitGTK and GTK the PC already has, where the AppImage carries its own copy of them.
+          cp gui/src-tauri/target/release/eax-restore-gui dist/eax-restore-linux-gui-x86_64
+          (cd dist && sha256sum eax-restore-linux-gui-x86_64 > eax-restore-linux-gui-x86_64.sha256)
           # Uploaded with the app, so a failed build leaves the old number up and
           # no window offers an update that isn't there.
           git rev-list --count HEAD > dist/eax-restore-linux-gui-x86_64.build
@@ -232,4 +236,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload nightly dist/eax-restore-linux-gui-x86_64.AppImage dist/eax-restore-linux-gui-x86_64.AppImage.sha256 dist/eax-restore-linux-gui-x86_64.build --clobber
+          gh release upload nightly dist/eax-restore-linux-gui-x86_64.AppImage dist/eax-restore-linux-gui-x86_64.AppImage.sha256 dist/eax-restore-linux-gui-x86_64 dist/eax-restore-linux-gui-x86_64.sha256 dist/eax-restore-linux-gui-x86_64.build --clobber

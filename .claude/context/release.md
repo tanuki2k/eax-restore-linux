@@ -47,7 +47,8 @@ with `dist/eax-restore-linux.sh` and its `.sha256` attached, but only after `bas
 `releases/latest` keeps resolving to the stable `vX.Y`, and the workflow fails if that
 ever stops holding. The `dev` prerelease never carries the `.desktop` launcher (the
 launcher hardcodes `releases/latest`). Its `dev-gui` job (on `ubuntu-22.04`, for the older glibc) checks
-the GUI, then adds `eax-restore-linux-gui-x86_64.AppImage`, its `.sha256` and the `.build` file
+the GUI, then adds `eax-restore-linux-gui-x86_64.AppImage`, the plain `eax-restore-linux-gui-x86_64` program (the binary the bundler
+already compiled; it uses the PC's own WebKitGTK), their `.sha256` files and the `.build` file
 (the commit count the app's update banner compares).
 
 **Compatibility ratings and the old fields (from 0.30).** Game files rate
@@ -62,3 +63,8 @@ fields, upgrading an older database themselves. Drop `legacy_fields` once no
 supported release older than 0.30 is left in use (a release or two after 0.30).
 0.30's release notes should say games now show a compatibility rating and settings
 are tagged "(verified)"/"(unverified)" (a feature, not game data).
+
+**A stable GUI release** (none yet; the first is 1.0.0). Bump the version in `gui/src-tauri/tauri.conf.json`, add
+`.github/release-notes/gui-v<version>.md` (player terms, through humanizer and copy-editor, shown to the user before pushing),
+and tag `gui-v<version>`. The app bundles that file at build time for its welcome dialog, so the notes must be in the commit
+that is built. A nightly has `EAX_GUI_BUILD` and so no notes.
