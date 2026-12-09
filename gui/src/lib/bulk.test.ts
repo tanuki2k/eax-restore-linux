@@ -16,6 +16,8 @@ describe("the Tools tables", () => {
     expect(soundLogTable.logs.done(1, "2 MB")).toBe("Deleted 1 log file, freeing 2 MB.");
     expect(soundLogTable.logs.done(3, "2 MB")).toBe("Deleted 3 log files, freeing 2 MB.");
     expect(soundLogTable.logs.deleteAll("4.0 MB")).toBe("Delete all log files (4.0 MB)");
+    expect(soundLogTable.logs.confirmOne("120 MB")).toBe("Delete 120 MB of log files? This can't be undone.");
+    expect(soundLogTable.logs.confirmAll("4.0 MB")).toBe("Delete 4.0 MB of log files from every game? This can't be undone.");
   });
 
   it("gives the sound log and the VC++ runtime switches, and only the sound log can switch off", () => {

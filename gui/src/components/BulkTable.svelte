@@ -53,6 +53,10 @@
     logs?: {
       size: (size: string) => string;
       deleteOne: string;
+      confirmOne: (size: string) => string;
+      confirmAll: (size: string) => string;
+      confirm: string;
+      cancel: string;
       deleteAll: (size: string) => string;
       done: (files: number, size: string) => string;
       nothing: string;
@@ -120,6 +124,8 @@
   /** The level picked for a game; a game not here keeps the one it has, or the basic one. */
   let picks: Record<string, "basic" | "full"> = $state({});
   let note: string | null = $state(null);
+  /** The log delete waiting for a second click: a game's key, or "all". */
+  let confirming: string | null = $state(null);
 
   const switches = $derived(!!t.apply);
   const chosen = $derived(rows.filter((r) => picked.has(r.row.key)));
@@ -236,6 +242,7 @@
   async function removeLogs(list: Line[]) {
     if (!t.logs) return;
     note = null;
+    confirming = null;
     try {
       const r: LogsDeleted = await deleteLogs(list.map((l) => l.row.key));
       note = r.files === 0 ? t.logs.nothing : t.logs.done(r.files, formatBytes(r.bytes));
@@ -293,17 +300,26 @@
                     <b>{card.name}</b>
                     <small>{row.state === "blocked" && row.why ? t.blockedHint[row.why] : [where(card), row.engine].filter(Boolean).join(" · ")}</small>
                     {#if t.logs && (row.logBytes ?? 0) > 0}
-                      <small>
-                        {t.logs.size(formatBytes(row.logBytes ?? 0))}
-                        <button type="button" class="link" disabled={guard.sending} onclick={() => removeLogs([line])}>{t.logs.deleteOne}</button>
+                      <small class="logs">
+                        {#if confirming === row.key}
+                          <span>{t.logs.confirmOne(formatBytes(row.logBytes ?? 0))}</span>
+                          <button type="button" class="link bad" disabled={guard.sending} onclick={() => removeLogs([line])}>{t.logs.confirm}</button>
+                          <button type="button" class="link" onclick={() => (confirming = null)}>{t.logs.cancel}</button>
+                        {:else}
+                          <span>{t.logs.size(formatBytes(row.logBytes ?? 0))}</span>
+                          <button type="button" class="link" disabled={guard.sending} onclick={() => (confirming = row.key)}>{t.logs.deleteOne}</button>
+                        {/if}
                       </small>
                     {/if}
                   </div>
                 </div>
                 <div class="ctl">
-                  {#if t.levels && row.levels && isOn(line)}
+                  <!-- A cell of its own, empty when there's no choice, so the pill and switch line up from row to row. -->
+                  <div class="levels">
+                    {#if t.levels && row.levels && isOn(line)}
                     <fieldset class="bare" disabled={guard.sending}>
                       <Segmented
+                        compact
                         label={`${t.levels.label}: ${card.name}`}
                         value={levelOf(line)}
                         options={[
@@ -313,8 +329,9 @@
                         onchange={(id) => (picks[row.key] = id === "full" ? "full" : "basic")}
                       />
                     </fieldset>
-                  {/if}
-                  <Pill {tone}>{label}</Pill>
+                    {/if}
+                  </div>
+                  <div class="chip"><Pill {tone}>{label}</Pill></div>
                   <Toggle checked={isOn(line)} label={card.name} disabled={row.state === "blocked" || (!!t.keep && row.state === "have") || guard.sending} onchange={() => flip(line)} />
                 </div>
               </li>
@@ -409,7 +426,15 @@
           <Button disabled={guard.sending} onclick={switchAll}>{t.selectAll}</Button>
         {/if}
         {#if t.logs && logBytes > 0}
-          <Button kind="danger" disabled={guard.sending} onclick={() => removeLogs(rows)}>{t.logs.deleteAll(formatBytes(logBytes))}</Button>
+          {#if confirming === "all"}
+            <span class="ask">
+              {t.logs.confirmAll(formatBytes(logBytes))}
+              <Button kind="danger" disabled={guard.sending} onclick={() => removeLogs(rows)}>{t.logs.confirm}</Button>
+              <Button onclick={() => (confirming = null)}>{t.logs.cancel}</Button>
+            </span>
+          {:else}
+            <Button disabled={guard.sending} onclick={() => (confirming = "all")}>{t.logs.deleteAll(formatBytes(logBytes))}</Button>
+          {/if}
         {/if}
         <Button kind="primary" disabled={guard.sending || !work.length} onclick={() => go(work)}>{(t.apply ?? t.add)(work.length)}</Button>
       </div>
@@ -475,9 +500,16 @@
   .list .why { display: block; padding-top: 0; border-top: 0; color: var(--red); overflow-wrap: anywhere; }
   .list .game { flex: 1 1 260px; min-width: 0; }
   .ctl { display: flex; gap: 12px; align-items: center; margin-left: auto; }
+  /* Fixed cells: the picker comes and goes with the switch, and the pill and switch shouldn't move when it does. */
+  .levels { display: flex; justify-content: flex-end; min-width: 118px; }
+  .chip { display: flex; justify-content: flex-end; min-width: 150px; }
+  .logs { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-variant-numeric: tabular-nums; }
+  .ask { display: inline-flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-right: auto; }
   .bare { margin: 0; padding: 0; border: 0; min-width: 0; }
   .link { padding: 0; border: 0; background: none; color: var(--brass); font: inherit; text-decoration: underline; cursor: pointer; }
   .link:disabled { opacity: 0.5; cursor: default; }
+  .link.bad { color: var(--red); }
+  .link:hover:not(:disabled) { text-decoration-thickness: 2px; }
   .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }
   code { font-family: var(--mono); }
   .notice { position: fixed; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 8px; max-width: 380px; padding: 14px; border: 1px solid var(--brass-line); border-radius: 10px; background: var(--brass-bg); }

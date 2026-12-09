@@ -394,6 +394,10 @@ export const soundLogTable = {
   logs: {
     size: (size: string) => `Log files: ${size}`,
     deleteOne: "Delete",
+    confirmOne: (size: string) => `Delete ${size} of log files? This can't be undone.`,
+    confirmAll: (size: string) => `Delete ${size} of log files from every game? This can't be undone.`,
+    confirm: "Delete",
+    cancel: "Cancel",
     deleteAll: (size: string) => `Delete all log files (${size})`,
     done: (files: number, size: string) => `Deleted ${files === 1 ? "1 log file" : `${files} log files`}, freeing ${size}.`,
     nothing: "There were no log files to delete.",
