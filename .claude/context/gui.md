@@ -64,9 +64,9 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   whose profile asks for it, with or without the fix. **VC++, EAX Unified and the sound log** (`bulk.rs`, `ToolTable.svelte`) list games
   that have the fix, built from `Panel::vcrun_job`, `eax_unified_job` and `sound_log_job_at` so the table and the setup page can't
   disagree; EAX Unified only for a profile that asks.
-  Two layouts: a tool with `BulkText.apply` is a list of rows, each with a status pill and a switch, and one Apply (sound log, VC++,
-  DirectMusic); EAX Unified still ticks games in a table. `keep` locks the switch on for a game that already has an install-only tool
-  (VC++, DirectMusic). The sound log also has a Basic/Full picker per game (`sound_log_job_at`, never flips a game already at the asked
+  Every table is a list of rows, each with a status pill and a switch, and one Apply (`BulkText.apply`). `keep` locks the switch on for a
+  game that already has an install-only tool (VC++, EAX Unified, DirectMusic). `BulkTable` still has the older tick-box table
+  (no `apply`), which no tool uses now. The sound log also has a Basic/Full picker per game (`sound_log_job_at`, never flips a game already at the asked
   level, unlike the setup page's toggle, which starts at Basic) and deletes `dsoal.log` and `openal.log` (`bulk::delete_logs`, via
   `changes::remove_log_files`, after an inline confirm). **Update and Verify were left out on purpose**: the engine has
   neither (they were only in the mockup); Apply already reinstalls where it needs to.

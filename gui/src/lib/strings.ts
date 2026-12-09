@@ -379,6 +379,21 @@ export const eaxUnifiedTable = {
   willDo: { have: "Nothing to do", lack: "Will install" },
   working: "Installing…",
   add: (n: number) => (n === 0 ? "Install EAX Unified" : `Install EAX Unified in ${games(n)}`),
+  apply: (n: number) => (n === 0 ? "Install" : `Install in ${games(n)}`),
+  keep: true,
+  changes: (n: number) => (n === 0 ? "Nothing to install" : `${games(n)} to install`),
+  will: { on: "Will install", off: "" },
+  selectAll: "Switch on all that need it",
+  cards: [
+    {
+      title: "Good to know",
+      items: [
+        "A game that comes with its own eax.dll isn't listed.",
+        "The first install downloads Creative's installer, so you need to be online.",
+        "Installing EAX Unified here doesn't change a game's other settings.",
+      ],
+    },
+  ],
 } as const;
 
 export const soundLogTable = {

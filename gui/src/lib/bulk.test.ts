@@ -27,7 +27,9 @@ describe("the Tools tables", () => {
     expect("apply" in vcrunTable).toBe(true);
     expect(vcrunTable.keep).toBe(true);
     expect("keep" in soundLogTable).toBe(false);
-    expect("apply" in eaxUnifiedTable).toBe(false);
+    expect("apply" in eaxUnifiedTable).toBe(true);
+    expect(eaxUnifiedTable.keep).toBe(true);
+    expect(eaxUnifiedTable.apply(2)).toBe("Install in 2 games");
     expect(soundLogTable.cards[0].items.join(" ")).toContain("launcher");
     expect(soundLogTable.levels.basic).toBe("Basic");
   });
