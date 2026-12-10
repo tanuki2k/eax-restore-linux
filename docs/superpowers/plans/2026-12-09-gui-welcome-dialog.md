@@ -97,12 +97,12 @@ fn a_build_without_a_number_is_known_by_its_version() {
 - [ ] **Step 1: Write the failing tests** (`notes.test.ts`):
   - `parseNotes("- New: a\n- Fixed: **b**")` → one `ul` with two items; the second contains a `bold` inline `b`.
   - blank line separates paragraphs; consecutive non-bullet lines join into one paragraph.
-  - `[docs](https://github.com/tanuki2k/eax-restore-linux)` → a `link` inline; `[x](javascript:alert(1))` and `[x](https://example.com)` → plain `text` inline containing the label.
+  - a bracketed label followed by a parenthesised `https://github.com/tanuki2k/eax-restore-linux` address → a `link` inline; the same shape with a `javascript:` address or an `https://example.com` address → plain `text` inline containing the label.
   - `<script>alert(1)</script>` stays in a `text` inline unchanged.
   - `parseNotes("  \n")` → `[]`.
   - `pickNotes({"../../../.github/release-notes/gui-v1.0.0.md": "- hi"}, "1.0.0")` → `"- hi"`; with `"1.0.1"` → `null`; with `null` → `null`; with a blank file → `null`.
 - [ ] **Step 2: Run** `cd gui && npx vitest run src/lib/notes.test.ts` — Expected: FAIL.
-- [ ] **Step 3: Implement** in `notes.ts`: line-based block split; inline scan for `**bold**` and `[label](href)`, links allowed only when `href` starts with `https://github.com/`. Nothing else is interpreted.
+- [ ] **Step 3: Implement** in `notes.ts`: line-based block split; inline scan for `**bold**` and a bracketed label followed by a parenthesised address, links allowed only when the address starts with `https://github.com/`. Nothing else is interpreted.
 - [ ] **Step 4: Run** the same command — Expected: PASS.
 - [ ] **Step 5: Commit** `git commit -m "Add a small renderer for release notes" -- gui/src/lib/notes.ts gui/src/lib/notes.test.ts`.
 
