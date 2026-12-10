@@ -1,8 +1,9 @@
 // What the game page's status box says. The facts come from the engine's
 // checks and the database; only the headlines are written here.
 
-import type { Concern, GameCard, GameDetail, GameStatus } from "./api";
-import { detail as t } from "./strings";
+import type { Check, Concern, GameCard, GameDetail, GameStatus, Rating, Setup } from "./api";
+import { apiLabel, formatReleased } from "./format";
+import { detail as t, strings } from "./strings";
 
 export interface Box {
   tone: "ready" | "catch" | "warn" | "blocked" | "none";
@@ -135,3 +136,77 @@ export function statusBox(
     saysProblem: !!extra,
   });
 }
+
+/** What state the build is in, after the EAX versions: not a rating, and checked in this order. */
+export function eaxNote(rating: Rating, game: Pick<GameDetail, "rollback" | "built_in">): string {
+  if (rating === "unsupported") return t.eaxNote.unsupported;
+  if (game.rollback) return t.eaxNote.rollback;
+  if (game.built_in) return t.eaxNote.builtIn;
+  return "";
+}
+
+export interface Fact {
+  id: "compat" | "released" | "id" | "eax" | "audio" | "restore";
+  label: string;
+  value: string;
+  /** Quieter text after the value. */
+  note?: string;
+  /** The rating, so the value can take its colour. */
+  tone?: Rating;
+}
+
+/** The header's facts, in the order the script's game details print them. */
+export function facts(card: Pick<GameCard, "rating">, game: GameDetail): Fact[] {
+  const list: Fact[] = [{ id: "compat", label: t.facts.compat, value: strings.rating[card.rating], tone: card.rating }];
+  if (game.released) list.push({ id: "released", label: t.facts.released, value: formatReleased(game.released) });
+  if (game.store) list.push({ id: "id", label: t.facts.id, value: game.store_id });
+  list.push({ id: "eax", label: t.facts.versions, value: game.eax_versions.join(", ") || t.none, note: eaxNote(card.rating, game) });
+  if (game.eax_api) {
+    const system = game.sound_system ? ` (${t.soundSystem[game.sound_system] ?? game.sound_system})` : "";
+    list.push({ id: "audio", label: t.facts.audio, value: apiLabel(game.eax_api) + system });
+  }
+  if (game.restore_with) list.push({ id: "restore", label: t.facts.restore, value: game.restore_with });
+  return list;
+}
+
+/** The link under the header's status: how many checks passed, and how many need a look. */
+export function checksLink(checks: Check[]): { text: string; review: number; passed: number } {
+  const passed = checks.filter((c) => c.level === "ok").length;
+  const review = checks.length - passed;
+  return { text: t.checksLink(passed, review), review, passed };
+}
+
+export interface RailRow {
+  /** The tab the row opens. */
+  tab: "restore" | "audio" | "optional";
+  /** The row's name as `setChoice` takes it, for a choice row. */
+  kind?: string;
+  title: string;
+  value: string;
+  /** Different from what's installed now. */
+  changed: boolean;
+}
+
+/** One row for each choice the install will use, then the two setting counts. */
+export function railRows(setup: Pick<Setup, "sections" | "settings">): RailRow[] {
+  const rows: RailRow[] = setup.sections.flatMap((sec) =>
+    sec.rows.map((r) => ({
+      tab: "restore" as const,
+      kind: r.kind,
+      title: r.title,
+      value: r.options[r.chosen]?.label ?? "",
+      changed: r.chosen !== r.original,
+    })),
+  );
+  for (const [category, tab, title] of [
+    ["audio", "audio", t.tabs.audio],
+    ["optional", "optional", t.tabs.optional],
+  ] as const) {
+    const list = setup.settings.filter((x) => x.category === category);
+    if (list.length) rows.push({ tab, title, value: t.settingsOn(list.filter((x) => x.ticked).length), changed: false });
+  }
+  return rows;
+}
+
+/** Which tab a Tools tile's row lives on. */
+export const tabOfRow = (row: string): "restore" | "audio" => (row === "game_settings" ? "audio" : "restore");

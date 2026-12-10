@@ -7,10 +7,26 @@
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import { gameStatus, getGame, openFolder, openSource, setFavourite, type GameCard, type GameDetail, type GameStatus } from "../lib/api";
+  import {
+    checkAgain,
+    gameStatus,
+    getGame,
+    openFolder,
+    openInstall,
+    openSource,
+    queueSoundLog,
+    setChoice,
+    setFavourite,
+    setTick,
+    startRun,
+    type GameCard,
+    type GameDetail,
+    type GameStatus,
+    type Setup,
+  } from "../lib/api";
   import { detail as t, extras, install as ti, library, prefixText, tools, uninstall as tu } from "../lib/strings";
-  import { apiLabel, formatReleased, storeLabel } from "../lib/format";
-  import { statusBox } from "../lib/gamePage";
+  import { storeLabel } from "../lib/format";
+  import { checksLink, facts, railRows, statusBox, tabOfRow, type RailRow } from "../lib/gamePage";
   import Cover from "../components/Cover.svelte";
   import Rating from "../components/Rating.svelte";
   import SettingList from "../components/SettingList.svelte";
@@ -19,32 +35,48 @@
   import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Button from "../components/ui/Button.svelte";
   import Tabs from "../components/ui/Tabs.svelte";
+  import Select from "../components/ui/Select.svelte";
+  import Row from "../components/ui/Row.svelte";
 
   let {
     card,
     onback,
-    oninstall,
+    onreview,
+    onrun,
     onuninstall,
     onfavourite,
+    focus = null,
   }: {
     card: GameCard;
     onback: () => void;
-    oninstall: () => void;
+    /** Opens the review of what the install will do; `installed` says whether this is a change. */
+    onreview: (installed: boolean) => void;
+    onrun: () => void;
     onuninstall: () => void;
     /** So the star is still right when the player comes back from setting up. */
     onfavourite: (on: boolean) => void;
+    /** The row to scroll to and mark, when a Tools tile sent the player here. */
+    focus?: string | null;
   } = $props();
 
   // svelte-ignore state_referenced_locally
   let game: GameDetail | null = $state(seen.get(card.key) ?? null);
   let status: GameStatus | null = $state(null);
+  let setup: Setup | null = $state(null);
   let error: string | null = $state(null);
   let checkError: string | null = $state(null);
+  let setupError: string | null = $state(null);
   let openError: string | null = $state(null);
   let checking = $state(false);
-  let tab = $state("notes");
+  let busy = $state(false);
+  // svelte-ignore state_referenced_locally
+  let tab = $state(focus ? tabOfRow(focus) : "overview");
   let deletingPrefix = $state(false);
   let prefixDeleted = $state(false);
+
+  // A game that isn't on this PC, or has no EAX to restore, has no install to choose for.
+  // svelte-ignore state_referenced_locally
+  const session = card.status !== "not_on_pc" && card.rating !== "unsupported" && !card.key.startsWith("folder:");
 
   async function check(again = false) {
     // A game that isn't on this PC has nothing to look at.
@@ -60,8 +92,26 @@
     }
   }
 
+  /** Every change to the install's choices comes back as the whole new setup. */
+  async function work(job: () => Promise<Setup>) {
+    busy = true;
+    try {
+      setup = await job();
+      setupError = null;
+    } catch (e) {
+      setupError = String(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function recheck() {
+    await Promise.all([check(true), session ? work(() => (setup ? checkAgain : openInstall)(card.key)) : Promise.resolve()]);
+  }
+
   onMount(async () => {
     void check();
+    if (session) void work(() => openInstall(card.key));
     try {
       game = await getGame(card.key);
       seen.set(card.key, game);
@@ -70,10 +120,44 @@
     }
   });
 
-  async function attempt(work: () => Promise<void>) {
+  // Once the page has its rows, bring the one a Tools tile named into view.
+  let focused = false;
+  $effect(() => {
+    if (!setup || !focus || focused) return;
+    focused = true;
+    reveal(focus);
+  });
+
+  function reveal(row: string) {
+    queueMicrotask(() => {
+      const el = document.querySelector(`[data-row="${row}"]`);
+      el?.scrollIntoView({ block: "center" });
+      el?.classList.add("focus");
+    });
+  }
+
+  function open(row: RailRow) {
+    tab = row.tab;
+    if (row.kind) reveal(row.kind);
+  }
+
+  /** The log switch has no review: it changes one launch option, so it just runs. */
+  async function toggleSoundLog() {
+    busy = true;
+    try {
+      await queueSoundLog(card.key);
+      await startRun(card.key);
+      onrun();
+    } catch (e) {
+      setupError = String(e);
+      busy = false;
+    }
+  }
+
+  async function attempt(job: () => Promise<void>) {
     openError = null;
     try {
-      await work();
+      await job();
     } catch (e) {
       openError = String(e);
     }
@@ -95,8 +179,16 @@
   }
 
   const box = $derived(game ? statusBox(card, game, status, checkError) : null);
-  const passed = $derived((status as GameStatus | null)?.checks.filter((c) => c.level === "ok") ?? []);
-  const others = $derived((status as GameStatus | null)?.checks.some((c) => c.level !== "ok") ?? false);
+  const link = $derived.by(() => {
+    const s = status as GameStatus | null;
+    return s ? checksLink(s.checks) : null;
+  });
+  const factList = $derived(game?.in_database ? facts(card, game) : []);
+  const rail = $derived.by(() => {
+    const s = setup as Setup | null;
+    return s && !s.gate ? railRows(s) : [];
+  });
+  const installed = $derived(box?.action === "installed");
 
   // Settings are only worth listing for a game an install can do something for.
   const offers = $derived(!!game && card.rating !== "unsupported");
@@ -108,11 +200,13 @@
   const tabs = $derived.by(() => {
     const g = game as GameDetail | null;
     if (!g) return [];
-    const list: { id: string; label: string; count?: number }[] = [];
-    if (g.in_database) list.push({ id: "notes", label: t.tabs.notes });
+    const list: { id: string; label: string; count?: number }[] = [{ id: "overview", label: t.tabs.overview }];
+    if (session) list.push({ id: "restore", label: t.tabs.restore });
     if (audioCount) list.push({ id: "audio", label: t.tabs.audio, count: audioCount });
     if (offers && g.optional_settings.length) list.push({ id: "optional", label: t.tabs.optional, count: g.optional_settings.length });
-    if (card.status !== "not_on_pc") list.push({ id: "locations", label: t.tabs.locations });
+    if (g.sources.length) list.push({ id: "sources", label: t.tabs.sources, count: g.sources.length });
+    if (status) list.push({ id: "checks", label: t.tabs.checks, count: status.checks.length });
+    if (card.status !== "not_on_pc") list.push({ id: "files", label: t.tabs.files });
     return list;
   });
   const active = $derived(tabs.some((x) => x.id === tab) ? tab : (tabs[0]?.id ?? ""));
@@ -124,6 +218,8 @@
     const g = game as GameDetail | null;
     return g?.delisted && g.store ? t.delisted(storeLabel(g.store)) : "";
   });
+
+  const mark = { ok: "✓", warn: "!", fail: "✕", unknown: "–" } as const;
 </script>
 
 <ScrollPage>
@@ -137,146 +233,259 @@
     {#if error}
       <p class="mute" role="alert">{error}</p>
     {:else}
-      <!-- The poster and title come from the card at once; the rest fills in when the details arrive. -->
-      <div class="panel hero">
-        <div class="cover">
-          <Cover art={card.art} name={card.name} />
-          {#if shownStore}<span class="store">{storeLabel(shownStore)}</span>{/if}
-          <span class="rate"><Rating rating={card.rating} bare size={18} /></span>
-          <button class="star" class:on={card.favourite} onclick={star} disabled={!card.favourite_key}
-            aria-label={card.favourite ? library.unstar : library.star} aria-pressed={card.favourite}>{card.favourite ? "★" : "☆"}</button>
-        </div>
-        <div class="info">
-          <h1 title={game?.name ?? card.name}>{game?.name ?? card.name}</h1>
-          {#if !game}
-            <p class="mute">{t.loading}</p>
-          {:else if !game.in_database}
-            <p class="mute">{t.noRecord}</p>
-          {:else}
-            <dl>
-              {#if game.store}<dt>{t.facts.id}</dt><dd>{game.store_id}</dd>{/if}
-              {#if game.released}<dt>{t.facts.released}</dt><dd>{formatReleased(game.released)}</dd>{/if}
-              <dt>{t.facts.versions}</dt><dd>{game.eax_versions.join(", ") || t.none}</dd>
-              {#if game.eax_api}
-                <dt>{t.facts.audio}</dt>
-                <dd>{apiLabel(game.eax_api)}{game.sound_system ? ` (${t.soundSystem[game.sound_system] ?? game.sound_system})` : ""}</dd>
-              {/if}
-              {#if game.restore_with}<dt>{t.facts.restore}</dt><dd>{game.restore_with}</dd>{/if}
-            </dl>
-            {#if game.description}<p class="desc" title={game.description}>{game.description}</p>{/if}
-          {/if}
-        </div>
-      </div>
-
-      {#if openError}<p class="error" role="alert">{openError}</p>{/if}
-
-      {#if box && game}
-        <div class="status {box.tone}">
-          <span class="mark" aria-hidden="true">{box.mark}</span>
-          <div class="said">
-            <div class="head">
-              <h2>{box.title}</h2>
-              {#if passed.length && box.action === "install"}
-                <details>
-                  <summary>{t.passed(passed.length, others)}</summary>
-                  <ul>
-                    {#each passed as c}<li>{c.label} <span class="mute">{c.value}</span></li>{/each}
-                  </ul>
-                </details>
+      <div class="cols" class:solo={!session}>
+          <!-- The poster and title come from the card at once; the rest fills in when the details arrive. -->
+          <div class="panel hero">
+            <div class="cover">
+              <Cover art={card.art} name={card.name} />
+              {#if shownStore}<span class="store">{storeLabel(shownStore)}</span>{/if}
+              <span class="rate"><Rating rating={card.rating} bare size={18} /></span>
+              <button class="star" class:on={card.favourite} onclick={star} disabled={!card.favourite_key}
+                aria-label={card.favourite ? library.unstar : library.star} aria-pressed={card.favourite}>{card.favourite ? "★" : "☆"}</button>
+            </div>
+            <div class="info">
+              <div class="titlerow">
+                <h1 title={game?.name ?? card.name}>{game?.name ?? card.name}</h1>
+                {#if game?.delisted}<span class="chip">{t.delistedChip}</span>{/if}
+              </div>
+              {#if !game}
+                <p class="mute">{t.loading}</p>
+              {:else if !game.in_database}
+                <p class="mute">{t.noRecord}</p>
+              {:else}
+                <dl class="facts">
+                  {#each factList as f (f.id)}
+                    <div>
+                      <dt>{f.label}</dt>
+                      <dd class={f.tone ? `tone-${f.tone}` : ""}>{f.value}{#if f.note}<span class="note">({f.note})</span>{/if}</dd>
+                    </div>
+                  {/each}
+                </dl>
               {/if}
             </div>
-            {#each box.text as line}<p>{line}</p>{/each}
-            {#if box.steps.length}
-              <ol>{#each box.steps as step}<li>{step}</li>{/each}</ol>
-            {/if}
-            {#if box.extra}
-              <p class="extra"><b>{t.steps}</b></p>
-              <p class="pre">{box.extra}</p>
-            {/if}
           </div>
-          <div class="acts">
-            {#if box.recheck}<Button disabled={checking} onclick={() => check(true)}>{ti.checkAgain}</Button>{/if}
-            {#if box.action === "install"}
-              <Button kind="primary" disabled={box.disabled || checking} onclick={oninstall}>{ti.openInstall}</Button>
-            {:else if box.action === "installed"}
-              <Button kind="danger" onclick={onuninstall}>{tu.go}</Button>
-              <Button kind="primary" onclick={oninstall}>{ti.openChange}</Button>
-            {/if}
-          </div>
-        </div>
-      {/if}
 
-      {#if game && tabs.length}
-        <div class="panel more">
-          <Tabs {tabs} {active} onchange={(id) => (tab = id)} />
-          <div class="body">
-            {#if active === "notes"}
-              {@const problem = box?.saysProblem ? "" : game.problem}
-              {#if game.store_details || delisted}
-                <div>
-                  <h3>{t.storeDetails}</h3>
-                  <p class="pre">{game.store_details || delisted}</p>
+          <div class="a-status">
+          {#if box && game}
+            <div class="status {box.tone}">
+              <span class="mark" aria-hidden="true">{box.mark}</span>
+              <div class="said">
+                <h2>{box.title}</h2>
+                {#each box.text as line}<p>{line}</p>{/each}
+                {#if box.steps.length}
+                  <ol>{#each box.steps as step}<li>{step}</li>{/each}</ol>
+                {/if}
+                {#if box.extra}
+                  <p class="extra"><b>{t.steps}</b></p>
+                  <p class="pre">{box.extra}</p>
+                {/if}
+              </div>
+              <div class="acts">
+                {#if link && box.tone !== "none"}
+                  <button class="linkbtn" onclick={() => (tab = "checks")}>{link.text} ›</button>
+                {/if}
+                {#if box.recheck}<Button disabled={checking || busy} onclick={recheck}>{ti.checkAgain}</Button>{/if}
+              </div>
+            </div>
+          {/if}
+
+          {#if openError}<p class="error" role="alert">{openError}</p>{/if}
+
+          {#if game}
+            {@const problem = box?.saysProblem ? "" : game.problem}
+            {#if problem}
+              <div class="issue">
+                <h3>{t.knownIssue}</h3>
+                <p class="pre">{problem}</p>
+              </div>
+            {/if}
+          {/if}
+          </div>
+
+          {#if game && tabs.length}
+            <div class="a-tabs"><Tabs {tabs} {active} onchange={(id) => (tab = id)} /></div>
+            <div class="body">
+              {#if active === "overview"}
+                <div class="panel card">
+                  <h3>{t.about}</h3>
+                  <p class="mute sub">{t.aboutFor(shownStore ? storeLabel(shownStore) : "")}</p>
+                  {#if !(game.description || game.store_details || delisted || game.patches || game.notes)}
+                    <p class="mute">{t.noNotes(game.name)}</p>
+                  {:else}
+                    <dl class="kv">
+                      {#if game.description}<dt>{t.description}</dt><dd class="pre">{game.description}</dd>{/if}
+                      {#if game.store_details || delisted}
+                        <dt>{t.storeDetails}</dt>
+                        <dd><p class="pre">{game.store_details}</p>{#if game.store_details && delisted}<p class="mute pre">{delisted}</p>{:else if delisted}<p class="pre">{delisted}</p>{/if}</dd>
+                      {/if}
+                      {#if game.patches}<dt>{t.patches}</dt><dd class="pre">{game.patches}</dd>{/if}
+                      {#if game.notes}<dt>{t.notes}</dt><dd class="pre">{game.notes}</dd>{/if}
+                    </dl>
+                  {/if}
                 </div>
-              {/if}
-              {#if game.patches}<div><h3>{t.patches}</h3><p class="pre">{game.patches}</p></div>{/if}
-              {#if problem || game.notes}
-                <div>
-                  <h3>{t.notes}</h3>
-                  {#if problem}<p class="pre">{problem}</p>{/if}
-                  {#if game.notes}<p class="pre">{game.notes}</p>{/if}
+              {:else if active === "restore"}
+                {#if setupError && !setup}
+                  <p class="error" role="alert">{setupError}</p>
+                {:else if !setup}
+                  <p class="mute">{t.rail.loading}</p>
+                {:else if setup.gate}
+                  <div class="panel card">
+                    {#each setup.gate as line}<p>{line}</p>{/each}
+                  </div>
+                {:else}
+                  {#each setup.sections as sec}
+                    <div class="panel card">
+                      <h3>{sec.title}</h3>
+                      {#each sec.rows as row}
+                        <Row dataRow={row.kind} label={row.title + (row.detected ? ` · ${ti.detected}` : "")}>
+                          <div class="opt">
+                            <Select
+                              value={String(row.chosen)}
+                              disabled={busy}
+                              label={row.title}
+                              onchange={(v) => work(() => setChoice(card.key, row.kind, Number(v)))}
+                              choices={row.options.map((opt, i) => ({ id: String(i), text: opt.label }))}
+                            />
+                            <span class="help">{row.options[row.chosen]?.help}</span>
+                          </div>
+                        </Row>
+                      {/each}
+                    </div>
+                  {/each}
+                  {#if setup.sound_log !== null}
+                    <div class="panel card">
+                      <h3>{extras.soundLog.title}</h3>
+                      <div data-row="sound_log">
+                        <Row label={setup.sound_log ? extras.soundLog.on : extras.soundLog.off}>
+                          <span class="help">{extras.soundLog.about}</span>
+                          <Button disabled={busy} onclick={toggleSoundLog}>{setup.sound_log ? extras.soundLog.turnOff : extras.soundLog.turnOn}</Button>
+                        </Row>
+                      </div>
+                    </div>
+                  {/if}
+                {/if}
+              {:else if active === "audio"}
+                <div class="panel card" data-row="game_settings">
+                  <SettingList
+                    settings={game.audio_settings}
+                    store={game.store ?? ""}
+                    live={setup?.settings.filter((s) => s.category === "audio") ?? null}
+                    {busy}
+                    onset={(title, on) => work(() => setTick(card.key, title, on))}
+                  />
+                  {#if game.openal.length}
+                    <div class="item">
+                      <div class="name"><b>{t.openal}</b>{#if !game.openal_verified}<span class="tag">{t.unverified}</span>{/if}</div>
+                      {#each game.openal as v}{#if v.help}<p class="mute">{v.help}</p>{/if}{/each}
+                      <pre>{game.openal.map((v) => `[${v.section}] ${v.key} = ${v.value}`).join("\n")}</pre>
+                    </div>
+                  {/if}
+                  {#if game.eax_unified}
+                    <div class="item"><b>{tools.eaxUnified.title}</b><p class="mute">{tools.eaxUnified.blurb}</p></div>
+                  {/if}
+                  {#if game.directmusic}
+                    <div class="item"><b>{tools.directMusic.title}</b><p class="mute">{tools.directMusic.blurb}</p></div>
+                  {/if}
                 </div>
-              {/if}
-              {#if game.sources.length}
-                <div>
+              {:else if active === "optional"}
+                <div class="panel card">
+                  <SettingList
+                    settings={game.optional_settings}
+                    store={game.store ?? ""}
+                    live={setup?.settings.filter((s) => s.category === "optional") ?? null}
+                    {busy}
+                    onset={(title, on) => work(() => setTick(card.key, title, on))}
+                  />
+                </div>
+              {:else if active === "sources"}
+                <div class="panel card">
                   <h3>{t.sources}</h3>
                   {#each game.sources as source, i}
                     <button class="link" title={source.url} onclick={() => attempt(() => openSource(card.key, i))}>{source.title}</button>
                   {/each}
                 </div>
+              {:else if active === "checks" && status}
+                <div class="panel card">
+                  <h3>{t.checks.title}</h3>
+                  <p class="mute sub">{t.checks.sub}</p>
+                  <ul class="checks">
+                    {#each status.checks as c}
+                      <li class={c.level}>
+                        <span class="cmark" aria-label={ti.check[c.level]}>{mark[c.level]}</span>
+                        <span class="clabel">{c.label}</span>
+                        <span class="cvalue">
+                          {#if c.label === "Location"}
+                            <button class="link path" title={extras.openFolder} onclick={() => attempt(() => openFolder(card.key))}>{c.value}</button>
+                          {:else if c.label === "Prefix" && status.prefix}
+                            <button class="link path" title={extras.openFolder} onclick={() => attempt(() => openFolder(card.key, true))}>{c.value}</button>
+                          {:else}{c.value}{/if}
+                        </span>
+                      </li>
+                    {/each}
+                  </ul>
+                  <div class="again"><Button disabled={checking || busy} onclick={recheck}>{ti.checkAgain}</Button></div>
+                </div>
+              {:else}
+                <div class="panel card">
+                  <dl class="places">
+                    <dt>{t.gameFolder}</dt>
+                    <dd>
+                      {#if status}<button class="link path" title={extras.openFolder} onclick={() => attempt(() => openFolder(card.key))}>{status.folder}</button>{/if}
+                    </dd>
+                    <dt>{t.prefix}</dt>
+                    <dd>
+                      {#if status?.prefix}
+                        <button class="link path" onclick={() => attempt(() => openFolder(card.key, true))}>{status.prefix}</button>
+                        <div class="reset"><Button kind="danger" onclick={() => (deletingPrefix = true)}>{prefixText.button}</Button></div>
+                      {:else if status}
+                        <span class="mute">{t.noPrefix}</span>
+                      {/if}
+                    </dd>
+                  </dl>
+                  {#if prefixDeleted}<p role="status">{prefixText.done(card.name)}</p>{/if}
+                </div>
               {/if}
-              {#if !(game.store_details || delisted || game.patches || problem || game.notes || game.sources.length)}
-                <p class="mute">{t.noNotes(game.name)}</p>
+            </div>
+          {/if}
+
+        {#if session}
+          <aside class="rail">
+            <div class="panel card">
+              <h3>{t.rail.title}</h3>
+              <p class="mute sub">{t.rail.sub}</p>
+              {#if setupError && !setup}
+                <p class="error" role="alert">{setupError}</p>
+              {:else if !setup}
+                <p class="mute">{t.rail.loading}</p>
+              {:else}
+                {#if setupError}<p class="error" role="alert">{setupError}</p>{/if}
+                {#if setup.gate}
+                  <p class="mute">{ti.noInstall}</p>
+                {:else}
+                  <ul class="rows">
+                    {#each rail as r}
+                      <li>
+                        <button class="railrow" onclick={() => open(r)}>
+                          <span class="rname">{r.title}</span>
+                          <span class="rvalue" class:changed={r.changed}>{r.value}</span>
+                          <span class="chev" aria-hidden="true">›</span>
+                        </button>
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+                <div class="go">
+                  <Button kind="primary" disabled={busy || setup.stopped || !!box?.disabled} onclick={() => onreview(setup?.installed ?? false)}>
+                    {setup.installed ? ti.openChange : t.rail.restore}
+                  </Button>
+                  {#if installed}<Button kind="danger" onclick={onuninstall}>{tu.go}</Button>{/if}
+                </div>
+                <p class="mute fine">{ti.nothingYet}</p>
               {/if}
-            {:else if active === "audio"}
-              <div>
-                <SettingList settings={game.audio_settings} store={game.store ?? ""} />
-                {#if game.openal.length}
-                  <div class="item">
-                    <div class="name"><b>{t.openal}</b>{#if !game.openal_verified}<span class="tag">{t.unverified}</span>{/if}</div>
-                    {#each game.openal as v}{#if v.help}<p class="mute">{v.help}</p>{/if}{/each}
-                    <pre>{game.openal.map((v) => `[${v.section}] ${v.key} = ${v.value}`).join("\n")}</pre>
-                  </div>
-                {/if}
-                {#if game.eax_unified}
-                  <div class="item"><b>{tools.eaxUnified.title}</b><p class="mute">{tools.eaxUnified.blurb}</p></div>
-                {/if}
-                {#if game.directmusic}
-                  <div class="item"><b>{tools.directMusic.title}</b><p class="mute">{tools.directMusic.blurb}</p></div>
-                {/if}
-              </div>
-            {:else if active === "optional"}
-              <div><SettingList settings={game.optional_settings} store={game.store ?? ""} /></div>
-            {:else}
-              <dl class="places">
-                <dt>{t.gameFolder}</dt>
-                <dd>
-                  {#if status}<button class="link path" title={extras.openFolder} onclick={() => attempt(() => openFolder(card.key))}>{status.folder}</button>{/if}
-                </dd>
-                <dt>{t.prefix}</dt>
-                <dd>
-                  {#if status?.prefix}
-                    <button class="link path" onclick={() => attempt(() => openFolder(card.key, true))}>{status.prefix}</button>
-                    <div class="reset"><Button kind="danger" onclick={() => (deletingPrefix = true)}>{prefixText.button}</Button></div>
-                  {:else if status}
-                    <span class="mute">{t.noPrefix}</span>
-                  {/if}
-                </dd>
-              </dl>
-              {#if prefixDeleted}<p role="status">{prefixText.done(card.name)}</p>{/if}
-            {/if}
-          </div>
-        </div>
-      {/if}
+            </div>
+          </aside>
+        {/if}
+      </div>
     {/if}
   </div>
 </ScrollPage>
@@ -294,15 +503,30 @@
 {/if}
 
 <style>
-  .page { display: grid; gap: 14px; max-width: 980px; padding: 24px 28px 40px; }
+  .page { max-width: 1180px; padding: 24px 28px 40px; }
+  /* The columns follow the page's own width, not the window's: the sidebar takes 232px of it. */
+  .page { container-type: inline-size; }
+  .cols {
+    display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px 16px; align-items: start;
+    grid-template-areas: "hero rail" "status rail" "tabs rail" "body rail"; grid-template-rows: auto auto auto 1fr;
+  }
+  .cols.solo { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "status" "tabs" "body"; grid-template-rows: none; max-width: 980px; }
+  .hero { grid-area: hero; }
+  .a-status { grid-area: status; display: grid; gap: 14px; min-width: 0; }
+  .a-status:empty { display: none; }
+  .a-tabs { grid-area: tabs; min-width: 0; }
+  .body { grid-area: body; }
+  .rail { grid-area: rail; position: sticky; top: 0; }
   .panel { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+  .card { padding: 18px 20px; }
   p { margin: 0; }
   .mute { color: var(--mute); }
+  .sub { margin: -8px 0 12px; font-size: var(--fs-small); }
   .error { color: var(--red); }
   .pre { max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; }
 
-  .hero { display: flex; gap: 22px; align-items: flex-start; padding: 18px; }
-  .cover { position: relative; flex: none; width: 180px; overflow: hidden; border-radius: var(--r-card); }
+  .hero { display: flex; gap: 22px; align-items: flex-start; padding: 16px; }
+  .cover { position: relative; flex: none; width: 160px; overflow: hidden; border-radius: var(--r-card); }
   .cover :global(.frame), .cover :global(.fallback) { border-radius: var(--r-card); }
   .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); }
   .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); }
@@ -312,14 +536,18 @@
   .star:disabled { cursor: default; }
   .cover:hover .star:disabled { opacity: 0.3; }
   @media (prefers-reduced-motion: no-preference) { .star { transition: opacity 0.16s ease; } }
-  /* Never taller than the poster, so the status box doesn't move from game to game. */
-  .info { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; max-height: 270px; overflow: hidden; }
-  .info > * { flex: none; }
-  h1 { overflow: hidden; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; text-overflow: ellipsis; white-space: nowrap; }
-  dl { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 7px 12px; margin: 8px 0 0; }
-  dt { color: var(--mute); }
+  .info { display: flex; flex: 1; flex-direction: column; gap: 12px; min-width: 0; }
+  .titlerow { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+  .chip { padding: 2px 10px; border: 1px solid var(--warn-line); border-radius: 6px; color: var(--warn); font-size: var(--fs-small); }
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; }
+  dt { color: var(--mute); font-size: var(--fs-small); }
   dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
-  .desc { display: -webkit-box; margin-top: 10px; overflow: hidden; color: var(--mute); -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .note { margin-left: 0.3em; color: var(--mute); font-weight: 400; }
+  .tone-verified { color: var(--teal); }
+  .tone-playable { color: var(--brass); }
+  .tone-unsupported { color: var(--warn); }
+  .tone-unknown { color: var(--mute); }
 
   /* As tall while checking as a ready game's box, so the tabs below don't jump when the answer lands. */
   .status { min-height: 70px; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 12px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--r-card); background: var(--fill); }
@@ -330,30 +558,34 @@
   .status.none { --c: var(--mute); --edge: var(--line-strong); --fill: var(--panel); }
   .mark { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: 12px; font-weight: 700; }
   .said { min-width: 0; overflow-wrap: anywhere; }
-  .head { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: center; }
   h2 { font-size: 15px; font-weight: 600; line-height: 24px; }
-  .head details { font-size: var(--fs-small); }
-  .head details[open] { flex-basis: 100%; margin: 4px 0 8px; }
-  summary { color: var(--mute); cursor: pointer; }
-  summary:hover { color: var(--text); }
-  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; margin-top: 8px; padding: 0; list-style: none; }
-  ul li::before { content: "✓ "; color: var(--teal); }
+  .said p { color: var(--mute); }
   ol { display: grid; gap: 2px; margin-top: 6px; padding: 0; list-style-position: inside; }
   ol li::marker { color: var(--c); font-weight: 600; }
   .extra { margin-top: 6px; }
   .extra b { font-weight: 600; }
-  .acts { display: flex; gap: 8px; align-items: center; align-self: center; }
-  @media (max-width: 900px) { .acts { grid-column: 2; justify-self: start; margin-top: 10px; } }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; align-self: center; justify-content: flex-end; }
+  .linkbtn { padding: 0; border: 0; background: none; color: var(--blue); font-size: var(--fs-small); white-space: nowrap; cursor: pointer; }
+  .linkbtn:hover { text-decoration: underline; }
+  @container (max-width: 640px) { .acts { grid-column: 2; justify-self: start; margin-top: 10px; } }
 
-  .more { padding: 6px 18px 18px; }
-  .body { display: grid; gap: 22px; padding-top: 16px; }
-  h3 { margin-bottom: 6px; font-size: var(--fs-head); font-weight: 600; }
+  .issue { padding: 14px 18px; border: 1px solid var(--warn-line); border-radius: var(--r-card); background: color-mix(in srgb, var(--warn) 9%, var(--bg)); }
+  .issue h3 { margin-bottom: 4px; }
+
+  .body { display: grid; gap: 14px; }
+  h3 { margin-bottom: 12px; font-size: var(--fs-head); font-weight: 600; }
+  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0; margin: 0; }
+  .kv dt, .kv dd { padding: 12px 0; border-top: 1px solid var(--line); font-size: inherit; }
+  .kv dt:first-of-type, .kv dd:first-of-type { border-top: 0; padding-top: 0; }
+  .kv dd { padding-left: 28px; font-weight: 400; }
   .link { display: block; max-width: 100%; padding: 3px 0; border: 0; background: none; color: var(--blue); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
   .link:hover { text-decoration: underline; }
   .path { padding: 0; font-family: var(--mono); font-size: var(--fs-small); }
-  .places { grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; align-items: baseline; }
+  .places { grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; align-items: baseline; display: grid; }
   .places dd { font-weight: 400; }
   .reset { margin-top: 8px; }
+  .opt { display: grid; justify-items: end; gap: 4px; max-width: 420px; text-align: right; }
+  .help { color: var(--mute); font-size: var(--fs-small); }
   .item { display: grid; gap: 3px; padding: 12px 0; border-top: 1px solid var(--line); }
   .item:first-child { padding-top: 0; border-top: 0; }
   .item b { font-weight: 500; }
@@ -361,5 +593,35 @@
   .tag { padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: 12px; white-space: nowrap; }
   pre { margin-top: 4px; padding: 10px 12px; overflow-x: auto; border-radius: var(--r-input); background: var(--bg); font-family: var(--mono); font-size: var(--fs-small); line-height: 1.7; }
 
-  @media (max-width: 700px) { .hero { flex-direction: column; } .info { max-height: none; } h1 { white-space: normal; } }
+  .checks { display: grid; margin: 0; padding: 0; list-style: none; }
+  .checks li { display: grid; grid-template-columns: 22px 120px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .checks li:first-child { border-top: 0; padding-top: 0; }
+  .cmark { text-align: center; font-weight: 700; }
+  .ok .cmark { color: var(--teal); }
+  .warn .cmark { color: var(--brass); }
+  .fail .cmark { color: var(--red); }
+  .clabel { color: var(--mute); }
+  .again { margin-top: 12px; }
+
+  .rows { display: grid; margin: 0 0 14px; padding: 0; list-style: none; }
+  .railrow { display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; gap: 10px; align-items: center; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-weight: 500; text-align: left; cursor: pointer; }
+  .rows li:first-child .railrow { border-top: 0; }
+  .railrow:hover .chev, .railrow:focus-visible .chev { color: var(--text); }
+  .rvalue { color: var(--mute); font-size: var(--fs-small); font-weight: 400; text-align: right; }
+  .rvalue.changed { color: var(--brass); }
+  .chev { color: var(--mute); }
+  .go { display: grid; gap: 8px; }
+  .go :global(button) { width: 100%; justify-content: center; }
+  .fine { margin-top: 10px; font-size: var(--fs-small); text-align: center; }
+  :global(.focus) { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+  /* Too narrow for two columns: the install card goes between the status and the tabs, so its button stays near the top. */
+  @container (max-width: 900px) {
+    .cols { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "status" "rail" "tabs" "body"; grid-template-rows: none; }
+    .cols.solo { grid-template-areas: "hero" "status" "tabs" "body"; }
+    .rail { position: static; }
+    .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+    .rows li:nth-child(2) .railrow { border-top: 0; }
+  }
+  @container (max-width: 520px) { .hero { flex-direction: column; } .facts { grid-template-columns: minmax(0, 1fr); } .kv { grid-template-columns: minmax(0, 1fr); } .kv dt { padding-bottom: 0; } .kv dd { border-top: 0; padding: 4px 0 12px; } }
 </style>

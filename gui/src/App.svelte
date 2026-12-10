@@ -29,7 +29,7 @@
   // step of installing or changing one.
   type View =
     | { kind: "library" }
-    | { kind: "game"; card: GameCard }
+    | { kind: "game"; card: GameCard; focus?: string }
     | { kind: "setup"; card: GameCard; focus?: string }
     | { kind: "review"; card: GameCard; installed: boolean }
     | { kind: "uninstall"; card: GameCard }
@@ -89,9 +89,9 @@
     }
   });
 
-  /** Leaving a setup or review closes its page on the Rust side. */
+  /** Leaving a game's page, a setup or a review closes its install page on the Rust side. */
   function leave() {
-    if (view.kind === "setup" || view.kind === "review" || view.kind === "uninstall") void closeInstall(view.card.key);
+    if (view.kind === "game" || view.kind === "setup" || view.kind === "review" || view.kind === "uninstall") void closeInstall(view.card.key);
   }
 
   function show(next: View) {
@@ -195,8 +195,13 @@
       {#key view.card.key}
         <GameDetail
           card={view.card}
-          onback={() => show({ kind: "library" })}
-          oninstall={() => view.kind === "game" && show({ kind: "setup", card: view.card })}
+          focus={view.focus ?? null}
+          onback={() => {
+            leave();
+            show({ kind: "library" });
+          }}
+          onreview={(installed) => view.kind === "game" && show({ kind: "review", card: view.card, installed })}
+          onrun={() => view.kind === "game" && show({ kind: "run", card: view.card })}
           onuninstall={() => view.kind === "game" && show({ kind: "uninstall", card: view.card })}
           onfavourite={(on) => {
             if (view.kind !== "game") return;
@@ -222,7 +227,7 @@
         <InstallReview
           card={view.card}
           installed={view.installed}
-          onback={() => view.kind === "review" && show({ kind: "setup", card: view.card })}
+          onback={() => view.kind === "review" && show({ kind: view.card.key.startsWith("folder:") ? "setup" : "game", card: view.card })}
           onstart={() => view.kind === "review" && show({ kind: "run", card: view.card })}
         />
       {/key}
@@ -242,7 +247,7 @@
       <Tools
         onpick={(card, focus) => {
           screen = "library";
-          show({ kind: "setup", card, focus });
+          show({ kind: "game", card, focus });
         }}
         onremove={(card) => {
           screen = "library";
