@@ -58,5 +58,11 @@
       }
     ]
   },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "Alpha Prime sets its speaker option back to stereo every time it starts, so the speaker settings offered later don't last. That happened with Proton's default PipeWire audio driver, and with a 7.1 output on the PulseAudio driver."
 }

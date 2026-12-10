@@ -48,6 +48,10 @@
     {
       "title": "Missing radio chatter, issue 1333",
       "url": "https://github.com/kcat/openal-soft/issues/1333"
+    },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
     }
   ],
   "notes": "With EAX on, the radio chatter at the start of an instant action mission is silent, but the Latest OpenAL Soft build fixes it."

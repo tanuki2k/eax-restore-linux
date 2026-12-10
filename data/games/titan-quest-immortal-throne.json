@@ -12,5 +12,11 @@
     "sound_system": "miles",
     "versions": ["1.0", "2.0", "3.0", "4.0"]
   },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "New purchases get Titan Quest Anniversary Edition instead, which is a separate game."
 }

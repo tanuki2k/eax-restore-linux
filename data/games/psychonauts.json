@@ -25,6 +25,10 @@
     ]
   },
   "sources": [
-    { "title": "PCGamingWiki: Psychonauts", "url": "https://www.pcgamingwiki.com/wiki/Psychonauts" }
+    { "title": "PCGamingWiki: Psychonauts", "url": "https://www.pcgamingwiki.com/wiki/Psychonauts" },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
   ]
 }

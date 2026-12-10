@@ -52,7 +52,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "alpha-prime",
@@ -175,6 +181,12 @@
           }
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "Alpha Prime sets its speaker option back to stereo every time it starts, so the speaker settings offered later don't last. That happened with Proton's default PipeWire audio driver, and with a 7.1 output on the PulseAudio driver.",
       "tested": false
     },
@@ -200,6 +212,12 @@
           "1.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -220,6 +238,12 @@
           "2.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -277,6 +301,10 @@
         {
           "title": "Arx Libertatis",
           "url": "https://arx-libertatis.org/"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
       "notes": "On Linux, the Arx Libertatis engine reimplementation (arx-libertatis.org) is a strong alternative: it runs natively without Wine or Proton, reuses your Arx Fatalis data files and plays the game's environmental reverb out of the box. Use it or EAX, not both.",
@@ -312,6 +340,12 @@
           "eax_unified"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "The PC 'Director's Cut Edition' sold on both stores is the original 2008 PC port of the 2007 console game, with four PC-exclusive bonus missions and DirectX 10 support added on top.",
       "tested": false
     },
@@ -335,6 +369,12 @@
           "5.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -388,6 +428,10 @@
         {
           "title": "GOG forum: BGEE, BG2EE, IWEE vs originals",
           "url": "https://www.gog.com/forum/baldurs_gate_series/bgee_bg2ee_iwee_vs_originals"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -415,6 +459,12 @@
         "problem": "This is the Enhanced Edition, not the classic Baldur's Gate II, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "Baldur's Gate 2 Complete, a separate purchase on GOG, is the original 2000 release that still supports EAX."
     },
     {
@@ -441,6 +491,12 @@
         "problem": "This is the Enhanced Edition, not the classic Baldur's Gate, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "Baldur's Gate: The Original Saga, a separate purchase on GOG, is the original 1998 release that still supports EAX."
     },
     {
@@ -493,6 +549,10 @@
         {
           "title": "GOG forum: BGEE, BG2EE, IWEE vs originals",
           "url": "https://www.gog.com/forum/baldurs_gate_series/bgee_bg2ee_iwee_vs_originals"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -514,6 +574,12 @@
           "4.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -658,6 +724,10 @@
         {
           "title": "PCGamingWiki: BioShock",
           "url": "https://www.pcgamingwiki.com/wiki/BioShock"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -710,6 +780,12 @@
           }
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -735,6 +811,12 @@
           "5.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -824,6 +906,12 @@
           }
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -851,6 +939,12 @@
           "eax_unified"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -879,7 +973,13 @@
         "tweaks": [
           "eax_unified"
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "chrome-specforce",
@@ -907,7 +1007,13 @@
         "tweaks": [
           "eax_unified"
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "clive-barkers-undying",
@@ -1011,7 +1117,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "condemned-criminal-origins",
@@ -1063,7 +1175,13 @@
             }
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "descent-3",
@@ -1131,7 +1249,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "deus-ex",
@@ -1264,6 +1388,10 @@
         {
           "title": "Kcat - Dsoal - Deus Ex No reverb",
           "url": "https://github.com/kcat/dsoal/issues/79"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
       "notes": "Reverb is quiet by default, so the install offers to boost it. Stay on the default Galaxy driver: the community ALAudio mod doesn't pass the game's EAX reverb through."
@@ -1379,6 +1507,10 @@
         {
           "title": "GOG: DOOM 3",
           "url": "https://www.gog.com/en/game/doom_3"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -1406,6 +1538,12 @@
         "problem": "This is the 2012 BFG Edition, not the classic DOOM 3, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "If you also own the classic DOOM 3, that one has EAX — it comes with the same purchase."
     },
     {
@@ -1449,7 +1587,13 @@
             }
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "dungeon-keeper-ii",
@@ -1472,6 +1616,12 @@
           "1.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -1523,7 +1673,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "dungeon-siege-ii",
@@ -1577,7 +1733,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "dungeons-and-dragons-dragonshard",
@@ -1595,6 +1757,12 @@
       "eax": {
         "api": "directsound3d"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "Turn on 'Creative EAX' in the game's Audio Settings (per the Vogons Wiki)."
     },
     {
@@ -1654,6 +1822,10 @@
         {
           "title": "PCGamingWiki: F.E.A.R.",
           "url": "https://www.pcgamingwiki.com/wiki/F.E.A.R."
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -1717,6 +1889,10 @@
         {
           "title": "F.E.A.R. Extraction Point EAX Fix",
           "url": "https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -1775,6 +1951,10 @@
         {
           "title": "PCGamingWiki: F.E.A.R. Perseus Mandate",
           "url": "https://www.pcgamingwiki.com/wiki/F.E.A.R._Perseus_Mandate"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -1882,6 +2062,10 @@
         {
           "title": "F.E.A.R. Extraction Point EAX Fix",
           "url": "https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -1929,7 +2113,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "fallout-tactics-brotherhood-of-steel",
@@ -1978,7 +2168,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "far-cry-2",
@@ -2011,7 +2207,13 @@
         "tweaks": [
           "eax_unified"
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "freedom-fighters",
@@ -2042,7 +2244,13 @@
         "tweaks": [
           "eax_unified"
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "freedom-force",
@@ -2148,7 +2356,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "freedom-force-vs-the-third-reich",
@@ -2169,6 +2383,12 @@
           "2.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -2194,7 +2414,13 @@
         "problem": "The original release used DirectSound3D, but a 2013 update replaced it with a newer audio engine that dropped EAX entirely.",
         "fix": "If you still have the pre-2013 retail release, point this script at that install instead — EAX still works there.",
         "status": "removed_by_patch"
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "half-life-blue-shift",
@@ -2217,7 +2443,13 @@
         "problem": "The original release used DirectSound3D, but a 2013 update replaced it with a newer audio engine that dropped EAX entirely.",
         "fix": "If you still have the original pre-2013 retail/CD release installed outside Steam, its EAX calls are intact and this script restores EAX normally there.",
         "status": "removed_by_patch"
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "half-life-opposing-force",
@@ -2240,7 +2472,13 @@
         "problem": "The original release used DirectSound3D, but a 2013 update replaced it with a newer audio engine that dropped EAX entirely.",
         "fix": "If you still have the original pre-2013 retail/CD release installed outside Steam, its EAX calls are intact and this script restores EAX normally there.",
         "status": "removed_by_patch"
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "hidden-and-dangerous-2",
@@ -2264,7 +2502,13 @@
         "versions": [
           "3.0"
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "hitman-2-silent-assassin",
@@ -2343,7 +2587,13 @@
             }
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "hitman-blood-money",
@@ -2392,7 +2642,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "hitman-codename-47",
@@ -2448,7 +2704,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "hitman-contracts",
@@ -2530,7 +2792,13 @@
             }
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "icewind-dale-complete",
@@ -2582,6 +2850,10 @@
         {
           "title": "GOG forum: BGEE, BG2EE, IWEE vs originals",
           "url": "https://www.gog.com/forum/baldurs_gate_series/bgee_bg2ee_iwee_vs_originals"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -2629,7 +2901,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "icewind-dale-enhanced-edition",
@@ -2654,6 +2932,12 @@
         "problem": "This is the Enhanced Edition, not the classic Icewind Dale, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "If you also own the classic Icewind Dale, it's a separate GOG purchase, 'Icewind Dale Complete', and that one has EAX."
     },
     {
@@ -2685,6 +2969,12 @@
           "eax_unified"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -2710,6 +3000,12 @@
         "problem": "This is the 2020 remake, not the original 2002 Mafia, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "The original 2002 Mafia, sold on GOG as 'Mafia Classic', supports EAX."
     },
     {
@@ -2737,7 +3033,13 @@
         "tweaks": [
           "eax_unified"
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "medal-of-honor-allied-assault",
@@ -2760,6 +3062,12 @@
           "2.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "Medal of Honor: Allied Assault GOG release ships only the software Miles provider, so EAX can't be turned on without adding the missing provider files.",
       "tested": false
     },
@@ -2803,7 +3111,13 @@
             }
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "neverwinter-nights-2",
@@ -2953,7 +3267,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "neverwinter-nights-2-enhanced-edition",
@@ -2978,6 +3298,12 @@
         "problem": "This is the 2025 Enhanced Edition, not the classic Neverwinter Nights 2, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "GOG still sells the classic edition of Neverwinter Nights 2, which supports EAX, as Neverwinter Nights 2 Complete."
     },
     {
@@ -3134,6 +3460,10 @@
         {
           "title": "GOG: Neverwinter Nights: Enhanced Edition release post",
           "url": "https://www.gog.com/forum/general/release_neverwinter_nights_enhanced_edition_c05bc"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -3160,6 +3490,12 @@
         "problem": "This is the Enhanced Edition, not the classic Neverwinter Nights, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "If you also own the classic Neverwinter Nights, it's a separate GOG purchase, 'Neverwinter Nights Diamond', and that one has EAX."
     },
     {
@@ -3185,6 +3521,12 @@
         "problem": "This is the 2017 remake, not the original 1999 Outcast, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "The original 1999 Outcast supports EAX."
     },
     {
@@ -3210,6 +3552,12 @@
         "problem": "This is the 2014 Outcast 1.1, not the original 1999 Outcast, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "The original 1999 Outcast supports EAX, and GOG includes it as a separate download among the extras."
     },
     {
@@ -3262,6 +3610,10 @@
         {
           "title": "GOG forum: Planescape: Torment: Enhanced Edition announcement",
           "url": "https://www.gog.com/forum/planescape_torment/planescape_torment_enhanced_edition_1"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -3288,6 +3640,12 @@
         "problem": "This is the Enhanced Edition, not the original Planescape: Torment, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "If you still own the original 1999 Planescape: Torment, which GOG stopped selling on its own in April 2017, that one still supports EAX."
     },
     {
@@ -3348,7 +3706,13 @@
             }
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "project-igi-2-covert-strike",
@@ -3369,6 +3733,12 @@
           "3.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -3422,6 +3792,10 @@
         {
           "title": "PCGamingWiki: Psychonauts",
           "url": "https://www.pcgamingwiki.com/wiki/Psychonauts"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
       "tested": false
@@ -3545,6 +3919,10 @@
         {
           "title": "PCGamingWiki: Quake 4",
           "url": "https://www.pcgamingwiki.com/wiki/Quake_4"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -3591,6 +3969,10 @@
         {
           "title": "Dash Faction",
           "url": "https://github.com/rafalh/dashfaction"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -3636,7 +4018,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "rune-classic",
@@ -3670,6 +4058,10 @@
         {
           "title": "Rune Classic Remaster",
           "url": "https://www.nexusmods.com/runeclassic/mods/1"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -3727,7 +4119,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "stalker-call-of-prypiat-enhanced-edition",
@@ -3756,6 +4154,12 @@
         "problem": "Unlike the original Call of Pripyat, it comes with OpenAL Soft, which has EAX built in, so its reverb doesn't depend on a Creative sound card.",
         "status": "built_in"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -3817,7 +4221,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "stalker-clear-sky-enhanced-edition",
@@ -3846,6 +4256,12 @@
         "problem": "Unlike the original Clear Sky, it comes with OpenAL Soft, which has EAX built in, so its reverb doesn't depend on a Creative sound card.",
         "status": "built_in"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -3900,7 +4316,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "stalker-shadow-of-chornobyl-enhanced-edition",
@@ -3929,6 +4351,12 @@
         "problem": "Unlike the original Shadow of Chernobyl, it comes with OpenAL Soft, which has EAX built in, so its reverb doesn't depend on a Creative sound card.",
         "status": "built_in"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -3985,7 +4413,13 @@
             }
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "soldier-of-fortune-ii-double-helix",
@@ -4033,6 +4467,12 @@
           }
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "Only single-player has EAX — multiplayer (SoF2MP.exe) has none."
     },
     {
@@ -4082,7 +4522,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "star-trek-bridge-commander",
@@ -4103,6 +4549,12 @@
           "2.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "Also supports A3D, per the Vogons Wiki citation for this title."
     },
     {
@@ -4227,7 +4679,13 @@
             }
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "star-wars-jedi-knight-ii-jedi-outcast",
@@ -4291,7 +4749,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "star-wars-jedi-knight-jedi-academy",
@@ -4357,6 +4821,12 @@
           }
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "Game's default graphical settings are low. These could be maxed out by updating the game's profile with its higher settings."
     },
     {
@@ -4427,7 +4897,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "star-wars-knights-of-the-old-republic-ii-the-sith-lords",
@@ -4502,6 +4978,10 @@
         {
           "title": "GOG forum: Patch 1.0b just landed",
           "url": "https://www.gog.com/forum/star_wars_knights_of_the_old_republic_series/patch_10b_just_landed"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -4587,7 +5067,13 @@
             }
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "swat-4",
@@ -4656,6 +5142,10 @@
         {
           "title": "Missing radio chatter, issue 1333",
           "url": "https://github.com/kcat/openal-soft/issues/1333"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
       "notes": "With EAX on, the radio chatter at the start of an instant action mission is silent, but the Latest OpenAL Soft build fixes it."
@@ -4726,6 +5216,10 @@
         {
           "title": "NewDark's config documentation (new_config_vars.txt)",
           "url": "https://github.com/JarrodDoyle/rogue-patcher/blob/0e355105dd7d520d0364c5f96d03ae7f9d437353/Resources/NewDark/Docs/NewDark/new_config_vars.txt"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
       "notes": "It comes with NewDark pre-installed, which has its own 'Hardware Acceleration' option in the in-game Audio menu — worth trying if EAX doesn't sound right."
@@ -4754,6 +5248,12 @@
         "problem": "This is the 25th Anniversary Remaster, not the classic System Shock 2, and it has no EAX.",
         "status": "not_implemented"
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "If you also own the classic 1999 System Shock 2, that one has EAX — it's no longer sold, but existing owners keep it."
     },
     {
@@ -4854,6 +5354,10 @@
         {
           "title": "PCGamingWiki: The Wheel of Time",
           "url": "https://www.pcgamingwiki.com/wiki/The_Wheel_of_Time"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -4881,7 +5385,13 @@
           "3.0",
           "4.0"
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "thief-gold",
@@ -4973,6 +5483,10 @@
         {
           "title": "NewDark's config documentation (new_config_vars.txt)",
           "url": "https://github.com/JarrodDoyle/rogue-patcher/blob/0e355105dd7d520d0364c5f96d03ae7f9d437353/Resources/NewDark/Docs/NewDark/new_config_vars.txt"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
       "tested": false
@@ -5041,6 +5555,10 @@
         {
           "title": "NewDark's config documentation (new_config_vars.txt)",
           "url": "https://github.com/JarrodDoyle/rogue-patcher/blob/0e355105dd7d520d0364c5f96d03ae7f9d437353/Resources/NewDark/Docs/NewDark/new_config_vars.txt"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
       "tested": false
@@ -5110,6 +5628,10 @@
         {
           "title": "Thief 3 Sneaky Upgrade",
           "url": "https://www.moddb.com/mods/thief-3-sneaky-upgrade"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -5162,6 +5684,12 @@
           }
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "TimeShift plays most of its 3D sound in software, so the EAX fix may not reach it. This needs further investigation.",
       "tested": false
     },
@@ -5190,6 +5718,10 @@
         {
           "title": "Wikipedia: Titan Quest",
           "url": "https://en.wikipedia.org/wiki/Titan_Quest"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
       "tested": false
@@ -5220,6 +5752,12 @@
           "4.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "Both stores now sell only this 2016 Anniversary Edition; no separate classic 2006 listing remains to compare against, and whether its audio path changed from the original hasn't been independently verified here.",
       "tested": false
     },
@@ -5247,6 +5785,12 @@
           "4.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "New purchases get Titan Quest Anniversary Edition instead, which is a separate game.",
       "tested": false
     },
@@ -5272,6 +5816,12 @@
           "4.0"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "tested": false
     },
     {
@@ -5299,7 +5849,13 @@
         "tweaks": [
           "eax_unified"
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "tom-clancys-rainbow-six-vegas-2",
@@ -5327,7 +5883,13 @@
         "tweaks": [
           "eax_unified"
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "tom-clancys-splinter-cell",
@@ -5452,6 +6014,10 @@
         {
           "title": "EnhancedSC",
           "url": "https://github.com/Joshhhuaaa/EnhancedSC/tree/main"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -5481,7 +6047,13 @@
           "eax_unified",
           "com_registry_routing"
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "tom-clancys-splinter-cell-double-agent",
@@ -5512,6 +6084,12 @@
           "eax_unified"
         ]
       },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
       "notes": "Double Agent installs single-player and multiplayer as two separate builds — the multiplayer build (SCDA-Online) no longer works, so set up the single-player build in SCDA-Offline.",
       "tested": false
     },
@@ -5550,6 +6128,10 @@
         {
           "title": "EAX Unified",
           "url": "https://community.pcgamingwiki.com/files/file/367-eax-unified/"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -5607,7 +6189,13 @@
             }
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "unreal-gold",
@@ -5760,6 +6348,10 @@
         {
           "title": "Unreal DirectX11 Renderer",
           "url": "https://www.moddb.com/mods/unreal-directx11-renderer-for-ut-ug-rune-and-dx"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -5828,6 +6420,10 @@
         {
           "title": "OldUnreal",
           "url": "https://www.oldunreal.com"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
     },
@@ -5889,6 +6485,10 @@
         {
           "title": "OldUnreal",
           "url": "https://www.oldunreal.com"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
       "tested": false
@@ -5956,7 +6556,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     },
     {
       "id": "unreal-tournament-game-of-the-year-edition",
@@ -6098,6 +6704,10 @@
         {
           "title": "Unreal DirectX11 Renderer",
           "url": "https://www.moddb.com/mods/unreal-directx11-renderer-for-ut-ug-rune-and-dx"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
       "tested": false
@@ -6208,7 +6818,13 @@
             "tested": true
           }
         ]
-      }
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ]
     }
   ]
 }

@@ -24,5 +24,11 @@
       }
     ]
   },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "TimeShift plays most of its 3D sound in software, so the EAX fix may not reach it. This needs further investigation."
 }

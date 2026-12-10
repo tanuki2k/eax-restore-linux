@@ -18,5 +18,11 @@
         "changes": { "prefs.dat": { "audio_channel_config": "224" } }
       }
     ]
-  }
+  },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
 }

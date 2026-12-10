@@ -75,6 +75,10 @@
     ]
   },
   "sources": [
-    { "title": "EnhancedSC", "url": "https://github.com/Joshhhuaaa/EnhancedSC/tree/main" }
+    { "title": "EnhancedSC", "url": "https://github.com/Joshhhuaaa/EnhancedSC/tree/main" },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
   ]
 }

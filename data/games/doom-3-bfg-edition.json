@@ -13,5 +13,11 @@
     "api": "openal",
     "problem": "This is the 2012 BFG Edition, not the classic DOOM 3, and it has no EAX."
   },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "If you also own the classic DOOM 3, that one has EAX — it comes with the same purchase."
 }

@@ -12,5 +12,11 @@
     "api": "directsound3d",
     "problem": "This is the 2014 Outcast 1.1, not the original 1999 Outcast, and it has no EAX."
   },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "The original 1999 Outcast supports EAX, and GOG includes it as a separate download among the extras."
 }

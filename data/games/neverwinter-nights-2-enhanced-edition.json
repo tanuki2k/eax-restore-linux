@@ -12,5 +12,11 @@
     "api": "directsound3d",
     "problem": "This is the 2025 Enhanced Edition, not the classic Neverwinter Nights 2, and it has no EAX."
   },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "GOG still sells the classic edition of Neverwinter Nights 2, which supports EAX, as Neverwinter Nights 2 Complete."
 }

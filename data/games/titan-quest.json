@@ -10,6 +10,10 @@
   "eax": { "api": "directsound3d", "sound_system": "miles" },
   "sources": [
     { "title": "PCGamingWiki: Titan Quest", "url": "https://www.pcgamingwiki.com/wiki/Titan_Quest" },
-    { "title": "Wikipedia: Titan Quest", "url": "https://en.wikipedia.org/wiki/Titan_Quest" }
+    { "title": "Wikipedia: Titan Quest", "url": "https://en.wikipedia.org/wiki/Titan_Quest" },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
   ]
 }

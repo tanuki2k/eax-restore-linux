@@ -12,5 +12,11 @@
     "api": "directsound3d",
     "problem": "This is the Enhanced Edition, not the classic Neverwinter Nights, and it has no EAX."
   },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "If you also own the classic Neverwinter Nights, it's a separate GOG purchase, 'Neverwinter Nights Diamond', and that one has EAX."
 }

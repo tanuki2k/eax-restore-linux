@@ -13,5 +13,11 @@
     "api": "directsound3d",
     "problem": "This is the 25th Anniversary Remaster, not the classic System Shock 2, and it has no EAX."
   },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "If you also own the classic 1999 System Shock 2, that one has EAX — it's no longer sold, but existing owners keep it."
 }

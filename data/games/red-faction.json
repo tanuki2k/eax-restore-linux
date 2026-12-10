@@ -26,6 +26,10 @@
   },
   "sources": [
     { "title": "DSOAL issue #18", "url": "https://github.com/kcat/dsoal/issues/18" },
-    { "title": "Dash Faction", "url": "https://github.com/rafalh/dashfaction" }
+    { "title": "Dash Faction", "url": "https://github.com/rafalh/dashfaction" },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
   ]
 }

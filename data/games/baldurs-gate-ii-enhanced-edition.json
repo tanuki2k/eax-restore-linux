@@ -13,5 +13,11 @@
     "api": "directsound3d",
     "problem": "This is the Enhanced Edition, not the classic Baldur's Gate II, and it has no EAX."
   },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "Baldur's Gate 2 Complete, a separate purchase on GOG, is the original 2000 release that still supports EAX."
 }

@@ -13,5 +13,11 @@
     "gog": { "id": 1207665883 }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "Both stores label this 'Classic 2000' to set it apart from 2010's Aliens vs. Predator, a different game."
 }

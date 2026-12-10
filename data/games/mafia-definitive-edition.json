@@ -12,5 +12,11 @@
     "api": "directsound3d",
     "problem": "This is the 2020 remake, not the original 2002 Mafia, and it has no EAX."
   },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
   "notes": "The original 2002 Mafia, sold on GOG as 'Mafia Classic', supports EAX."
 }

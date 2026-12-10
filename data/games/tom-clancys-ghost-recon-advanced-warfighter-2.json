@@ -6,5 +6,11 @@
   "stores": {
     "steam": { "id": 13510, "delisted": true, "store_details": "Delisted from Steam around 2015." }
   },
-  "eax": { "api": "openal", "versions": ["1.0", "2.0", "3.0", "4.0"] }
+  "eax": { "api": "openal", "versions": ["1.0", "2.0", "3.0", "4.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
 }

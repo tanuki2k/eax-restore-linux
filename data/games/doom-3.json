@@ -73,6 +73,10 @@
   },
   "sources": [
     { "title": "Steam: DOOM 3", "url": "https://store.steampowered.com/app/208200/" },
-    { "title": "GOG: DOOM 3", "url": "https://www.gog.com/en/game/doom_3" }
+    { "title": "GOG: DOOM 3", "url": "https://www.gog.com/en/game/doom_3" },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
   ]
 }

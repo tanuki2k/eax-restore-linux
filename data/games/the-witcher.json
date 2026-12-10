@@ -9,5 +9,11 @@
     "steam": { "id": 20900 },
     "gog": { "id": 1207658924 }
   },
-  "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["3.0", "4.0"] }
+  "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["3.0", "4.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
 }
