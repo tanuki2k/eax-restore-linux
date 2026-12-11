@@ -165,6 +165,8 @@
   .error { color: var(--red); }
   /* Pinned at the top of the scrolling part (the page header sits above it), so the filters stay in reach while the profiles scroll. */
   .bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 10px; align-items: center; padding: 16px 28px; background: var(--bg); }
+  /* The same width as the Library's dropdowns, whatever they show. */
+  .bar :global(.rs) { width: 150px; }
   .chips { display: flex; flex: 1; gap: 8px; min-width: 0; flex-wrap: wrap; }
   .page { flex: 1; padding: 4px 28px 28px; }
   .toggle { display: flex; }

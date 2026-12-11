@@ -34,7 +34,7 @@
 
 {#snippet star()}
   <button class="star" class:on={game.favourite} onclick={() => onstar?.(game)} disabled={!game.favourite_key}
-    aria-label={game.favourite ? library.unstar : library.star} aria-pressed={game.favourite}>{game.favourite ? "★" : "☆"}</button>
+    aria-label={game.favourite ? library.unstar : library.star} title={game.favourite ? library.unstar : library.star} aria-pressed={game.favourite}>{game.favourite ? "★" : "☆"}</button>
 {/snippet}
 
 {#if layout === "grid"}
@@ -43,7 +43,9 @@
       <button class="open" class:muted onclick={() => onopen(game)} aria-label={game.name}>
         <Cover art={game.art} name={game.name} />
       </button>
-      <span class="rate">
+      <!-- The badge takes the pointer so its tooltip shows; a click still opens the game, and the button beneath stays the keyboard route. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <span class="rate" onclick={() => onopen(game)}>
         {#if draft}<svg class="draftmark" viewBox="0 0 24 24" role="img" aria-label={editorText.draft}><circle cx="12" cy="12" r="8" /></svg>{:else}<Rating rating={game.rating} bare size={18} />{/if}
       </span>
     </div>
@@ -95,7 +97,7 @@
   .art { position: relative; }
   .muted { filter: saturate(0); }
   .card:hover .muted, .row:hover .muted, .card:focus-within .muted { filter: saturate(1); }
-  .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); pointer-events: none; }
+  .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); cursor: pointer; }
   .draftmark { width: 18px; height: 18px; fill: none; stroke: var(--mute); stroke-width: 2; stroke-dasharray: 3 3; }
   .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); pointer-events: none; }
   /* The star only shows while the pointer or keyboard focus is on the card, or once the game is a favourite. */

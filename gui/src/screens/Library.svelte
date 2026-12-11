@@ -156,6 +156,8 @@
   @keyframes turn { to { transform: rotate(360deg); } }
   /* Pinned at the top of the scrolling part (the page header sits above it), so the filters stay in reach while the games scroll. */
   .bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 10px; align-items: center; padding: 16px 28px; background: var(--bg); }
+  /* The dropdowns are the same width whatever they show, so the bar doesn't shift as a choice changes. */
+  .bar :global(.rs) { width: 150px; }
   .chips { display: flex; flex: 1; gap: 8px; min-width: 0; flex-wrap: wrap; }
   .page { padding: 4px 28px 28px; }
   .toggle { display: flex; }

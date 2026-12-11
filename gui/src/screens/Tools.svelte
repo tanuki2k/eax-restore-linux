@@ -25,7 +25,7 @@
   let error: string | null = $state(null);
   let tool: Tool | null = $state(null);
 
-  onMount(async () => {
+  async function load() {
     try {
       const all = (await listGames()).games;
       games = installedGames(all);
@@ -35,7 +35,8 @@
     } finally {
       loading = false;
     }
-  });
+  }
+  onMount(load);
 
   // A small line icon for each tool's tile.
   const icons: Record<string, string> = {
@@ -59,7 +60,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
     {#if managing}
-      {#if loading}<p class="mute">…</p>{:else}<ManageInstalls games={present} {onremove} />{/if}
+      {#if loading}<p class="mute">…</p>{:else}<ManageInstalls games={present} {onremove} onreload={load} />{/if}
     {:else if tool?.table === "direct_music"}
       {#if loading}<p class="mute">…</p>{:else}<DirectMusic cards={present.map((g) => g.card)} />{/if}
     {:else if tool?.table}
@@ -90,7 +91,7 @@
             <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[item.id] ?? icons["game-settings"]} /></svg></span>
             <h3>{item.title}</h3>
             <p class="mute">{item.blurb}</p>
-            <div><Button onclick={() => (tool = item)}>{item.table ? t.openList : t.open}</Button></div>
+            <div><Button onclick={() => (tool = item)}>{t.open}</Button></div>
           </article>
         {/each}
         <article class="tile">
@@ -111,7 +112,7 @@
   .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
-  .tile { display: grid; gap: 8px; align-content: start; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+  .tile { display: grid; gap: 8px; grid-template-rows: auto auto 1fr auto; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   .icon { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 4px; border-radius: 8px; background: var(--panel2); color: var(--brass); }
   svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   h3 { font-size: 15px; font-weight: 600; }

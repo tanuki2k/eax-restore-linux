@@ -21,7 +21,7 @@ export const strings = {
 export const library = {
   search: "Search games",
   views: { all: "All games", mine: "My library", patched: "Patched", favourites: "Favourites" },
-  sort: { name: "Name", rating: "Rating", year: "Year", status: "Status", store: "Store", api: "API" },
+  sort: { name: "Game", rating: "Rating", year: "Year", status: "Status", store: "Store", api: "API" },
   scan: "Refresh",
   columns: { game: "Game", year: "Year", store: "Store", api: "API", rating: "Rating", status: "Status" },
   anyRating: "Rating: Any",
@@ -476,6 +476,24 @@ export const manageText = {
   uninstallHint: (name: string) => `Remove the EAX files from ${name}.`,
   prefixHint: (name: string) => `Delete ${name}'s Wine prefix, including any saves kept inside it.`,
   dismiss: "Dismiss",
+  pick: (name: string) => `Pick ${name}`,
+  selectAll: "Select all games with EAX",
+  colGame: "Game",
+  colEax: "EAX",
+  sortBy: (column: string) => `Sort by ${column}`,
+  selected: (n: number) => (n === 1 ? "1 game selected" : `${n} games selected`),
+  uninstallSelected: (n: number) => (n === 1 ? "Uninstall 1 game" : `Uninstall ${n} games`),
+  confirm: (n: number) =>
+    n === 1
+      ? "Remove the EAX files from this game? Settings are put back and the rest of the usual uninstall choices apply."
+      : `Remove the EAX files from these ${n} games? Each one gets the usual uninstall choices.`,
+  confirmGo: "Uninstall",
+  cancel: "Cancel",
+  waiting: "Waiting",
+  working: "Working",
+  failed: "Didn't finish",
+  allDone: (n: number) => (n === 1 ? "Uninstalled EAX from 1 game." : `Uninstalled EAX from ${n} games.`),
+  someFailed: (done: number, bad: number) => `Uninstalled EAX from ${done}. ${bad === 1 ? "1 game" : `${bad} games`} didn't finish.`,
   none: "No games were found on this PC.",
   noMatch: "No games match.",
 };
@@ -487,8 +505,7 @@ export const tools = {
   none: "None of your games can use this tool yet.",
   toLibrary: "Go to the Library",
   back: "Back to the tools",
-  open: "Choose a game",
-  openList: "Choose games",
+  open: "Open",
   gameSettings: {
     title: "Game settings",
     blurb: "Turn a game's EAX options and other settings on or off.",
@@ -626,7 +643,7 @@ export const editorText = {
   chips: { all: "All profiles", draft: "Draft" },
   anyStore: "Any store",
   stores: { steam: "Steam", gog: "GOG" },
-  sorts: { name: "Name", year: "Year", api: "API", settings: "Settings", unverified: "Unverified", rating: "Rating", edited: "Last edited", created: "Created" },
+  sorts: { name: "Game", year: "Year", api: "API", settings: "Settings", unverified: "Unverified", rating: "Rating", edited: "Last edited", created: "Created" },
   columnTags: "Tags",
   sortBy: (column: string) => `Sort by ${column}`,
   noValue: "–",
