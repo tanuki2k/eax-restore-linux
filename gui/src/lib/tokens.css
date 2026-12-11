@@ -31,6 +31,8 @@
   --fs-head: 14px;
   --fs-hero: 26px;
   --fs-small: 12.5px;
+  /* The bottom action bar's height, so its top line meets the line above the sidebar's build number (12px + one line + 22px + the border). */
+  --foot-h: 54px;
   --r-card: 10px;
   --r-btn: 8px;
   --r-input: 7px;

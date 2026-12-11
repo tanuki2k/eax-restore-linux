@@ -176,7 +176,8 @@
   /* The columns are then set to whole pixels by `wholeGrid`; this is how they look until it runs. */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
   /* Sits below the scrolling part, so the scrollbar ends above it. */
-  footer { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 7px 28px; border-top: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
+  footer { display: flex; gap: 12px; align-items: center; justify-content: space-between; box-sizing: border-box; height: var(--foot-h); padding: 0 28px; border-top: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
+  footer :global(button) { height: 42px; padding: 0 20px; font-size: 14.5px; }
   .info strong { color: var(--text); font-weight: 500; }
   .sep { margin: 0 8px; }
   .changed { color: var(--brass); }
