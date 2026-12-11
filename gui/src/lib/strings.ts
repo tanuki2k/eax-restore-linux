@@ -952,13 +952,14 @@ export const editorSettings = {
   off: "Off",
   on: "On",
   modeHelp: "Adds the Profile editor page, for changing game profiles. Most people don't need it.",
-  clone: "Project folder",
-  clonePlaceholder: "Leave empty to use the app's own copy",
-  cloneHelp: "To edit a separate copy of the project instead of the app's own, enter the folder it's in.",
-  use: "Use this folder",
-  update: "Update game files",
+  clone: "Use a local repository",
+  clonePlaceholder: "Choose the folder of your local repository",
+  cloneHelp: "Edit the profiles in your local eax-restore-linux repository instead of the ones the app downloads.",
+  browse: "Browse…",
+  pick: "Choose your local repository",
+  update: "Update profiles",
   updating: "Updating…",
-  updateHelp: "Downloads newer game files. Any file you've changed is left as it is.",
+  updateHelp: "Downloads newer profiles. Any profile you've changed is left as it is.",
   updated: (added: number, updated: number, kept: string[]) =>
     `Added ${added === 1 ? "1 file" : `${added} files`} and updated ${updated}.${
       kept.length > 0 ? ` Left ${kept.length === 1 ? "1 file" : `${kept.length} files`} you've changed: ${kept.join(", ")}.` : ""

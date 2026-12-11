@@ -39,11 +39,12 @@ pub fn is_ready(own: &Path) -> bool {
     own.join("data/schema.json").is_file()
 }
 
-/// A folder the editor may treat as a clone of the project: the files it
+/// A folder the editor may treat as a local copy of the repository: the files it
 /// edits and the script that rebuilds the database from them.
 pub fn check_clone(path: &Path) -> Result<(), String> {
-    let missing =
-        |what: &str| format!("That folder doesn't look like the project: there's no {what} in it.");
+    let missing = |what: &str| {
+        format!("That folder doesn't look like the eax-restore-linux repository: there's no {what} in it.")
+    };
     if !path.join("data/schema.json").is_file() {
         return Err(missing("data/schema.json"));
     }

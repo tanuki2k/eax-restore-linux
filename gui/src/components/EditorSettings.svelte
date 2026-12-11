@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { open } from "@tauri-apps/plugin-dialog";
   import { getEditor, setEditor, updateGameFiles, type EditorState } from "../lib/api";
   import { editorSettings as t } from "../lib/strings";
   import Card from "./ui/Card.svelte";
@@ -14,6 +15,8 @@
   let error: string | null = $state(null);
   let note: string | null = $state(null);
   let updating = $state(false);
+  // The toggle's own state: it can be on while the folder is still empty, and nothing is saved until a folder is given.
+  let custom = $state(false);
 
   const current = $derived(info as EditorState | null);
 
@@ -25,6 +28,15 @@
       onchange(info.enabled);
     } catch (e) {
       error = String(e);
+    }
+  }
+
+  async function browse() {
+    const picked = await open({ directory: true, multiple: false, title: t.pick });
+    // Cancelling the picker leaves the field as it was.
+    if (typeof picked === "string") {
+      clone = picked;
+      await apply(true, clone);
     }
   }
 
@@ -47,6 +59,7 @@
     try {
       info = await getEditor();
       clone = info.clone ?? "";
+      custom = !!info.clone;
     } catch (e) {
       error = String(e);
     }
@@ -61,11 +74,22 @@
     </Row>
     {#if current?.enabled}
       <Row label={t.clone} hint={t.cloneHelp}>
-        <span class="inline">
-          <input id="clone-folder" type="text" bind:value={clone} placeholder={t.clonePlaceholder} aria-label={t.clone} />
-          <Button onclick={() => apply(true, clone)}>{t.use}</Button>
-        </span>
+        <Toggle
+          label={t.clone}
+          checked={custom}
+          onchange={() => {
+            custom = !custom;
+            // Back to the app's copy right away; turning it on waits for a folder.
+            if (!custom) apply(true, "");
+          }}
+        />
       </Row>
+      {#if custom}
+        <div class="inline">
+          <input id="clone-folder" type="text" bind:value={clone} placeholder={t.clonePlaceholder} aria-label={t.clone} onchange={() => clone.trim() && apply(true, clone)} />
+          <Button onclick={browse}>{t.browse}</Button>
+        </div>
+      {/if}
       {#if !current.clone}
         <Row label={t.update} hint={note ?? t.updateHelp}>
           <Button disabled={updating} onclick={update}>{updating ? t.updating : t.update}</Button>
@@ -80,7 +104,6 @@
   .sect { display: grid; gap: 10px; }
   h2 { font-size: 15px; font-weight: 600; }
   .error { color: var(--red); }
-  .inline { display: flex; gap: 8px; }
-  .inline { flex-wrap: wrap; }
-  .inline input { width: min(260px, 100%); }
+  .inline { display: flex; gap: 8px; padding-bottom: 9px; }
+  .inline input { flex: 1 1 auto; min-width: 0; }
 </style>

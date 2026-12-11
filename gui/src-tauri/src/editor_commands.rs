@@ -54,7 +54,7 @@ pub fn get_editor(cfg: &Path, home: &Path) -> EditorDto {
 }
 
 /// Turns Editor mode on or off and names the clone to edit, if any. A folder
-/// that doesn't look like the project is refused and nothing is saved.
+/// that doesn't look like the eax-restore-linux repository is refused and nothing is saved.
 pub fn set_editor(
     cfg: &Path,
     home: &Path,
@@ -122,7 +122,7 @@ pub fn update_files(cfg: &Path, home: &Path, get: Get) -> Result<FetchReport, St
     let c = config::load(cfg);
     match config::home(&c, home) {
         Home::Clone(_) => Err(
-            "This project folder is your own copy, so the app has nothing to update. Update it with git instead."
+            "This is your own local repository, so the app has nothing to update. Update it with git instead."
                 .to_string(),
         ),
         Home::Own(p) => files::fetch(&p, get),
@@ -434,7 +434,10 @@ mod tests {
             Some(empty.to_string_lossy().into_owned()),
         )
         .unwrap_err();
-        assert!(err.contains("doesn't look like the project"), "{err}");
+        assert!(
+            err.contains("doesn't look like the eax-restore-linux repository"),
+            "{err}"
+        );
         assert!(!cfg.exists());
     }
 
@@ -496,7 +499,7 @@ mod tests {
         assert_eq!(rows[0].name, "In the clone");
         assert_eq!(
             update_files(&cfg, &home, &|_| panic!("must not download")).unwrap_err(),
-            "This project folder is your own copy, so the app has nothing to update. Update it with git instead."
+            "This is your own local repository, so the app has nothing to update. Update it with git instead."
         );
     }
 
@@ -535,7 +538,7 @@ mod tests {
         std::fs::remove_dir_all(&clone).unwrap();
         assert!(games(&cfg, &home)
             .unwrap_err()
-            .contains("doesn't look like the project"));
+            .contains("doesn't look like the eax-restore-linux repository"));
         assert!(!get_editor(&cfg, &home).ready);
     }
 
