@@ -271,7 +271,7 @@ pub struct Panel {
     pub facts: Facts,
     pub game: Option<Game>,
     pub installed: Option<Installed>,
-    /// An uninstall took the EAX fix out but the player kept part of it (the
+    /// An uninstall undid restoring EAX but the player kept part of it (the
     /// DLL override, or game settings): shown as not installed, with
     /// Uninstall still there to take the rest out.
     pub kept: Option<Installed>,
@@ -663,12 +663,15 @@ impl Panel {
                 let g = self.game.as_ref()?;
                 crate::checks::not_rolled_back_lines(&self.facts, g, name, "check again")?
             }
-            Gate::LinuxBuild => vec![
-                format!("{name} is installed as its Linux version, and the EAX fix only works on the Windows version."),
-                self.windows_steps(),
+            Gate::LinuxBuild => {
+                let mut lines = vec![format!(
+                    "{name} is installed as its Linux version, and EAX can only be restored on the Windows version."
+                )];
+                lines.extend(self.windows_steps());
                 // The Windows build has never run, so it has no prefix yet either.
-                format!("Then launch {name} once, close it, and check again."),
-            ],
+                lines.push(format!("Launch {name} once, close it, and check again."));
+                lines
+            }
         })
     }
 
@@ -676,24 +679,29 @@ impl Panel {
     /// for Psychonauts on Steam, forcing Proton is all it takes.
     /// A database beta branch wins on Steam: it's the build with EAX, where
     /// forcing Proton would fetch the current one without it.
-    fn windows_steps(&self) -> String {
+    fn windows_steps(&self) -> Vec<String> {
         let name = &self.name;
         let branch = self
             .game
             .as_ref()
             .and_then(|g| g.stores.steam.as_ref())
             .map_or("", |s| s.beta_branch.as_str());
+        // One action a line, so the page can number them.
         match self.facts.store {
-            Some(Store::Steam) if !branch.is_empty() => format!(
-                "To get the Windows version, right-click {name} in Steam, open Properties → Betas, pick the '{branch}' branch and let Steam download it."
-            ),
-            Some(Store::Steam) => format!(
-                "To get the Windows version, right-click {name} in Steam, open Properties → Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\", pick a Proton version and let Steam download it."
-            ),
-            Some(Store::Gog) => format!(
-                "To get the Windows version, uninstall {name} in Heroic and install it again with Windows as the platform."
-            ),
-            None => format!("Switch {name} to the Windows version in its launcher."),
+            Some(Store::Steam) if !branch.is_empty() => vec![
+                format!("Right-click {name} in Steam and open Properties."),
+                format!("Under Betas, pick the '{branch}' branch and let Steam download it."),
+            ],
+            Some(Store::Steam) => vec![
+                format!("Right-click {name} in Steam and open Properties."),
+                "Under Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\".".into(),
+                "Pick a Proton version and let Steam download it.".into(),
+            ],
+            Some(Store::Gog) => vec![
+                format!("Uninstall {name} in Heroic."),
+                "Install it again with Windows as the platform.".into(),
+            ],
+            None => vec![format!("Switch {name} to the Windows version in its launcher.")],
         }
     }
 
@@ -704,7 +712,7 @@ impl Panel {
         self.gate = None;
         self.problem = if f.linux_build && self.installed.is_none() {
             self.gate = Some(Gate::LinuxBuild);
-            Some(format!("{name} is installed as its Linux version, which the EAX fix can't work with. Switch it to the Windows version in its launcher, then check again."))
+            Some(format!("{name} is installed as its Linux version, so EAX can't be restored on it. Switch it to the Windows version in its launcher, then check again."))
         } else if let Some(why) = crate::checks::unwritable_problem(f, &self.home, "check again")
             .filter(|_| self.installed.is_none())
         {
@@ -1366,7 +1374,7 @@ impl Panel {
                 *value = speakers_label(&plan.speakers);
             }
         }
-        let mut heading = format!("Ready to install the EAX fix for {}:", self.name);
+        let mut heading = format!("Ready to restore EAX in {}:", self.name);
         let caution = self.eax_caution_text();
         if let Some(c) = &caution {
             heading = format!("{c}\n\n{heading}");
@@ -1826,7 +1834,7 @@ mod tests {
         assert!(!p.blocked());
         let r = p.review_install();
         assert_eq!(r.title, "Install");
-        assert_eq!(r.heading, "Ready to install the EAX fix for Test Game:");
+        assert_eq!(r.heading, "Ready to restore EAX in Test Game:");
         assert!(!r.caution);
         assert!(r
             .lines
@@ -2180,7 +2188,7 @@ mod tests {
         assert_eq!(tools.value, "curl, unzip missing");
         assert_eq!(
             p.problem.as_deref(),
-            Some("curl and unzip aren't installed, and the EAX fix needs them to download and unpack its files. Install them with your distro's package manager, then check again.")
+            Some("curl and unzip aren't installed, and restoring EAX needs them to download and unpack its files. Install them with your distro's package manager, then check again.")
         );
         assert!(p.blocked());
     }
@@ -2231,21 +2239,23 @@ mod tests {
         let mut p = Panel::open("Test Game", &game, Some(g), &home);
         assert_eq!(p.gate, Some(Gate::LinuxBuild));
         let lines = p.gate_lines().unwrap();
-        assert_eq!(lines.len(), 3);
+        assert_eq!(lines.len(), 4);
         assert!(
-            lines[1].contains("Betas") && lines[1].contains("'legacypc'"),
+            lines[2].contains("Betas") && lines[2].contains("'legacypc'"),
             "{}",
-            lines[1]
+            lines[2]
         );
-        assert!(!lines[1].contains("Compatibility"), "{}", lines[1]);
+        assert!(!lines.iter().any(|l| l.contains("Compatibility")));
         assert_eq!(
-            lines[2],
-            "Then launch Test Game once, close it, and check again."
+            lines[3],
+            "Launch Test Game once, close it, and check again."
         );
 
-        // With no branch in the database, Steam's way is forcing Proton.
+        // With no branch in the database, Steam's way is forcing Proton, a step a line.
         p.game = None;
-        assert!(p.gate_lines().unwrap()[1].contains("Compatibility"));
+        let lines = p.gate_lines().unwrap();
+        assert_eq!(lines.len(), 5);
+        assert!(lines[2].contains("Compatibility") && lines[2].len() < 100);
 
         // On GOG, Heroic reinstalls it as Windows.
         p.facts.store = Some(Store::Gog);

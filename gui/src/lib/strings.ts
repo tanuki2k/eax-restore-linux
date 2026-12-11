@@ -197,7 +197,7 @@ export const sourceSettings = {
 } as const;
 
 export const install = {
-  installTitle: "Install the EAX fix",
+  installTitle: "Restore EAX",
   changeTitle: "Change settings",
   openInstall: "Install",
   openChange: "Change settings",
@@ -252,7 +252,7 @@ export const run = {
 } as const;
 
 export const uninstall = {
-  title: "Uninstall the EAX fix",
+  title: "Undo restoring EAX",
   loading: "Looking for what the install left…",
   files: "These files are removed",
   restores: "the original is put back",
@@ -307,7 +307,7 @@ export const prefixText = {
 const games = (n: number): string => (n === 1 ? "1 game" : `${n} games`);
 
 export const musicText = {
-  lead: "Some games play their menu and level music through Microsoft's DirectMusic, which Wine doesn't fully provide, so the music is silent. This adds it to a game's Wine prefix. You don't need to install the EAX fix first.",
+  lead: "Some games play their menu and level music through Microsoft's DirectMusic, which Wine doesn't fully provide, so the music is silent. This adds it to a game's Wine prefix. You don't need to restore EAX first.",
   loading: "Checking your games…",
   none: "None of the games on this PC need DirectMusic.",
   game: "Games that need it",
@@ -332,7 +332,7 @@ export const musicText = {
   what: "These parts are installed into the game's prefix.",
   dsound: "dsound is only added to games where DSOAL isn't installed yet. Installing DSOAL later replaces that dsound.",
   goodTitle: "Good to know",
-  kept: "DirectMusic can't be removed once it's installed, so uninstalling the EAX fix leaves it in the prefix.",
+  kept: "DirectMusic can't be removed once it's installed, so uninstalling from a game leaves it in the prefix.",
 } as const;
 
 const bulkBlocked = {
@@ -343,7 +343,7 @@ const bulkBlocked = {
 /** What the tables for the VC++ runtime, EAX Unified and the sound log share. */
 const bulkCommon = {
   loading: "Checking your games…",
-  none: "None of your games have the EAX fix yet.",
+  none: "None of your games have EAX restored yet.",
   game: "Game",
   now: "In the prefix now",
   next: "Next",
@@ -361,7 +361,7 @@ const bulkCommon = {
 
 export const vcrunTable = {
   ...bulkCommon,
-  lead: "The latest DSOAL builds need Microsoft's VC++ runtime, and Proton 9 and older don't include it. This installs it in, or removes it from, the Wine prefix of each game that has the EAX fix.",
+  lead: "The latest DSOAL builds need Microsoft's VC++ runtime, and Proton 9 and older don't include it. This installs it in, or removes it from, the Wine prefix of each game that has EAX restored.",
   states: { have: "Installed", lack: "Not installed" },
   willDo: { have: "Nothing to do", lack: "Will install" },
   working: "Working…",
@@ -385,8 +385,8 @@ export const vcrunTable = {
 
 export const eaxUnifiedTable = {
   ...bulkCommon,
-  none: "None of your games with the EAX fix ask for EAX Unified.",
-  lead: "Some games look for Creative's eax.dll, which Wine doesn't provide. This puts Creative's EAX Unified in the Wine prefix of each game that asks for it and has the EAX fix.",
+  none: "None of your games with EAX restored ask for EAX Unified.",
+  lead: "Some games look for Creative's eax.dll, which Wine doesn't provide. This puts Creative's EAX Unified in the Wine prefix of each game that asks for it and has EAX restored.",
   states: { have: "Installed", lack: "Not installed" },
   willDo: { have: "Nothing to do", lack: "Will install" },
   working: "Installing…",
@@ -409,7 +409,7 @@ export const eaxUnifiedTable = {
 
 export const soundLogTable = {
   ...bulkCommon,
-  lead: "The sound log records what the EAX fix does while a game runs, which mainly helps when reporting a bug. Turn it on or off for each game below, choose how much it records, then apply.",
+  lead: "The sound log records how a game's sound is handled while it runs, which mainly helps when reporting a bug. Turn it on or off for each game below, choose how much it records, then apply.",
   now: "Sound log now",
   states: { have: "On", lack: "Off" },
   willDo: { have: "Will turn off", lack: "Will turn on" },
@@ -430,8 +430,8 @@ export const soundLogTable = {
       foundAll: (size: string) => `The log files for all games take up ${size}.`,
       want: "I want to delete these logs",
       understand: "I understand they can't be recovered",
-      keep: "A deleted log can't be brought back, so keep any you still need for a bug report. The games and the EAX fix aren't touched.",
-      keepAll: (n: number) => `This deletes the log files of ${n === 1 ? "1 game" : `${n} games`}. A deleted log can't be brought back, so keep any you still need for a bug report. The games and the EAX fix aren't touched.`,
+      keep: "A deleted log can't be brought back, so keep any you still need for a bug report. The games aren't touched, and EAX stays restored in them.",
+      keepAll: (n: number) => `This deletes the log files of ${n === 1 ? "1 game" : `${n} games`}. A deleted log can't be brought back, so keep any you still need for a bug report. The games aren't touched, and EAX stays restored in them.`,
       phraseAll: "delete all logs",
       confirmBefore: "Type",
       confirmAfter: "to confirm.",

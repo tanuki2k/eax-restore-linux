@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const BUSY: &str = "The EAX fix is busy with another task. Try again in a moment.";
+const BUSY: &str = "Another task is still running. Try again in a moment.";
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct StepDto {

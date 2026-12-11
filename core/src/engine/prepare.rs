@@ -486,7 +486,7 @@ impl Facts {
         let files = if self.linux_build {
             (
                 false,
-                "the Linux version, which the EAX fix can't work with".to_string(),
+                "the Linux version, which EAX can't be restored on".to_string(),
             )
         } else {
             let arch = self

@@ -267,7 +267,7 @@
 
           <div class="a-status">
           {#if box && game}
-            <div class="status {box.tone}">
+            <div class="status {box.tone}" class:stepped={box.steps.length > 0}>
               <span class="mark" aria-hidden="true">{box.mark}</span>
               <div class="said">
                 <h2>{box.title}</h2>
@@ -560,8 +560,13 @@
   .said { min-width: 0; overflow-wrap: anywhere; }
   h2 { font-size: 15px; font-weight: 600; line-height: 24px; }
   .said p { color: var(--mute); }
-  ol { display: grid; gap: 2px; margin-top: 6px; padding: 0; list-style-position: inside; }
-  ol li::marker { color: var(--c); font-weight: 600; }
+  /* Steps are what the player has to do, so they read in the main text colour at a comfortable line length; the one-line intro above them stays quiet. */
+  .stepped .said > p:first-of-type { margin-bottom: 4px; }
+  ol { display: grid; gap: 8px; margin-top: 10px; padding: 0; list-style: none; counter-reset: step; max-width: 62ch; color: var(--text); line-height: 1.55; }
+  ol li { display: grid; grid-template-columns: 22px minmax(0, 1fr); counter-increment: step; }
+  ol li::before { content: counter(step) "."; color: var(--c); font-weight: 700; font-variant-numeric: tabular-nums; }
+  /* Beside the steps the button would squeeze them into a narrow column, so it drops below. */
+  .stepped .acts { grid-column: 2; justify-self: start; margin-top: 12px; }
   .extra { margin-top: 6px; }
   .extra b { font-weight: 600; }
   .acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; align-self: center; justify-content: flex-end; }

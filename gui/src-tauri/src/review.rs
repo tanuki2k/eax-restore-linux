@@ -177,12 +177,10 @@ pub fn review_uninstall(
     home: &Path,
 ) -> Result<UninstallDto, String> {
     with_session(sessions, key, |s| {
-        let view = s.panel.uninstall_view().ok_or_else(|| {
-            format!(
-                "Couldn't find anything from the EAX fix to remove from {}.",
-                s.panel.name
-            )
-        })?;
+        let view = s
+            .panel
+            .uninstall_view()
+            .ok_or_else(|| format!("Couldn't find anything to remove from {}.", s.panel.name))?;
         let out = uninstall_dto(&s.panel.name, &view, home);
         s.pending = Some(Pending::Uninstall(view));
         Ok(out)
@@ -280,7 +278,7 @@ mod tests {
         open(&w, &ss);
         let r = review_install(&ss, &w.key).unwrap();
         assert_eq!(r.title, "Install");
-        assert_eq!(r.heading, "Ready to install the EAX fix for Test Game:");
+        assert_eq!(r.heading, "Ready to restore EAX in Test Game:");
         assert!(r
             .lines
             .iter()
@@ -299,10 +297,8 @@ mod tests {
         open(&w, &ss);
         let r = review_install(&ss, &w.key).unwrap();
         assert!(r.caution);
-        assert!(r
-            .heading
-            .ends_with("Ready to install the EAX fix for Test Game:"));
-        assert!(r.heading.len() > "Ready to install the EAX fix for Test Game:".len());
+        assert!(r.heading.ends_with("Ready to restore EAX in Test Game:"));
+        assert!(r.heading.len() > "Ready to restore EAX in Test Game:".len());
     }
 
     #[test]

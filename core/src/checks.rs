@@ -84,12 +84,12 @@ pub fn unwritable_problem(facts: &Facts, home: &Path, again: &str) -> Option<Str
         _ => format!("Your user doesn't have permission to write there. Fix the folder's permissions, then {again}."),
     };
     Some(format!(
-        "{} can't be written to, so the EAX fix can't be installed. {why}",
+        "{} can't be written to, so EAX can't be restored. {why}",
         library::tilde(dir, home)
     ))
 }
 
-/// The programs the EAX fix needs that aren't installed, and what for, as
+/// The programs restoring EAX needs that aren't installed, and what for, as
 /// the script's preflight says it. `again` ends the advice, as for
 /// `unwritable_problem`.
 pub fn tools_problem(facts: &Facts, name: &str, again: &str) -> Option<String> {
@@ -120,7 +120,7 @@ pub fn tools_problem(facts: &Facts, name: &str, again: &str) -> Option<String> {
         ("aren't", "them")
     };
     Some(format!(
-        "{} {verb} installed, and the EAX fix needs {it} to {}. Install {it} with your distro's package manager, then {again}.",
+        "{} {verb} installed, and restoring EAX needs {it} to {}. Install {it} with your distro's package manager, then {again}.",
         join(&names),
         join(&uses)
     ))
@@ -201,12 +201,12 @@ mod tests {
         f.missing_tools = vec!["unzip"];
         assert_eq!(
             tools_problem(&f, "Thief", "try again").unwrap(),
-            "unzip isn't installed, and the EAX fix needs it to unpack its files. Install it with your distro's package manager, then try again."
+            "unzip isn't installed, and restoring EAX needs it to unpack its files. Install it with your distro's package manager, then try again."
         );
         f.missing_tools = vec!["curl", "unzip", "winetricks"];
         assert_eq!(
             tools_problem(&f, "Thief", "try again").unwrap(),
-            "curl, unzip and winetricks aren't installed, and the EAX fix needs them to download and unpack its files and make changes in Thief's Wine prefix. Install them with your distro's package manager, then try again."
+            "curl, unzip and winetricks aren't installed, and restoring EAX needs them to download and unpack its files and make changes in Thief's Wine prefix. Install them with your distro's package manager, then try again."
         );
     }
 

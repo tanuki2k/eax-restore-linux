@@ -187,7 +187,7 @@ pub fn queue(
     })?;
     sessions
         .lock()
-        .map_err(|_| "The EAX fix is busy with another task. Try again in a moment.")?
+        .map_err(|_| "Another task is still running. Try again in a moment.")?
         .insert(
             key.to_string(),
             Session {

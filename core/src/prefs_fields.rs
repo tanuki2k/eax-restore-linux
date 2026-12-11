@@ -74,7 +74,7 @@ impl Field {
                 ),
                 (
                     "Patched",
-                    "The game list starts with the games that have the EAX fix.",
+                    "The game list starts with the games that have EAX restored.",
                 ),
                 (
                     "Favourites",

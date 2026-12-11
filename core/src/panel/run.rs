@@ -588,7 +588,7 @@ impl Worker {
                 }
                 if !r.failures.is_empty() {
                     return Err(format!(
-                        "The EAX fix isn't fully installed, so {name} may run without it or fail to start. Fix what's listed under Warnings, then install again, or uninstall to remove what was put in."
+                        "EAX isn't fully restored, so {name} may run without it or fail to start. Fix what's listed under Warnings, then install again, or uninstall to remove what was put in."
                     ));
                 }
             }
@@ -691,7 +691,7 @@ impl Worker {
             }
             Job::Speakers(new) => {
                 let Some(inst) = inst else {
-                    return Err("The EAX fix isn't installed.".into());
+                    return Err("EAX isn't restored.".into());
                 };
                 let (failed, report) = self
                     .with_host(facts, game, &cache, |h| {
@@ -799,16 +799,16 @@ impl Worker {
                     uninstall::execute(&survey, &choices, &mut h, &when)
                 };
                 if r.fully_uninstalled {
-                    lines.push(format!("The EAX fix is removed from {name}."));
+                    lines.push(format!("EAX is no longer restored in {name}."));
                 } else if r.partly_uninstalled {
                     self.title = Some("Partly uninstalled");
                     let kept = uninstall::kept_parts(&r.launcher_kept, &r.settings_kept);
                     lines.push(format!(
-                        "The EAX fix is removed from {name}, apart from {}, which you chose to keep.",
+                        "EAX is no longer restored in {name}, apart from {}, which you chose to keep.",
                         kept.join(" and ")
                     ));
                 } else {
-                    return Err(format!("Some of the EAX fix is still in {name}, listed under Warnings. Uninstall again to try those once more."));
+                    return Err(format!("EAX is still partly restored in {name}, with what's left listed under Warnings. Uninstall again to try those once more."));
                 }
             }
         }
