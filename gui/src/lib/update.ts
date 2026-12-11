@@ -5,23 +5,28 @@ interface Storage {
   setItem(key: string, value: string): void;
 }
 
-/** Whether to show the banner: there's a newer build and the player hasn't already dismissed it. */
-export const offered = (build: number | null, dismissedBuild: number): boolean => build !== null && build > dismissedBuild;
+/** Whether to show the banner: there's a newer build and the player hasn't already dismissed that one. */
+export const offered = (id: string | null, dismissedId: string): boolean => id !== null && id !== dismissedId;
 
-/** The newest build the player dismissed, or 0. */
-export function dismissed(storage: Storage): number {
+/** The build or version the player last dismissed, or "". */
+export function dismissed(storage: Storage): string {
   try {
-    const n = Number(storage.getItem(KEY));
-    return Number.isInteger(n) && n > 0 ? n : 0;
+    return storage.getItem(KEY) ?? "";
   } catch {
-    return 0;
+    return "";
   }
 }
 
-export function dismiss(storage: Storage, build: number): void {
+export function dismiss(storage: Storage, id: string): void {
   try {
-    storage.setItem(KEY, String(build));
+    storage.setItem(KEY, id);
   } catch {
     // It just comes back next time.
   }
+}
+
+/** "9.4 of 15.1 MB", or just "9.4 MB" when the total isn't known. */
+export function sizeText(done: number, total: number | null): string {
+  const mb = (n: number) => (n / 1_000_000).toFixed(1);
+  return total ? `${mb(done)} of ${mb(total)} MB` : `${mb(done)} MB`;
 }

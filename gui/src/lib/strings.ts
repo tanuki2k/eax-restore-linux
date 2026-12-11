@@ -915,6 +915,15 @@ export const updateBanner = {
   text: "A newer version of EAXhumed is out.",
   open: "Open the releases page",
   dismiss: "Dismiss",
+  install: "Update now",
+  cancel: "Cancel",
+  downloading: (label: string) => `Downloading ${label}…`,
+  ready: (label: string) => `${label} is installed. Restart EAXhumed to use it.`,
+  restart: "Restart now",
+  later: "Later",
+  failed: "Couldn't update. Your current version is unchanged.",
+  retry: "Try again",
+  cantInstall: "This copy can't update itself.",
 } as const;
 
 export const welcome = {

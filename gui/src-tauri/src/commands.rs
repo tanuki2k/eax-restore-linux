@@ -480,19 +480,83 @@ pub fn app_identity(app: tauri::AppHandle) -> crate::update::Identity {
     )
 }
 
-/// The newer build number on the release, or none: no newer build, no number in this build, offline or switched off.
+/// The newer build the player can be offered, or none: no newer build, a build with no channel, offline or switched off.
+fn find_update(app: &tauri::AppHandle) -> Option<crate::update::Offer> {
+    let skip = std::env::var("EAX_RESTORE_SKIP_UPDATE_CHECK").ok();
+    let channel = crate::update::channel(
+        crate::update::local_build(),
+        crate::update::stable_build(),
+        &app.package_info().version.to_string(),
+    );
+    let mut offer = crate::update::check(
+        channel,
+        crate::update::skipped(skip.as_deref()),
+        &crate::update::curl_text,
+    )?;
+    offer.can_install = crate::update::self_target().is_some();
+    Some(offer)
+}
+
 #[tauri::command]
-pub async fn check_update() -> Result<Option<u32>, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        let skip = std::env::var("EAX_RESTORE_SKIP_UPDATE_CHECK").ok();
-        crate::update::check(
-            crate::update::local_build(),
-            crate::update::skipped(skip.as_deref()),
+pub async fn check_update(app: tauri::AppHandle) -> Result<Option<crate::update::Offer>, String> {
+    tauri::async_runtime::spawn_blocking(move || find_update(&app))
+        .await
+        .map_err(|e| format!("The update check stopped unexpectedly ({e})."))
+}
+
+/// Set while a download should stop; "Cancel" sets it.
+static CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Where the updated program is, once installed. The running one's own path no longer names it.
+static INSTALLED: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// Downloads the newer build and replaces the program this app is running from. It looks the
+/// offer up again here, so the window can't point it at another address. Progress goes to the
+/// window as `update-progress` events carrying `[bytes so far, total or null]`.
+#[tauri::command]
+pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Emitter;
+    tauri::async_runtime::spawn_blocking(move || {
+        let offer = find_update(&app).ok_or("There's no newer version to install.")?;
+        let target =
+            crate::update::self_target().ok_or("This copy of the app can't update itself.")?;
+        CANCEL.store(false, std::sync::atomic::Ordering::Relaxed);
+        let total = crate::update::content_length(&format!("{}/{}", offer.base, target.asset));
+        crate::update::install(
+            &offer.base,
+            &target,
             &crate::update::curl_text,
-        )
+            &|url, to| {
+                crate::update::curl_file(url, to, &CANCEL, &|done| {
+                    let _ = app.emit("update-progress", (done, total));
+                })
+            },
+        )?;
+        let _ = INSTALLED.set(target.path);
+        Ok(())
     })
     .await
-    .map_err(|e| format!("The update check stopped unexpectedly ({e})."))
+    .map_err(|e| format!("The update stopped unexpectedly ({e})."))?
+}
+
+/// Stops a download that `install_update` is running.
+#[tauri::command]
+pub fn cancel_update() {
+    CANCEL.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Starts the updated program and closes this one.
+#[tauri::command]
+pub fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
+    let target = INSTALLED.get().ok_or("There's no updated copy to start.")?;
+    // host_env::command drops the old AppImage's variables, so the new one sets its own.
+    eax_restore::host_env::command(target)
+        .stdin(std::process::Stdio::null())
+        .spawn()
+        .map_err(|_| {
+            "Couldn't restart EAXhumed. Open it again yourself to use the new version.".to_string()
+        })?;
+    app.exit(0);
+    Ok(())
 }
 
 /// Opens the project's releases page. The address is fixed here; the window can't choose one.

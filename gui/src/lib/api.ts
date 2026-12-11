@@ -320,8 +320,17 @@ export const appBuild = (): Promise<string | null> => invoke("app_build");
 /** What the welcome dialog remembers this build by: a nightly's number, else the version (which names its notes). */
 export interface AppIdentity { key: string; label: string; version: string | null }
 export const appIdentity = (): Promise<AppIdentity> => invoke("app_identity");
-/** The newer build number on the release, or null when there is none to offer. */
-export const checkUpdate = (): Promise<number | null> => invoke("check_update");
+/** A newer build: `id` is what a dismissal remembers, `canInstall` whether this copy can replace itself. */
+export interface UpdateOffer {
+  id: string;
+  label: string;
+  can_install: boolean;
+}
+/** The newer build, or null when there is none to offer. */
+export const checkUpdate = (): Promise<UpdateOffer | null> => invoke("check_update");
+export const installUpdate = (): Promise<void> => invoke("install_update");
+export const cancelUpdate = (): Promise<void> => invoke("cancel_update");
+export const restartApp = (): Promise<void> => invoke("restart_app");
 export const openReleasesPage = (): Promise<void> => invoke("open_releases_page");
 /** The same for the Editor's profiles. */
 export const fetchEditorCovers = (): Promise<number> => invoke("fetch_editor_covers");
@@ -465,3 +474,7 @@ export const openUrl = (url: string): Promise<void> => invoke("open_url", { url 
 export async function onSubmitUpdate(cb: (u: { id: string; phase: SubmitPhase }) => void): Promise<() => void> {
   return listen<{ id: string; phase: SubmitPhase }>("submit-update", (e) => cb(e.payload));
 }
+
+/** Bytes downloaded so far and the total, when the server gave one, while an update downloads. */
+export const onUpdateProgress = (f: (done: number, total: number | null) => void): Promise<() => void> =>
+  listen<[number, number | null]>("update-progress", (e) => f(e.payload[0], e.payload[1]));
