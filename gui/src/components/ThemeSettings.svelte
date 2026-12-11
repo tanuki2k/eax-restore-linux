@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from "./ui/Section.svelte";
   import { SYSTEM } from "../lib/theme";
   import { setTheme, theme } from "../lib/theme.svelte";
   import { DEFAULT_THEME, THEMES, type Theme } from "../lib/themes";
@@ -22,8 +23,7 @@
   </button>
 {/snippet}
 
-<div class="sect">
-  <h2>{t.heading}</h2>
+<Section title={t.heading}>
   <Card>
     <p class="mute">{t.help}</p>
     {#each [["dark", t.groups.dark], ["light", t.groups.light]] as [scheme, label]}
@@ -44,11 +44,9 @@
       </div>
     {/each}
   </Card>
-</div>
+</Section>
 
 <style>
-  .sect { display: grid; gap: 10px; }
-  h2 { font-size: 15px; font-weight: 600; }
   h3 { margin: 16px 0 10px; color: var(--mute); font-size: var(--fs-small); font-weight: 500; }
   .mute { color: var(--mute); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from "./ui/Section.svelte";
   import { onMount } from "svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { getEditor, setEditor, updateGameFiles, type EditorState } from "../lib/api";
@@ -66,8 +67,7 @@
   });
 </script>
 
-<div class="sect">
-  <h2>{t.heading}</h2>
+<Section title={t.heading}>
   <Card>
     <Row label={t.mode} hint={t.modeHelp}>
       <Toggle label={t.mode} checked={current?.enabled ?? false} onchange={() => apply(!(current?.enabled ?? false), clone)} />
@@ -98,11 +98,9 @@
     {/if}
   </Card>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-</div>
+</Section>
 
 <style>
-  .sect { display: grid; gap: 10px; }
-  h2 { font-size: 15px; font-weight: 600; }
   .error { color: var(--red); }
   .inline { display: flex; gap: 8px; padding-bottom: 9px; }
   .inline input { flex: 1 1 auto; min-width: 0; }

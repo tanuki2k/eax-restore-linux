@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from "./ui/Section.svelte";
   import { onMount } from "svelte";
   import { appIdentity, openPlace, openReleasesPage } from "../lib/api";
   import { advancedSettings as t } from "../lib/strings";
@@ -24,17 +25,15 @@
   });
 </script>
 
-<div class="sect">
-  <h2>{t.files}</h2>
+<Section title={t.files}>
   <Card>
     <p class="mute">{t.filesHelp}</p>
     <Row label={t.logs}><Button onclick={() => run(openPlace("logs"))}>{t.open}</Button></Row>
     <Row label={t.settingsFolder}><Button onclick={() => run(openPlace("settings"))}>{t.open}</Button></Row>
   </Card>
-</div>
+</Section>
 
-<div class="sect">
-  <h2>{t.about}</h2>
+<Section title={t.about}>
   <Card>
     {#if label}<Row label={t.version}><span>{label}</span></Row>{/if}
     <Row label={t.welcome} hint={t.welcomeHelp}>
@@ -45,11 +44,9 @@
     </Row>
   </Card>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-</div>
+</Section>
 
 <style>
-  .sect { display: grid; gap: 10px; }
-  h2 { font-size: 15px; font-weight: 600; }
   .mute { margin-bottom: 8px; color: var(--mute); }
   .error { color: var(--red); }
 </style>

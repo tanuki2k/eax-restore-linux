@@ -39,6 +39,7 @@
 
 {#if layout === "grid"}
   <article class="card">
+   <div class="face">
     <div class="art">
       <button class="open" class:muted onclick={() => onopen(game)} aria-label={game.name}>
         <Cover art={game.art} name={game.name} />
@@ -56,6 +57,7 @@
     </div>
     {#if game.store}<span class="store">{storeLabel(game.store)}</span>{/if}
     {#if !tags}<div class="over" class:fav={game.favourite}>{@render star()}</div>{/if}
+   </div>
   </article>
 {:else}
   <div class="row">
@@ -79,16 +81,22 @@
 {/if}
 
 <style>
-  .card { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  /* Hovering a card lifts it and brings up a 2px brass edge: its own border plus a 1px ring outside it,
-     so the art can't cover it. Not a separate overlay: while one fades, WebKit gives it a layer of its own
-     and rounds that to a different width from the card's, thinning the right edge. */
+  /* The edge is a frame, not a border: the card is a rounded block of edge colour with 1px of padding, and the face inside is
+     clipped to the matching inner curve (outer radius minus the edge). Nothing sits on the outer curve but the frame's own
+     colour, so the corners are as thick and as bright as the straight sides over any cover, dark or pale, and a hover only has to
+     change the frame's colour: no second line, no layout change. */
+  .card { --edge: 1px; padding: var(--edge); border-radius: var(--r-card); background: var(--line); }
+  .face { position: relative; overflow: hidden; border-radius: calc(var(--r-card) - var(--edge)); background: var(--panel);
+    /* The cover's colour filter puts it on a layer of its own, which WebKit can draw past a rounded overflow; the clip path doesn't care. */
+    clip-path: inset(0 round calc(var(--r-card) - var(--edge))); }
+  .face :global(.frame), .face :global(.fallback) { border-radius: 0; }
   @media (prefers-reduced-motion: no-preference) {
-    .card { transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease; }
+    .card { transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease; }
     .row { transition: background-color 0.12s ease; }
     .muted { transition: filter 0.3s ease; }
   }
-  .card:hover { transform: translateY(-3px); border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass), 0 10px 22px -10px #000c; }
+  /* Resting the edge is 1px; hovered it is 2px. The extra pixel comes out of the margin, so the face inside keeps its size and place. */
+  .card:hover { --edge: 2px; margin: -1px; transform: translateY(-3px); background: var(--brass); box-shadow: 0 10px 22px -10px #000c; }
   .row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .open { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; cursor: pointer; }
   .body { display: grid; gap: 9px; padding: 12px 13px 14px; }

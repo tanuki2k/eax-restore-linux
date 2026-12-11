@@ -23,6 +23,7 @@
   import Button from "./ui/Button.svelte";
   import Card from "./ui/Card.svelte";
   import Pill from "./ui/Pill.svelte";
+  import Banner from "./ui/Banner.svelte";
   import ListHead from "./ui/ListHead.svelte";
   import ListToolbar from "./ui/ListToolbar.svelte";
   import RowList from "./ui/RowList.svelte";
@@ -176,9 +177,11 @@
   >
     {#snippet banner()}
       {#if deleted}
-        <div class="done" role="status" transition:fade={{ duration: still ? 0 : 180 }}>
-          <span>{deleted}</span>
-          <button type="button" class="quiet" onclick={() => (deleted = null)}>{t.dismiss}</button>
+        <div class="done" transition:fade={{ duration: still ? 0 : 180 }}>
+          <Banner tone="good" inline>
+            <span>{deleted}</span>
+            <button type="button" class="quiet" onclick={() => (deleted = null)}>{t.dismiss}</button>
+          </Banner>
         </div>
       {/if}
     {/snippet}
@@ -258,7 +261,7 @@
 <style>
   .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }
   .btns { display: flex; gap: 8px; }
-  .done { display: flex; margin-top: 12px; gap: 12px; align-items: center; justify-content: space-between; padding: 9px 14px; border: 1px solid var(--teal-line); border-radius: var(--r-card); background: var(--teal-bg); }
+  .done { margin-top: 12px; }
   /* Fixed cells so the pills, Uninstall buttons and prefix buttons line up down the page whichever games have EAX. */
   .name { min-width: 0; overflow-wrap: anywhere; }
   .chip { display: flex; justify-content: flex-end; }

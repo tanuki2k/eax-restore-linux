@@ -3,6 +3,7 @@
   import { cancelUpdate, checkUpdate, installUpdate, onUpdateProgress, openReleasesPage, restartApp, type UpdateOffer } from "../lib/api";
   import { dismiss, dismissed, offered, sizeText } from "../lib/update";
   import { updateBanner as t } from "../lib/strings";
+  import Banner from "./ui/Banner.svelte";
   import Button from "./ui/Button.svelte";
 
   let offer: UpdateOffer | null = $state(null);
@@ -55,7 +56,7 @@
 </script>
 
 {#if offer && offered(offer.id, skipped)}
-  <div class="banner" class:bad={phase === "failed"} class:good={phase === "ready"} role="status">
+  <Banner tone={phase === "failed" ? "bad" : phase === "ready" ? "good" : "brass"}>
     {#if phase === "installing"}
       <span>{t.downloading(offer.label)} <small>{sizeText(done, total)}</small></span>
       <progress value={total ? done : undefined} max={total ?? undefined}></progress>
@@ -77,14 +78,11 @@
       {/if}
       <Button onclick={hide}>{t.dismiss}</Button>
     {/if}
-  </div>
+  </Banner>
 {/if}
 
 <style>
-  .banner { display: flex; gap: 10px; align-items: center; padding: 8px 28px; border-bottom: 1px solid var(--line); background: var(--brass-bg); color: var(--text); font-size: 13px; }
-  .banner span { flex: 1; }
+  span { flex: 1; }
   progress { flex: 0 0 200px; height: 8px; accent-color: var(--brass); }
-  .banner small { color: var(--mute); margin-left: 6px; }
-  .banner.good { background: color-mix(in srgb, var(--teal) 14%, transparent); }
-  .banner.bad { background: color-mix(in srgb, var(--red) 14%, transparent); }
+  small { color: var(--mute); margin-left: 6px; }
 </style>

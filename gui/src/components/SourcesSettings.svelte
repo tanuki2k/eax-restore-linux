@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from "./ui/Section.svelte";
   import { onMount } from "svelte";
   import { getSources, setSource, type LibrarySource } from "../lib/api";
   import { sourceSettings as t } from "../lib/strings";
@@ -33,8 +34,7 @@
   onMount(refresh);
 </script>
 
-<div class="sect">
-  <h2>{t.heading}</h2>
+<Section title={t.heading}>
   <Card>
     <p class="mute">{t.help}</p>
     {#each rows as row (row.key)}
@@ -44,11 +44,9 @@
     {/each}
   </Card>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-</div>
+</Section>
 
 <style>
-  .sect { display: grid; gap: 10px; }
-  h2 { font-size: 15px; font-weight: 600; }
   .mute { margin-bottom: 8px; color: var(--mute); }
   .error { color: var(--red); }
 </style>

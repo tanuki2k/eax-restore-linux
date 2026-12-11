@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+  import Card from "../components/ui/Card.svelte";
   import { onMount } from "svelte";
   import {
     checkAgain,
@@ -326,7 +327,7 @@
             <div class="a-tabs"><Tabs {tabs} {active} onchange={(id) => (tab = id)} /></div>
             <div class="body">
               {#if active === "overview"}
-                <div class="panel card">
+                <Card>
                   <h3>{t.about}</h3>
                   <p class="mute sub">{t.aboutFor(shownStore ? storeLabel(shownStore) : "")}</p>
                   {#if !(game.description || game.store_details || delisted || game.patches || game.notes)}
@@ -342,19 +343,19 @@
                       {#if game.notes}<dt>{t.notes}</dt><dd class="pre">{game.notes}</dd>{/if}
                     </dl>
                   {/if}
-                </div>
+                </Card>
               {:else if active === "restore"}
                 {#if setupError && !setup}
                   <p class="error" role="alert">{setupError}</p>
                 {:else if !setup}
                   <p class="mute">{t.rail.loading}</p>
                 {:else if setup.gate}
-                  <div class="panel card">
+                  <Card>
                     {#each setup.gate as line}<p>{line}</p>{/each}
-                  </div>
+                  </Card>
                 {:else}
                   {#each setup.sections as sec}
-                    <div class="panel card">
+                    <Card>
                       <h3>{sec.title}</h3>
                       {#each sec.rows as row}
                         <Row dataRow={row.kind} label={row.title + (row.detected ? ` · ${ti.detected}` : "")}>
@@ -370,10 +371,10 @@
                           </div>
                         </Row>
                       {/each}
-                    </div>
+                    </Card>
                   {/each}
                   {#if setup.sound_log !== null}
-                    <div class="panel card">
+                    <Card>
                       <h3>{extras.soundLog.title}</h3>
                       <div data-row="sound_log">
                         <Row label={setup.sound_log ? extras.soundLog.on : extras.soundLog.off}>
@@ -381,11 +382,11 @@
                           <Button disabled={busy} onclick={toggleSoundLog}>{setup.sound_log ? extras.soundLog.turnOff : extras.soundLog.turnOn}</Button>
                         </Row>
                       </div>
-                    </div>
+                    </Card>
                   {/if}
                 {/if}
               {:else if active === "audio"}
-                <div class="panel card" data-row="game_settings">
+                <Card data-row="game_settings">
                   <SettingList
                     settings={game.audio_settings}
                     store={game.store ?? ""}
@@ -406,9 +407,9 @@
                   {#if game.directmusic}
                     <div class="item"><b>{tools.directMusic.title}</b><p class="mute">{tools.directMusic.blurb}</p></div>
                   {/if}
-                </div>
+                </Card>
               {:else if active === "optional"}
-                <div class="panel card">
+                <Card>
                   <SettingList
                     settings={game.optional_settings}
                     store={game.store ?? ""}
@@ -416,16 +417,16 @@
                     {busy}
                     onset={(title, on) => work(() => setTick(card.key, title, on))}
                   />
-                </div>
+                </Card>
               {:else if active === "sources"}
-                <div class="panel card">
+                <Card>
                   <h3>{t.sources}</h3>
                   {#each game.sources as source, i}
                     <button class="link" title={source.url} onclick={() => attempt(() => openSource(card.key, i))}>{source.title}</button>
                   {/each}
-                </div>
+                </Card>
               {:else if active === "checks" && status}
-                <div class="panel card">
+                <Card>
                   <h3>{t.checks.title}</h3>
                   <p class="mute sub">{t.checks.sub}</p>
                   <ul class="checks">
@@ -444,9 +445,9 @@
                     {/each}
                   </ul>
                   <div class="again"><Button disabled={checking || busy} onclick={recheck}>{ti.checkAgain}</Button></div>
-                </div>
+                </Card>
               {:else}
-                <div class="panel card">
+                <Card>
                   <dl class="places">
                     <dt>{t.gameFolder}</dt>
                     <dd>
@@ -463,14 +464,14 @@
                     </dd>
                   </dl>
                   {#if prefixDeleted}<p role="status">{prefixText.done(card.name)}</p>{/if}
-                </div>
+                </Card>
               {/if}
             </div>
           {/if}
 
         {#if session}
           <aside class="rail">
-            <div class="panel card">
+            <Card>
               <h3>{t.rail.title}</h3>
               <p class="mute sub">{t.rail.sub}</p>
               {#if setupError && !setup}
@@ -502,7 +503,7 @@
                 </div>
                 <p class="mute fine">{ti.nothingYet}</p>
               {/if}
-            </div>
+            </Card>
           </aside>
         {/if}
       </div>
@@ -538,7 +539,6 @@
   .body { grid-area: body; }
   .rail { grid-area: rail; position: sticky; top: 0; }
   .panel { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  .card { padding: 18px 20px; }
   p { margin: 0; }
   .mute { color: var(--mute); }
   .sub { margin: -8px 0 12px; font-size: var(--fs-small); }

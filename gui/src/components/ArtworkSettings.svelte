@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from "./ui/Section.svelte";
   import { onMount } from "svelte";
   import { fetchCovers, getArtKey, setArtKey } from "../lib/api";
   import { artwork as t } from "../lib/strings";
@@ -47,8 +48,7 @@
   });
 </script>
 
-<div class="sect">
-  <h2>{t.heading}</h2>
+<Section title={t.heading}>
   <Card>
     <Row label={t.key} hint={t.keyHelp}>
       <form onsubmit={(e) => { e.preventDefault(); void save(); }}>
@@ -64,11 +64,9 @@
   </Card>
   {#if note}<p class="mute" role="status">{note}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-</div>
+</Section>
 
 <style>
-  .sect { display: grid; gap: 10px; }
-  h2 { font-size: 15px; font-weight: 600; }
   form { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; justify-content: flex-end; }
   input { flex: 1 1 200px; min-width: 0; width: 240px; }
   form :global(button) { flex: none; }

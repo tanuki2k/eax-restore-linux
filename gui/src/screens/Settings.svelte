@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from "../components/ui/Section.svelte";
   import Select from "../components/ui/Select.svelte";
   import { onMount } from "svelte";
   import { chooseSetting, getSettings, loadBuilds, resetSettings, type Setting } from "../lib/api";
@@ -102,8 +103,7 @@
     {#snippet group(name: string)}
       {@const g = t.groups.find((x) => x.name === name)}
       {#if g}
-        <div class="sect">
-          <h2>{g.name}</h2>
+        <Section title={g.name}>
           <Card>
             {#each g.fields as field}
               {@const row = byField.get(field)}
@@ -124,7 +124,7 @@
             {/each}
           </Card>
           {#if name === "Builds" && lookingUp}<p class="mute">{t.loadingBuilds}</p>{/if}
-        </div>
+</Section>
       {/if}
     {/snippet}
 
@@ -179,8 +179,6 @@
   nav button:hover { color: var(--text); }
   nav button.on { border-color: var(--line-strong); background: var(--panel); color: var(--text); }
   .content { display: grid; gap: 22px; max-width: 720px; min-width: 0; }
-  .sect { display: grid; gap: 10px; }
-  h2 { font-size: 15px; font-weight: 600; }
   .mute { color: var(--mute); }
   .error { margin-bottom: 14px; color: var(--red); }
   @container (max-width: 700px) {

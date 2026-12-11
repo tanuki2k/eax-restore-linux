@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from "./ui/Section.svelte";
   import { onMount } from "svelte";
   import { cacheInfo, openPlace, type CacheInfo } from "../lib/api";
   import { formatBytes } from "../lib/format";
@@ -35,8 +36,7 @@
   onMount(refresh);
 </script>
 
-<div class="sect">
-  <h2>{t.heading}</h2>
+<Section title={t.heading}>
   <Card>
     <p class="mute">{t.help}</p>
     <Row label={t.location} hint={info?.path}>
@@ -52,11 +52,9 @@
   </Card>
   {#if note}<p class="mute" role="status">{note}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-</div>
+</Section>
 
 <style>
-  .sect { display: grid; gap: 10px; }
-  h2 { font-size: 15px; font-weight: 600; }
   .mute { color: var(--mute); }
   p.mute:first-child { margin-bottom: 8px; }
   .size { font-variant-numeric: tabular-nums; }
