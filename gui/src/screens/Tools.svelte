@@ -8,6 +8,7 @@
   import ToolTable from "../components/ToolTable.svelte";
   import { guard } from "../lib/guard.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
+  import Tile from "../components/ui/Tile.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Button from "../components/ui/Button.svelte";
   import Card from "../components/ui/Card.svelte";
@@ -92,19 +93,13 @@
       <p class="mute intro">{t.intro}</p>
       <div class="tiles">
         {#each TOOLS as item (item.id)}
-          <article class="tile">
-            <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[item.id] ?? icons["game-settings"]} /></svg></span>
-            <h3>{item.title}</h3>
-            <p class="mute">{item.blurb}</p>
-            <div><Button onclick={() => (tool = item)}>{t.open}</Button></div>
-          </article>
+          <Tile icon={icons[item.id] ?? icons["game-settings"]} title={item.title} blurb={item.blurb}>
+            <Button onclick={() => (tool = item)}>{t.open}</Button>
+          </Tile>
         {/each}
-        <article class="tile">
-          <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" /></svg></span>
-          <h3>{m.title}</h3>
-          <p class="mute">{m.blurb}</p>
-          <div><Button onclick={() => (managing = true)}>{m.open}</Button></div>
-        </article>
+        <Tile icon="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" title={m.title} blurb={m.blurb}>
+          <Button onclick={() => (managing = true)}>{m.open}</Button>
+        </Tile>
       </div>
     {/if}
   </div>
@@ -117,11 +112,5 @@
   .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
-  .tile { display: grid; gap: 8px; grid-template-rows: auto auto 1fr auto; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  .icon { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 4px; border-radius: 8px; background: var(--panel2); color: var(--brass); }
-  svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  h3 { font-size: 15px; font-weight: 600; }
-  .tile p { font-size: 13.5px; }
-  .tile div { margin-top: 6px; }
   .games { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ToolSplit from "../components/ui/ToolSplit.svelte";
   import { onMount } from "svelte";
   import {
     answerQuestion,
@@ -86,8 +87,8 @@
 
   <div class="page">
     <Stepper steps={[...ti.steps]} current={done ? 3 : 2} />
-    <div class="cols">
-      <div class="col">
+    <ToolSplit stack>
+      {#snippet main()}
         {#if result}
           {@const r = result}
           <Card title={r.ok ? r.title : t.failedTitle}>
@@ -123,9 +124,8 @@
             <OpenFolder key={card.key} />
           </div>
         {/if}
-      </div>
-
-      <div class="col">
+      {/snippet}
+      {#snippet side()}
         {#if snap}
           <Card title={ti.steps[2]}>
             <ul class="steps">
@@ -141,8 +141,8 @@
             </ul>
           </Card>
         {/if}
-      </div>
-    </div>
+      {/snippet}
+    </ToolSplit>
   </div>
 </ScrollPage>
 
@@ -162,8 +162,6 @@
 
 <style>
   .page { padding: 24px 28px 40px; }
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; align-items: start; }
-  .col { display: grid; gap: 18px; align-content: start; }
   .mute { color: var(--mute); }
   .fail { color: var(--red); }
   .bar { height: 6px; margin: 14px 0 0; border-radius: 3px; background: var(--panel2); overflow: hidden; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ToolSplit from "../components/ui/ToolSplit.svelte";
   import Select from "../components/ui/Select.svelte";
   import { onMount } from "svelte";
   import { checkAgain, openInstall, queueSoundLog, setChoice, setTick, startRun, type GameCard, type Setup } from "../lib/api";
@@ -90,6 +91,8 @@
     {:else if !setup}
       <p class="mute">{t.loading}</p>
     {:else}
+      <!-- A snippet is its own scope, where `setup` could be null again, so it reads this copy. -->
+      {@const s = setup}
       <Stepper steps={[...t.steps]} current={0} />
       <p class="mute game">{setup.name}</p>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -102,9 +105,9 @@
           </div>
         </Card>
       {:else}
-        <div class="cols">
-          <div class="col">
-            {#each setup.sections as sec}
+        <ToolSplit stack>
+          {#snippet main()}
+            {#each s.sections as sec}
               <Card title={sec.title}>
                 {#each sec.rows as row}
                   <Row dataRow={row.kind} label={row.title + (row.detected ? ` · ${t.detected}` : "")}>
@@ -149,12 +152,12 @@
               {/if}
             {/each}
 
-            {#if setup.sound_log !== null}
+            {#if s.sound_log !== null}
               <Card title={te.soundLog.title}>
                 <div data-row="sound_log">
-                  <Row label={setup.sound_log ? te.soundLog.on : te.soundLog.off}>
+                  <Row label={s.sound_log ? te.soundLog.on : te.soundLog.off}>
                     <span class="help">{te.soundLog.about}</span>
-                    <Button disabled={busy} onclick={toggleSoundLog}>{setup.sound_log ? te.soundLog.turnOff : te.soundLog.turnOn}</Button>
+                    <Button disabled={busy} onclick={toggleSoundLog}>{s.sound_log ? te.soundLog.turnOff : te.soundLog.turnOn}</Button>
                   </Row>
                 </div>
               </Card>
@@ -162,29 +165,28 @@
 
             <BottomBar>
               <span class="mute">{t.nothingYet}</span>
-              <Button kind="primary" disabled={busy || setup.stopped} onclick={() => onreview(setup?.installed ?? false)}>
-                {setup.installed ? t.reviewChanges : t.reviewInstall}
+              <Button kind="primary" disabled={busy || s.stopped} onclick={() => onreview(s.installed ?? false)}>
+                {s.installed ? t.reviewChanges : t.reviewInstall}
               </Button>
             </BottomBar>
-          </div>
-
-          <div class="col">
-            {#if setup.checks.length}
+          {/snippet}
+          {#snippet side()}
+            {#if s.checks.length}
               <Card title={t.before}>
                 <ul class="checks">
-                  {#each setup.checks as c}
+                  {#each s.checks as c}
                     <li class={c.level}>
                       <span class="mark" aria-label={t.check[c.level]}>{mark[c.level]}</span>
                       <span>{c.label}{#if c.value} <span class="mute">{c.value}</span>{/if}</span>
                     </li>
                   {/each}
                 </ul>
-                <p class="mute verdict">{setup.verdict}</p>
+                <p class="mute verdict">{s.verdict}</p>
                 <Button onclick={() => run(() => checkAgain(card.key))} disabled={busy}>{t.checkAgain}</Button>
               </Card>
             {/if}
-          </div>
-        </div>
+          {/snippet}
+        </ToolSplit>
       {/if}
     {/if}
   </div>
@@ -195,9 +197,6 @@
   .game { margin: -8px 0 16px; }
   .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; align-items: start; }
-  /* minmax(0, …): without it a long folder path widens the column past the window. */
-  .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
   .gate { display: grid; gap: 10px; }
   .checks { display: grid; gap: 8px; padding: 0; list-style: none; }
   .checks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
