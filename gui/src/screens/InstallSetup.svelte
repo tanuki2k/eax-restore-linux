@@ -8,6 +8,7 @@
   import Card from "../components/ui/Card.svelte";
   import Row from "../components/ui/Row.svelte";
   import Button from "../components/ui/Button.svelte";
+  import BottomBar from "../components/ui/BottomBar.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
   import Toggle from "../components/ui/Toggle.svelte";
 
@@ -159,12 +160,12 @@
               </Card>
             {/if}
 
-            <div class="bottom">
+            <BottomBar>
               <span class="mute">{t.nothingYet}</span>
               <Button kind="primary" disabled={busy || setup.stopped} onclick={() => onreview(setup?.installed ?? false)}>
                 {setup.installed ? t.reviewChanges : t.reviewInstall}
               </Button>
-            </div>
+            </BottomBar>
           </div>
 
           <div class="col">
@@ -207,6 +208,5 @@
   .verdict { margin: 12px 0; }
   .opt { display: grid; justify-items: end; gap: 4px; max-width: 420px; text-align: right; }
   .help { color: var(--mute); font-size: var(--fs-small); }
-  .bottom { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   :global(.focus) { outline: 2px solid var(--brass); outline-offset: 2px; }
 </style>

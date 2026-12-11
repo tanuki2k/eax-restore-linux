@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { convertFileSrc } from "@tauri-apps/api/core";
   import { fade } from "svelte/transition";
   import {
@@ -15,20 +16,36 @@
   } from "../lib/api";
   import { guard } from "../lib/guard.svelte";
   import { search } from "../lib/search";
-  import { manageText as t, prefixText, uninstall as tu } from "../lib/strings";
+  import { bulkList, manageText as t, prefixText, uninstall as tu } from "../lib/strings";
   import type { InstalledGame } from "../lib/tools";
   import PrefixDialog from "./PrefixDialog.svelte";
   import QuestionDialog from "./QuestionDialog.svelte";
   import Button from "./ui/Button.svelte";
+  import Card from "./ui/Card.svelte";
   import Pill from "./ui/Pill.svelte";
-  import Select from "./ui/Select.svelte";
+  import ListHead from "./ui/ListHead.svelte";
+  import ListToolbar from "./ui/ListToolbar.svelte";
+  import RowList from "./ui/RowList.svelte";
+  import SortButton from "./ui/SortButton.svelte";
+  import ToolFooter from "./ui/ToolFooter.svelte";
+  import ToolSplit from "./ui/ToolSplit.svelte";
 
-  let { games, onremove, onreload }: { games: InstalledGame[]; onremove: (card: GameCard) => void; onreload: () => Promise<void> } = $props();
+  let {
+    games,
+    onremove,
+    onreload,
+    ontray,
+  }: {
+    games: InstalledGame[];
+    onremove: (card: GameCard) => void;
+    onreload: () => Promise<void>;
+    /** Hands the page the bottom toolbar to draw in its footer, outside the scrolling part, or null when nothing is ticked. */
+    ontray: (tray: Snippet | null) => void;
+  } = $props();
 
-  type Filter = "all" | "installed" | "none";
-
+  const cols = "16px 34px minmax(160px, 1fr) 120px 90px 108px";
   let query = $state("");
-  let filter: Filter = $state("all");
+  let filter = $state("all");
   let deleting: GameCard | null = $state(null);
   let deleted: string | null = $state(null);
 
@@ -127,6 +144,11 @@
     await onreload();
   }
 
+  $effect(() => {
+    ontray(tray);
+    return () => ontray(null);
+  });
+
   async function answer(a: Answer) {
     question = null;
     try {
@@ -137,49 +159,46 @@
   }
 </script>
 
-{#if games.length === 0}
-  <p class="mute">{t.none}</p>
-{:else}
-  <div class="bar">
-    <div class="inner">
-      <input type="search" placeholder={t.search} aria-label={t.search} bind:value={query} />
-      <Select
-        label={t.filterLabel}
-        value={filter}
-        onchange={(id) => (filter = id as Filter)}
-        choices={[
-          { id: "all", text: t.filterAll },
-          { id: "installed", text: t.filterInstalled },
-          { id: "none", text: t.filterNone },
-        ]}
-      />
-    </div>
-    {#if deleted}
-      <div class="done" role="status" transition:fade={{ duration: still ? 0 : 180 }}>
-        <span>{deleted}</span>
-        <button type="button" class="quiet" onclick={() => (deleted = null)}>{t.dismiss}</button>
-      </div>
-    {/if}
-    <div class="cols">
-      <input class="tick" type="checkbox" aria-label={t.selectAll} disabled={guard.sending || !withEax.length}
+{#snippet mainCol()}
+  <ListToolbar
+    bind:query
+    bind:filter
+    choices={[
+      { id: "all", text: t.filterAll },
+      { id: "installed", text: t.filterInstalled },
+      { id: "none", text: t.filterNone },
+    ]}
+    search={t.search}
+    filterLabel={t.filterLabel}
+    refreshLabel={bulkList.refresh}
+    onrefresh={onreload}
+    refreshDisabled={guard.sending}
+  >
+    {#snippet banner()}
+      {#if deleted}
+        <div class="done" role="status" transition:fade={{ duration: still ? 0 : 180 }}>
+          <span>{deleted}</span>
+          <button type="button" class="quiet" onclick={() => (deleted = null)}>{t.dismiss}</button>
+        </div>
+      {/if}
+    {/snippet}
+    <ListHead {cols}>
+      <input type="checkbox" aria-label={t.selectAll} disabled={guard.sending || !withEax.length}
         checked={withEax.length > 0 && withEax.every((g) => picked.has(g.card.key))}
         onchange={(e) => { const on = e.currentTarget.checked; const next = new Set(picked); for (const g of withEax) on ? next.add(g.card.key) : next.delete(g.card.key); picked = next; }} />
       <span></span>
-      {#each [["game", t.colGame, ""], ["eax", t.colEax, "r"]] as [key, label, cls] (key)}
-        <button type="button" class="colbtn {cls}" class:on={sort === key} aria-label={t.sortBy(label)} onclick={() => sortBy(key as "game" | "eax")}>
-          {label}{#if sort === key}<span class="dir" aria-hidden="true">{descending ? "▼" : "▲"}</span>{/if}
-        </button>
-      {/each}
+      <SortButton active={sort === "game"} {descending} label={t.sortBy(t.colGame)} onclick={() => sortBy("game")}>{t.colGame}</SortButton>
+      <SortButton right active={sort === "eax"} {descending} label={t.sortBy(t.colEax)} onclick={() => sortBy("eax")}>{t.colEax}</SortButton>
       <span></span>
       <span></span>
-    </div>
-  </div>
-  <ul>
+    </ListHead>
+  </ListToolbar>
+  <RowList {cols}>
     {#each shown as g (g.card.key)}
       {@const art = g.card.icon ?? g.card.art}
       {@const p = progress[g.card.key]}
       <li>
-        <input class="tick" type="checkbox" aria-label={t.pick(g.card.name)} disabled={!has(g) || guard.sending}
+        <input type="checkbox" aria-label={t.pick(g.card.name)} disabled={!has(g) || guard.sending}
           checked={has(g) && picked.has(g.card.key)} onchange={(e) => tick(g.card.key, e.currentTarget.checked)} />
         {#if art}<img src={convertFileSrc(art)} alt="" />{:else}<span class="noart" aria-hidden="true">{g.card.name.trim().charAt(0).toUpperCase()}</span>{/if}
         <span class="name">{g.label}</span>
@@ -190,23 +209,38 @@
         <button type="button" class="quiet danger" disabled={guard.sending} title={t.prefixHint(g.card.name)} onclick={() => (deleting = g.card)}>{prefixText.button}</button>
       </li>
     {:else}
-      <li class="mute">{t.noMatch}</li>
+      <li class="span mute">{t.noMatch}</li>
     {/each}
-  </ul>
-  {#if chosen.length}
-    <div class="tray" role="region" aria-label={t.selected(chosen.length)}>
-      <div class="inner">
-        {#if confirming}
-          <span>{t.confirm(chosen.length)}</span>
-          <span class="btns"><Button onclick={() => (confirming = false)}>{t.cancel}</Button><Button kind="primary" onclick={uninstallPicked}>{t.confirmGo}</Button></span>
-        {:else}
-          <span>{t.selected(chosen.length)}</span>
-          <Button disabled={guard.sending} onclick={() => (confirming = true)}>{t.uninstallSelected(chosen.length)}</Button>
-        {/if}
-      </div>
-    </div>
-  {/if}
+  </RowList>
+{/snippet}
+
+{#snippet cardsCol()}
+  {#each t.cards as c}
+    <Card title={c.title}>
+      <ul class="tips">
+        {#each c.items as item}<li>{item}</li>{/each}
+      </ul>
+    </Card>
+  {/each}
+{/snippet}
+
+{#if games.length === 0}
+  <p class="mute">{t.none}</p>
+{:else}
+  <ToolSplit main={mainCol} side={cardsCol} />
 {/if}
+
+{#snippet tray()}
+  <ToolFooter>
+    {#if confirming}
+      <span>{t.confirm(chosen.length)}</span>
+      <span class="btns"><Button onclick={() => (confirming = false)}>{t.cancel}</Button><Button kind="primary" onclick={uninstallPicked}>{t.confirmGo}</Button></span>
+    {:else}
+      <span>{t.selected(chosen.length)}</span>
+      <Button disabled={guard.sending || !chosen.length} onclick={() => (confirming = true)}>{t.uninstallSelected(chosen.length)}</Button>
+    {/if}
+  </ToolFooter>
+{/snippet}
 
 {#if question}<QuestionDialog {question} onanswer={answer} />{/if}
 
@@ -222,38 +256,14 @@
 {/if}
 
 <style>
-  /* Pinned at the top of the scrolling part. The margins reach the page's padding (24px above, 28px beside) so the bar starts where it pins and
-     doesn't slide up when scrolling begins, and the list doesn't show past its edges. */
-  .bar { position: sticky; top: 0; z-index: 10; margin: -24px -28px 0; padding: 24px 28px 0; background: var(--bg); }
-  /* The same 900px as the list, so the filter ends where the rows do. */
-  .inner { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 900px; }
-  input { flex: 0 1 360px; min-width: 0; }
-  /* The same width as the other lists' dropdowns, whatever they show. */
-  .inner :global(.rs) { width: 150px; }
-  p { margin: 0 0 12px; }
-  /* Pinned to the bottom of the scrolling part, with the page's 28px and 24px padding cancelled so it spans the width, as the top bar does. */
-  .tray { position: sticky; bottom: 0; z-index: 10; margin: 12px -28px -24px; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--bg); }
+  .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }
   .btns { display: flex; gap: 8px; }
-  input[type="checkbox"] { flex: none; width: auto; accent-color: var(--brass); }
-  .done { display: flex; margin-top: 12px; gap: 12px; align-items: center; justify-content: space-between; max-width: 900px; padding: 9px 14px; border: 1px solid var(--teal-line); border-radius: var(--r-card); background: var(--teal-bg); }
-  /* The header rounds the top, so the list's own top edge is square and the header's bottom border is the list's top. */
-  .cols { display: grid; grid-template-columns: var(--cols); gap: 12px; align-items: center; max-width: 900px; margin-top: 12px; padding: 12px 14px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-card) var(--r-card) 0 0; background: var(--panel); color: var(--mute); font-size: 12.5px; font-weight: 500; }
-  .colbtn { display: inline-flex; gap: 5px; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .colbtn.r { justify-content: flex-end; }
-  .colbtn:hover, .colbtn.on { color: var(--text); }
-  .dir { font-size: 9px; }
-  .cols, ul { --cols: 16px 34px minmax(160px, 1fr) 120px 90px 108px; }
-  ul { max-width: 900px; margin: 0; padding: 0; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--r-card) var(--r-card); background: var(--panel); list-style: none; }
+  .done { display: flex; margin-top: 12px; gap: 12px; align-items: center; justify-content: space-between; padding: 9px 14px; border: 1px solid var(--teal-line); border-radius: var(--r-card); background: var(--teal-bg); }
   /* Fixed cells so the pills, Uninstall buttons and prefix buttons line up down the page whichever games have EAX. */
-  li { display: grid; grid-template-columns: var(--cols); gap: 12px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
-  li:first-child { border-top: 0; }
-  img, .noart { flex: none; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: var(--panel2); }
-  .noart { display: grid; place-items: center; color: var(--mute); font-weight: 600; }
   .name { min-width: 0; overflow-wrap: anywhere; }
-  .chip { display: flex; justify-content: flex-end; min-width: 120px; }
-  .act { display: flex; justify-content: flex-end; min-width: 90px; }
+  .chip { display: flex; justify-content: flex-end; }
+  .act { display: flex; justify-content: flex-end; }
   .mute { color: var(--mute); font-size: var(--fs-small); }
-  li.mute { grid-column: 1 / -1; }
   /* A plain text button: Delete prefix is the destructive one, so it stays quiet until it's pointed at. */
   .quiet { padding: 6px 8px; border: 0; border-radius: var(--r-btn); background: none; color: var(--mute); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
   .quiet:hover, .quiet:focus-visible { color: var(--text); background: var(--panel2); }

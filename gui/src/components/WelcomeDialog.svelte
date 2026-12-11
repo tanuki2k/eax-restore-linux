@@ -5,6 +5,8 @@
   import { acknowledge, due, SHOW_WELCOME } from "../lib/welcome";
   import { strings, welcome as t } from "../lib/strings";
   import Button from "./ui/Button.svelte";
+  import TextLink from "./ui/TextLink.svelte";
+  import Dialog from "./ui/Dialog.svelte";
 
   // Bundled at build time. No file for this version (every nightly) means no Changelog card.
   const files = import.meta.glob("../../../.github/release-notes/gui-v*.md", {
@@ -44,11 +46,8 @@
   const notesPage = (version: string) => `https://github.com/tanuki2k/eax-restore-linux/releases/tag/gui-v${version}`;
 </script>
 
-<svelte:window onkeydown={(e) => identity && e.key === "Escape" && close()} />
-
 {#if identity}
-  <div class="backdrop" role="presentation">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+  <Dialog id="welcome-title" role="dialog" width={560} bare onclose={close}>
       <header>
         <h2 id="welcome-title">{t.title(strings.app)}</h2>
         <span class="label">{identity.label}</span>
@@ -79,21 +78,18 @@
         {/if}
       </div>
       <footer><Button kind="primary" onclick={close}>{t.gotIt}</Button></footer>
-    </div>
-  </div>
+  </Dialog>
 {/if}
 
 {#snippet inline(parts: import("../lib/notes").Inline[])}
   {#each parts as part}
     {#if part.kind === "bold"}<strong>{part.text}</strong>
-    {:else if part.kind === "link"}<button class="link" onclick={() => open(part.href)}>{part.text}</button>
+    {:else if part.kind === "link"}<TextLink onclick={() => open(part.href)}>{part.text}</TextLink>
     {:else}{part.text}{/if}
   {/each}
 {/snippet}
 
 <style>
-  .backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); z-index: 30; }
-  .dialog { display: flex; flex-direction: column; width: min(560px, 92vw); max-height: 90vh; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
   header { padding: 18px 22px 14px; border-bottom: 1px solid var(--line); }
   h2 { font-size: 18px; font-weight: 600; }
   .label { font-size: 12px; color: var(--mute); }
@@ -102,6 +98,5 @@
   .card.warn { border-color: var(--brass-line); background: var(--brass-bg); }
   h3 { font-size: 13px; font-weight: 600; }
   ul { margin: 0; padding-left: 18px; }
-  .link { padding: 0; border: 0; background: none; color: var(--brass); font: inherit; text-decoration: underline; cursor: pointer; }
   footer { display: flex; justify-content: flex-end; padding: 14px 22px; border-top: 1px solid var(--line); }
 </style>

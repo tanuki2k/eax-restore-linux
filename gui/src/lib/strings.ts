@@ -52,6 +52,10 @@ export const addFolder = {
 } as const;
 
 export const detail = {
+  updateBuilds: {
+    text: (builds: string) => `Newer builds are available: ${builds}. Updating only replaces those files.`,
+    button: "Update builds",
+  },
   back: "Back to library",
   loading: "Loading the game…",
   store: { steam: "Steam", gog: "GOG" } as Record<string, string>,
@@ -327,7 +331,6 @@ export const musicText = {
   apply: (n: number) => (n === 0 ? "Add DirectMusic" : `Add DirectMusic to ${games(n)}`),
   addOne: "Add",
   changes: (n: number) => (n === 0 ? "Nothing to add" : `${games(n)} to add`),
-  checkAgain: "Check again",
   whatTitle: "What gets added",
   what: "These parts are installed into the game's prefix.",
   dsound: "dsound is only added to games where DSOAL isn't installed yet. Installing DSOAL later replaces that dsound.",
@@ -356,7 +359,16 @@ const bulkCommon = {
   failed: "Didn't finish",
   selected: (n: number) => `${games(n)} selected`,
   selectAll: "Select all that need it",
-  checkAgain: "Check again",
+} as const;
+
+/** What every tool's list shares: the search, the filter, the refresh button and the empty states. */
+export const bulkList = {
+  search: "Search your games",
+  filterLabel: "Show games",
+  filterAll: "All",
+  refresh: "Refresh the list",
+  noMatch: "No games match.",
+  sortBy: (column: string) => `Sort by ${column}`,
 } as const;
 
 export const vcrunTable = {
@@ -402,6 +414,27 @@ export const eaxUnifiedTable = {
         "A game that comes with its own eax.dll isn't listed.",
         "The first install downloads Creative's installer, so you need to be online.",
         "Installing EAX Unified here doesn't change a game's other settings.",
+      ],
+    },
+  ],
+} as const;
+
+export const updateBuildsTable = {
+  ...bulkCommon,
+  lead: "This swaps the DSOAL and OpenAL Soft files in each game that has EAX restored for the newest builds. Nothing else about the game's setup changes.",
+  now: "Builds",
+  states: { have: "Up to date", lack: "Update available" },
+  willDo: { have: "Nothing to do", lack: "Will update" },
+  working: "Updating…",
+  add: (n: number) => (n === 0 ? "Update builds" : `Update ${games(n)}`),
+  cards: [
+    {
+      title: "Good to know",
+      items: [
+        "Only the DSOAL and OpenAL Soft files are replaced. Settings, speakers and the launcher stay as they are.",
+        "The first update downloads the new builds, so you need to be online.",
+        "A game whose builds weren't recorded is always offered an update.",
+        "A game that's running can't be updated, so close it first.",
       ],
     },
   ],
@@ -463,7 +496,18 @@ export const soundLogTable = {
 } as const;
 
 export const manageText = {
-  title: "Manage installs",
+  title: "Uninstall",
+  cards: [
+    {
+      title: "Good to know",
+      items: [
+        "Uninstall removes the sound files EAX Restore put in the game and its prefix, and puts back the settings it changed.",
+        "Each game is uninstalled with the choices its own Uninstall page starts with.",
+        "Delete prefix removes the game's whole Wine prefix, including any saves and settings kept inside it. The game folder isn't touched.",
+        "A new prefix is made the next time you launch the game.",
+      ],
+    },
+  ],
   blurb: "Uninstall EAX from a game, or delete its Wine prefix to start fresh.",
   open: "Open",
   search: "Search your games",
@@ -482,7 +526,7 @@ export const manageText = {
   colEax: "EAX",
   sortBy: (column: string) => `Sort by ${column}`,
   selected: (n: number) => (n === 1 ? "1 game selected" : `${n} games selected`),
-  uninstallSelected: (n: number) => (n === 1 ? "Uninstall 1 game" : `Uninstall ${n} games`),
+  uninstallSelected: (n: number) => (n === 0 ? "Uninstall" : n === 1 ? "Uninstall 1 game" : `Uninstall ${n} games`),
   confirm: (n: number) =>
     n === 1
       ? "Remove the EAX files from this game? Settings are put back and the rest of the usual uninstall choices apply."
@@ -529,6 +573,10 @@ export const tools = {
   directMusic: {
     title: "DirectMusic",
     blurb: "Put Microsoft's DirectMusic into a game's prefix, for a game whose music is silent without it.",
+  },
+  updateBuilds: {
+    title: "Update builds",
+    blurb: "Swap a game's DSOAL and OpenAL Soft files for the newest builds, without reinstalling anything else.",
   },
 } as const;
 

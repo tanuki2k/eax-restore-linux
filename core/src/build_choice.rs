@@ -64,6 +64,49 @@ fn now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+/// What an update installs, as the install records it: DSOAL's newest
+/// revision (`r693`) and OpenAL Soft's pre-release with its date. None for a
+/// part the lookup doesn't know.
+pub fn newest(info: &BuildInfo) -> (Option<String>, Option<String>) {
+    let dsoal = info.catalog.dsoal.first().map(|r| r.tag.clone());
+    let openal = info.oal_latest.as_ref().map(|r| {
+        if r.date.is_empty() {
+            r.tag.clone()
+        } else {
+            format!("{} ({})", r.tag, r.date)
+        }
+    });
+    (dsoal, openal)
+}
+
+/// The version without its date: `1.25.2-650d5b81 (2026-11-26)` is the same
+/// build as `1.25.2-650d5b81`, which a numbered pick records without one.
+fn bare(v: &str) -> &str {
+    v.split(" (").next().unwrap_or(v)
+}
+
+/// Whether an update would change anything for a game with these versions
+/// recorded. A version that wasn't recorded counts as changing; one the
+/// lookup doesn't know can't be judged, so it doesn't. OpenAL Soft on its own
+/// has no DSOAL to compare.
+pub fn update_wanted(
+    dsoal_engine: bool,
+    had: (Option<&str>, Option<&str>),
+    newest: &(Option<String>, Option<String>),
+) -> bool {
+    let differs = |had: Option<&str>, now: &Option<String>| {
+        now.as_deref()
+            .is_some_and(|n| had.is_none_or(|h| bare(h) != bare(n)))
+    };
+    (dsoal_engine && differs(had.0, &newest.0)) || differs(had.1, &newest.1)
+}
+
+/// The last lookup that was saved, however old, for a page that must not
+/// wait on GitHub.
+pub fn saved(home: &std::path::Path) -> Option<BuildInfo> {
+    load_saved(home)
+}
+
 fn load_saved(home: &std::path::Path) -> Option<BuildInfo> {
     let text = std::fs::read_to_string(saved_path(home)).ok()?;
     serde_json::from_str(&text).ok()
@@ -488,6 +531,50 @@ mod tests {
         assert_eq!(
             to_build(Comp::Openal, KEEP, Some("1.25.2 (2026-11-15)")),
             Build::Numbered
+        );
+    }
+
+    #[test]
+    fn an_update_is_wanted_when_a_recorded_build_differs_or_is_unknown() {
+        let mut info = BuildInfo::default();
+        info.catalog.dsoal = vec![Release {
+            tag: "r693".into(),
+            date: String::new(),
+        }];
+        info.oal_latest = Some(Release {
+            tag: "1.25.2-650d5b81".into(),
+            date: "2026-11-26".into(),
+        });
+        let n = newest(&info);
+        assert_eq!(
+            n,
+            (
+                Some("r693".into()),
+                Some("1.25.2-650d5b81 (2026-11-26)".into())
+            )
+        );
+        let now = (Some("r693"), Some("1.25.2-650d5b81 (2026-11-26)"));
+        assert!(!update_wanted(true, now, &n), "both current");
+        assert!(
+            !update_wanted(true, (Some("r693"), Some("1.25.2-650d5b81")), &n),
+            "same build, no date"
+        );
+        assert!(
+            update_wanted(true, (Some("r650"), now.1), &n),
+            "older DSOAL"
+        );
+        assert!(
+            update_wanted(true, (now.0, Some("1.24.1")), &n),
+            "older OpenAL Soft"
+        );
+        assert!(update_wanted(true, (None, None), &n), "nothing recorded");
+        assert!(
+            !update_wanted(false, (Some("r650"), now.1), &n),
+            "OpenAL Soft alone has no DSOAL"
+        );
+        assert!(
+            !update_wanted(true, (None, None), &(None, None)),
+            "nothing known to update to"
         );
     }
 }

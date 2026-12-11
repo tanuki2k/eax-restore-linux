@@ -59,6 +59,7 @@ pub fn run() {
             commands::open_source,
             commands::get_settings,
             commands::load_builds,
+            commands::queue_update_builds,
             commands::choose_setting,
             commands::reset_settings,
             commands::open_install,

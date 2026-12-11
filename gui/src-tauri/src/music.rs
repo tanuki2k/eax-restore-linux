@@ -3,7 +3,9 @@
 //! it opens a panel with no build lookup, so nothing here goes to the network.
 
 use crate::install::{Pending, Session, Sessions};
-use crate::{model, state};
+use crate::model;
+#[cfg(test)]
+use crate::state;
 use eax_restore::engine::directmusic;
 use eax_restore::engine::install::Engine;
 use eax_restore::games::Entry;
@@ -85,19 +87,26 @@ fn row(key: String, p: &Panel) -> MusicGame {
     }
 }
 
+#[cfg(test)]
 pub fn survey(home: &Path, own_db: Option<&Path>) -> Result<MusicDto, String> {
-    let games = state::entries(home, own_db)?
+    Ok(survey_in(&state::entries(home, own_db)?, home))
+}
+
+/// The list, from the games already scanned.
+pub fn survey_in(entries: &[Entry], home: &Path) -> MusicDto {
+    let games = entries
         .iter()
         .filter_map(|e| panel(e, home, Prefs::default()).map(|p| row(key_of(e), &p)))
         .collect();
-    Ok(MusicDto {
+    MusicDto {
         games,
         parts: directmusic::parts(Engine::OpenAlSoft),
-    })
+    }
 }
 
 /// Lines up the DirectMusic job for one game. The window follows it with
 /// `start_run`.
+#[cfg(test)]
 pub fn queue(
     home: &Path,
     own_db: Option<&Path>,
@@ -105,7 +114,16 @@ pub fn queue(
     sessions: &Sessions,
     key: &str,
 ) -> Result<(), String> {
-    let entries = state::entries(home, own_db)?;
+    queue_in(&state::entries(home, own_db)?, home, prefs, sessions, key)
+}
+
+pub fn queue_in(
+    entries: &[Entry],
+    home: &Path,
+    prefs: Prefs,
+    sessions: &Sessions,
+    key: &str,
+) -> Result<(), String> {
     let panel = entries
         .iter()
         .find(|e| key_of(e) == key)

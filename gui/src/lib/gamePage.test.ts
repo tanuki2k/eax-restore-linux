@@ -14,6 +14,7 @@ const status = (over: Partial<GameStatus> = {}): GameStatus => ({
   failures: [],
   enabled: false,
   installed: [],
+  update: null,
   folder: "~/g",
   prefix: "~/p",
   ...over,

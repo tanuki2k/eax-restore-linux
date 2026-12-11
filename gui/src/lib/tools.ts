@@ -9,7 +9,7 @@ export interface Tool {
   /** The row on the setup page this tool is about. */
   row: string;
   /** Lists the games with a table of its own, instead of asking for one. */
-  table?: "vcrun" | "eax_unified" | "sound_log" | "direct_music";
+  table?: "vcrun" | "eax_unified" | "sound_log" | "direct_music" | "update_builds";
 }
 
 /** The setup page's own row names, and the two groups that aren't rows. */
@@ -20,6 +20,7 @@ export const KNOWN_ROWS = [
   "vcrun",
   "eax_unified",
   "direct_music",
+  "update_builds",
 ];
 
 export const TOOLS: Tool[] = [
@@ -29,6 +30,7 @@ export const TOOLS: Tool[] = [
   { id: "vcrun", row: "vcrun", table: "vcrun", ...t.vcrun },
   { id: "eax-unified", row: "eax_unified", table: "eax_unified", ...t.eaxUnified },
   { id: "direct-music", row: "direct_music", table: "direct_music", ...t.directMusic },
+  { id: "update-builds", row: "update_builds", table: "update_builds", ...t.updateBuilds },
 ];
 
 export interface InstalledGame {

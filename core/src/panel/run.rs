@@ -304,6 +304,7 @@ fn run_label(jobs: &[Job]) -> &'static str {
         Some(Job::Uninstall { .. }) => "Uninstall",
         Some(Job::SoundLog(_)) => "Sound log",
         Some(Job::Speakers(_)) => "Speakers",
+        Some(Job::UpdateBuilds(_)) => "Update builds for",
         Some(Job::Vcrun(_)) => "VC++ runtime",
         Some(Job::VcrunRemove(_)) => "Remove VC++ runtime from",
         Some(Job::DirectMusic(_)) => "DirectMusic",
@@ -320,6 +321,7 @@ fn titles(jobs: &[Job]) -> (&'static str, &'static str) {
         Some(Job::Vcrun(_)) if jobs.len() == 1 => {
             ("VC++ runtime installed", "VC++ runtime not installed")
         }
+        Some(Job::UpdateBuilds(_)) => ("Builds updated", "Builds not updated"),
         Some(Job::VcrunRemove(_)) => ("VC++ runtime removed", "VC++ runtime not removed"),
         Some(Job::EaxUnified(_)) if jobs.len() == 1 => {
             ("EAX Unified installed", "EAX Unified not installed")
@@ -472,6 +474,62 @@ impl Worker {
         reopened
     }
 
+    /// Gets the builds a plan names (DSOAL's newest archived revision and OpenAL
+    /// Soft's pre-release, for a numbered pick) and records their versions in it.
+    /// `done` finishes the failure sentence: "so nothing was <done>".
+    fn get_builds(
+        &mut self,
+        plan: &mut install::Plan,
+        cache: &Cache,
+        net: &mut Curl,
+        done: &str,
+    ) -> Result<(), String> {
+        self.step("Getting DSOAL and OpenAL Soft");
+        let pins = Pins::default();
+        let github = builds::Net::reachable(net);
+        let mut v = builds::lookup(cache, net, github, &pins);
+        let out = self.out.clone();
+        let answers = &self.answers;
+        let mut confirm = |label: &str| {
+            let text = format!(
+                "GitHub publishes no checksum for {label}, so the download can't be checked."
+            );
+            let ask = "Install it anyway?";
+            out.send(Msg::Question(text.clone(), ask.into(), false));
+            let yes = answers.recv().is_ok_and(|a| a != Answer::No);
+            out.answered(&text, ask, yes);
+            yes
+        };
+        plan.dsoal_build = builds::resolve_dsoal(plan.dsoal_build.clone(), cache, net, &v);
+        plan.openal_build = builds::resolve_openal(plan.openal_build.clone());
+        if plan.engine == Engine::Dsoal {
+            let got = builds::ensure_dsoal(
+                cache,
+                net,
+                &mut v,
+                plan.dsoal_build.clone(),
+                &pins,
+                &mut confirm,
+            );
+            if let Got::Failed(_) = got {
+                return Err(format!(
+                    "DSOAL couldn't be downloaded, so nothing was {done}."
+                ));
+            }
+            self.detail(&got_text("DSOAL", &got));
+        }
+        let got = builds::ensure_openal(cache, net, &v, plan.openal_build.clone(), &mut confirm);
+        if let Got::Failed(_) = got {
+            return Err(format!(
+                "OpenAL Soft couldn't be downloaded, so nothing was {done}."
+            ));
+        }
+        self.detail(&got_text("OpenAL Soft", &got));
+        plan.dsoal_version = builds::dsoal_version(&plan.dsoal_build, &v, &pins);
+        plan.openal_version = builds::openal_version(&plan.openal_build, &v);
+        Ok(())
+    }
+
     fn run(
         &mut self,
         job: Job,
@@ -496,58 +554,9 @@ impl Worker {
                 if let Some(why) = crate::checks::protontricks_problem(facts, &name) {
                     return Err(why);
                 }
-                self.step("Getting DSOAL and OpenAL Soft");
-                let pins = Pins::default();
-                let github = builds::Net::reachable(&mut net);
-                let mut v = builds::lookup(&cache, &mut net, github, &pins);
-                let out = self.out.clone();
-                let answers = &self.answers;
-                let mut confirm = |label: &str| {
-                    let text = format!(
-                        "GitHub publishes no checksum for {label}, so the download can't be checked."
-                    );
-                    let ask = "Install it anyway?";
-                    out.send(Msg::Question(text.clone(), ask.into(), false));
-                    let yes = answers.recv().is_ok_and(|a| a != Answer::No);
-                    out.answered(&text, ask, yes);
-                    yes
-                };
                 let mut plan = plan;
                 plan.log_to(self.out.log_path().as_deref());
-                plan.dsoal_build =
-                    builds::resolve_dsoal(plan.dsoal_build.clone(), &cache, &mut net, &v);
-                plan.openal_build = builds::resolve_openal(plan.openal_build.clone());
-                if plan.engine == Engine::Dsoal {
-                    let got = builds::ensure_dsoal(
-                        &cache,
-                        &mut net,
-                        &mut v,
-                        plan.dsoal_build.clone(),
-                        &pins,
-                        &mut confirm,
-                    );
-                    if let Got::Failed(_) = got {
-                        return Err(
-                            "DSOAL couldn't be downloaded, so nothing was installed.".into()
-                        );
-                    }
-                    self.detail(&got_text("DSOAL", &got));
-                }
-                let got = builds::ensure_openal(
-                    &cache,
-                    &mut net,
-                    &v,
-                    plan.openal_build.clone(),
-                    &mut confirm,
-                );
-                if let Got::Failed(_) = got {
-                    return Err(
-                        "OpenAL Soft couldn't be downloaded, so nothing was installed.".into(),
-                    );
-                }
-                self.detail(&got_text("OpenAL Soft", &got));
-                plan.dsoal_version = builds::dsoal_version(&plan.dsoal_build, &v, &pins);
-                plan.openal_version = builds::openal_version(&plan.openal_build, &v);
+                self.get_builds(&mut plan, &cache, &mut net, "installed")?;
                 let r = {
                     let log = self.out.log_path();
                     let mut on_step = sender(self.out.clone());
@@ -591,6 +600,28 @@ impl Worker {
                         "EAX isn't fully restored, so {name} may run without it or fail to start. Fix what's listed under Warnings, then install again, or uninstall to remove what was put in."
                     ));
                 }
+            }
+            Job::UpdateBuilds(mut plan) => {
+                plan.log_to(self.out.log_path().as_deref());
+                self.get_builds(&mut plan, &cache, &mut net, "updated")?;
+                let r = self.with_host(facts, game, &cache, |h| {
+                    install::update_builds(&plan, &cache, h)
+                });
+                if r.no_sources {
+                    return Err(format!(
+                        "The downloaded builds don't have {}-bit files, so nothing was updated.",
+                        plan.arch
+                    ));
+                }
+                if !r.failures.is_empty() {
+                    return Err(format!(
+                        "{name}'s builds weren't fully updated. See Warnings."
+                    ));
+                }
+                lines.push(format!(
+                    "{name} now has DSOAL {} and OpenAL Soft {}.",
+                    plan.dsoal_version, plan.openal_version
+                ));
             }
             Job::Vcrun(mut plan) => {
                 if let Some(why) = crate::checks::tools_problem(facts, &name, "try again") {

@@ -7,6 +7,7 @@
   import Card from "../components/ui/Card.svelte";
   import Row from "../components/ui/Row.svelte";
   import Button from "../components/ui/Button.svelte";
+  import BottomBar from "../components/ui/BottomBar.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
 
   let {
@@ -64,12 +65,12 @@
           {/each}
         </Card>
       {/if}
-      <div class="bottom">
+      <BottomBar>
         <span class="mute">{t.nothingYet}</span>
         {#if !review.nothing_to_do}
           <Button kind="primary" disabled={starting} onclick={start}>{review.title === "Install" ? t.start : t.apply}</Button>
         {/if}
-      </div>
+      </BottomBar>
     {/if}
   </div>
 </ScrollPage>
@@ -79,5 +80,4 @@
   .mute { color: var(--mute); }
   .error { color: var(--red); }
   .caution { margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--brass-line); border-radius: var(--r-input); background: var(--brass-bg); white-space: pre-line; }
-  .bottom { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
 </style>

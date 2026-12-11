@@ -119,6 +119,8 @@ export interface GameStatus {
   /** The library counts the fix as installed. */
   enabled: boolean;
   installed: string[];
+  /** The newest builds, when swapping them in would change this install. */
+  update: string | null;
   folder: string;
   prefix: string | null;
 }
@@ -336,6 +338,7 @@ export const openReleasesPage = (): Promise<void> => invoke("open_releases_page"
 export const fetchEditorCovers = (): Promise<number> => invoke("fetch_editor_covers");
 
 export const queueSoundLog = (key: string): Promise<void> => invoke("queue_sound_log", { key });
+export const queueUpdateBuilds = (key: string): Promise<void> => invoke("queue_update_builds", { key });
 
 export interface MusicGame {
   key: string;
@@ -346,7 +349,7 @@ export interface MusicGame {
 }
 export const directMusicSurvey = (): Promise<{ games: MusicGame[]; parts: string[] }> => invoke("directmusic_survey");
 export const queueDirectMusic = (key: string): Promise<void> => invoke("queue_directmusic", { key });
-export type BulkTool = "vcrun" | "eax_unified" | "sound_log";
+export type BulkTool = "vcrun" | "eax_unified" | "sound_log" | "update_builds";
 export type LogLevel = "basic" | "full";
 export interface BulkGame {
   key: string;
@@ -358,6 +361,10 @@ export interface BulkGame {
   levels: boolean;
   /** What the sound logs in the game folder take up. */
   log_bytes: number;
+  /** The update table: the builds the game has now. */
+  installed: string | null;
+  /** The update table: the builds it would get. */
+  newest: string | null;
 }
 export interface LogsDeleted {
   files: number;

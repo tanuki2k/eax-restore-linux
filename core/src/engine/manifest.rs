@@ -465,6 +465,28 @@ pub fn recorded_versions(manifest: &Path) -> (Option<String>, Option<String>) {
     found
 }
 
+/// Puts new build lines in place of the old ones, or right after the header
+/// when there were none, and touches no other line. An update swaps the DLLs
+/// without reinstalling, so the records of everything else must stay as they are.
+pub fn set_versions(
+    manifest: &Path,
+    engine: super::install::Engine,
+    dsoal: &str,
+    openal: &str,
+) -> Result<()> {
+    let data =
+        std::fs::read(manifest).with_context(|| format!("can't read {}", manifest.display()))?;
+    let new = version_lines(engine, dsoal, openal);
+    let old =
+        |l: &[u8]| l.starts_with(DSOAL_LINE.as_bytes()) || l.starts_with(OPENAL_LINE.as_bytes());
+    let mut kept = lines(&data).filter(|l| !old(l));
+    let mut out: Vec<&[u8]> = kept.next().into_iter().collect();
+    out.extend(new.iter().map(|l| l.as_bytes()));
+    out.extend(kept);
+    std::fs::write(manifest, joined(out.into_iter()))
+        .with_context(|| format!("can't write {}", manifest.display()))
+}
+
 pub fn append(manifest: &Path, line: &[u8]) -> Result<()> {
     use std::io::Write;
     let mut file = std::fs::OpenOptions::new()
@@ -588,6 +610,32 @@ mod tests {
         );
         start(&m, false).unwrap();
         assert_eq!(recorded_versions(&m), (None, None));
+    }
+
+    #[test]
+    fn setting_the_builds_changes_only_their_lines() {
+        use crate::engine::install::Engine;
+        let tmp = tempfile::tempdir().unwrap();
+        let m = tmp.path().join(FILE_NAME);
+        let rest = "/g/dsound.dll\nVCRUN\nLAUNCHER:steam\t7\n";
+        // Replaced where they were, with everything around them as it was.
+        std::fs::write(
+            &m,
+            format!("{HEADER}\n# DSOAL: r650\n# OpenAL Soft: 1.24.1\n{rest}"),
+        )
+        .unwrap();
+        set_versions(&m, Engine::Dsoal, "r693", "1.25.2").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&m).unwrap(),
+            format!("{HEADER}\n# DSOAL: r693\n# OpenAL Soft: 1.25.2\n{rest}")
+        );
+        // An install that never recorded them gets them after the header.
+        std::fs::write(&m, format!("{HEADER}\n{rest}")).unwrap();
+        set_versions(&m, Engine::Dsoal, "r693", "1.25.2").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&m).unwrap(),
+            format!("{HEADER}\n# DSOAL: r693\n# OpenAL Soft: 1.25.2\n{rest}")
+        );
     }
 
     use super::*;

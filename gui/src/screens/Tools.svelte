@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { listGames, type GameCard } from "../lib/api";
   import { gamesOnThisPc, installedGames, TOOLS, type InstalledGame, type Tool } from "../lib/tools";
   import { manageText as m, tools as t } from "../lib/strings";
@@ -24,6 +24,8 @@
   let loading = $state(true);
   let error: string | null = $state(null);
   let tool: Tool | null = $state(null);
+  /** The open tool's bottom toolbar, drawn below the scrolling part. */
+  let tray: Snippet | null = $state(null);
 
   async function load() {
     try {
@@ -46,6 +48,7 @@
     vcrun: "M12 4v10M8 10l4 4 4-4M5 19h14",
     "eax-unified": "M3 12h3l3-7 4 14 3-7h5",
     "direct-music": "M9 18V6l10-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z",
+    "update-builds": "M12 20V8M7 13l5-5 5 5M5 4h14",
   };
 </script>
 
@@ -56,15 +59,17 @@
     </PageHeader>
   {/snippet}
 
+  {#snippet footer()}{#if tray}{@render tray()}{/if}{/snippet}
+
   <div class="page">
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
     {#if managing}
-      {#if loading}<p class="mute">…</p>{:else}<ManageInstalls games={present} {onremove} onreload={load} />{/if}
+      {#if loading}<p class="mute">…</p>{:else}<ManageInstalls games={present} {onremove} onreload={load} ontray={(s) => (tray = s)} />{/if}
     {:else if tool?.table === "direct_music"}
-      {#if loading}<p class="mute">…</p>{:else}<DirectMusic cards={present.map((g) => g.card)} />{/if}
+      {#if loading}<p class="mute">…</p>{:else}<DirectMusic cards={present.map((g) => g.card)} ontray={(s) => (tray = s)} />{/if}
     {:else if tool?.table}
-      {#if loading}<p class="mute">…</p>{:else}<ToolTable tool={tool.table} cards={present.map((g) => g.card)} />{/if}
+      {#if loading}<p class="mute">…</p>{:else}<ToolTable tool={tool.table} cards={present.map((g) => g.card)} ontray={(s) => (tray = s)} />{/if}
     {:else if tool}
       {@const picked = tool}
       <Card title={picked.title}>

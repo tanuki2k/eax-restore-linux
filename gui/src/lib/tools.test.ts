@@ -47,9 +47,12 @@ describe("TOOLS", () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const t of TOOLS) expect(KNOWN_ROWS).toContain(t.row);
   });
+  it("opens the update tool as a table of its own", () => {
+    expect(TOOLS.find((t) => t.id === "update-builds")?.table).toBe("update_builds");
+  });
   it("covers the script's tools", () => {
     expect(TOOLS.map((t) => t.row)).toEqual(
-      expect.arrayContaining(["game_settings", "speakers", "sound_log", "vcrun", "eax_unified", "direct_music"]),
+      expect.arrayContaining(["game_settings", "speakers", "sound_log", "vcrun", "eax_unified", "direct_music", "update_builds"]),
     );
   });
 });

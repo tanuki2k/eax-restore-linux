@@ -15,6 +15,7 @@
     openInstall,
     openSource,
     queueSoundLog,
+    queueUpdateBuilds,
     setChoice,
     setFavourite,
     setTick,
@@ -146,6 +147,19 @@
     busy = true;
     try {
       await queueSoundLog(card.key);
+      await startRun(card.key);
+      onrun();
+    } catch (e) {
+      setupError = String(e);
+      busy = false;
+    }
+  }
+
+  /** Swaps the DSOAL and OpenAL Soft files for the newest builds. Like the log switch it has no review: nothing else changes. */
+  async function updateBuilds() {
+    busy = true;
+    try {
+      await queueUpdateBuilds(card.key);
       await startRun(card.key);
       onrun();
     } catch (e) {
@@ -286,6 +300,12 @@
                 {/if}
                 {#if box.recheck}<Button disabled={checking || busy} onclick={recheck}>{ti.checkAgain}</Button>{/if}
               </div>
+              {#if installed && status?.update}
+                <div class="upd">
+                  <span>{t.updateBuilds.text(status.update)}</span>
+                  <Button kind="primary" disabled={!session || !setup || checking || busy} onclick={updateBuilds}>{t.updateBuilds.button}</Button>
+                </div>
+              {/if}
             </div>
           {/if}
 
@@ -570,6 +590,8 @@
   .extra { margin-top: 6px; }
   .extra b { font-weight: 600; }
   .acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; align-self: center; justify-content: flex-end; }
+  /* A row inside the status box, under the message, for the one thing the box can offer. */
+  .upd { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 10px; padding: 9px 12px; border: 1px solid var(--brass-line); border-radius: var(--r-btn); background: var(--brass-bg); }
   .linkbtn { padding: 0; border: 0; background: none; color: var(--blue); font-size: var(--fs-small); white-space: nowrap; cursor: pointer; }
   .linkbtn:hover { text-decoration: underline; }
   @container (max-width: 640px) { .acts { grid-column: 2; justify-self: start; margin-top: 10px; } }

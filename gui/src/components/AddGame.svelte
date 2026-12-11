@@ -8,6 +8,7 @@
   import { ed, refreshRows } from "../lib/editorList.svelte";
   import { editorText as t } from "../lib/strings";
   import Button from "./ui/Button.svelte";
+  import Dialog from "./ui/Dialog.svelte";
   import Field from "./ui/Field.svelte";
 
   let { oncreated }: { oncreated: (folder: EditorFolder, id: string) => void } = $props();
@@ -53,9 +54,7 @@
   }
 </script>
 
-<div class="backdrop" role="presentation">
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="add-title">
-    <h2 id="add-title">{t.add}</h2>
+<Dialog id="add-title" title={t.add} role="dialog" width={520} onclose={() => (ed.adding = false)}>
     <form onsubmit={(e) => { e.preventDefault(); void create(); }}>
     {#if installed}
       <div class="from">
@@ -90,14 +89,10 @@
       <Button kind="primary" type="submit" disabled={!name.trim() || !id}>{t.create}</Button>
     </div>
     </form>
-  </div>
-</div>
+</Dialog>
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); }
-  .dialog { display: grid; gap: 8px; width: min(520px, 92vw); padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
   form { display: grid; gap: 8px; }
-  h2 { margin-bottom: 6px; font-size: 16px; }
   .error { color: var(--red); }
   .from { display: grid; gap: 6px; }
   .head { font-weight: 500; }

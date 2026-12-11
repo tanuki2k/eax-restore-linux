@@ -35,7 +35,6 @@
     failed: string;
     selected: (n: number) => string;
     selectAll: string;
-    checkAgain: string;
     add: (n: number) => string;
     /** Present when the table sets each game on or off with a switch, as the sound log does, and the switches wait for this button. */
     apply?: (n: number) => string;
@@ -85,11 +84,20 @@
   } from "../lib/api";
   import { formatBytes, storeLabel } from "../lib/format";
   import { guard } from "../lib/guard.svelte";
-  import { run as tr } from "../lib/strings";
+  import { search } from "../lib/search";
+  import { bulkList, run as tr } from "../lib/strings";
   import Button from "./ui/Button.svelte";
   import Toggle from "./ui/Toggle.svelte";
   import Pill from "./ui/Pill.svelte";
   import Segmented from "./ui/Segmented.svelte";
+  import Notice from "./ui/Notice.svelte";
+  import TextLink from "./ui/TextLink.svelte";
+  import ListHead from "./ui/ListHead.svelte";
+  import ListToolbar from "./ui/ListToolbar.svelte";
+  import RowList from "./ui/RowList.svelte";
+  import SortButton from "./ui/SortButton.svelte";
+  import ToolFooter from "./ui/ToolFooter.svelte";
+  import ToolSplit from "./ui/ToolSplit.svelte";
   import Card from "./ui/Card.svelte";
   import QuestionDialog from "./QuestionDialog.svelte";
   import LogDeleteDialog, { type LogDialogText } from "./LogDeleteDialog.svelte";
@@ -100,6 +108,7 @@
     load: survey,
     queue,
     side,
+    ontray,
   }: {
     cards: GameCard[];
     text: BulkText;
@@ -107,6 +116,8 @@
     queue: (key: string, action: "add" | "remove", level?: "basic" | "full") => Promise<void>;
     /** Extra cards beside the table. */
     side?: Snippet;
+    /** Hands the page the action bar to draw in its footer, outside the scrolling part, or null when there are no games. Without it the bar sits under the table. */
+    ontray?: (tray: Snippet | null) => void;
   } = $props();
 
   type Result = NonNullable<RunSnapshot["result"]>;
@@ -126,19 +137,41 @@
   /** The level picked for a game; a game not here keeps the one it has, or the basic one. */
   let picks: Record<string, "basic" | "full"> = $state({});
   let note: string | null = $state(null);
+  // Present from the start, so the bar doesn't appear once the games load.
+  $effect(() => {
+    if (!ontray) return;
+    ontray(bar);
+    return () => ontray(null);
+  });
+  let query = $state("");
+  let filter = $state("all");
+  let sort: "game" | "state" = $state("game");
+  let descending = $state(false);
   /** The log delete waiting in its confirmation dialog: the games, and the size going. */
   let confirming: { lines: Line[]; bytes: number } | null = $state(null);
 
   const switches = $derived(!!t.apply);
   const addOnly = $derived(switches && !!t.keep);
-  const chosen = $derived(rows.filter((r) => picked.has(r.row.key)));
+  const rank = (l: Line) => (l.row.state === "lack" ? 0 : l.row.state === "blocked" ? 1 : 2);
+  // Ascending puts the games that need the tool first. Ties fall back to the name so the order is stable.
+  const shown = $derived(
+    search(rows, query, (l) => l.card.name)
+      .filter((l) => filter === "all" || (l.row.state === "have") === (filter === "have"))
+      .sort((a, b) => (sort === "state" ? (rank(a) - rank(b)) * (descending ? -1 : 1) : 0) || a.card.name.localeCompare(b.card.name) * (sort === "game" && descending ? -1 : 1)),
+  );
+  function sortBy(key: "game" | "state") {
+    descending = sort === key ? !descending : false;
+    sort = key;
+  }
+  // A pick that no longer shows doesn't count.
+  const chosen = $derived(shown.filter((r) => picked.has(r.row.key)));
   const isOn = (r: Line) => want[r.row.key] ?? r.row.state === "have";
   const levelOf = (r: Line): "basic" | "full" => picks[r.row.key] ?? r.row.level ?? "basic";
   const levelChanged = (r: Line) => r.row.state === "have" && isOn(r) && !!r.row.levels && levelOf(r) !== (r.row.level ?? "basic");
   const isChanged = (r: Line) => r.row.state !== "blocked" && (isOn(r) !== (r.row.state === "have") || levelChanged(r));
-  const flipped = $derived(rows.filter(isChanged));
+  const flipped = $derived(shown.filter(isChanged));
   const logBytes = $derived(rows.reduce((n, r) => n + (r.row.logBytes ?? 0), 0));
-  const lackers = $derived(rows.filter((r) => r.row.state === "lack"));
+  const lackers = $derived(shown.filter((r) => r.row.state === "lack"));
   const work = $derived<Item[]>(
     addOnly
       ? lackers.map((line) => ({ line, action: "add" }))
@@ -157,8 +190,7 @@
         .flatMap((row) => {
           const card = cards.find((c) => c.key === row.key);
           return card ? [{ row, card }] : [];
-        })
-        .sort((a, b) => a.card.name.localeCompare(b.card.name));
+        });
       picked = lacking(rows);
       want = {};
       picks = {};
@@ -181,7 +213,14 @@
   }
 
   function switchAllOn() {
-    for (const r of rows) if (r.row.state === "lack") want[r.row.key] = true;
+    for (const r of shown) if (r.row.state === "lack") want[r.row.key] = true;
+  }
+
+  const needing = $derived(lacking(shown));
+  function pickAll(on: boolean) {
+    const next = new Set(picked);
+    for (const k of needing) on ? next.add(k) : next.delete(k);
+    picked = next;
   }
 
   function tick(key: string, on: boolean) {
@@ -276,189 +315,136 @@
     return l.row.state === "have" ? ["good", t.states.have] : ["neutral", t.states.lack];
   }
 
+  const detail = (l: Line) => (l.row.state === "blocked" && l.row.why ? t.blockedHint[l.row.why] : [where(l.card), l.row.engine].filter(Boolean).join(" · "));
+  const nextLine = (l: Line) => (l.row.state === "lack" ? [l.row.next ?? (switches ? undefined : t.willDo.lack), l.row.tag].filter(Boolean).join(", ") : "");
+  // One grid for the header and every row, so the columns line up whichever tool this is.
+  const cols = $derived([switches ? null : "16px", "34px", "minmax(160px, 1fr)", t.levels ? "118px" : null, "150px", switches ? "76px" : null].filter(Boolean).join(" "));
+
   const where = (c: GameCard) => c.via ?? (c.store ? storeLabel(c.store) : null);
 </script>
 
-<p class="lead">{t.lead}</p>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-<div class="cols">
-  <div class="col">
-    <Card>
-      {#if loading && !rows.length}
-        <p class="mute">{t.loading}</p>
-      {:else if !rows.length}
-        <p>{t.none}</p>
-      {:else}
-        {#if switches}
-          <ul class="list">
-            {#each rows as line (line.row.key)}
-              {@const { row, card } = line}
-              {@const p = progress[row.key]}
-              {@const art = card.icon ?? card.art}
-              {@const [tone, label] = chip(line, p)}
-              <li>
-                <div class="game">
-                  {#if art}<img src={convertFileSrc(art)} alt="" />{:else}<span class="noart"></span>{/if}
-                  <div>
-                    <b>{card.name}</b>
-                    <small>{row.state === "blocked" && row.why ? t.blockedHint[row.why] : [where(card), row.engine].filter(Boolean).join(" · ")}</small>
-                    {#if row.state === "lack" && (row.next || row.tag)}
-                      <small>{[row.next, row.tag].filter(Boolean).join(", ")}</small>
-                    {/if}
-                    {#if t.logs && (row.logBytes ?? 0) > 0}
-                      <small class="logs">
-                        <span>{t.logs.size(formatBytes(row.logBytes ?? 0))}</span>
-                        <button type="button" class="link" disabled={guard.sending} onclick={() => (confirming = { lines: [line], bytes: row.logBytes ?? 0 })}>{t.logs.deleteOne}</button>
-                      </small>
-                    {/if}
-                  </div>
-                </div>
-                <div class="ctl">
-                  {#if t.levels}
-                  <!-- A cell of its own, empty when there's no choice, so the pill and switch line up from row to row. -->
-                  <div class="levels">
-                    {#if t.levels && row.levels && isOn(line)}
-                    <fieldset class="bare" disabled={guard.sending}>
-                      <Segmented
-                        compact
-                        label={`${t.levels.label}: ${card.name}`}
-                        value={levelOf(line)}
-                        options={[
-                          { id: "basic", label: t.levels.basic },
-                          { id: "full", label: t.levels.full },
-                        ]}
-                        onchange={(id) => (picks[row.key] = id === "full" ? "full" : "basic")}
-                      />
-                    </fieldset>
-                    {/if}
-                  </div>
-                  {/if}
-                  <div class="chip"><Pill {tone}>{label}</Pill></div>
-                  {#if addOnly}
-                    <div class="act">
-                      {#if row.state === "lack"}
-                        <Button disabled={guard.sending} onclick={() => go([{ line, action: "add" }])}>{t.addOne}</Button>
-                      {/if}
-                    </div>
-                  {:else}
-                    <Toggle checked={isOn(line)} label={card.name} disabled={row.state === "blocked" || guard.sending} onchange={() => flip(line)} />
-                  {/if}
-                </div>
-              </li>
-              {#if p?.state === "failed"}
-                <li class="why">
-                  <div>
-                    {#each p.lines as text}<p>{text}</p>{/each}
-                    {#if p.log}<p class="mute">{tr.log}: <code>{p.log}</code></p>{/if}
-                  </div>
-                </li>
-              {/if}
-            {/each}
-          </ul>
-        {:else}
-        <table>
-          <thead>
-            <tr><th></th><th>{t.game}</th><th>{t.now}</th><th>{t.next}</th></tr>
-          </thead>
-          <tbody>
-            {#each rows as { row, card } (row.key)}
-              {@const p = progress[row.key]}
-              {@const art = card.icon ?? card.art}
-              <tr>
-                <td class="tick">
-                  {#if switches}
-                    <Toggle checked={isOn({ row, card })} label={card.name} disabled={row.state === "blocked" || guard.sending} onchange={() => flip({ row, card })} />
-                  {:else}
-                    <input
-                      type="checkbox"
-                      aria-label={card.name}
-                      checked={picked.has(row.key)}
-                      disabled={row.state === "blocked" || row.state === "have" || guard.sending}
-                      onchange={(e) => tick(row.key, e.currentTarget.checked)}
-                    />
-                  {/if}
-                </td>
-                <td>
-                  <div class="game">
-                    {#if art}<img src={convertFileSrc(art)} alt="" />{:else}<span class="noart"></span>{/if}
-                    <div>
-                      <b>{card.name}</b>
-                      <small>{[where(card), row.engine].filter(Boolean).join(" · ")}</small>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  {#if p}
-                    <span class="state" class:bad={p.state === "failed"}>
-                      {p.state === "waiting" ? t.waiting : p.state === "running" ? t.working : t.failed}
-                    </span>
-                  {:else if row.state === "blocked" && row.why}
-                    <span class="state bad">{t.blocked[row.why]}</span>
-                    <small>{t.blockedHint[row.why]}</small>
-                  {:else if row.state !== "blocked"}
-                    <span class="state" class:good={row.state === "have"} class:bad={row.state === "lack"}>{t.states[row.state]}</span>
-                  {/if}
-                </td>
-                <td class="mute">
-                  {#if row.state === "blocked"}
-                    <!-- Nothing can happen to it. -->
-                  {:else if switches}
-                    {#if isOn({ row, card }) !== (row.state === "have")}{isOn({ row, card }) ? t.willDo.lack : t.willDo.have}{/if}
-                  {:else}
-                    {row.next ?? t.willDo[row.state]}
-                    {#if row.tag}<span class="tag">{row.tag}</span>{/if}
-                  {/if}
-                </td>
-              </tr>
-              {#if p?.state === "failed"}
-                <tr class="why">
-                  <td></td>
-                  <td colspan="3">
-                    {#each p.lines as line}<p>{line}</p>{/each}
-                    {#if p.log}<p class="mute">{tr.log}: <code>{p.log}</code></p>{/if}
-                  </td>
-                </tr>
-              {/if}
-            {/each}
-          </tbody>
-        </table>
-        {/if}
+{#snippet mainCol()}
+  <ListToolbar
+    bind:query
+    bind:filter
+    choices={[
+      { id: "all", text: bulkList.filterAll },
+      { id: "lack", text: t.states.lack },
+      { id: "have", text: t.states.have },
+    ]}
+    search={bulkList.search}
+    filterLabel={bulkList.filterLabel}
+    refreshLabel={bulkList.refresh}
+    onrefresh={load}
+    refreshDisabled={loading || guard.sending}
+  >
+    <ListHead {cols}>
+      {#if !switches}
+        <input type="checkbox" aria-label={t.selectAll} disabled={guard.sending || !needing.size}
+          checked={needing.size > 0 && [...needing].every((k) => picked.has(k))} onchange={(e) => pickAll(e.currentTarget.checked)} />
       {/if}
-    </Card>
-
-    {#if rows.length}
-      <div class="bar">
-        <span class="mute">{addOnly ? t.changes?.(lackers.length) : switches ? t.changes?.(flipped.length) : t.selected(chosen.length)}</span>
-        <Button disabled={loading || guard.sending} onclick={load}>{t.checkAgain}</Button>
+      <span></span>
+      <SortButton active={sort === "game"} {descending} label={bulkList.sortBy(t.game)} onclick={() => sortBy("game")}>{t.game}</SortButton>
+      {#if t.levels}<span>{t.levels.label}</span>{/if}
+      <SortButton right active={sort === "state"} {descending} label={bulkList.sortBy(t.now)} onclick={() => sortBy("state")}>{t.now}</SortButton>
+      {#if switches}<span></span>{/if}
+    </ListHead>
+  </ListToolbar>
+  <RowList {cols}>
+    {#each shown as line (line.row.key)}
+      {@const { row, card } = line}
+      {@const p = progress[row.key]}
+      {@const art = card.icon ?? card.art}
+      {@const [tone, label] = chip(line, p)}
+      <li>
         {#if !switches}
-          <Button disabled={guard.sending} onclick={() => (picked = lacking(rows))}>{t.selectAll}</Button>
-        {:else if t.switchAll}
-          <Button disabled={guard.sending} onclick={switchAllOn}>{t.switchAll}</Button>
+          <input type="checkbox" aria-label={card.name} checked={picked.has(row.key)}
+            disabled={row.state === "blocked" || row.state === "have" || guard.sending} onchange={(e) => tick(row.key, e.currentTarget.checked)} />
         {/if}
-        {#if t.logs && logBytes > 0}
-          <Button disabled={guard.sending} onclick={() => (confirming = { lines: rows.filter((l) => (l.row.logBytes ?? 0) > 0), bytes: logBytes })}>{t.logs.deleteAll(formatBytes(logBytes))}</Button>
+        {#if art}<img src={convertFileSrc(art)} alt="" />{:else}<span class="noart" aria-hidden="true">{card.name.trim().charAt(0).toUpperCase()}</span>{/if}
+        <div class="game">
+          <b>{card.name}</b>
+          <small>{detail(line)}</small>
+          {#if nextLine(line)}<small>{nextLine(line)}</small>{/if}
+          {#if t.logs && (row.logBytes ?? 0) > 0}
+            <small class="logs">
+              <span>{t.logs.size(formatBytes(row.logBytes ?? 0))}</span>
+              <TextLink disabled={guard.sending} onclick={() => (confirming = { lines: [line], bytes: row.logBytes ?? 0 })}>{t.logs.deleteOne}</TextLink>
+            </small>
+          {/if}
+        </div>
+        {#if t.levels}
+          <!-- A cell of its own, empty when there's no choice, so the pill and switch line up from row to row. -->
+          <div class="levels">
+            {#if row.levels && isOn(line)}
+              <fieldset class="bare" disabled={guard.sending}>
+                <Segmented
+                  compact
+                  label={`${t.levels.label}: ${card.name}`}
+                  value={levelOf(line)}
+                  options={[
+                    { id: "basic", label: t.levels.basic },
+                    { id: "full", label: t.levels.full },
+                  ]}
+                  onchange={(id) => (picks[row.key] = id === "full" ? "full" : "basic")}
+                />
+              </fieldset>
+            {/if}
+          </div>
         {/if}
-        <Button kind="primary" disabled={guard.sending || !work.length} onclick={() => go(work)}>{(t.apply ?? t.add)(work.length)}</Button>
-      </div>
-      {#if note}<p class="mute" role="status">{note}</p>{/if}
-    {/if}
-  </div>
+        <div class="chip"><Pill {tone}>{label}</Pill></div>
+        {#if switches}
+          <div class="act">
+            {#if addOnly}
+              {#if row.state === "lack"}<Button disabled={guard.sending} onclick={() => go([{ line, action: "add" }])}>{t.addOne}</Button>{/if}
+            {:else}
+              <Toggle checked={isOn(line)} label={card.name} disabled={row.state === "blocked" || guard.sending} onchange={() => flip(line)} />
+            {/if}
+          </div>
+        {/if}
+      </li>
+      {#if p?.state === "failed"}
+        <li class="span why">
+          {#each p.lines as text}<p>{text}</p>{/each}
+          {#if p.log}<p class="mute">{tr.log}: <code>{p.log}</code></p>{/if}
+        </li>
+      {/if}
+    {:else}
+      <li class="span mute none">{loading ? t.loading : rows.length ? bulkList.noMatch : t.none}</li>
+    {/each}
+  </RowList>
+  {#if !ontray}{@render bar()}{/if}
+  {#if note}<p class="mute note" role="status">{note}</p>{/if}
+{/snippet}
 
-  {#if side}
-    <div class="col">{@render side()}</div>
-  {:else if t.cards}
-    <div class="col">
-      {#each t.cards as c}
-        <Card title={c.title}>
-          <ul class="tips">
-            {#each c.items as item}<li>{item}</li>{/each}
-          </ul>
-        </Card>
-      {/each}
-    </div>
-  {/if}
-</div>
+{#snippet cardsCol()}
+  {#each t.cards ?? [] as c}
+    <Card title={c.title}>
+      <ul class="tips">
+        {#each c.items as item}<li>{item}</li>{/each}
+      </ul>
+    </Card>
+  {/each}
+{/snippet}
+
+<ToolSplit main={mainCol} side={side ?? (t.cards ? cardsCol : undefined)} />
+
+{#snippet bar()}
+  <ToolFooter>
+    <span class="mute">{addOnly ? t.changes?.(lackers.length) : switches ? t.changes?.(flipped.length) : t.selected(chosen.length)}</span>
+    <span class="btns">
+      {#if switches && t.switchAll}
+        <Button disabled={guard.sending} onclick={switchAllOn}>{t.switchAll}</Button>
+      {/if}
+      {#if t.logs && logBytes > 0}
+        <Button disabled={guard.sending} onclick={() => (confirming = { lines: rows.filter((l) => (l.row.logBytes ?? 0) > 0), bytes: logBytes })}>{t.logs.deleteAll(formatBytes(logBytes))}</Button>
+      {/if}
+      <Button kind="primary" disabled={guard.sending || !work.length} onclick={() => go(work)}>{(t.apply ?? t.add)(work.length)}</Button>
+    </span>
+  </ToolFooter>
+{/snippet}
 
 {#if question}
   <QuestionDialog {question} onanswer={answer} />
@@ -479,56 +465,30 @@
 {/if}
 
 {#if blocked && guard.sending}
-  <div class="notice" role="alert">
+  <Notice>
     <p>{tr.closeBlocked}</p>
     <Button onclick={() => (blocked = false)}>{tr.keepWaiting}</Button>
     <Button onclick={() => quitNow()}>{tr.quitAnyway}</Button>
-  </div>
+  </Notice>
 {/if}
 
 <style>
-  .lead { max-width: 72ch; margin-bottom: 18px; color: var(--mute); }
   .error { margin-bottom: 10px; color: var(--red); }
   .mute { color: var(--mute); }
-  .cols { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
-  .col { display: grid; flex: 1 1 520px; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
-  .col + .col { flex: 1 1 300px; max-width: 360px; }
-  table { width: 100%; border-collapse: collapse; text-align: left; }
-  th { padding: 0 10px 10px; color: var(--mute); font-size: var(--fs-small); font-weight: 500; }
-  td { padding: 12px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
-  .tick { width: 36px; }
-  input { accent-color: var(--brass); }
-  .why td { padding-top: 0; border-top: 0; color: var(--red); overflow-wrap: anywhere; }
-  .game { display: flex; gap: 12px; align-items: center; }
-  .game img, .noart { flex: none; width: 38px; height: 38px; border-radius: 7px; object-fit: cover; background: var(--panel2); }
+  .note { margin-top: 12px; }
+  .game { min-width: 0; overflow-wrap: anywhere; }
   b { display: block; font-weight: 500; }
   small { display: block; color: var(--mute); font-size: var(--fs-small); }
-  .state::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--mute); }
-  .good::before { background: var(--teal); }
-  .bad { color: var(--warn); }
-  .bad::before { background: var(--warn); }
-  .tag { margin-left: 6px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; white-space: nowrap; }
-  .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-  .bar span { margin-right: auto; }
-  .list { margin: 0; padding: 0; list-style: none; }
-  .list li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
-  .list li:first-child { border-top: 0; padding-top: 0; }
-  .list li:last-child { padding-bottom: 0; }
-  .list .why { display: block; padding-top: 0; border-top: 0; color: var(--red); overflow-wrap: anywhere; }
-  .list .game { flex: 1 1 260px; min-width: 0; }
-  .ctl { display: flex; gap: 12px; align-items: center; margin-left: auto; }
+  li.why { padding-top: 0; border-top: 0; color: var(--red); overflow-wrap: anywhere; }
+  li.none { padding: 18px 14px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
   /* Fixed cells: the picker comes and goes with the switch, and the pill and switch shouldn't move when it does. */
-  .levels { display: flex; justify-content: flex-end; min-width: 118px; }
-  .chip { display: flex; justify-content: flex-end; min-width: 150px; }
+  .levels { display: flex; justify-content: flex-end; }
+  .chip { display: flex; justify-content: flex-end; }
   /* Empty on a game that has the tool, so the pills still line up. */
-  .act { display: flex; justify-content: flex-end; min-width: 76px; }
+  .act { display: flex; justify-content: flex-end; }
   .logs { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-variant-numeric: tabular-nums; }
   .bare { margin: 0; padding: 0; border: 0; min-width: 0; }
-  .link { padding: 0; border: 0; background: none; color: var(--brass); font: inherit; text-decoration: underline; cursor: pointer; }
-  .link:disabled { opacity: 0.5; cursor: default; }
-  .link:hover:not(:disabled) { text-decoration-thickness: 2px; }
   .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }
   code { font-family: var(--mono); }
-  .notice { position: fixed; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 8px; max-width: 380px; padding: 14px; border: 1px solid var(--brass-line); border-radius: 10px; background: var(--brass-bg); }
-  .notice p { flex-basis: 100%; }
 </style>

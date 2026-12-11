@@ -4,6 +4,7 @@
   import type { GameCard as Card } from "../lib/api";
   import {
     buildTag,
+    clickEditorSort,
     editorChips,
     editorTags,
     filterEditorRows,
@@ -12,6 +13,7 @@
     type EditorFolder,
     type EditorGroup,
     type EditorRow,
+    type EditorSort,
   } from "../lib/editor";
   import { checkCovers } from "../lib/coverCheck";
   import { fetchEditorCovers } from "../lib/api";
@@ -23,6 +25,12 @@
   import Rating from "../components/Rating.svelte";
   import Button from "../components/ui/Button.svelte";
   import Chip from "../components/ui/Chip.svelte";
+  import IconButton from "../components/ui/IconButton.svelte";
+  import ListHead from "../components/ui/ListHead.svelte";
+  import PinnedBar from "../components/ui/PinnedBar.svelte";
+  import SearchBox from "../components/ui/SearchBox.svelte";
+  import SortButton from "../components/ui/SortButton.svelte";
+  import ViewToggle from "../components/ui/ViewToggle.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
   import { wholeGrid } from "../lib/grid";
@@ -31,8 +39,10 @@
 
   const shown = $derived(sortEditorRows(filterEditorRows(ed.rows, { group: ed.group, query: ed.query, store: ed.store }), ed.sort, ed.descending));
   const chips = $derived(editorChips(ed.rows));
-  // The chips can wrap, so the list's column headers are told how tall the filter bar is.
-  let barHeight = $state(0);
+  // The class names which widths a column drops out at.
+  const columns: [EditorSort, string][] = [
+    ["name", ""], ["year", "c-year"], ["api", "c-api"], ["settings", "c-settings"], ["unverified", "c-unverified"], ["rating", ""], ["edited", ""], ["created", "c-created"],
+  ];
   const changed = $derived(ed.rows.filter((r) => buildTag(r) !== null).length);
 
   const chipLabel = (id: EditorGroup) => (id === "all" ? t.chips.all : id === "draft" ? t.chips.draft : strings.rating[id]);
@@ -84,10 +94,8 @@
     <EditorBanner />
     <PageHeader title={t.pageTitle}>
       {#snippet actions()}
-        <input class="search" type="search" placeholder={t.search} bind:value={ed.query} aria-label={t.search} />
-        <button class="add" onclick={() => (ed.adding = true)} title={t.add} aria-label={t.add}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
+        <SearchBox bind:value={ed.query} label={t.search} />
+        <IconButton icon="add" label={t.add} onclick={() => (ed.adding = true)} />
       {/snippet}
     </PageHeader>
   {/snippet}
@@ -100,34 +108,41 @@
       <Button onclick={loadEditorList}>{t.retry}</Button>
     </div>
   {:else}
-    <div class="bar" bind:offsetHeight={barHeight}>
-      <div class="chips">
-        {#each chips as c (c.id)}
-          <Chip on={ed.group === c.id} onclick={() => (ed.group = c.id)}>
-            {#if c.id === "draft"}<svg class="draftmark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /></svg>{:else if c.id !== "all"}<span class="chipicon"><Rating rating={c.id} bare /></span>{/if}{chipLabel(c.id)} {c.count}
-          </Chip>
-        {/each}
+    <div class="contain"><div class="scope">
+    <PinnedBar>
+      <div class="bar">
+        <div class="chips">
+          {#each chips as c (c.id)}
+            <Chip on={ed.group === c.id} onclick={() => (ed.group = c.id)}>
+              {#if c.id === "draft"}<svg class="draftmark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /></svg>{:else if c.id !== "all"}<span class="chipicon"><Rating rating={c.id} bare /></span>{/if}{chipLabel(c.id)} {c.count}
+            </Chip>
+          {/each}
+        </div>
+        <Select value={ed.store} label="Store" onchange={(v) => (ed.store = v)} choices={[{ id: "", text: t.anyStore }, ...Object.entries(t.stores).map(([id, text]) => ({ id, text }))]} />
+        <Select value={ed.sort} label="Sort by" onchange={(v) => { ed.sort = v as typeof ed.sort; ed.descending = startsDescending(ed.sort); }} choices={Object.entries(t.sorts).map(([id, text]) => ({ id, text }))} />
+        <ViewToggle value={ed.layout} gridLabel={library.grid} listLabel={library.list} onchange={(v) => (ed.layout = v)} />
       </div>
-      <Select value={ed.store} label="Store" onchange={(v) => (ed.store = v)} choices={[{ id: "", text: t.anyStore }, ...Object.entries(t.stores).map(([id, text]) => ({ id, text }))]} />
-      <Select value={ed.sort} label="Sort by" onchange={(v) => { ed.sort = v as typeof ed.sort; ed.descending = startsDescending(ed.sort); }} choices={Object.entries(t.sorts).map(([id, text]) => ({ id, text }))} />
-      <div class="toggle">
-        <button class:on={ed.layout === "grid"} onclick={() => (ed.layout = "grid")} aria-label={library.grid} aria-pressed={ed.layout === "grid"}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg>
-        </button>
-        <button class:on={ed.layout === "list"} onclick={() => (ed.layout = "list")} aria-label={library.list} aria-pressed={ed.layout === "list"}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-        </button>
-      </div>
-    </div>
+      {#if shown.length > 0 && ed.layout === "list"}
+        <div class="headrow">
+          <ListHead flush>
+            {#each columns as [key, cls] (key)}
+              {@const label = key === "name" ? library.columns.game : t.sorts[key]}
+              <SortButton {cls} active={ed.sort === key} descending={ed.descending} label={t.sortBy(label)} onclick={() => ({ key: ed.sort, descending: ed.descending } = clickEditorSort({ key: ed.sort, descending: ed.descending }, key))}>{label}</SortButton>
+            {/each}
+            <span>{t.columnTags}</span>
+          </ListHead>
+        </div>
+      {/if}
+    </PinnedBar>
 
-    <div class="page" style:--bar-h="{barHeight}px">
+    <div class="page" class:flush={ed.layout === "list"}>
       {#if ed.error}<p class="error" role="alert">{ed.error}</p>{/if}
       {#if ed.rebuilt}<p class="note">{t.rebuilt}</p>{/if}
       {#if ed.stale.length > 0}<p class="note">{t.stale(ed.stale)}</p>{/if}
       {#if shown.length === 0}
         <p class="note">{t.none}</p>
       {:else if ed.layout === "list"}
-        <EditorList rows={shown} sort={ed.sort} descending={ed.descending} onsort={(next) => ({ key: ed.sort, descending: ed.descending } = next)} onopen={(r) => onopen(r.folder, r.id)} />
+        <EditorList rows={shown} onopen={(r) => onopen(r.folder, r.id)} />
       {:else}
         <div class="grid" use:wholeGrid={{ min: 190, gap: 18 }}>
           {#each shown as r (r.folder + "/" + r.id)}
@@ -138,6 +153,7 @@
         </div>
       {/if}
     </div>
+    </div></div>
   {/if}
 
   {#snippet footer()}
@@ -157,24 +173,29 @@
 </ScrollPage>
 
 <style>
-  .search { width: 300px; }
-  .add { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--panel); color: var(--text); cursor: pointer; }
-  .add:hover { background: var(--panel2); }
   .pad { padding: 24px 28px; }
   .note { color: var(--mute); }
   .error { color: var(--red); }
-  /* Pinned at the top of the scrolling part (the page header sits above it), so the filters stay in reach while the profiles scroll. */
-  .bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 10px; align-items: center; padding: 16px 28px; background: var(--bg); }
+  /* Pinned with the column headers under it, so the filters stay in reach while the profiles scroll. */
+  .bar { display: flex; gap: 10px; align-items: center; padding: 16px 28px; }
   /* The same width as the Library's dropdowns, whatever they show. */
   .bar :global(.rs) { width: 150px; }
   .chips { display: flex; flex: 1; gap: 8px; min-width: 0; flex-wrap: wrap; }
+  .headrow { padding: 0 28px; }
   .page { flex: 1; padding: 4px 28px 28px; }
-  .toggle { display: flex; }
-  .toggle button { display: grid; place-items: center; width: 40px; height: 34px; border: 1px solid var(--line); border-left-width: 0; background: var(--panel); color: var(--mute); cursor: pointer; }
-  .toggle button:first-child { border-left-width: 1px; border-radius: var(--r-btn) 0 0 var(--r-btn); }
-  .toggle button:last-child { border-radius: 0 var(--r-btn) var(--r-btn) 0; }
-  .toggle .on { background: var(--panel2); color: var(--text); }
-  .toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+  .page.flush { padding-top: 0; }
+  .contain { flex: 1; container: list / inline-size; }
+  /* The list's columns, for its header and its rows. A narrower window gives up columns, least needed first, so the name keeps room.
+     The sort menu still reaches them. */
+  .scope { --cols: minmax(150px, 1fr) 56px 108px 76px 96px 104px 96px 96px 140px; }
+  @container list (max-width: 1000px) {
+    .scope { --cols: minmax(150px, 1fr) 56px 76px 96px 104px 96px 90px; }
+    .scope :global(.c-api), .scope :global(.c-created) { display: none; }
+  }
+  @container list (max-width: 760px) {
+    .scope { --cols: minmax(140px, 1fr) 104px 96px 80px; }
+    .scope :global(.c-year), .scope :global(.c-settings), .scope :global(.c-unverified) { display: none; }
+  }
   /* The columns are then set to whole pixels by `wholeGrid`; this is how they look until it runs. */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
   /* Sits below the scrolling part, so the scrollbar ends above it. */

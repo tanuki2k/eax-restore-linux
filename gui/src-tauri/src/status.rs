@@ -133,6 +133,9 @@ pub struct StatusDto {
     pub enabled: bool,
     /// What an installed fix put in, with versions when it recorded them.
     pub installed: Vec<String>,
+    /// The newest builds, when swapping them in would change this install
+    /// ("DSOAL r693 · OpenAL Soft 1.25.2").
+    pub update: Option<String>,
     pub folder: String,
     pub prefix: Option<String>,
 }
@@ -178,11 +181,16 @@ pub fn status(
     key: &str,
 ) -> Result<StatusDto, String> {
     let entry = state::Scan::default().entry(home, own_db, key)?;
-    of(&entry, home, prefs)
+    of(&entry, home, prefs, None)
 }
 
 /// The checks for a game the list showed.
-pub fn of(entry: &Entry, home: &Path, prefs: Prefs) -> Result<StatusDto, String> {
+pub fn of(
+    entry: &Entry,
+    home: &Path,
+    prefs: Prefs,
+    newest: Option<&crate::bulk::Newest>,
+) -> Result<StatusDto, String> {
     let (p, enabled) = open(entry, home, prefs)?;
     let tilde = |d: &Path| eax_restore::library::tilde(d, home);
     let lines = p.status_lines();
@@ -218,6 +226,13 @@ pub fn of(entry: &Entry, home: &Path, prefs: Prefs) -> Result<StatusDto, String>
             .collect(),
         enabled,
         installed,
+        update: newest.filter(|n| p.update_wanted(n)).map(|n| {
+            let dsoal = p
+                .installed
+                .as_ref()
+                .is_some_and(|i| i.state.engine == eax_restore::engine::install::Engine::Dsoal);
+            crate::bulk::builds_text(n.0.as_deref(), n.1.as_deref(), dsoal)
+        }),
         folder: tilde(&p.facts.game_dir),
         prefix: p.facts.prefix.as_deref().map(tilde),
     })
@@ -238,6 +253,24 @@ mod tests {
         assert!(s.folder.starts_with('~'), "{}", s.folder);
         assert!(s.prefix.as_deref().is_some_and(|p| p.contains("424242")));
         assert!(!s.checks.is_empty());
+    }
+
+    #[test]
+    fn a_game_with_older_builds_is_offered_the_newest() {
+        let w = world();
+        w.mark_installed();
+        let ask = |n: Option<&crate::bulk::Newest>| {
+            let entry = state::Scan::default()
+                .entry(&w.home, Some(&w.db), &w.key)
+                .unwrap();
+            of(&entry, &w.home, Prefs::default(), n).unwrap().update
+        };
+        let newest: crate::bulk::Newest = (Some("r693".into()), Some("1.25.2".into()));
+        assert_eq!(
+            ask(Some(&newest)).as_deref(),
+            Some("DSOAL r693 · OpenAL Soft 1.25.2")
+        );
+        assert_eq!(ask(None), None, "no lookup, no offer");
     }
 
     #[test]

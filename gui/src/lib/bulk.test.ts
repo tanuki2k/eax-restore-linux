@@ -45,6 +45,6 @@ describe("the Tools tables", () => {
 
   it("gives every tool but the two that need a game's own page a table", () => {
     const withTable = TOOLS.filter((t) => t.table).map((t) => t.id);
-    expect(withTable).toEqual(["sound-log", "vcrun", "eax-unified", "direct-music"]);
+    expect(withTable).toEqual(["sound-log", "vcrun", "eax-unified", "direct-music", "update-builds"]);
   });
 });

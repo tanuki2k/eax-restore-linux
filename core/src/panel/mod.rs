@@ -171,6 +171,9 @@ pub enum Job {
         /// step at the end.
         audio_done: bool,
     },
+    /// The DSOAL and OpenAL Soft files swapped for the newest builds on a game
+    /// that has the fix, and nothing else.
+    UpdateBuilds(Box<Plan>),
     /// The VC++ runtime on its own, on a game that has the fix.
     Vcrun(Box<Plan>),
     /// The VC++ runtime taken out on its own.
@@ -600,6 +603,23 @@ impl Panel {
             .sound_log_on
             .then(|| self.sound_log_level.unwrap_or(LogLevel::Basic));
         (now != level).then_some(Job::SoundLog(level))
+    }
+
+    /// The newest builds of DSOAL and OpenAL Soft in place of the installed
+    /// ones, without a reinstall. None for a game that has no install.
+    pub fn update_builds_job(&self) -> Option<Job> {
+        use crate::engine::builds::Build;
+        let installed = self.installed.as_ref()?;
+        let mut plan = self.plan();
+        // Which files to swap is what the install put in, not what the rows
+        // would pick for a new install.
+        plan.engine = installed.state.engine;
+        if let Some(arch) = installed.state.arch {
+            plan.arch = arch;
+        }
+        plan.dsoal_build = Build::Numbered;
+        plan.openal_build = Build::Numbered;
+        Some(Job::UpdateBuilds(Box::new(plan)))
     }
 
     /// The VC++ runtime on its own, into a game that has the fix. None without
@@ -1101,6 +1121,21 @@ impl Panel {
             (
                 i.state.dsoal_version.clone(),
                 i.state.openal_version.clone(),
+            )
+        })
+    }
+
+    /// Whether swapping in the newest builds would change this install. False
+    /// for a game with no install.
+    pub fn update_wanted(&self, newest: &(Option<String>, Option<String>)) -> bool {
+        self.installed.as_ref().is_some_and(|i| {
+            crate::build_choice::update_wanted(
+                i.state.engine == Engine::Dsoal,
+                (
+                    i.state.dsoal_version.as_deref(),
+                    i.state.openal_version.as_deref(),
+                ),
+                newest,
             )
         })
     }
@@ -2453,6 +2488,21 @@ mod tests {
         assert!(matches!(p.vcrun_job(), Some(Job::Vcrun(_))));
         p.facts.vcrun_present = true;
         assert!(p.vcrun_job().is_none(), "already there");
+    }
+
+    #[test]
+    fn updating_builds_swaps_what_the_install_put_in_and_needs_an_install() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        assert!(ready(&home).update_builds_job().is_none(), "no fix yet");
+        let p = installed(&home);
+        let Some(Job::UpdateBuilds(plan)) = p.update_builds_job() else {
+            panic!("an installed game offers it");
+        };
+        let state = &p.installed.as_ref().unwrap().state;
+        assert_eq!(plan.engine, state.engine);
+        assert_eq!(plan.dsoal_build, crate::engine::builds::Build::Numbered);
+        assert_eq!(plan.openal_build, crate::engine::builds::Build::Numbered);
     }
 
     #[test]

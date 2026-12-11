@@ -119,6 +119,19 @@ pub fn queue_sound_log(sessions: &Sessions, key: &str) -> Result<(), String> {
     })
 }
 
+/// Lines up the job that swaps the game's DSOAL and OpenAL Soft files for the
+/// newest builds. The window follows it with `start_run`.
+pub fn queue_update_builds(sessions: &Sessions, key: &str) -> Result<(), String> {
+    with_session(sessions, key, |s| {
+        let job = s
+            .panel
+            .update_builds_job()
+            .ok_or_else(|| format!("{} doesn't have EAX restored yet.", s.panel.name))?;
+        s.pending = Some(Pending::Jobs(vec![job]));
+        Ok(())
+    })
+}
+
 fn uninstall_dto(name: &str, v: &eax_restore::panel::UninstallView, home: &Path) -> UninstallDto {
     let tilde = |p: &Path| eax_restore::library::tilde(p, home);
     let s = &v.survey;
@@ -458,6 +471,24 @@ mod tests {
         assert!(matches!(
             &ss.lock().unwrap()[&w.key].pending,
             Some(Pending::Jobs(j)) if j.len() == 1
+        ));
+    }
+
+    #[test]
+    fn queue_update_builds_parks_the_job_only_for_an_installed_game() {
+        let w = world();
+        let ss = sessions();
+        open(&w, &ss);
+        let err = queue_update_builds(&ss, &w.key).unwrap_err();
+        assert!(err.contains("doesn't have EAX restored"), "{err}");
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        open(&w, &ss);
+        queue_update_builds(&ss, &w.key).unwrap();
+        assert!(matches!(
+            &ss.lock().unwrap()[&w.key].pending,
+            Some(Pending::Jobs(j)) if matches!(j.as_slice(), [eax_restore::panel::Job::UpdateBuilds(_)])
         ));
     }
 

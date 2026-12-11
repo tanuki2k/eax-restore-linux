@@ -19,6 +19,7 @@
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Button from "../components/ui/Button.svelte";
+  import Dialog from "../components/ui/Dialog.svelte";
   import Segmented from "../components/ui/Segmented.svelte";
   import JsonView from "../components/form/JsonView.svelte";
   import Rail from "../components/form/Rail.svelte";
@@ -279,22 +280,19 @@
 {/if}
 
 {#if review}
-  <div class="backdrop" role="presentation">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="w-title">
-      <h2 id="w-title">{t.writeTitle}</h2>
-      {#if review.same}
-        <p class="mute">{t.noChanges}</p>
-      {:else}
-        {#if review.new_file}<p class="mute">{t.newFile}</p>{/if}
-        <pre class="diff">{#each diffLines(review.diff) as l}<span class={l.kind}>{l.kind === "add" ? "+" : l.kind === "del" ? "-" : l.kind === "ctx" ? " " : ""}{l.text}
+  <Dialog id="w-title" title={t.writeTitle} role="dialog" width={760} onclose={() => (preview = null)}>
+    {#if review.same}
+      <p class="mute">{t.noChanges}</p>
+    {:else}
+      {#if review.new_file}<p class="mute">{t.newFile}</p>{/if}
+      <pre class="diff">{#each diffLines(review.diff) as l}<span class={l.kind}>{l.kind === "add" ? "+" : l.kind === "del" ? "-" : l.kind === "ctx" ? " " : ""}{l.text}
 </span>{/each}</pre>
-      {/if}
-      <div class="actions">
-        <Button onclick={() => (preview = null)}>{t.cancel}</Button>
-        <Button kind="primary" onclick={write}>{t.write}</Button>
-      </div>
-    </div>
-  </div>
+    {/if}
+    {#snippet actions()}
+      <Button onclick={() => (preview = null)}>{t.cancel}</Button>
+      <Button kind="primary" onclick={write}>{t.write}</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 <style>
@@ -314,11 +312,7 @@
   .written { margin: 0 28px 24px; }
   .written h3 { margin-bottom: 6px; font-size: var(--fs-head); }
   .problems { padding-left: 18px; color: var(--red); }
-  .actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 12px; }
-  .backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); }
-  .dialog { width: min(760px, 92vw); max-height: 85vh; display: flex; flex-direction: column; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-  .dialog h2 { margin: 0 0 10px; font-size: 16px; }
-  .diff { overflow: auto; margin: 10px 0; padding: 10px; border-radius: 8px; background: var(--bg); font: 12px/1.5 var(--mono); }
+  .diff { overflow: auto; margin: 0; padding: 10px; border-radius: 8px; background: var(--bg); font: 12px/1.5 var(--mono); }
   .diff span { display: block; white-space: pre; }
   .add { background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); }
   .del { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }

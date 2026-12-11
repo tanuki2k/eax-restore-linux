@@ -18,6 +18,7 @@
   import Card from "../components/ui/Card.svelte";
   import Row from "../components/ui/Row.svelte";
   import Button from "../components/ui/Button.svelte";
+  import Notice from "../components/ui/Notice.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
   import OpenFolder from "../components/OpenFolder.svelte";
   import QuestionDialog from "../components/QuestionDialog.svelte";
@@ -151,11 +152,11 @@
 {/if}
 
 {#if blocked && !done}
-  <div class="notice" role="alert">
+  <Notice>
     <p>{t.closeBlocked}</p>
-    <button onclick={() => (blocked = false)}>{t.keepWaiting}</button>
-    <button onclick={() => quitNow()}>{t.quitAnyway}</button>
-  </div>
+    <Button onclick={() => (blocked = false)}>{t.keepWaiting}</Button>
+    <Button onclick={() => quitNow()}>{t.quitAnyway}</Button>
+  </Notice>
 {/if}
 
 
@@ -176,7 +177,4 @@
   .warned .mark { color: var(--brass); }
   ol, ul:not(.steps):not(.details) { padding-left: 20px; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .notice { position: fixed; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 8px; max-width: 380px; padding: 14px; border: 1px solid var(--brass-line); border-radius: 10px; background: var(--brass-bg); }
-  .notice p { flex-basis: 100%; }
-  .notice button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
 </style>

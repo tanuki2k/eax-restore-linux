@@ -142,8 +142,8 @@
           <ArtworkSettings />
         {:else if section === "installs"}
           <p class="mute">{t.intro}</p>
-          {@render group("Installs")}
           {@render group("Builds")}
+          {@render group("Installs")}
         {:else if section === "appearance"}
           <ThemeSettings />
         {:else if section === "cache"}

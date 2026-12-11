@@ -1,10 +1,11 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { directMusicSurvey, queueDirectMusic, type GameCard } from "../lib/api";
   import { musicText as t } from "../lib/strings";
   import BulkTable, { type BulkRow, type BulkText } from "./BulkTable.svelte";
   import Card from "./ui/Card.svelte";
 
-  let { cards }: { cards: GameCard[] } = $props();
+  let { cards, ontray }: { cards: GameCard[]; ontray?: (tray: Snippet | null) => void } = $props();
 
   let parts: string[] = $state([]);
 
@@ -37,7 +38,6 @@
     failed: t.failed,
     selected: t.selected,
     selectAll: t.selectAll,
-    checkAgain: t.checkAgain,
     add: t.add,
     apply: t.apply,
     keep: true,
@@ -46,7 +46,7 @@
   };
 </script>
 
-<BulkTable {cards} {text} {load} queue={(key) => queueDirectMusic(key)}>
+<BulkTable {cards} {ontray} {text} {load} queue={(key) => queueDirectMusic(key)}>
   {#snippet side()}
     {#if parts.length}
       <Card title={t.whatTitle}>

@@ -120,13 +120,15 @@ pub async fn game_status(
         prefs_for(&state)?,
     );
     let scan = state.scan.clone();
+    // Without a lookup there's nothing to compare with, so no update is offered.
+    let newest = newest_builds(&state).ok();
     tauri::async_runtime::spawn_blocking(move || {
         // "Check again" may follow a game being moved or reinstalled.
         if again {
             scan.forget();
         }
         let entry = scan.entry(&home, database.as_deref(), &key)?;
-        crate::status::of(&entry, &home, prefs)
+        crate::status::of(&entry, &home, prefs, newest.as_ref())
     })
     .await
     .map_err(|e| format!("The check stopped unexpectedly ({e})."))?
@@ -583,6 +585,11 @@ pub fn set_art_key(state: State<'_, AppState>, key: String) -> Result<bool, Stri
 }
 
 #[tauri::command]
+pub fn queue_update_builds(state: State<'_, AppState>, key: String) -> Result<(), String> {
+    crate::review::queue_update_builds(&state.sessions, &key)
+}
+
+#[tauri::command]
 pub fn queue_sound_log(state: State<'_, AppState>, key: String) -> Result<(), String> {
     crate::review::queue_sound_log(&state.sessions, &key)
 }
@@ -592,21 +599,41 @@ pub async fn directmusic_survey(
     state: State<'_, AppState>,
 ) -> Result<crate::music::MusicDto, String> {
     let (home, database) = (state.home.clone(), state.database.clone());
-    tauri::async_runtime::spawn_blocking(move || crate::music::survey(&home, database.as_deref()))
-        .await
-        .map_err(|e| format!("The DirectMusic list stopped unexpectedly ({e})."))?
+    let scan = state.scan.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(crate::music::survey_in(
+            &scan.all(&home, database.as_deref())?,
+            &home,
+        ))
+    })
+    .await
+    .map_err(|e| format!("The DirectMusic list stopped unexpectedly ({e})."))?
 }
 
 #[tauri::command]
 pub fn queue_directmusic(state: State<'_, AppState>, key: String) -> Result<(), String> {
     let prefs = Prefs::load_from(state.prefs_file()?);
-    crate::music::queue(
-        &state.home,
-        state.database.as_deref(),
-        prefs,
-        &state.sessions,
-        &key,
-    )
+    let entries = state.scan.all(&state.home, state.database.as_deref())?;
+    crate::music::queue_in(&entries, &state.home, prefs, &state.sessions, &key)
+}
+
+/// The newest builds an update would install, from the window's build lists,
+/// or the last saved lookup when they haven't arrived. An error when neither
+/// is known, since "up to date" would then be a guess.
+pub fn newest_builds(state: &AppState) -> Result<crate::bulk::Newest, String> {
+    let held = state
+        .builds
+        .lock()
+        .map_err(|_| "Settings are busy.")?
+        .clone();
+    let info = held.or_else(|| eax_restore::build_choice::saved(&state.home));
+    info.as_ref()
+        .map(eax_restore::build_choice::newest)
+        .filter(|n| n.0.is_some() || n.1.is_some())
+        .ok_or_else(|| {
+            "The newest builds aren't known yet, so connect to the internet and check again."
+                .to_string()
+        })
 }
 
 #[tauri::command]
@@ -615,8 +642,20 @@ pub async fn bulk_survey(
     tool: crate::bulk::Tool,
 ) -> Result<Vec<crate::bulk::BulkGame>, String> {
     let (home, database) = (state.home.clone(), state.database.clone());
+    let newest = if tool == crate::bulk::Tool::UpdateBuilds {
+        Some(newest_builds(&state)?)
+    } else {
+        None
+    };
+    let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::bulk::survey(tool, &home, database.as_deref())
+        let entries = scan.all(&home, database.as_deref())?;
+        Ok(crate::bulk::survey_in(
+            tool,
+            &entries,
+            &home,
+            &newest.unwrap_or_default(),
+        ))
     })
     .await
     .map_err(|e| format!("The list stopped unexpectedly ({e})."))?
@@ -631,14 +670,15 @@ pub fn queue_bulk(
     key: String,
 ) -> Result<(), String> {
     let prefs = Prefs::load_from(state.prefs_file()?);
-    crate::bulk::queue(
+    let entries = state.scan.all(&state.home, state.database.as_deref())?;
+    crate::bulk::queue_in(
         crate::bulk::Request {
             tool,
             action,
             level,
         },
+        &entries,
         &state.home,
-        state.database.as_deref(),
         prefs,
         &state.sessions,
         &key,
@@ -651,8 +691,10 @@ pub async fn delete_logs(
     keys: Vec<String>,
 ) -> Result<crate::bulk::LogsDeleted, String> {
     let (home, database) = (state.home.clone(), state.database.clone());
+    let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::bulk::delete_logs(&home, database.as_deref(), &keys)
+        let entries = scan.all(&home, database.as_deref())?;
+        Ok(crate::bulk::delete_logs_in(&entries, &home, &keys))
     })
     .await
     .map_err(|e| format!("Deleting the logs stopped unexpectedly ({e})."))?

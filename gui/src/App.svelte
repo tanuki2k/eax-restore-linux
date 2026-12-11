@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { viewFromPref, type View as StartView } from "./lib/filter";
   import { restartView } from "./lib/libraryView.svelte";
-  import { appBuild, closeInstall, getEditor, getPrefs, listGames, onLibraryStale, type GameCard, type OpenedFolder } from "./lib/api";
+  import { appBuild, closeInstall, getEditor, getPrefs, listGames, loadBuilds, onLibraryStale, type GameCard, type OpenedFolder } from "./lib/api";
   import { listed } from "./lib/libraryView.svelte";
   import UpdateBanner from "./components/UpdateBanner.svelte";
   import WelcomeDialog from "./components/WelcomeDialog.svelte";
@@ -76,6 +76,8 @@
   onMount(() => {
     void loadStatus();
     void appBuild().then((b) => (build = b)).catch(() => {});
+    // So a game's page and the Update builds tool know the newest builds; the lookup is kept for an hour.
+    void loadBuilds().catch(() => {});
     let off: (() => void) | undefined;
     void onLibraryStale(() => void loadStatus()).then((f) => (off = f));
     return () => off?.();

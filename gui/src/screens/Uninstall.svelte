@@ -15,6 +15,7 @@
   import Card from "../components/ui/Card.svelte";
   import Row from "../components/ui/Row.svelte";
   import Button from "../components/ui/Button.svelte";
+  import BottomBar from "../components/ui/BottomBar.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
 
   let { card, onback, onstart }: { card: GameCard; onback: () => void; onstart: () => void } =
@@ -91,10 +92,10 @@
           {/each}
         </Card>
       {/if}
-      <div class="bottom">
+      <BottomBar>
         <span></span>
         <Button kind="danger" disabled={starting} onclick={go}>{t.go}</Button>
-      </div>
+      </BottomBar>
     {/if}
   </div>
 </ScrollPage>
@@ -105,5 +106,4 @@
   .error { color: var(--red); }
   .files { display: grid; gap: 6px; padding: 0; list-style: none; word-break: break-all; font-size: var(--fs-small); }
   code { font-family: var(--mono); }
-  .bottom { display: flex; justify-content: space-between; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
 </style>

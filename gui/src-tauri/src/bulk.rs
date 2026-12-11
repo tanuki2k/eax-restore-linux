@@ -1,13 +1,16 @@
 //! The Tools page's tables for the tools that act on a game that already has
-//! the fix: the VC++ runtime, EAX Unified and the sound log. Each lists the
+//! the fix: the VC++ runtime, EAX Unified, the sound log and the DSOAL and
+//! OpenAL Soft builds. Each lists the
 //! games it applies to, what they have now, and lines up the job for one of
 //! them. Like `music.rs` it opens panels with no build lookup, so nothing here
 //! goes to the network.
 
 use crate::install::{Pending, Session, Sessions};
-use crate::{model, state};
+use crate::model;
+#[cfg(test)]
+use crate::state;
 use eax_restore::engine::launcher::changes::{self, LogLevel};
-use eax_restore::games::Entry;
+use eax_restore::games::{Entry, Status};
 use eax_restore::panel::{Job, Panel};
 use eax_restore::prefs::Prefs;
 use serde::{Deserialize, Serialize};
@@ -20,6 +23,8 @@ pub enum Tool {
     Vcrun,
     EaxUnified,
     SoundLog,
+    /// The DSOAL and OpenAL Soft files, swapped for the newest builds.
+    UpdateBuilds,
 }
 
 /// What a table's button does to a game. Only the sound log can be undone.
@@ -69,6 +74,27 @@ pub struct BulkGame {
     pub levels: bool,
     /// What the sound logs in the game folder take up.
     pub log_bytes: u64,
+    /// For the update table: the builds the game has now, as the player reads them.
+    pub installed: Option<String>,
+    /// For the update table, on a game that would change: the builds it would get.
+    pub newest: Option<String>,
+}
+
+/// The newest DSOAL and OpenAL Soft builds, as an install records them
+/// (`build_choice::newest`).
+pub type Newest = (Option<String>, Option<String>);
+
+/// "DSOAL r650 · OpenAL Soft 1.24.1", or what's known of it.
+pub(crate) fn builds_text(dsoal: Option<&str>, openal: Option<&str>, with_dsoal: bool) -> String {
+    let part = |name: &str, v: Option<&str>| v.map(|v| format!("{name} {v}"));
+    let list: Vec<String> = [
+        with_dsoal.then(|| part("DSOAL", dsoal)).flatten(),
+        part("OpenAL Soft", openal),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    list.join(" · ")
 }
 
 fn key_of(e: &Entry) -> String {
@@ -77,13 +103,18 @@ fn key_of(e: &Entry) -> String {
 
 /// The panel for a game that has the fix.
 fn panel(e: &Entry, home: &Path, prefs: Prefs) -> Option<Panel> {
+    // The scan already knows which games have a live install, and opening a
+    // panel costs a good deal, so only those get one.
+    if !matches!(e.status, Status::Installed | Status::Manual) {
+        return None;
+    }
     let dir = e.path.as_deref().filter(|p| p.is_dir())?;
     let p = Panel::open_with(&e.name, dir, e.game.clone(), home, prefs, false);
     p.installed.is_some().then_some(p)
 }
 
 /// Where a game stands for a tool, or None when the tool isn't for it.
-fn row(tool: Tool, key: String, p: &Panel) -> Option<BulkGame> {
+fn row(tool: Tool, key: String, p: &Panel, newest: &Newest) -> Option<BulkGame> {
     let has_prefix = p.facts.prefix.is_some();
     let (job, ready, why, listed) = match tool {
         Tool::Vcrun => (p.vcrun_job().is_some(), has_prefix, "no_prefix", true),
@@ -104,6 +135,8 @@ fn row(tool: Tool, key: String, p: &Panel) -> Option<BulkGame> {
             "no_launcher",
             true,
         ),
+        // Swapping the DLLs needs no prefix: a game folder alone can update.
+        Tool::UpdateBuilds => (p.update_wanted(newest), true, "no_prefix", true),
     };
     if !listed {
         return None;
@@ -114,6 +147,12 @@ fn row(tool: Tool, key: String, p: &Panel) -> Option<BulkGame> {
         (true, false) => ("have", None),
     };
     let sound = tool == Tool::SoundLog;
+    let update = tool == Tool::UpdateBuilds;
+    let with_dsoal = p
+        .installed
+        .as_ref()
+        .is_some_and(|i| i.state.engine == eax_restore::engine::install::Engine::Dsoal);
+    let (had_dsoal, had_openal) = p.installed_versions();
     Some(BulkGame {
         key,
         state,
@@ -129,14 +168,71 @@ fn row(tool: Tool, key: String, p: &Panel) -> Option<BulkGame> {
         } else {
             0
         },
+        installed: update.then(|| {
+            let text = builds_text(had_dsoal.as_deref(), had_openal.as_deref(), with_dsoal);
+            if text.is_empty() {
+                "Builds not recorded".to_string()
+            } else {
+                text
+            }
+        }),
+        newest: (update && state == "lack")
+            .then(|| builds_text(newest.0.as_deref(), newest.1.as_deref(), with_dsoal)),
     })
 }
 
+#[cfg(test)]
 pub fn survey(tool: Tool, home: &Path, own_db: Option<&Path>) -> Result<Vec<BulkGame>, String> {
-    Ok(state::entries(home, own_db)?
+    survey_with(tool, home, own_db, &Newest::default())
+}
+
+#[cfg(test)]
+pub fn survey_with(
+    tool: Tool,
+    home: &Path,
+    own_db: Option<&Path>,
+    newest: &Newest,
+) -> Result<Vec<BulkGame>, String> {
+    Ok(survey_in(
+        tool,
+        &state::entries(home, own_db)?,
+        home,
+        newest,
+    ))
+}
+
+/// What a table lists, from the games already scanned. A game that has the
+/// fix gets a panel, a few at a time across the machine's cores.
+pub fn survey_in(tool: Tool, entries: &[Entry], home: &Path, newest: &Newest) -> Vec<BulkGame> {
+    let installed: Vec<&Entry> = entries
         .iter()
-        .filter_map(|e| panel(e, home, Prefs::default()).and_then(|p| row(tool, key_of(e), &p)))
-        .collect())
+        .filter(|e| matches!(e.status, Status::Installed | Status::Manual))
+        .collect();
+    let lanes = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(8);
+    let size = installed.len().div_ceil(lanes).max(1);
+    // Chunks keep the list in the library's order.
+    std::thread::scope(|s| {
+        let workers: Vec<_> = installed
+            .chunks(size)
+            .map(|chunk| {
+                s.spawn(move || {
+                    chunk
+                        .iter()
+                        .filter_map(|e| {
+                            panel(e, home, Prefs::default())
+                                .and_then(|p| row(tool, key_of(e), &p, newest))
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().unwrap_or_default())
+            .collect()
+    })
 }
 
 fn job(tool: Tool, action: Action, level: Option<Level>, p: &Panel) -> Option<Job> {
@@ -148,6 +244,9 @@ fn job(tool: Tool, action: Action, level: Option<Level>, p: &Panel) -> Option<Jo
             p.sound_log_job_at(Some(level.map_or(LogLevel::Basic, Level::engine)))
         }
         (Tool::SoundLog, Action::Remove) => p.sound_log_job_at(None),
+        (Tool::UpdateBuilds, Action::Add) => p.update_builds_job(),
+        // Going back to older builds is a reinstall, which the game's own page does.
+        (Tool::UpdateBuilds, Action::Remove) => None,
         (Tool::Vcrun, Action::Remove) => p.vcrun_remove_job(),
         // Taking EAX Unified out needs a reinstall, which the game's own page does.
         (Tool::EaxUnified, Action::Remove) => None,
@@ -165,6 +264,7 @@ pub struct Request {
 
 /// Lines up one tool's job for one game. The window follows it with
 /// `start_run`.
+#[cfg(test)]
 pub fn queue(
     ask: Request,
     home: &Path,
@@ -173,7 +273,24 @@ pub fn queue(
     sessions: &Sessions,
     key: &str,
 ) -> Result<(), String> {
-    let entries = state::entries(home, own_db)?;
+    queue_in(
+        ask,
+        &state::entries(home, own_db)?,
+        home,
+        prefs,
+        sessions,
+        key,
+    )
+}
+
+pub fn queue_in(
+    ask: Request,
+    entries: &[Entry],
+    home: &Path,
+    prefs: Prefs,
+    sessions: &Sessions,
+    key: &str,
+) -> Result<(), String> {
     let panel = entries
         .iter()
         .find(|e| key_of(e) == key)
@@ -208,12 +325,16 @@ pub struct LogsDeleted {
 
 /// Deletes the sound logs in each game's folder. Straight away, with no run:
 /// it only removes `dsoal.log` and `openal.log`, which the logging wrote.
+#[cfg(test)]
 pub fn delete_logs(
     home: &Path,
     own_db: Option<&Path>,
     keys: &[String],
 ) -> Result<LogsDeleted, String> {
-    let entries = state::entries(home, own_db)?;
+    Ok(delete_logs_in(&state::entries(home, own_db)?, home, keys))
+}
+
+pub fn delete_logs_in(entries: &[Entry], home: &Path, keys: &[String]) -> LogsDeleted {
     let mut total = LogsDeleted::default();
     for key in keys {
         let Some(p) = entries
@@ -228,7 +349,7 @@ pub fn delete_logs(
         total.bytes += done.bytes;
         total.failed += done.failed;
     }
-    Ok(total)
+    total
 }
 
 #[cfg(test)]
@@ -334,6 +455,69 @@ mod tests {
             };
             assert_eq!(made, want);
         }
+    }
+
+    fn record_builds(w: &World, dsoal: &str, openal: &str) {
+        use std::io::Write;
+        let m = w.game_dir().join(eax_restore::engine::manifest::FILE_NAME);
+        let mut f = std::fs::OpenOptions::new().append(true).open(m).unwrap();
+        writeln!(f, "# DSOAL: {dsoal}\n# OpenAL Soft: {openal}").unwrap();
+    }
+
+    #[test]
+    fn the_update_table_says_which_builds_a_game_has_and_would_get() {
+        let w = world();
+        w.mark_installed();
+        let newest: Newest = (Some("r693".into()), Some("1.25.2".into()));
+        let rows =
+            |w: &World| survey_with(Tool::UpdateBuilds, &w.home, Some(&w.db), &newest).unwrap();
+        // Nothing recorded: it can't be judged current, so it's offered.
+        let r = &rows(&w)[0];
+        assert_eq!(r.state, "lack");
+        assert_eq!(r.installed.as_deref(), Some("Builds not recorded"));
+        assert_eq!(r.newest.as_deref(), Some("DSOAL r693 · OpenAL Soft 1.25.2"));
+
+        record_builds(&w, "r650", "1.24.1");
+        let r = &rows(&w)[0];
+        assert_eq!(r.state, "lack");
+        assert_eq!(
+            r.installed.as_deref(),
+            Some("DSOAL r650 · OpenAL Soft 1.24.1")
+        );
+    }
+
+    #[test]
+    fn a_game_on_the_newest_builds_is_current() {
+        let w = world();
+        w.mark_installed();
+        record_builds(&w, "r693", "1.25.2");
+        let newest: Newest = (Some("r693".into()), Some("1.25.2".into()));
+        let r = survey_with(Tool::UpdateBuilds, &w.home, Some(&w.db), &newest).unwrap();
+        assert_eq!(r[0].state, "have");
+        assert_eq!(r[0].newest, None);
+    }
+
+    #[test]
+    fn updating_lines_up_its_job_and_cant_go_back() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        let ask = |action| {
+            queue(
+                Request::new(Tool::UpdateBuilds, action),
+                &w.home,
+                Some(&w.db),
+                Prefs::default(),
+                &ss,
+                &w.key,
+            )
+        };
+        ask(Action::Add).unwrap();
+        assert!(matches!(
+            &ss.lock().unwrap()[&w.key].pending,
+            Some(Pending::Jobs(j)) if matches!(j.as_slice(), [Job::UpdateBuilds(_)])
+        ));
+        assert!(ask(Action::Remove).is_err());
     }
 
     #[test]

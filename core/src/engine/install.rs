@@ -922,6 +922,67 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
     r
 }
 
+/// Swaps the DSOAL and OpenAL Soft files of a game this app installed for the
+/// plan's builds, and nothing else: no alsoft.ini, override, runtime, setting
+/// or launcher line. Only the two build comments in the manifest change.
+pub fn update_builds(plan: &Plan, cache: &Cache, host: &mut dyn InstallHost) -> Report {
+    let mut r = Report::default();
+    let m = manifest::path_in(&plan.game_dir);
+    manifest::recover_set_aside(&m);
+    let prev = read_previous(&m);
+    // No record of files means this app didn't install it, so the files in
+    // the folder may be the player's own.
+    if prev.files.is_empty() {
+        host.warning("There's no record of an install here, so nothing was changed.");
+        r.failures.push(m.display().to_string());
+        return r;
+    }
+    if host.game_running() {
+        host.warning("The game is running. Close it, then try again.");
+        r.failures.push(m.display().to_string());
+        return r;
+    }
+    // Checked before anything changes, so a missing build never leaves a
+    // folder with half the files swapped.
+    let Some(list) = sources(plan, cache) else {
+        r.no_sources = true;
+        return r;
+    };
+    let stamp = timestamp();
+    host.step("Copying the files into the game's folder");
+    let marks = Marks::of(&r);
+    for dir in std::iter::once(&plan.game_dir).chain(&plan.extra_dirs) {
+        deploy_into(dir, &list, &prev, &stamp, &m, &mut r);
+    }
+    report_since(marks, &r, plan, host);
+    // Only a prefix that exists: a game never launched has no files there to swap.
+    let prefixes = plan
+        .prefix
+        .iter()
+        .chain(plan.companions.iter().map(|c| &c.prefix))
+        .filter(|p| !p.path.as_os_str().is_empty() && p.path.join("drive_c/windows").is_dir());
+    for p in prefixes {
+        host.step("Copying the files into the prefix");
+        let marks = Marks::of(&r);
+        let (copied, failed) =
+            prefix::deploy_prefix_dlls(&p.path, plan.arch, &list, &prev.files, &stamp, &m);
+        r.copied.extend(copied);
+        r.failures
+            .extend(failed.iter().map(|f| f.display().to_string()));
+        report_since(marks, &r, plan, host);
+    }
+    // Each copy appended its own line again; the install's record has them already.
+    let _ = manifest::dedupe(&m);
+    if r.failures.is_empty()
+        && manifest::set_versions(&m, plan.engine, &plan.dsoal_version, &plan.openal_version)
+            .is_err()
+    {
+        host.warning("The files were swapped, but the new builds couldn't be recorded.");
+        r.failures.push(m.display().to_string());
+    }
+    r
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -932,6 +993,163 @@ mod tests {
         std::fs::create_dir_all(&game).unwrap();
         let plan = super::super::prepare::gather(&game, None, tmp.path(), &[]).default_plan();
         (tmp, plan)
+    }
+
+    struct Quiet {
+        said: Vec<String>,
+        running: bool,
+    }
+    impl Host for Quiet {
+        fn game_running(&mut self) -> bool {
+            self.running
+        }
+        fn registry_quiet(&mut self) -> bool {
+            true
+        }
+        fn warning(&mut self, what: &str) {
+            self.said.push(what.to_string());
+        }
+    }
+    struct Offline;
+    impl Net for Offline {
+        fn reachable(&mut self) -> bool {
+            false
+        }
+        fn get(&mut self, _: &str) -> String {
+            String::new()
+        }
+        fn location(&mut self, _: &str) -> String {
+            String::new()
+        }
+        fn download(&mut self, _: &str, _: &Path) -> bool {
+            false
+        }
+    }
+    impl InstallHost for Quiet {
+        fn launcher_closed(&mut self, _: &Target) -> bool {
+            true
+        }
+        fn net(&mut self) -> &mut dyn Net {
+            Box::leak(Box::new(Offline))
+        }
+    }
+
+    /// An installed DSOAL game on 1.24.1 / r650, with the newer builds in the cache.
+    fn installed() -> (tempfile::TempDir, Plan, Cache) {
+        let (tmp, mut plan) = plan();
+        let cache = Cache::new(tmp.path());
+        let put = |p: PathBuf, text: &str| {
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        };
+        put(
+            cache.dsoal_build("r693").join("DSOAL/Win32/dsound.dll"),
+            "DSOAL new",
+        );
+        put(
+            cache.openal_build("1.25.2").join("bin/Win32/soft_oal.dll"),
+            "OpenAL Soft new",
+        );
+        let game = plan.game_dir.clone();
+        put(game.join("dsound.dll"), "DSOAL old");
+        put(game.join("dsoal-aldrv.dll"), "OpenAL Soft old");
+        put(game.join("alsoft.ini"), "[general]\nmine");
+        let d = |n: &str| game.join(n).display().to_string();
+        let text = format!(
+            "{}\n# DSOAL: r650\n# OpenAL Soft: 1.24.1\n{}\n{}\nVCRUN\nLAUNCHER:steam\t7\n",
+            manifest::HEADER,
+            d("dsound.dll"),
+            d("dsoal-aldrv.dll")
+        );
+        std::fs::write(manifest::path_in(&game), text).unwrap();
+        plan.engine = Engine::Dsoal;
+        plan.arch = 32;
+        plan.prefix = None;
+        plan.dsoal_build = Build::Exact("r693".into());
+        plan.openal_build = Build::Exact("1.25.2".into());
+        plan.dsoal_version = "r693".into();
+        plan.openal_version = "1.25.2".into();
+        (tmp, plan, cache)
+    }
+
+    #[test]
+    fn updating_swaps_the_dlls_and_the_two_build_lines_only() {
+        let (_tmp, plan, cache) = installed();
+        let m = manifest::path_in(&plan.game_dir);
+        let before = std::fs::read_to_string(&m).unwrap();
+        let mut host = Quiet {
+            said: vec![],
+            running: false,
+        };
+        let r = update_builds(&plan, &cache, &mut host);
+        assert!(r.failures.is_empty(), "{:?} {:?}", r.failures, host.said);
+        let game = &plan.game_dir;
+        assert_eq!(
+            std::fs::read_to_string(game.join("dsound.dll")).unwrap(),
+            "DSOAL new"
+        );
+        assert_eq!(
+            std::fs::read_to_string(game.join("dsoal-aldrv.dll")).unwrap(),
+            "OpenAL Soft new"
+        );
+        // Ours from before, so replaced with no backup left behind, and alsoft.ini untouched.
+        assert!(std::fs::read_dir(game).unwrap().all(|e| !e
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .contains(".bak.")));
+        assert_eq!(
+            std::fs::read_to_string(game.join("alsoft.ini")).unwrap(),
+            "[general]\nmine"
+        );
+        let after = std::fs::read_to_string(&m).unwrap();
+        assert_eq!(
+            after,
+            before.replace("r650", "r693").replace("1.24.1", "1.25.2")
+        );
+    }
+
+    #[test]
+    fn a_missing_build_changes_nothing() {
+        let (_tmp, mut plan, cache) = installed();
+        plan.dsoal_build = Build::Exact("r999".into());
+        let m = manifest::path_in(&plan.game_dir);
+        let before = std::fs::read_to_string(&m).unwrap();
+        let mut host = Quiet {
+            said: vec![],
+            running: false,
+        };
+        let r = update_builds(&plan, &cache, &mut host);
+        assert!(r.no_sources);
+        assert_eq!(std::fs::read_to_string(&m).unwrap(), before);
+        assert_eq!(
+            std::fs::read_to_string(plan.game_dir.join("dsound.dll")).unwrap(),
+            "DSOAL old"
+        );
+    }
+
+    #[test]
+    fn a_running_game_or_an_unrecorded_folder_is_left_alone() {
+        let (_tmp, plan, cache) = installed();
+        let mut host = Quiet {
+            said: vec![],
+            running: true,
+        };
+        assert!(!update_builds(&plan, &cache, &mut host).failures.is_empty());
+        assert_eq!(
+            std::fs::read_to_string(plan.game_dir.join("dsound.dll")).unwrap(),
+            "DSOAL old"
+        );
+        std::fs::remove_file(manifest::path_in(&plan.game_dir)).unwrap();
+        let mut host = Quiet {
+            said: vec![],
+            running: false,
+        };
+        assert!(!update_builds(&plan, &cache, &mut host).failures.is_empty());
+        assert_eq!(
+            std::fs::read_to_string(plan.game_dir.join("dsound.dll")).unwrap(),
+            "DSOAL old"
+        );
     }
 
     #[test]
