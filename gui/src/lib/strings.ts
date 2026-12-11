@@ -35,13 +35,13 @@ export const library = {
   failed: "Couldn't load your games.",
   retry: "Try again",
   count: (n: number) => (n === 1 ? "1 game" : `${n} games`),
-  notListed: "Not listed? Add the game in Heroic or Steam and refresh, or",
+  notListed: "Not listed? Only games in the database appear here, so yours may not be in it yet. You can still",
   byFolder: "add it by its folder",
 } as const;
 
 export const addFolder = {
   title: "Add a game by its folder",
-  intro: "Most games are found on their own. If yours isn't listed, add it in Heroic or Steam first and refresh the Library, which also gives it artwork.",
+  intro: "Only games in the database are found automatically. If yours isn't one of them, you can add it here by its folder.",
   needs: "The game needs a Wine prefix before this can add it. If it doesn't have one yet, you'll be asked to launch the game once first.",
   label: "Game folder",
   placeholder: "/path/to/the/game",
