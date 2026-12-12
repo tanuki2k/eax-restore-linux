@@ -93,6 +93,8 @@ pub struct SetupDto {
     /// Whether the game's sound log is on, for a game that has the fix and a
     /// launcher to put the log in; None when there's no switch to show.
     pub sound_log: Option<bool>,
+    /// An installed game has changes to apply.
+    pub changed: bool,
 }
 
 const KINDS: [(&str, RowKind); 13] = [
@@ -147,7 +149,8 @@ fn setup(key: &str, p: &mut Panel) -> SetupDto {
         key: key.to_string(),
         name: p.name.clone(),
         installed: p.installed.is_some(),
-        sound_log: p.sound_log_job().map(|_| p.sound_log_on),
+        sound_log: p.sound_log_job().map(|_| p.sound_log_want),
+        changed: p.installed.is_some() && p.has_changes(),
         gate: p.gate_lines(),
         problem: p.problem.clone(),
         stopped: crate::review::stopped(p),
@@ -370,6 +373,15 @@ pub fn set_choice(
         let kind = kind_from(row).ok_or("There's no choice with that name.")?;
         if !p.set_row(kind, index) {
             return Err("That choice isn't available.".to_string());
+        }
+        Ok(setup(key, p))
+    })
+}
+
+pub fn set_sound_log(sessions: &Sessions, key: &str, on: bool) -> Result<SetupDto, String> {
+    with_panel(sessions, key, |p| {
+        if !p.set_sound_log(on) {
+            return Err("This game has no launcher settings to hold the sound log.".to_string());
         }
         Ok(setup(key, p))
     })

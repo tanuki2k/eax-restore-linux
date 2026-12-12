@@ -211,6 +211,8 @@ export interface Setup {
   settings: GameSetting[];
   /** Whether sound logging is on; null when this game has no switch for it. */
   sound_log: boolean | null;
+  /** An installed game has changes to apply. */
+  changed: boolean;
 }
 
 export interface ReviewLine {
@@ -281,6 +283,7 @@ export const setChoice = (key: string, row: string, index: number): Promise<Setu
   invoke("set_choice", { key, row, index });
 export const setTick = (key: string, title: string, on: boolean): Promise<Setup> =>
   invoke("set_tick", { key, title, on });
+export const setSoundLog = (key: string, on: boolean): Promise<Setup> => invoke("set_sound_log", { key, on });
 export const checkAgain = (key: string): Promise<Setup> => invoke("check_again", { key });
 export const closeInstall = (key: string): Promise<void> => invoke("close_install", { key });
 export const reviewInstall = (key: string): Promise<Review> => invoke("review_install", { key });

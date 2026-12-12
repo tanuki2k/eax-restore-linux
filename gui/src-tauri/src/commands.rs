@@ -281,6 +281,15 @@ pub fn set_choice(
 }
 
 #[tauri::command]
+pub fn set_sound_log(
+    state: State<'_, AppState>,
+    key: String,
+    on: bool,
+) -> Result<crate::install::SetupDto, String> {
+    crate::install::set_sound_log(&state.sessions, &key, on)
+}
+
+#[tauri::command]
 pub fn set_tick(
     state: State<'_, AppState>,
     key: String,

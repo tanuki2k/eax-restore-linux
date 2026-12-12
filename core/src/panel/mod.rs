@@ -291,6 +291,9 @@ pub struct Panel {
     pub sound_log_on: bool,
     /// The level the launcher has the log at; None when it's off.
     pub sound_log_level: Option<LogLevel>,
+    /// What the player has the sound-log switch at on the game's page; it only
+    /// changes the launcher when the changes are applied.
+    pub sound_log_want: bool,
     /// The player's home folder, for showing paths with ~.
     pub home: PathBuf,
     untested: bool,
@@ -375,6 +378,7 @@ impl Panel {
             ticked_before: HashSet::new(),
             sound_log_on: false,
             sound_log_level: None,
+            sound_log_want: false,
             home: home.to_path_buf(),
             untested: ops::untested_from_env(),
             prefs,
@@ -1124,6 +1128,7 @@ impl Panel {
             .launcher
             .as_ref()
             .and_then(|t| changes::log_state(t).level());
+        self.sound_log_want = self.sound_log_on;
         self.dsoal_row = None;
         self.place_dsoal_row();
         self.survey_settings(true);
@@ -1385,6 +1390,22 @@ impl Panel {
         true
     }
 
+    /// Stages the sound-log switch. False when the game has no fix yet or no
+    /// launcher settings to hold the log; nothing is written until the changes are applied.
+    pub fn set_sound_log(&mut self, on: bool) -> bool {
+        if !self.has_sound_log_target() || self.installed.is_none() {
+            return false;
+        }
+        self.sound_log_want = on;
+        true
+    }
+
+    /// Whether Apply has anything to do for an installed game.
+    pub fn has_changes(&self) -> bool {
+        let (lines, jobs) = self.changes();
+        !lines.is_empty() || !jobs.is_empty()
+    }
+
     /// What an uninstall would take out, with the choices it starts on; None
     /// when nothing was found to take out.
     pub fn uninstall_view(&self) -> Option<UninstallView> {
@@ -1603,6 +1624,20 @@ impl Panel {
                     plan: on_rows,
                 });
             }
+        }
+        if self.installed.is_some()
+            && self.has_sound_log_target()
+            && self.sound_log_want != self.sound_log_on
+        {
+            let (from, to) = if self.sound_log_want {
+                ("Off", "On")
+            } else {
+                ("On", "Off")
+            };
+            lines.push(("Sound log".into(), format!("{from} → {to}")));
+            jobs.push(Job::SoundLog(
+                self.sound_log_want.then_some(LogLevel::Basic),
+            ));
         }
         (lines, jobs)
     }
@@ -2440,6 +2475,46 @@ mod tests {
         ));
         p.sound_log_on = true;
         assert!(matches!(p.sound_log_job(), Some(Job::SoundLog(None))));
+    }
+
+    #[test]
+    fn the_sound_log_switch_only_stages_a_change_for_apply() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = installed(&tmp.path().join("home"));
+        use crate::engine::launcher::target::{Launcher, Target};
+        let file = tmp.path().join("1.json");
+        std::fs::write(&file, r#"{"1":{}}"#).unwrap();
+        p.facts.launcher = Some(Target {
+            launcher: Launcher::Heroic,
+            file: file.clone(),
+            id: "1".into(),
+        });
+        p.sound_log_on = false;
+        p.sound_log_want = false;
+        assert!(!p.has_changes(), "nothing changed yet");
+
+        assert!(p.set_sound_log(true));
+        assert!(p.has_changes());
+        let (lines, jobs) = p.changes();
+        assert!(lines.contains(&("Sound log".to_string(), "Off → On".to_string())));
+        assert!(matches!(
+            jobs.as_slice(),
+            [Job::SoundLog(Some(LogLevel::Basic))]
+        ));
+        // Nothing was written to the launcher by flipping the switch.
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), r#"{"1":{}}"#);
+
+        // Flipping it back is no change.
+        assert!(p.set_sound_log(false));
+        assert!(!p.has_changes());
+    }
+
+    #[test]
+    fn the_sound_log_switch_needs_a_launcher_and_an_install() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = installed(&tmp.path().join("home"));
+        p.facts.launcher = None;
+        assert!(!p.set_sound_log(true));
     }
 
     #[test]

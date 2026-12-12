@@ -15,10 +15,10 @@
     openFolder,
     openInstall,
     openSource,
-    queueSoundLog,
     queueUpdateBuilds,
     setChoice,
     setFavourite,
+    setSoundLog,
     setTick,
     startRun,
     type GameCard,
@@ -39,6 +39,7 @@
   import Tabs from "../components/ui/Tabs.svelte";
   import Select from "../components/ui/Select.svelte";
   import Row from "../components/ui/Row.svelte";
+  import Toggle from "../components/ui/Toggle.svelte";
 
   let {
     card,
@@ -143,20 +144,7 @@
     if (row.kind) reveal(row.kind);
   }
 
-  /** The log switch has no review: it changes one launch option, so it just runs. */
-  async function toggleSoundLog() {
-    busy = true;
-    try {
-      await queueSoundLog(card.key);
-      await startRun(card.key);
-      onrun();
-    } catch (e) {
-      setupError = String(e);
-      busy = false;
-    }
-  }
-
-  /** Swaps the DSOAL and OpenAL Soft files for the newest builds. Like the log switch it has no review: nothing else changes. */
+  /** Swaps the DSOAL and OpenAL Soft files for the newest builds. It has no review: nothing else changes. */
   async function updateBuilds() {
     busy = true;
     try {
@@ -377,9 +365,17 @@
                     <Card>
                       <h3>{extras.soundLog.title}</h3>
                       <div data-row="sound_log">
-                        <Row label={setup.sound_log ? extras.soundLog.on : extras.soundLog.off}>
-                          <span class="help">{extras.soundLog.about}</span>
-                          <Button disabled={busy} onclick={toggleSoundLog}>{setup.sound_log ? extras.soundLog.turnOff : extras.soundLog.turnOn}</Button>
+                        <Row label={extras.soundLog.title} labelFor="sound-log">
+                          <div class="opt">
+                            <Toggle
+                              id="sound-log"
+                              checked={setup.sound_log}
+                              disabled={busy}
+                              label={extras.soundLog.title}
+                              onchange={() => work(() => setSoundLog(card.key, !setup?.sound_log))}
+                            />
+                            <span class="help">{extras.soundLog.about}</span>
+                          </div>
                         </Row>
                       </div>
                     </Card>
@@ -496,7 +492,7 @@
                   </ul>
                 {/if}
                 <div class="go">
-                  <Button kind="primary" disabled={busy || setup.stopped || !!box?.disabled} onclick={() => onreview(setup?.installed ?? false)}>
+                  <Button kind="primary" disabled={busy || setup.stopped || !!box?.disabled || (setup.installed && !setup.changed)} onclick={() => onreview(setup?.installed ?? false)}>
                     {setup.installed ? ti.openChange : t.rail.restore}
                   </Button>
                   {#if installed}<Button kind="danger" onclick={onuninstall}>{tu.go}</Button>{/if}
