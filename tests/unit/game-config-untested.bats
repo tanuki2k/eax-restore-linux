@@ -1,7 +1,6 @@
 #!/usr/bin/env bats
 # A setting not marked "verified": true is left out of load_game_config_rows
-# unless EAX_RESTORE_UNVERIFIED_SETTINGS is set (or the browser asks for
-# "all"), and its rows end with a "1" flag.
+# unless EAX_RESTORE_UNVERIFIED_SETTINGS is set, and its rows end with a "1" flag.
 
 load ../helpers
 
@@ -29,11 +28,6 @@ JSON
     [ "$(printf '%s\n' "$output" | wc -l)" -eq 2 ]
     [ "$(printf '%s\n' "$output" | tail -1 | cut -d$'\x1f' -f15)" == "1" ]
     [ -z "$(printf '%s\n' "$output" | head -1 | cut -d$'\x1f' -f15)" ]
-}
-
-@test "the browser's all mode shows them without the variable" {
-    run load_game_config_rows 1 steam all
-    [[ "$output" == *"Fix risky thing"* ]]
 }
 
 @test "the profile tags every setting verified or unverified" {

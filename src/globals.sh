@@ -116,7 +116,6 @@ DSOAL_PINNED_SHA256="5abe990ff5692fa070d549a8c28df2435842c5d3f586a59b0da5281bc1c
 GAME_DATABASE_URL="https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/${DATA_BRANCH}/game-database.json"
 GAME_DATABASE_CACHE="$BASE_SHARE/game-database.v3.json"
 GAME_DATABASE_FILE=""
-GAME_DATABASE_FULL_FILE=""
 GAME_DATABASE_ATTEMPTED=""
 # Schema version this script expects. ensure_game_database warns once if the
 # loaded copy is older (a branch that hasn't merged a schema bump yet, or a
@@ -279,12 +278,6 @@ DETAIL_VALUES=()
 RADIO_INITIAL=""
 RADIO_DETAILS=()
 RADIO_CHOICE=""
-
-# The database browser's right pane when it's beside the game list: this
-# share of the width, so the list and the profile grow together.
-BROWSE_SIDE_PERCENT=50
-# Narrower than this many columns, the pane goes under the list instead.
-BROWSE_STACK_COLUMNS=104
 
 # Minimal hardcoded safety net for confirm_continue_if_eax_impossible, used
 # only if ensure_game_database can't produce a file at all (e.g. first

@@ -69,9 +69,6 @@ launcher).
   (and the prefix's registry files) before and after switching its sound options
   on. `tools/profiler/` (see its README; start it with `tools/profiler/eax-profiler`) is a local web editor
   for the game files; to check a setting works, run the game with Tools → DSOAL logging on and read `dsoal.log`.
-  `tools/browse-game-database.sh [file]` (needs fzf) browses the built
-  database with the Tools menu's browser — a quick look at how an entry's
-  profile reads.
 - **Run the script:** `./dist/eax-restore-linux.sh` (interactive; requires `curl`, `unzip`,
   `file`, `jq`, `grep`, `awk`, plus `protontricks` for Steam games or `winetricks` for Heroic/GOG
   games — the script's own pre-flight check offers to install missing ones).
@@ -102,7 +99,7 @@ launcher).
   `regedit-apply.py`), `winetricks`, `curl`, `pgrep`) with answers piped on stdin
   (one line per prompt; a new phase 1-3 question needs a line in `install_answers`), and
   checks that uninstall restores the tree byte for byte. Add a test with each bug fix.
-  Real Proton/launchers, fzf and the tick-list UI are still manual, as is checking
+  Real Proton/launchers and the tick-list UI are still manual, as is checking
   `README.md`, `docs/` and the script's own header/inline docs stay in sync with behavior changes.
 
 ## Architecture
@@ -154,7 +151,7 @@ their execution order in the assembled script):
    `PAGED_CHOICE`. Use it for any new list that can run long.
 5. **`common.sh`** — small helpers used throughout every other file: `is_truthy`,
    `is_genuine_dll`, `parse_selection`, `is_steamos`, `install_packages` (apt /
-   pacman / dnf via sudo; pre-flight and the fzf offer), and the manifest-trust and
+   pacman / dnf via sudo; pre-flight), and the manifest-trust and
    backup helpers (`manifest_file_is_ours`, `looks_like_our_file`,
    `manifest_is_uninstalled`, `original_backup`, `manifest_records_config`,
    `config_file_is_bare`, `swap_in`).
@@ -178,40 +175,7 @@ their execution order in the assembled script):
    (the install's GAME PROFILE: sets `PROFILE_API`/`PROFILE_PATCHES` and the
    recommended tweaks, then draws it with `print_game_profile`, which only
    prints: a one-store wrapper around `print_game_profile_stores`, which
-   takes one or more `<store>:<id>` entries of a game; both screens show
-   `released` via `format_release_date`, and without a location (the
-   browser) it adds a `<Store> ID` row per store, a Description section
-   under the fields and a "Before you play" section of the settings'
-   `follow_up`s), `browse_game_database` (Tools → [B]rowse game profiles and
-   `tools/browse-game-database.sh`: one fzf row per game from
-   `browse_game_rows`; the preview, `browse_game_preview`, draws one
-   `print_game_profile_stores` covering every store entry that passes the
-   filters (what they share once, what differs per store; no banner: the pane's label names
-   it), run in a new shell from a `declare -f` dump, or with Tab
-   `print_game_settings_details`, or with F1 `browse_help`; both read
-   `browse_game_stores`, which applies the Ctrl-S / Ctrl-A store (Steam,
-   GOG, or delisted from either or one) and audio (API or EAX version)
-   filters. The keys' state
-   (filters, view, help, order, layout) is one temp file that
-   `browse_state_next` updates; Ctrl-R is fzf's `toggle-sort` (`--tiebreak
-   index` otherwise); Ctrl-L swaps the right pane between beside the list
-   (`BROWSE_SIDE_PERCENT` of the width) and under it, which it also does by
-   itself (fzf 0.58+, the pane's own `<N(...)` option) when a resize crosses
-   `BROWSE_STACK_COLUMNS`; Ctrl-L goes through `browse_layout`, and
-   `browse_filter_header` refits the Filters box (three filters on one, two
-   or three lines, by the list's width) through
-   `transform-header` after every key, but never on a resize: any action
-   run from fzf's `resize` event (a transform that changed the header or the
-   pane) left Konsole's whole screen blank, so a resize only repaints the key
-   bar (`execute-silent`); fzf runs with `--no-mouse`, so the terminal keeps the mouse for selecting text and Ctrl+clicking links; Enter is
-   ignored, so only Esc and fzf's abort keys close it;
-   Ctrl-F is `browse_zoom` (the pane in `less -R`). Needs fzf 0.35
-   (`fzf_at_least`). 0.58+ gets the boxed sections and runs full
-   screen with a one-row bottom margin (`--margin`; not `--height=-1`, whose
-   cursor-relative drawing left ghost frames and a blank screen in Konsole on
-   resize and wheel scroll), so `browse_key_bar` can draw the
-   key bar and version on the last row; older fzf puts the bar on a border
-   line and the filters in four `--header-lines` (`BROWSE_HEADER_LINES`)),
+   takes one or more `<store>:<id>` entries of a game, with `format_release_date`),
    `confirm_continue_if_eax_impossible`, etc.
 9. **`game-config.sh`** — the Game Settings feature: `config_get_key` /
    `config_set_key` (awk readers/writers for the text config formats, keeping CRLF,

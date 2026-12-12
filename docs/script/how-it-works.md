@@ -60,22 +60,6 @@ The main menu has a Tools submenu for after the install.
 
 **Music install** puts Microsoft's DirectMusic into a game's prefix without a full install, for a game whose music is silent without it. Uninstall leaves it in place, since the script can't remove it again.
 
-**Browse game profiles** opens a searchable list of every game in the database. The profile of the selected game appears next to the list, the same screen the install shows when you pick that game. It covers every store the game is sold on and shows where Steam and GOG differ.
-
-### Browser keys
-
-| Key | What it does |
-| --- | --- |
-| Ctrl-A | Narrow by audio: DirectSound3D, OpenAL, Miles Sound System or an EAX version |
-| Ctrl-S | Narrow by store: Steam, GOG, or games delisted from either or one of them |
-| Ctrl-T | Narrow by compatibility: every rated game (the default), all games, or only Verified, Playable, Unsupported or Unknown ones |
-| Ctrl-R | Switch between best match first and A to Z |
-| Ctrl-L | Put the profile beside or under the list (it moves under by itself in a narrow window) |
-| Tab | Show the game's settings in full: why each is offered, the file and where it lives, and the exact values |
-| Shift-↑/↓, PgUp/PgDn | Scroll the profile |
-| Ctrl-F | Open the profile full screen (q comes back) |
-| F1 | List every key, most useful first |
-
 ## Safety
 
 The script won't run as root or from Steam's Gaming Mode, and it doesn't modify SteamOS's read-only filesystem. At start-up it checks for a newer version of itself and offers to download it, checking the download against the release's `.sha256` (set `EAX_RESTORE_SKIP_UPDATE_CHECK=1` to skip that). Every run is logged, and [Troubleshooting](troubleshooting.md) says where to find the log.

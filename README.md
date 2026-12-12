@@ -38,7 +38,6 @@ You need a terminal and a few common tools. The script checks for them when it s
 | `curl`, `unzip`, `file`, `grep`, `awk`, `jq` | everything |
 | `protontricks` | Steam games |
 | `winetricks` and `wine` | Heroic and GOG games |
-| `fzf` 0.35 or newer | the profile browser (optional; 0.58 or newer draws it in boxes). The script offers to install it the first time you open the browser. |
 
 Then download the script, make it executable and run it:
 
@@ -94,7 +93,7 @@ Like the install, it asks everything first (which files to remove, whether to cl
 
 | Page | What's in it |
 | --- | --- |
-| [How it works](docs/script/how-it-works.md) | An install step by step, plus the Tools menu and profile browser |
+| [How it works](docs/script/how-it-works.md) | An install step by step, plus the Tools menu |
 | [Library scanning](docs/script/library-scanning.md) | How the script recognises your games and what a game's entry gives you |
 | [Environment variables](docs/script/environment-variables.md) | Options for repeat runs and scripting |
 | [Troubleshooting](docs/script/troubleshooting.md) | Run logs, DSOAL logging and bug reports |

@@ -134,10 +134,7 @@ ensure_game_database() {
     # Store entries nobody has rated (compatibility unknown) are left out
     # unless EAX_RESTORE_UNKNOWN_GAMES is set: their config edits and engine
     # choice could be wrong for a player's copy. A game only its GOG copy was
-    # checked for keeps that one. The full file stays in
-    # GAME_DATABASE_FULL_FILE for the profile browser, which has its own
-    # compatibility filter.
-    GAME_DATABASE_FULL_FILE="$GAME_DATABASE_FILE"
+    # checked for keeps that one.
     if is_truthy "${EAX_RESTORE_UNKNOWN_GAMES:-}"; then
         print_note "Game profiles nobody has checked yet are included, so their settings may be wrong." >&2
     elif jq -e 'any(.games[].stores[]; .compatibility == "unknown")' "$GAME_DATABASE_FILE" >/dev/null 2>&1; then
@@ -398,8 +395,7 @@ prompt_installed_game() {
 # every lookup, so no call site repeats the selector: entry is the first
 # match (and nothing when there is none), entry0 the first match or null,
 # matches all of them. $id and $store are the --arg values. The definitions
-# live inside the function, not in a variable: the browser's preview runs in
-# a new shell that gets every function but only a short list of variables.
+# live inside the function, not in a variable.
 
 # Usage: gdb_jq <id> <steam|gog> <jq filter using entry / entry0 / matches>
 # Raw jq output for the filter, with errors silenced.
@@ -936,8 +932,7 @@ print_game_profile() {
 
 # The sections of print_game_profile_stores below. They read its locals (stores,
 # ids, labels, apis, name, n and the rest) through bash's dynamic scope, so they
-# only run from it. The browser runs the profile in a fresh shell from a dump of
-# every function, so these need no special listing there.
+# only run from it.
 
 # Usage: _gp_same_for_all <array name>
 # True when every store's value in the array is the same.
@@ -995,13 +990,6 @@ _gp_detail_rows() {
         detail_row "Compatibility" "$value"
     fi
     [ -n "$released" ] && detail_row "Released" "${WHITE}$(format_release_date "$released")${NC}"
-    # The browser names each store's ID; the install shows its one store
-    # under System details instead.
-    if [ -z "$location" ]; then
-        for i in "${!stores[@]}"; do
-            detail_row "${labels[i]} ID" "${WHITE}${ids[i]}${NC}"
-        done
-    fi
     # One row naming every store it's delisted from.
     value=""
     for i in "${!stores[@]}"; do
@@ -1157,32 +1145,6 @@ _gp_settings_sections() {
     fi
 }
 
-# The browser's "Before you play" section: each setting's follow-up.
-_gp_follow_ups() {
-    # What the player does after installing, for the browser; the install
-    # shows these in its "Before you play" box at the end. A setting that
-    # more than one store offers is shown once.
-    if [ -z "$location" ]; then
-        local follow_up shown_follow_ups=0
-        local -A follow_up_seen=()
-        for i in "${!stores[@]}"; do
-            while IFS=$'\t' read -r title follow_up; do
-                [ -n "$title" ] && [ -z "${follow_up_seen[$title]+x}" ] || continue
-                follow_up_seen[$title]=1
-                if [ "$shown_follow_ups" -eq 0 ]; then
-                    print_subheading "Before you play"
-                    shown_follow_ups=1
-                else
-                    echo ""
-                fi
-                # Not print_wrapped: it prints colour codes as text.
-                printf '  %b%s%b\n' "${WHITE}${BOLD}" "$title" "$NC"
-                WRAP_COLOUR="$prose_colour" print_wrapped "$follow_up"
-            done < <(game_setting_follow_ups "${ids[i]}" "${stores[i]}")
-        done
-    fi
-}
-
 # Usage: _gp_fix_sections <heading> <per-store heading prefix>
 # Each store's own fix, or the game's: one section when they're all the same,
 # as the community patches, else one per store with the store's name.
@@ -1242,11 +1204,9 @@ _gp_sources() {
 print_game_profile_stores() {
     # Usage: print_game_profile_stores <location> <store>:<id> [<store>:<id> ...]
     # The GAME PROFILE screen's body, read straight from GAME_DATABASE_FILE;
-    # the caller prints the banner above it (the database browser's pane has
-    # its own label instead). Output only — it sets nothing — so the browser
-    # can draw it outside an install. Each <store>:<id> is one of the game's
-    # store entries: the install passes the one it found, the browser every
-    # one that passes its filters. With more than one, what the stores share
+    # the caller prints the banner above it. Output only — it sets nothing.
+    # Each <store>:<id> is one of the game's store entries; the install
+    # passes the one it found. With more than one, what the stores share
     # (most of it, since it's stored once per game) is shown once, and only
     # what differs (the audio API, store details, patches, delisted) per
     # store. With a location (the install) the fields end with "System
@@ -1267,10 +1227,10 @@ print_game_profile_stores() {
     # Game-level fields: the same for every store entry, so read from the
     # first.
     local name eax_versions built_in eax_unified notes
-    local released description sound_system directmusic
-    IFS=$'\x1f' read -r name released description eax_versions built_in eax_unified notes sound_system directmusic \
+    local released sound_system directmusic
+    IFS=$'\x1f' read -r name released eax_versions built_in eax_unified notes sound_system directmusic \
         < <(gdb_fields "$id" "$store" \
-        '.name // ""' '.released // ""' '.description // ""' '.eax.versions // [] | join(", ")' \
+        '.name // ""' '.released // ""' '.eax.versions // [] | join(", ")' \
         '.eax.built_in == true' '.install.tweaks // [] | index("eax_unified") != null' '.notes // ""' \
         '.eax.sound_system // ""' '.install.tweaks // [] | index("directmusic") != null')
 
@@ -1298,461 +1258,13 @@ print_game_profile_stores() {
 
     _gp_detail_rows
     print_detail_rows
-    # The browser's paragraphs are in normal weight, so a long one reads
-    # easily; the install keeps print_wrapped's bold white.
     local prose_colour="$WHITE"
-    [ -z "$location" ] && prose_colour=""
-    # What the game is, for the browser; the install already knows.
-    if [ -z "$location" ] && [ -n "$description" ]; then
-        print_subheading "Description"
-        WRAP_COLOUR="$prose_colour" print_wrapped "$description"
-    fi
 
     _gp_status_sections
     _gp_settings_sections
-    _gp_follow_ups
     _gp_closing_sections
     _gp_sources
     echo ""
-}
-
-# Usage: fzf_at_least <version>
-# True when the installed fzf is at least that version.
-fzf_at_least() {
-    printf '%s\n%s\n' "$1" "$(fzf --version 2>/dev/null | awk '{ print $1 }')" | sort -V -C
-}
-
-# Usage: browse_game_database
-# Every game in GAME_DATABASE_FILE in two panes: one row per game on the
-# left, fuzzy-searched by fzf, and on the right the selected game's profile
-# for each of its stores, Steam's first, or with Tab its game settings in
-# full. Ctrl-A, Ctrl-S and Ctrl-T narrow the list, and the profiles shown, by
-# audio, by store (delisted ones included) and by compatibility, which
-# opens on every rated game (see browse_game_stores);
-# Ctrl-R swaps the order between best match and A–Z; Ctrl-L puts the right pane beside or
-# under the list; F1 shows every key (browse_help); Ctrl-F opens the right
-# pane full screen (browse_zoom). View only: Enter does nothing, so only
-# Esc and fzf's other abort keys close it. The mouse is left to the
-# terminal (--no-mouse): with fzf holding it, kitty and Ghostty only opened
-# a link with Shift held, and text couldn't be selected to copy. fzf draws on
-# /dev/tty, so none of it reaches the run log. Needs fzf 0.35; 0.58 or
-# newer draws each part in its own box, with the filters laid out to fit
-# the list (browse_filter_header) and the key bar on the last row
-# (browse_key_bar), and an older one gets the same browser with the
-# filters as four lines and the key bar on a border line.
-browse_game_database() {
-    local dir defs state
-    # The browser filters by compatibility itself, so it starts from the
-    # database before ensure_game_database left the unknown ones out.
-    local GAME_DATABASE_FILE="${GAME_DATABASE_FULL_FILE:-$GAME_DATABASE_FILE}"
-    # A run killed while browsing (its terminal closed) leaves its folder
-    # behind, so each start clears out any a day old.
-    find "${TMPDIR:-/tmp}" -maxdepth 1 -type d -name 'eax-restore-browse.*' -user "$(id -u)" -mmin +1440 \
-        -exec rm -rf {} + 2>/dev/null
-    dir="$(mktemp -d -t eax-restore-browse.XXXXXX)" || return 1
-    defs="$dir/defs.sh" state="$dir/state"
-    # The right pane sits beside the list (BROWSE_SIDE_PERCENT of the
-    # width). Below BROWSE_STACK_COLUMNS that leaves both too narrow, so it
-    # starts under the list instead, and (fzf 0.58+) moves there or back
-    # when a resize crosses that width (the pane's own "<N(...)" option).
-    local cols boxed=0 layout=side
-    read -r _ cols < <({ stty size < /dev/tty; } 2>/dev/null)
-    [ "${cols:-0}" -lt "$BROWSE_STACK_COLUMNS" ] && layout=stack
-    fzf_at_least 0.58 && boxed=1
-    # wrap: a profile row longer than the pane goes on to the next line
-    # rather than being cut off.
-    local border="border-left" stack="down,55%,wrap,border-top"
-    [ "$boxed" -eq 1 ] && border="border-rounded" stack="down,55%,wrap,border-rounded"
-    local side="right,$BROWSE_SIDE_PERCENT%,wrap,$border"
-    local now="$side" other="$stack"
-    [ "$layout" == "stack" ] && now="$stack" other="$side"
-    # fzf moves the pane under the list by itself below BROWSE_STACK_COLUMNS
-    # (the "<N(...)" part: N is the pane's own width there, not the terminal's). A resize handler that changed the layout or the
-    # filters header made Konsole's whole screen go blank, so a resize only
-    # repaints the key bar; the filters refit on the next key.
-    local pane="$now"
-    [ "$boxed" -eq 1 ] && pane="$side,<$(( BROWSE_STACK_COLUMNS * BROWSE_SIDE_PERCENT / 100 ))($stack)"
-    # fzf runs the preview and the keys' commands in a new shell, which has
-    # none of this script's functions or colours. Every function goes in,
-    # not a list of the ones print_game_profile calls, so a helper it picks
-    # up later can't be missing there. BROWSE_HEADER_LINES: the filters go
-    # in the list's first lines (older fzf) rather than fzf's header.
-    local BROWSE_HEADER_LINES=$(( 1 - boxed ))
-    { declare -p GREEN YELLOW CYAN WHITE BOLD DIM NOTE NC GAME_DATABASE_FILE SCRIPT_VERSION \
-        BROWSE_SIDE_PERCENT BROWSE_STACK_COLUMNS BROWSE_HEADER_LINES \
-        CONFIG_FORMATS_RE CONFIG_TEXT_FORMATS_RE; declare -f; } > "$defs"
-    echo "all all profile 0 match $layout $layout rated" > "$state"
-    # The key bar's own small script: it's redrawn on every move through
-    # the list, too often to load all of the above each time.
-    local bar="$dir/bar.sh"
-    { declare -p CYAN BOLD DIM NC SCRIPT_VERSION; declare -f browse_key_bar browse_key_legend
-        echo browse_key_bar; } > "$bar"
-    local load="source ${defs@Q}"
-    local next="$load; browse_state_next ${state@Q}" rows="$load; browse_game_rows ${state@Q}"
-    local header="" label="" swap
-    local -a fzf_opts=()
-    if [ "$boxed" -eq 1 ]; then
-        header="+transform-header($load; browse_filter_header ${state@Q})"
-        label="+transform-preview-label($load; browse_pane_label ${state@Q})"
-        # The key bar sits on the last row, outside fzf (whose own labels
-        # only go on a border line): the margin keeps that row free. fzf runs
-        # full screen, on its own alternate screen; its inline --height mode
-        # draws relative to the cursor, and in Konsole a resize or the mouse
-        # wheel left old frames on screen and then a blank one. fzf
-        # clears below itself as it starts, at a moment none of its events
-        # reliably follow, so the bar is drawn again whenever the selection
-        # moves as well as on every resize, which also refits the filters.
-        # Ctrl-L goes through browse_layout, which knows which layout the
-        # width gives; fzf's own [a|b] cycle would lose track of that.
-        swap="transform($load; browse_layout ${state@Q} ${side@Q} ${stack@Q})"
-        fzf_opts=(--margin 0,0,1,0 --input-border rounded --input-label " Search " --prompt "> " --info inline-right
-            --header "$(browse_filter_header "$state")"
-            --header-border rounded --header-label " Filters "
-            --list-border rounded --list-label " Games "
-            --preview-label " Game profile "
-            --bind "start,load,focus:execute-silent(bash ${bar@Q})"
-            --bind "resize:execute-silent(bash ${bar@Q})")
-    else
-        swap="execute-silent($next layout)+change-preview-window[$other|$now]"
-        fzf_opts=(--header-lines 4 --prompt "Search: " --info inline
-            --border bottom --border-label-pos 0:bottom --border-label " $(browse_key_legend) ")
-    fi
-    # Ctrl-F (browse_zoom) needs less; without it the key does nothing.
-    command -v less &> /dev/null && fzf_opts+=(--bind "ctrl-f:execute($load; browse_zoom ${state@Q} {1})")
-    # Ctrl-L's change-preview-window takes its argument in [...]: fzf ends
-    # a (...) one at the first ")", and a layout can hold parentheses.
-    browse_game_rows "$state" \
-        | SHELL="$BASH" fzf --ansi --delimiter $'\t' --with-nth 2 \
-            --layout reverse --tiebreak index "${fzf_opts[@]}" \
-            --preview "$load; WRAP_COLUMNS=\$(browse_wrap_columns \"\$FZF_PREVIEW_COLUMNS\") browse_game_preview ${state@Q} {1}" \
-            --preview-window "$pane" \
-            --no-mouse --bind "enter:ignore" \
-            --bind "shift-up:preview-up,shift-down:preview-down,page-up:preview-page-up,page-down:preview-page-down" \
-            --bind "f1:execute-silent($next help)+refresh-preview$label" \
-            --bind "tab:execute-silent($next view)+refresh-preview$label" \
-            --bind "ctrl-s:execute-silent($next store)+reload($rows)$header" \
-            --bind "ctrl-a:execute-silent($next audio)+reload($rows)$header" \
-            --bind "ctrl-t:execute-silent($next compat)+reload($rows)$header" \
-            --bind "ctrl-r:execute-silent($next order)+toggle-sort+reload($rows)$header" \
-            --bind "ctrl-l:$swap$header" \
-            > /dev/null || true
-    rm -rf "$dir"
-    return 0
-}
-
-# Usage: browse_key_legend [max width]
-# The browser's key legend, keys in bold cyan. The filter keys are in the
-# Filters box beside their filters, and the rest in the F1 help. With a
-# width, the middle keys go (scroll, then layout, then game settings) until
-# it fits; F1 and Esc always stay, since F1 lists every key. It can still be
-# wider than that, so the caller checks.
-browse_key_legend() {
-    local -a keys=("F1" "help" "Tab" "game settings" "Ctrl-L" "layout" "Shift-↑/↓" "scroll" "Esc" "back")
-    local max="${1:-}" i out plain sep
-    local -a drop=(6 4 2)
-    while :; do
-        out="" sep=""
-        for ((i = 0; i < ${#keys[@]}; i += 2)); do
-            [ -n "${keys[i]}" ] || continue
-            out+="${sep}${CYAN}${BOLD}${keys[i]}${NC} ${keys[i + 1]}"
-            sep=" ${DIM}·${NC} "
-        done
-        [ -n "$max" ] && [ "${#drop[@]}" -gt 0 ] || break
-        plain="$(printf '%b' "$out" | sed 's/\x1b\[[0-9;]*m//g')"
-        [ "${#plain}" -le "$max" ] && break
-        keys[drop[0]]=""
-        drop=("${drop[@]:1}")
-    done
-    printf '%b' "$out"
-}
-
-# Usage: browse_key_bar
-# Draws the key legend centred on the terminal's last row, with the script
-# version at the far right, straight to /dev/tty; the cursor is put back
-# where fzf left it. Also run on every resize. On a narrow terminal the
-# legend loses keys to fit, then the version goes; nothing is written in
-# the last column, since a line running past it there would scroll the
-# whole screen up under fzf.
-browse_key_bar() {
-    local rows cols legend plain version="v${SCRIPT_VERSION}" col
-    read -r rows cols < <({ stty size < /dev/tty; } 2>/dev/null)
-    [ -n "$rows" ] || return 0
-    legend="$(browse_key_legend $(( cols - ${#version} - 2 )))"
-    plain="$(printf '%s' "$legend" | sed 's/\x1b\[[0-9;]*m//g')"
-    if [ "${#plain}" -gt $(( cols - ${#version} - 2 )) ]; then
-        version=""
-        [ "${#plain}" -gt $(( cols - 1 )) ] && legend="" plain=""
-    fi
-    local room=$(( cols - 1 - ${#version} - (${#version} > 0 ? 1 : 0) ))
-    col=$(( (cols - ${#plain}) / 2 + 1 ))
-    # Clear of the version on a narrow terminal.
-    [ $(( col + ${#plain} - 1 )) -gt "$room" ] && col=$(( room - ${#plain} + 1 ))
-    [ "$col" -lt 1 ] && col=1
-    printf '\e7\e[%d;1H\e[2K\e[%d;%dH%s' "$rows" "$rows" "$col" "$legend" > /dev/tty 2>/dev/null
-    # The version ends one column short of the edge.
-    [ -n "$version" ] && printf '\e[%d;%dH%b%s%b' "$rows" $(( cols - ${#version} )) "$DIM" "$version" "$NC" > /dev/tty 2>/dev/null
-    printf '\e8' > /dev/tty 2>/dev/null
-}
-
-# Usage: browse_game_stores <state file> [game id]
-# One "<game id>\t<name>\t<store>\t<store id>" line per store entry that
-# passes the browser's filters, games sorted by name and Steam before GOG.
-# The state file holds "<store> <audio> <view> <help> <order> <layout> <fit>
-# <compat>":
-# store all, steam, gog, or delisted / steam-delisted / gog-delisted (the
-# entries with the store's own delisted flag, from any store or that one);
-# audio all, directsound3d, openal, miles (games whose eax.sound_system is
-# miles) or eax1.0 to eax5.0 (games whose eax.versions lists it); then what the right pane shows, the list's order,
-# where the right pane is and where the terminal's width last put it;
-# compat is rated (every store entry with a compatibility, so not unknown),
-# all, or one compatibility: verified, playable, unsupported or unknown.
-# The API is the store's own, else the game's. With a game id, just that
-# game's.
-browse_game_stores() {
-    local store audio compat
-    read -r store audio _ _ _ _ _ compat < "$1"
-    jq -r --arg store "$store" --arg audio "$audio" --arg compat "${compat:-rated}" --arg game "${2:-}" '
-        ($store | sub("-?delisted$"; "")) as $only
-        | ($store | endswith("delisted")) as $delisted
-        | .games | sort_by(.name | ascii_downcase) | .[]
-        | select($game == "" or .id == $game)
-        | . as $g
-        | ("steam", "gog") as $key | .stores[$key] // empty
-        | (.compatibility // "unknown") as $c
-        | select($compat == "all" or $compat == $c or ($compat == "rated" and $c != "unknown"))
-        | select(($only == "all" or $only == "" or $key == $only)
-            and (($delisted | not) or (.delisted // false))
-            and ($audio == "all"
-                or (.api // $g.eax.api // "directsound3d") == $audio
-                or ($audio == "miles" and $g.eax.sound_system == "miles")
-                or (($audio | startswith("eax")) and (($g.eax.versions // []) | index($audio[3:])) != null)))
-        | "\($g.id)\t\($g.name)\t\($key)\t\(.id)"' "$GAME_DATABASE_FILE" 2>/dev/null
-}
-
-# Usage: browse_game_rows <state file>
-# browse_game_database's list: one "<game id>\t<name>" row per game with a
-# store entry that passes the filters, after the four filter lines when
-# they go in the list (BROWSE_HEADER_LINES, older fzf).
-browse_game_rows() {
-    if [ "${BROWSE_HEADER_LINES:-0}" == "1" ]; then
-        browse_filter_header "$1" list | sed 's/^/\t/'
-    fi
-    browse_game_stores "$1" | awk -F '\t' '!seen[$1]++ { print $1 "\t" $2 }'
-}
-
-# Usage: browse_filter_header <state file> [list]
-# The Filters box: each filter's key (bold cyan), then its value (green),
-# with no filter name; "all" reads "All stores", "All APIs" or "All games".
-# Every cell is as wide as the key plus the longest value any filter can
-# show, so the cells are evenly spaced and nothing moves as a filter
-# cycles; by character count, since printf pads bytes and "A–Z" has a
-# multi-byte dash. All four on one line when the game list is wide enough,
-# else two a line, else (or with "list") one a line. The list is as wide as
-# the terminal when the right pane is under it, and BROWSE_SIDE_PERCENT
-# narrower when it's beside it.
-browse_filter_header() {
-    local store audio order layout compat cols width
-    read -r store audio _ _ order layout _ compat < "$1"
-    local -A label=([steam]="Steam" [gog]="GOG" [delisted]="Delisted"
-        [steam-delisted]="Steam delisted" [gog-delisted]="GOG delisted"
-        [directsound3d]="DirectSound3D" [openal]="OpenAL" [miles]="Miles" [match]="Best match" [az]="A–Z"
-        [rated]="Rated" [verified]="Verified" [playable]="Playable" [unsupported]="Unsupported" [unknown]="Unknown")
-    local -a keys=("Ctrl-S" "Ctrl-A" "Ctrl-R" "Ctrl-T") alls=("All stores" "All APIs" "" "All games") values=()
-    local v i=0 cell=0
-    for v in "$store" "$audio" "$order" "${compat:-rated}"; do
-        if [ "$v" == "all" ]; then values+=("${alls[i]}"); else values+=("${label[$v]:-EAX ${v#eax}}"); fi
-        i=$(( i + 1 ))
-    done
-    for v in "${label[@]}" "${alls[@]}"; do [ "${#v}" -gt "$cell" ] && cell=${#v}; done
-    # Usage: _browse_cell <filter> [pad]
-    # "Ctrl-S All stores": the key, then its value, padded to the cell's
-    # width only when another cell follows it on the line.
-    _browse_cell() {
-        printf '%b%s%b %b%s%b%*s' "${CYAN}${BOLD}" "${keys[$1]}" "$NC" \
-            "$GREEN" "${values[$1]}" "$NC" $(( ${2:-0} ? cell - ${#values[$1]} : 0 )) ""
-    }
-    cols="${FZF_COLUMNS:-}"
-    [ -n "$cols" ] || read -r _ cols < <({ stty size < /dev/tty; } 2>/dev/null)
-    # Less the list's border and the gutter fzf indents its lines by, and
-    # beside the right pane, that pane.
-    width=$(( ${cols:-0} - 5 ))
-    [ "$layout" == "side" ] && width=$(( width - ${cols:-0} * BROWSE_SIDE_PERCENT / 100 ))
-    [ "${2:-}" == "list" ] && width=0
-    # A cell is the key, a space and the value; two spaces between cells.
-    local full=$(( 7 + cell ))
-    if [ "$width" -ge $(( 4 * full + 6 )) ]; then
-        printf '%s  %s  %s  %s\n' "$(_browse_cell 0 1)" "$(_browse_cell 1 1)" "$(_browse_cell 2 1)" "$(_browse_cell 3)"
-    elif [ "$width" -ge $(( 2 * full + 2 )) ]; then
-        # Store and Order in the left column, Audio and Tested on the right.
-        printf '%s  %s\n' "$(_browse_cell 0 1)" "$(_browse_cell 1)"
-        printf '%s  %s\n' "$(_browse_cell 2 1)" "$(_browse_cell 3)"
-    else
-        for v in 0 1 2 3; do printf '%s\n' "$(_browse_cell "$v")"; done
-    fi
-    unset -f _browse_cell
-}
-
-# Usage: browse_wrap_columns <pane width>
-# The width the right pane's text is wrapped to: the pane less its border and
-# gutter, at most 96. Never below 24: the wrapping helpers take a few more
-# columns off (the help 15), and fold fails on a width of 0 or less, which
-# left the pane empty on a narrow window. A pane narrower than that wraps the
-# overflow itself.
-browse_wrap_columns() {
-    local width=$(( ${1:-80} < 100 ? ${1:-80} - 4 : 96 ))
-    echo $(( width < 24 ? 24 : width ))
-}
-
-# Usage: browse_game_preview <state file> <game id>
-# The browser's right pane: the F1 help when it's on; else one profile for
-# the game, covering each of its store entries that passes the filters
-# (print_game_profile_stores shows what they share once), or in the
-# settings view its game settings. No banner: the pane's label names it.
-browse_game_preview() {
-    local -a entries=()
-    local row store_key store_id view help
-    read -r _ _ view help _ < "$1"
-    if [ "$help" == "1" ]; then
-        browse_help
-        return
-    fi
-    if [ "$view" == "settings" ]; then
-        print_game_settings_details "$2"
-        return
-    fi
-    while IFS=$'\t' read -r _ _ store_key store_id; do
-        entries+=("$store_key:$store_id")
-    done < <(browse_game_stores "$1" "$2")
-    [ ${#entries[@]} -gt 0 ] && print_game_profile_stores "" "${entries[@]}"
-}
-
-# Usage: browse_help
-# F1 in the browser: every key that does something, fzf's own included,
-# most needed first, wrapped to the pane. A "" key starts a heading.
-browse_help() {
-    # Older fzf has no resize event, so only 0.58+ (no BROWSE_HEADER_LINES)
-    # switches the layout by itself.
-    local auto=" It switches by itself when the window gets narrow or wide."
-    [ "${BROWSE_HEADER_LINES:-0}" == "1" ] && auto=""
-    local -a help=(
-        "" "The basics"
-        "F1" "Show or hide this help."
-        "Type" "Search the game names: any part of a name, words in any order."
-        "↑/↓" "Move through the list."
-        "Tab" "Switch the right pane between the game's profile and its settings."
-        "Shift-↑/↓" "Scroll the right pane; PgUp/PgDn a page at a time."
-        "Mouse" "Select text to copy it, and Ctrl+click a link to open it. Your terminal's block selection (often Ctrl+Alt+drag) picks text from one pane only."
-        "Esc" "Close the browser (Ctrl-C, Ctrl-G and Ctrl-Q too, and Ctrl-D when the search is empty)."
-        "" "Filters"
-        "Ctrl-A" "Audio: All APIs → DirectSound3D → OpenAL → Miles → EAX 1.0 … 5.0."
-        "Ctrl-S" "Store: All stores → Steam → GOG → Delisted → Steam delisted → GOG delisted. Delisted games are no longer sold on that store."
-        "Ctrl-T" "Compatibility: Rated → All games → Verified → Playable → Unsupported → Unknown. It opens on Rated, which is every game someone has rated."
-        "Ctrl-R" "Order: best match first, or A–Z."
-        "" "View"
-        "Ctrl-F" "Open the right pane full screen; q comes back."
-        "Ctrl-L" "Layout: side by side, or top and bottom.$auto"
-        "Ctrl-/" "Wrap long game names onto a second line."
-        "" "Editing the search"
-        "Ctrl-U" "Clear the search."
-        "Backspace/Del" "Delete a letter. Alt-Backspace or Ctrl-W deletes a word back, Alt-D a word forward."
-        "←/→" "Move along the search text; Alt-←/→ a word at a time."
-        "Home/End" "Go to the start or end of the search text (Ctrl-E: the end)."
-        "Ctrl-Y" "Put back the text Ctrl-U, Ctrl-W or Alt-D removed."
-        "" "More ways to move"
-        "Ctrl-K/Ctrl-J" "Up and down the list, like ↑/↓ (Ctrl-P/Ctrl-N too)."
-        "Mouse wheel" "Over the list, scrolls it."
-    )
-    local width=$(( ${WRAP_COLUMNS:-76} - 15 )) i line first
-    for ((i = 0; i < ${#help[@]}; i += 2)); do
-        if [ -z "${help[i]}" ]; then
-            print_result "${help[i + 1]}:"
-            continue
-        fi
-        first=1
-        while IFS= read -r line; do
-            if [ "$first" -eq 1 ]; then
-                printf ' %b%s%b%*s %s\n' "${CYAN}${BOLD}" "${help[i]}" "$NC" $(( 13 - ${#help[i]} )) "" "$line"
-                first=0
-            else
-                printf ' %13s %s\n' "" "$line"
-            fi
-        done < <(printf '%s\n' "${help[i + 1]}" | fold -s -w "$width")
-    done
-}
-
-# Usage: browse_state_next <state file> <store|audio|compat|view|help|order|layout>
-# The browser's keys: Ctrl-S / Ctrl-A move that filter on to its
-# next value (back to All after the last), Ctrl-T cycles Rated, All and
-# each compatibility (it opens on Rated), Tab switches the right pane
-# between the profile and the settings (and closes the help), F1 shows or
-# hides the help, Ctrl-R swaps the order, Ctrl-L the layout.
-browse_state_next() {
-    local store audio view help order layout fit compat
-    read -r store audio view help order layout fit compat < "$1"
-    case "$2" in
-        store)
-            case "$store" in
-                all) store=steam ;; steam) store=gog ;; gog) store=delisted ;;
-                delisted) store="steam-delisted" ;; steam-delisted) store="gog-delisted" ;; *) store=all ;;
-            esac ;;
-        audio)
-            case "$audio" in
-                all) audio=directsound3d ;; directsound3d) audio=openal ;; openal) audio=miles ;; miles) audio=eax1.0 ;;
-                eax1.0) audio=eax2.0 ;; eax2.0) audio=eax3.0 ;; eax3.0) audio=eax4.0 ;; eax4.0) audio=eax5.0 ;;
-                *) audio=all ;;
-            esac ;;
-        compat)
-            case "$compat" in
-                rated) compat=all ;; all) compat=verified ;; verified) compat=playable ;;
-                playable) compat=unsupported ;; unsupported) compat=unknown ;; *) compat=rated ;;
-            esac ;;
-        view) [ "$view" == "settings" ] && view=profile || view=settings; help=0 ;;
-        help) [ "$help" == "1" ] && help=0 || help=1 ;;
-        order) [ "$order" == "az" ] && order=match || order=az ;;
-        layout) [ "$layout" == "stack" ] && layout=side || layout=stack ;;
-    esac
-    echo "$store $audio $view $help $order $layout $fit $compat" > "$1"
-}
-
-# Usage: browse_layout <state file> <side window> <stack window>
-# Ctrl-L's action, for fzf's transform: prints the one that puts the right
-# pane in the other layout, or back in the one the terminal's width gives it
-# (under the list below BROWSE_STACK_COLUMNS, which fzf applies on its own).
-browse_layout() {
-    local store audio view help order layout fit compat cols natural=side
-    read -r store audio view help order layout fit compat < "$1"
-    # fzf passes its width (the terminal's, with the bottom margin only taking rows).
-    cols="${FZF_COLUMNS:-}"
-    [ -n "$cols" ] || read -r _ cols < <({ stty size < /dev/tty; } 2>/dev/null)
-    [ "${cols:-0}" -lt "$BROWSE_STACK_COLUMNS" ] && natural=stack
-    if [ "$layout" == "$natural" ]; then
-        [ "$natural" == "stack" ] && layout=side || layout=stack
-    else
-        layout="$natural"
-    fi
-    echo "$store $audio $view $help $order $layout $fit $compat" > "$1"
-    if [ "$layout" == "stack" ]; then echo "change-preview-window[$3]"; else echo "change-preview-window[$2]"; fi
-}
-
-# Usage: browse_pane_label <state file>
-# The right pane's label for what it shows.
-browse_pane_label() {
-    local view help
-    read -r _ _ view help _ < "$1"
-    if [ "$help" == "1" ]; then echo " Help "
-    elif [ "$view" == "settings" ]; then echo " Game settings "
-    else echo " Game profile "; fi
-}
-
-# Usage: browse_zoom <state file> <game id>
-# Ctrl-F in the browser: the right pane's text in less, across the whole
-# terminal (fzf can't give the pane all of it), wrapped like the pane. less -R keeps the colours; the Sources links' escape codes are
-# dropped, since an older less shows them as junk. q goes back.
-browse_zoom() {
-    local cols
-    read -r _ cols < <({ stty size < /dev/tty; } 2>/dev/null)
-    WRAP_COLUMNS=$(browse_wrap_columns "${cols:-80}") browse_game_preview "$1" "$2" \
-        | sed $'s/\e]8;;[^\a]*\a//g' | less -R
 }
 
 # Usage: print_community_patches_summary

@@ -350,7 +350,7 @@ If a setting depends on a file that only some builds have, use `if_missing: "ski
 
 #### `follow_up`
 
-Optional. Something the player should do after the install. It appears in the final summary's "Before you play" box and in the profile browser: `"Open Options -> Video and click Autodetect."`
+Optional. Something the player should do after the install. It appears in the final summary's "Before you play" box: `"Open Options -> Video and click Autodetect."`
 
 #### `verified`
 

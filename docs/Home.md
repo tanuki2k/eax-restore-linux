@@ -6,7 +6,7 @@ These pages cover [eax-restore-linux](https://github.com/tanuki2k/eax-restore-li
 
 | Page | What's in it |
 | --- | --- |
-| [How it works](script/how-it-works.md) | An install step by step, plus the Tools menu and profile browser |
+| [How it works](script/how-it-works.md) | An install step by step, plus the Tools menu |
 | [Library scanning](script/library-scanning.md) | How the script recognises your games and what a game's entry gives you |
 | [Environment variables](script/environment-variables.md) | Options for repeat runs and scripting |
 | [Troubleshooting](script/troubleshooting.md) | Run logs, DSOAL logging and bug reports |

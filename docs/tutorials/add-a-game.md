@@ -2,11 +2,11 @@
 
 This tutorial adds a game to the database. You'll write its entry in the profile editor, test it with the script, and send it in.
 
-You need a clone of this repository, `python3`, `jq`, `curl`, the Python `jsonschema` package and `fzf` (for the profile browser), and the game installed through Steam or Heroic. If you haven't run the script yet, do [Your first install](first-install.md) first so you know what a profile is for.
+You need a clone of this repository, `python3`, `jq`, `curl`, the Python `jsonschema` package, and the game installed through Steam or Heroic. If you haven't run the script yet, do [Your first install](first-install.md) first so you know what a profile is for.
 
 ## 1. Check the game isn't there
 
-Open the script and go to Tools, then Browse game profiles, and search for the game. The browser hides games nobody has checked yet (Unknown), so press Ctrl-T until it shows all games. The editor's sidebar lists every game file. If an entry exists but is wrong, open it from the sidebar instead of pressing **+ Add game**. [The game database](../database/database-overview.md) explains how entries are stored.
+Open the editor. Its sidebar lists every game file. If an entry exists but is wrong, open it from the sidebar instead of pressing **+ Add game**. [The game database](../database/database-overview.md) explains how entries are stored.
 
 ## 2. Start the editor
 
@@ -46,8 +46,6 @@ EAX_RESTORE_GAME_DATABASE_FILE="$PWD/game-database.json" EAX_RESTORE_UNKNOWN_GAM
 ```
 
 Press `S` to scan, pick your game, and read the profile on screen. It should say what you wrote. Go through the install, start the game and check that the EAX options and the settings you added work. If you can't tell whether EAX is on, turn on **Tools → DSOAL logging**, play for a bit and read `dsoal.log` in the game folder, or hand it to an AI to read. The [troubleshooting page](../script/troubleshooting.md) explains what the log shows. Then run the uninstall and confirm it puts the files and settings back.
-
-To look at the profile on its own, run `tools/browse-game-database.sh game-database.json`. It opens the same browser as Tools, then Browse game profiles, and it needs `fzf`.
 
 ## 7. Mark what you verified
 

@@ -885,7 +885,7 @@ speakers_match() {
     return 1
 }
 
-# Usage: load_game_config_rows <id> <steam|gog> [all]
+# Usage: load_game_config_rows <id> <steam|gog>
 # Flattens the entry's fixes into one \x1f-separated row per changed key:
 # category, fix number, title, reason, only_if stores (comma list),
 # only_if speakers (comma list), follow_up, file, format, if_missing, locations
@@ -893,12 +893,11 @@ speakers_match() {
 # above), "1" for a setting not marked "verified": true, then "1" when the file's
 # all_locations is set. A line break in the reason or follow_up comes out as
 # \x1e (see wrap_text), so each row stays one line. Unverified ones are left out unless
-# EAX_RESTORE_UNVERIFIED_SETTINGS is set, or the caller passes "all" (the
-# database browser, which shows everything). \x1f rather than tabs so empty
+# EAX_RESTORE_UNVERIFIED_SETTINGS is set. \x1f rather than tabs so empty
 # fields survive `read`.
 load_game_config_rows() {
     local with_unverified=false
-    { is_truthy "${EAX_RESTORE_UNVERIFIED_SETTINGS:-}" || [ "${3:-}" == "all" ]; } && with_unverified=true
+    is_truthy "${EAX_RESTORE_UNVERIFIED_SETTINGS:-}" && with_unverified=true
     gdb_jq "$1" "$2" '
         def br: gsub("\n"; "\u001e");
         def enc: if type == "boolean" then (if . then "__TRUE__" else "__FALSE__" end)
@@ -976,10 +975,8 @@ config_row_is_safe() {
 # under it (ini, ini_braces, xml_attributes and registry), then one "key  old → new" line per change, with the
 # keys lined up. A file or section line is only printed when it differs from
 # the row above. <rows> is newline-separated \x1f rows of
-# file, section, key, old, new. An old value of __ANY__ prints just
-# "key  → new", for the database browser, which has no install to read the
-# current value from, and one of __SET__ prints "key  value ✓ already set",
-# for a key that already has its new value.
+# file, section, key, old, new. An old value of __SET__ prints
+# "key  value ✓ already set", for a key that already has its new value.
 print_config_rows() {
     local r prev_file="" prev_sec="" file sec key old new indent
     local -a g
@@ -1005,125 +1002,11 @@ print_config_rows() {
         fi
         if [ "$old" == "__SET__" ]; then
             printf "%s%-${key_len}s  ${DIM}%s${NC} ${GREEN}✓${NC} ${DIM}already set${NC}\n" "$indent" "$key" "$(config_display_value "$new")"
-        elif [ "$old" == "__ANY__" ]; then
-            printf "%s%-${key_len}s  → ${GREEN}%s${NC}\n" "$indent" "$key" "$(config_display_value "$new")"
         else
             printf "%s%-${key_len}s  %s → ${GREEN}%s${NC}\n" "$indent" "$key" "$(config_display_value "$old")" "$(config_display_value "$new")"
         fi
         prev_file="$file"; prev_sec="$sec"
     done <<< "$1"
-}
-
-# Usage: print_alsoft_details <name> <store key> <store id>
-# The Tab view's OpenAL section: the game's alsoft.ini values, each with a
-# short explanation, and whether they are verified.
-print_alsoft_details() {
-    local line sec key value
-    local -a lines
-    mapfile -t lines < <(gdb_jq "$3" "$2" 'entry0 | .install.alsoft_ini // {}
-        | to_entries[] | .key as $sec | .value | to_entries[] | [$sec, .key, (.value | tostring)] | join("\u001f")')
-    [ ${#lines[@]} -gt 0 ] && [ -n "${lines[0]}" ] || return 0
-    local flag
-    flag="$(gdb_jq "$3" "$2" 'entry0 | if .install.alsoft_verified != true then "1" else "" end')"
-    echo -e "\n${WHITE}OpenAL settings for ${1}:${NC}"
-    for line in "${lines[@]}"; do
-        IFS=$'\x1f' read -r sec key value <<< "$line"
-        echo -e "\n  ${BOLD}${key} = ${value}${NC} $(verified_tag "$flag")"
-        case "$sec/$key" in
-            reverb/boost) echo "    Makes all reverb louder by this many decibels." ;;
-            general/sources) echo "    How many sounds the game can play at once." ;;
-            general/frequency) echo "    The sample rate the sound is mixed at, in Hz." ;;
-            general/default-reverb) echo "    The reverb preset used where the game doesn't choose one." ;;
-            general/resampler) echo "    How sounds at another sample rate are converted." ;;
-        esac
-        echo -e "    ${DIM}In alsoft.ini, section [${sec}]${NC}"
-    done
-    [ -n "$flag" ] && echo -e "    ${DIM}Unverified.${NC}"
-}
-
-# Usage: print_game_settings_details <game id>
-# The database browser's Game settings view: every audio and optional
-# setting in the game's entry, each with its reason, the file (and where it
-# lives), the keys and the values it sets, and when it applies. Laid out
-# like the install's Game Settings step, minus the current values, which
-# only an install has. Settings belong to the game, not a store, so this is
-# one view for both; a store-only one says so.
-print_game_settings_details() {
-    local name store_key store_id
-    IFS=$'\t' read -r name store_key store_id < <(jq -r --arg game "$1" '
-        .games[] | select(.id == $game) | [.name, (.stores | to_entries[0] | .key, (.value.id | tostring))] | join("\t")' \
-        "$GAME_DATABASE_FILE" 2>/dev/null)
-    local -a rows f
-    local row
-    while IFS= read -r row; do [ -n "$row" ] && rows+=("$row"); done \
-        < <([ -n "$store_id" ] && load_game_config_rows "$store_id" "$store_key" all)
-    if [ ${#rows[@]} -eq 0 ]; then
-        echo ""
-        print_wrapped "${name:-This game} has no game settings in the database."
-        [ -n "$store_id" ] && print_alsoft_details "$name" "$store_key" "$store_id" && echo ""
-        return
-    fi
-
-    local -A location_label=([game]="game folder" [install]="install folder" [prefix_documents]="Documents"
-        [prefix_appdata]="AppData" [prefix_public_documents]="Public Documents")
-    local -A speaker_name=([stereo]="Stereo" [headphones]="Headphones" [matrix]="Matrix encoding"
-        [surround]="Surround (any layout)" [quad]="Quad (4.0)" [surround51]="Surround 5.1"
-        [surround61]="Surround 6.1" [surround71]="Surround 7.1")
-    local width=$(( ${WRAP_COLUMNS:-76} - 2 ))
-    local id prev_id="" prev_cat="" display_rows="" stores speakers follow unverified file_label loc s joiner
-    local -a locs labels
-    # One setting's rows are printed together, after its last row is read.
-    _flush_setting() {
-        [ -n "$prev_id" ] || return 0
-        print_config_rows "$display_rows"
-        [ -n "$unverified" ] && echo -e "    ${DIM}Unverified.${NC}"
-        if [ -n "$stores" ]; then
-            labels=()
-            for s in ${stores//,/ }; do [ "$s" == "gog" ] && labels+=("GOG") || labels+=("Steam"); done
-            echo -e "    ${DIM}Only on ${labels[*]}${NC}"
-        fi
-        if [ -n "$speakers" ]; then
-            labels=()
-            for s in ${speakers//,/ }; do labels+=("${speaker_name[$s]:-$s}"); done
-            echo -e "    ${DIM}Only with $(IFS='|'; s="${labels[*]}"; echo "${s//|/ or }")${NC}"
-        fi
-        if [ -n "$follow" ]; then
-            echo -e "    ${DIM}Afterwards:${NC}"
-            wrap_text "$width" "    " "$follow"
-        fi
-    }
-    for row in "${rows[@]}"; do
-        mapfile -t -d $'\x1f' f < <(printf '%s' "$row")
-        id="${f[0]}:${f[1]}"
-        if [ "$id" != "$prev_id" ]; then
-            _flush_setting
-            if [ "${f[0]}" != "$prev_cat" ]; then
-                [ "${f[0]}" == "audio" ] && echo -e "\n${WHITE}Audio settings for ${name}:${NC}" \
-                    || echo -e "\n${WHITE}Optional settings for ${name}:${NC}"
-                prev_cat="${f[0]}"
-            fi
-            echo -e "\n  ${BOLD}${f[2]}${NC} $(verified_tag "${f[14]:-}")"
-            wrap_text "$width" "    " "${f[3]}"
-            echo ""
-            display_rows="" stores="${f[4]}" speakers="${f[5]}" follow="${f[6]}" unverified="${f[14]:-}"
-            prev_id="$id"
-        fi
-        # The file as the rows group it, then where the game keeps it.
-        IFS='|' read -ra locs <<< "${f[10]}"
-        labels=()
-        for loc in "${locs[@]}"; do
-            s="${location_label[${loc%%:*}]:-${loc%%:*}}"
-            [ "${loc#*:}" == "${f[7]}" ] || s+=": ${loc#*:}"
-            labels+=("$s")
-        done
-        joiner=" or "; [ -n "${f[15]:-}" ] && joiner=" and "
-        file_label="${f[7]}  ($(IFS='|'; s="${labels[*]}"; echo "${s//|/$joiner}"))"
-        display_rows+="${file_label}"$'\x1f'"${f[11]}"$'\x1f'"${f[12]}"$'\x1f'"__ANY__"$'\x1f'"${f[13]}"$'\n'
-    done
-    _flush_setting
-    unset -f _flush_setting
-    print_alsoft_details "$name" "$store_key" "$store_id"
-    echo ""
 }
 
 # Usage: _speaker_radio <result var> <question> <record label> <start on> <fallback> <value> <title> <detail> [<value> <title> <detail> ...]

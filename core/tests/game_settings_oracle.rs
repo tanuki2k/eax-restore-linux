@@ -113,9 +113,14 @@ fn every_games_rows_match() {
     assert!(games.len() > 50);
     let mut script = String::new();
     for (_, store, id) in &games {
-        for mode in ["", "all"] {
+        for untested in [false, true] {
+            let env = if untested {
+                "EAX_RESTORE_UNVERIFIED_SETTINGS=1 "
+            } else {
+                ""
+            };
             script.push_str(&format!(
-                "load_game_config_rows {id} {} {mode}; echo '--end--'\n",
+                "{env}load_game_config_rows {id} {}; echo '--end--'\n",
                 store.key()
             ));
         }

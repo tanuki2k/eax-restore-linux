@@ -28,7 +28,7 @@ To choose one, ask in order: does the script refuse to install it (Unsupported)?
 
 A store's copy can rate differently from the game, for example when only the GOG copy was checked. See [`stores.*.compatibility`](game-file-reference.md#storescompatibility).
 
-The script hides Unknown games unless the player sets `EAX_RESTORE_UNKNOWN_GAMES=1`. The profile browser can show them with Ctrl-T.
+The script hides Unknown games unless the player sets `EAX_RESTORE_UNKNOWN_GAMES=1`.
 
 Single settings carry their own `verified` flag, whatever the game's compatibility. The script hides unverified ones unless the player sets `EAX_RESTORE_UNVERIFIED_SETTINGS=1`. See [Environment variables](../script/environment-variables.md).
 

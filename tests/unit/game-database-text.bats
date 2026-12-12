@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
-# Line breaks in the database's long text fields, and the browser profile's
-# "Before you play" section of setting follow-ups.
+# Line breaks in the database's long text fields.
 
 load ../helpers
 
@@ -40,40 +39,11 @@ plain() { sed 's/\x1b\[[0-9;]*m//g' <<< "$1"; }
     grep -B1 -x "  Second paragraph." <<< "$out" | head -n 1 | grep -qx ""
 }
 
-@test "a multi-line reason still loads as one row per key, and the Tab view shows both lines" {
-    rows="$(load_game_config_rows 424242 steam all)"
-    while IFS= read -r row; do
-        [[ "$row" == audio* || "$row" == optional* ]]
-    done <<< "$rows"
-    out="$(plain "$(print_game_settings_details "$(jq -r '.games[] | select(.stores.steam.id == 424242) | .id' "$GAME_DATABASE_FILE")")")"
-    grep -qx "    Test Game ships with EAX off." <<< "$out"
-    grep -qx "    It says so twice." <<< "$out"
-    grep -qx "    Then start the game." <<< "$out"
-}
-
-@test "the browser profile lists follow-ups under Before you play" {
-    out="$(plain "$(print_game_profile_stores "" steam:424242)")"
-    grep -A3 "Before you play:" <<< "$out" | grep -qx "  Enable EAX effects"
-    grep -qx "  Set your receiver to Dolby Pro Logic." <<< "$out"
-    grep -qx "  Then start the game." <<< "$out"
-}
-
 @test "the install's profile has no Before you play section" {
     out="$(plain "$(print_game_profile_stores "$BATS_TEST_TMPDIR" steam:424242)")"
     ! grep -q "Before you play" <<< "$out"
 }
 
-@test "the browser profile's paragraphs aren't bold, the install's still are" {
-    browser="$(print_game_profile_stores "" steam:424242)"
-    install="$(print_game_profile_stores "$BATS_TEST_TMPDIR" steam:424242)"
-    grep "First line of the notes." <<< "$browser" | grep -vqF $'\033[1;37m'
-    grep "First line of the notes." <<< "$install" | grep -qF $'\033[1;37m'
-}
-
-# KOTOR II: Steam's beta branch and GOG's older version are different ways
-# back, so each store gets a Restore section, straight under Status. An
-# unsupported game's way to EAX (a retail copy) gets one shared section; a
-# community patch goes under Additional steps, also straight under Status.
 @test "profile: a patched-out game says up front how to restore it" {
     GAME_DATABASE_FILE="$BATS_TEST_TMPDIR/stores.json"
     echo '{"games":[{"id":"p","name":"Patched","stores":{"steam":{"id":1,"compatibility":"verified","beta_branch":"old","rollback_steps":"Pick the old branch.","store_details":"Steam text."},"gog":{"id":2,"compatibility":"verified","rollback_builds":["9"],"rollback_steps":"Pick the old version."}},

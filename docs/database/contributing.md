@@ -29,8 +29,6 @@ tools/build-game-database.sh       # regenerates game-database.json
 
 CI checks every file against the schema, checks that it's formatted, and checks that `game-database.json` is up to date.
 
-To see how your entry reads to a player, rebuild and run `tools/browse-game-database.sh [database.json]`. It opens the same browser as Tools → **[B]rowse game profiles** and needs `fzf` 0.35 or newer.
-
 ## Two rules
 
 > [!IMPORTANT]
