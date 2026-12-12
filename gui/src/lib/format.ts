@@ -15,6 +15,10 @@ export function formatReleased(released: string): string {
 
 export const storeLabel = (store: string): string => detail.store[store] ?? store;
 
+/** The grid badge: the store, then the launcher that runs this copy ("GOG · Lutris"). */
+export const badgeLabel = (store: string | null, via: string | null): string =>
+  [store ? storeLabel(store) : null, via].filter(Boolean).join(" · ");
+
 const APIS: Record<string, string> = { directsound3d: "DirectSound3D", openal: "OpenAL" };
 export const apiLabel = (api: string): string => APIS[api] ?? api;
 

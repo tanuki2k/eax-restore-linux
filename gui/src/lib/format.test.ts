@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiLabel, formatBytes, formatReleased, storeLabel } from "./format";
+import { apiLabel, badgeLabel, formatBytes, formatReleased, storeLabel } from "./format";
 
 describe("formatReleased", () => {
   it("says a full date the way a person would", () => {
@@ -15,6 +15,12 @@ describe("labels", () => {
     expect(storeLabel("steam")).toBe("Steam");
     expect(storeLabel("gog")).toBe("GOG");
     expect(storeLabel("epic")).toBe("epic");
+  });
+  it("adds the launcher to the grid badge", () => {
+    expect(badgeLabel("gog", "Lutris")).toBe("GOG · Lutris");
+    expect(badgeLabel("gog", null)).toBe("GOG");
+    expect(badgeLabel(null, "Bottles")).toBe("Bottles");
+    expect(badgeLabel(null, null)).toBe("");
   });
   it("names the audio APIs", () => {
     expect(apiLabel("directsound3d")).toBe("DirectSound3D");
