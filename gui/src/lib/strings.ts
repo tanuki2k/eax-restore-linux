@@ -545,19 +545,8 @@ export const manageText = {
 export const tools = {
   title: "Tools",
   intro: "Pick a tool, then the game or games to use it on.",
-  pickGame: "Which game?",
-  none: "None of your games can use this tool yet.",
-  toLibrary: "Go to the Library",
   back: "Back to the tools",
   open: "Open",
-  gameSettings: {
-    title: "Game settings",
-    blurb: "Turn a game's EAX options and other settings on or off.",
-  },
-  speakers: {
-    title: "Speaker configuration",
-    blurb: "Change the speaker setup, along with any of the game's own settings that depend on it.",
-  },
   soundLog: {
     title: "Sound logging",
     blurb: "Turn the sound log on or off for a game. It's mainly for bug reports.",

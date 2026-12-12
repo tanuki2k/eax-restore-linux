@@ -207,6 +207,3 @@ export function railRows(setup: Pick<Setup, "sections" | "settings">): RailRow[]
   }
   return rows;
 }
-
-/** Which tab a Tools tile's row lives on. */
-export const tabOfRow = (row: string): "restore" | "audio" => (row === "game_settings" ? "audio" : "restore");

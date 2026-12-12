@@ -6,31 +6,16 @@ export interface Tool {
   id: string;
   title: string;
   blurb: string;
-  /** The row on the setup page this tool is about. */
-  row: string;
-  /** Lists the games with a table of its own, instead of asking for one. */
-  table?: "vcrun" | "eax_unified" | "sound_log" | "direct_music" | "update_builds";
+  /** The table this tool opens, which lists the games it applies to. */
+  table: "vcrun" | "eax_unified" | "sound_log" | "direct_music" | "update_builds";
 }
 
-/** The setup page's own row names, and the two groups that aren't rows. */
-export const KNOWN_ROWS = [
-  "game_settings",
-  "speakers",
-  "sound_log",
-  "vcrun",
-  "eax_unified",
-  "direct_music",
-  "update_builds",
-];
-
 export const TOOLS: Tool[] = [
-  { id: "game-settings", row: "game_settings", ...t.gameSettings },
-  { id: "speakers", row: "speakers", ...t.speakers },
-  { id: "sound-log", row: "sound_log", table: "sound_log", ...t.soundLog },
-  { id: "vcrun", row: "vcrun", table: "vcrun", ...t.vcrun },
-  { id: "eax-unified", row: "eax_unified", table: "eax_unified", ...t.eaxUnified },
-  { id: "direct-music", row: "direct_music", table: "direct_music", ...t.directMusic },
-  { id: "update-builds", row: "update_builds", table: "update_builds", ...t.updateBuilds },
+  { id: "sound-log", table: "sound_log", ...t.soundLog },
+  { id: "vcrun", table: "vcrun", ...t.vcrun },
+  { id: "eax-unified", table: "eax_unified", ...t.eaxUnified },
+  { id: "direct-music", table: "direct_music", ...t.directMusic },
+  { id: "update-builds", table: "update_builds", ...t.updateBuilds },
 ];
 
 export interface InstalledGame {
@@ -38,10 +23,6 @@ export interface InstalledGame {
   /** The name, with the store or launcher added when the same game is listed twice. */
   label: string;
 }
-
-/** The games that have the fix, by name, for a tool to pick from. */
-export const installedGames = (games: GameCard[]): InstalledGame[] =>
-  labelled(games.filter((g) => g.status === "enabled"));
 
 /** Every game found on this PC: each has a prefix that might need deleting. */
 export const gamesOnThisPc = (games: GameCard[]): InstalledGame[] =>

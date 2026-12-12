@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
   import { listGames, type GameCard } from "../lib/api";
-  import { gamesOnThisPc, installedGames, TOOLS, type InstalledGame, type Tool } from "../lib/tools";
+  import { gamesOnThisPc, TOOLS, type InstalledGame, type Tool } from "../lib/tools";
   import { manageText as m, tools as t } from "../lib/strings";
   import ManageInstalls from "../components/ManageInstalls.svelte";
   import DirectMusic from "../components/DirectMusic.svelte";
@@ -11,15 +11,9 @@
   import Tile from "../components/ui/Tile.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Button from "../components/ui/Button.svelte";
-  import Card from "../components/ui/Card.svelte";
+  
+  let { onremove }: { onremove: (card: GameCard) => void } = $props();
 
-  let {
-    onpick,
-    onremove,
-    onlibrary,
-  }: { onpick: (card: GameCard, row: string) => void; onremove: (card: GameCard) => void; onlibrary: () => void } = $props();
-
-  let games: InstalledGame[] = $state([]);
   let present: InstalledGame[] = $state([]);
   let managing = $state(false);
   let loading = $state(true);
@@ -31,7 +25,6 @@
   async function load() {
     try {
       const all = (await listGames()).games;
-      games = installedGames(all);
       present = gamesOnThisPc(all);
     } catch (e) {
       error = String(e);
@@ -43,8 +36,6 @@
 
   // A small line icon for each tool's tile.
   const icons: Record<string, string> = {
-    "game-settings": "M4 6h16M4 12h16M4 18h16",
-    speakers: "M11 5L6 9H3v6h3l5 4zM15 9a4 4 0 010 6",
     "sound-log": "M4 6h16M4 12h10M4 18h14",
     vcrun: "M12 4v10M8 10l4 4 4-4M5 19h14",
     "eax-unified": "M3 12h3l3-7 4 14 3-7h5",
@@ -71,29 +62,11 @@
       {#if loading}<p class="mute">…</p>{:else}<DirectMusic cards={present.map((g) => g.card)} ontray={(s) => (tray = s)} />{/if}
     {:else if tool?.table}
       {#if loading}<p class="mute">…</p>{:else}<ToolTable tool={tool.table} cards={present.map((g) => g.card)} ontray={(s) => (tray = s)} />{/if}
-    {:else if tool}
-      {@const picked = tool}
-      <Card title={picked.title}>
-        <p class="mute">{picked.blurb}</p>
-        {#if loading}
-          <p class="mute">…</p>
-        {:else if games.length === 0}
-          <p class="gap">{t.none}</p>
-          <Button onclick={onlibrary}>{t.toLibrary}</Button>
-        {:else}
-          <p class="mute gap">{t.pickGame}</p>
-          <ul class="games">
-            {#each games as g (g.card.key)}
-              <li><Button onclick={() => onpick(g.card, picked.row)}>{g.label}</Button></li>
-            {/each}
-          </ul>
-        {/if}
-      </Card>
     {:else}
       <p class="mute intro">{t.intro}</p>
       <div class="tiles">
         {#each TOOLS as item (item.id)}
-          <Tile icon={icons[item.id] ?? icons["game-settings"]} title={item.title} blurb={item.blurb}>
+          <Tile icon={icons[item.id]} title={item.title} blurb={item.blurb}>
             <Button onclick={() => (tool = item)}>{t.open}</Button>
           </Tile>
         {/each}
@@ -108,9 +81,7 @@
 <style>
   .page { padding: 24px 28px 40px; }
   .intro { margin-bottom: 18px; }
-  .gap { margin: 12px 0; }
   .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
-  .games { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
 </style>

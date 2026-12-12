@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameDetail, GameStatus } from "./api";
-import { checksLink, eaxNote, facts, railRows, statusBox, tabOfRow } from "./gamePage";
+import { checksLink, eaxNote, facts, railRows, statusBox } from "./gamePage";
 
 const game = (over: Partial<GameDetail> = {}) =>
   ({ name: "Test Game", problem: "", fix: "", rollback: false, ...over }) as GameDetail;
@@ -155,11 +155,5 @@ describe("railRows", () => {
   });
   it("skips a count when the game has no settings in that group", () => {
     expect(railRows({ sections: [], settings: [setting("optional", true)] }).map((r) => r.tab)).toEqual(["optional"]);
-  });
-});
-
-describe("tabOfRow", () => {
-  it("sends the game settings row to its tab and the rest to Restore EAX", () => {
-    expect([tabOfRow("game_settings"), tabOfRow("speakers"), tabOfRow("sound_log")]).toEqual(["audio", "restore", "restore"]);
   });
 });

@@ -59,8 +59,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Pins:** `svelte-check` crashes on TypeScript 7, so `typescript` stays on `^5`.
 - **Tools and extras:** `folder.rs` (`folder_of` picks the path and every error sentence; `open`
   spawns `xdg-open`), `review::queue_sound_log` (parks `Panel::sound_log_job()`, so the job is the panel's own). The Tools page (`screens/Tools.svelte`,
-  `lib/tools.ts`): Game settings and Speakers pick an installed game and open its
-  setup page at a row (`data-row`). The other four tiles (`Tool.table`) open a table that runs its games one at a time
+  `lib/tools.ts`): each tile (`Tool.table`) opens a table that runs its games one at a time
   (`queue_*`, then `start_run`, with `guard.sending` locking navigation); `components/BulkTable.svelte` is the shared table and
   each tool gives it its strings, a survey and a queue. **DirectMusic** (`music.rs`, `DirectMusic.svelte`) lists every game on this PC
   whose profile asks for it, with or without the fix. **VC++, EAX Unified and the sound log** (`bulk.rs`, `ToolTable.svelte`) list games

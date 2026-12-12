@@ -129,7 +129,7 @@
             {#each [{ id: "audio", name: t.audio, list: audio }, { id: "optional", name: t.optional, list: optional }] as g}
               {#if g.list.length}
                 <Card title={g.name}>
-                  <div data-row="game_settings">
+                  <div>
                     {#each g.list as s, i}
                       <Row label={s.title} labelFor={`tick-${g.id}-${i}`}>
                         <div class="opt">

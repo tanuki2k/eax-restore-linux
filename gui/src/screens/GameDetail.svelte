@@ -28,7 +28,7 @@
   } from "../lib/api";
   import { detail as t, extras, install as ti, library, prefixText, tools, uninstall as tu } from "../lib/strings";
   import { badgeLabel, storeLabel } from "../lib/format";
-  import { checksLink, facts, railRows, statusBox, tabOfRow, type RailRow } from "../lib/gamePage";
+  import { checksLink, facts, railRows, statusBox, type RailRow } from "../lib/gamePage";
   import Cover from "../components/Cover.svelte";
   import Rating from "../components/Rating.svelte";
   import SettingList from "../components/SettingList.svelte";
@@ -72,7 +72,7 @@
   let checking = $state(false);
   let busy = $state(false);
   // svelte-ignore state_referenced_locally
-  let tab = $state(focus ? tabOfRow(focus) : "overview");
+  let tab = $state(focus ? "restore" : "overview");
   let deletingPrefix = $state(false);
   let prefixDeleted = $state(false);
 
@@ -386,7 +386,7 @@
                   {/if}
                 {/if}
               {:else if active === "audio"}
-                <Card data-row="game_settings">
+                <Card>
                   <SettingList
                     settings={game.audio_settings}
                     store={game.store ?? ""}

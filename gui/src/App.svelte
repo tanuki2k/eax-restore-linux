@@ -247,15 +247,10 @@
       />
     {:else if screen === "tools"}
       <Tools
-        onpick={(card, focus) => {
-          screen = "library";
-          show({ kind: "game", card, focus });
-        }}
         onremove={(card) => {
           screen = "library";
           show({ kind: "uninstall", card });
         }}
-        onlibrary={() => go("library")}
       />
     {:else}
       {#if startView !== null}
