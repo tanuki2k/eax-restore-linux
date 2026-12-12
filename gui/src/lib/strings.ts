@@ -1006,7 +1006,7 @@ export const editorSettings = {
   mode: "Editor mode",
   off: "Off",
   on: "On",
-  modeHelp: "Adds the Profile editor page, for changing game profiles. Most people don't need it.",
+  modeHelp: "Turns on the Profile editor page, a development tool for editing the compatibility database and contributing your changes to the project.",
   clone: "Use a local repository",
   clonePlaceholder: "Choose the folder of your local repository",
   cloneHelp: "Edit the profiles in your local eax-restore-linux repository instead of the ones the app downloads.",
