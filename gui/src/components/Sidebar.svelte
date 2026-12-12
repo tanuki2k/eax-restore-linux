@@ -72,9 +72,9 @@
   button:disabled { opacity: 0.5; cursor: default; }
   button {
     display: flex;
-    gap: 11px;
+    gap: 12px;
     align-items: center;
-    padding: 9px 10px;
+    padding: 10px 10px;
     border: 0;
     border-radius: 8px;
     background: none;
@@ -88,8 +88,9 @@
     color: var(--text);
   }
   svg {
-    width: 21px;
-    height: 21px;
+    flex: none;
+    width: 26px;
+    height: 26px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.7;
