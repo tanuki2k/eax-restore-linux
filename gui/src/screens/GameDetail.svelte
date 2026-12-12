@@ -27,7 +27,7 @@
     type Setup,
   } from "../lib/api";
   import { detail as t, extras, install as ti, library, prefixText, tools, uninstall as tu } from "../lib/strings";
-  import { storeLabel } from "../lib/format";
+  import { badgeLabel, storeLabel } from "../lib/format";
   import { checksLink, facts, railRows, statusBox, tabOfRow, type RailRow } from "../lib/gamePage";
   import Cover from "../components/Cover.svelte";
   import Rating from "../components/Rating.svelte";
@@ -253,7 +253,7 @@
           <div class="panel hero">
             <div class="cover">
               <Cover art={card.art} name={card.name} />
-              {#if shownStore}<span class="store">{storeLabel(shownStore)}</span>{/if}
+              {#if shownStore || card.via}<span class="store">{badgeLabel(shownStore ?? null, card.via)}</span>{/if}
               <span class="rate"><Rating rating={card.rating} bare size={18} /></span>
               <button class="star" class:on={card.favourite} onclick={star} disabled={!card.favourite_key}
                 aria-label={card.favourite ? library.unstar : library.star} aria-pressed={card.favourite}>{card.favourite ? "★" : "☆"}</button>
