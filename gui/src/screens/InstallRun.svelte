@@ -21,15 +21,12 @@
   import Button from "../components/ui/Button.svelte";
   import Notice from "../components/ui/Notice.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
-  import OpenFolder from "../components/OpenFolder.svelte";
   import QuestionDialog from "../components/QuestionDialog.svelte";
 
   let {
     card,
-    ondone,
     ongame,
-    onuninstall,
-  }: { card: GameCard; ondone: () => void; ongame: () => void; onuninstall?: () => void } = $props();
+  }: { card: GameCard; ongame: () => void } = $props();
 
   let snap: RunSnapshot | null = $state(null);
   let blocked = $state(false);
@@ -135,13 +132,6 @@
           <Card title={t.notes}><ul>{#each snap.notes as n}<li>{n}</li>{/each}</ul></Card>
         {/if}
 
-        {#if done}
-          <div class="actions">
-            <Button kind="primary" onclick={() => leave(ondone)}>{t.backToLibrary}</Button>
-            {#if onuninstall}<Button onclick={() => leave(onuninstall)}>{t.uninstall}</Button>{/if}
-            <OpenFolder key={card.key} />
-          </div>
-        {/if}
       {/snippet}
       {#snippet side()}
         {#if current && current.steps.some((s) => s.details.length)}
@@ -193,5 +183,4 @@
   .log { display: grid; gap: 4px; font: var(--fs-small) / 1.6 var(--mono); }
   .log .warned { color: var(--brass); }
   ol, ul:not(.steps):not(.log) { padding-left: 20px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 </style>

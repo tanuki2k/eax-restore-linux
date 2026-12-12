@@ -242,9 +242,7 @@
         />
       {/key}
     {:else if view.kind === "run"}
-      <InstallRun card={view.card} ondone={() => show({ kind: "library" })} ongame={() => view.kind === "run" && toGame(view.card)}
-        onuninstall={() => view.kind === "run" && show({ kind: "uninstall", card: view.card })}
-      />
+      <InstallRun card={view.card} ongame={() => view.kind === "run" && toGame(view.card)} />
     {:else if screen === "tools"}
       <Tools
         onremove={(card) => {
