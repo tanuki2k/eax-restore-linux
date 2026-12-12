@@ -76,11 +76,20 @@ fn is_heroic(args: &str) -> bool {
     })
 }
 
-/// Faugus's own window and tray, not `faugus-run`, which plays one game and
-/// stays for as long as it runs.
+/// What a Faugus game's process looks like: `python3 -m faugus.runner --game
+/// <id>` (older builds: `faugus-run`). It plays one game and stays for as long
+/// as it runs.
+fn is_faugus_run(args: &str) -> bool {
+    args.contains("faugus.runner") || args.contains("faugus-run")
+}
+
+/// Faugus's own window and tray: `python3 -m faugus.launcher`, or the
+/// `faugus-launcher` script (and the Flatpak's) on older builds.
 fn is_faugus(args: &str) -> bool {
-    !args.contains("faugus-run")
-        && (args.contains("faugus-launcher") || args.contains("io.github.Faugus.faugus-launcher"))
+    !is_faugus_run(args)
+        && (args.contains("faugus.launcher")
+            || args.contains("faugus-launcher")
+            || args.contains("io.github.Faugus.faugus-launcher"))
 }
 
 fn is_launcher(p: &Proc, l: Launcher) -> bool {
@@ -289,9 +298,7 @@ fn game_running_in(procs: &[Proc], l: Launcher, me: u32) -> bool {
         Launcher::Steam => procs
             .iter()
             .any(|p| p.args.contains("reaper SteamLaunch") && !ours(p.pid)),
-        Launcher::Faugus => procs
-            .iter()
-            .any(|p| p.args.contains("faugus-run") && !ours(p.pid)),
+        Launcher::Faugus => procs.iter().any(|p| is_faugus_run(&p.args) && !ours(p.pid)),
         Launcher::Lutris => false,
         Launcher::Heroic => {
             let roots: HashSet<u32> = procs
@@ -347,6 +354,36 @@ mod tests {
         assert!(!is_heroic(
             "/usr/lib/heroic-games-launcher/app.asar.unpacked/build/bin/x64/linux/comet --from-heroic --quit"
         ));
+    }
+
+    #[test]
+    fn faugus_command_lines() {
+        // As `ps` shows them on a PC with Faugus open and a game running.
+        assert!(is_faugus("/usr/bin/python3 -m faugus.launcher"));
+        assert!(is_faugus("/usr/bin/python3 /usr/bin/faugus-launcher"));
+        assert!(!is_faugus(
+            "/usr/bin/python3 -m faugus.runner --game undying"
+        ));
+        assert!(!is_faugus("/usr/bin/faugus-run umu-run game.exe"));
+        let procs = [
+            p(
+                5,
+                1,
+                "python3",
+                "/usr/bin/python3 -m faugus.launcher",
+                false,
+            ),
+            p(
+                6,
+                1,
+                "python3",
+                "/usr/bin/python3 -m faugus.runner --game undying",
+                false,
+            ),
+        ];
+        assert_eq!(native_pids(&procs, Launcher::Faugus), vec![5]);
+        assert!(game_running_in(&procs, Launcher::Faugus, 999));
+        assert!(!game_running_in(&procs[..1], Launcher::Faugus, 999));
     }
 
     #[test]

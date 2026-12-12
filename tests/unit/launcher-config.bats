@@ -326,6 +326,15 @@ pgrep_shows() {
     [ "$(heroic_pids)" == "8" ]
 }
 
+@test "faugus running: its window counts, the process playing a game doesn't" {
+    pgrep_shows "6 /usr/bin/python3 -m faugus.runner --game undying"
+    OVERRIDE_FILE=""
+    ! launcher_running faugus
+    pgrep_shows "5 /usr/bin/python3 -m faugus.launcher" "6 /usr/bin/python3 -m faugus.runner --game undying"
+    launcher_running faugus
+    [ "$(faugus_pids)" == "5" ]
+}
+
 # ---- skipping the wait ------------------------------------------------------
 
 @test "a skipped launcher isn't asked about again" {

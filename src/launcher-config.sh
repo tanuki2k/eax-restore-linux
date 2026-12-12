@@ -50,10 +50,11 @@ heroic_pids() {
 }
 
 # Usage: faugus_pids
-# Faugus's own window and tray, not faugus-run, which plays one game and
-# stays for as long as it runs.
+# Faugus's own window and tray (python3 -m faugus.launcher, or the
+# faugus-launcher script), not the process that plays one game
+# (python3 -m faugus.runner, or faugus-run), which stays for as long as it runs.
 faugus_pids() {
-    pgrep -af 'faugus-launcher|io\.github\.Faugus\.faugus-launcher' 2>/dev/null | awk '$0 !~ /faugus-run/ { print $1 }'
+    pgrep -af 'faugus[-.]launcher|io\.github\.Faugus\.faugus-launcher' 2>/dev/null | awk '$0 !~ /faugus[-.](runner|run)/ { print $1 }'
 }
 
 # Usage: launcher_native_pids <steam|heroic|faugus>
@@ -121,7 +122,7 @@ launcher_game_running() {
         pgrep -f 'reaper SteamLaunch' >/dev/null 2>&1
         return
     fi
-    [ "$1" == "faugus" ] && { pgrep -f 'faugus-run' >/dev/null 2>&1; return; }
+    [ "$1" == "faugus" ] && { pgrep -f 'faugus[-.](runner|run)' >/dev/null 2>&1; return; }
     [ "$1" == "lutris" ] && return 1
     local roots
     roots="$(heroic_pids | tr '\n' ' ')"
