@@ -85,8 +85,8 @@ impl Field {
             Field::OpenalBuild => build_opts(Comp::Openal, &p.openal_build, info),
             Field::Override => opts(&[
                 (
-                    "Steam or Heroic launch options",
-                    "Adds WINEDLLOVERRIDES to the game's launch options in Steam, or its environment variables in Heroic. A game from neither launcher gets it in its prefix's registry.",
+                    "Launcher settings",
+                    "Adds WINEDLLOVERRIDES to the game's launch options in Steam, its environment variables in Heroic, or its launch arguments in Faugus. In Lutris, it adds the DLL overrides to the game's runner options. Any other game gets it in its Wine prefix's registry.",
                 ),
                 (
                     "The prefix's registry",

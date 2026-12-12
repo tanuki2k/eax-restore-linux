@@ -325,7 +325,7 @@ fn launcher_override(
         r.cpu_limit_set = match t.launcher {
             // Went in with the override.
             Launcher::Steam => true,
-            Launcher::Heroic => match changes::write_env(
+            Launcher::Heroic | Launcher::Faugus => match changes::write_env(
                 t,
                 options::CPU_LIMIT_VAR,
                 options::CPU_LIMIT_VALUE,
@@ -338,6 +338,8 @@ fn launcher_override(
                 Written::Already(None) => true,
                 _ => false,
             },
+            // Lutris has no environment variables here, so it's said by hand.
+            Launcher::Lutris => false,
         };
     }
     over
@@ -514,6 +516,8 @@ pub fn override_where(l: Launcher) -> &'static str {
     match l {
         Launcher::Steam => "Steam's launch options",
         Launcher::Heroic => "Heroic's environment variables",
+        Launcher::Faugus => "Faugus's launch arguments",
+        Launcher::Lutris => "Lutris's DLL overrides",
     }
 }
 

@@ -612,8 +612,8 @@ _scan_wine_launcher_games() {
     done < <(jq -r '.games[] | select((.exe // "") != "")
         | (if .stores.gog.id != null then ["gog", .stores.gog.id] elif .stores.steam.id != null then ["steam", .stores.steam.id] else empty end) as $s
         | [(.exe | ascii_downcase), $s[0], ($s[1] | tostring)] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
-    local launcher title exe prefix wine store id path name lower
-    while IFS=$'\x1f' read -r launcher title exe prefix wine; do
+    local launcher title exe prefix wine cfg_file cfg_id store id path name lower
+    while IFS=$'\x1f' read -r launcher title exe prefix wine cfg_file cfg_id; do
         [ -n "$exe" ] || continue
         store=""; id=""; path="$(dirname "$exe")"
         if identify_game_dir "$path" && [ "$GAME_ID_STORE" == "gog" ] && [[ -v gog_names[$GAME_ID] ]]; then

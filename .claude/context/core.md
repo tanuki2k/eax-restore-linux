@@ -46,7 +46,9 @@ The engine is a port of `src/` under `core/src/engine/`, done in stages. Stage 1
   (Bash's regex quirks kept: the longest value wins at the leftmost match, a tie goes to
   the quoted one, and results lose trailing line breaks as `$(...)` does); `vdf.rs`
   Steam's localconfig.vdf; `heroic.rs` Heroic's GamesConfig JSON, written the way jq
-  prints it; `target.rs` finds the settings file (`steam_localconfig_for_app`);
+  prints it; `faugus.rs` the `NAME=value` lines in a Faugus game's `launch_arguments` in
+  games.json (four-space JSON, as Faugus writes it); `lutris.rs` the `wine: overrides:` table
+  in a Lutris game's YAML, edited in place as text (bash does it in awk); `target.rs` finds the settings file (`steam_localconfig_for_app`);
   `changes.rs` writes and reverts the DLL override and turns the sound logs on and off;
   `control.rs` sees, closes and reopens a launcher from `/proc`. Asking the player
   whether to close a launcher is the caller's. Checked by `core/tests/launcher_oracle.rs`.

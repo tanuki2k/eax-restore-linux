@@ -694,12 +694,16 @@ fn records_text(list: &[wine_launchers::LauncherGame]) -> String {
     list.iter()
         .map(|g| {
             format!(
-                "{}|{}|{}|{}|{}\n",
+                "{}|{}|{}|{}|{}|{}|{}\n",
                 g.launcher,
                 g.title,
                 g.exe.display(),
                 p(&g.prefix),
-                p(&g.wine)
+                p(&g.wine),
+                g.config
+                    .as_ref()
+                    .map_or(String::new(), |c| c.0.display().to_string()),
+                g.config.as_ref().map_or("", |c| c.1.as_str())
             )
         })
         .collect()

@@ -208,6 +208,9 @@ HEROIC_RUNNER_TYPE=""
 # _env_find_wine_launcher_prefix): the launcher's name and its Wine binary.
 WINE_LAUNCHER=""
 WINE_LAUNCHER_WINE=""
+# Where Faugus or Lutris keeps this game's settings, and its id there.
+WINE_LAUNCHER_FILE=""
+WINE_LAUNCHER_ID=""
 OVERRIDE_LAUNCHER=""
 OVERRIDE_FILE=""
 OVERRIDE_ID=""

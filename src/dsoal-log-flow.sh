@@ -51,6 +51,8 @@ if [ -n "$DSOAL_LOG_MODE" ]; then
 
     # The launcher has to have saved settings for the game to add to.
     launcher_override_target
+    # Lutris has nowhere to put these variables.
+    [ "$OVERRIDE_LAUNCHER" == "lutris" ] && { OVERRIDE_LAUNCHER=""; OVERRIDE_FILE=""; }
     dsoal_log_label="$(launcher_label "$OVERRIDE_LAUNCHER")"
     while [ -n "$OVERRIDE_LAUNCHER" ] && [ -z "$OVERRIDE_FILE" ]; do
         print_note "${dsoal_log_label} has no settings saved for ${GAME_NAME} yet."
@@ -58,6 +60,7 @@ if [ -n "$DSOAL_LOG_MODE" ]; then
             "Please launch the game at least once, close it, and try again."
         confirm "Check ${dsoal_log_label}'s settings for ${GAME_NAME} again?" || break
         launcher_override_target
+        [ "$OVERRIDE_LAUNCHER" == "lutris" ] && { OVERRIDE_LAUNCHER=""; OVERRIDE_FILE=""; }
     done
     if [ -z "$OVERRIDE_FILE" ]; then
         print_result "To turn on logging yourself, set these environment variables for ${GAME_NAME}"
@@ -82,10 +85,10 @@ if [ -n "$DSOAL_LOG_MODE" ]; then
         alsoft_log_level="$(launch_options_log_value "$dsoal_log_opts" ALSOFT LEVEL)"
         alsoft_log_file="$(launch_options_log_value "$dsoal_log_opts" ALSOFT FILE)"
     else
-        dsoal_log_level="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" DSOAL_LOGLEVEL)"
-        dsoal_log_file="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" DSOAL_LOGFILE)"
-        alsoft_log_level="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGLEVEL)"
-        alsoft_log_file="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGFILE)"
+        dsoal_log_level="$(launcher_env_get DSOAL_LOGLEVEL)"
+        dsoal_log_file="$(launcher_env_get DSOAL_LOGFILE)"
+        alsoft_log_level="$(launcher_env_get ALSOFT_LOGLEVEL)"
+        alsoft_log_file="$(launcher_env_get ALSOFT_LOGFILE)"
         [[ "$dsoal_log_level" == __*__ ]] && dsoal_log_level=""
         [[ "$dsoal_log_file" == __*__ ]] && dsoal_log_file=""
         [[ "$alsoft_log_level" == __*__ ]] && alsoft_log_level=""
@@ -161,17 +164,17 @@ if [ -n "$DSOAL_LOG_MODE" ]; then
     else
         if [ "$dsoal_log_action" == "add" ]; then
             { [ -z "$dsoal_log_has_dsoal" ] \
-                || { heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" DSOAL_LOGLEVEL "$dsoal_log_level" \
-                    && heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" DSOAL_LOGFILE "$dsoal_log_wine"; }; } \
-                && heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGLEVEL "$alsoft_log_level" \
-                && heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGFILE "$alsoft_log_wine" \
-                && [ "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGLEVEL)" == "$alsoft_log_level" ] \
+                || { launcher_env_set DSOAL_LOGLEVEL "$dsoal_log_level" \
+                    && launcher_env_set DSOAL_LOGFILE "$dsoal_log_wine"; }; } \
+                && launcher_env_set ALSOFT_LOGLEVEL "$alsoft_log_level" \
+                && launcher_env_set ALSOFT_LOGFILE "$alsoft_log_wine" \
+                && [ "$(launcher_env_get ALSOFT_LOGLEVEL)" == "$alsoft_log_level" ] \
                 || dsoal_log_ok=0
         else
             for dsoal_log_var in DSOAL_LOGLEVEL DSOAL_LOGFILE ALSOFT_LOGLEVEL ALSOFT_LOGFILE; do
-                case "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$dsoal_log_var")" in
+                case "$(launcher_env_get "$dsoal_log_var")" in
                     __ABSENT__|__NOAPP__) ;;
-                    *) heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$dsoal_log_var" __DELETE__ || dsoal_log_ok=0 ;;
+                    *) launcher_env_set "$dsoal_log_var" __DELETE__ || dsoal_log_ok=0 ;;
                 esac
             done
         fi

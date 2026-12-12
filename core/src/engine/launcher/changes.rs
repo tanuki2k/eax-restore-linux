@@ -145,7 +145,7 @@ fn current_override(t: &Target) -> String {
     let current = t.get().manifest_text();
     match t.launcher {
         Launcher::Steam => options::without_log(&current),
-        Launcher::Heroic => current,
+        Launcher::Heroic | Launcher::Faugus | Launcher::Lutris => current,
     }
 }
 
@@ -194,7 +194,7 @@ pub fn write_override(
                 None => new,
             }
         }
-        Launcher::Heroic => {
+        Launcher::Heroic | Launcher::Faugus | Launcher::Lutris => {
             let base = if old == "__ABSENT__" {
                 ""
             } else {
@@ -406,7 +406,7 @@ pub fn revert_override(line: &str) -> Reverted {
     if current_override(&t) != r.new {
         return Reverted::ChangedSince;
     }
-    if launcher == Launcher::Heroic {
+    if matches!(launcher, Launcher::Heroic | Launcher::Faugus) {
         for var in LOG_VARS {
             if let Held::Set(_) = t.env(var) {
                 let _ = t.set_env(var, None);
@@ -478,7 +478,7 @@ pub fn log_state(t: &Target) -> LogState {
                 alsoft_file: v("ALSOFT", "FILE"),
             }
         }
-        Launcher::Heroic => {
+        Launcher::Heroic | Launcher::Faugus => {
             let v = |var| t.env(var).or_empty();
             LogState {
                 dsoal_level: v("DSOAL_LOGLEVEL"),
@@ -487,6 +487,8 @@ pub fn log_state(t: &Target) -> LogState {
                 alsoft_file: v("ALSOFT_LOGFILE"),
             }
         }
+        // Lutris has no variables of this kind here.
+        Launcher::Lutris => LogState::default(),
     }
 }
 
@@ -515,11 +517,12 @@ pub fn restore_log(t: &Target, log: &LogState) -> bool {
             };
             t.set(Some(&new)).is_ok()
         }
-        Launcher::Heroic => LOG_VARS
+        Launcher::Heroic | Launcher::Faugus => LOG_VARS
             .iter()
             .zip(values)
             .filter(|(_, v)| !v.is_empty())
             .all(|(var, v)| t.set_env(var, Some(v)).is_ok()),
+        Launcher::Lutris => values.iter().all(|v| v.is_empty()),
     };
     saved && log_state(t) == *log
 }
@@ -612,7 +615,9 @@ pub fn set_sound_log(t: &Target, game_dir: &str, has_dsoal: bool, level: Option<
             }
             t.set((!delete).then_some(new.as_str())).is_ok() && t.get() == expect
         }
-        Launcher::Heroic => match level {
+        // The sound log's variables have nowhere to go in Lutris.
+        Launcher::Lutris => false,
+        Launcher::Heroic | Launcher::Faugus => match level {
             Some(l) => {
                 let dsoal_ok = !has_dsoal
                     || (t.set_env("DSOAL_LOGLEVEL", Some(l.dsoal_value())).is_ok()
@@ -743,5 +748,49 @@ mod log_tests {
         assert!(log_files(tmp.path()).is_empty());
         assert_eq!(remove_log_files(tmp.path()), LogsRemoved::default());
         assert!(real.exists());
+    }
+}
+
+#[cfg(test)]
+mod faugus_lutris_tests {
+    use super::*;
+
+    /// Installs, then uninstalls through the manifest line, and the file is
+    /// back as it was.
+    fn round_trip(t: &Target, first: &str, expect_held: &str) {
+        let before = std::fs::read_to_string(&t.file).unwrap();
+        let Written::Set(line) = write_override(t, "dsound", None, &[], "/g") else {
+            panic!("the override wasn't written");
+        };
+        assert_eq!(t.get(), Held::Set(expect_held.into()));
+        assert!(line.starts_with(&format!("LAUNCHER:{first}\t")));
+        assert_eq!(revert_override(&line), Reverted::Restored);
+        assert_eq!(std::fs::read_to_string(&t.file).unwrap(), before);
+    }
+
+    #[test]
+    fn faugus_keeps_the_players_lines_through_install_and_uninstall() {
+        let tmp = tempfile::tempdir().unwrap();
+        let f = tmp.path().join("games.json");
+        std::fs::write(
+            &f,
+            "[\n    {\n        \"gameid\": \"a\",\n        \"launch_arguments\": \"WINE_X=1\"\n    }\n]",
+        )
+        .unwrap();
+        let t = Target::faugus(&f, "a").unwrap();
+        round_trip(&t, "faugus", "dsound=n,b");
+    }
+
+    #[test]
+    fn lutris_adds_to_the_players_table_and_takes_only_ours_out() {
+        let tmp = tempfile::tempdir().unwrap();
+        let f = tmp.path().join("g-1.yml");
+        std::fs::write(
+            &f,
+            "game:\n  exe: x\nwine:\n  overrides:\n    d3d9: n\n  version: v\n",
+        )
+        .unwrap();
+        let t = Target::lutris(&f).unwrap();
+        round_trip(&t, "lutris", "d3d9=n;dsound=n,b");
     }
 }

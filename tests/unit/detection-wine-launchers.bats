@@ -87,10 +87,10 @@ faugus_game() {
     [ "$status" -eq 0 ]
     local tools="$HOME/.local/share/Steam/compatibilitytools.d"
     [ "${output//$'\x1f'/|}" == "$(printf '%s\n' \
-        "Lutris|Deus Ex: GOTY|$HOME/Games/Deus Ex/System/DeusEx.exe|$HOME/pfx/deus|$HOME/.local/share/lutris/runners/wine/wine-ge-8/bin/wine" \
-        "Bottles|Thief: Gold|$HOME/Games/Thief/THIEF.EXE|$HOME/.local/share/bottles/bottles/Gaming|$HOME/.local/share/bottles/runners/soda-9/bin/wine" \
-        "Faugus|Rune|$HOME/Games/Rune/System/Rune.exe|$HOME/Faugus/rune|$tools/GE-Proton10-1/files/bin/wine" \
-        "Faugus|Play Space Quest V|$HOME/Games/Sq5/Play Space Quest V.exe|$HOME/Faugus/default|$tools/Proton-CachyOS Latest/files/bin/wine")" ]
+        "Lutris|Deus Ex: GOTY|$HOME/Games/Deus Ex/System/DeusEx.exe|$HOME/pfx/deus|$HOME/.local/share/lutris/runners/wine/wine-ge-8/bin/wine|$HOME/.local/share/lutris/games/deus-ex-1700.yml|deus-ex-1700" \
+        "Bottles|Thief: Gold|$HOME/Games/Thief/THIEF.EXE|$HOME/.local/share/bottles/bottles/Gaming|$HOME/.local/share/bottles/runners/soda-9/bin/wine||" \
+        "Faugus|Rune|$HOME/Games/Rune/System/Rune.exe|$HOME/Faugus/rune|$tools/GE-Proton10-1/files/bin/wine|$HOME/.local/share/faugus-launcher/games.json|rune" \
+        "Faugus|Play Space Quest V|$HOME/Games/Sq5/Play Space Quest V.exe|$HOME/Faugus/default|$tools/Proton-CachyOS Latest/files/bin/wine|$HOME/.local/share/faugus-launcher/games.json|play-space-quest-v")" ]
 }
 
 @test "without sqlite3, Lutris games come from their YAML files alone" {
@@ -102,7 +102,7 @@ faugus_game() {
     local f
     for f in awk sed jq basename dirname cat sort tail cut head tr uname realpath readlink; do ln -s "$(command -v "$f")" "$BATS_TEST_TMPDIR/bin/$f"; done
     PATH="$BATS_TEST_TMPDIR/bin" run _lutris_records
-    [ "${output//$'\x1f'/|}" == "Lutris|Thief Ii The Metal Age|$HOME/Games/Thief2/thief2.exe||$HOME/.local/share/lutris/runners/wine/wine-ge-8/bin/wine" ]
+    [ "${output//$'\x1f'/|}" == "Lutris|Thief Ii The Metal Age|$HOME/Games/Thief2/thief2.exe||$HOME/.local/share/lutris/runners/wine/wine-ge-8/bin/wine|$HOME/.local/share/lutris/games/thief-ii-the-metal-age-1800.yml|thief-ii-the-metal-age-1800" ]
 }
 
 @test "an unreadable Lutris database falls back to the YAML files" {
@@ -171,9 +171,28 @@ JSON
     [ "$WINE_CMD" == "$HOME/.local/share/lutris/runners/wine/wine-ge-8/bin/wine" ]
     [ "$HEROIC_RUNNER_TYPE" == "wine" ]
     grep -q "Lutris launches Deus Ex with: wine-ge-8" "$BATS_TEST_TMPDIR/out"
-    # Nothing for Heroic's settings file to hold, so the override goes in the registry.
+    # Its DLL overrides table is the launcher target.
     LAUNCHER_TYPE=2
-    ! launcher_override_target
+    launcher_override_target
+    [ "$OVERRIDE_LAUNCHER" == "lutris" ]
+    [ "$OVERRIDE_FILE" == "$HOME/.local/share/lutris/games/deus-ex-1700.yml" ]
+    [ "$OVERRIDE_ID" == "deus-ex-1700" ]
+}
+
+@test "a game Faugus runs gets its launch arguments as the launcher target" {
+    faugus_game
+    GAME_DIR="$HOME/Games/Rune/System"; GAME_NAME="Rune"; PREFIX_PATH=""; HEROIC_GAME_ID=""; LAUNCHER_TYPE=2
+    confirm() { return 0; }
+    local attempt_auto_detect=0
+    _env_find_wine_launcher_prefix > /dev/null
+    launcher_override_target
+    [ "$OVERRIDE_LAUNCHER" == "faugus" ]
+    [ "$OVERRIDE_FILE" == "$HOME/.local/share/faugus-launcher/games.json" ]
+    [ "$OVERRIDE_ID" == "rune" ]
+    [ "$(launcher_override_get)" == "__ABSENT__" ]
+    [ "$(launcher_override_where)" == "Faugus's launch arguments for Rune" ]
+    launcher_override_set 'dsound=n,b'
+    [ "$(launcher_override_get)" == "dsound=n,b" ]
 }
 
 @test "a Faugus game on Proton is labelled Proton, and a missing build keeps the default Wine" {
@@ -277,7 +296,7 @@ JSON
     printf '[lutris]\nrunner_dir = ~/Runners\n' > "$HOME/.config/lutris/lutris.conf"
     runner "$HOME/Runners/wine/wine-ge-8/bin/wine"
     run _lutris_records
-    [[ "${output//$'\x1f'/|}" == *"|$HOME/Runners/wine/wine-ge-8/bin/wine" ]]
+    [[ "${output//$'\x1f'/|}" == *"|$HOME/Runners/wine/wine-ge-8/bin/wine|"* ]]
 }
 
 @test "Bottles: sys- runners use the system Wine, Custom_Path may be text, and Steam bottles are left out" {
@@ -287,7 +306,7 @@ JSON
     runner "$BATS_TEST_TMPDIR/bin/wine"
     sed -i "s|^Runner: soda-9|Runner: sys-wine-9.0\nCustom_Path: '$BATS_TEST_TMPDIR/Elsewhere'\nPath: $BATS_TEST_TMPDIR/Elsewhere|" "$yml"
     PATH="$BATS_TEST_TMPDIR/bin:$PATH" run _bottles_records
-    [ "${output//$'\x1f'/|}" == "Bottles|Thief: Gold|$HOME/Games/Thief/THIEF.EXE|$BATS_TEST_TMPDIR/Elsewhere|$BATS_TEST_TMPDIR/bin/wine" ]
+    [ "${output//$'\x1f'/|}" == "Bottles|Thief: Gold|$HOME/Games/Thief/THIEF.EXE|$BATS_TEST_TMPDIR/Elsewhere|$BATS_TEST_TMPDIR/bin/wine||" ]
     printf 'Environment: Steam\n' >> "$yml"
     run _bottles_records
     [ -z "$output" ]

@@ -12,7 +12,7 @@ What it recognises comes from the [game database](../database/database-overview.
 
 Steam and Heroic games are matched by their store IDs. For the other three, the script reads the GOG ID from the game's own folder when it's a GOG install, and otherwise matches the `.exe` the launcher starts against the one the database names.
 
-The script also takes the Wine prefix and the Wine version from the launcher, so the DLL override is written with the same Wine the game runs on. Lutris, Bottles and Faugus have no launch options the script edits, so for their games the override goes in the prefix's registry.
+The script also takes the Wine prefix and the Wine version from the launcher, so the DLL override is written with the same Wine the game runs on. For a Faugus game the override goes in the game's launch arguments, and for a Lutris game in its DLL overrides under Runner options. Bottles has no such setting the script edits, so for its games the override goes in the prefix's registry.
 
 Lutris keeps its game list in a small database. The script reads it with `sqlite3` if that's installed. Without it, a Lutris game whose `.exe` path is relative to the game's folder can't be found, and you'll need to type its path.
 

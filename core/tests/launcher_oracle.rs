@@ -5,7 +5,7 @@
 
 use eax_restore::engine::launcher::changes::{self, LogLevel, Written};
 use eax_restore::engine::launcher::target::{steam_localconfig_for_app, Launcher, Target};
-use eax_restore::engine::launcher::{heroic, options, vdf};
+use eax_restore::engine::launcher::{faugus, heroic, lutris, options, vdf};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -323,6 +323,143 @@ fn heroic_reads_and_writes_match() {
                 );
             }
         }
+    }
+    assert_eq!(gets.next().unwrap(), "__NOAPP__\n");
+    for (name, ok) in cases {
+        let rc = std::fs::read_to_string(d.join(format!("rc-{name}"))).unwrap();
+        assert_eq!(rc.trim() == "1", ok, "{name}: did the write succeed");
+        let read = |side: &str| std::fs::read_to_string(d.join(format!("{side}-{name}"))).unwrap();
+        assert_eq!(read("bash"), read("rust"), "writing {name}");
+    }
+}
+
+fn env_text(v: heroic::EnvValue) -> String {
+    match v {
+        heroic::EnvValue::NoApp => "__NOAPP__\n".to_string(),
+        heroic::EnvValue::Absent => "__ABSENT__\n".to_string(),
+        heroic::EnvValue::Set(s) => format!("{s}\n"),
+    }
+}
+
+#[test]
+fn faugus_reads_and_writes_match() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    let list = "[\n    {\n        \"gameid\": \"abc\",\n        \"launch_arguments\": \"GAMEID=umu-1\\nWINE_X=\\\"a b\\\"\\nWINEDLLOVERRIDES=old\\nWINEDLLOVERRIDES=dup\",\n        \"game_arguments\": \"-d3d11\"\n    },\n    {\n        \"gameid\": \"other\"\n    },\n    {\n        \"gameid\": \"odd\",\n        \"launch_arguments\": 5\n    }\n]";
+    let files = [
+        list.to_string(),
+        r#"{"a":{"gameid":"abc","launch_arguments":"WINE_X=1\n"},"b":{"gameid":"other"}}"#
+            .to_string(),
+        r#"{"x":1}"#.to_string(),
+        "not json".to_string(),
+    ];
+    let apps = ["abc", "other", "odd", "missing"];
+    let vars = ["WINEDLLOVERRIDES", "WINE_X", "NEW"];
+    let vals = [
+        Some("dsound=n,b;openal32=n,b"),
+        Some("plain"),
+        Some("a b"),
+        None,
+    ];
+    let mut script = String::new();
+    let mut cases = Vec::new();
+    for (fi, text) in files.iter().enumerate() {
+        std::fs::write(d.join(format!("f{fi}")), text).unwrap();
+        for app in apps {
+            for var in vars {
+                script.push_str(&format!(
+                    "faugus_get_env \"$1/f{fi}\" {app} {var}; printf '\\0'\n"
+                ));
+                for (k, val) in vals.iter().enumerate() {
+                    let name = format!("f{fi}-{app}-{var}-{k}");
+                    for side in ["bash", "rust"] {
+                        std::fs::write(d.join(format!("{side}-{name}")), text).unwrap();
+                    }
+                    let arg = val.map_or("__DELETE__".to_string(), str::to_string);
+                    std::fs::write(d.join(format!("val-{name}")), &arg).unwrap();
+                    script.push_str(&format!(
+                        "if faugus_set_env \"$1/bash-{name}\" {app} {var} \"$(cat \"$1/val-{name}\")\"; then echo 1; else echo 0; fi > \"$1/rc-{name}\"\n"
+                    ));
+                    let ok = faugus::set_env_file(&d.join(format!("rust-{name}")), app, var, *val)
+                        .is_ok();
+                    cases.push((name, ok));
+                }
+            }
+        }
+    }
+    let out = bash(&script, d, d);
+    let mut gets = out.split('\0');
+    for fi in 0..files.len() {
+        for app in apps {
+            for var in vars {
+                assert_eq!(
+                    gets.next().unwrap(),
+                    env_text(faugus::get_env(&d.join(format!("f{fi}")), app, var)),
+                    "reading {var} for {app} from file {fi}"
+                );
+            }
+        }
+    }
+    for (name, ok) in cases {
+        let rc = std::fs::read_to_string(d.join(format!("rc-{name}"))).unwrap();
+        assert_eq!(rc.trim() == "1", ok, "{name}: did the write succeed");
+        let read = |side: &str| std::fs::read_to_string(d.join(format!("{side}-{name}"))).unwrap();
+        assert_eq!(read("bash"), read("rust"), "writing {name}");
+    }
+}
+
+#[test]
+fn lutris_reads_and_writes_match() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    let files = [
+        "game:\n  exe: x\n",
+        "game:\n  exe: /g/a.exe\nwine:\n  overrides:\n    d3d9: n\n  version: lutris-9\nsystem: {}\n",
+        "wine:\n  version: v\nsystem: {}\n",
+        "wine:\n  overrides: {}\n  version: x\n",
+        "wine: {version: x}\n",
+        "wine:\n  overrides: {a: n}\n",
+        "",
+        "game:\n  exe: x",
+        "# c\nwine:\n  # note\n  overrides:\n    DSOUND: n,b\n    \"openal32\": 'n,b'\n  version: v\n",
+        "wine:\n    overrides:\n        d3d9: n\n    x: y\n",
+        "wine:\n  overrides:\n    dsound: n,b\n",
+        "just some text\n\n",
+    ];
+    let vals = [
+        Some("dsound=n,b"),
+        Some("d3d9=n;dsound=n,b;OpenAL32.dll,winmm=n,b"),
+        Some(""),
+        None,
+    ];
+    let mut script = String::new();
+    let mut cases = Vec::new();
+    for (fi, text) in files.iter().enumerate() {
+        std::fs::write(d.join(format!("l{fi}")), text).unwrap();
+        script.push_str(&format!("lutris_get_override \"$1/l{fi}\"; printf '\\0'\n"));
+        for (k, val) in vals.iter().enumerate() {
+            let name = format!("l{fi}-{k}");
+            for side in ["bash", "rust"] {
+                std::fs::write(d.join(format!("{side}-{name}")), text).unwrap();
+            }
+            let arg = val.map_or("__DELETE__".to_string(), str::to_string);
+            std::fs::write(d.join(format!("val-{name}")), &arg).unwrap();
+            script.push_str(&format!(
+                "if lutris_set_override \"$1/bash-{name}\" \"$(cat \"$1/val-{name}\")\"; then echo 1; else echo 0; fi > \"$1/rc-{name}\"\n"
+            ));
+            let ok = lutris::set_override_file(&d.join(format!("rust-{name}")), *val).is_ok();
+            cases.push((name, ok));
+        }
+    }
+    script.push_str("lutris_get_override \"$1/nofile\"; printf '\\0'\n");
+    let out = bash(&script, d, d);
+    let mut gets = out.split('\0');
+    for fi in 0..files.len() {
+        assert_eq!(
+            gets.next().unwrap(),
+            env_text(lutris::get_override(&d.join(format!("l{fi}")))),
+            "reading file {fi}"
+        );
     }
     assert_eq!(gets.next().unwrap(), "__NOAPP__\n");
     for (name, ok) in cases {

@@ -228,12 +228,18 @@ pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &
     } else {
         f.heroic = detect::heroic_game(game_dir, home);
         // Not in Heroic's library: Lutris, Bottles or Faugus may run it, and
-        // then its DLL override goes in the registry (no launcher target).
+        // then its DLL override goes in its own settings (Faugus's launch arguments,
+        // Lutris's DLL overrides) or, for Bottles, the registry.
         if f.heroic.is_none() {
             f.wine_launcher = wine_launchers::for_dir(home, game_dir);
         }
         if let Some(w) = &f.wine_launcher {
             f.prefix = w.prefix.clone();
+            f.launcher = w.config.as_ref().and_then(|(file, id)| match w.launcher {
+                "Faugus" => Target::faugus(file, id),
+                "Lutris" => Target::lutris(file),
+                _ => None,
+            });
             let gog = identified
                 .as_ref()
                 .filter(|i| i.store == Store::Gog)

@@ -5,6 +5,7 @@
 
 use super::heroic::{self, EnvValue};
 use super::vdf::{self, LaunchOptions};
+use super::{faugus, lutris};
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 
@@ -12,6 +13,8 @@ use std::path::{Path, PathBuf};
 pub enum Launcher {
     Steam,
     Heroic,
+    Faugus,
+    Lutris,
 }
 
 impl Launcher {
@@ -20,6 +23,8 @@ impl Launcher {
         match self {
             Launcher::Steam => "steam",
             Launcher::Heroic => "heroic",
+            Launcher::Faugus => "faugus",
+            Launcher::Lutris => "lutris",
         }
     }
 
@@ -27,6 +32,8 @@ impl Launcher {
         match self {
             Launcher::Steam => "Steam",
             Launcher::Heroic => "Heroic",
+            Launcher::Faugus => "Faugus",
+            Launcher::Lutris => "Lutris",
         }
     }
 
@@ -34,6 +41,8 @@ impl Launcher {
         match key {
             "steam" => Some(Launcher::Steam),
             "heroic" => Some(Launcher::Heroic),
+            "faugus" => Some(Launcher::Faugus),
+            "lutris" => Some(Launcher::Lutris),
             _ => None,
         }
     }
@@ -42,6 +51,8 @@ impl Launcher {
         match self {
             Launcher::Steam => "com.valvesoftware.Steam",
             Launcher::Heroic => "com.heroicgameslauncher.hgl",
+            Launcher::Faugus => "io.github.Faugus.faugus-launcher",
+            Launcher::Lutris => "net.lutris.Lutris",
         }
     }
 }
@@ -51,12 +62,13 @@ impl Launcher {
 pub struct Target {
     pub launcher: Launcher,
     pub file: PathBuf,
-    /// The Steam AppID, or Heroic's appName.
+    /// The Steam AppID, Heroic's appName, or Faugus's gameid. Lutris's file
+    /// is the game's own, so its id is the file's name.
     pub id: String,
 }
 
-/// What the target holds: Steam's launch options, or Heroic's
-/// WINEDLLOVERRIDES variable.
+/// What the target holds: Steam's launch options, or the WINEDLLOVERRIDES
+/// value (Heroic's variable, Faugus's launch-argument line, Lutris's table).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Held {
     NoApp,
@@ -148,6 +160,34 @@ impl Target {
         (t.get() != Held::NoApp).then_some(t)
     }
 
+    /// A Faugus game's target in its `games.json`, when the file lists the game.
+    pub fn faugus(file: &Path, gameid: &str) -> Option<Self> {
+        let t = Target {
+            launcher: Launcher::Faugus,
+            file: file.to_path_buf(),
+            id: gameid.to_string(),
+        };
+        (t.get() != Held::NoApp).then_some(t)
+    }
+
+    /// A Lutris game's target: its `games/<configpath>.yml`, when that exists.
+    pub fn lutris(file: &Path) -> Option<Self> {
+        file.is_file().then(|| Target {
+            launcher: Launcher::Lutris,
+            file: file.to_path_buf(),
+            id: file
+                .file_stem()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        })
+    }
+
+    /// Whether the launcher can hold the sound-log variables. Lutris keeps a
+    /// DLL overrides table and no environment, so its games have no sound log here.
+    pub fn has_sound_log(&self) -> bool {
+        self.launcher != Launcher::Lutris
+    }
+
     pub fn get(&self) -> Held {
         match self.launcher {
             Launcher::Steam => match vdf::get_file(&self.file, &self.id) {
@@ -155,7 +195,12 @@ impl Target {
                 LaunchOptions::Absent => Held::Absent,
                 LaunchOptions::Set(s) => Held::Set(s),
             },
-            Launcher::Heroic => self.env(super::OVERRIDE_VAR),
+            Launcher::Heroic | Launcher::Faugus => self.env(super::OVERRIDE_VAR),
+            Launcher::Lutris => match lutris::get_override(&self.file) {
+                EnvValue::NoApp => Held::NoApp,
+                EnvValue::Absent => Held::Absent,
+                EnvValue::Set(s) => Held::Set(s),
+            },
         }
     }
 
@@ -163,13 +208,20 @@ impl Target {
     pub fn set(&self, value: Option<&str>) -> Result<()> {
         match self.launcher {
             Launcher::Steam => vdf::set_file(&self.file, &self.id, value),
-            Launcher::Heroic => self.set_env(super::OVERRIDE_VAR, value),
+            Launcher::Heroic | Launcher::Faugus => self.set_env(super::OVERRIDE_VAR, value),
+            Launcher::Lutris => lutris::set_override_file(&self.file, value),
         }
     }
 
-    /// A Heroic environment variable.
+    /// A Heroic environment variable, or a `NAME=value` line in a Faugus
+    /// game's launch arguments. Steam and Lutris have none of this kind.
     pub fn env(&self, var: &str) -> Held {
-        match heroic::get_env(&self.file, &self.id, var) {
+        let got = match self.launcher {
+            Launcher::Heroic => heroic::get_env(&self.file, &self.id, var),
+            Launcher::Faugus => faugus::get_env(&self.file, &self.id, var),
+            Launcher::Steam | Launcher::Lutris => EnvValue::NoApp,
+        };
+        match got {
             EnvValue::NoApp => Held::NoApp,
             EnvValue::Absent => Held::Absent,
             EnvValue::Set(s) => Held::Set(s),
@@ -177,7 +229,16 @@ impl Target {
     }
 
     pub fn set_env(&self, var: &str, value: Option<&str>) -> Result<()> {
-        heroic::set_env_file(&self.file, &self.id, var, value)
+        match self.launcher {
+            Launcher::Heroic => heroic::set_env_file(&self.file, &self.id, var, value),
+            Launcher::Faugus => faugus::set_env_file(&self.file, &self.id, var, value),
+            Launcher::Steam | Launcher::Lutris => {
+                anyhow::bail!(
+                    "{} has no environment variables to set here",
+                    self.launcher.label()
+                )
+            }
+        }
     }
 
     /// Whether the file belongs to the Flatpak copy of the launcher: decided

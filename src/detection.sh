@@ -1018,7 +1018,7 @@ _bottles_records() {
                 [ "$f3" == "true" ] && continue
                 [[ "${f2,,}" == *.exe ]] && [ -f "$f2" ] || continue
                 [ -n "$title" ] || title="$(basename "$f2")"; title="${title%.[eE][xX][eE]}"
-                printf 'Bottles\x1f%s\x1f%s\x1f%s\x1f%s\n' "$title" "$f2" "$prefix" "$wine"
+                printf 'Bottles\x1f%s\x1f%s\x1f%s\x1f%s\x1f\x1f\n' "$title" "$f2" "$prefix" "$wine"
             done
         done
     done < <(bottles_roots)
@@ -1056,7 +1056,7 @@ _faugus_records() {
                 prefix="${default_prefix:+${default_prefix%/}/default}"
                 runner="Default"
             fi
-            printf 'Faugus\x1f%s\x1f%s\x1f%s\x1f%s\n' "$title" "$exe" "$prefix" "$(faugus_runner_wine "$runner" "$default_runner")"
+            printf 'Faugus\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n' "$title" "$exe" "$prefix" "$(faugus_runner_wine "$runner" "$default_runner")" "$f" "$gameid"
         done < <(jq -r '.[]? | objects
             | [.title, .path, .prefix, .runner, .gameid] | map(if type == "string" then gsub("^\\s+|\\s+$"; "") else "" end)
             | select(.[3] != "Linux-Native" and (.[3] | ascii_downcase) != "steam") | join("\u001f")' "$f" 2>/dev/null)
@@ -1086,7 +1086,7 @@ _lutris_record() {
         [ -n "$custom" ] || custom="$(yaml_value "$y" wine custom_wine_path)"
     done
     wine="$(lutris_wine_for "$version" "$runner_dir/wine" "$(lutris_path "$custom")")"
-    printf 'Lutris\x1f%s\x1f%s\x1f%s\x1f%s\n' "${title:-$cp}" "$exe" "$prefix" "$wine"
+    printf 'Lutris\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n' "${title:-$cp}" "$exe" "$prefix" "$wine" "$yml" "$cp"
 }
 
 _lutris_records() {
@@ -1124,9 +1124,11 @@ _lutris_records() {
 # Usage: wine_launcher_records
 # One \x1f-separated line per Windows game Lutris, Bottles or Faugus runs
 # whose exe exists:
-#   launcher (Lutris|Bottles|Faugus), title, exe, prefix, wine
+#   launcher (Lutris|Bottles|Faugus), title, exe, prefix, wine, file, id
 # The prefix may not exist yet, and wine is empty when the launcher's Wine
-# build isn't found.
+# build isn't found. The file and id say where the launcher keeps the game's
+# settings (Faugus's games.json and the game's gameid, Lutris's game YAML and
+# its name); Bottles has neither.
 wine_launcher_records() {
     _lutris_records
     _bottles_records
@@ -2264,7 +2266,7 @@ _env_find_heroic_prefix() {
             <<< "$(detect_heroic_prefix_verbose "$GAME_DIR" 2>/dev/null)"
     fi
     HEROIC_EXPECTED_PREFIX="$DETECTED_PREFIX"
-    WINE_LAUNCHER=""; WINE_LAUNCHER_WINE=""
+    WINE_LAUNCHER=""; WINE_LAUNCHER_WINE=""; WINE_LAUNCHER_FILE=""; WINE_LAUNCHER_ID=""
     # Not in Heroic's library: Lutris, Bottles or Faugus may run it instead.
     if [ -z "$DETECTED_PREFIX" ] && [ -z "$HEROIC_GAME_ID" ]; then
         _env_find_wine_launcher_prefix
@@ -2290,9 +2292,9 @@ _env_find_heroic_prefix() {
 # prefix that doesn't exist yet is still offered: the check after it says to
 # launch the game once.
 _env_find_wine_launcher_prefix() {
-    local launcher title exe prefix wine dir hit=""
-    WINE_LAUNCHER=""; WINE_LAUNCHER_WINE=""
-    while IFS=$'\x1f' read -r launcher title exe prefix wine; do
+    local launcher title exe prefix wine cfg_file cfg_id dir hit=""
+    WINE_LAUNCHER=""; WINE_LAUNCHER_WINE=""; WINE_LAUNCHER_FILE=""; WINE_LAUNCHER_ID=""
+    while IFS=$'\x1f' read -r launcher title exe prefix wine cfg_file cfg_id; do
         dir="$(dirname "$exe")"
         if [ "${GAME_DIR%/}" == "$dir" ] || [[ "$GAME_DIR" == "$dir"/* ]] || [[ "$dir" == "${GAME_DIR%/}"/* ]]; then
             hit=1; break
@@ -2302,7 +2304,7 @@ _env_find_wine_launcher_prefix() {
         log_cmd "wine launchers: $GAME_DIR isn't in Lutris, Bottles or Faugus"
         return 0
     fi
-    WINE_LAUNCHER="$launcher"; WINE_LAUNCHER_WINE="$wine"
+    WINE_LAUNCHER="$launcher"; WINE_LAUNCHER_WINE="$wine"; WINE_LAUNCHER_FILE="$cfg_file"; WINE_LAUNCHER_ID="$cfg_id"
     log_cmd "wine launchers: $GAME_DIR is $launcher's \"$title\" (prefix ${prefix:-none}, wine ${wine:-not found})"
     [ "$attempt_auto_detect" -eq 1 ] || return 0
     print_status "Found in $launcher: ${BOLD}$title${NC}" ""

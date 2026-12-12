@@ -15,12 +15,19 @@
 # options line / no WINEDLLOVERRIDES variable) and __NOAPP__ (the launcher has
 # no settings entry for this game at all, e.g. a Steam game never launched).
 # Changes are recorded in the manifest as
-#   LAUNCHER:<steam|heroic>\t<file>\t<id>\t<old value|__ABSENT__>\t<new value>
+#   LAUNCHER:<steam|heroic|faugus|lutris>\t<file>\t<id>\t<old value|__ABSENT__>\t<new value>
 
 HEROIC_PROC_RE='heroic-games-launcher|com\.heroicgameslauncher\.hgl|/heroic/heroic|Heroic[^/]*\.AppImage'
 
-# Usage: launcher_flatpak_id <steam|heroic>
-launcher_flatpak_id() { [ "$1" == "steam" ] && echo "com.valvesoftware.Steam" || echo "com.heroicgameslauncher.hgl"; }
+# Usage: launcher_flatpak_id <steam|heroic|faugus|lutris>
+launcher_flatpak_id() {
+    case "$1" in
+        steam) echo "com.valvesoftware.Steam" ;;
+        faugus) echo "io.github.Faugus.faugus-launcher" ;;
+        lutris) echo "net.lutris.Lutris" ;;
+        *) echo "com.heroicgameslauncher.hgl" ;;
+    esac
+}
 
 # Usage: launcher_kind <steam|heroic>
 # "flatpak" when the settings file being edited (OVERRIDE_FILE) belongs to the
@@ -42,7 +49,14 @@ heroic_pids() {
     pgrep -af "$HEROIC_PROC_RE" 2>/dev/null | awk '$2 !~ /(^|\/)comet$/ { print $1 }'
 }
 
-# Usage: launcher_native_pids <steam|heroic>
+# Usage: faugus_pids
+# Faugus's own window and tray, not faugus-run, which plays one game and
+# stays for as long as it runs.
+faugus_pids() {
+    pgrep -af 'faugus-launcher|io\.github\.Faugus\.faugus-launcher' 2>/dev/null | awk '$0 !~ /faugus-run/ { print $1 }'
+}
+
+# Usage: launcher_native_pids <steam|heroic|faugus>
 # The launcher's processes outside any Flatpak sandbox: a sandboxed Steam is
 # also a process called "steam", so a plain pgrep can't tell the two apart,
 # but its cgroup can (app-flatpak-<id>-N.scope).
@@ -50,22 +64,33 @@ launcher_native_pids() {
     local pid
     while read -r pid; do
         grep -q 'app-flatpak-' "/proc/$pid/cgroup" 2>/dev/null || echo "$pid"
-    done < <(if [ "$1" == "steam" ]; then pgrep -x steam; else heroic_pids; fi 2>/dev/null)
+    done < <(case "$1" in steam) pgrep -x steam ;; faugus) faugus_pids ;; *) heroic_pids ;; esac 2>/dev/null)
 }
 
-# Usage: launcher_running <steam|heroic>
+# Usage: launcher_running <steam|heroic|faugus|lutris>
+# Lutris reads a game's settings each time it starts the game, so it's never
+# in the way and there's nothing to close.
 launcher_running() {
     case "$1:$(launcher_kind "$1")" in
+        lutris:*) return 1 ;;
         *:flatpak) flatpak ps --columns=application 2>/dev/null | grep -qx "$(launcher_flatpak_id "$1")" ;;
         *:native) [ -n "$(launcher_native_pids "$1")" ] ;;
         steam:) pgrep -x steam >/dev/null 2>&1 ;;
         heroic:) [ -n "$(heroic_pids)" ] ;;
+        faugus:) [ -n "$(faugus_pids)" ] ;;
         *) return 1 ;;
     esac
 }
 
-# Usage: launcher_label <steam|heroic>
-launcher_label() { [ "$1" == "steam" ] && echo "Steam" || echo "Heroic"; }
+# Usage: launcher_label <steam|heroic|faugus|lutris>
+launcher_label() {
+    case "$1" in
+        steam) echo "Steam" ;;
+        faugus) echo "Faugus" ;;
+        lutris) echo "Lutris" ;;
+        *) echo "Heroic" ;;
+    esac
+}
 
 # Usage: launcher_launch_cmd <steam|heroic>
 # How to start the launcher again the way it's running now, as \x1f-separated
@@ -83,7 +108,7 @@ launcher_launch_cmd() {
         [ -n "$appimage" ] && break
     done
     if [ -n "$appimage" ] && [ -x "$appimage" ]; then printf '%s' "$appimage"
-    elif command -v "$1" >/dev/null 2>&1; then printf '%s' "$1"
+    elif command -v "${1/faugus/faugus-launcher}" >/dev/null 2>&1; then printf '%s' "${1/faugus/faugus-launcher}"
     fi
 }
 
@@ -96,6 +121,8 @@ launcher_game_running() {
         pgrep -f 'reaper SteamLaunch' >/dev/null 2>&1
         return
     fi
+    [ "$1" == "faugus" ] && { pgrep -f 'faugus-run' >/dev/null 2>&1; return; }
+    [ "$1" == "lutris" ] && return 1
     local roots
     roots="$(heroic_pids | tr '\n' ' ')"
     [ -n "$roots" ] || return 1
@@ -127,9 +154,9 @@ _close_launcher_and_wait() {
     case "$1:$kind" in
         steam:flatpak) timeout 20 flatpak run com.valvesoftware.Steam -shutdown & ;;
         steam:*) timeout 20 steam -shutdown & ;;
-        heroic:flatpak) flatpak kill com.heroicgameslauncher.hgl ;;
-        heroic:*)
-            for pid in $(launcher_native_pids heroic); do
+        heroic:flatpak|faugus:flatpak) flatpak kill "$(launcher_flatpak_id "$1")" ;;
+        heroic:*|faugus:*)
+            for pid in $(launcher_native_pids "$1"); do
                 tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q -- '--type=' || kill -TERM "$pid" 2>/dev/null
             done ;;
     esac
@@ -546,8 +573,211 @@ heroic_set_env() {
 heroic_get_override() { heroic_get_env "$1" "$2" WINEDLLOVERRIDES; }
 heroic_set_override() { heroic_set_env "$1" "$2" WINEDLLOVERRIDES "$3"; }
 
+# Usage: faugus_get_env <games.json> <gameid> <variable>
+# Prints the game's value for a NAME=value line in its launch arguments (one
+# per line, put in front of the command Faugus runs, so each is an
+# environment variable for the game), __ABSENT__, or __NOAPP__ when the file
+# or the game is missing. The text after the exe (game_arguments) is never read.
+faugus_get_env() {
+    [ -f "$1" ] || { echo "__NOAPP__"; return; }
+    jq -r --arg g "$2" --arg k "$3" '
+        def games: if type == "array" then .[] elif type == "object" then .[] else empty end;
+        [games | select(type == "object" and .gameid == $g)] | first as $game
+        | if $game == null then "__NOAPP__" else
+            ((($game.launch_arguments | if type == "string" then . else "" end) | split("\n"))
+              | map(gsub("^\\s+|\\s+$"; "")) | map(select(startswith($k + "="))) | first) as $l
+            | if $l == null then "__ABSENT__"
+              else ($l | ltrimstr($k + "=")) | if test("^(\".*\"|\u0027.*\u0027)$") then .[1:-1] else . end end
+          end' "$1" 2>/dev/null || echo "__NOAPP__"
+}
+
+# Usage: faugus_set_env <games.json> <gameid> <variable> <value|__DELETE__>
+# Sets the variable's line (added at the end when it isn't there; quoted when
+# the value has a space or a ;) or takes every line for it out. The game's
+# other lines stay as they were. The file is written back the way Faugus
+# writes it: four-space indents and no trailing newline.
+faugus_set_env() {
+    local file="$1" tmp out
+    [ "$(faugus_get_env "$1" "$2" "$3")" == "__NOAPP__" ] && return 1
+    tmp="$(mktemp "$(dirname "$file")/.eax-restore-faugus.XXXXXX" 2>/dev/null)" || return 1
+    out="$(jq --indent 4 --arg g "$2" --arg k "$3" --arg v "$4" '
+        def isvar: gsub("^\\s+"; "") | startswith($k + "=");
+        def lines: (.launch_arguments // "") | if type == "string" then . else error("not text") end
+            | if . == "" then [] else split("\n") | if last == "" then .[:-1] else . end end;
+        def edit:
+            if $v == "__DELETE__" then map(select(isvar | not))
+            else (if ($v | test("[; \t]")) then $k + "=\"" + $v + "\"" else $k + "=" + $v end) as $new
+                | ([range(0; length) as $i | select(.[$i] | isvar) | $i] | first) as $at
+                | if $at == null then . + [$new]
+                  else to_entries | map(select(.key == $at or (.value | isvar | not)) | if .key == $at then $new else .value end) end
+            end;
+        def upd: if type == "object" and .gameid == $g then .launch_arguments = (lines | edit | join("\n")) else . end;
+        if type == "array" then map(upd) elif type == "object" then map_values(upd) else error("not games") end' "$file" 2>/dev/null)" \
+        || { rm -f "$tmp"; return 1; }
+    printf '%s' "$out" > "$tmp" || { rm -f "$tmp"; return 1; }
+    swap_in "$tmp" "$file"
+}
+
+# The Lutris game file's DLL overrides table, awk because the file's text is
+# edited in place (Lutris's key order and everything else in it stays as it
+# was). `wine:` then `overrides:` hold one `<dll>: <mode>` line each; the
+# value goes in and out as a WINEDLLOVERRIDES list (dsound=n,b;openal32=n,b).
+# A layout it doesn't edit (a flow map with entries in it) is an error.
+# Modes: get | set (LUTRIS_VAL is the list, empty to take the table out).
+LUTRIS_AWK='
+function ind(s) { match(s, /^ */); return RLENGTH }
+function blank(s) { return s ~ /^[ \t]*(#.*)?$/ }
+function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+function unq(v,   c, m) {
+    v = trim(v); m = length(v)
+    if (m >= 2) { c = substr(v, 1, 1); if ((c == "\"" || c == "\047") && substr(v, m, 1) == c) return substr(v, 2, m - 2) }
+    return v
+}
+function kv(line, key, i,   rest) {
+    if (ind(line) != i) return 0
+    rest = substr(line, i + 1)
+    if (substr(rest, 1, length(key) + 1) != key ":") return 0
+    rest = substr(rest, length(key) + 2)
+    if (rest != "" && rest !~ /^[ \t]/) return 0
+    KV = trim(rest)
+    return 1
+}
+function bend(at,   base, e, i) {
+    base = ind(L[at]); e = at + 1; i = at + 1
+    while (i <= n) {
+        if (blank(L[i])) { i++; continue }
+        if (ind(L[i]) <= base) break
+        i++; e = i
+    }
+    return e
+}
+function locate(   i, e, child, j) {
+    W = 0; O = 0
+    for (i = 1; i <= n; i++) if (kv(L[i], "wine", 0)) { W = i; break }
+    if (!W) return
+    e = bend(W); child = -1
+    for (j = W + 1; j < e; j++) if (!blank(L[j])) { child = ind(L[j]); break }
+    if (child < 0) return
+    for (j = W + 1; j < e; j++) if (kv(L[j], "overrides", child)) { O = j; break }
+}
+function readtable(at,   e, j, t, p) {
+    kv(L[at], "overrides", ind(L[at]))
+    if (!(KV == "" || KV == "null" || KV == "~" || KV == "{}")) return 0
+    e = bend(at); np = 0
+    for (j = at + 1; j < e; j++) {
+        if (blank(L[j])) continue
+        t = trim(L[j]); p = index(t, ":")
+        if (!p) return 0
+        np++; PD[np] = tolower(unq(substr(t, 1, p - 1))); PM[np] = unq(substr(t, p + 1))
+    }
+    return 1
+}
+function parse(list,   rules, nr, r, p, nm, nn, k, d, j) {
+    nv = 0; nr = split(list, rules, ";")
+    for (r = 1; r <= nr; r++) {
+        if (rules[r] == "") continue
+        p = index(rules[r], "="); if (!p) continue
+        nn = split(substr(rules[r], 1, p - 1), nm, ",")
+        for (k = 1; k <= nn; k++) {
+            if (nm[k] == "") continue
+            d = tolower(nm[k]); sub(/\.dll$/, "", d)
+            for (j = 1; j <= nv; j++) if (VD[j] == d) { for (; j < nv; j++) { VD[j] = VD[j + 1]; VM[j] = VM[j + 1] } nv--; break }
+            nv++; VD[nv] = d; VM[nv] = substr(rules[r], p + 1)
+        }
+    }
+}
+function pad(c,   s) { s = ""; while (c-- > 0) s = s " "; return s }
+function table(child,   i) {
+    ntl = 0; TL[++ntl] = pad(child) "overrides:"
+    for (i = 1; i <= nv; i++) TL[++ntl] = pad(child + 2) VD[i] ": " VM[i]
+}
+function repl(a, b,   i, m, T) {
+    m = 0
+    for (i = 1; i < a; i++) T[++m] = L[i]
+    for (i = 1; i <= ntl; i++) T[++m] = TL[i]
+    for (i = b; i <= n; i++) T[++m] = L[i]
+    for (i = 1; i <= m; i++) L[i] = T[i]
+    for (i = m + 1; i <= n; i++) delete L[i]
+    n = m
+}
+function fail() { exit 1 }
+{ L[++n] = $0 }
+END {
+    locate()
+    if (mode == "get") {
+        if (!O) { print "__ABSENT__"; exit }
+        if (!readtable(O)) { print "__NOAPP__"; exit }
+        if (np == 0) { print "__ABSENT__"; exit }
+        for (i = 1; i <= np; i++) printf "%s%s=%s", (i > 1 ? ";" : ""), PD[i], PM[i]
+        print ""; exit
+    }
+    del = (ENVIRON["LUTRIS_VAL"] == "")
+    if (!del) { parse(ENVIRON["LUTRIS_VAL"]); if (nv == 0) del = 1 }
+    if (!O) {
+        if (del) { }
+        else if (W) {
+            kv(L[W], "wine", 0); e = bend(W)
+            if (!(KV == "" || KV == "{}" || KV == "null" || KV == "~")) fail()
+            child = 2
+            for (j = W + 1; j < e; j++) if (!blank(L[j])) { child = ind(L[j]); break }
+            L[W] = "wine:"; table(child); repl(W + 1, W + 1)
+        } else { L[++n] = "wine:"; table(2); repl(n + 1, n + 1) }
+    } else if (del) {
+        repl(O, bend(O)) ; ntl = 0
+    } else {
+        if (!readtable(O)) fail()
+        table(ind(L[O])); repl(O, bend(O))
+    }
+    if (O && del) {
+        ntl = 0; we = bend(W); empty = 1
+        for (j = W + 1; j < we; j++) if (!blank(L[j])) { empty = 0; break }
+        if (empty) repl(W, we)
+    }
+    for (i = 1; i <= n; i++) print L[i]
+}'
+
+# Usage: lutris_get_override <game yml>
+# The game's DLL overrides as a WINEDLLOVERRIDES list, __ABSENT__, or
+# __NOAPP__ when the file is missing or the table is in a layout it doesn't read.
+lutris_get_override() {
+    [ -f "$1" ] || { echo "__NOAPP__"; return; }
+    awk -v mode=get "$LUTRIS_AWK" "$1" 2>/dev/null || echo "__NOAPP__"
+}
+
+# Usage: lutris_set_override <game yml> <list|__DELETE__>
+lutris_set_override() {
+    local file="$1" tmp val="$2"
+    [ -f "$file" ] || return 1
+    [ "$val" == "__DELETE__" ] && val=""
+    tmp="$(mktemp "$(dirname "$file")/.eax-restore-lutris.XXXXXX" 2>/dev/null)" || return 1
+    LUTRIS_VAL="$val" awk -v mode=set "$LUTRIS_AWK" "$file" > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+    # A file that didn't end in a newline keeps not ending in one.
+    if [ -s "$file" ] && [ -n "$(tail -c1 "$file")" ]; then truncate -s -1 "$tmp" 2>/dev/null; fi
+    swap_in "$tmp" "$file"
+}
+
+# Usage: launcher_env_get <variable> / launcher_env_set <variable> <value|__DELETE__>
+# An environment variable of the current target (OVERRIDE_LAUNCHER / _FILE /
+# _ID): Heroic's, or a line in a Faugus game's launch arguments. Steam keeps
+# them in its launch options and Lutris has no such place, so those answer
+# __NOAPP__ and fail. An unknown launcher reads like Heroic, as in the engine.
+launcher_env_get() {
+    case "$OVERRIDE_LAUNCHER" in
+        steam|lutris) echo "__NOAPP__" ;;
+        faugus) faugus_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" ;;
+        *) heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" ;;
+    esac
+}
+launcher_env_set() {
+    case "$OVERRIDE_LAUNCHER" in
+        steam|lutris) return 1 ;;
+        faugus) faugus_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" "$2" ;;
+        *) heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" "$2" ;;
+    esac
+}
+
 # Usage: launcher_override_target
-# Sets OVERRIDE_LAUNCHER (steam|heroic), OVERRIDE_FILE and OVERRIDE_ID for the
+# Sets OVERRIDE_LAUNCHER (steam|heroic|faugus|lutris), OVERRIDE_FILE and OVERRIDE_ID for the
 # picked game, and returns 1 when its launcher has no settings for it that
 # could hold the override (a plain Wine prefix, or a Steam game never
 # launched).
@@ -560,6 +790,9 @@ launcher_override_target() {
         OVERRIDE_LAUNCHER="heroic"; OVERRIDE_ID="$HEROIC_GAME_ID"
         OVERRIDE_FILE="$HEROIC_ROOT/GamesConfig/$HEROIC_GAME_ID.json"
         [ "$(heroic_get_override "$OVERRIDE_FILE" "$OVERRIDE_ID")" == "__NOAPP__" ] && OVERRIDE_FILE=""
+    elif [ -n "${WINE_LAUNCHER_FILE:-}" ] && [[ "${WINE_LAUNCHER:-}" == Faugus || "${WINE_LAUNCHER:-}" == Lutris ]]; then
+        OVERRIDE_LAUNCHER="${WINE_LAUNCHER,,}"; OVERRIDE_FILE="$WINE_LAUNCHER_FILE"; OVERRIDE_ID="$WINE_LAUNCHER_ID"
+        [ "$(launcher_override_get)" == "__NOAPP__" ] && OVERRIDE_FILE=""
     fi
     [ -n "$OVERRIDE_FILE" ]
 }
@@ -567,12 +800,20 @@ launcher_override_target() {
 # Usage: launcher_override_get / launcher_override_set <value|__DELETE__>
 # Read/write the current target (OVERRIDE_LAUNCHER / OVERRIDE_FILE / OVERRIDE_ID).
 launcher_override_get() {
-    if [ "$OVERRIDE_LAUNCHER" == "steam" ]; then vdf_get_launch_options "$OVERRIDE_FILE" "$OVERRIDE_ID"
-    else heroic_get_override "$OVERRIDE_FILE" "$OVERRIDE_ID"; fi
+    case "$OVERRIDE_LAUNCHER" in
+        steam) vdf_get_launch_options "$OVERRIDE_FILE" "$OVERRIDE_ID" ;;
+        faugus) faugus_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" WINEDLLOVERRIDES ;;
+        lutris) lutris_get_override "$OVERRIDE_FILE" ;;
+        *) heroic_get_override "$OVERRIDE_FILE" "$OVERRIDE_ID" ;;
+    esac
 }
 launcher_override_set() {
-    if [ "$OVERRIDE_LAUNCHER" == "steam" ]; then vdf_set_launch_options "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1"
-    else heroic_set_override "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1"; fi
+    case "$OVERRIDE_LAUNCHER" in
+        steam) vdf_set_launch_options "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" ;;
+        faugus) faugus_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" WINEDLLOVERRIDES "$1" ;;
+        lutris) lutris_set_override "$OVERRIDE_FILE" "$1" ;;
+        *) heroic_set_override "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" ;;
+    esac
 }
 
 # Usage: runner_label
@@ -589,6 +830,8 @@ launcher_override_where() {
     if [ "$OVERRIDE_LAUNCHER" == "steam" ] && [ -n "${OVERRIDE_ID:-}" ] && [ "$OVERRIDE_ID" != "${APPID:-}" ]; then
         echo "Steam's launch options for $(companion_name_for_id "$OVERRIDE_ID")"
     elif [ "$OVERRIDE_LAUNCHER" == "steam" ]; then echo "Steam's launch options for $GAME_NAME"
+    elif [ "$OVERRIDE_LAUNCHER" == "faugus" ]; then echo "Faugus's launch arguments for $GAME_NAME"
+    elif [ "$OVERRIDE_LAUNCHER" == "lutris" ]; then echo "Lutris's DLL overrides for $GAME_NAME"
     else echo "Heroic's environment variables for $GAME_NAME"; fi
 }
 
@@ -603,7 +846,7 @@ sound_log_is_on() {
         return
     fi
     for var in DSOAL_LOGLEVEL ALSOFT_LOGLEVEL; do
-        case "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var")" in
+        case "$(launcher_env_get "$var")" in
             __ABSENT__|__NOAPP__|"") ;;
             *) return 0 ;;
         esac
@@ -622,7 +865,7 @@ sound_log_save() {
             opts="$(launcher_override_get)"
             SOUND_LOG_SAVED+=("$(launch_options_log_value "$opts" "${var%%_*}" "${var##*_LOG}")")
         else
-            opts="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var")"
+            opts="$(launcher_env_get "$var")"
             [[ "$opts" == __*__ ]] && opts=""
             SOUND_LOG_SAVED+=("$opts")
         fi
@@ -640,7 +883,7 @@ sound_log_restore() {
     else
         for i in "${!names[@]}"; do
             [ -n "${v[$i]}" ] || continue
-            heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "${names[$i]}" "${v[$i]}" || return 1
+            launcher_env_set "${names[$i]}" "${v[$i]}" || return 1
         done
     fi
     sound_log_is_on
@@ -656,9 +899,9 @@ sound_log_remove() {
         launcher_override_set "$new" || return 1
     else
         for var in DSOAL_LOGLEVEL DSOAL_LOGFILE ALSOFT_LOGLEVEL ALSOFT_LOGFILE; do
-            case "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var")" in
+            case "$(launcher_env_get "$var")" in
                 __ABSENT__|__NOAPP__) ;;
-                *) heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var" __DELETE__ || ok=1 ;;
+                *) launcher_env_set "$var" __DELETE__ || ok=1 ;;
             esac
         done
     fi
@@ -794,11 +1037,11 @@ _apply_dsoal_log_env() {
     else
         [ -e "$OVERRIDE_FILE.eax-restore.bak" ] || cp -p "$OVERRIDE_FILE" "$OVERRIDE_FILE.eax-restore.bak" 2>/dev/null
         if ! { { [ -z "$dsoal_level" ] \
-                || { heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" DSOAL_LOGLEVEL "$dsoal_level" \
-                    && heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" DSOAL_LOGFILE "$wine_log"; }; } \
-            && heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGLEVEL 3 \
-            && heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGFILE "$al_log" \
-            && [ "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGLEVEL)" == "3" ]; }; then
+                || { launcher_env_set DSOAL_LOGLEVEL "$dsoal_level" \
+                    && launcher_env_set DSOAL_LOGFILE "$wine_log"; }; } \
+            && launcher_env_set ALSOFT_LOGLEVEL 3 \
+            && launcher_env_set ALSOFT_LOGFILE "$al_log" \
+            && [ "$(launcher_env_get ALSOFT_LOGLEVEL)" == "3" ]; }; then
             print_error_arrow "Couldn't save DSOAL logging to $(launcher_override_where)." "The run log has the details."
             LAUNCHER_CHANGE=""; return 0
         fi
@@ -855,7 +1098,7 @@ carry_launcher_lines() {
         done < "$INSTALL_MANIFEST"
         [ "$written" -eq 0 ] || continue
         if [[ "$line" == LAUNCHERENV:* ]]; then
-            [ "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "${f[3]}")" == "${f[5]}" ] || continue
+            [ "$(launcher_env_get "${f[3]}")" == "${f[5]}" ] || continue
         else
             current="$(launcher_override_get)"
             [ "$OVERRIDE_LAUNCHER" == "steam" ] && current="$(launch_options_without_dsoal_log "$current")"
@@ -962,21 +1205,21 @@ print_cpu_limit_instructions() {
 }
 
 # Usage: _write_launcher_env <VAR> <value>
-# Heroic only: sets an environment variable beside the override in the
+# Heroic and Faugus: sets an environment variable beside the override in the
 # current target and records it as
-#   LAUNCHERENV:heroic\t<file>\t<id>\t<VAR>\t<old value|__ABSENT__>\t<new value>
+#   LAUNCHERENV:<heroic|faugus>\t<file>\t<id>\t<VAR>\t<old value|__ABSENT__>\t<new value>
 # so uninstall can put it back. Returns 1 when it couldn't be set.
 _write_launcher_env() {
     local var="$1" val="$2" old line
     local -a f
-    old="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var")"
+    old="$(launcher_env_get "$var")"
     [ "$old" == "__NOAPP__" ] && return 1
     if [ "$old" == "$val" ]; then
         # Set by an earlier install: keep its line, with the value from before.
         for line in "${PREV_LAUNCHER_LINES[@]}"; do
             [[ "$line" == LAUNCHERENV:* ]] || continue
             mapfile -t -d $'\t' f < <(printf '%s' "${line#LAUNCHERENV:}")
-            if [ "${f[0]}" == "heroic" ] && [ "${f[1]}" == "$OVERRIDE_FILE" ] \
+            if [ "${f[0]}" == "$OVERRIDE_LAUNCHER" ] && [ "${f[1]}" == "$OVERRIDE_FILE" ] \
                 && [ "${f[2]}" == "$OVERRIDE_ID" ] && [ "${f[3]}" == "$var" ]; then
                 printf '%s\n' "$line" >> "$INSTALL_MANIFEST"
                 break
@@ -985,13 +1228,13 @@ _write_launcher_env() {
         return 0
     fi
     [[ "$old" == *[$'\t\n\r']* ]] && return 1
-    if ! heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var" "$val" \
-        || [ "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var")" != "$val" ]; then
+    if ! launcher_env_set "$var" "$val" \
+        || [ "$(launcher_env_get "$var")" != "$val" ]; then
         return 1
     fi
     local first
-    first="$(previous_launcher_old "LAUNCHERENV:heroic"$'\t'"${OVERRIDE_FILE}"$'\t'"${OVERRIDE_ID}"$'\t'"${var}"$'\t' "$old")" || first="$old"
-    printf 'LAUNCHERENV:heroic\t%s\t%s\t%s\t%s\t%s\n' "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var" "$first" "$val" >> "$INSTALL_MANIFEST"
+    first="$(previous_launcher_old "LAUNCHERENV:${OVERRIDE_LAUNCHER}"$'\t'"${OVERRIDE_FILE}"$'\t'"${OVERRIDE_ID}"$'\t'"${var}"$'\t' "$old")" || first="$old"
+    printf 'LAUNCHERENV:%s\t%s\t%s\t%s\t%s\t%s\n' "$OVERRIDE_LAUNCHER" "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var" "$first" "$val" >> "$INSTALL_MANIFEST"
     log_cmd "launcher env: $OVERRIDE_FILE [$OVERRIDE_ID] $var '$old' -> '$val'"
 }
 
@@ -1006,14 +1249,15 @@ revert_launcher_env() {
     for line in "${LAUNCHER_ENV_LINES[@]}"; do
         mapfile -t -d $'\t' f < <(printf '%s' "${line#LAUNCHERENV:}")
         OVERRIDE_LAUNCHER="${f[0]}"; OVERRIDE_FILE="${f[1]}"; OVERRIDE_ID="${f[2]}"
-        [ "$OVERRIDE_LAUNCHER" == "heroic" ] && [ -f "$OVERRIDE_FILE" ] || continue
-        if ! wait_for_launcher_closed heroic remove "type 's' to leave it as it is"; then
+        [ "$OVERRIDE_LAUNCHER" == "heroic" ] || [ "$OVERRIDE_LAUNCHER" == "faugus" ] || continue
+        [ -f "$OVERRIDE_FILE" ] || continue
+        if ! wait_for_launcher_closed "$OVERRIDE_LAUNCHER" remove "type 's' to leave it as it is"; then
             LAUNCHER_LINES_KEPT+=("$line"); continue
         fi
-        [ "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "${f[3]}")" == "${f[5]}" ] || continue
+        [ "$(launcher_env_get "${f[3]}")" == "${f[5]}" ] || continue
         target="${f[4]}"
         [ "$target" == "__ABSENT__" ] && target="__DELETE__"
-        if heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "${f[3]}" "$target"; then
+        if launcher_env_set "${f[3]}" "$target"; then
             print_status "Removed the CPU thread limit from $(launcher_override_where)." "$GREEN"
         else
             LAUNCHER_LINES_KEPT+=("$line")
@@ -1052,12 +1296,12 @@ revert_launcher_overrides() {
             print_status "Kept $(launcher_override_where) as they are — they've been changed since install." "$DIM"
             continue
         fi
-        if [ "$OVERRIDE_LAUNCHER" == "heroic" ]; then
+        if [ "$OVERRIDE_LAUNCHER" == "heroic" ] || [ "$OVERRIDE_LAUNCHER" == "faugus" ]; then
             local var
             for var in DSOAL_LOGLEVEL DSOAL_LOGFILE ALSOFT_LOGLEVEL ALSOFT_LOGFILE; do
-                case "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var")" in
+                case "$(launcher_env_get "$var")" in
                     __ABSENT__|__NOAPP__) ;;
-                    *) heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$var" __DELETE__ ;;
+                    *) launcher_env_set "$var" __DELETE__ ;;
                 esac
             done
         fi

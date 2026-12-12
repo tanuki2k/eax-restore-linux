@@ -76,10 +76,21 @@ fn is_heroic(args: &str) -> bool {
     })
 }
 
+/// Faugus's own window and tray, not `faugus-run`, which plays one game and
+/// stays for as long as it runs.
+fn is_faugus(args: &str) -> bool {
+    !args.contains("faugus-run")
+        && (args.contains("faugus-launcher") || args.contains("io.github.Faugus.faugus-launcher"))
+}
+
 fn is_launcher(p: &Proc, l: Launcher) -> bool {
     match l {
         Launcher::Steam => p.name == "steam",
         Launcher::Heroic => is_heroic(&p.args),
+        Launcher::Faugus => is_faugus(&p.args),
+        // Lutris reads a game's settings each time it starts the game, so
+        // there's nothing to close.
+        Launcher::Lutris => false,
     }
 }
 
@@ -177,6 +188,8 @@ impl Control {
         let name = match self.launcher {
             Launcher::Steam => "steam",
             Launcher::Heroic => "heroic",
+            Launcher::Faugus => "faugus-launcher",
+            Launcher::Lutris => return None,
         };
         on_path(name).map(|_| vec![name.to_string()])
     }
@@ -206,17 +219,18 @@ impl Control {
                 "-shutdown",
             ]),
             (Launcher::Steam, false) => spawn_detached(&["timeout", "20", "steam", "-shutdown"]),
-            (Launcher::Heroic, true) => {
+            (Launcher::Lutris, _) => {}
+            (Launcher::Heroic | Launcher::Faugus, true) => {
                 let _ = crate::host_env::command("flatpak")
-                    .args(["kill", Launcher::Heroic.flatpak_id()])
+                    .args(["kill", self.launcher.flatpak_id()])
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .status();
             }
-            (Launcher::Heroic, false) => {
+            (Launcher::Heroic | Launcher::Faugus, false) => {
                 for p in processes(&self.proc_root) {
                     // Electron's helpers (--type=…) go with the main process.
-                    if is_heroic(&p.args) && !p.flatpak && !p.args.contains("--type=") {
+                    if is_launcher(&p, self.launcher) && !p.flatpak && !p.args.contains("--type=") {
                         let _ = crate::host_env::command("kill")
                             .args(["-TERM", &p.pid.to_string()])
                             .stderr(Stdio::null())
@@ -275,6 +289,10 @@ fn game_running_in(procs: &[Proc], l: Launcher, me: u32) -> bool {
         Launcher::Steam => procs
             .iter()
             .any(|p| p.args.contains("reaper SteamLaunch") && !ours(p.pid)),
+        Launcher::Faugus => procs
+            .iter()
+            .any(|p| p.args.contains("faugus-run") && !ours(p.pid)),
+        Launcher::Lutris => false,
         Launcher::Heroic => {
             let roots: HashSet<u32> = procs
                 .iter()

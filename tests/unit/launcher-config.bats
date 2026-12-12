@@ -348,3 +348,99 @@ pgrep_shows() {
     run launcher_value_without_override 'dsound,d3d9=n' dsound heroic
     [ "$status" -eq 1 ]
 }
+
+# ---- Faugus launch arguments -----------------------------------------------
+
+faugus_file() {
+    printf '%s' '[
+    {
+        "gameid": "abc",
+        "title": "Rune",
+        "launch_arguments": "GAMEID=umu-1\nWINE_X=1",
+        "game_arguments": "-d3d11"
+    },
+    {
+        "gameid": "other",
+        "title": "Other"
+    }
+]' > "$F"
+}
+
+@test "faugus_get_env: reads a line, tells absent from no game" {
+    faugus_file
+    [ "$(faugus_get_env "$F" abc WINE_X)" == "1" ]
+    [ "$(faugus_get_env "$F" abc WINEDLLOVERRIDES)" == "__ABSENT__" ]
+    [ "$(faugus_get_env "$F" other WINEDLLOVERRIDES)" == "__ABSENT__" ]
+    [ "$(faugus_get_env "$F" missing WINE_X)" == "__NOAPP__" ]
+    [ "$(faugus_get_env "$BATS_TEST_TMPDIR/none" abc A)" == "__NOAPP__" ]
+}
+
+@test "faugus_set_env: quotes a list, keeps the other lines and the game arguments" {
+    faugus_file
+    faugus_set_env "$F" abc WINEDLLOVERRIDES 'dsound=n,b;openal32=n,b'
+    grep -qF '"launch_arguments": "GAMEID=umu-1\nWINE_X=1\nWINEDLLOVERRIDES=\"dsound=n,b;openal32=n,b\""' "$F"
+    grep -qF '"game_arguments": "-d3d11"' "$F"
+    [ "$(faugus_get_env "$F" abc WINEDLLOVERRIDES)" == "dsound=n,b;openal32=n,b" ]
+    grep -q '^        "gameid": "abc"' "$F"
+    [ -n "$(tail -c1 "$F")" ]
+}
+
+@test "faugus_set_env: replaces in place, then __DELETE__ takes it out" {
+    faugus_file
+    faugus_set_env "$F" abc WINEDLLOVERRIDES 'dsound=n,b;openal32=n,b'
+    faugus_set_env "$F" abc WINEDLLOVERRIDES 'dsound=n,b'
+    [ "$(grep -c WINEDLLOVERRIDES "$F")" -eq 1 ]
+    faugus_set_env "$F" abc WINEDLLOVERRIDES __DELETE__
+    [ "$(faugus_get_env "$F" abc WINEDLLOVERRIDES)" == "__ABSENT__" ]
+    [ "$(faugus_get_env "$F" abc WINE_X)" == "1" ]
+}
+
+@test "faugus_set_env: a game with no launch arguments gets the key, an unknown game fails" {
+    faugus_file
+    faugus_set_env "$F" other WINEDLLOVERRIDES 'dsound=n,b'
+    [ "$(faugus_get_env "$F" other WINEDLLOVERRIDES)" == "dsound=n,b" ]
+    run faugus_set_env "$F" missing A 1
+    [ "$status" -ne 0 ]
+}
+
+# ---- Lutris DLL overrides --------------------------------------------------
+
+@test "lutris: no wine key gets the whole block" {
+    printf 'game:\n  exe: x\n' > "$F"
+    lutris_set_override "$F" 'dsound=n,b;openal32=n,b'
+    [ "$(cat "$F")" == $'game:\n  exe: x\nwine:\n  overrides:\n    dsound: n,b\n    openal32: n,b' ]
+}
+
+@test "lutris: wine without overrides gets the table first and keeps the rest" {
+    printf 'wine:\n  version: lutris-9\nsystem: {}\n' > "$F"
+    lutris_set_override "$F" 'dsound=n,b'
+    [ "$(cat "$F")" == $'wine:\n  overrides:\n    dsound: n,b\n  version: lutris-9\nsystem: {}' ]
+}
+
+@test "lutris: the player's table is kept through install and uninstall" {
+    printf 'game:\n  exe: /g/a.exe\nwine:\n  overrides:\n    d3d9: n\n  version: lutris-9\nsystem: {}\n' > "$F"
+    cp "$F" "$F.orig"
+    [ "$(lutris_get_override "$F")" == "d3d9=n" ]
+    lutris_set_override "$F" 'd3d9=n;dsound=n,b'
+    [ "$(lutris_get_override "$F")" == "d3d9=n;dsound=n,b" ]
+    lutris_set_override "$F" 'd3d9=n'
+    cmp "$F" "$F.orig"
+}
+
+@test "lutris: an empty inline table becomes a block, and taking ours out leaves the file as before" {
+    printf 'wine:\n  overrides: {}\n  version: x\n' > "$F"
+    lutris_set_override "$F" 'dsound=n,b'
+    [ "$(cat "$F")" == $'wine:\n  overrides:\n    dsound: n,b\n  version: x' ]
+    printf 'game:\n  exe: x\nwine:\n  overrides:\n    dsound: n,b\n' > "$F"
+    lutris_set_override "$F" __DELETE__
+    [ "$(cat "$F")" == $'game:\n  exe: x' ]
+}
+
+@test "lutris: a missing file is no app, a file with no table is absent, an odd layout fails" {
+    [ "$(lutris_get_override "$BATS_TEST_TMPDIR/none")" == "__NOAPP__" ]
+    printf 'game:\n  exe: x\n' > "$F"
+    [ "$(lutris_get_override "$F")" == "__ABSENT__" ]
+    printf 'wine: {version: x}\n' > "$F"
+    run lutris_set_override "$F" 'dsound=n,b'
+    [ "$status" -ne 0 ]
+}

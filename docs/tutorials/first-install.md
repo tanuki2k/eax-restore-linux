@@ -38,7 +38,7 @@ The script asks a series of questions and changes nothing yet.
 * Which engine and builds to install. Latest is the default, and Stable is a build that has been tested with this script.
 * Whether to install the VC++ runtime, which older Proton and Wine builds need before they can load the new files.
 * Whether you use stereo, headphones or surround sound. The script writes an `alsoft.ini` to match.
-* Where to put the DLL override, the setting that tells Wine to load the new sound files instead of the game's own. The default is the game's Steam launch options or Heroic environment variables, where you can see it and undo it.
+* Where to put the DLL override, the setting that tells Wine to load the new sound files instead of the game's own. The default is the game's Steam launch options, Heroic environment variables, Faugus launch arguments or Lutris DLL overrides, where you can see it and undo it.
 * Which of the game's own settings to change. The script shows each file, the current value and the new one, and asks first.
 
 [How it works](../script/how-it-works.md) covers each of these in detail.

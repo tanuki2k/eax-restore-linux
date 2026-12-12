@@ -573,8 +573,15 @@ impl Panel {
     /// and off when it's on. None when the game has no fix yet, or no
     /// launcher settings to add the log to. The log starts at the basic level.
     pub fn sound_log_job(&self) -> Option<Job> {
-        (self.installed.is_some() && self.facts.launcher.is_some())
+        (self.installed.is_some() && self.has_sound_log_target())
             .then(|| Job::SoundLog((!self.sound_log_on).then_some(LogLevel::Basic)))
+    }
+
+    fn has_sound_log_target(&self) -> bool {
+        self.facts
+            .launcher
+            .as_ref()
+            .is_some_and(crate::engine::launcher::target::Target::has_sound_log)
     }
 
     /// DSOAL is the game's dsound.dll, so its own log, and the choice between
@@ -588,7 +595,7 @@ impl Panel {
     /// would turn off a log the player asked to turn on. None when the game is
     /// already at that level, has no fix, or has no launcher settings.
     pub fn sound_log_job_at(&self, level: Option<LogLevel>) -> Option<Job> {
-        if self.installed.is_none() || self.facts.launcher.is_none() {
+        if self.installed.is_none() || !self.has_sound_log_target() {
             return None;
         }
         // Without DSOAL there's only the one level, so Full would change nothing.
@@ -857,6 +864,14 @@ impl Panel {
                 Launcher::Heroic => (
                     "Heroic's environment variables",
                     "Adds WINEDLLOVERRIDES to the game's environment variables in Heroic.",
+                ),
+                Launcher::Faugus => (
+                    "Faugus's launch arguments",
+                    "Adds WINEDLLOVERRIDES to the game's launch arguments in Faugus.",
+                ),
+                Launcher::Lutris => (
+                    "Lutris's DLL overrides",
+                    "Adds the DLL overrides to the game's runner options in Lutris.",
                 ),
             };
             over.push((l.into(), h.into()));

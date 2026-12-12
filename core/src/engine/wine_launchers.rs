@@ -22,6 +22,9 @@ pub struct LauncherGame {
     pub prefix: Option<PathBuf>,
     /// The launcher's Wine binary for the game, when it's found.
     pub wine: Option<PathBuf>,
+    /// The launcher's own file for the game and the id in it: Faugus's
+    /// games.json and the game's gameid, or Lutris's game YAML. Bottles has none.
+    pub config: Option<(PathBuf, String)>,
 }
 
 // ---- YAML, as these launchers write it --------------------------------------
@@ -346,6 +349,7 @@ fn bottle(root: &Path, conf: &Path, out: &mut Vec<LauncherGame>) {
             exe,
             prefix: Some(prefix.clone()),
             wine: wine.clone(),
+            config: None,
         });
     }
 }
@@ -452,6 +456,7 @@ fn faugus(home: &Path, out: &mut Vec<LauncherGame>) {
                 exe,
                 prefix: (!prefix.is_empty()).then(|| PathBuf::from(prefix)),
                 wine: faugus_runner_wine(home, &runner, &default_runner, &data_dirs),
+                config: Some((f.clone(), gameid)),
             });
         }
     }
@@ -729,6 +734,7 @@ fn lutris_record(
         exe,
         prefix,
         wine,
+        config: Some((yml, cp.to_string())),
     });
 }
 
