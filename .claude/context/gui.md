@@ -29,9 +29,10 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `AppState.sessions`; the panel is `core`'s `panel::Panel`, which owns the choices, checks and
   gates. `review.rs` turns `Panel::review_install`/`review_apply`/
   `uninstall_view` into what the window shows and parks the reviewed jobs in `pending`;
-  any change to the choices drops them. The review page edits in place: `components/SetupRows.svelte`
-  (shared with `InstallSetup`) takes its rows from `get_setup` (`install::current_setup`, which keeps the
-  choices made) and the page asks for the review again after each change. `runner.rs` starts the `panel::run` worker
+  any change to the choices drops them. The review page is a read-only summary. `screens/InstallReviewEditable.svelte`
+  is an unused version that edits in place: it draws `components/SetupRows.svelte` (shared with `InstallSetup`)
+  from `get_setup` (`install::current_setup`, which keeps the choices made) and asks for the review again
+  after each change. Kept for later; a summary-first mock-up with per-line Edit buttons was also drawn. `runner.rs` starts the `panel::run` worker
   and sends the window a `RunSnapshot` (`run-update` event) every 100 ms; the countdown
   question answers itself in the backend. One run at a time (`AppState.run`); closing the
   window mid-run is blocked and the window is told (`close-blocked`). **A change to what
