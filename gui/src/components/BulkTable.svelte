@@ -38,6 +38,8 @@
     add: (n: number) => string;
     /** Present when the table sets each game on or off with a switch, as the sound log does, and the switches wait for this button. */
     apply?: (n: number) => string;
+    /** Leave every game unticked when the list opens, so the player chooses which to change. */
+    startEmpty?: boolean;
     /** The tool can only be added, never taken out, so a game has a button to add it, not a switch. */
     keep?: boolean;
     /** The button on a game that lacks the tool, when it can only be added. */
@@ -191,7 +193,7 @@
           const card = cards.find((c) => c.key === row.key);
           return card ? [{ row, card }] : [];
         });
-      picked = lacking(rows);
+      picked = t.startEmpty ? new Set() : lacking(rows);
       want = {};
       picks = {};
     } catch (e) {

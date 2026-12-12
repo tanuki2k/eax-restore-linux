@@ -427,6 +427,7 @@ export const updateBuildsTable = {
   states: { have: "Up to date", lack: "Update available" },
   willDo: { have: "Nothing to do", lack: "Will update" },
   working: "Updating…",
+  startEmpty: true,
   add: (n: number) => (n === 0 ? "Update builds" : `Update ${games(n)}`),
   cards: [
     {
