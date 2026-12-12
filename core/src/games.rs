@@ -179,7 +179,13 @@ pub fn build_from(
     let mut first_entry: Vec<usize> = Vec::with_capacity(db.games.len());
     for g in &db.games {
         first_entry.push(entries.len());
-        let copies: Vec<&Found> = found.iter().filter(|f| is_match(g, f)).collect();
+        // One copy per store and launcher: a card is keyed by game, store and
+        // launcher, and the list can't draw two cards under one key.
+        let mut seen = HashSet::new();
+        let copies: Vec<&Found> = found
+            .iter()
+            .filter(|f| is_match(g, f) && seen.insert((f.store.key(), f.via)))
+            .collect();
         if copies.is_empty() {
             entries.push(Entry::database_only(g.clone()));
             continue;
@@ -299,6 +305,22 @@ mod tests {
         assert_eq!(by_name(&entries, "Beta").status, Status::OnThisPc);
         assert_eq!(by_name(&entries, "Gamma").status, Status::NotOnThisPc);
         assert_eq!(entries.len(), 4);
+    }
+
+    #[test]
+    fn a_game_found_twice_by_one_store_is_listed_once() {
+        // The GUI keys its cards by game, store and launcher, and one repeated
+        // key empties the whole Library, so each combination appears once.
+        let w = World::new();
+        fs::create_dir_all(w.p("games2/steamapps")).unwrap();
+        w.steam_game(".local/share/Steam", 10, "Alpha");
+        w.steam_game("games2", 10, "Alpha");
+        let entries = build(
+            &Database::parse(DB).unwrap(),
+            w.home.path(),
+            &w.state_file(),
+        );
+        assert_eq!(entries.iter().filter(|e| e.name == "Alpha").count(), 1);
     }
 
     #[test]
