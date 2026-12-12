@@ -237,6 +237,8 @@ export const install = {
 
 export const run = {
   installing: "Working on it…",
+  installingCard: "Installing",
+  logTitle: "Install log",
   working: "Don't close the app until this finishes.",
   steps: { running: "In progress", done: "Done", warned: "Needs a look" },
   notes: "Worth a look",

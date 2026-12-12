@@ -77,6 +77,22 @@
   }
 </script>
 
+{#snippet stepRows()}
+  {#if current}
+    <ul class="steps">
+      {#each current.steps as step, i}
+        <li class={states[i]}>
+          <span class="mark" aria-label={t.steps[states[i]]}>
+            {#if states[i] === "running"}<span class="spin"></span>{:else}{states[i] === "warned" ? "!" : "✓"}{/if}
+          </span>
+          <span class="title">{step.title}</span>
+          {#if step.details.length}<span class="detail mute">{step.details.join(", ")}</span>{/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+{/snippet}
+
 <ScrollPage>
   {#snippet header()}
   <PageHeader title={result ? (result.ok ? result.title : t.failedTitle) : t.installing}>
@@ -103,13 +119,15 @@
               <ul>{#each r.settings as s}<li><strong>{s.title}</strong> {s.follow_up}</li>{/each}</ul>
             </Card>
           {/if}
+          {#if current?.steps.length}<Card title={ti.steps[2]}>{@render stepRows()}</Card>{/if}
           {#if r.log}<p class="mute">{t.log}: <code>{r.log}</code></p>{/if}
         {:else}
-          <Card title={t.installing}>
+          <Card title={t.installingCard}>
             <p class="mute">{t.working}</p>
             <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((snap ? progress(snap) : 0) * 100)}>
               <div class="fill" style:width="{(snap ? progress(snap) : 0) * 100}%"></div>
             </div>
+            {@render stepRows()}
           </Card>
         {/if}
 
@@ -126,17 +144,13 @@
         {/if}
       {/snippet}
       {#snippet side()}
-        {#if snap}
-          <Card title={ti.steps[2]}>
-            <ul class="steps">
-              {#each snap.steps as step, i}
-                <li class={states[i]}>
-                  <span class="mark" aria-label={t.steps[states[i]]}>{states[i] === "done" ? "✓" : states[i] === "warned" ? "!" : "…"}</span>
-                  <span>{step.title}</span>
-                  {#if step.details.length}
-                    <ul class="details">{#each step.details as d}<li class="mute">{d}</li>{/each}</ul>
-                  {/if}
-                </li>
+        {#if current && current.steps.some((s) => s.details.length)}
+          <Card title={t.logTitle}>
+            <ul class="log">
+              {#each current.steps as step, i}
+                {#each step.details as d}
+                  <li class={states[i] === "warned" ? "warned" : ""}>{d}</li>
+                {/each}
               {/each}
             </ul>
           </Card>
@@ -166,13 +180,18 @@
   .fail { color: var(--red); }
   .bar { height: 6px; margin: 14px 0 0; border-radius: 3px; background: var(--panel2); overflow: hidden; }
   .fill { height: 100%; background: var(--brass); transition: width 0.3s; }
-  .steps, .details { padding: 0; list-style: none; }
-  .steps { display: grid; gap: 8px; font: var(--fs-small) / 1.7 var(--mono); }
-  .steps > li { display: grid; grid-template-columns: 22px 1fr; gap: 0 8px; }
-  .details { grid-column: 2; }
+  .steps, .log { padding: 0; list-style: none; }
+  .steps { margin: 14px 0 0; }
+  .steps > li { display: grid; grid-template-columns: 22px 1fr; gap: 0 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .detail { grid-column: 2; font-size: var(--fs-small); }
   .mark { text-align: center; font-weight: 700; }
   .done .mark { color: var(--teal); }
   .warned .mark { color: var(--brass); }
-  ol, ul:not(.steps):not(.details) { padding-left: 20px; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--brass); border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .log { display: grid; gap: 4px; font: var(--fs-small) / 1.6 var(--mono); }
+  .log .warned { color: var(--brass); }
+  ol, ul:not(.steps):not(.log) { padding-left: 20px; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 </style>
