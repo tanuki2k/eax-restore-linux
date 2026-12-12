@@ -545,7 +545,6 @@ export const manageText = {
 
 export const tools = {
   title: "Tools",
-  intro: "Pick a tool, then the game or games to use it on.",
   back: "Back to the tools",
   open: "Open",
   soundLog: {

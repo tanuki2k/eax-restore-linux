@@ -63,7 +63,6 @@
     {:else if tool?.table}
       {#if loading}<p class="mute">…</p>{:else}<ToolTable tool={tool.table} cards={present.map((g) => g.card)} ontray={(s) => (tray = s)} />{/if}
     {:else}
-      <p class="mute intro">{t.intro}</p>
       <div class="tiles">
         {#each TOOLS as item (item.id)}
           <Tile icon={icons[item.id]} title={item.title} blurb={item.blurb}>
@@ -80,7 +79,6 @@
 
 <style>
   .page { padding: 24px 28px 40px; }
-  .intro { margin-bottom: 18px; }
   .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
