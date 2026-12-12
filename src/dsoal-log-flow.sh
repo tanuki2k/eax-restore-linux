@@ -51,8 +51,6 @@ if [ -n "$DSOAL_LOG_MODE" ]; then
 
     # The launcher has to have saved settings for the game to add to.
     launcher_override_target
-    # Lutris has nowhere to put these variables.
-    [ "$OVERRIDE_LAUNCHER" == "lutris" ] && { OVERRIDE_LAUNCHER=""; OVERRIDE_FILE=""; }
     dsoal_log_label="$(launcher_label "$OVERRIDE_LAUNCHER")"
     while [ -n "$OVERRIDE_LAUNCHER" ] && [ -z "$OVERRIDE_FILE" ]; do
         print_note "${dsoal_log_label} has no settings saved for ${GAME_NAME} yet."
@@ -60,7 +58,6 @@ if [ -n "$DSOAL_LOG_MODE" ]; then
             "Please launch the game at least once, close it, and try again."
         confirm "Check ${dsoal_log_label}'s settings for ${GAME_NAME} again?" || break
         launcher_override_target
-        [ "$OVERRIDE_LAUNCHER" == "lutris" ] && { OVERRIDE_LAUNCHER=""; OVERRIDE_FILE=""; }
     done
     if [ -z "$OVERRIDE_FILE" ]; then
         print_result "To turn on logging yourself, set these environment variables for ${GAME_NAME}"

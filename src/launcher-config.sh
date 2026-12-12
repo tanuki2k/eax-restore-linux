@@ -627,14 +627,20 @@ faugus_set_env() {
 # was). `wine:` then `overrides:` hold one `<dll>: <mode>` line each; the
 # value goes in and out as a WINEDLLOVERRIDES list (dsound=n,b;openal32=n,b).
 # A layout it doesn't edit (a flow map with entries in it) is an error.
-# Modes: get | set (LUTRIS_VAL is the list, empty to take the table out).
+# P and K name the table (wine/overrides for DLL overrides, system/env for the
+# environment). Modes: get | set (LUTRIS_VAL is the list, empty to take the
+# table out) | envget | envset (LUTRIS_VAR, LUTRIS_VAL, LUTRIS_DEL=1 to remove).
 LUTRIS_AWK='
 function ind(s) { match(s, /^ */); return RLENGTH }
 function blank(s) { return s ~ /^[ \t]*(#.*)?$/ }
 function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 function unq(v,   c, m) {
     v = trim(v); m = length(v)
-    if (m >= 2) { c = substr(v, 1, 1); if ((c == "\"" || c == "\047") && substr(v, m, 1) == c) return substr(v, 2, m - 2) }
+    if (m >= 2) {
+        c = substr(v, 1, 1)
+        if (c == "\047" && substr(v, m, 1) == c) { v = substr(v, 2, m - 2); gsub("\047\047", "\047", v); return v }
+        if (c == "\"" && substr(v, m, 1) == c) return substr(v, 2, m - 2)
+    }
     return v
 }
 function kv(line, key, i,   rest) {
@@ -657,22 +663,23 @@ function bend(at,   base, e, i) {
 }
 function locate(   i, e, child, j) {
     W = 0; O = 0
-    for (i = 1; i <= n; i++) if (kv(L[i], "wine", 0)) { W = i; break }
+    for (i = 1; i <= n; i++) if (kv(L[i], P, 0)) { W = i; break }
     if (!W) return
     e = bend(W); child = -1
     for (j = W + 1; j < e; j++) if (!blank(L[j])) { child = ind(L[j]); break }
     if (child < 0) return
-    for (j = W + 1; j < e; j++) if (kv(L[j], "overrides", child)) { O = j; break }
+    for (j = W + 1; j < e; j++) if (kv(L[j], K, child)) { O = j; break }
 }
 function readtable(at,   e, j, t, p) {
-    kv(L[at], "overrides", ind(L[at]))
+    kv(L[at], K, ind(L[at]))
     if (!(KV == "" || KV == "null" || KV == "~" || KV == "{}")) return 0
     e = bend(at); np = 0
     for (j = at + 1; j < e; j++) {
         if (blank(L[j])) continue
         t = trim(L[j]); p = index(t, ":")
         if (!p) return 0
-        np++; PD[np] = tolower(unq(substr(t, 1, p - 1))); PM[np] = unq(substr(t, p + 1))
+        np++; PD[np] = unq(substr(t, 1, p - 1)); PM[np] = unq(substr(t, p + 1)); PR[np] = t
+        if (P == "wine") PD[np] = tolower(PD[np])
     }
     return 1
 }
@@ -686,14 +693,14 @@ function parse(list,   rules, nr, r, p, nm, nn, k, d, j) {
             if (nm[k] == "") continue
             d = tolower(nm[k]); sub(/\.dll$/, "", d)
             for (j = 1; j <= nv; j++) if (VD[j] == d) { for (; j < nv; j++) { VD[j] = VD[j + 1]; VM[j] = VM[j + 1] } nv--; break }
-            nv++; VD[nv] = d; VM[nv] = substr(rules[r], p + 1)
+            nv++; VD[nv] = d; VM[nv] = substr(rules[r], p + 1); VR[nv] = d ": " VM[nv]
         }
     }
 }
 function pad(c,   s) { s = ""; while (c-- > 0) s = s " "; return s }
 function table(child,   i) {
-    ntl = 0; TL[++ntl] = pad(child) "overrides:"
-    for (i = 1; i <= nv; i++) TL[++ntl] = pad(child + 2) VD[i] ": " VM[i]
+    ntl = 0; TL[++ntl] = pad(child) K ":"
+    for (i = 1; i <= nv; i++) TL[++ntl] = pad(child + 2) VR[i]
 }
 function repl(a, b,   i, m, T) {
     m = 0
@@ -705,9 +712,16 @@ function repl(a, b,   i, m, T) {
     n = m
 }
 function fail() { exit 1 }
+function NEWLINE(   v) { v = ENVIRON["LUTRIS_VAL"]; gsub("\047", "\047\047", v); return ENVIRON["LUTRIS_VAR"] ": \047" v "\047" }
 { L[++n] = $0 }
 END {
     locate()
+    if (mode == "envget") {
+        if (!O) { print "__ABSENT__"; exit }
+        if (!readtable(O)) { print "__NOAPP__"; exit }
+        for (i = 1; i <= np; i++) if (PD[i] == ENVIRON["LUTRIS_VAR"]) { print PM[i]; exit }
+        print "__ABSENT__"; exit
+    }
     if (mode == "get") {
         if (!O) { print "__ABSENT__"; exit }
         if (!readtable(O)) { print "__NOAPP__"; exit }
@@ -715,17 +729,31 @@ END {
         for (i = 1; i <= np; i++) printf "%s%s=%s", (i > 1 ? ";" : ""), PD[i], PM[i]
         print ""; exit
     }
-    del = (ENVIRON["LUTRIS_VAL"] == "")
-    if (!del) { parse(ENVIRON["LUTRIS_VAL"]); if (nv == 0) del = 1 }
+    if (mode == "envset") {
+        # The other entries keep their text; the variable is replaced where it
+        # was (a repeat is dropped) or added last, as a quoted string.
+        var = ENVIRON["LUTRIS_VAR"]; nv = 0; seen = 0
+        if (O && !readtable(O)) fail()
+        for (i = 1; i <= np; i++) {
+            if (PD[i] != var) { VR[++nv] = PR[i]; continue }
+            if (ENVIRON["LUTRIS_DEL"] == "1" || seen) continue
+            seen = 1; VR[++nv] = NEWLINE()
+        }
+        if (!seen && ENVIRON["LUTRIS_DEL"] != "1") VR[++nv] = NEWLINE()
+        del = (nv == 0)
+    } else {
+        del = (ENVIRON["LUTRIS_VAL"] == "")
+        if (!del) { parse(ENVIRON["LUTRIS_VAL"]); if (nv == 0) del = 1 }
+    }
     if (!O) {
         if (del) { }
         else if (W) {
-            kv(L[W], "wine", 0); e = bend(W)
+            kv(L[W], P, 0); e = bend(W)
             if (!(KV == "" || KV == "{}" || KV == "null" || KV == "~")) fail()
             child = 2
             for (j = W + 1; j < e; j++) if (!blank(L[j])) { child = ind(L[j]); break }
-            L[W] = "wine:"; table(child); repl(W + 1, W + 1)
-        } else { L[++n] = "wine:"; table(2); repl(n + 1, n + 1) }
+            L[W] = P ":"; table(child); repl(W + 1, W + 1)
+        } else { L[++n] = P ":"; table(2); repl(n + 1, n + 1) }
     } else if (del) {
         repl(O, bend(O)) ; ntl = 0
     } else {
@@ -745,7 +773,7 @@ END {
 # __NOAPP__ when the file is missing or the table is in a layout it doesn't read.
 lutris_get_override() {
     [ -f "$1" ] || { echo "__NOAPP__"; return; }
-    awk -v mode=get "$LUTRIS_AWK" "$1" 2>/dev/null || echo "__NOAPP__"
+    awk -v mode=get -v P=wine -v K=overrides "$LUTRIS_AWK" "$1" 2>/dev/null || echo "__NOAPP__"
 }
 
 # Usage: lutris_set_override <game yml> <list|__DELETE__>
@@ -754,27 +782,48 @@ lutris_set_override() {
     [ -f "$file" ] || return 1
     [ "$val" == "__DELETE__" ] && val=""
     tmp="$(mktemp "$(dirname "$file")/.eax-restore-lutris.XXXXXX" 2>/dev/null)" || return 1
-    LUTRIS_VAL="$val" awk -v mode=set "$LUTRIS_AWK" "$file" > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+    LUTRIS_VAL="$val" awk -v mode=set -v P=wine -v K=overrides "$LUTRIS_AWK" "$file" > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
     # A file that didn't end in a newline keeps not ending in one.
+    if [ -s "$file" ] && [ -n "$(tail -c1 "$file")" ]; then truncate -s -1 "$tmp" 2>/dev/null; fi
+    swap_in "$tmp" "$file"
+}
+
+# Usage: lutris_get_env <game yml> <variable>
+# The value in the game's `system:` / `env:` table, __ABSENT__, or __NOAPP__.
+lutris_get_env() {
+    [ -f "$1" ] || { echo "__NOAPP__"; return; }
+    LUTRIS_VAR="$2" awk -v mode=envget -v P=system -v K=env "$LUTRIS_AWK" "$1" 2>/dev/null || echo "__NOAPP__"
+}
+
+# Usage: lutris_set_env <game yml> <variable> <value|__DELETE__>
+# The other entries keep their text; a value goes in as a quoted string.
+lutris_set_env() {
+    local file="$1" tmp del=""
+    [ -f "$file" ] || return 1
+    [ "$3" == "__DELETE__" ] && del=1
+    tmp="$(mktemp "$(dirname "$file")/.eax-restore-lutris.XXXXXX" 2>/dev/null)" || return 1
+    LUTRIS_VAR="$2" LUTRIS_VAL="$3" LUTRIS_DEL="$del" awk -v mode=envset -v P=system -v K=env "$LUTRIS_AWK" "$file" > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
     if [ -s "$file" ] && [ -n "$(tail -c1 "$file")" ]; then truncate -s -1 "$tmp" 2>/dev/null; fi
     swap_in "$tmp" "$file"
 }
 
 # Usage: launcher_env_get <variable> / launcher_env_set <variable> <value|__DELETE__>
 # An environment variable of the current target (OVERRIDE_LAUNCHER / _FILE /
-# _ID): Heroic's, or a line in a Faugus game's launch arguments. Steam keeps
-# them in its launch options and Lutris has no such place, so those answer
-# __NOAPP__ and fail. An unknown launcher reads like Heroic, as in the engine.
+# _ID): Heroic's, a line in a Faugus game's launch arguments, or an entry in a
+# Lutris game's `env` table. Steam keeps them in its launch options, so it
+# answers __NOAPP__ and fails. An unknown launcher reads like Heroic, as in the engine.
 launcher_env_get() {
     case "$OVERRIDE_LAUNCHER" in
-        steam|lutris) echo "__NOAPP__" ;;
+        steam) echo "__NOAPP__" ;;
+        lutris) lutris_get_env "$OVERRIDE_FILE" "$1" ;;
         faugus) faugus_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" ;;
         *) heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" ;;
     esac
 }
 launcher_env_set() {
     case "$OVERRIDE_LAUNCHER" in
-        steam|lutris) return 1 ;;
+        steam) return 1 ;;
+        lutris) lutris_set_env "$OVERRIDE_FILE" "$1" "$2" ;;
         faugus) faugus_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" "$2" ;;
         *) heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" "$2" ;;
     esac
@@ -1209,9 +1258,9 @@ print_cpu_limit_instructions() {
 }
 
 # Usage: _write_launcher_env <VAR> <value>
-# Heroic and Faugus: sets an environment variable beside the override in the
+# Heroic, Faugus and Lutris: sets an environment variable beside the override in the
 # current target and records it as
-#   LAUNCHERENV:<heroic|faugus>\t<file>\t<id>\t<VAR>\t<old value|__ABSENT__>\t<new value>
+#   LAUNCHERENV:<heroic|faugus|lutris>\t<file>\t<id>\t<VAR>\t<old value|__ABSENT__>\t<new value>
 # so uninstall can put it back. Returns 1 when it couldn't be set.
 _write_launcher_env() {
     local var="$1" val="$2" old line
@@ -1253,7 +1302,7 @@ revert_launcher_env() {
     for line in "${LAUNCHER_ENV_LINES[@]}"; do
         mapfile -t -d $'\t' f < <(printf '%s' "${line#LAUNCHERENV:}")
         OVERRIDE_LAUNCHER="${f[0]}"; OVERRIDE_FILE="${f[1]}"; OVERRIDE_ID="${f[2]}"
-        [ "$OVERRIDE_LAUNCHER" == "heroic" ] || [ "$OVERRIDE_LAUNCHER" == "faugus" ] || continue
+        [ "$OVERRIDE_LAUNCHER" == "steam" ] && continue
         [ -f "$OVERRIDE_FILE" ] || continue
         if ! wait_for_launcher_closed "$OVERRIDE_LAUNCHER" remove "type 's' to leave it as it is"; then
             LAUNCHER_LINES_KEPT+=("$line"); continue
@@ -1293,14 +1342,14 @@ revert_launcher_overrides() {
         # DSOAL's logging variables don't count as a change since install:
         # the logging utility adds them, and with DSOAL gone they're pointless,
         # so reverting drops them too (Steam's go with the restored launch
-        # options; Heroic's are removed below).
+        # options; the other launchers' are removed below).
         current="$(launcher_override_get)"
         [ "$OVERRIDE_LAUNCHER" == "steam" ] && current="$(launch_options_without_dsoal_log "$current")"
         if [ "$current" != "${f[4]}" ]; then
             print_status "Kept $(launcher_override_where) as they are — they've been changed since install." "$DIM"
             continue
         fi
-        if [ "$OVERRIDE_LAUNCHER" == "heroic" ] || [ "$OVERRIDE_LAUNCHER" == "faugus" ]; then
+        if [ "$OVERRIDE_LAUNCHER" != "steam" ]; then
             local var
             for var in DSOAL_LOGLEVEL DSOAL_LOGFILE ALSOFT_LOGLEVEL ALSOFT_LOGFILE; do
                 case "$(launcher_env_get "$var")" in

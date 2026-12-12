@@ -470,6 +470,66 @@ fn lutris_reads_and_writes_match() {
     }
 }
 
+#[test]
+fn lutris_env_reads_and_writes_match() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    let files = [
+        "game:\n  exe: x\n",
+        "system:\n  env:\n    DXVK_HUD: fps\n    OTHER: \"a b\"\n  disable_runtime: true\n",
+        "system: {}\n",
+        "system:\n  env: {}\n  x: y\n",
+        "system:\n  env: {A: 1}\n",
+        "wine:\n  version: v\n",
+        "",
+        "system:\n  env:\n    DSOAL_LOGLEVEL: '4'\n    DSOAL_LOGLEVEL: '1'\n",
+        "system:\n  env:\n    DSOAL_LOGFILE: 'C:\\it''s\\x.log'\n",
+        "game:\n  exe: x",
+    ];
+    let vals = [Some("4"), Some("C:\\Games\\it's here\\dsoal.log"), None];
+    let mut script = String::new();
+    let mut cases = Vec::new();
+    for (fi, text) in files.iter().enumerate() {
+        std::fs::write(d.join(format!("e{fi}")), text).unwrap();
+        for var in ["DSOAL_LOGLEVEL", "DSOAL_LOGFILE", "DXVK_HUD"] {
+            script.push_str(&format!(
+                "lutris_get_env \"$1/e{fi}\" {var}; printf '\\0'\n"
+            ));
+        }
+        for (k, val) in vals.iter().enumerate() {
+            let name = format!("e{fi}-{k}");
+            for side in ["bash", "rust"] {
+                std::fs::write(d.join(format!("{side}-{name}")), text).unwrap();
+            }
+            let arg = val.map_or("__DELETE__".to_string(), str::to_string);
+            std::fs::write(d.join(format!("val-{name}")), &arg).unwrap();
+            script.push_str(&format!(
+                "if lutris_set_env \"$1/bash-{name}\" DSOAL_LOGLEVEL \"$(cat \"$1/val-{name}\")\"; then echo 1; else echo 0; fi > \"$1/rc-{name}\"\n"
+            ));
+            let ok = lutris::set_env_file(&d.join(format!("rust-{name}")), "DSOAL_LOGLEVEL", *val)
+                .is_ok();
+            cases.push((name, ok));
+        }
+    }
+    let out = bash(&script, d, d);
+    let mut gets = out.split('\0');
+    for fi in 0..files.len() {
+        for var in ["DSOAL_LOGLEVEL", "DSOAL_LOGFILE", "DXVK_HUD"] {
+            assert_eq!(
+                gets.next().unwrap(),
+                env_text(lutris::get_env(&d.join(format!("e{fi}")), var)),
+                "reading {var} in file {fi}"
+            );
+        }
+    }
+    for (name, ok) in cases {
+        let rc = std::fs::read_to_string(d.join(format!("rc-{name}"))).unwrap();
+        assert_eq!(rc.trim() == "1", ok, "{name}: did the write succeed");
+        let read = |side: &str| std::fs::read_to_string(d.join(format!("{side}-{name}"))).unwrap();
+        assert_eq!(read("bash"), read("rust"), "writing {name}");
+    }
+}
+
 fn touch(path: &Path, text: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, text).unwrap();

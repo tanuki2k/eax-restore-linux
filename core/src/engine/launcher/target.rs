@@ -182,12 +182,6 @@ impl Target {
         })
     }
 
-    /// Whether the launcher can hold the sound-log variables. Lutris keeps a
-    /// DLL overrides table and no environment, so its games have no sound log here.
-    pub fn has_sound_log(&self) -> bool {
-        self.launcher != Launcher::Lutris
-    }
-
     pub fn get(&self) -> Held {
         match self.launcher {
             Launcher::Steam => match vdf::get_file(&self.file, &self.id) {
@@ -213,13 +207,15 @@ impl Target {
         }
     }
 
-    /// A Heroic environment variable, or a `NAME=value` line in a Faugus
-    /// game's launch arguments. Steam and Lutris have none of this kind.
+    /// A Heroic environment variable, a `NAME=value` line in a Faugus game's
+    /// launch arguments, or an entry in a Lutris game's `env` table. Steam
+    /// keeps them in its launch options instead.
     pub fn env(&self, var: &str) -> Held {
         let got = match self.launcher {
             Launcher::Heroic => heroic::get_env(&self.file, &self.id, var),
             Launcher::Faugus => faugus::get_env(&self.file, &self.id, var),
-            Launcher::Steam | Launcher::Lutris => EnvValue::NoApp,
+            Launcher::Lutris => lutris::get_env(&self.file, var),
+            Launcher::Steam => EnvValue::NoApp,
         };
         match got {
             EnvValue::NoApp => Held::NoApp,
@@ -232,7 +228,8 @@ impl Target {
         match self.launcher {
             Launcher::Heroic => heroic::set_env_file(&self.file, &self.id, var, value),
             Launcher::Faugus => faugus::set_env_file(&self.file, &self.id, var, value),
-            Launcher::Steam | Launcher::Lutris => {
+            Launcher::Lutris => lutris::set_env_file(&self.file, var, value),
+            Launcher::Steam => {
                 anyhow::bail!(
                     "{} has no environment variables to set here",
                     self.launcher.label()

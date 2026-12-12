@@ -406,7 +406,7 @@ pub fn revert_override(line: &str) -> Reverted {
     if current_override(&t) != r.new {
         return Reverted::ChangedSince;
     }
-    if matches!(launcher, Launcher::Heroic | Launcher::Faugus) {
+    if launcher != Launcher::Steam {
         for var in LOG_VARS {
             if let Held::Set(_) = t.env(var) {
                 let _ = t.set_env(var, None);
@@ -478,7 +478,7 @@ pub fn log_state(t: &Target) -> LogState {
                 alsoft_file: v("ALSOFT", "FILE"),
             }
         }
-        Launcher::Heroic | Launcher::Faugus => {
+        Launcher::Heroic | Launcher::Faugus | Launcher::Lutris => {
             let v = |var| t.env(var).or_empty();
             LogState {
                 dsoal_level: v("DSOAL_LOGLEVEL"),
@@ -487,8 +487,6 @@ pub fn log_state(t: &Target) -> LogState {
                 alsoft_file: v("ALSOFT_LOGFILE"),
             }
         }
-        // Lutris has no variables of this kind here.
-        Launcher::Lutris => LogState::default(),
     }
 }
 
@@ -517,12 +515,11 @@ pub fn restore_log(t: &Target, log: &LogState) -> bool {
             };
             t.set(Some(&new)).is_ok()
         }
-        Launcher::Heroic | Launcher::Faugus => LOG_VARS
+        Launcher::Heroic | Launcher::Faugus | Launcher::Lutris => LOG_VARS
             .iter()
             .zip(values)
             .filter(|(_, v)| !v.is_empty())
             .all(|(var, v)| t.set_env(var, Some(v)).is_ok()),
-        Launcher::Lutris => values.iter().all(|v| v.is_empty()),
     };
     saved && log_state(t) == *log
 }
@@ -615,9 +612,7 @@ pub fn set_sound_log(t: &Target, game_dir: &str, has_dsoal: bool, level: Option<
             }
             t.set((!delete).then_some(new.as_str())).is_ok() && t.get() == expect
         }
-        // The sound log's variables have nowhere to go in Lutris.
-        Launcher::Lutris => false,
-        Launcher::Heroic | Launcher::Faugus => match level {
+        Launcher::Heroic | Launcher::Faugus | Launcher::Lutris => match level {
             Some(l) => {
                 let dsoal_ok = !has_dsoal
                     || (t.set_env("DSOAL_LOGLEVEL", Some(l.dsoal_value())).is_ok()

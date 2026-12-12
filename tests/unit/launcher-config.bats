@@ -453,3 +453,43 @@ faugus_file() {
     run lutris_set_override "$F" 'dsound=n,b'
     [ "$status" -ne 0 ]
 }
+
+# ---- Lutris environment variables (the sound log, the CPU limit) ----------
+
+@test "lutris env: a variable is added to the system env table, quoted, beside the player's" {
+    printf 'game:\n  exe: x\nsystem:\n  env:\n    DXVK_HUD: fps\n  disable_runtime: true\n' > "$F"
+    lutris_set_env "$F" DSOAL_LOGLEVEL 4
+    [ "$(lutris_get_env "$F" DSOAL_LOGLEVEL)" == "4" ]
+    [ "$(lutris_get_env "$F" DXVK_HUD)" == "fps" ]
+    [ "$(cat "$F")" == $'game:\n  exe: x\nsystem:\n  env:\n    DXVK_HUD: fps\n    DSOAL_LOGLEVEL: \'4\'\n  disable_runtime: true' ]
+}
+
+@test "lutris env: no system key gets the block, and removing the last variable takes it out again" {
+    printf 'game:\n  exe: x\n' > "$F"
+    lutris_set_env "$F" ALSOFT_LOGLEVEL 3
+    [ "$(cat "$F")" == $'game:\n  exe: x\nsystem:\n  env:\n    ALSOFT_LOGLEVEL: \'3\'' ]
+    lutris_set_env "$F" ALSOFT_LOGLEVEL __DELETE__
+    [ "$(cat "$F")" == $'game:\n  exe: x' ]
+    [ "$(lutris_get_env "$F" ALSOFT_LOGLEVEL)" == "__ABSENT__" ]
+}
+
+@test "lutris env: a path with a quote survives a round trip, and a flow map is refused" {
+    printf 'system:\n  env:\n    A: 1\n' > "$F"
+    lutris_set_env "$F" DSOAL_LOGFILE "C:\\g\\it's.log"
+    [ "$(lutris_get_env "$F" DSOAL_LOGFILE)" == "C:\\g\\it's.log" ]
+    printf 'system:\n  env: {A: 1}\n' > "$F"
+    [ "$(lutris_get_env "$F" A)" == "__NOAPP__" ]
+    run lutris_set_env "$F" B 2
+    [ "$status" -ne 0 ]
+}
+
+@test "launcher_env_get/set: Lutris goes to its env table, Steam answers no app" {
+    printf 'system:\n  env:\n    A: 1\n' > "$F"
+    OVERRIDE_LAUNCHER=lutris OVERRIDE_FILE="$F" OVERRIDE_ID=""
+    launcher_env_set WINE_CPU_TOPOLOGY "8:0,1,2,3,4,5,6,7"
+    [ "$(launcher_env_get WINE_CPU_TOPOLOGY)" == "8:0,1,2,3,4,5,6,7" ]
+    OVERRIDE_LAUNCHER=steam
+    [ "$(launcher_env_get A)" == "__NOAPP__" ]
+    run launcher_env_set A 2
+    [ "$status" -ne 0 ]
+}

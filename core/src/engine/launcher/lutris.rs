@@ -1,6 +1,7 @@
-//! A game's DLL overrides in Lutris, in the `overrides:` table under `wine:`
-//! (Runner options > Wine > DLL overrides) of its `games/<configpath>.yml`,
-//! one `<dll>: <mode>` entry per DLL. The file's text is edited in place, not
+//! A game's DLL overrides and environment variables in Lutris: the `overrides:`
+//! table under `wine:` (Runner options > Wine > DLL overrides) and the `env:`
+//! table under `system:` (System options > Environment variables) of its
+//! `games/<configpath>.yml`, one `<name>: <value>` entry each. The file's text is edited in place, not
 //! read and written back, so Lutris's key order and anything else in it
 //! stays exactly as it was. The value goes in and out as a WINEDLLOVERRIDES
 //! list (`dsound=n,b;openal32=n,b`), the same text the other launchers hold.
@@ -80,91 +81,139 @@ fn block_end(lines: &[String], at: usize) -> usize {
     end
 }
 
+/// A YAML scalar as Lutris writes or a player types it: plain, 'single' or
+/// "double" quoted, with `''` standing for a quote inside single quotes.
 fn unquote(v: &str) -> String {
     let v = v.trim();
     let n = v.len();
-    if n >= 2
-        && ((v.starts_with('"') && v.ends_with('"')) || (v.starts_with('\'') && v.ends_with('\'')))
-    {
+    if n >= 2 && v.starts_with('\'') && v.ends_with('\'') {
+        return v[1..n - 1].replace("''", "'");
+    }
+    if n >= 2 && v.starts_with('"') && v.ends_with('"') {
         return v[1..n - 1].to_string();
     }
     v.to_string()
 }
 
-/// Where `wine:` and its `overrides:` are: the line of each, when they exist.
-struct Spot {
-    wine: Option<usize>,
-    overrides: Option<usize>,
+/// A value as a single-quoted scalar, which keeps `3` a string, as Lutris's
+/// own environment table has it, and anything with a `:` or `#` in it intact.
+fn quoted(v: &str) -> String {
+    format!("'{}'", v.replace('\'', "''"))
 }
 
-fn locate(lines: &[String]) -> Spot {
-    let wine = lines.iter().position(|l| key_value(l, "wine", 0).is_some());
-    let overrides = wine.and_then(|w| {
+/// Where a table is: `parent:` at the top level and `key:` inside it, the line
+/// of each when they exist. DLL overrides are `wine:` / `overrides:`; the
+/// environment is `system:` / `env:`.
+struct Spot {
+    parent: Option<usize>,
+    key: Option<usize>,
+}
+
+const OVERRIDES: (&str, &str) = ("wine", "overrides");
+const ENV: (&str, &str) = ("system", "env");
+
+fn locate(lines: &[String], (parent, key): (&str, &str)) -> Spot {
+    let at = lines.iter().position(|l| key_value(l, parent, 0).is_some());
+    let found = at.and_then(|w| {
         let end = block_end(lines, w);
         let child = lines[w + 1..end]
             .iter()
             .find(|l| !is_blank(l))
             .map(|l| indent_of(l))?;
-        (w + 1..end).find(|&i| key_value(&lines[i], "overrides", child).is_some())
+        (w + 1..end).find(|&i| key_value(&lines[i], key, child).is_some())
     });
-    Spot { wine, overrides }
+    Spot {
+        parent: at,
+        key: found,
+    }
 }
 
-/// The overrides the file holds, `None` when there's no table, and an error
-/// for a layout this doesn't edit (a flow map with entries in it).
-fn read_table(lines: &[String], at: usize) -> Result<Vec<(String, String)>> {
-    let rest = key_value(&lines[at], "overrides", indent_of(&lines[at])).unwrap_or("");
+/// The table's entries as written, and an error for a layout this doesn't edit
+/// (a flow map with entries in it).
+fn read_table(lines: &[String], at: usize, key: &str) -> Result<Vec<(String, String)>> {
+    let rest = key_value(&lines[at], key, indent_of(&lines[at])).unwrap_or("");
     if rest.is_empty() || rest == "null" || rest == "~" || rest == "{}" {
         let end = block_end(lines, at);
         let mut out = Vec::new();
         for l in lines[at + 1..end].iter().filter(|l| !is_blank(l)) {
             let Some((k, v)) = l.trim().split_once(':') else {
-                bail!("a DLL override line that isn't `dll: mode`");
+                bail!("a line in Lutris's {key} that isn't `name: value`");
             };
-            out.push((unquote(k).to_lowercase(), unquote(v)));
+            out.push((unquote(k), unquote(v)));
         }
         return Ok(out);
     }
-    bail!("the DLL overrides are written in a layout this doesn't edit")
+    bail!("Lutris's {key} are written in a layout this doesn't edit")
+}
+
+fn read_lines(path: &Path) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(path).ok()?;
+    Some(text.lines().map(str::to_string).collect())
 }
 
 pub fn get_override(path: &Path) -> EnvValue {
-    let Ok(text) = std::fs::read_to_string(path) else {
+    let Some(lines) = read_lines(path) else {
         return EnvValue::NoApp;
     };
-    let lines: Vec<String> = text.lines().map(str::to_string).collect();
-    let spot = locate(&lines);
-    let Some(at) = spot.overrides else {
+    let Some(at) = locate(&lines, OVERRIDES).key else {
         return EnvValue::Absent;
     };
-    match read_table(&lines, at) {
-        Ok(pairs) if !pairs.is_empty() => EnvValue::Set(join(&pairs)),
-        Ok(_) => EnvValue::Absent,
+    match read_table(&lines, at, OVERRIDES.1) {
+        Ok(pairs) => {
+            let pairs: Vec<_> = pairs
+                .into_iter()
+                .map(|(d, m)| (d.to_lowercase(), m))
+                .collect();
+            if pairs.is_empty() {
+                EnvValue::Absent
+            } else {
+                EnvValue::Set(join(&pairs))
+            }
+        }
         Err(_) => EnvValue::NoApp,
     }
 }
 
-/// The file's text with the table set to the list (replacing what was there)
-/// or, with `None`, taken out; `wine:` goes too when that leaves it empty.
-pub fn set_override(data: &str, value: Option<&str>) -> Result<String> {
+/// The game's value for an environment variable.
+pub fn get_env(path: &Path, var: &str) -> EnvValue {
+    let Some(lines) = read_lines(path) else {
+        return EnvValue::NoApp;
+    };
+    let Some(at) = locate(&lines, ENV).key else {
+        return EnvValue::Absent;
+    };
+    match read_table(&lines, at, ENV.1) {
+        Ok(pairs) => pairs
+            .into_iter()
+            .find(|(k, _)| k == var)
+            .map_or(EnvValue::Absent, |(_, v)| EnvValue::Set(v)),
+        Err(_) => EnvValue::NoApp,
+    }
+}
+
+/// The file's text with the table of `spot` set to these `name: value` lines
+/// (replacing what was there) or, with `None`, taken out, and its parent with
+/// it when that leaves the parent empty.
+fn set_table(data: &str, spot: (&str, &str), entries: Option<Vec<String>>) -> Result<String> {
+    let (parent, key) = spot;
     let trailing_newline = data.ends_with('\n');
     let mut lines: Vec<String> = data.lines().map(str::to_string).collect();
-    let pairs = value.map(parse).filter(|p| !p.is_empty());
-    let spot = locate(&lines);
+    let entries = entries.filter(|e| !e.is_empty());
+    let found = locate(&lines, spot);
 
     // The table's own lines, as block entries under `child` spaces.
     let step = 2;
-    let table = |child: usize, pairs: &[(String, String)]| -> Vec<String> {
-        let mut t = vec![format!("{}overrides:", " ".repeat(child))];
+    let table = |child: usize, entries: &[String]| -> Vec<String> {
+        let mut t = vec![format!("{}{key}:", " ".repeat(child))];
         t.extend(
-            pairs
+            entries
                 .iter()
-                .map(|(d, m)| format!("{}{d}: {m}", " ".repeat(child + step))),
+                .map(|e| format!("{}{e}", " ".repeat(child + step))),
         );
         t
     };
 
-    match (spot.wine, spot.overrides, pairs) {
+    match (found.parent, found.key, entries) {
         // Nothing to write and no table: nothing to do.
         (_, None, None) | (None, Some(_), None) => {}
         (Some(w), Some(o), None) => {
@@ -175,29 +224,29 @@ pub fn set_override(data: &str, value: Option<&str>) -> Result<String> {
                 lines.drain(w..wend);
             }
         }
-        (Some(_), Some(o), Some(p)) => {
-            read_table(&lines, o)?;
+        (Some(_), Some(o), Some(e)) => {
+            read_table(&lines, o, key)?;
             let end = block_end(&lines, o);
             let child = indent_of(&lines[o]);
-            lines.splice(o..end, table(child, &p));
+            lines.splice(o..end, table(child, &e));
         }
-        (Some(w), None, Some(p)) => {
-            let rest = key_value(&lines[w], "wine", 0).unwrap_or("");
+        (Some(w), None, Some(e)) => {
+            let rest = key_value(&lines[w], parent, 0).unwrap_or("");
             let end = block_end(&lines, w);
             if rest == "{}" || rest == "null" || rest == "~" || rest.is_empty() {
                 let child = lines[w + 1..end]
                     .iter()
                     .find(|l| !is_blank(l))
                     .map_or(step, |l| indent_of(l));
-                lines[w] = "wine:".to_string();
-                lines.splice(w + 1..w + 1, table(child, &p));
+                lines[w] = format!("{parent}:");
+                lines.splice(w + 1..w + 1, table(child, &e));
             } else {
-                bail!("the wine settings are written in a layout this doesn't edit");
+                bail!("Lutris's {parent} settings are written in a layout this doesn't edit");
             }
         }
-        (None, _, Some(p)) => {
-            lines.push("wine:".to_string());
-            lines.extend(table(step, &p));
+        (None, _, Some(e)) => {
+            lines.push(format!("{parent}:"));
+            lines.extend(table(step, &e));
         }
     }
     let mut out = lines.join("\n");
@@ -208,9 +257,61 @@ pub fn set_override(data: &str, value: Option<&str>) -> Result<String> {
     Ok(out)
 }
 
+/// The file's text with the DLL overrides set to the list or, with `None`,
+/// taken out.
+pub fn set_override(data: &str, value: Option<&str>) -> Result<String> {
+    let entries = value
+        .map(parse)
+        .map(|p| p.iter().map(|(d, m)| format!("{d}: {m}")).collect());
+    set_table(data, OVERRIDES, entries)
+}
+
+/// The file's text with the environment variable set (added at the end of the
+/// table when it isn't there) or, with `None`, taken out. The other entries
+/// keep their text.
+pub fn set_env(data: &str, var: &str, value: Option<&str>) -> Result<String> {
+    let lines: Vec<String> = data.lines().map(str::to_string).collect();
+    let mut entries: Vec<String> = Vec::new();
+    if let Some(at) = locate(&lines, ENV).key {
+        read_table(&lines, at, ENV.1)?;
+        let end = block_end(&lines, at);
+        entries = lines[at + 1..end]
+            .iter()
+            .filter(|l| !is_blank(l))
+            .map(|l| l.trim().to_string())
+            .collect();
+    }
+    let is_var = |e: &String| e.split_once(':').is_some_and(|(k, _)| unquote(k) == var);
+    match value {
+        None => entries.retain(|e| !is_var(e)),
+        Some(v) => {
+            let new = format!("{var}: {}", quoted(v));
+            match entries.iter().position(is_var) {
+                Some(at) => {
+                    entries[at] = new;
+                    let mut seen = false;
+                    entries.retain(|e| {
+                        let keep = !(is_var(e) && seen);
+                        seen |= is_var(e);
+                        keep
+                    });
+                }
+                None => entries.push(new),
+            }
+        }
+    }
+    set_table(data, ENV, Some(entries))
+}
+
 pub fn set_override_file(path: &Path, value: Option<&str>) -> Result<()> {
     let data = std::fs::read_to_string(path)?;
     let out = set_override(&data, value)?;
+    crate::engine::files::write_through_temp(path, out.as_bytes())
+}
+
+pub fn set_env_file(path: &Path, var: &str, value: Option<&str>) -> Result<()> {
+    let data = std::fs::read_to_string(path)?;
+    let out = set_env(&data, var, value)?;
     crate::engine::files::write_through_temp(path, out.as_bytes())
 }
 
@@ -222,6 +323,27 @@ mod tests {
 
     fn set(data: &str, v: Option<&str>) -> String {
         set_override(data, v).unwrap()
+    }
+
+    #[test]
+    fn an_environment_variable_joins_the_players_own_and_comes_out_again() {
+        let data = "game:\n  exe: x\nsystem:\n  env:\n    DXVK_HUD: fps\n  disable_runtime: true\n";
+        let with = set_env(data, "DSOAL_LOGLEVEL", Some("4")).unwrap();
+        assert_eq!(
+            with,
+            "game:\n  exe: x\nsystem:\n  env:\n    DXVK_HUD: fps\n    DSOAL_LOGLEVEL: '4'\n  disable_runtime: true\n"
+        );
+        assert_eq!(set_env(&with, "DSOAL_LOGLEVEL", None).unwrap(), data);
+    }
+
+    #[test]
+    fn a_path_with_a_quote_round_trips_and_a_flow_map_is_refused() {
+        let out = set_env("system:\n  env:\n    A: 1\n", "F", Some("C:\\it's")).unwrap();
+        assert!(out.contains("F: 'C:\\it''s'"));
+        let f = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(f.path(), &out).unwrap();
+        assert_eq!(get_env(f.path(), "F"), EnvValue::Set("C:\\it's".into()));
+        assert!(set_env("system:\n  env: {A: 1}\n", "B", Some("2")).is_err());
     }
 
     #[test]

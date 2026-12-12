@@ -582,10 +582,7 @@ impl Panel {
     }
 
     fn has_sound_log_target(&self) -> bool {
-        self.facts
-            .launcher
-            .as_ref()
-            .is_some_and(crate::engine::launcher::target::Target::has_sound_log)
+        self.facts.launcher.is_some()
     }
 
     /// DSOAL is the game's dsound.dll, so its own log, and the choice between
