@@ -33,7 +33,9 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   is an unused version that edits in place: it draws `components/SetupRows.svelte` (shared with `InstallSetup`)
   from `get_setup` (`install::current_setup`, which keeps the choices made) and asks for the review again
   after each change. Kept for later; a summary-first mock-up with per-line Edit buttons was also drawn. `runner.rs` starts the `panel::run` worker
-  and sends the window a `RunSnapshot` (`run-update` event) every 100 ms; the countdown
+  and sends the window a `RunSnapshot` (`run-update` event) every 100 ms; an install's snapshot also lists the
+  steps still to come (`pending`, from `install::planned_steps`, which a test in `install_oracle.rs` holds to what
+  `execute` announces, so a new step goes in both) and the bar counts against them. The countdown
   question answers itself in the backend. One run at a time (`AppState.run`); closing the
   window mid-run is blocked and the window is told (`close-blocked`). **A change to what
   the panel does goes in `core/src/panel/` only**; the GUI never adds its own install logic.

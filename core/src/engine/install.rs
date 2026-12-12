@@ -560,6 +560,69 @@ fn report_since(m: Marks, r: &Report, plan: &Plan, host: &mut dyn InstallHost) {
     }
 }
 
+const STEP_OPENAL: &str = "Installing Creative's OpenAL runtime into the prefix";
+const STEP_VCRUN: &str = "Installing the MS VC++ 2022 Redistributable";
+const STEP_VCRUN_OVERRIDES: &str = "Setting up the VC++ runtime that's already in the prefix";
+const STEP_EAX_UNIFIED: &str = "Installing Creative's EAX Unified into the prefix";
+const STEP_DIRECTMUSIC: &str = "Installing DirectMusic into the prefix";
+const STEP_COPY_GAME: &str = "Copying the files into the game's folder";
+const STEP_COPY_PREFIX: &str = "Copying the files into the prefix";
+const STEP_ALSOFT: &str = "Writing alsoft.ini";
+const STEP_REGISTRY: &str = "Changing the prefix's registry";
+const STEP_SETTINGS: &str = "Changing the game's settings";
+
+fn companion_step(name: &str) -> String {
+    format!("Setting up {name}'s Proton prefix")
+}
+
+fn launcher_step(launcher: Launcher) -> String {
+    format!("Setting the DLL override in {}", launcher.label())
+}
+
+/// The prefix, when it exists on disk to copy into.
+fn ready_prefix(plan: &Plan) -> Option<&Prefix> {
+    plan.prefix
+        .as_ref()
+        .filter(|p| !p.path.as_os_str().is_empty() && p.path.join("drive_c/windows").is_dir())
+}
+
+/// The steps `execute` will announce, in order, for the run screen to list
+/// before they happen. A test runs `execute` and holds the two together.
+pub fn planned_steps(plan: &Plan) -> Vec<String> {
+    let mut out = Vec::new();
+    let has_prefix = plan.prefix.is_some();
+    if has_prefix {
+        out.push(STEP_OPENAL.to_string());
+    }
+    match (&plan.vcrun, has_prefix) {
+        (Vcrun::Install, true) => out.push(STEP_VCRUN.to_string()),
+        (Vcrun::OverridesOnly, true) => out.push(STEP_VCRUN_OVERRIDES.to_string()),
+        _ => {}
+    }
+    if plan.eax_unified && has_prefix {
+        out.push(STEP_EAX_UNIFIED.to_string());
+    }
+    if plan.directmusic && has_prefix {
+        out.push(STEP_DIRECTMUSIC.to_string());
+    }
+    out.push(STEP_COPY_GAME.to_string());
+    if ready_prefix(plan).is_some() {
+        out.push(STEP_COPY_PREFIX.to_string());
+    }
+    out.push(STEP_ALSOFT.to_string());
+    if plan.com_routing || plan.over == Override::Registry {
+        out.push(STEP_REGISTRY.to_string());
+    }
+    out.extend(plan.companions.iter().map(|c| companion_step(&c.name)));
+    if let Override::Launcher(t) = &plan.over {
+        out.push(launcher_step(t.launcher));
+    }
+    if !plan.game_settings.is_empty() {
+        out.push(STEP_SETTINGS.to_string());
+    }
+    out
+}
+
 pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn InstallHost) -> Report {
     let mut r = Report::default();
     // Checked before anything changes, so a missing build never leaves the
@@ -572,10 +635,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
     let m = manifest::path_in(game_dir);
     let stamp = timestamp();
     let primary = plan.engine.primary_dll();
-    let prefix_ready = plan
-        .prefix
-        .as_ref()
-        .filter(|p| !p.path.as_os_str().is_empty() && p.path.join("drive_c/windows").is_dir());
+    let prefix_ready = ready_prefix(plan);
 
     // Before the runtimes, so a stop here has changed nothing and a run cut
     // short during one still has the last record.
@@ -600,7 +660,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
         append(&m, line);
     }
     if let Some(p) = &plan.prefix {
-        host.step("Installing Creative's OpenAL runtime into the prefix");
+        host.step(STEP_OPENAL);
         r.openal_runtime = p.install_openal_runtime();
         match r.openal_runtime {
             Some(0) => host.detail("Installed"),
@@ -615,7 +675,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
     let mut vcrun_record: Option<&[u8]> = None;
     match (&plan.vcrun, &plan.prefix) {
         (Vcrun::Install, Some(p)) => {
-            host.step("Installing the MS VC++ 2022 Redistributable");
+            host.step(STEP_VCRUN);
             let rep = vcrun::install(
                 p,
                 game_dir,
@@ -634,7 +694,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
         (Vcrun::OverridesOnly, Some(p)) => {
             // Recorded even if setting them failed, so uninstall still tries
             // to clear any that did get written.
-            host.step("Setting up the VC++ runtime that's already in the prefix");
+            host.step(STEP_VCRUN_OVERRIDES);
             vcrun::set_overrides(p, game_dir, true);
             vcrun_record = Some(b"VCRUN:OVERRIDES");
             host.detail("Wine now uses the prefix's own VC++ files");
@@ -643,7 +703,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
     }
     let mut eax_recorded = false;
     if let (true, Some(p)) = (plan.eax_unified, &plan.prefix) {
-        host.step("Installing Creative's EAX Unified into the prefix");
+        host.step(STEP_EAX_UNIFIED);
         let o = eax_unified::install(
             p,
             &cache.root.join("eax-unified"),
@@ -664,7 +724,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
 
     // Not recorded: winetricks can't take it out again, so uninstall leaves it.
     if let (true, Some(p)) = (plan.directmusic, &plan.prefix) {
-        host.step("Installing DirectMusic into the prefix");
+        host.step(STEP_DIRECTMUSIC);
         let o = directmusic::install(p, plan.engine);
         match o {
             directmusic::Outcome::Installed => host.detail("Installed"),
@@ -683,14 +743,14 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
         append(&m, b"EAXUNIFIED");
     }
 
-    host.step("Copying the files into the game's folder");
+    host.step(STEP_COPY_GAME);
     let marks = Marks::of(&r);
     for dir in std::iter::once(game_dir).chain(&plan.extra_dirs) {
         deploy_into(dir, &list, &prev, &stamp, &m, &mut r);
     }
     report_since(marks, &r, plan, host);
     if prefix_ready.is_some() {
-        host.step("Copying the files into the prefix");
+        host.step(STEP_COPY_PREFIX);
     }
     if let Some(p) = prefix_ready {
         let marks = Marks::of(&r);
@@ -704,7 +764,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
 
     // alsoft.ini, written fresh, then the profile's values on top, then the
     // same file into every extra exe folder.
-    host.step("Writing alsoft.ini");
+    host.step(STEP_ALSOFT);
     let marks = Marks::of(&r);
     let ini = game_dir.join("alsoft.ini");
     match handle_conflict(&ini, &prev.files, &stamp) {
@@ -752,7 +812,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
 
     let mut over = plan.over.clone();
     if plan.com_routing || over == Override::Registry {
-        host.step("Changing the prefix's registry");
+        host.step(STEP_REGISTRY);
         let registry_override = (over == Override::Registry).then_some(primary);
         for line in prefix::registry_lines(plan.com_routing, registry_override, "") {
             append(&m, line.as_bytes());
@@ -781,7 +841,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
     // Companion apps: the same prefix steps in each one's own prefix.
     let mut companion_launchers = Vec::new();
     for c in &plan.companions {
-        host.step(&format!("Setting up {}'s Proton prefix", c.name));
+        host.step(&companion_step(&c.name));
         let tag = format!("\t{}", c.app_id);
         let p = &c.prefix;
         if c.vcrun == Vcrun::Install
@@ -822,10 +882,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
 
     // The launcher last of the deploy steps, so it's closed only once.
     if let Override::Launcher(t) = &over {
-        host.step(&format!(
-            "Setting the DLL override in {}",
-            t.launcher.label()
-        ));
+        host.step(&launcher_step(t.launcher));
         let marks = Marks::of(&r);
         let launcher = t.launcher;
         let written = launcher_override(t, plan, &prev, &m, host, &mut r);
@@ -897,7 +954,7 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
     // Always, even with nothing new: it also carries the last install's
     // settings that are still in effect into the new manifest.
     if !plan.game_settings.is_empty() {
-        host.step("Changing the game's settings");
+        host.step(STEP_SETTINGS);
     }
     let settings = apply::apply(
         &plan.game_settings,

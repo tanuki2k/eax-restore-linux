@@ -52,6 +52,8 @@ pub struct RunSnapshot {
     /// The game the run is for (a library card's key).
     pub key: String,
     pub steps: Vec<StepDto>,
+    /// The steps still to come, when the run has a plan (an install).
+    pub pending: Option<Vec<String>>,
     pub notes: Vec<String>,
     pub question: Option<QuestionDto>,
     pub result: Option<ResultDto>,
@@ -102,6 +104,7 @@ pub fn snapshot(
                 warned: warned.contains(&i),
             })
             .collect(),
+        pending: None,
         notes: notes.to_vec(),
         question: question.map(|q| QuestionDto {
             text: q.text.clone(),
@@ -132,7 +135,7 @@ pub fn snapshot(
 
 fn snapshot_of(run: &ActiveRun, now: Instant) -> RunSnapshot {
     let v = &run.view;
-    snapshot(
+    let mut s = snapshot(
         &run.key,
         &v.steps,
         &v.warned,
@@ -140,7 +143,11 @@ fn snapshot_of(run: &ActiveRun, now: Instant) -> RunSnapshot {
         run.question.as_ref(),
         v.result.as_ref(),
         now,
-    )
+    );
+    if v.result.is_none() && v.has_plan() {
+        s.pending = Some(v.pending());
+    }
+    s
 }
 
 pub fn parse_answer(answer: &str) -> Result<Answer, String> {
@@ -521,7 +528,10 @@ mod tests {
         assert!(current(&slot).is_none());
         begin(&ss, &slot, &w.key).unwrap();
         wait_until_done(&slot);
-        assert!(current(&slot).unwrap().result.is_some());
+        let last = current(&slot).unwrap();
+        assert!(last.result.is_some());
+        // Nothing is left to come once the run has ended.
+        assert!(last.pending.is_none());
         dismiss(&slot);
         assert!(current(&slot).is_none());
     }

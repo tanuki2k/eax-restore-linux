@@ -14,12 +14,14 @@ export function stepStates(s: RunSnapshot): StepState[] {
 }
 
 /**
- * How far along the bar is, 0 to 1. The engine doesn't say how many steps
- * there will be, so the bar fills quickly at first and slows, and only a
- * result takes it to the end.
+ * How far along the bar is, 0 to 1. An install knows its steps ahead, so the
+ * bar counts finished steps (the running one as half) out of all of them.
+ * Without a plan the bar fills quickly at first and slows. Only a result
+ * takes it to the end.
  */
 export function progress(s: RunSnapshot): number {
   if (s.result) return 1;
   const n = s.steps.length;
+  if (s.pending) return n === 0 ? 0 : (n - 0.5) / (n + s.pending.length);
   return n / (n + 3);
 }

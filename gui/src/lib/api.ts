@@ -267,6 +267,8 @@ export interface RunResult {
 export interface RunSnapshot {
   key: string;
   steps: RunStep[];
+  /** The steps still to come; null when the run has no plan. */
+  pending: string[] | null;
   notes: string[];
   question: RunQuestion | null;
   result: RunResult | null;

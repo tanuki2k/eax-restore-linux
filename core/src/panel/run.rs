@@ -116,6 +116,8 @@ pub struct RunView {
     /// The steps (by place in `steps`) that raised a warning, so they aren't
     /// ticked off as done.
     pub warned: std::collections::BTreeSet<usize>,
+    /// The install's steps as they'll be announced, for listing ahead.
+    planned: Vec<String>,
     /// Set when the work is over.
     pub result: Option<Finish>,
     rx: Receiver<Msg>,
@@ -125,6 +127,22 @@ pub struct RunView {
 impl RunView {
     pub fn finished(&self) -> bool {
         self.result.is_some()
+    }
+
+    pub fn has_plan(&self) -> bool {
+        !self.planned.is_empty()
+    }
+
+    /// The planned steps not yet announced. A step that came up which wasn't
+    /// planned (a download before the install) is passed over.
+    pub fn pending(&self) -> Vec<String> {
+        let mut at = 0;
+        for (title, _) in &self.steps {
+            if let Some(i) = self.planned[at..].iter().position(|p| p == title) {
+                at += i + 1;
+            }
+        }
+        self.planned[at..].to_vec()
     }
 
     /// Takes the worker's messages; one that opens or closes a question comes
@@ -161,6 +179,7 @@ impl RunView {
             steps,
             notes,
             warned: Default::default(),
+            planned: Vec::new(),
             result: Some(finish),
             rx,
             answers,
@@ -180,6 +199,7 @@ impl RunView {
             steps: Vec::new(),
             notes: Vec::new(),
             warned: Default::default(),
+            planned: Vec::new(),
             result: None,
             rx,
             answers,
@@ -225,6 +245,13 @@ pub fn start(
     let (tx, rx) = mpsc::channel();
     let (answers, answer_rx) = mpsc::channel();
     let titles = titles(&jobs);
+    let planned = jobs
+        .iter()
+        .flat_map(|j| match j {
+            Job::Install { plan, .. } => crate::engine::install::planned_steps(plan),
+            _ => Vec::new(),
+        })
+        .collect();
     let name = game
         .as_ref()
         .map_or_else(|| facts.game_dir.display().to_string(), |g| g.name.clone());
@@ -291,6 +318,7 @@ pub fn start(
         steps: Vec::new(),
         notes: Vec::new(),
         warned: Default::default(),
+        planned,
         result: None,
         rx,
         answers,
@@ -949,6 +977,20 @@ mod wait_tests {
         );
         assert!(closed);
         assert_eq!(looks, 3);
+    }
+
+    #[test]
+    fn the_steps_still_to_come_skip_one_that_wasnt_planned() {
+        let (mut view, tx, _answers) = RunView::fake();
+        view.planned = ["Copying", "Writing", "Setting", "Settings"]
+            .map(String::from)
+            .to_vec();
+        assert_eq!(view.pending().len(), 4);
+        for m in ["Getting builds", "Copying", "Writing"] {
+            tx.send(Msg::Step(m.into())).unwrap();
+        }
+        view.poll();
+        assert_eq!(view.pending(), ["Setting", "Settings"]);
     }
 
     #[test]

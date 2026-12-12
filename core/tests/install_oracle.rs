@@ -278,7 +278,7 @@ fn compare(kind: Kind) {
     let b = make(&kind, &tmp.path().join("rust"), &before);
 
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let (report, said) = {
+    let (report, said, planned) = {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         std::env::set_var("STUB_PREFIX", &b.prefix);
         std::env::set_var("STUB_LOG", tmp.path().join("rust/stub.log"));
@@ -308,14 +308,26 @@ fn compare(kind: Kind) {
         } else {
             plan(&kind, &b)
         };
+        let planned = install::planned_steps(&p);
         let report = install::execute(
             &p,
             &Cache::new(&b.home),
             &Installer::for_branch("main"),
             &mut host,
         );
-        (report, host.said)
+        (report, host.said, planned)
     };
+    // The run screen lists these before they happen, so they can't drift.
+    let announced: Vec<&String> = said
+        .iter()
+        .filter(|s| !s.starts_with(' ') && !s.starts_with('!'))
+        .collect();
+    assert_eq!(
+        announced,
+        planned.iter().collect::<Vec<_>>(),
+        "{}",
+        kind.name
+    );
     // Each step says what it did under it: the primary DLL into the game's
     // folder, alsoft.ini, and where the override went. Nothing went wrong.
     let copying = said

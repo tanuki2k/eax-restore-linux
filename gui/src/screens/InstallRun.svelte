@@ -86,6 +86,12 @@
           {#if step.details.length}<span class="detail mute">{step.details.join(", ")}</span>{/if}
         </li>
       {/each}
+      {#each current.pending ?? [] as title}
+        <li class="pending">
+          <span class="mark" aria-label={t.steps.pending}><span class="dot"></span></span>
+          <span class="title">{title}</span>
+        </li>
+      {/each}
     </ul>
   {/if}
 {/snippet}
@@ -177,6 +183,8 @@
   .mark { text-align: center; font-weight: 700; }
   .done .mark { color: var(--teal); }
   .warned .mark { color: var(--brass); }
+  .pending { color: var(--mute); }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--line); vertical-align: middle; }
   .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--brass); border-radius: 50%; animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
