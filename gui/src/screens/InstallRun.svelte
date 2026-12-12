@@ -59,6 +59,9 @@
   const current = $derived(snap as RunSnapshot | null);
   const result = $derived(current?.result ?? null);
   const done = $derived(result !== null);
+  // A setting the run turned on is already listed under What changed; only one
+  // with something left for the player to do belongs under what to do next.
+  const todo = $derived(result?.settings.filter((s) => s.follow_up) ?? []);
 
   async function answer(a: Answer) {
     try {
@@ -116,11 +119,11 @@
             <section class="ready">
               <h3><span class="badge" aria-hidden="true">✓</span>{r.title}</h3>
               {#each r.lines as line}<p>{line}</p>{/each}
-              {#if r.next.length || r.settings.length}
+              {#if r.next.length || todo.length}
                 <p class="mute">{t.next}</p>
                 <ul>
                   {#each r.next as step}<li>{step}</li>{/each}
-                  {#each r.settings as s}<li><strong>{s.title}</strong> {s.follow_up}</li>{/each}
+                  {#each todo as s}<li>{s.follow_up}</li>{/each}
                 </ul>
               {/if}
             </section>
