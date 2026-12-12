@@ -297,6 +297,9 @@ export const setUninstallOption = (
   option: UninstallOption["id"],
   on: boolean,
 ): Promise<UninstallReview> => invoke("set_uninstall_option", { key, option, on });
+/** Around a batch of runs: launchers they close stay closed until released, then reopen once. */
+export const holdLaunchers = (): Promise<void> => invoke("hold_launchers");
+export const releaseLaunchers = (): Promise<void> => invoke("release_launchers");
 export const startRun = (key: string): Promise<void> => invoke("start_run", { key });
 export const answerQuestion = (answer: Answer): Promise<void> =>
   invoke("answer_question", { answer });

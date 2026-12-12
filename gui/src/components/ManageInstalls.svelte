@@ -6,6 +6,8 @@
     answerQuestion,
     closeInstall,
     dismissRun,
+    holdLaunchers,
+    releaseLaunchers,
     onRunUpdate,
     openInstall,
     reviewUninstall,
@@ -116,6 +118,7 @@
     guard.sending = true;
     progress = Object.fromEntries(list.map((g) => [g.card.key, "waiting"]));
     let ok = 0;
+    await holdLaunchers();
     try {
       for (const g of list) {
         const key = g.card.key;
@@ -136,6 +139,7 @@
       }
     } finally {
       // Whatever happened, or the whole app stays locked.
+      await releaseLaunchers();
       guard.sending = false;
       question = null;
     }

@@ -379,6 +379,17 @@ pub fn answer_question(state: State<'_, AppState>, answer: String) -> Result<(),
     crate::runner::answer_question(&state.run, &answer)
 }
 
+/// A batch of runs keeps the launchers it closes shut until `release_launchers`.
+#[tauri::command]
+pub fn hold_launchers() {
+    eax_restore::panel::run::hold_launchers();
+}
+
+#[tauri::command]
+pub fn release_launchers() {
+    eax_restore::panel::run::release_launchers();
+}
+
 /// The latest snapshot of a run that's going or has just finished.
 #[tauri::command]
 pub fn run_snapshot(state: State<'_, AppState>) -> Option<crate::runner::RunSnapshot> {

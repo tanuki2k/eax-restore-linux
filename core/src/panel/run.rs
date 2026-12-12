@@ -251,6 +251,29 @@ fn wait_until_closed(
     true
 }
 
+type Closed = Vec<(String, Vec<String>)>;
+
+/// Launchers that runs of a batch have closed, kept shut until the batch is
+/// over so each game doesn't close and reopen them. `None` outside a batch.
+static HELD: Mutex<Option<Closed>> = Mutex::new(None);
+
+fn held() -> std::sync::MutexGuard<'static, Option<Closed>> {
+    HELD.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Starts a batch: launchers the runs close stay closed until
+/// [`release_launchers`].
+pub fn hold_launchers() {
+    held().get_or_insert_with(Vec::new);
+}
+
+/// Ends a batch and reopens what its runs closed.
+pub fn release_launchers() {
+    for (_, cmd) in held().take().unwrap_or_default() {
+        control::reopen(&cmd);
+    }
+}
+
 /// Starts the jobs on a worker thread.
 pub fn start(
     jobs: Vec<Job>,
@@ -511,7 +534,16 @@ impl Worker {
     /// Reopens the launchers this run closed, and says which for the finish.
     fn reopen_launchers(&mut self) -> Vec<String> {
         let mut reopened = Vec::new();
-        for (label, cmd) in std::mem::take(&mut self.reopen) {
+        let closed = std::mem::take(&mut self.reopen);
+        if let Some(batch) = held().as_mut() {
+            for (label, cmd) in closed {
+                if !batch.iter().any(|(l, _)| *l == label) {
+                    batch.push((label, cmd));
+                }
+            }
+            return reopened;
+        }
+        for (label, cmd) in closed {
             if control::reopen(&cmd) {
                 reopened.push(format!("Reopened {label}."));
             } else {
@@ -1048,6 +1080,22 @@ mod launcher_choice_tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("stat"), format!("{pid} ({name}) S 1 0 0")).unwrap();
         std::fs::write(dir.join("cmdline"), cmdline.replace(' ', "\0")).unwrap();
+    }
+
+    #[test]
+    fn a_batch_keeps_a_closed_launcher_shut_until_released() {
+        let cmd = vec!["true".to_string()];
+        hold_launchers();
+        for _ in 0..2 {
+            let (mut w, _rx, _a) = worker();
+            w.reopen.push(("Steam".into(), cmd.clone()));
+            assert!(w.reopen_launchers().is_empty());
+        }
+        let batch = held().take().unwrap();
+        assert_eq!(batch.len(), 1, "once, however many runs closed it");
+        let (mut w, _rx, _a) = worker();
+        w.reopen.push(("Steam".into(), cmd));
+        assert_eq!(w.reopen_launchers(), ["Reopened Steam."]);
     }
 
     fn worker() -> (Worker, Receiver<Msg>, Sender<Answer>) {

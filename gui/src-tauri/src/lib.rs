@@ -31,6 +31,18 @@ pub fn run() {
         // Keeps the window's size, position and maximised state between runs.
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(app_state)
+        // The window is built here, not from the config alone, so the web view's
+        // storage can sit in ~/.var/app with other apps' data, not ~/.local/share.
+        .setup(|app| {
+            use tauri::Manager;
+            let home = app.state::<state::AppState>().home.clone();
+            let id = &app.config().identifier;
+            let config = app.config().app.windows[0].clone();
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                .data_directory(home.join(".var/app").join(id).join("data"))
+                .build()?;
+            Ok(())
+        })
         // An install cut off half way can leave a game's folder or prefix in a
         // mixed state, so closing the window waits for it: the window is told,
         // and asks whether to quit anyway.
@@ -75,6 +87,8 @@ pub fn run() {
             commands::review_uninstall,
             commands::set_uninstall_option,
             commands::start_run,
+            commands::hold_launchers,
+            commands::release_launchers,
             commands::answer_question,
             commands::run_snapshot,
             commands::dismiss_run,

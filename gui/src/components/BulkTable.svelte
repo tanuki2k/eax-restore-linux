@@ -76,6 +76,8 @@
     deleteLogs,
     type LogsDeleted,
     dismissRun,
+    holdLaunchers,
+    releaseLaunchers,
     onCloseBlocked,
     onRunUpdate,
     quitNow,
@@ -256,6 +258,7 @@
     const actions = new Map(items.map((i) => [i.line.row.key, i]));
     guard.sending = true;
     progress = Object.fromEntries(todo.map((key) => [key, { state: "waiting" }]));
+    await holdLaunchers();
     try {
       for (const key of todo) {
         progress[key] = { state: "running" };
@@ -273,6 +276,7 @@
       }
     } finally {
       // Whatever happened, or the whole app stays locked.
+      await releaseLaunchers();
       guard.sending = false;
       blocked = false;
     }
