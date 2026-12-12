@@ -316,7 +316,7 @@ export const musicText = {
   loading: "Checking your games…",
   none: "None of the games on this PC need DirectMusic.",
   game: "Games that need it",
-  now: "In the prefix now",
+  now: "Status",
   willAdd: "Will add",
   state: { installed: "Installed", missing: "Not installed", no_prefix: "No prefix yet" },
   launchFirst: "Launch it once, close it, and check again.",
@@ -349,7 +349,7 @@ const bulkCommon = {
   loading: "Checking your games…",
   none: "None of your games have EAX restored yet.",
   game: "Game",
-  now: "In the prefix now",
+  now: "Status",
   next: "Next",
   blocked: bulkBlocked,
   blockedHint: {
@@ -423,7 +423,7 @@ export const eaxUnifiedTable = {
 export const updateBuildsTable = {
   ...bulkCommon,
   lead: "This swaps the DSOAL and OpenAL Soft files in each game that has EAX restored for the newest builds. Nothing else about the game's setup changes.",
-  now: "Builds",
+  now: "Status",
   states: { have: "Up to date", lack: "Update available" },
   willDo: { have: "Nothing to do", lack: "Will update" },
   working: "Updating…",
@@ -444,7 +444,7 @@ export const updateBuildsTable = {
 export const soundLogTable = {
   ...bulkCommon,
   lead: "The sound log records how a game's sound is handled while it runs, which mainly helps when reporting a bug. Turn it on or off for each game below, choose how much it records, then apply.",
-  now: "Sound log now",
+  now: "Status",
   states: { have: "On", lack: "Off" },
   willDo: { have: "Will turn off", lack: "Will turn on" },
   working: "Working…",
