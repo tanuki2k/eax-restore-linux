@@ -9,12 +9,13 @@ export type LibraryView = {
   layout: "grid" | "list";
   rating: string;
   store: string;
+  launcher: string;
 };
 
 let saved: LibraryView | null = $state(null);
 
 export function libraryView(view: View): LibraryView {
-  saved ??= { view, query: "", sort: "name", descending: false, layout: "grid", rating: "", store: "" };
+  saved ??= { view, query: "", sort: "name", descending: false, layout: "grid", rating: "", store: "", launcher: "" };
   return saved;
 }
 

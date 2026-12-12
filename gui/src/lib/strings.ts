@@ -26,6 +26,7 @@ export const library = {
   columns: { game: "Game", year: "Year", store: "Store", api: "API", rating: "Rating", status: "Status" },
   anyRating: "Rating: Any",
   anyStore: "Store: All",
+  anyLauncher: "Launcher: All",
   grid: "Grid view",
   list: "List view",
   star: "Add to favourites",

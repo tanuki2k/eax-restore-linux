@@ -6,7 +6,7 @@
   import { fetchCovers, listGames, onLibraryStale, setFavourite, type GameCard as Card } from "../lib/api";
   import { applyFilters, clickSort, sortGames, type SortKey, type View } from "../lib/filter";
   import { library, strings } from "../lib/strings";
-  import { storeLabel } from "../lib/format";
+  import { launcherOf, storeLabel } from "../lib/format";
   import GameCard from "../components/GameCard.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
@@ -35,8 +35,9 @@
   // svelte-ignore state_referenced_locally
   const kept = libraryView(preset);
 
-  const filters = (v: View) => ({ view: v, query: kept.query, ratings: kept.rating ? [kept.rating as Card["rating"]] : [], stores: kept.store ? [kept.store] : [] });
+  const filters = (v: View) => ({ view: v, query: kept.query, ratings: kept.rating ? [kept.rating as Card["rating"]] : [], stores: kept.store ? [kept.store] : [], launchers: kept.launcher ? [kept.launcher] : [] });
   const stores = $derived([...new Set(games.map((g) => g.store).filter((s): s is string => !!s))].sort());
+  const launchers = $derived([...new Set(games.map((g) => launcherOf(g.store, g.via)).filter((l): l is string => !!l))].sort());
   const chipViews = Object.keys(library.views) as View[];
 
   const columns: [SortKey, string, string][] = [
@@ -121,6 +122,7 @@
         </div>
         <RatingSelect value={kept.rating} none={library.anyRating} label="Rating" onchange={(v) => (kept.rating = v)} />
         <Select value={kept.store} label="Store" onchange={(v) => (kept.store = v)} choices={[{ id: "", text: library.anyStore }, ...stores.map((s) => ({ id: s, text: storeLabel(s) }))]} />
+        <Select value={kept.launcher} label="Launcher" onchange={(v) => (kept.launcher = v)} choices={[{ id: "", text: library.anyLauncher }, ...launchers.map((l) => ({ id: l, text: l }))]} />
         <Select value={kept.sort} label="Sort by" onchange={(v) => { kept.sort = v as typeof kept.sort; kept.descending = false; }} choices={Object.entries(library.sort).map(([id, text]) => ({ id, text }))} />
         <ViewToggle value={kept.layout} gridLabel={library.grid} listLabel={library.list} onchange={(v) => (kept.layout = v)} />
       </div>
