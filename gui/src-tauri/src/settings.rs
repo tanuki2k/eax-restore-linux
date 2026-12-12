@@ -15,7 +15,7 @@ pub struct OptionDto {
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct SettingDto {
-    /// The saved name of the row, as `PrefsPatch` and `tui.json` spell it.
+    /// The saved name of the row, as `PrefsPatch` and `gui.json` spell it.
     pub field: &'static str,
     pub title: &'static str,
     pub options: Vec<OptionDto>,
@@ -98,7 +98,7 @@ mod tests {
     use eax_restore::prefs::{BuildPref, Prefs, SpeakerPref, ViewPref};
 
     #[test]
-    fn the_rows_come_in_the_tuis_order() {
+    fn the_rows_come_in_the_saved_order() {
         let ids: Vec<_> = settings(&Prefs::default(), None)
             .into_iter()
             .map(|s| s.field)
@@ -146,7 +146,7 @@ mod tests {
     }
 
     #[test]
-    fn choosing_the_favourites_view_saves_the_tuis_name_for_it() {
+    fn choosing_the_favourites_view_saves_the_saved_name_for_it() {
         let patch = choose(&Prefs::default(), "view", 3, None).unwrap();
         assert_eq!(patch.view, Some(ViewPref::Favorites));
     }

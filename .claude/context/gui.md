@@ -38,7 +38,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   window mid-run is blocked and the window is told (`close-blocked`). **A change to what
   the panel does goes in `core/src/panel/` only**; the GUI never adds its own install logic.
   The frontend side is `lib/run.ts` and `screens/Install*.svelte`, `Uninstall.svelte`.
-- **Settings file:** `~/.config/eax-restore-linux/tui.json`, a name kept from the archived terminal app.
+- **Settings file:** `~/.config/eax-restore-linux/gui.json` (an old `tui.json` is moved to it the first time).
   `state::update_prefs` re-reads it, changes one field and writes it back, so anything else
   that wrote to it is kept. A file it can't parse is left alone.
 - **Library sources:** `library::SOURCES` (Steam, Heroic, Lutris, Bottles, Faugus) is the list; `Prefs::skipped_sources` holds what's off, so a new source starts on. `games::build_from` skips a scan for each; `Scan::library` reads the choice at every list load, and `set_source` forgets the kept scan. A game with a live install still lists, found by its manifest. The Settings page is a section list beside the selected section (`screens/Settings.svelte`: Library, Installs, Appearance, Cache, Advanced), which becomes a row of buttons under 700px. Reset stays in the header.
@@ -82,7 +82,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   against `jq` itself, so change them together. `files.rs` owns the games folder: the app's own
   copy under `~/.local/share/eax-restore-linux/editor/` (downloaded once, `baseline.json` records
   each file's hash so an edited file is never overwritten) or a clone named in `gui.json`
-  (`config.rs`, beside `tui.json`, which it never touches). `store.rs` lists, previews and saves
+  (`config.rs`, beside `gui.json`, which it never touches). `store.rs` lists, previews and saves
   one file at a time; `validate.rs` uses the `jsonschema` crate. `build.rs` only calls the repo's
   own `jq` and `tools/build-game-database.sh`, so the build stays in one place. Commands are plain
   functions in `editor_commands.rs` that `commands.rs` wraps. Editor mode is off by default.

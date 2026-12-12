@@ -122,7 +122,7 @@ mod tests {
         write(h, &format!("{base}/covers/steam-1.jpg"), "12345");
         write(h, &format!("{base}/dsoal/official/dsound.dll"), "123");
         write(h, &format!("{base}/build-lists.json"), "{}");
-        write(h, &format!("{base}/game-database.tui.v3.json"), "{}");
+        write(h, &format!("{base}/game-database.gui.v3.json"), "{}");
         write(h, &format!("{base}/editor/games/a.json"), "mine");
         write(h, &format!("{base}/game-database.v3.json"), "script");
 

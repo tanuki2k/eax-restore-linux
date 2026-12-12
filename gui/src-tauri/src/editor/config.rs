@@ -1,5 +1,5 @@
 //! The window's own settings for Editor mode, in `gui.json` beside the preferences file
-//! `tui.json`, which this never touches.
+//! `gui.json`, which this never touches.
 
 use super::files::{self, Home};
 use serde::{Deserialize, Serialize};

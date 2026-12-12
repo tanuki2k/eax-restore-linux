@@ -99,3 +99,30 @@ mod tests {
         assert_eq!(heroic_dirs(home)[0], home.join(".config/heroic"));
     }
 }
+
+/// Moves what an earlier version kept under its old name to the new one, when
+/// the new one isn't there yet. A failed move is left alone: the app then
+/// starts afresh under the new name, and the old file stays where it was.
+pub fn move_old(old: &Path, new: &Path) {
+    if !new.exists() && old.exists() {
+        let _ = std::fs::rename(old, new);
+    }
+}
+
+#[cfg(test)]
+mod move_old_tests {
+    use super::*;
+
+    #[test]
+    fn an_old_name_moves_across_and_an_existing_new_one_is_never_replaced() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (old, new) = (tmp.path().join("tui.json"), tmp.path().join("gui.json"));
+        std::fs::write(&old, "{}").unwrap();
+        move_old(&old, &new);
+        assert!(new.is_file() && !old.exists());
+        std::fs::write(&old, "older").unwrap();
+        move_old(&old, &new);
+        assert_eq!(std::fs::read_to_string(&new).unwrap(), "{}");
+        assert!(old.exists());
+    }
+}

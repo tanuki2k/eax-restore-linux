@@ -133,7 +133,7 @@
 # * EAX_RESTORE_NO_LOG=1  Turns off the per-run log file. Normally every run
 #   is logged to ~/.local/state/eax-restore-linux/logs/ (newest 10 kept,
 #   latest.log points at the most recent) for attaching to bug reports. The
-#   TUI keeps its own logs in ~/.local/state/eax-restore-linux/tui-logs/,
+#   desktop app keeps its own logs in ~/.local/state/eax-restore-linux/gui-logs/,
 #   and this turns those off too.
 #
 # * EAX_RESTORE_DSOAL_LOG=1  Turns DSOAL's own log on at its fullest level (4,

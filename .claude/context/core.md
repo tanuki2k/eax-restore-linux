@@ -10,9 +10,10 @@ never runs the Bash script; the oracle tests do, to compare the two. Checks, as
 --all-targets -- -D warnings && cargo test --locked`.
 
 The terminal app that used to sit on this crate is archived at
-https://github.com/tanuki2k/eax-restore-tui. A few names are kept from it, because players have
-files under them: `tui.json`, `tui-logs/`, `eax-restore-tui-*.log` and
-`game-database.tui.v3.json`.
+https://github.com/tanuki2k/eax-restore-tui. Nothing on disk or on screen is named for it any more. It
+used to leave `tui.json`, `tui-logs/`, `eax-restore-tui-*.log` and `game-database.tui.v3.json`,
+which are now `gui.json`, `gui-logs/`, `eax-restore-gui-*.log` and `game-database.gui.v3.json`; the
+first run moves an old one across (`roots::move_old`, which never replaces a file already there).
 
 ## The engine
 
@@ -167,8 +168,8 @@ EAX to restore (`Eax::none_to_restore`) gets no page.
 
 ## Run log (`runlog.rs`)
 
-Every panel run that changes something writes `eax-restore-tui-<stamp>.log` in
-`~/.local/state/eax-restore-linux/tui-logs/`, kept apart from the script's `logs/` so neither
+Every panel run that changes something writes `eax-restore-gui-<stamp>.log` in
+`~/.local/state/eax-restore-linux/gui-logs/`, kept apart from the script's `logs/` so neither
 rotates the other's out, newest 10. The header has the bug report template's system details, the
 body every step, detail, warning and answer, and the prefixes' `log` points at it so Wine,
 winetricks and protontricks output lands there (`Plan::log_to`). `EAX_RESTORE_NO_LOG` turns it

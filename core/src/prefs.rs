@@ -1,5 +1,5 @@
 //! The player's defaults for new installs, from the Settings page, kept
-//! between runs in `$XDG_CONFIG_HOME/eax-restore-linux/tui.json`. A game that
+//! between runs in `$XDG_CONFIG_HOME/eax-restore-linux/gui.json`. A game that
 //! already has the fix opens on what it has, not on these.
 
 use serde::{Deserialize, Serialize};
@@ -138,8 +138,14 @@ fn config_home() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
 }
 
+/// The saved defaults' file. An older version kept it as `tui.json`; that file
+/// is moved to the new name the first time it's asked for.
 pub fn path() -> Option<PathBuf> {
-    config_home().map(|c| c.join("eax-restore-linux/tui.json"))
+    config_home().map(|c| {
+        let dir = c.join("eax-restore-linux");
+        crate::engine::roots::move_old(&dir.join("tui.json"), &dir.join("gui.json"));
+        dir.join("gui.json")
+    })
 }
 
 impl Prefs {
@@ -164,7 +170,7 @@ mod tests {
     #[test]
     fn saved_defaults_come_back_and_a_bad_file_gives_the_shipped_ones() {
         let tmp = tempfile::tempdir().unwrap();
-        let file = tmp.path().join("eax-restore-linux/tui.json");
+        let file = tmp.path().join("eax-restore-linux/gui.json");
         assert_eq!(Prefs::load_from(&file), Prefs::default());
 
         let p = Prefs {

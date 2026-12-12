@@ -20,7 +20,13 @@ const DATABASE_URL: &str =
 /// The app's own cache file, beside the script's: [`DATABASE_URL`] is dev's
 /// copy, which a stable script mustn't fall back to when it's offline.
 pub fn database_cache(home: &Path) -> PathBuf {
-    home.join(".local/share/eax-restore-linux/game-database.tui.v3.json")
+    let dir = home.join(".local/share/eax-restore-linux");
+    // Named for the terminal app in older versions.
+    crate::engine::roots::move_old(
+        &dir.join("game-database.tui.v3.json"),
+        &dir.join("game-database.gui.v3.json"),
+    );
+    dir.join("game-database.gui.v3.json")
 }
 
 /// [`refresh_database`] into the app's cache under `home`. With no download
@@ -202,7 +208,7 @@ mod tests {
     fn the_cache_is_not_the_scripts_file() {
         assert_eq!(
             database_cache(Path::new("/h")),
-            Path::new("/h/.local/share/eax-restore-linux/game-database.tui.v3.json")
+            Path::new("/h/.local/share/eax-restore-linux/game-database.gui.v3.json")
         );
     }
 

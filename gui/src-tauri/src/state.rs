@@ -16,7 +16,7 @@ pub struct AppState {
     pub home: PathBuf,
     /// A database named with `EAX_RESTORE_GAME_DATABASE_FILE`, as `core` reads it.
     pub database: Option<PathBuf>,
-    /// The preferences file (`tui.json`, a name kept from the terminal app).
+    /// The preferences file (`gui.json`).
     pub prefs_file: Option<PathBuf>,
     /// The window's own settings file (Editor mode), beside it.
     pub gui_config: PathBuf,
@@ -380,7 +380,7 @@ mod tests {
     #[test]
     fn a_source_switched_off_is_kept_and_other_settings_survive() {
         let t = tempfile::tempdir().unwrap();
-        let file = t.path().join("tui.json");
+        let file = t.path().join("gui.json");
         fs::write(&file, r#"{"view":"patched"}"#).unwrap();
         assert!(sources(&file).iter().all(|s| s.on));
         set_source(&file, "lutris", false).unwrap();
@@ -459,7 +459,7 @@ mod tests {
     }
 
     #[test]
-    fn a_favourite_added_by_the_tui_in_between_is_kept() {
+    fn a_favourite_added_by_another_copy_in_between_is_kept() {
         let t = tempfile::tempdir().unwrap();
         let prefs = write(t.path(), "p.json", r#"{"favorites":["a"]}"#);
         toggle_favourite(&prefs, "b", true).unwrap();
@@ -491,12 +491,12 @@ mod tests {
         let prefs = write(
             t.path(),
             "p.json",
-            r#"{"favorites":[],"from_a_newer_tui":{"x":1}}"#,
+            r#"{"favorites":[],"from_a_newer_version":{"x":1}}"#,
         );
         toggle_favourite(&prefs, "a", true).unwrap();
         let v: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&prefs).unwrap()).unwrap();
-        assert_eq!(v["from_a_newer_tui"]["x"], 1);
+        assert_eq!(v["from_a_newer_version"]["x"], 1);
     }
 
     #[test]
