@@ -110,19 +110,27 @@
       {#snippet main()}
         {#if result}
           {@const r = result}
-          <Card title={r.ok ? r.title : t.failedTitle}>
-            {#if !r.ok}<p class="fail">{r.title}</p>{/if}
-            {#each r.lines as line}<p>{line}</p>{/each}
-          </Card>
-          {#if r.next.length}
-            <Card title={t.next}><ol>{#each r.next as step}<li>{step}</li>{/each}</ol></Card>
-          {/if}
-          {#if r.settings.length}
-            <Card title={t.settingsFollowUp}>
-              <ul>{#each r.settings as s}<li><strong>{s.title}</strong> {s.follow_up}</li>{/each}</ul>
+          {#if r.ok}
+            <!-- One box for the outcome: the title, anything the run said, and
+                 everything left for the player to do, the game settings to check included. -->
+            <section class="ready">
+              <h3><span class="badge" aria-hidden="true">✓</span>{r.title}</h3>
+              {#each r.lines as line}<p>{line}</p>{/each}
+              {#if r.next.length || r.settings.length}
+                <p class="mute">{t.next}</p>
+                <ul>
+                  {#each r.next as step}<li>{step}</li>{/each}
+                  {#each r.settings as s}<li><strong>{s.title}</strong> {s.follow_up}</li>{/each}
+                </ul>
+              {/if}
+            </section>
+          {:else}
+            <Card title={t.failedTitle}>
+              <p class="fail">{r.title}</p>
+              {#each r.lines as line}<p>{line}</p>{/each}
             </Card>
           {/if}
-          {#if current?.steps.length}<Card title={ti.steps[2]}>{@render stepRows()}</Card>{/if}
+          {#if current?.steps.length}<Card title={t.changed}>{@render stepRows()}</Card>{/if}
           {#if r.log}<p class="mute">{t.log}: <code>{r.log}</code></p>{/if}
         {:else}
           <Card title={t.installingCard}>
@@ -140,7 +148,7 @@
 
       {/snippet}
       {#snippet side()}
-        {#if current && current.steps.some((s) => s.details.length)}
+        {#if current && !done && current.steps.some((s) => s.details.length)}
           <Card title={t.logTitle}>
             <ul class="log">
               {#each current.steps as step, i}
@@ -190,5 +198,10 @@
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   .log { display: grid; gap: 4px; font: var(--fs-small) / 1.6 var(--mono); }
   .log .warned { color: var(--brass); }
-  ol, ul:not(.steps):not(.log) { padding-left: 20px; }
+  .ready { padding: 18px 20px; border: 1px solid var(--teal-line); border-radius: var(--r-card); background: var(--teal-bg); }
+  .ready h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: var(--fs-head); font-weight: 600; }
+  .badge { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--teal); color: var(--bg); font-size: 14px; }
+  .ready ul { margin-top: 6px; }
+  .ready li { margin: 6px 0; }
+  ul:not(.steps):not(.log) { padding-left: 20px; }
 </style>

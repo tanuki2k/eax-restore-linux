@@ -249,7 +249,7 @@ export const run = {
   secondsLeft: (n: number) => `Carries on in ${n} s`,
   failedTitle: "That didn't finish",
   next: "What to do next",
-  settingsFollowUp: "Game settings to check",
+  changed: "What changed",
   log: "Full log",
   closeBlocked: "An install is still running. Closing now can leave this game half set up. Wait for it to finish, or quit anyway.",
   quitAnyway: "Quit anyway",
