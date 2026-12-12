@@ -21,7 +21,7 @@ use crate::runlog::{self, RunLog};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub enum Msg {
     Step(String),
@@ -54,16 +54,34 @@ pub struct Finish {
     pub log: Option<String>,
 }
 
+/// How long a step stays on screen before the next one (or the result) takes
+/// its place. Most steps take a blink, and the list flying past reads as
+/// nothing having happened. Not in tests, which would only wait.
+#[cfg(not(test))]
+const MIN_STEP: Duration = Duration::from_millis(400);
+#[cfg(test)]
+const MIN_STEP: Duration = Duration::ZERO;
+
 /// The page's channel. Everything sent down it also goes into the run log.
 #[derive(Clone)]
 struct Out {
     tx: Sender<Msg>,
     log: Option<RunLog>,
     last_step: Arc<Mutex<Option<String>>>,
+    /// When the step on screen came up.
+    stepped: Arc<Mutex<Option<Instant>>>,
 }
 
 impl Out {
     fn send(&self, m: Msg) {
+        if matches!(m, Msg::Step(_) | Msg::Done(_)) {
+            if let Ok(mut at) = self.stepped.lock() {
+                if let Some(since) = *at {
+                    std::thread::sleep(MIN_STEP.saturating_sub(since.elapsed()));
+                }
+                *at = matches!(m, Msg::Step(_)).then(Instant::now);
+            }
+        }
         if let Msg::Step(s) = &m {
             if let Ok(mut l) = self.last_step.lock() {
                 *l = Some(s.clone());
@@ -261,6 +279,7 @@ pub fn start(
             tx,
             log: RunLog::start(&home, &what),
             last_step: Arc::default(),
+            stepped: Arc::default(),
         };
         let mut w = Worker {
             out: out.clone(),
@@ -1039,6 +1058,7 @@ mod launcher_choice_tests {
                 tx,
                 log: None,
                 last_step: Arc::default(),
+                stepped: Arc::default(),
             },
             answers: answer_rx,
             home: PathBuf::from("/nonexistent"),
