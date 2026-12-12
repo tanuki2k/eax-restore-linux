@@ -57,7 +57,8 @@ pub fn override_in_place(
                 super::launcher::target::Launcher::Steam => {
                     v.contains("WINEDLLOVERRIDES") && names_ours(&v)
                 }
-                super::launcher::target::Launcher::Heroic => names_ours(&v),
+                super::launcher::target::Launcher::Heroic
+                | super::launcher::target::Launcher::Irori => names_ours(&v),
             };
             if has {
                 return Some(OverrideKind::Launcher);

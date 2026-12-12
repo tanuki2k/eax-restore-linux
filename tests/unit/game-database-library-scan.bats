@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
-# scan_game_libraries: which installed Steam and Heroic games it lists, under
-# which names, in which order.
+# scan_game_libraries: which installed Steam, Heroic and Irori games it lists,
+# under which names, in which order, and which launcher each came from.
 
 load ../helpers
 
@@ -65,4 +65,168 @@ acf() { # appid name installdir
     run scan_game_libraries
     [ "$status" -eq 1 ]
     [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'Middle Earth' -- '(Steam)')" ]
+}
+
+# ---- Irori ------------------------------------------------------------------
+# _scan_irori_games appends to scan_game_libraries' own locals, so it runs
+# through a wrapper that declares them the same way and prints what it ended up
+# with: display name, ID, install folder, launcher.
+
+irori_scan() { # [install folder another launcher already found]...
+    local names=() meta_names=() paths=() stores=() ids=() vias=() launchers=()
+    local -A steam_names=() gog_names=() exe_ids=()
+    local p i
+    _scan_load_db_names
+    _scan_load_exe_ids
+    for p in "$@"; do
+        names+=("Heroic"); meta_names+=("$(basename "$p")"); paths+=("$p")
+        stores+=("gog"); ids+=("9003"); vias+=(""); launchers+=("heroic")
+    done
+    _scan_irori_games
+    : > "$BATS_TEST_TMPDIR/scanned"
+    for i in "${!names[@]}"; do
+        printf '%s\t%s\t%s\t%s\n' "${names[$i]}" "${ids[$i]}" "$(basename "${paths[$i]}")" "${launchers[$i]}" \
+            >> "$BATS_TEST_TMPDIR/scanned"
+    done
+}
+
+irori_gog() { # <installed.json>
+    mkdir -p "$HOME/.config/irori/stores/gog"
+    printf '%s' "$1" > "$HOME/.config/irori/stores/gog/installed.json"
+}
+
+irori_sideload() { # <library.json>
+    mkdir -p "$HOME/.config/irori/stores/sideload"
+    printf '%s' "$1" > "$HOME/.config/irori/stores/sideload/library.json"
+}
+
+gog_info() { # <folder> <game id> <name>
+    printf '{"gameId":%s,"rootGameId":%s,"name":"%s"}' "$2" "$2" "$3" > "$1/goggame-$2.info"
+}
+
+@test "irori: an Irori GOG install of a database game is listed, and only the ones installed" {
+    irori_gog '{"installed":[
+        {"appName":"9003","install_path":"'$HOME'/Games/Zeta"},
+        {"appName":"9001","install_path":"'$HOME'/Games/GogOnly"},
+        {"appName":"9999","install_path":"'$HOME'/Games/NotInDb"},
+        {"appName":"9003","install_path":"'$HOME'/Games/Gone"}]}'
+    mkdir -p "$HOME/Games/Zeta" "$HOME/Games/GogOnly"
+    irori_scan
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' \
+        'Zeta Quest' 9003 Zeta irori 'Gog Only' 9001 GogOnly irori)" ]
+}
+
+@test "irori: a DLC record sharing its base game's folder adds nothing, and DLC folders come after the base game" {
+    write_db <<'JSON'
+{"schema_version":3,"games":[
+  {"id":"zeta","name":"Zeta Quest","stores":{"gog":{"id":9003}}},
+  {"id":"zeta_dlc","name":"Zeta Quest: Deluxe","stores":{"gog":{"id":9004}}}
+]}
+JSON
+    irori_gog '{"installed":[
+        {"appName":"9004","install_path":"'$HOME'/Games/ZetaDlc","is_dlc":true},
+        {"appName":"9003","install_path":"'$HOME'/Games/Zeta"},
+        {"appName":"9004","install_path":"'$HOME'/Games/Zeta","is_dlc":true}]}'
+    mkdir -p "$HOME/Games/Zeta" "$HOME/Games/ZetaDlc"
+    irori_scan
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' \
+        'Zeta Quest' 9003 Zeta irori 'Zeta Quest: Deluxe' 9004 ZetaDlc irori)" ]
+}
+
+@test "irori: a folder Heroic already found stays Heroic's, and Irori's other games are still added" {
+    irori_gog '{"installed":[
+        {"appName":"9003","install_path":"'$HOME'/Games/Zeta"},
+        {"appName":"9001","install_path":"'$HOME'/Games/GogOnly"}]}'
+    mkdir -p "$HOME/Games/Zeta" "$HOME/Games/GogOnly"
+    irori_scan "$HOME/Games/Zeta"
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' \
+        Heroic 9003 Zeta heroic 'Gog Only' 9001 GogOnly irori)" ]
+}
+
+# A sideloaded install's record has no store ID: its app_name is one Irori made
+# up, and the database has no profiles for a store that isn't Steam or GOG. What
+# is left is the install's own GOG metadata when it has any, else the exe the
+# record launches.
+
+@test "irori: a sideloaded install is listed by the exe its record launches" {
+    write_db <<'JSON'
+{"schema_version":3,"games":[
+  {"id":"hc","name":"Hitman: Contracts","exe":"HitmanContracts.exe","stores":{"gog":{"id":1207660853}}}
+]}
+JSON
+    mkdir -p "$HOME/Games/Hitman"
+    touch "$HOME/Games/Hitman/HitmanContracts.exe"
+    irori_sideload '{"apps":[
+        {"app_name":"x1wUapp8K55TxUdgUuAoBt","title":"Hitman: Contracts","platform":"windows",
+         "executable":"'$HOME'/Games/Hitman/HitmanContracts.exe","install_folder":"'$HOME'/Games/Hitman"},
+        {"app_name":"other","title":"Other","platform":"windows",
+         "executable":"'$HOME'/Games/Other/HitmanContracts.exe"}]}'
+    mkdir -p "$HOME/Games/Other"
+    touch "$HOME/Games/Other/HitmanContracts.exe"
+    irori_scan
+    # The second record has no install folder of its own, so the exe's folder is it.
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' \
+        'Hitman: Contracts' 1207660853 Hitman irori 'Hitman: Contracts' 1207660853 Other irori)" ]
+}
+
+@test "irori: a sideloaded install with GOG metadata of its own is listed by that ID, not its exe" {
+    mkdir -p "$HOME/Games/GogOnly"
+    gog_info "$HOME/Games/GogOnly" 9001 "Gog Only"
+    touch "$HOME/Games/GogOnly/HitmanContracts.exe"
+    irori_sideload '{"apps":[
+        {"app_name":"x1wUapp8K55TxUdgUuAoBt","title":"Hitman: Contracts","platform":"windows",
+         "executable":"'$HOME'/Games/GogOnly/HitmanContracts.exe","install_folder":"'$HOME'/Games/GogOnly"}]}'
+    irori_scan
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' 'Gog Only' 9001 GogOnly irori)" ]
+}
+
+@test "irori: an Epic install is listed by the GOG metadata in its folder" {
+    mkdir -p "$HOME/Games/GogOnly"
+    gog_info "$HOME/Games/GogOnly" 9001 "Gog Only"
+    mkdir -p "$HOME/.config/irori/stores/legendary"
+    printf '{"an-app-name":{"install_path":"%s/Games/GogOnly","title":"Gog Only"}}' "$HOME" \
+        > "$HOME/.config/irori/stores/legendary/installs.json"
+    irori_scan
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' 'Gog Only' 9001 GogOnly irori)" ]
+}
+
+@test "irori: a sideloaded install whose exe the database doesn't list is not listed" {
+    mkdir -p "$HOME/Games/Unknown"
+    touch "$HOME/Games/Unknown/Unknown.exe"
+    irori_sideload '{"apps":[
+        {"app_name":"abc","title":"Unknown","platform":"windows",
+         "executable":"'$HOME'/Games/Unknown/Unknown.exe","install_folder":"'$HOME'/Games/Unknown"}]}'
+    irori_scan
+    [ ! -s "$BATS_TEST_TMPDIR/scanned" ]
+}
+
+@test "irori: two database games sharing an exe, the first one the database lists wins" {
+    write_db <<'JSON'
+{"schema_version":3,"games":[
+  {"id":"first","name":"First Game","exe":"BGMain.exe","stores":{"gog":{"id":9101}}},
+  {"id":"second","name":"Second Game","exe":"BGMain.exe","stores":{"gog":{"id":9102}}}
+]}
+JSON
+    mkdir -p "$HOME/Games/Both"
+    touch "$HOME/Games/Both/BGMain.exe"
+    irori_sideload '{"apps":[
+        {"app_name":"abc","title":"Both","platform":"windows",
+         "executable":"'$HOME'/Games/Both/BGMain.exe","install_folder":"'$HOME'/Games/Both"}]}'
+    irori_scan
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' 'First Game' 9101 Both irori)" ]
+}
+
+@test "the pick tells resolve_exe_folder an Irori install came from Irori" {
+    irori_gog '{"installed":[{"appName":"9003","install_path":"'$HOME'/Games/Zeta"}]}'
+    mkdir -p "$HOME/Games/Zeta"
+    show_game_details_block() { :; }
+    block_if_eax_not_implemented() { :; }
+    block_if_not_rolled_back() { :; }
+    game_eax_gate() { echo "unknown"; }
+    confirm() { return 0; }
+    paged_select() { PAGED_CHOICE=1; }
+    resolve_exe_folder() { printf '%s\t%s\n' "$4" "$5" > "$BATS_TEST_TMPDIR/resolved"; GAME_DIR="$1/system"; }
+    run scan_game_libraries
+    [ "$status" -eq 0 ]
+    [ "$(cat "$BATS_TEST_TMPDIR/resolved")" == "$(printf 'gog\tirori')" ]
 }

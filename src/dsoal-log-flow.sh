@@ -2,11 +2,12 @@
 # DSOAL LOGGING (Tools → [D]SOAL logging)
 # ==============================================================================
 # Turns the sound logs on or off for one game by setting variables in its Steam
-# launch options or Heroic environment variables — what you'd otherwise type in
-# by hand to see what a game asks the audio fix to do. OpenAL Soft's log
-# (ALSOFT_LOGLEVEL 3 and ALSOFT_LOGFILE, openal.log) is always set; DSOAL's
-# (DSOAL_LOGLEVEL and DSOAL_LOGFILE, dsoal.log) too when DSOAL is installed in
-# the game folder. DSOAL_LOGLEVEL is one less than DSOAL's internal level: 3 traces startup
+# launch options, Heroic environment variables or Irori game settings — what
+# you'd otherwise type in by hand to see what a game asks the audio fix to do.
+# OpenAL Soft's log (ALSOFT_LOGLEVEL 3 and ALSOFT_LOGFILE, openal.log) is always
+# set; DSOAL's (DSOAL_LOGLEVEL and DSOAL_LOGFILE, dsoal.log) too when DSOAL is
+# installed in the game folder. DSOAL_LOGLEVEL is one less than DSOAL's internal
+# level: 3 traces startup
 # and the API calls, 4 (Debug) adds every EAX property call, which is what
 # shows which EAX version a game actually uses. Changes nothing else, and
 # isn't recorded in the install manifest: running this again turns it off,
@@ -82,10 +83,10 @@ if [ -n "$DSOAL_LOG_MODE" ]; then
         alsoft_log_level="$(launch_options_log_value "$dsoal_log_opts" ALSOFT LEVEL)"
         alsoft_log_file="$(launch_options_log_value "$dsoal_log_opts" ALSOFT FILE)"
     else
-        dsoal_log_level="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" DSOAL_LOGLEVEL)"
-        dsoal_log_file="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" DSOAL_LOGFILE)"
-        alsoft_log_level="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGLEVEL)"
-        alsoft_log_file="$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGFILE)"
+        dsoal_log_level="$(launcher_env_get DSOAL_LOGLEVEL)"
+        dsoal_log_file="$(launcher_env_get DSOAL_LOGFILE)"
+        alsoft_log_level="$(launcher_env_get ALSOFT_LOGLEVEL)"
+        alsoft_log_file="$(launcher_env_get ALSOFT_LOGFILE)"
         [[ "$dsoal_log_level" == __*__ ]] && dsoal_log_level=""
         [[ "$dsoal_log_file" == __*__ ]] && dsoal_log_file=""
         [[ "$alsoft_log_level" == __*__ ]] && alsoft_log_level=""
@@ -161,17 +162,17 @@ if [ -n "$DSOAL_LOG_MODE" ]; then
     else
         if [ "$dsoal_log_action" == "add" ]; then
             { [ -z "$dsoal_log_has_dsoal" ] \
-                || { heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" DSOAL_LOGLEVEL "$dsoal_log_level" \
-                    && heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" DSOAL_LOGFILE "$dsoal_log_wine"; }; } \
-                && heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGLEVEL "$alsoft_log_level" \
-                && heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGFILE "$alsoft_log_wine" \
-                && [ "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" ALSOFT_LOGLEVEL)" == "$alsoft_log_level" ] \
+                || { launcher_env_set DSOAL_LOGLEVEL "$dsoal_log_level" \
+                    && launcher_env_set DSOAL_LOGFILE "$dsoal_log_wine"; }; } \
+                && launcher_env_set ALSOFT_LOGLEVEL "$alsoft_log_level" \
+                && launcher_env_set ALSOFT_LOGFILE "$alsoft_log_wine" \
+                && [ "$(launcher_env_get ALSOFT_LOGLEVEL)" == "$alsoft_log_level" ] \
                 || dsoal_log_ok=0
         else
             for dsoal_log_var in DSOAL_LOGLEVEL DSOAL_LOGFILE ALSOFT_LOGLEVEL ALSOFT_LOGFILE; do
-                case "$(heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$dsoal_log_var")" in
+                case "$(launcher_env_get "$dsoal_log_var")" in
                     __ABSENT__|__NOAPP__) ;;
-                    *) heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$dsoal_log_var" __DELETE__ || dsoal_log_ok=0 ;;
+                    *) launcher_env_set "$dsoal_log_var" __DELETE__ || dsoal_log_ok=0 ;;
                 esac
             done
         fi

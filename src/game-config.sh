@@ -739,7 +739,7 @@ config_display_value() {
 # Usage: game_install_root
 # The game's install root, for "game_root:" locations: the folder the library
 # scan matched, else the steamapps/common/<Game> folder GAME_DIR sits in, else
-# the Heroic install_path GAME_DIR sits in, else GAME_DIR itself.
+# the Heroic or Irori install_path GAME_DIR sits in, else GAME_DIR itself.
 game_install_root() {
     if [ -n "${GAME_INSTALL_ROOT:-}" ] && { [ "$GAME_DIR" == "$GAME_INSTALL_ROOT" ] || [[ "$GAME_DIR" == "$GAME_INSTALL_ROOT"/* ]]; }; then
         echo "$GAME_INSTALL_ROOT"; return
@@ -748,12 +748,18 @@ game_install_root() {
         local rest="${GAME_DIR#*/steamapps/common/}"
         echo "${GAME_DIR%%/steamapps/common/*}/steamapps/common/${rest%%/*}"; return
     fi
-    local json path best=""
+    local runner rec json path best=""
     while IFS= read -r json; do
         while IFS= read -r path; do
             [ -n "$path" ] && { [ "$GAME_DIR" == "$path" ] || [[ "$GAME_DIR" == "$path"/* ]]; } && [ ${#path} -gt ${#best} ] && best="$path"
         done < <(jq -r '.. | objects | (.install_path // .installPath // empty)' "$json" 2>/dev/null)
     done < <(heroic_installed_jsons)
+    while IFS=$'\t' read -r runner rec; do
+        while IFS= read -r path; do
+            path="${path%/}"
+            [ -n "$path" ] && { [ "$GAME_DIR" == "$path" ] || [[ "$GAME_DIR" == "$path"/* ]]; } && [ ${#path} -gt ${#best} ] && best="$path"
+        done < <(irori_records "$runner" "$rec" | cut -d$'\x1f' -f1)
+    done < <(irori_record_files)
     echo "${best:-$GAME_DIR}"
 }
 
@@ -819,6 +825,7 @@ resolve_config_file() {
 current_profile() {
     KG_ID=""; KG_STORE=""
     if [ "$LAUNCHER_TYPE" == "1" ]; then KG_ID="$APPID"; KG_STORE="steam"
+    elif [ -n "${IRORI_APP_NAME:-}" ]; then KG_ID="$IRORI_APP_NAME"; KG_STORE="${IRORI_STORE:-gog}"
     else KG_ID="${HEROIC_APP_NAME:-}"; KG_STORE="gog"; fi
     [ -n "$KG_ID" ] && ensure_game_database || return 1
     jq -e --arg id "$KG_ID" --arg store "$KG_STORE" \

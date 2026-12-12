@@ -1,6 +1,6 @@
-//! Where the launchers keep their files: `xdg_home`, `steam_roots` and
-//! `heroic_roots` from `src/common.sh` and `src/detection.sh`. Every function
-//! takes `home` so tests can use a fake one.
+//! Where the launchers keep their files: `xdg_home`, `steam_roots`,
+//! `heroic_roots` and `irori_roots` from `src/common.sh` and
+//! `src/detection.sh`. Every function takes `home` so tests can use a fake one.
 
 use std::path::{Path, PathBuf};
 
@@ -68,6 +68,17 @@ pub fn heroic_dirs(home: &Path) -> [PathBuf; 2] {
     ]
 }
 
+/// Irori's config folders, native then Flatpak, on the same terms. Both can
+/// exist side by side, each with its own libraries and per-game settings, so
+/// every lookup walks both. Irori's portable layouts aren't covered: the
+/// script only knows the default folders.
+pub fn irori_dirs(home: &Path) -> [PathBuf; 2] {
+    [
+        xdg_home(home, false).join("irori"),
+        home.join(".var/app/app.irori.Irori/config/irori"),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,5 +108,10 @@ mod tests {
         let home = Path::new("/nowhere/home");
         assert_eq!(xdg_home(home, true), home.join(".local/share"));
         assert_eq!(heroic_dirs(home)[0], home.join(".config/heroic"));
+        assert_eq!(irori_dirs(home)[0], home.join(".config/irori"));
+        assert_eq!(
+            irori_dirs(home)[1],
+            home.join(".var/app/app.irori.Irori/config/irori")
+        );
     }
 }

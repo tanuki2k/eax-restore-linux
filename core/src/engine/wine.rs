@@ -2,8 +2,8 @@
 //! game (Proton's own Wine, inside the Steam Runtime), or the Wine build
 //! Heroic runs the game with. Ports of `apply_registry_patch`,
 //! `flush_wine_registry`, `install_openal_runtime`,
-//! `steam_prefix_for_appid`, `resolve_heroic_runner` and the architecture
-//! check in `select_architecture`.
+//! `steam_prefix_for_appid`, `resolve_heroic_runner`, `resolve_irori_runner`
+//! and the architecture check in `select_architecture`.
 
 use serde_json::Value;
 use std::io::Write;
@@ -379,14 +379,15 @@ fn steam_prefix_from_protontricks(protontricks: &[String], app_id: &str) -> Opti
     (!p.as_os_str().is_empty() && p.join("drive_c").is_dir()).then_some(p)
 }
 
-/// The Wine build Heroic runs a game with, from its GamesConfig file.
+/// The Wine build a launcher runs a game with, from the settings file that
+/// names it: Heroic's GamesConfig or an Irori settings file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HeroicRunner {
-    /// `wine` or `proton`, as Heroic records it.
+    /// `wine` or `proton`, as the launcher records it.
     pub kind: String,
-    /// The name Heroic's Wine Version list shows.
+    /// The name the launcher's Wine Version list shows.
     pub name: String,
-    /// The binary Heroic records.
+    /// The binary the launcher records.
     pub bin: String,
     /// The wine binary to use, when it was found.
     pub wine: Option<PathBuf>,
@@ -438,11 +439,26 @@ pub fn heroic_runner(json: &Path) -> Option<HeroicRunner> {
         Some(other) => other.to_string(),
     };
     let (kind, bin, name, server) = (text("type"), text("bin"), text("name"), text("wineserver"));
+    let (wine, wineserver) = wine_pair(&kind, &bin, &server);
+    Some(HeroicRunner {
+        kind,
+        name,
+        bin,
+        wine,
+        wineserver,
+    })
+}
+
+/// The wine and wineserver binaries a launcher's `wineVersion` names: a Proton
+/// build keeps them under files/bin or dist/bin, a Wine build's wineserver sits
+/// next to its wine. Both are `None` when the recorded wine isn't there, so a
+/// game never runs on a Wine the launcher doesn't have.
+fn wine_pair(kind: &str, bin: &str, server: &str) -> (Option<PathBuf>, Option<PathBuf>) {
     let mut wine = None;
-    let mut wineserver = PathBuf::from(&server);
-    match kind.as_str() {
+    let mut wineserver = PathBuf::from(server);
+    match kind {
         "proton" => {
-            let dir = Path::new(&bin).parent().unwrap_or(Path::new(""));
+            let dir = Path::new(bin).parent().unwrap_or(Path::new(""));
             for d in ["files/bin", "dist/bin"] {
                 let w = dir.join(d).join("wine");
                 if is_executable(&w) {
@@ -453,11 +469,11 @@ pub fn heroic_runner(json: &Path) -> Option<HeroicRunner> {
             }
         }
         "wine" => {
-            if is_executable(Path::new(&bin)) {
-                wine = Some(PathBuf::from(&bin));
+            if is_executable(Path::new(bin)) {
+                wine = Some(PathBuf::from(bin));
             }
             if server.is_empty() {
-                wineserver = Path::new(&bin)
+                wineserver = Path::new(bin)
                     .parent()
                     .unwrap_or(Path::new(""))
                     .join("wineserver");
@@ -465,13 +481,8 @@ pub fn heroic_runner(json: &Path) -> Option<HeroicRunner> {
         }
         _ => {}
     }
-    Some(HeroicRunner {
-        kind,
-        name,
-        bin,
-        wineserver: (wine.is_some() && is_executable(&wineserver)).then_some(wineserver),
-        wine,
-    })
+    let wineserver = (wine.is_some() && is_executable(&wineserver)).then_some(wineserver);
+    (wine, wineserver)
 }
 
 /// Which GamesConfig file to read a Heroic game's runner from: its own when
@@ -489,6 +500,65 @@ pub fn heroic_runner_config(
         }
     }
     heroic_configs_for_prefix(home, prefix).into_iter().next()
+}
+
+/// Which settings file to read an Irori game's runner from: its own when that
+/// names a Wine binary, else Irori's global one, which is where a game without
+/// its own settings takes its Wine version from.
+pub fn irori_runner_config(root: &Path, runner: &str, id: &str) -> PathBuf {
+    let own = root
+        .join("games")
+        .join(runner)
+        .join(format!("{}.json", super::launcher::irori::sanitize(id)));
+    if irori_names_a_wine(&own) {
+        own
+    } else {
+        root.join("settings.json")
+    }
+}
+
+/// Whether an Irori settings file's `wineVersion` names a Wine binary, the way
+/// `resolve_irori_runner`'s `jq -e '(.wineVersion // {}) | (.bin // "") != ""'`
+/// decides it: an entry without one counts as unset.
+fn irori_names_a_wine(json: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(json) else {
+        return false;
+    };
+    let Ok(v) = serde_json::from_str::<Value>(&text) else {
+        return false;
+    };
+    match v
+        .get("wineVersion")
+        .and_then(Value::as_object)
+        .and_then(|o| o.get("bin"))
+    {
+        // jq's `// ""` reads null and false as absent, and the comparison
+        // that follows only ever looks for the empty string.
+        None | Some(Value::Null) | Some(Value::Bool(false)) => false,
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(_) => true,
+    }
+}
+
+/// Reads the runner from an Irori settings file, whose `wineVersion` sits flat
+/// at the top level rather than nested in a config object.
+pub fn irori_runner(json: &Path) -> Option<HeroicRunner> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(json).ok()?).ok()?;
+    let wv = v.get("wineVersion")?.as_object()?;
+    let text = |k: &str| match wv.get(k) {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Null) | Some(Value::Bool(false)) | None => String::new(),
+        Some(other) => other.to_string(),
+    };
+    let (kind, bin, name, server) = (text("type"), text("bin"), text("name"), text("wineserver"));
+    let (wine, wineserver) = wine_pair(&kind, &bin, &server);
+    Some(HeroicRunner {
+        kind,
+        name,
+        bin,
+        wine,
+        wineserver,
+    })
 }
 
 /// A Windows executable's kind, the way `file` tells PE32 from PE32+.

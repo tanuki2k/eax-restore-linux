@@ -416,8 +416,9 @@ EOF
         with_companion "$i" install_companion_prefix "$i"
     done
 
-    # Step 10's launcher choice: Steam launch options / Heroic environment
-    # variables. Drops back to manual instructions if it can't be written.
+    # Step 10's launcher choice: Steam launch options / Irori DLL overrides /
+    # Heroic environment variables. Drops back to manual instructions if it
+    # can't be written.
     CPU_LIMIT_SET=""
     apply_launcher_override
     carry_launcher_lines
@@ -446,8 +447,14 @@ EOF
         print_paragraph "Fix the cause (usually a read-only drive or folder permissions), then run the" \
             "script again, or choose (u)ninstall to remove what was deployed."
         if [ -n "${OVERRIDE_PATCH_FAILED:-}" ]; then
-            print_paragraph "Until then, you can set the DLL override by hand:" \
-                "  $( [ "$LAUNCHER_TYPE" == "1" ] && echo "Steam Launch Options: WINEDLLOVERRIDES=\"${PRIMARY_DLL_NAME}=n,b\" %command%" || echo "Heroic Environment Variable: WINEDLLOVERRIDES = ${PRIMARY_DLL_NAME}=n,b" )"
+            if [ "$LAUNCHER_TYPE" == "1" ]; then
+                manual_override="Steam Launch Options: WINEDLLOVERRIDES=\"${PRIMARY_DLL_NAME}=n,b\" %command%"
+            elif [ "$LAUNCHER_TYPE" == "3" ]; then
+                manual_override="Irori's game settings (Compatibility layer -> DLL overrides): ${PRIMARY_DLL_NAME}, mode n,b"
+            else
+                manual_override="Heroic Environment Variable: WINEDLLOVERRIDES = ${PRIMARY_DLL_NAME}=n,b"
+            fi
+            print_paragraph "Until then, you can set the DLL override by hand:" "  $manual_override"
         fi
         exit 1
     fi
@@ -466,7 +473,11 @@ EOF
             || print_final_step 2 "In-Game Settings:" "Go to Audio settings and enable 'EAX', '3D Sound', or 'Hardware Acceleration'."
     else
         print_result "${BOLD}Final Steps to activate EAX:" "$YELLOW"
-        print_final_step 1 "Set the Override:" "Apply the WINEDLLOVERRIDES rule (see below)."
+        if [ "$LAUNCHER_TYPE" == "3" ]; then
+            print_final_step 1 "Set the Override:" "Add the DLL override in Irori's game settings (see below)."
+        else
+            print_final_step 1 "Set the Override:" "Apply the WINEDLLOVERRIDES rule (see below)."
+        fi
         print_companion_final_steps
         print_final_step 2 "Launch the game:" "Start the game as you normally would."
         game_audio_settings_done \
@@ -477,6 +488,10 @@ EOF
         if [ "$LAUNCHER_TYPE" == "1" ]; then
             echo -e "${BOLD}Steam Launch Options:${NC}"
             echo -e "${CYAN}WINEDLLOVERRIDES=\"$OVERRIDE_VALUE\" %command%${NC}"
+        elif [ "$LAUNCHER_TYPE" == "3" ]; then
+            echo -e "${BOLD}Irori's game settings (Compatibility layer -> DLL overrides):${NC}"
+            echo -e "DLL:   ${CYAN}${PRIMARY_DLL_NAME}${NC}"
+            echo -e "Mode:  ${CYAN}n,b${NC}"
         else
             echo -e "${BOLD}Heroic Environment Variable:${NC}"
             echo -e "Name:  ${CYAN}WINEDLLOVERRIDES${NC}"

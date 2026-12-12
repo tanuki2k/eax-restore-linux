@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 pub enum Status {
     /// The fix is installed (a live manifest in the game's folder).
     Installed,
-    /// In a Steam or Heroic library here, without the fix.
+    /// In a Steam, Heroic or Irori library here, without the fix.
     OnThisPc,
     /// In the database, not found here.
     NotOnThisPc,
@@ -29,7 +29,8 @@ pub struct Entry {
     /// None for a manual game the database doesn't list.
     pub game: Option<Game>,
     pub store: Option<StoreKind>,
-    /// "Lutris", "Bottles" or "Faugus" when one of them runs this copy.
+    /// "Heroic", "Irori", "Lutris", "Bottles" or "Faugus" when one of them
+    /// runs this copy.
     pub via: Option<&'static str>,
     /// The game's folder: the install's folder when installed, else the store's.
     pub path: Option<PathBuf>,
@@ -163,6 +164,12 @@ pub fn build_from(
     };
     if on("heroic") {
         found.extend(library::scan_heroic(home, &gog_ids));
+    }
+    // Irori can record an install Heroic already recorded, and it stays one
+    // entry: the folders the scans above found are not listed again.
+    if on("irori") {
+        let seen: BTreeSet<PathBuf> = found.iter().map(|f| f.path.clone()).collect();
+        found.extend(library::scan_irori(home, &gog_ids, &exe_ids, &seen));
     }
     found.extend(
         library::scan_wine_launchers(home, &gog_ids, &exe_ids)

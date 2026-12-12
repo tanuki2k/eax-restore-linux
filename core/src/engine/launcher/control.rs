@@ -80,6 +80,7 @@ fn is_launcher(p: &Proc, l: Launcher) -> bool {
     match l {
         Launcher::Steam => p.name == "steam",
         Launcher::Heroic => is_heroic(&p.args),
+        Launcher::Irori => false,
     }
 }
 
@@ -177,6 +178,7 @@ impl Control {
         let name = match self.launcher {
             Launcher::Steam => "steam",
             Launcher::Heroic => "heroic",
+            Launcher::Irori => "irori",
         };
         on_path(name).map(|_| vec![name.to_string()])
     }
@@ -223,6 +225,9 @@ impl Control {
                             .status();
                     }
                 }
+            }
+            (Launcher::Irori, _) => {
+                // Irori has no CLI close mechanism yet.
             }
         }
         let start = Instant::now();
@@ -275,7 +280,7 @@ fn game_running_in(procs: &[Proc], l: Launcher, me: u32) -> bool {
         Launcher::Steam => procs
             .iter()
             .any(|p| p.args.contains("reaper SteamLaunch") && !ours(p.pid)),
-        Launcher::Heroic => {
+        Launcher::Heroic | Launcher::Irori => {
             let roots: HashSet<u32> = procs
                 .iter()
                 .filter(|p| is_heroic(&p.args) && !ours(p.pid))

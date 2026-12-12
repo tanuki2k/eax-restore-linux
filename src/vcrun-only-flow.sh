@@ -163,7 +163,7 @@ else
             menu_keys=()
             echo -e "\n${WHITE}What would you like to do?${NC}\n"
             if [ -n "$GAME_DATABASE_FILE" ]; then
-                print_key_option "[S]can your Steam/Heroic library"; menu_keys+=(s)
+                print_key_option "[S]can your Steam/Heroic/Irori library"; menu_keys+=(s)
             fi
             if gui_picker_available; then
                 print_key_option "[B]rowse for the game folder"; menu_keys+=(b)

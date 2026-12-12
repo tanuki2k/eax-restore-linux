@@ -11,7 +11,7 @@ This is a hobby project: one Bash script and a database of games. Contributions 
 
 ## Reporting bugs
 
-[Open an issue](../../issues/new) and tell me which game and launcher you were using (Steam/Proton or Heroic/Wine), what went wrong and the exact error message if there was one. If you can, paste the relevant part of the script's output. The log file helps even more, and [Troubleshooting](docs/script/troubleshooting.md) says where it is.
+[Open an issue](../../issues/new) and tell me which game and launcher you were using (Steam/Proton, Heroic/Wine or Irori), what went wrong and the exact error message if there was one. If you can, paste the relevant part of the script's output. The log file helps even more, and [Troubleshooting](docs/script/troubleshooting.md) says where it is.
 
 ## Suggesting enhancements
 
@@ -21,7 +21,7 @@ Open an issue and describe what you were trying to do. If it only matters for on
 
 1. Fork the repo, branch from `dev` and open your pull request against `dev`. `dev` is where everything is developed. `main` is the stable branch the releases come from, and it only gets fixes and game data that have been through `dev` first.
 2. Keep each PR to one fix or feature. Unrelated changes bundled together are hard to review.
-3. Test on a real game install when you can. The script has a lot of branches that depend on the environment (Steam or Heroic, 32 or 64-bit, Proton or native Wine), and a syntax check won't catch them.
+3. Test on a real game install when you can. The script has a lot of branches that depend on the environment (Steam, Heroic or Irori, 32 or 64-bit, Proton or native Wine), and a syntax check won't catch them.
 4. Run `./build.sh && bash -n dist/eax-restore-linux.sh && tests/run.sh`, after installing `bats` (and GNU `parallel`, which runs them several at a time). CI also runs shellcheck and the profiler's Python tests. If you touched `data/`, `tools/` or `game-database.json`, it runs the game database checks as well. A bug fix should come with a test.
 5. Say in the PR description what you tested.
 

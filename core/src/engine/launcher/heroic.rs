@@ -16,7 +16,7 @@ pub enum EnvValue {
     Set(String),
 }
 
-fn text(v: &Value) -> Option<String> {
+pub fn text(v: &Value) -> Option<String> {
     match v {
         // jq's `// "__ABSENT__"` also catches false.
         Value::Null | Value::Bool(false) => None,

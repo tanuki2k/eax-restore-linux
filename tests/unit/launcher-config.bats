@@ -1,11 +1,14 @@
 #!/usr/bin/env bats
 # Launch-option text handling (WINEDLLOVERRIDES merge, DSOAL log variables),
-# Steam localconfig.vdf and Heroic GamesConfig editing.
+# Steam localconfig.vdf, Heroic GamesConfig and Irori game settings editing.
 
 load ../helpers
 
 setup() {
     load_script_functions
+    # launcher_override_target names an Irori game's settings file the way
+    # detection.sh's irori_sanitize does.
+    load_src detection
     F="$BATS_TEST_TMPDIR/file"
 }
 
@@ -244,6 +247,205 @@ make_heroic() {
     run heroic_set_env "$F" MyGame K V
     [ "$status" -ne 0 ]
     [ "$(cat "$F")" == "not json" ]
+}
+
+# ---- Irori game settings ----------------------------------------------------
+
+make_irori() {
+    printf '%s' '{"winePrefix":"~/p","enviromentOptions":[{"key":"FOO","value":"1"}]}' > "$F"
+}
+
+@test "irori: reads a variable, __ABSENT__ for a missing file, __NOAPP__ for a file that isn't settings" {
+    make_irori
+    [ "$(irori_get_env "$F" FOO)" == "1" ]
+    [ "$(irori_get_env "$F" BAR)" == "__ABSENT__" ]
+    [ "$(irori_get_env "$BATS_TEST_TMPDIR/missing" FOO)" == "__ABSENT__" ]
+    printf '%s' '["not","settings"]' > "$F"
+    [ "$(irori_get_env "$F" FOO)" == "__NOAPP__" ]
+    printf 'not json' > "$F"
+    [ "$(irori_get_env "$F" FOO)" == "__NOAPP__" ]
+}
+
+@test "irori: set adds, updates and keeps the game's other settings" {
+    make_irori
+    irori_set_override "$F" 'dsound=n,b'
+    irori_set_env "$F" FOO 2
+    [ "$(irori_get_override "$F")" == "dsound=n,b" ]
+    [ "$(irori_get_env "$F" FOO)" == "2" ]
+    [ "$(jq -r '.winePrefix' "$F")" == "~/p" ]
+}
+
+@test "irori: set override creates a missing settings file" {
+    local f="$BATS_TEST_TMPDIR/new/1207658995.json"
+    irori_set_override "$f" 'dsound=n,b'
+    [ "$(irori_get_override "$f")" == "dsound=n,b" ]
+    [ "$(jq -r '.iroriDllOverrides[0].dll' "$f")" == "dsound" ]
+}
+
+@test "irori: __DELETE__ drops the override and keeps the environment variables" {
+    make_irori
+    irori_set_override "$F" 'dsound=n,b'
+    irori_set_override "$F" __DELETE__
+    [ "$(irori_get_override "$F")" == "__ABSENT__" ]
+    [ "$(jq 'has("iroriDllOverrides")' "$F")" == "false" ]
+    [ "$(irori_get_env "$F" FOO)" == "1" ]
+}
+
+@test "irori: __DELETE__ on a variable drops only that variable" {
+    make_irori
+    irori_set_env "$F" FOO __DELETE__
+    [ "$(irori_get_env "$F" FOO)" == "__ABSENT__" ]
+    [ "$(jq -r '.winePrefix' "$F")" == "~/p" ]
+}
+
+@test "irori: a grouped rule becomes one object per DLL, as Irori's own UI stores them" {
+    make_irori
+    irori_set_override "$F" 'dsound,openal32=n,b;winmm=b'
+    [ "$(jq -c '.iroriDllOverrides' "$F")" == \
+        '[{"dll":"dsound","mode":"n,b"},{"dll":"openal32","mode":"n,b"},{"dll":"winmm","mode":"b"}]' ]
+}
+
+@test "irori: an empty value clears the override list" {
+    make_irori
+    irori_set_override "$F" 'dsound=n,b'
+    irori_set_override "$F" ''
+    [ "$(irori_get_override "$F")" == "__ABSENT__" ]
+    [ "$(jq -c '.iroriDllOverrides' "$F")" == "[]" ]
+}
+
+@test "irori: a game Irori hasn't written settings for gets an empty object to fill in" {
+    local f="$BATS_TEST_TMPDIR/new/1207658995.json"
+    irori_set_env "$f" FOO 1
+    [ "$(jq -c . "$f")" == '{"enviromentOptions":[{"key":"FOO","value":"1"}]}' ]
+}
+
+@test "irori: no trailing newline is added (Irori writes none)" {
+    make_irori
+    irori_set_env "$F" BAR 1
+    [ "$(tail -c1 "$F" | xxd -p)" == "7d" ]
+}
+
+@test "irori: setting the value it already has leaves the file byte-identical" {
+    make_irori
+    irori_set_override "$F" 'dsound=n,b'
+    cp "$F" "$F.orig"
+    irori_set_override "$F" 'dsound=n,b'
+    cmp "$F" "$F.orig"
+}
+
+@test "irori: a file that isn't JSON is left alone, its set fails and no temp file is left" {
+    printf 'not json' > "$F"
+    run irori_set_env "$F" K V
+    [ "$status" -ne 0 ]
+    [ "$(cat "$F")" == "not json" ]
+    [ -z "$(ls -A "$BATS_TEST_TMPDIR" | grep -F eax-restore-irori)" ]
+}
+
+# ---- which launcher's settings the override goes in -------------------------
+
+# An Irori game: its own settings file, the way Irori names it.
+irori_target() {
+    IRORI_ROOT="$BATS_TEST_TMPDIR/irori"
+    IRORI_RUNNER=gog
+    IRORI_GAME_ID=1207658995
+    LAUNCHER_TYPE=3
+    mkdir -p "$IRORI_ROOT/games/gog"
+    printf '%s' '{}' > "$IRORI_ROOT/games/gog/1207658995.json"
+}
+
+@test "override target: an Irori game's own settings file, named the way Irori names it" {
+    irori_target
+    launcher_override_target
+    [ "$OVERRIDE_LAUNCHER" == "irori" ]
+    [ "$OVERRIDE_ID" == "1207658995" ]
+    [ "$OVERRIDE_FILE" == "$IRORI_ROOT/games/gog/1207658995.json" ]
+}
+
+@test "override target: a game whose file isn't settings has nowhere to put the override" {
+    irori_target
+    printf '%s' '["not","settings"]' > "$IRORI_ROOT/games/gog/1207658995.json"
+    ! launcher_override_target
+    [ -z "$OVERRIDE_FILE" ]
+}
+
+@test "override target: an Irori game Irori can't place isn't an Irori target" {
+    irori_target
+    IRORI_RUNNER=""
+    ! launcher_override_target
+    [ -z "$OVERRIDE_LAUNCHER" ]
+}
+
+@test "override get and set: through the target, to the Irori file" {
+    irori_target
+    launcher_override_target
+    launcher_override_set 'dsound=n,b'
+    [ "$(launcher_override_get)" == "dsound=n,b" ]
+    [ "$(jq -r '.iroriDllOverrides[0].dll' "$IRORI_ROOT/games/gog/1207658995.json")" == "dsound" ]
+}
+
+@test "env get and set: the target's Irori variables, added and removed" {
+    irori_target
+    launcher_override_target
+    launcher_env_set DSOAL_LOGLEVEL 3
+    [ "$(launcher_env_get DSOAL_LOGLEVEL)" == "3" ]
+    launcher_env_set DSOAL_LOGFILE 'Z:/g/dsoal.log'
+    launcher_env_set DSOAL_LOGLEVEL __DELETE__
+    [ "$(launcher_env_get DSOAL_LOGLEVEL)" == "__ABSENT__" ]
+    [ "$(launcher_env_get DSOAL_LOGFILE)" == "Z:/g/dsoal.log" ]
+}
+
+# ---- the sound log steps ----------------------------------------------------
+
+# They read and write through the target, so an Irori game's own settings file
+# is reached the way Heroic's per-app entry is.
+
+@test "sound log: an Irori game's logging variables are seen and taken out" {
+    irori_target
+    launcher_override_target
+    printf '%s' '{"winePrefix":"/p","enviromentOptions":[]}' > "$OVERRIDE_FILE"
+    launcher_env_set DSOAL_LOGLEVEL 4
+    launcher_env_set ALSOFT_LOGLEVEL 3
+    run sound_log_is_on
+    [ "$status" -eq 0 ]
+    run sound_log_remove
+    [ "$status" -eq 0 ]
+    ! sound_log_is_on
+    # The game's own settings stay, and nothing of the log is left behind.
+    [ "$(jq -r '.winePrefix' "$OVERRIDE_FILE")" == "/p" ]
+    [ "$(jq -c '.enviromentOptions' "$OVERRIDE_FILE")" == "[]" ]
+}
+
+@test "sound log: an Irori game's logging variables are saved and put back" {
+    irori_target
+    launcher_override_target
+    printf '%s' '{"enviromentOptions":[]}' > "$OVERRIDE_FILE"
+    launcher_env_set DSOAL_LOGLEVEL 4
+    launcher_env_set DSOAL_LOGFILE 'Z:/g/dsoal.log'
+    launcher_env_set ALSOFT_LOGLEVEL 3
+    sound_log_save
+    [ "${SOUND_LOG_SAVED[0]}" == "4" ]
+    [ "${SOUND_LOG_SAVED[1]}" == "Z:/g/dsoal.log" ]
+    [ "${SOUND_LOG_SAVED[2]}" == "3" ]
+    [ -z "${SOUND_LOG_SAVED[3]}" ]
+    sound_log_remove
+    run sound_log_restore
+    [ "$status" -eq 0 ]
+    [ "$(launcher_env_get DSOAL_LOGLEVEL)" == "4" ]
+    [ "$(launcher_env_get DSOAL_LOGFILE)" == "Z:/g/dsoal.log" ]
+}
+
+@test "sound log: a Heroic game's logging variables are seen and taken out" {
+    make_heroic
+    OVERRIDE_LAUNCHER=heroic
+    OVERRIDE_FILE="$F"
+    OVERRIDE_ID=MyGame
+    launcher_env_set DSOAL_LOGLEVEL 4
+    run sound_log_is_on
+    [ "$status" -eq 0 ]
+    run sound_log_remove
+    [ "$status" -eq 0 ]
+    ! sound_log_is_on
+    [ "$(heroic_get_env "$F" MyGame FOO)" == "1" ]
 }
 
 # ---- from the script audits --------------------------------------------------

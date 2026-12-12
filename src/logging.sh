@@ -21,11 +21,14 @@ BUG_REPORT_URL="https://github.com/tanuki2k/eax-restore-linux/issues/new?templat
 BUG_REPORT_PAGE="https://github.com/tanuki2k/eax-restore-linux/issues"
 
 write_log_header() {
-    local distro heroic_kind steam_kind
+    local distro heroic_kind irori_kind steam_kind
     distro=$(. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-$NAME}")
     heroic_kind=""
     [ -d "$(xdg_home config)/heroic" ] && heroic_kind="native"
     [ -d "$HOME/.var/app/com.heroicgameslauncher.hgl/config/heroic" ] && heroic_kind="${heroic_kind:+$heroic_kind + }flatpak"
+    irori_kind=""
+    [ -d "$(xdg_home config)/irori" ] && irori_kind="native"
+    [ -d "$HOME/.var/app/app.irori.Irori/config/irori" ] && irori_kind="${irori_kind:+$irori_kind + }flatpak"
     steam_kind=""
     { [ -d "$HOME/.steam/steam" ] || [ -d "$HOME/.local/share/Steam" ]; } && steam_kind="native"
     [ -d "$HOME/.var/app/com.valvesoftware.Steam" ] && steam_kind="${steam_kind:+$steam_kind + }flatpak"
@@ -39,6 +42,7 @@ write_log_header() {
         echo "Desktop:         ${XDG_CURRENT_DESKTOP:-unknown} (${XDG_SESSION_TYPE:-unknown})"
         echo "Steam install:   ${steam_kind:-not found}"
         echo "Heroic install:  ${heroic_kind:-not found}"
+        echo "Irori install:   ${irori_kind:-not found}"
         echo "wine:            $(command -v wine &>/dev/null && wine --version 2>/dev/null || echo 'not in PATH')"
         echo "winetricks:      $(command -v winetricks &>/dev/null && winetricks --version 2>/dev/null | head -n 1 || echo 'not in PATH')"
         if command -v protontricks &>/dev/null; then echo "protontricks:    $(protontricks --version 2>/dev/null | head -n 1) (native)"
@@ -73,6 +77,11 @@ write_log_summary() {
         if [ -n "$heroic_conf" ]; then
             runner="${runner:+$runner; }Heroic runner: $(grep -A3 '"wineVersion"' "$heroic_conf" | grep '"name"' | head -n 1 | awk -F '"' '{print $4}') [$(grep -A3 '"wineVersion"' "$heroic_conf" | grep '"type"' | head -n 1 | awk -F '"' '{print $4}')]"
         fi
+        # Irori's wineVersion sits at the top of its settings files, so jq
+        # reads it directly (Heroic's GamesConfig nests it per game object).
+        if [ -n "${IRORI_JSON:-}" ]; then
+            runner="${runner:+$runner; }Irori runner: $(jq -r '(.wineVersion // {}) | "\(.name // "?") [\(.type // "?")]"' "$IRORI_JSON" 2>/dev/null)"
+        fi
     fi
     # Last numbered step / banner reached, read back from the screen output
     # already in the log -- shows where a failed run stopped.
@@ -87,15 +96,20 @@ write_log_summary() {
         echo "Last step:       ${last_section:-none}"
         [ -n "$GAME_NAME" ] && echo "Game name:       $GAME_NAME"
         echo "Game folder:     ${GAME_DIR:-not set}"
-        echo "Launcher:        $(case "$LAUNCHER_TYPE" in 1) echo "Steam (AppID ${APPID:-unknown})";; 2) echo "Non-Steam / Heroic${HEROIC_APP_NAME:+ (app $HEROIC_APP_NAME)}";; *) echo "not detected";; esac)"
+        echo "Launcher:        $(case "$LAUNCHER_TYPE" in 1) echo "Steam (AppID ${APPID:-unknown})";; 2) echo "Non-Steam / Heroic${HEROIC_APP_NAME:+ (app $HEROIC_APP_NAME)}";; 3) echo "Non-Steam / Irori${IRORI_APP_NAME:+ (app $IRORI_APP_NAME)}${IRORI_RUNNER:+ ($IRORI_RUNNER)}";; *) echo "not detected";; esac)"
         echo "Prefix:          ${PREFIX_PATH:-not set}"
         echo "Runner:          ${runner:-unknown}${IS_PROTON:+ (IS_PROTON=$IS_PROTON)}"
         [ "$LAUNCHER_TYPE" == "1" ] && echo "Steam library:   ${STEAM_LIBRARY:-unknown}${STEAM_DIR:+ (STEAM_DIR=$STEAM_DIR)}"
-        [ "$LAUNCHER_TYPE" == "2" ] && echo "Wine used:       ${WINE_CMD:-none}${WINESERVER_CMD:+ (wineserver $WINESERVER_CMD)}"
+        [[ "$LAUNCHER_TYPE" == "2" || "$LAUNCHER_TYPE" == "3" ]] && echo "Wine used:       ${WINE_CMD:-none}${WINESERVER_CMD:+ (wineserver $WINESERVER_CMD)}"
         if [ "$LAUNCHER_TYPE" == "2" ]; then
             echo "Heroic game ID:  ${HEROIC_GAME_ID:-not found in the Heroic library}${HEROIC_GAME_TITLE:+, title: $HEROIC_GAME_TITLE}"
             echo "Heroic config:   ${HEROIC_JSON:-none}"
             echo "Heroic prefix:   ${HEROIC_EXPECTED_PREFIX:-unknown}${HEROIC_PREFIX_SOURCE:+ ($HEROIC_PREFIX_SOURCE)}"
+        elif [ "$LAUNCHER_TYPE" == "3" ]; then
+            echo "Irori game ID:   ${IRORI_GAME_ID:-not found in the Irori library}${IRORI_GAME_TITLE:+, title: $IRORI_GAME_TITLE}"
+            echo "Irori runner:    ${IRORI_RUNNER:-unknown}${IRORI_STORE:+ ($IRORI_STORE)}"
+            echo "Irori config:    ${IRORI_JSON:-none}"
+            echo "Irori prefix:    ${IRORI_EXPECTED_PREFIX:-unknown}${IRORI_PREFIX_SOURCE:+ ($IRORI_PREFIX_SOURCE)}"
         fi
         echo "Architecture:    ${ARCH:-not set}"
         echo "Engine choice:   ${ENGINE_CHOICE:-not chosen} (DSOAL: ${DSOAL_VER:-?} | OpenAL Soft: ${OAL_VER:-?})"

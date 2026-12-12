@@ -145,7 +145,7 @@ fn current_override(t: &Target) -> String {
     let current = t.get().manifest_text();
     match t.launcher {
         Launcher::Steam => options::without_log(&current),
-        Launcher::Heroic => current,
+        Launcher::Heroic | Launcher::Irori => current,
     }
 }
 
@@ -194,7 +194,7 @@ pub fn write_override(
                 None => new,
             }
         }
-        Launcher::Heroic => {
+        Launcher::Heroic | Launcher::Irori => {
             let base = if old == "__ABSENT__" {
                 ""
             } else {
@@ -478,7 +478,7 @@ pub fn log_state(t: &Target) -> LogState {
                 alsoft_file: v("ALSOFT", "FILE"),
             }
         }
-        Launcher::Heroic => {
+        Launcher::Heroic | Launcher::Irori => {
             let v = |var| t.env(var).or_empty();
             LogState {
                 dsoal_level: v("DSOAL_LOGLEVEL"),
@@ -515,7 +515,7 @@ pub fn restore_log(t: &Target, log: &LogState) -> bool {
             };
             t.set(Some(&new)).is_ok()
         }
-        Launcher::Heroic => LOG_VARS
+        Launcher::Heroic | Launcher::Irori => LOG_VARS
             .iter()
             .zip(values)
             .filter(|(_, v)| !v.is_empty())
@@ -612,7 +612,7 @@ pub fn set_sound_log(t: &Target, game_dir: &str, has_dsoal: bool, level: Option<
             }
             t.set((!delete).then_some(new.as_str())).is_ok() && t.get() == expect
         }
-        Launcher::Heroic => match level {
+        Launcher::Heroic | Launcher::Irori => match level {
             Some(l) => {
                 let dsoal_ok = !has_dsoal
                     || (t.set_env("DSOAL_LOGLEVEL", Some(l.dsoal_value())).is_ok()
@@ -686,6 +686,22 @@ mod carry_tests {
     fn a_record_the_player_has_since_changed_is_dropped() {
         let (_tmp, _t, last) = after_an_install("mine=n");
         assert!(carried_over(&[last], b"").is_empty());
+    }
+
+    #[test]
+    fn an_irori_override_creates_a_missing_game_settings_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let t = Target::irori(tmp.path(), "gog", "100").unwrap();
+
+        let Written::Set(line) = write_override(&t, "dsound", None, &[], "/games/Test") else {
+            panic!("override was not written");
+        };
+        assert_eq!(t.get(), Held::Set("dsound=n,b".into()));
+        assert_eq!(
+            std::fs::read_to_string(&t.file).unwrap(),
+            "{\n  \"iroriDllOverrides\": [\n    {\n      \"dll\": \"dsound\",\n      \"mode\": \"n,b\"\n    }\n  ]\n}"
+        );
+        assert_eq!(LauncherRecord::parse(&line).unwrap().old, "__ABSENT__");
     }
 }
 
