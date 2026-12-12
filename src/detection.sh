@@ -1090,18 +1090,22 @@ _lutris_record() {
 }
 
 _lutris_records() {
-    local cfg data pga yml cp title dir runner_dir
+    local cfg data pga yml cp title dir runner_dir rows
     while IFS=$'\t' read -r cfg data; do
         pga="$(lutris_path "$(lutris_conf_value "$cfg" "$data" pga_path)")"
         [ -n "$pga" ] || pga="$data/pga.db"
         runner_dir="$(lutris_path "$(lutris_conf_value "$cfg" "$data" runner_dir)")"
         [ -n "$runner_dir" ] || runner_dir="$data/runners"
-        if command -v sqlite3 >/dev/null 2>&1 && [ -f "$pga" ]; then
+        # A locked or damaged database must not hide the games the YAML files
+        # still list, so a failed query falls through to them.
+        if command -v sqlite3 >/dev/null 2>&1 && [ -f "$pga" ] && rows="$(
             # Read-only: a running Lutris keeps the file open.
-            while IFS=$'\x1f' read -r title cp dir; do
+            sqlite3 -readonly -separator $'\x1f' "$pga" \
+                "SELECT name, configpath, directory FROM games WHERE runner = 'wine' AND installed = 1 ORDER BY id" 2>/dev/null
+        )"; then
+            [ -z "$rows" ] || while IFS=$'\x1f' read -r title cp dir; do
                 _lutris_record "$title" "$cp" "$dir"
-            done < <(sqlite3 -readonly -separator $'\x1f' "$pga" \
-                "SELECT name, configpath, directory FROM games WHERE runner = 'wine' AND installed = 1 ORDER BY id" 2>/dev/null)
+            done <<< "$rows"
         else
             # No database to read: the YAML files alone, without the game
             # folder a relative exe path needs.

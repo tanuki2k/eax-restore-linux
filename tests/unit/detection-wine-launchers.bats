@@ -105,6 +105,15 @@ faugus_game() {
     [ "${output//$'\x1f'/|}" == "Lutris|Thief Ii The Metal Age|$HOME/Games/Thief2/thief2.exe||$HOME/.local/share/lutris/runners/wine/wine-ge-8/bin/wine" ]
 }
 
+@test "an unreadable Lutris database falls back to the YAML files" {
+    lutris_game
+    printf 'not a database' > "$HOME/.local/share/lutris/pga.db"
+    mkdir -p "$HOME/Games/Thief2"; : > "$HOME/Games/Thief2/thief2.exe"
+    printf 'game:\n  exe: "%s"\n' "$HOME/Games/Thief2/thief2.exe" > "$HOME/.local/share/lutris/games/thief-ii-1800.yml"
+    run _lutris_records
+    [[ "$output" == *"Thief Ii|$HOME/Games/Thief2/thief2.exe"* || "${output//$'\x1f'/|}" == *"Thief Ii|$HOME/Games/Thief2/thief2.exe"* ]]
+}
+
 @test "the scan lists Lutris, Bottles and Faugus games, by GOG ID or by the database's exe" {
     lutris_game; bottles_game; faugus_game
     printf '{"gameId":"1207658"}' > "$HOME/Games/Thief/goggame-1207658.info"

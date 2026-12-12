@@ -749,6 +749,9 @@ fn lutris(home: &Path, out: &mut Vec<LauncherGame>) {
                 .stderr(std::process::Stdio::null())
                 .output()
                 .ok()
+                // A locked or damaged database must not hide the games the
+                // YAML files still list.
+                .filter(|o| o.status.success())
         } else {
             None
         };
@@ -764,7 +767,7 @@ fn lutris(home: &Path, out: &mut Vec<LauncherGame>) {
                     lutris_record(home, &cfg, &data, &runner_dir, t, c, d, out);
                 }
             }
-            // No database, or no sqlite3 to read it: the YAML files alone,
+            // No database, or sqlite3 missing or unable to read it: the YAML files alone,
             // without the game folder a relative exe path needs.
             None => {
                 let mut seen = std::collections::HashSet::new();
@@ -1044,6 +1047,26 @@ mod tests {
             Some(g.join("pfx"))
         );
         assert_eq!(lutris_find_prefix(&t.path().join("Other/game.exe")), None);
+    }
+
+    #[test]
+    fn an_unreadable_lutris_database_falls_back_to_the_yaml_files() {
+        let t = tempfile::tempdir().unwrap();
+        let data = t.path().join(".var/app/net.lutris.Lutris/data/lutris");
+        std::fs::create_dir_all(data.join("games")).unwrap();
+        let exe = t.path().join("Games/Thief2/thief2.exe");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::write(&exe, "").unwrap();
+        std::fs::write(
+            data.join("games/thief-ii-1800.yml"),
+            format!("game:\n  exe: \"{}\"\n", exe.display()),
+        )
+        .unwrap();
+        // Not a database, so sqlite3 exits non-zero with nothing on stdout.
+        std::fs::write(data.join("pga.db"), "not a database").unwrap();
+        let mut out = Vec::new();
+        lutris(t.path(), &mut out);
+        assert!(out.iter().any(|g| g.exe == exe), "{out:?}");
     }
 
     #[test]
