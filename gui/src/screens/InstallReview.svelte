@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { reviewApply, reviewInstall, startRun, type GameCard, type Review } from "../lib/api";
+  import { getSetup, reviewApply, reviewInstall, startRun, type GameCard, type Review, type Setup } from "../lib/api";
   import { install as t } from "../lib/strings";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
@@ -9,6 +9,7 @@
   import Button from "../components/ui/Button.svelte";
   import BottomBar from "../components/ui/BottomBar.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
+  import SetupRows from "../components/SetupRows.svelte";
 
   let {
     card,
@@ -20,14 +21,33 @@
   let review: Review | null = $state(null);
   let error: string | null = $state(null);
   let starting = $state(false);
+  let setup: Setup | null = $state(null);
+  let busy = $state(false);
+
+  const refresh = async () => (review = await (installed ? reviewApply : reviewInstall)(card.key));
 
   onMount(async () => {
     try {
-      review = await (installed ? reviewApply : reviewInstall)(card.key);
+      await refresh();
+      setup = await getSetup(card.key);
     } catch (e) {
       error = String(e);
     }
   });
+
+  /** A change here drops the lined-up review, so ask for it again. */
+  async function run(work: () => Promise<Setup>) {
+    busy = true;
+    try {
+      setup = await work();
+      await refresh();
+      error = null;
+    } catch (e) {
+      error = String(e);
+    } finally {
+      busy = false;
+    }
+  }
 
   async function start() {
     starting = true;
@@ -44,7 +64,7 @@
 <ScrollPage>
   {#snippet header()}
   <PageHeader title={t.reviewTitle}>
-      {#snippet crumb()}<Button onclick={onback}>← {review?.caution ? t.back : t.changeChoices}</Button>{/snippet}
+      {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
     </PageHeader>
   {/snippet}
 
@@ -55,6 +75,7 @@
     {#if !review && !error}
       <p class="mute">{t.reviewing}</p>
     {:else if review}
+      {#if setup}<SetupRows cardKey={card.key} {setup} {busy} {run} />{/if}
       {#if review.nothing_to_do}
         <Card><p>{t.nothingToChange}</p></Card>
       {:else}
@@ -68,7 +89,7 @@
       <BottomBar>
         <span class="mute">{t.nothingYet}</span>
         {#if !review.nothing_to_do}
-          <Button kind="primary" disabled={starting} onclick={start}>{review.title === "Install" ? t.start : t.apply}</Button>
+          <Button kind="primary" disabled={starting || busy} onclick={start}>{review.title === "Install" ? t.start : t.apply}</Button>
         {/if}
       </BottomBar>
     {/if}

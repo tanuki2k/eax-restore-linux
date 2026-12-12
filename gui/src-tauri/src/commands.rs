@@ -263,6 +263,14 @@ pub async fn open_install(
 }
 
 #[tauri::command]
+pub fn get_setup(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<crate::install::SetupDto, String> {
+    crate::install::current_setup(&state.sessions, &key)
+}
+
+#[tauri::command]
 pub fn set_choice(
     state: State<'_, AppState>,
     key: String,

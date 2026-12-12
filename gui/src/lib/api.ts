@@ -276,6 +276,7 @@ export type Answer = "yes" | "no" | "timed_out";
 export type OpenedFolder = ({ kind: "listed"; key: string }) | ({ kind: "unlisted" } & Setup);
 export const openFolderGame = (path: string): Promise<OpenedFolder> => invoke("open_folder_game", { path });
 export const openInstall = (key: string): Promise<Setup> => invoke("open_install", { key });
+export const getSetup = (key: string): Promise<Setup> => invoke("get_setup", { key });
 export const setChoice = (key: string, row: string, index: number): Promise<Setup> =>
   invoke("set_choice", { key, row, index });
 export const setTick = (key: string, title: string, on: boolean): Promise<Setup> =>

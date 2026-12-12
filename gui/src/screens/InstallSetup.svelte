@@ -1,8 +1,8 @@
 <script lang="ts">
   import ToolSplit from "../components/ui/ToolSplit.svelte";
-  import Select from "../components/ui/Select.svelte";
+  import SetupRows from "../components/SetupRows.svelte";
   import { onMount } from "svelte";
-  import { checkAgain, openInstall, queueSoundLog, setChoice, setTick, startRun, type GameCard, type Setup } from "../lib/api";
+  import { checkAgain, openInstall, queueSoundLog, startRun, type GameCard, type Setup } from "../lib/api";
   import { extras as te, install as t } from "../lib/strings";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
@@ -11,7 +11,6 @@
   import Button from "../components/ui/Button.svelte";
   import BottomBar from "../components/ui/BottomBar.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
-  import Toggle from "../components/ui/Toggle.svelte";
 
   let {
     card,
@@ -72,10 +71,6 @@
       busy = false;
     }
   }
-
-  const settings = $derived<Setup["settings"]>((setup as Setup | null)?.settings ?? []);
-  const audio = $derived(settings.filter((s) => s.category === "audio"));
-  const optional = $derived(settings.filter((s) => s.category === "optional"));
 </script>
 
 <ScrollPage>
@@ -107,50 +102,7 @@
       {:else}
         <ToolSplit stack>
           {#snippet main()}
-            {#each s.sections as sec}
-              <Card title={sec.title}>
-                {#each sec.rows as row}
-                  <Row dataRow={row.kind} label={row.title + (row.detected ? ` · ${t.detected}` : "")}>
-                      <div class="opt">
-                        <Select
-                          value={String(row.chosen)}
-                          disabled={busy}
-                          label={row.title}
-                          onchange={(v) => run(() => setChoice(card.key, row.kind, Number(v)))}
-                          choices={row.options.map((opt, i) => ({ id: String(i), text: opt.label }))}
-                        />
-                        <span class="help">{row.options[row.chosen]?.help}</span>
-                      </div>
-                  </Row>
-                {/each}
-              </Card>
-            {/each}
-
-            {#each [{ id: "audio", name: t.audio, list: audio }, { id: "optional", name: t.optional, list: optional }] as g}
-              {#if g.list.length}
-                <Card title={g.name}>
-                  <div>
-                    {#each g.list as s, i}
-                      <Row label={s.title} labelFor={`tick-${g.id}-${i}`}>
-                        <div class="opt">
-                          <Toggle
-                            id={`tick-${g.id}-${i}`}
-                            checked={s.ticked}
-                            disabled={!s.tickable || busy}
-                            label={s.title}
-                            onchange={() => run(() => setTick(card.key, s.title, !s.ticked))}
-                          />
-                          <span class="help">
-                            {s.reason}
-                            {#if !s.tickable}<em>{t.settingStatus[s.status] ?? ""}</em>{/if}
-                          </span>
-                        </div>
-                      </Row>
-                    {/each}
-                  </div>
-                </Card>
-              {/if}
-            {/each}
+            <SetupRows cardKey={card.key} setup={s} {busy} {run} />
 
             {#if s.sound_log !== null}
               <Card title={te.soundLog.title}>
@@ -205,7 +157,5 @@
   .warn .mark { color: var(--brass); }
   .fail .mark { color: var(--red); }
   .verdict { margin: 12px 0; }
-  .opt { display: grid; justify-items: end; gap: 4px; max-width: 420px; text-align: right; }
-  .help { color: var(--mute); font-size: var(--fs-small); }
   :global(.focus) { outline: 2px solid var(--brass); outline-offset: 2px; }
 </style>

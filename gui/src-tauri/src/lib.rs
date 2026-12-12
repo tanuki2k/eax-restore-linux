@@ -64,6 +64,7 @@ pub fn run() {
             commands::reset_settings,
             commands::open_install,
             commands::open_folder_game,
+            commands::get_setup,
             commands::set_choice,
             commands::set_tick,
             commands::check_again,

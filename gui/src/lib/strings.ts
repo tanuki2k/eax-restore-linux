@@ -228,7 +228,6 @@ export const install = {
   reviewChanges: "Review changes",
   back: "Back",
   reviewTitle: "Review",
-  changeChoices: "Change choices",
   nothingToChange: "There's nothing to change.",
   start: "Install",
   apply: "Apply changes",

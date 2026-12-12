@@ -353,6 +353,13 @@ fn with_panel<T>(
     })
 }
 
+/// The open session's setup as it stands, for the review page to edit in
+/// place. Unlike `open_install` it keeps the choices already made, and unlike
+/// the setters it leaves a lined-up review alone.
+pub fn current_setup(sessions: &Sessions, key: &str) -> Result<SetupDto, String> {
+    with_session(sessions, key, |s| Ok(setup(key, &mut s.panel)))
+}
+
 pub fn set_choice(
     sessions: &Sessions,
     key: &str,
@@ -557,6 +564,20 @@ mod tests {
         let speakers = ss.lock().unwrap()[&key].panel.plan().speakers;
         let default = ss.lock().unwrap()[&key].panel.facts.default_plan().speakers;
         assert_ne!(speakers, default);
+    }
+
+    #[test]
+    fn the_current_setup_keeps_the_choices_already_made() {
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
+        let ss = sessions();
+        open_install(&home, Some(&db), Prefs::default(), offline(), &ss, &key).unwrap();
+        set_choice(&ss, &key, "speakers", 2).unwrap();
+        assert_eq!(
+            row(&current_setup(&ss, &key).unwrap(), "speakers").chosen,
+            2
+        );
+        assert!(current_setup(&ss, "nothing open").is_err());
     }
 
     #[test]
