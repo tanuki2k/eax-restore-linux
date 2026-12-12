@@ -6,7 +6,7 @@
 
   type Item = { id: Screen; label: string; icon: string };
   const library: Item = { id: "library", label: strings.nav.library, icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" };
-  const editorItem: Item = { id: "editor", label: strings.nav.editor, icon: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4" };
+  const editorItem: Item = { id: "editor", label: strings.nav.editor, icon: "M12 21H6V3h8l4 4v3M14 3v4h4M12.5 20.5l.8-3 6.2-6.2 2.2 2.2-6.2 6.2z" };
   const tools: Item = { id: "tools", label: strings.nav.tools, icon: "M3 8h18v12H3zM9 8V5h6v3M3 13h18M11 12v3h2v-3" };
   const settings: Item = { id: "settings", label: strings.nav.settings, icon: "M10.3 2.5h3.4l.5 2.7 1.7.7 2.300-1.6 2.4 2.4-1.6 2.3.7 1.7 2.8.5v3.4l-2.800.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.800h-3.4l-.5-2.800-1.700-.7-2.300 1.6-2.4-2.4 1.6-2.3-.7-1.700-2.700-.5v-3.4l2.700-.5.7-1.700-1.6-2.3 2.4-2.4 2.3 1.6 1.700-.7zM12 8.800a3.200 3.200 0 100 6.4 3.200 3.200 0 000-6.4z" };
   // The Editor is listed only while Editor mode is on.
