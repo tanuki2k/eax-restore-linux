@@ -298,12 +298,18 @@ fn game_running_in(procs: &[Proc], l: Launcher, me: u32) -> bool {
         Launcher::Steam => procs
             .iter()
             .any(|p| p.args.contains("reaper SteamLaunch") && !ours(p.pid)),
-        Launcher::Faugus => procs.iter().any(|p| is_faugus_run(&p.args) && !ours(p.pid)),
         Launcher::Lutris => false,
-        Launcher::Heroic => {
+        // A launcher's own processes aren't a game: Heroic's window, or the
+        // `faugus.runner` Faugus leaves behind after a game has closed. A game
+        // is a Wine, Proton or .exe process somewhere under one of them.
+        Launcher::Heroic | Launcher::Faugus => {
+            let is_root = |args: &str| match l {
+                Launcher::Heroic => is_heroic(args),
+                _ => is_faugus(args) || is_faugus_run(args),
+            };
             let roots: HashSet<u32> = procs
                 .iter()
-                .filter(|p| is_heroic(&p.args) && !ours(p.pid))
+                .filter(|p| is_root(&p.args) && !ours(p.pid))
                 .map(|p| p.pid)
                 .collect();
             procs.iter().any(|p| {
@@ -382,8 +388,27 @@ mod tests {
             ),
         ];
         assert_eq!(native_pids(&procs, Launcher::Faugus), vec![5]);
-        assert!(game_running_in(&procs, Launcher::Faugus, 999));
-        assert!(!game_running_in(&procs[..1], Launcher::Faugus, 999));
+        // A runner left behind with nothing under it isn't a game.
+        assert!(!game_running_in(&procs, Launcher::Faugus, 999));
+        let playing = [
+            p(
+                5,
+                1,
+                "python3",
+                "/usr/bin/python3 -m faugus.launcher",
+                false,
+            ),
+            p(
+                6,
+                1,
+                "python3",
+                "/usr/bin/python3 -m faugus.runner --game undying",
+                false,
+            ),
+            p(7, 6, "python3", "umu-run /g/Undying.exe", false),
+            p(8, 7, "wine64", "wine64 /g/Undying.exe", false),
+        ];
+        assert!(game_running_in(&playing, Launcher::Faugus, 999));
     }
 
     #[test]

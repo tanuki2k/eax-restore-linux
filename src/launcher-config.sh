@@ -116,16 +116,19 @@ launcher_launch_cmd() {
 # Usage: launcher_game_running <steam|heroic>
 # True while a game started from the launcher is still running, since closing
 # the launcher would quit it. Steam starts every game through its "reaper
-# SteamLaunch" process; Heroic's games run as Wine/Proton children of it.
+# SteamLaunch" process; Heroic's and Faugus's games run as Wine/Proton
+# descendants of it.
 launcher_game_running() {
     if [ "$1" == "steam" ]; then
         pgrep -f 'reaper SteamLaunch' >/dev/null 2>&1
         return
     fi
-    [ "$1" == "faugus" ] && { pgrep -f 'faugus[-.](runner|run)' >/dev/null 2>&1; return; }
     [ "$1" == "lutris" ] && return 1
     local roots
-    roots="$(heroic_pids | tr '\n' ' ')"
+    # The processes a game would sit under: Heroic's, or Faugus's window and the
+    # runner it leaves behind after a game closes (which isn't a game itself).
+    if [ "$1" == "faugus" ]; then roots="$(pgrep -f 'faugus[-.](launcher|runner|run)' 2>/dev/null | tr '\n' ' ')"
+    else roots="$(heroic_pids | tr '\n' ' ')"; fi
     [ -n "$roots" ] || return 1
     # This script's own processes are left out: a command line that happens
     # to mention Heroic, or this check's own pattern, isn't a game.
