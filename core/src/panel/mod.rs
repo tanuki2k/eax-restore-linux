@@ -871,7 +871,7 @@ impl Panel {
                     "Adds WINEDLLOVERRIDES to the game's launch arguments in Faugus.",
                 ),
                 Launcher::Lutris => (
-                    "Lutris's DLL overrides",
+                    "Lutris's runner options",
                     "Adds the DLL overrides to the game's runner options in Lutris.",
                 ),
             };

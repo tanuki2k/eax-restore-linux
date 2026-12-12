@@ -480,7 +480,7 @@ export const soundLogTable = {
     {
       title: "Before you apply",
       items: [
-        "Steam or Heroic has to be closed while the changes are applied. If it's open, the app will ask to close it, then reopen it afterwards.",
+        "Steam, Heroic or Faugus has to be closed while the changes are applied. If one of them is open, the app will ask you to close it, then reopen it afterwards. Lutris can stay open.",
         "A game that's running has to be closed too.",
         "Start each game again from its launcher for the change to take effect.",
       ],

@@ -61,7 +61,7 @@ if [ -n "$DSOAL_LOG_MODE" ]; then
     done
     if [ -z "$OVERRIDE_FILE" ]; then
         print_result "To turn on logging yourself, set these environment variables for ${GAME_NAME}"
-        echo -e "${WHITE}(in Steam, put them in front of %command% in its launch options):${NC}"
+        echo -e "${WHITE}(in Steam, put them in front of %command% in its launch options; in other launchers, add them as environment variables):${NC}"
         if [ -n "$dsoal_log_has_dsoal" ]; then
             echo -e "  ${CYAN}DSOAL_LOGLEVEL=4${NC}"
             echo -e "  ${CYAN}DSOAL_LOGFILE=\"${dsoal_log_wine}\"${NC}"

@@ -884,7 +884,7 @@ launcher_override_where() {
         echo "Steam's launch options for $(companion_name_for_id "$OVERRIDE_ID")"
     elif [ "$OVERRIDE_LAUNCHER" == "steam" ]; then echo "Steam's launch options for $GAME_NAME"
     elif [ "$OVERRIDE_LAUNCHER" == "faugus" ]; then echo "Faugus's launch arguments for $GAME_NAME"
-    elif [ "$OVERRIDE_LAUNCHER" == "lutris" ]; then echo "Lutris's DLL overrides for $GAME_NAME"
+    elif [ "$OVERRIDE_LAUNCHER" == "lutris" ]; then echo "Lutris's runner options for $GAME_NAME"
     else echo "Heroic's environment variables for $GAME_NAME"; fi
 }
 
@@ -1214,7 +1214,7 @@ _write_launcher_override() {
                 break
             fi
         done
-        print_status "Already set: $(launcher_override_where)" ""
+        print_status "The DLL override is already in $(launcher_override_where)." ""
         return 0
     fi
     written="$new"
@@ -1229,7 +1229,7 @@ _write_launcher_override() {
     first="$(previous_launcher_old "LAUNCHER:${OVERRIDE_LAUNCHER}"$'\t'"${OVERRIDE_FILE}"$'\t'"${OVERRIDE_ID}"$'\t' "$old")" || first="$old"
     printf 'LAUNCHER:%s\t%s\t%s\t%s\t%s\n' "$OVERRIDE_LAUNCHER" "$OVERRIDE_FILE" "$OVERRIDE_ID" "$first" "$new" >> "$INSTALL_MANIFEST"
     log_cmd "launcher override: $OVERRIDE_FILE [$OVERRIDE_ID] '$old' -> '$new'"
-    print_status "Set: WINEDLLOVERRIDES in $(launcher_override_where)"
+    print_status "Added the DLL override to $(launcher_override_where)."
 }
 
 # Usage: print_cpu_limit_instructions
