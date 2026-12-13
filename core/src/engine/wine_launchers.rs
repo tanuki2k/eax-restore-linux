@@ -823,19 +823,30 @@ pub fn records(home: &Path) -> Vec<LauncherGame> {
     out
 }
 
+/// Whether the game's exe is in `game_dir`, a folder above it or one below it.
+fn exe_near(g: &LauncherGame, game_dir: &Path) -> bool {
+    let gd = game_dir.to_string_lossy();
+    let gd = gd.strip_suffix('/').unwrap_or(&gd);
+    let dir = g
+        .exe
+        .parent()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    gd == dir || gd.starts_with(&format!("{dir}/")) || dir.starts_with(&format!("{gd}/"))
+}
+
 /// The launcher game whose exe is in `game_dir`, a folder above it or one
 /// below it: the first that matches (`_env_find_wine_launcher_prefix`).
 pub fn for_dir(home: &Path, game_dir: &Path) -> Option<LauncherGame> {
-    let gd = game_dir.to_string_lossy();
-    let gd = gd.strip_suffix('/').unwrap_or(&gd).to_string();
-    records(home).into_iter().find(|g| {
-        let dir = g
-            .exe
-            .parent()
-            .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        gd == dir || gd.starts_with(&format!("{dir}/")) || dir.starts_with(&format!("{gd}/"))
-    })
+    records(home).into_iter().find(|g| exe_near(g, game_dir))
+}
+
+/// The same, for one launcher's record: a game two launchers run has a row
+/// for each, and the row picked names the one to use.
+pub fn for_dir_in(home: &Path, game_dir: &Path, launcher: &str) -> Option<LauncherGame> {
+    records(home)
+        .into_iter()
+        .find(|g| g.launcher == launcher && exe_near(g, game_dir))
 }
 
 /// The exe a launcher starts for the game installed at `root`: Heroic's

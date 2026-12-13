@@ -3,7 +3,7 @@
 //! again just before it is deleted.
 
 use crate::status;
-use eax_restore::engine::{detect, manifest, roots};
+use eax_restore::engine::{detect, manifest, roots, wine_launchers};
 use eax_restore::games::Entry;
 use eax_restore::library;
 use serde::Serialize;
@@ -18,7 +18,7 @@ pub struct PrefixPlan {
     /// The folder that would be deleted, `~` for the home folder.
     pub path: Option<String>,
     pub bytes: u64,
-    /// "Steam" or "Heroic": which of them makes the new one.
+    /// "Steam", "Heroic", "Lutris" or "Faugus": which of them makes the new one.
     pub launcher: &'static str,
     /// Why it can't be deleted; `None` when it can.
     pub blocked: Option<String>,
@@ -161,7 +161,7 @@ fn compat_id(root: &Path) -> Option<String> {
 fn target(home: &Path, entry: &Entry) -> Result<Target, Refused> {
     let name = &entry.name;
     let none = || refuse(None, format!("{name} has no prefix to delete yet."));
-    if let Some(via) = entry.via {
+    if let Some(via) = entry.via.filter(|v| !matches!(*v, "Lutris" | "Faugus")) {
         return Err(refuse(
             None,
             format!("{name} runs through {via}, so its prefix has to be deleted from {via}."),
@@ -169,9 +169,26 @@ fn target(home: &Path, entry: &Entry) -> Result<Target, Refused> {
     }
     let dir = entry.path.as_deref().ok_or_else(none)?;
 
-    let heroic = detect::heroic_game(dir, home);
+    // A game two launchers run has a row for each, so the prefix comes from
+    // the launcher the row names, never the first one that has the game.
+    let wine_launcher = match entry.via {
+        Some(via) => Some((
+            via,
+            wine_launchers::for_dir_in(home, dir, via)
+                .and_then(|g| g.prefix)
+                .ok_or_else(none)?,
+        )),
+        None => None,
+    };
+    let heroic = if wine_launcher.is_some() {
+        None
+    } else {
+        detect::heroic_game(dir, home)
+    };
     let shown = status::shown_prefix(entry, home);
-    let (root, launcher, app_id) = if let Some(game) = heroic {
+    let (root, launcher, app_id) = if let Some((via, prefix)) = wine_launcher {
+        (whole_prefix(prefix), via, None)
+    } else if let Some(game) = heroic {
         let root = whole_prefix(shown.or(game.prefix).ok_or_else(none)?);
         if game.source == Some(detect::PrefixSource::Shared) {
             return Err(refuse(
@@ -185,7 +202,8 @@ fn target(home: &Path, entry: &Entry) -> Result<Target, Refused> {
         let Some(id) = compat_id(&root) else {
             return Err(refuse(
                 None,
-                "Only prefixes made by Steam or Heroic can be deleted here.".to_string(),
+                "Only prefixes made by Steam, Heroic, Lutris or Faugus can be deleted here."
+                    .to_string(),
             ));
         };
         (root, "Steam", Some(id))
@@ -219,6 +237,36 @@ fn target(home: &Path, entry: &Entry) -> Result<Target, Refused> {
             return no(format!(
                 "{} prefix isn't where Steam normally keeps it, so it can't be deleted here.",
                 owned(name)
+            ));
+        }
+    } else if launcher == "Lutris" || launcher == "Faugus" {
+        // These keep a prefix wherever the player put it, so there's no folder
+        // to hold it to. It mustn't be, or hold, the game's or the player's own
+        // folder, and nothing else may run in it.
+        let game = canon(dir);
+        if real == canon(home) || home.starts_with(&real) || game.starts_with(&real) {
+            return no(format!(
+                "{} prefix folder holds the game or your home folder, so it can't be deleted here.",
+                owned(name)
+            ));
+        }
+        // shortcut: Faugus's shared prefix is found by its name, not its config; upgrade if Faugus renames it.
+        if launcher == "Faugus" && real.file_name().is_some_and(|n| n == "default") {
+            return no(format!(
+                "{name} uses Faugus's shared prefix, which other games use too."
+            ));
+        }
+        let users = wine_launchers::records(home)
+            .iter()
+            .filter(|g| {
+                g.prefix
+                    .as_deref()
+                    .is_some_and(|p| canon(&whole_prefix(p.to_path_buf())) == real)
+            })
+            .count();
+        if users > 1 {
+            return no(format!(
+                "Another game in {launcher} uses the same prefix as {name}, so deleting it would break that game too."
             ));
         }
     } else {
@@ -526,12 +574,125 @@ mod tests {
     }
 
     #[test]
-    fn a_game_another_launcher_runs_is_left_alone() {
+    fn a_bottles_game_is_left_alone() {
         let w = world();
         let mut e = entry(&w);
-        e.via = Some("Lutris");
-        assert_refused(&w, &quiet(&w), &e, "runs through Lutris");
+        e.via = Some("Bottles");
+        assert_refused(&w, &quiet(&w), &e, "runs through Bottles");
         assert!(w.prefix().is_dir());
+    }
+
+    /// A game `launcher` runs from `Games/<name>`, with `prefix` as its prefix
+    /// (a `drive_c` is made there). The launcher's own files say so.
+    fn run_by(w: &World, launcher: &'static str, name: &str, prefix: &Path) -> Entry {
+        let game = w.home.join("Games").join(name);
+        touch(&game.join("game.exe"), "");
+        fs::create_dir_all(prefix.join("drive_c")).unwrap();
+        let exe = game.join("game.exe");
+        if launcher == "Lutris" {
+            touch(
+                &w.home
+                    .join(format!(".local/share/lutris/games/{name}-1.yml")),
+                &format!(
+                    "game:\n  exe: \"{}\"\n  prefix: \"{}\"\n",
+                    exe.display(),
+                    prefix.display()
+                ),
+            );
+        } else {
+            let list = w.home.join(".local/share/faugus-launcher/games.json");
+            let mut games: Vec<Value> = json(&list)
+                .and_then(|v| v.as_array().cloned())
+                .unwrap_or_default();
+            games.push(serde_json::json!({
+                "gameid": name, "title": name, "path": exe,
+                "prefix": prefix, "runner": "GE-Proton"
+            }));
+            touch(&list, &serde_json::to_string(&games).unwrap());
+        }
+        let mut e = entry(w);
+        e.name = name.into();
+        e.via = Some(launcher);
+        e.path = Some(game);
+        e
+    }
+
+    #[test]
+    fn a_lutris_or_faugus_prefix_is_deleted_and_the_game_is_not() {
+        for launcher in ["Lutris", "Faugus"] {
+            let w = world();
+            let prefix = w.home.join("Games/prefixes/quake");
+            let e = run_by(&w, launcher, "quake", &prefix);
+            let plan = plan_in(&quiet(&w), &w.home, &e);
+            assert_eq!(plan.blocked, None, "{launcher}");
+            assert_eq!(plan.launcher, launcher);
+            delete_in(&quiet(&w), &w.home, &e).unwrap();
+            assert!(!prefix.exists(), "{launcher}");
+            assert!(w.home.join("Games/quake/game.exe").exists());
+        }
+    }
+
+    #[test]
+    fn the_row_picked_names_the_launcher_whose_prefix_goes() {
+        let w = world();
+        let lutris = w.home.join("Games/prefixes/lutris");
+        let faugus = w.home.join("Games/prefixes/faugus");
+        // Both launchers run the game in the same folder, with prefixes of their own.
+        run_by(&w, "Lutris", "quake", &lutris);
+        let e = run_by(&w, "Faugus", "quake", &faugus);
+        delete_in(&quiet(&w), &w.home, &e).unwrap();
+        assert!(!faugus.exists());
+        assert!(lutris.join("drive_c").is_dir());
+    }
+
+    #[test]
+    fn a_launcher_that_does_not_run_the_game_has_nothing_to_delete() {
+        let w = world();
+        let mut e = run_by(&w, "Lutris", "quake", &w.home.join("Games/prefixes/quake"));
+        e.via = Some("Faugus");
+        assert_refused(&w, &quiet(&w), &e, "has no prefix to delete yet");
+    }
+
+    #[test]
+    fn a_prefix_two_launcher_games_share_is_left_alone() {
+        let w = world();
+        let prefix = w.home.join("Games/prefixes/shared");
+        run_by(&w, "Lutris", "other", &prefix);
+        let e = run_by(&w, "Lutris", "quake", &prefix);
+        assert_refused(&w, &quiet(&w), &e, "Another game in Lutris");
+        assert!(prefix.join("drive_c").is_dir());
+    }
+
+    #[test]
+    fn faugus_shared_prefix_a_game_folder_and_home_are_left_alone() {
+        let w = world();
+        let shared = w.home.join("Faugus/default");
+        let e = run_by(&w, "Faugus", "quake", &shared);
+        assert_refused(&w, &quiet(&w), &e, "Faugus's shared prefix");
+        // A prefix that is the game's own folder would delete the game.
+        let game = w.home.join("Games/pong");
+        let e = run_by(&w, "Lutris", "pong", &game);
+        assert_refused(&w, &quiet(&w), &e, "holds the game or your home folder");
+        assert!(game.join("game.exe").exists());
+        let e = run_by(&w, "Lutris", "ping", &w.home);
+        assert_refused(&w, &quiet(&w), &e, "holds the game or your home folder");
+    }
+
+    #[test]
+    fn a_launcher_prefix_that_is_a_link_or_has_a_running_wineserver_is_left_alone() {
+        let w = world();
+        let real = w.tmp.path().join("elsewhere");
+        fs::create_dir_all(real.join("drive_c")).unwrap();
+        let link = w.home.join("Games/prefixes/link");
+        fs::create_dir_all(link.parent().unwrap()).unwrap();
+        symlink(&real, &link).unwrap();
+        let e = run_by(&w, "Lutris", "linked", &link);
+        assert_refused(&w, &quiet(&w), &e, "is a link");
+        let prefix = w.home.join("Games/prefixes/busy");
+        let e = run_by(&w, "Faugus", "busy", &prefix);
+        let var = format!("WINEPREFIX={}\0", prefix.display());
+        let p = process(&w, "/usr/bin/wineserver", &var);
+        assert_refused(&w, &p, &e, "Wine is still running");
     }
 
     /// A GOG game in Heroic whose own settings name `prefix`.
