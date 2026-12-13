@@ -77,3 +77,14 @@ acf() { # appid name installdir
     run scan_game_libraries
     [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'Gog Only' 'Gog Only' -- '(Heroic)' '(Lutris)')" ]
 }
+
+@test "the scan names what it reads for each launcher that has games, as it does for Heroic" {
+    wine_launcher_records() { printf 'Lutris\x1ft\x1f\x1f\x1f\x1f\x1f\nFaugus\x1ft\x1f\x1f\x1f\x1f\x1f\n'; }
+    declare -A gog_names=() steam_names=()
+    local names=() meta_names=() paths=() stores=() ids=() vias=()
+    GAME_DATABASE_FILE=/nonexistent
+    run _scan_wine_launcher_games
+    [[ "$output" == *"Checking Lutris's game files and pga.db..."* ]]
+    [[ "$output" == *"Checking Faugus's games.json..."* ]]
+    [[ "$output" != *"Bottles"* ]]
+}

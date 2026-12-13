@@ -1,4 +1,4 @@
-//! Finds what is on this machine: Steam and Heroic game folders, and the folders
+//! Finds what is on this machine: Steam, Heroic, Lutris, Bottles and Faugus game folders, and the folders
 //! holding a live install (`.eax-restore-manifest.txt`). A port of the Bash
 //! `steam_library_dirs`, `scan_game_libraries` and `find_installed_game_dirs`;
 //! every function takes `home` so tests can use a fake one.

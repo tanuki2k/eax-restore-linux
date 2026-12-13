@@ -5,7 +5,8 @@
 # ==============================================================================
 #
 # A streamlined Bash script designed to automate the restoration of EAX 3D
-# audio in older Windows games running on Linux via Steam or Heroic.
+# audio in older Windows games running on Linux through Steam, or on GOG through Heroic,
+# Lutris, Bottles or Faugus.
 #
 # --- Features ---
 # * Dual-Copy Architecture: Deploys DSOAL/OpenAL files to both the local game

@@ -56,8 +56,8 @@ else
 
     echo -n -e " -> Checking for ${YELLOW}winetricks${NC}... "
     if command -v winetricks &> /dev/null; then echo -e "${GREEN}FOUND${NC}"
-    elif [ "$NEED_WINETRICKS" -eq 0 ]; then echo -e "${DIM}MISSING (only needed for Heroic/GOG games, and none were found)${NC}"
-    else echo -e "${YELLOW}MISSING (Required for Heroic/GOG games)${NC}"; MISSING_BASE_PKGS+=("winetricks"); fi
+    elif [ "$NEED_WINETRICKS" -eq 0 ]; then echo -e "${DIM}MISSING (only needed for GOG games, and none were found)${NC}"
+    else echo -e "${YELLOW}MISSING (Required for GOG games)${NC}"; MISSING_BASE_PKGS+=("winetricks"); fi
 
     echo -n -e " -> Checking for ${YELLOW}wine binary${NC}... "
     WINE_CMD="wine"

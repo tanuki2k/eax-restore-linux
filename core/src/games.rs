@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 pub enum Status {
     /// The fix is installed (a live manifest in the game's folder).
     Installed,
-    /// In a Steam or Heroic library here, without the fix.
+    /// In a library here (Steam, Heroic, Lutris, Bottles or Faugus), without the fix.
     OnThisPc,
     /// In the database, not found here.
     NotOnThisPc,

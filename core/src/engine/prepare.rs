@@ -484,7 +484,16 @@ impl Facts {
         out.push(match (self.store, &self.heroic) {
             (Some(Store::Steam), _) => (true, "Store", format!("Steam (AppID {})", self.id)),
             (_, Some(_)) => (true, "Store", "GOG, through Heroic".to_string()),
-            _ => (false, "Store", "not found in Steam or Heroic".to_string()),
+            _ if self.wine_launcher.is_some() => {
+                let via = self.wine_launcher.as_ref().map_or("", |w| w.launcher);
+                (true, "Store", format!("GOG, through {via}"))
+            }
+            _ => (
+                false,
+                "Store",
+                "not found in Steam, or on GOG through Heroic, Lutris, Bottles or Faugus"
+                    .to_string(),
+            ),
         });
         out.push(match &self.prefix {
             Some(p) => (true, "Prefix", tilde(p)),
@@ -707,5 +716,17 @@ mod tests {
         // A launcher that doesn't run the game finds nothing, not another one's.
         let f = gather_via(&game, None, home, &[], Some("Faugus"));
         assert!(f.heroic.is_none() && f.wine_launcher.is_none());
+        // Every launcher but Steam is shown as a GOG launcher, and a game one runs is found.
+        let store = |f: &Facts| {
+            f.summary(home)
+                .into_iter()
+                .find(|l| l.1 == "Store")
+                .unwrap()
+        };
+        assert_eq!(
+            store(&gather_via(&game, None, home, &[], Some("Lutris"))),
+            (true, "Store", "GOG, through Lutris".to_string())
+        );
+        assert!(!store(&f).0);
     }
 }

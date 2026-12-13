@@ -341,7 +341,7 @@ prompt_installed_game() {
     local -a paths=()
     local p
     print_task "Looking for games installed with this script"
-    scan_with_spinner "Checking your Steam and Heroic game folders" installed_game_dirs
+    scan_with_spinner "Checking your Steam and GOG game folders" installed_game_dirs
     while IFS= read -r p; do [ -n "$p" ] && paths+=("$p"); done <<< "$SCAN_RESULT"
     [ ${#paths[@]} -eq 0 ] && return 1
 
@@ -603,7 +603,13 @@ _scan_wine_launcher_games() {
     local records
     records="$(wine_launcher_records)"
     [ -n "$records" ] || return 0
-    print_status "Checking the games in Lutris, Bottles and Faugus..." ""
+    # One line for each launcher that has games, naming what is read, as
+    # Heroic's does.
+    local -A reads=([Lutris]="Lutris's game files and pga.db" [Bottles]="Bottles' bottle.yml files" [Faugus]="Faugus's games.json")
+    local l
+    for l in Lutris Bottles Faugus; do
+        [[ "$records" == "$l"$'\x1f'* || "$records" == *$'\n'"$l"$'\x1f'* ]] && print_status "Checking ${reads[$l]}..." ""
+    done
     # Lowercased exe name -> store and ID, the GOG one when the game has both.
     local -A exe_ids=()
     local e st i

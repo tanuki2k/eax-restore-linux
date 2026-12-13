@@ -2,7 +2,7 @@
 
 # EAX Restore for Linux
 
-**Bring back EAX and DirectSound3D audio in classic Windows games on Steam/Proton and Heroic/Wine.**
+**Bring back EAX and DirectSound3D audio in classic Windows games on Steam/Proton, and on GOG through Heroic, Lutris, Bottles or Faugus.**
 
 [![Latest release](https://img.shields.io/github/v/release/tanuki2k/eax-restore-linux?label=release)](https://github.com/tanuki2k/eax-restore-linux/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/tanuki2k/eax-restore-linux)](LICENSE)
@@ -37,7 +37,7 @@ You need a terminal and a few common tools. The script checks for them when it s
 | --- | --- |
 | `curl`, `unzip`, `file`, `grep`, `awk`, `jq` | everything |
 | `protontricks` | Steam games |
-| `winetricks` and `wine` | Heroic and GOG games |
+| `winetricks` and `wine` | GOG games |
 
 Then download the script, make it executable and run it:
 

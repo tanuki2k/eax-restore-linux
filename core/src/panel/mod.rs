@@ -434,11 +434,8 @@ impl Panel {
             }
             _ if f.wine_launcher.is_some() => {
                 let via = f.wine_launcher.as_ref().map_or("", |w| w.launcher);
-                let store = match f.store {
-                    Some(Store::Gog) => format!("GOG, through {via}"),
-                    _ => via.to_string(),
-                };
-                out.push(line(Check::Ok, "Store", store));
+                // Every launcher but Steam is presented as a GOG launcher.
+                out.push(line(Check::Ok, "Store", format!("GOG, through {via}")));
                 if !f.id.is_empty() {
                     out.push(line(Check::Ok, "ID", f.id.clone()));
                 }

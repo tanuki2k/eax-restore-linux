@@ -80,7 +80,7 @@ export const detail = {
     no_exe: (exe: string) => (exe ? `${exe} wasn't found in the game's folder.` : "No .exe file was found in the game's folder."),
     shared_prefix: "Other games use Heroic's shared Wine prefix too, so they'll get the same audio files.",
     ntfs: "The game is on an NTFS drive, which Linux handles less well than its own drives.",
-    no_launcher: "This game wasn't found in Steam, Heroic or another launcher.",
+    no_launcher: "This game wasn't found in Steam, or on GOG through Heroic, Lutris, Bottles or Faugus.",
     no_protontricks: (game: string) => `protontricks isn't installed, and ${game} needs it to make changes in its Proton prefix. Install protontricks, then check again.`,
     no_wine: (game: string) => `Couldn't find a version of Wine to set up ${game} with.`,
   },
@@ -94,7 +94,7 @@ export const detail = {
   nothing: "No EAX to restore",
   nothingText: (name: string) => `${name} has no EAX, so there's nothing to install.`,
   away: "Not on this PC",
-  awayText: (name: string) => `Install ${name} in Steam or Heroic to set up EAX here.`,
+  awayText: (name: string) => `Install ${name} in Steam, or on GOG through Heroic, Lutris, Bottles or Faugus, to set up EAX here.`,
   done: "EAX is set up",
   doneText: (parts: string[]) => `${parts.join(" and ")} ${parts.length > 1 ? "are" : "is"} installed.`,
   couldntCheck: "Couldn't check this game",
@@ -809,7 +809,7 @@ export const editorText = {
       "setting.reason": "One or two short sentences.",
       "setting.follow_up": "Shown in the final summary.",
     },
-    storeIdHint: { steam: "The AppID. For a pack, the game's own.", gog: "The ID Heroic installs it under. For a pack, the game's own." },
+    storeIdHint: { steam: "The AppID. For a pack, the game's own.", gog: "The ID GOG gives it. For a pack, the game's own." },
     choices: {
       "files.if_missing": { "": "Ask the player to start the game once", skip: "Leave this file out", create: "Create the file" },
       "stores.id_source": {

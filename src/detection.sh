@@ -129,7 +129,7 @@ _locate_menu() {
     # the one available action avoids asking a one-choice "choice".
     local -a menu_keys=() menu_actions=()
     if [ "$can_scan" -eq 1 ]; then
-        print_key_option "[S]can your Steam/Heroic library"
+        print_key_option "[S]can your Steam and GOG libraries"
         menu_keys+=("s"); menu_actions+=("scan")
     fi
     if [ "$have_gui_picker" -eq 1 ]; then
