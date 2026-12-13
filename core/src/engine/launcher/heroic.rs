@@ -8,22 +8,7 @@ use anyhow::{bail, Result};
 use serde_json::{json, Value};
 use std::path::Path;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EnvValue {
-    /// No file, no settings for the game, or a file jq can't read.
-    NoApp,
-    Absent,
-    Set(String),
-}
-
-fn text(v: &Value) -> Option<String> {
-    match v {
-        // jq's `// "__ABSENT__"` also catches false.
-        Value::Null | Value::Bool(false) => None,
-        Value::String(s) => Some(s.clone()),
-        other => Some(other.to_string()),
-    }
-}
+use super::{text, EnvValue};
 
 /// The game's value for an environment variable.
 pub fn get_env(path: &Path, app: &str, var: &str) -> EnvValue {

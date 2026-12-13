@@ -8,7 +8,7 @@
 //! Ports of `lutris_get_override` and `lutris_set_override` in
 //! `src/launcher-config.sh`.
 
-use super::heroic::EnvValue;
+use super::EnvValue;
 use anyhow::{bail, Result};
 use std::path::Path;
 

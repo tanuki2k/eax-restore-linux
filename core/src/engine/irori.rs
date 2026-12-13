@@ -796,7 +796,7 @@ mod tests {
         assert_eq!(g.id, "abc123");
         assert_eq!(g.title, "Demon's Souls");
         assert_eq!(g.library, Library::Emulation);
-        
+
         let g = game(Path::new("/roms/ps2/GT4.iso"), t.path()).unwrap();
         assert_eq!(g.id, "def456");
         assert_eq!(g.title, "Gran Turismo 4");

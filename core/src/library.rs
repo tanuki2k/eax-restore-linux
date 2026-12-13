@@ -304,30 +304,36 @@ pub fn scan_irori(
                                     .map(|n| n.to_string_lossy().to_lowercase())
                                     .unwrap_or_default();
                                 match exe_ids.get(&exe) {
-                                    Some((store, id)) => (*store, id.clone(), r.install_path.clone()),
+                                    Some((store, id)) => {
+                                        (*store, id.clone(), r.install_path.clone())
+                                    }
                                     None => {
                                         // Fallback: Try to match by title in the database
-                                        if let Some((store, id)) = find_game_by_title(&r.title, db) {
+                                        if let Some((store, id)) = find_game_by_title(&r.title, db)
+                                        {
                                             (store, id, r.install_path.clone())
                                         } else {
                                             // Fallback: Search for database exe names in the install folder
                                             let mut found_store = None;
                                             let mut found_id = None;
-                                            
+
                                             for (db_exe, (store, id)) in exe_ids.iter() {
-                                                let candidates = crate::engine::detect::exe_candidates(
-                                                    &r.install_path,
-                                                    db_exe,
-                                                );
+                                                let candidates =
+                                                    crate::engine::detect::exe_candidates(
+                                                        &r.install_path,
+                                                        db_exe,
+                                                    );
                                                 if !candidates.is_empty() {
                                                     found_store = Some(*store);
                                                     found_id = Some(id.clone());
                                                     break;
                                                 }
                                             }
-                                            
+
                                             match (found_store, found_id) {
-                                                (Some(store), Some(id)) => (store, id, r.install_path.clone()),
+                                                (Some(store), Some(id)) => {
+                                                    (store, id, r.install_path.clone())
+                                                }
                                                 _ => continue,
                                             }
                                         }
@@ -370,7 +376,7 @@ pub struct Title {
 /// Returns the store and the store's ID if found.
 fn find_game_by_title(title: &str, db: &Database) -> Option<(StoreKind, String)> {
     let title_lower = title.to_lowercase();
-    
+
     // Try to find a game whose name matches the title
     for game in &db.games {
         let name_lower = game.name.to_lowercase();
@@ -385,7 +391,7 @@ fn find_game_by_title(title: &str, db: &Database) -> Option<(StoreKind, String)>
             }
         }
     }
-    
+
     None
 }
 
@@ -1188,7 +1194,9 @@ pub(crate) mod tests {
             .into_iter()
             .map(|f| f.path)
             .collect();
-        assert!(scan_irori(w.home.path(), &gog, &Default::default(), &seen, &empty_db()).is_empty());
+        assert!(
+            scan_irori(w.home.path(), &gog, &Default::default(), &seen, &empty_db()).is_empty()
+        );
     }
 
     #[test]

@@ -602,6 +602,26 @@ mod tests {
     }
 
     #[test]
+    fn a_cover_is_kept_for_an_install_of_another_store_than_the_database_lists() {
+        // BioShock's shape: the database lists it under Steam only, while the
+        // install is a GOG one. Steam's own art is skipped for a GOG install,
+        // but the cover kept under the database's Steam id is the same game's.
+        let home = tempfile::tempdir().unwrap();
+        let db = eax_restore::db::Database::parse(
+            r#"{"games":[{"id":"bioshock","name":"BioShock","exe":"Bioshock.exe",
+                "stores":{"steam":{"id":7670}}}]}"#,
+        )
+        .unwrap();
+        let mut entry = Entry::database_only(db.games[0].clone());
+        entry.store = Some(StoreKind::Gog);
+        entry.path = Some(PathBuf::from("/games/BioShock"));
+        assert_eq!(cover_for(&entry, home.path()), None);
+        let kept = crate::covers::dir(home.path()).join("steam-7670.jpg");
+        put(&kept, b"jpg");
+        assert_eq!(cover_for(&entry, home.path()), Some(kept));
+    }
+
+    #[test]
     fn the_tall_poster_is_preferred_to_the_wide_banner_when_both_are_cached() {
         // Heroic's `art_square` is the poster and `art_cover` the wide banner.
         let home = tempfile::tempdir().unwrap();
