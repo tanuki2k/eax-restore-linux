@@ -59,7 +59,8 @@ pub fn override_in_place(
                 }
                 super::launcher::target::Launcher::Heroic
                 | super::launcher::target::Launcher::Faugus
-                | super::launcher::target::Launcher::Lutris => names_ours(&v),
+                | super::launcher::target::Launcher::Lutris
+                | super::launcher::target::Launcher::Irori => names_ours(&v),
             };
             if has {
                 return Some(OverrideKind::Launcher);
