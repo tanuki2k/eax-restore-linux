@@ -204,6 +204,7 @@ fn prefs_for(state: &AppState) -> Result<Prefs, String> {
 pub async fn open_folder_game(
     state: State<'_, AppState>,
     path: String,
+    launcher: Option<String>,
 ) -> Result<crate::install::OpenedFolder, String> {
     let (home, database, prefs) = (
         state.home.clone(),
@@ -224,6 +225,7 @@ pub async fn open_folder_game(
             builds.as_ref(),
             &sessions,
             &path,
+            launcher.as_deref(),
         )
     })
     .await

@@ -50,6 +50,10 @@ If that doesn't settle it, or you skip it, the script asks you to choose between
 > [!NOTE]
 > The scan only finds games that are in the database. If yours isn't listed, choose the option under the list to type its path yourself.
 
+### A folder more than one launcher has
+
+A folder you type in has no scan row to say which launcher runs it. If only one launcher has the folder, the script uses it. If more than one does, say Heroic and Lutris, it lists them and asks which to set the game up through. The desktop app's Add folder screen asks the same way. A Steam folder is always Steam's, so it never asks.
+
 ## Retail and CD copies
 
 The scanner can't see a game that no launcher knows about, because there's no library to read. A retail copy of Half-Life from a disc, running in a Wine prefix you set up yourself, is an example. Adding it to Lutris, Bottles or Faugus is enough for the scan to find it. Otherwise the install still handles it. Point the script at the folder with the game's `.exe` and give it the prefix path when it asks.

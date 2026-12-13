@@ -50,6 +50,7 @@ export const addFolder = {
   pick: "Choose the game's folder",
   go: "Continue",
   back: "Back",
+  chooseLauncher: "More than one launcher has this folder. Which launcher should the game be set up through?",
 } as const;
 
 export const detail = {

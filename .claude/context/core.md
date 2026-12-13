@@ -111,10 +111,18 @@ The engine is a port of `src/` under `core/src/engine/`, done in stages. Stage 1
   `launcher_exe_for_root` and the prefix step's lookup for Lutris, Bottles and
   Faugus (it runs `sqlite3` as the script does); `prepare::gather` uses it when
   Heroic doesn't know the game, and `gather_via` follows a library row's `via`
-  instead (the script's `SCANNED_LAUNCHER`: a Lutris, Bottles or Faugus row skips
-  Heroic and matches only that launcher), `library::scan_wine_launchers` lists them with
+  instead (the script's `SCANNED_LAUNCHER`: a row skips every other launcher's
+  lookup and matches only its own), `library::scan_wine_launchers` lists them with
   `Found::via`, and such a copy goes to the script by folder. Checked by
   `detect_oracle.rs`'s `wine_launchers_match`.
+  **Every copy carries its launcher** ("Steam", "Heroic", "Lutris", "Bottles",
+  "Faugus") in `Found::via` and `Entry::via`, and code branches on that name,
+  never on "has a `via`". `library::launchers_of_dir` answers it for a folder with no
+  row (Steam by path; Heroic only with a record; each Wine launcher by exe), as the
+  script's `launchers_for_dir` does; more than one means the player is asked
+  (`_pick_typed_launcher`, the GUI's `Choose`), and `launcher_of_dir` is the first,
+  for callers that can't ask. `detect_oracle.rs`'s
+  `the_launcher_a_row_names_decides_the_same_in_both` compares the two sides.
 
 ## The game panel (`panel/`)
 

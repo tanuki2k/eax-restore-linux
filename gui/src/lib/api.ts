@@ -277,8 +277,9 @@ export interface RunSnapshot {
 export type Answer = "yes" | "no" | "timed_out";
 
 /** What a picked folder turned out to be: a listed game's page, or a game of its own. */
-export type OpenedFolder = ({ kind: "listed"; key: string }) | ({ kind: "unlisted" } & Setup);
-export const openFolderGame = (path: string): Promise<OpenedFolder> => invoke("open_folder_game", { path });
+export type OpenedFolder = ({ kind: "listed"; key: string }) | ({ kind: "unlisted" } & Setup) | { kind: "choose"; launchers: string[] };
+/** `launcher` names the one to use when the folder is in more than one; without it, those come back as `choose`. */
+export const openFolderGame = (path: string, launcher?: string): Promise<OpenedFolder> => invoke("open_folder_game", { path, launcher: launcher ?? null });
 export const openInstall = (key: string): Promise<Setup> => invoke("open_install", { key });
 export const getSetup = (key: string): Promise<Setup> => invoke("get_setup", { key });
 export const setChoice = (key: string, row: string, index: number): Promise<Setup> =>

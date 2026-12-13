@@ -370,30 +370,52 @@ pub fn under_steamapps(dir: &Path) -> bool {
         .any(|w| w[0] == "steamapps" && w[1] == "common")
 }
 
-/// The launcher that runs a copy in `dir`, by what the launchers themselves
-/// record: Steam for a folder under `steamapps/common`, Heroic when it has a
-/// record for the folder (not merely when the folder sits among its games, so a
-/// game Heroic has dropped names no launcher), else the Lutris, Bottles or
-/// Faugus game whose exe is there. `None` when none of them runs it.
+/// The launcher that runs a copy in `dir`: the first of `launchers_of_dir`.
+/// For a caller that can't ask which, when more than one runs it.
 pub fn launcher_of_dir(home: &Path, dir: &Path) -> Option<&'static str> {
-    launcher_of_dir_among(home, dir, || crate::engine::wine_launchers::records(home))
+    launchers_of_dir(home, dir).first().copied()
 }
 
-/// `launcher_of_dir` with the Wine launchers' games handed over, so a caller
+/// Every launcher that runs a copy in `dir`, by what the launchers themselves
+/// record: Steam for a folder under `steamapps/common`, Heroic when it has a
+/// record for the folder (not merely when the folder sits among its games, so a
+/// game Heroic has dropped names no launcher), and each of Lutris, Bottles and
+/// Faugus with a game whose exe is there. A folder typed by hand with more than
+/// one is asked about, as the script does.
+pub fn launchers_of_dir(home: &Path, dir: &Path) -> Vec<&'static str> {
+    launchers_of_dir_among(home, dir, || crate::engine::wine_launchers::records(home))
+}
+
+/// `launchers_of_dir` with the Wine launchers' games handed over, so a caller
 /// asking about many folders reads them once. They're fetched only when
-/// neither Steam nor Heroic claims the folder.
+/// Steam doesn't claim the folder.
+pub fn launchers_of_dir_among(
+    home: &Path,
+    dir: &Path,
+    wine: impl FnOnce() -> Vec<crate::engine::wine_launchers::LauncherGame>,
+) -> Vec<&'static str> {
+    if under_steamapps(dir) {
+        return vec!["Steam"];
+    }
+    let mut out = Vec::new();
+    if crate::engine::detect::heroic_game(dir, home).is_some() {
+        out.push("Heroic");
+    }
+    for g in crate::engine::wine_launchers::all_in_dir(&wine(), dir) {
+        if !out.contains(&g.launcher) {
+            out.push(g.launcher);
+        }
+    }
+    out
+}
+
+/// `launcher_of_dir` over Wine launcher games already read.
 pub fn launcher_of_dir_among(
     home: &Path,
     dir: &Path,
     wine: impl FnOnce() -> Vec<crate::engine::wine_launchers::LauncherGame>,
 ) -> Option<&'static str> {
-    if under_steamapps(dir) {
-        Some("Steam")
-    } else if crate::engine::detect::heroic_game(dir, home).is_some() {
-        Some("Heroic")
-    } else {
-        crate::engine::wine_launchers::first_in_dir(&wine(), dir).map(|g| g.launcher)
-    }
+    launchers_of_dir_among(home, dir, wine).first().copied()
 }
 
 /// Where Heroic keeps games: its default install folder plus the GOG, Epic and
@@ -845,5 +867,29 @@ pub(crate) mod tests {
             &format!("game:\n  exe: {}\n", exe.display()),
         );
         assert_eq!(launcher_of_dir(home, exe.parent().unwrap()), Some("Lutris"));
+    }
+
+    #[test]
+    fn a_folder_two_launchers_record_names_both() {
+        let w = World::new();
+        let home = w.home.path();
+        let dir = w.p("Games/Heroic/Both");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("Both.exe"), "").unwrap();
+        w.write(
+            ".config/heroic/gog_store/installed.json",
+            &format!(
+                r#"{{"installed":[{{"appName":"1","install_path":"{}"}}]}}"#,
+                dir.display()
+            ),
+        );
+        w.write(
+            ".local/share/lutris/games/both-1.yml",
+            &format!("game:\n  exe: {}\n", dir.join("Both.exe").display()),
+        );
+        assert_eq!(launchers_of_dir(home, &dir), ["Heroic", "Lutris"]);
+        // Callers that can't ask take the first.
+        assert_eq!(launcher_of_dir(home, &dir), Some("Heroic"));
+        assert!(launchers_of_dir(home, &w.p("Games/Nowhere")).is_empty());
     }
 }

@@ -114,6 +114,9 @@ _show_common_locations() {
     echo -e "${WHITE} Linux Desktop (Steam): ~/.local/share/Steam/steamapps/common/[Game]${NC}"
     echo -e "${WHITE} Steam Deck (SD Card):  /run/media/mmcblk0p1/steamapps/common/[Game]${NC}"
     echo -e "${WHITE} Heroic / GOG:          ~/Games/Heroic/[Game]${NC}"
+    echo -e "${WHITE} Lutris:                ~/Games/[Game]${NC}"
+    echo -e "${WHITE} Bottles:               ~/.local/share/bottles/bottles/[Bottle]/drive_c/…${NC}"
+    echo -e "${WHITE} Faugus:                ~/Faugus/[Game]/drive_c/…${NC}"
     LOCATIONS_SHOWN=1
 }
 
@@ -2291,6 +2294,48 @@ _env_find_heroic_prefix() {
     fi
 }
 
+# Prints every launcher that records $GAME_DIR, one per line: Heroic when it
+# has a record for the folder, then each of Lutris, Bottles and Faugus with a
+# game whose exe is there. A Steam folder is only ever Steam's, so it isn't
+# listed. The same rule as library::launchers_of_dir in core/.
+launchers_for_dir() {
+    local launcher title exe prefix wine cfg_file cfg_id dir id seen=" "
+    IFS=$'\x1f' read -r _ _ id _ <<< "$(detect_heroic_prefix_verbose "$GAME_DIR" 2>/dev/null)"
+    [ -z "$id" ] || echo "Heroic"
+    while IFS=$'\x1f' read -r launcher title exe prefix wine cfg_file cfg_id; do
+        dir="$(dirname "$exe")"
+        [[ "$seen" == *" $launcher "* ]] && continue
+        if [ "${GAME_DIR%/}" == "$dir" ] || [[ "$GAME_DIR" == "$dir"/* ]] || [[ "$dir" == "${GAME_DIR%/}"/* ]]; then
+            seen+="$launcher "
+            echo "$launcher"
+        fi
+    done < <(wine_launcher_records)
+}
+
+# A folder with no scan row behind it (typed in, or EAX_RESTORE_GAME_DIR) has
+# no launcher yet. One launcher that records it is used without asking; more
+# than one, the player says which, and the answer stands in for the row they
+# would have picked (SCANNED_LAUNCHER).
+_pick_typed_launcher() {
+    [ -z "$SCANNED_LAUNCHER" ] || return 0
+    local found=() l n choice
+    while IFS= read -r l; do [ -z "$l" ] || found+=("$l"); done < <(launchers_for_dir)
+    [ "${#found[@]}" -gt 1 ] || return 0
+    print_paragraph "${GAME_NAME:-This game} is in more than one launcher."
+    n=0
+    for l in "${found[@]}"; do n=$((n + 1)); print_option "$n" "$l"; done
+    while true; do
+        prompt "Which launcher should ${GAME_NAME:-the game} be set up through? [1-${#found[@]}]: "
+        read_answer choice || return 1
+        if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#found[@]}" ]; then
+            SCANNED_LAUNCHER="${found[$((10#$choice - 1))]}"
+            log_cmd "typed folder: $GAME_DIR is in ${found[*]}; the player chose $SCANNED_LAUNCHER"
+            return 0
+        fi
+        print_result "That's not a valid option — please enter a number from 1-${#found[@]}." "$YELLOW"
+    done
+}
+
 # Non-Steam, not in Heroic: the Lutris, Bottles or Faugus entry whose exe is
 # in the game folder (or a folder of it, or one under it). Its prefix is
 # offered like Heroic's, and resolve_heroic_runner uses its Wine build. A
@@ -2395,6 +2440,7 @@ detect_game_environment() {
     else
         LAUNCHER_TYPE="2"
         print_result "Non-Steam installation detected (Heroic, Lutris, Bottles, Faugus, or a Wine prefix you made yourself)!" "$GREEN"
+        _pick_typed_launcher || return
         _env_find_heroic_prefix
         _env_verify_wine_prefix || return
 

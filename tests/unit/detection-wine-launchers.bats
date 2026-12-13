@@ -340,3 +340,27 @@ JSON
     _env_find_heroic_prefix
     [ "$HEROIC_GAME_ID" == "9001" ]
 }
+
+@test "a typed folder two launchers record asks which; one launcher, or a picked row, doesn't" {
+    lutris_game
+    GAME_DIR="$HOME/Games/Deus Ex/System"; GAME_NAME="Deus Ex"
+    detect_heroic_prefix_verbose() { :; }
+    [ "$(launchers_for_dir)" == "Lutris" ]
+    SCANNED_LAUNCHER=""
+    run _pick_typed_launcher
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    # Heroic records it too: both are listed, Heroic first.
+    detect_heroic_prefix_verbose() { printf '/h/pfx\x1fapp\x1f9001\x1f\x1ft\x1fr\n'; }
+    [ "$(launchers_for_dir | paste -sd,)" == "Heroic,Lutris" ]
+    SCANNED_LAUNCHER=""
+    _pick_typed_launcher <<< "2" > /dev/null
+    [ "$SCANNED_LAUNCHER" == "Lutris" ]
+    SCANNED_LAUNCHER=""
+    _pick_typed_launcher <<< $'x\n1' > /dev/null
+    [ "$SCANNED_LAUNCHER" == "Heroic" ]
+    # A scan row already named one, so nothing is asked.
+    SCANNED_LAUNCHER="Lutris"
+    run _pick_typed_launcher
+    [ -z "$output" ]
+}

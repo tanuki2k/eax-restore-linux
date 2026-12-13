@@ -221,12 +221,21 @@ pub fn open_install(
     key: &str,
 ) -> Result<SetupDto, String> {
     // A folder the player added by hand has no library entry to look up.
-    if let Some(path) = key.strip_prefix("folder:") {
-        return match open_folder(home, own_db, prefs, builds, sessions, path)? {
+    if let Some(rest) = key.strip_prefix("folder:") {
+        // `folder:<path>`, or `folder:<launcher>|<path>` when the player chose one.
+        let (launcher, path) = match rest.split_once('|') {
+            Some((l, p)) if !l.contains('/') => (Some(l), p),
+            _ => (None, rest),
+        };
+        return match open_folder(home, own_db, prefs, builds, sessions, path, launcher)? {
             OpenedFolder::Unlisted(dto) => Ok(dto),
             OpenedFolder::Listed { .. } => {
                 Err("That game is already in your library. Open it there.".to_string())
             }
+            OpenedFolder::Choose { .. } => Err(
+                "That folder is set up in more than one launcher. Add it again and pick one."
+                    .to_string(),
+            ),
         };
     }
     let entries = state::entries(home, own_db)?;
@@ -291,11 +300,14 @@ pub enum OpenedFolder {
     Listed { key: String },
     /// A game of its own, with its install page open under a `folder:` key.
     Unlisted(SetupDto),
+    /// More than one launcher runs it: the player picks one, then it opens again.
+    Choose { launchers: Vec<String> },
 }
 
 /// Opens any folder as a game. One a library already lists goes to that game;
 /// the rest get a session keyed by the folder's full path, so two folders with
-/// one name stay apart.
+/// one name stay apart. A folder more than one launcher records comes back as
+/// `Choose` until `launcher` says which, as the script asks.
 pub fn open_folder(
     home: &Path,
     own_db: Option<&Path>,
@@ -303,6 +315,7 @@ pub fn open_folder(
     builds: Option<&BuildInfo>,
     sessions: &Sessions,
     path: &str,
+    launcher: Option<&str>,
 ) -> Result<OpenedFolder, String> {
     let path = path.trim();
     if path.is_empty() {
@@ -318,21 +331,37 @@ pub fn open_folder(
     let dir = given
         .canonicalize()
         .map_err(|_| "That folder isn't there.".to_string())?;
+    let known = eax_restore::library::launchers_of_dir(home, &dir);
+    if launcher.is_none() && known.len() > 1 {
+        return Ok(OpenedFolder::Choose {
+            launchers: known.iter().map(|l| (*l).to_string()).collect(),
+        });
+    }
+    if launcher.is_some_and(|l| !known.contains(&l)) {
+        return Err("That launcher doesn't have this folder.".to_string());
+    }
     let entries = state::entries(home, own_db)?;
     let listed = entries.iter().find(|e| {
-        e.path
-            .as_deref()
-            .and_then(|p| p.canonicalize().ok())
-            .is_some_and(|p| dir == p || dir.starts_with(&p))
+        launcher.is_none_or(|l| e.via == Some(l))
+            && e.path
+                .as_deref()
+                .and_then(|p| p.canonicalize().ok())
+                .is_some_and(|p| dir == p || dir.starts_with(&p))
     });
     if let Some(e) = listed {
         return Ok(OpenedFolder::Listed {
             key: model::card(e, &BTreeSet::new(), None, None).key,
         });
     }
-    let key = format!("folder:{}", dir.display());
+    let key = match launcher {
+        Some(l) => format!("folder:{l}|{}", dir.display()),
+        None => format!("folder:{}", dir.display()),
+    };
     let name = eax_restore::games::folder_name(&dir);
-    start(home, prefs, builds, sessions, &key, &name, &dir, None, None).map(OpenedFolder::Unlisted)
+    start(
+        home, prefs, builds, sessions, &key, &name, &dir, None, launcher,
+    )
+    .map(OpenedFolder::Unlisted)
 }
 
 /// Runs `f` on the open session for `key`.
@@ -433,7 +462,15 @@ mod tests {
     }
 
     fn open_dir(w: &World, path: &str, ss: &Sessions) -> Result<OpenedFolder, String> {
-        open_folder(&w.home, Some(&w.db), Prefs::default(), offline(), ss, path)
+        open_folder(
+            &w.home,
+            Some(&w.db),
+            Prefs::default(),
+            offline(),
+            ss,
+            path,
+            None,
+        )
     }
 
     #[test]
@@ -513,8 +550,50 @@ mod tests {
         let key = |p: &std::path::Path| match open_dir(&w, p.to_str().unwrap(), &ss).unwrap() {
             OpenedFolder::Unlisted(d) => d.key,
             OpenedFolder::Listed { key } => key,
+            OpenedFolder::Choose { .. } => panic!("no launcher records these"),
         };
         assert_ne!(key(&a), key(&b));
+    }
+
+    #[test]
+    fn a_folder_two_launchers_record_asks_which_then_opens_through_it() {
+        let w = world();
+        let dir = folder(&w, "Both");
+        // Heroic and Lutris both record it.
+        touch(
+            &w.home.join(".config/heroic/gog_store/installed.json"),
+            &format!(
+                r#"{{"installed":[{{"appName":"7","install_path":"{}"}}]}}"#,
+                dir.display()
+            ),
+        );
+        touch(
+            &w.home.join(".local/share/lutris/games/both-1.yml"),
+            &format!("game:\n  exe: {}\n", dir.join("game.exe").display()),
+        );
+        let ss = sessions();
+        let path = dir.to_str().unwrap();
+        let OpenedFolder::Choose { launchers } = open_dir(&w, path, &ss).unwrap() else {
+            panic!("should ask which");
+        };
+        assert_eq!(launchers, ["Heroic", "Lutris"]);
+        let open = |l| {
+            open_folder(
+                &w.home,
+                Some(&w.db),
+                Prefs::default(),
+                offline(),
+                &ss,
+                path,
+                l,
+            )
+        };
+        // The library lists the Lutris copy, so the choice opens that row's page.
+        let OpenedFolder::Listed { key } = open(Some("Lutris")).unwrap() else {
+            panic!("should open the Lutris copy");
+        };
+        assert!(key.ends_with("|Lutris"), "{key}");
+        assert!(open(Some("Faugus")).is_err());
     }
 
     #[test]

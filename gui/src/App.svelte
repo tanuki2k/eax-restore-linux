@@ -130,7 +130,7 @@
     status: "ready", favourite: false, art: null, icon: null,
   });
 
-  async function folderOpened(r: OpenedFolder) {
+  async function folderOpened(r: Exclude<OpenedFolder, { kind: "choose" }>) {
     if (r.kind === "unlisted") {
       show({ kind: "setup", card: folderCard(r.key, r.name) });
       return;

@@ -914,6 +914,17 @@ fn the_launcher_a_row_names_decides_the_same_in_both() {
         .to_string(),
     );
 
+    // A typed folder is asked about when more than one launcher records it:
+    // the script and the engine list the same ones in the same order.
+    let listed = bash(
+        "GAME_DIR=\"$HOME/Games/Heroic/Both\"; launchers_for_dir\n",
+        h,
+        &[],
+    );
+    let engine = eax_restore::library::launchers_of_dir(h, &game);
+    assert_eq!(listed.lines().collect::<Vec<_>>(), engine);
+    assert_eq!(engine.len(), 4, "{engine:?}");
+
     for row in ["", "Heroic", "Lutris", "Bottles", "Faugus"] {
         let script = format!(
             "SCANNED_LAUNCHER='{row}'; GAME_DIR=\"$HOME/Games/Heroic/Both\"; attempt_auto_detect=0; PREFIX_PATH=''\n\
