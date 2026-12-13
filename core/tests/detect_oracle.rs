@@ -962,3 +962,29 @@ fn the_launcher_a_row_names_decides_the_same_in_both() {
         );
     }
 }
+
+/// An Irori game: `launchers_for_dir` and `launchers_of_dir` agree it's there.
+#[test]
+fn an_irori_game_is_listed_by_both() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = tmp.path();
+    let game = h.join("Games/Irori/Zeta");
+    put(&game.join("Zeta.exe"), "");
+    put(
+        &h.join(".config/irori/stores/gog/installed.json"),
+        &serde_json::json!({"installed": [
+            {"appName": "9003", "install_path": game, "platform": "windows"}
+        ]})
+        .to_string(),
+    );
+
+    let listed = bash(
+        &format!("GAME_DIR=\"{}\"; launchers_for_dir\n", game.display()),
+        h,
+        &[],
+    );
+    let engine = eax_restore::library::launchers_of_dir(h, &game);
+
+    assert_eq!(listed.lines().collect::<Vec<_>>(), engine);
+    assert_eq!(engine, vec!["Irori"]);
+}

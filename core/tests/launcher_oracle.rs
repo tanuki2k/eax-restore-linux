@@ -5,7 +5,7 @@
 
 use eax_restore::engine::launcher::changes::{self, LogLevel, Written};
 use eax_restore::engine::launcher::target::{steam_localconfig_for_app, Launcher, Target};
-use eax_restore::engine::launcher::{faugus, heroic, lutris, options, vdf};
+use eax_restore::engine::launcher::{faugus, heroic, lutris, options, vdf, EnvValue};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -312,9 +312,9 @@ fn heroic_reads_and_writes_match() {
         for app in apps {
             for var in vars {
                 let rust = match heroic::get_env(&d.join(format!("h{fi}")), app, var) {
-                    heroic::EnvValue::NoApp => "__NOAPP__\n".to_string(),
-                    heroic::EnvValue::Absent => "__ABSENT__\n".to_string(),
-                    heroic::EnvValue::Set(s) => format!("{s}\n"),
+                    EnvValue::NoApp => "__NOAPP__\n".to_string(),
+                    EnvValue::Absent => "__ABSENT__\n".to_string(),
+                    EnvValue::Set(s) => format!("{s}\n"),
                 };
                 assert_eq!(
                     gets.next().unwrap(),
@@ -333,11 +333,11 @@ fn heroic_reads_and_writes_match() {
     }
 }
 
-fn env_text(v: heroic::EnvValue) -> String {
+fn env_text(v: EnvValue) -> String {
     match v {
-        heroic::EnvValue::NoApp => "__NOAPP__\n".to_string(),
-        heroic::EnvValue::Absent => "__ABSENT__\n".to_string(),
-        heroic::EnvValue::Set(s) => format!("{s}\n"),
+        EnvValue::NoApp => "__NOAPP__\n".to_string(),
+        EnvValue::Absent => "__ABSENT__\n".to_string(),
+        EnvValue::Set(s) => format!("{s}\n"),
     }
 }
 
