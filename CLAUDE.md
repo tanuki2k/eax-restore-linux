@@ -3,8 +3,8 @@
 ## Project
 
 `eax-restore-linux` restores EAX/DirectSound3D hardware audio in classic Windows
-games under Steam/Proton or Heroic/Wine on Linux, by deploying DSOAL and OpenAL
-Soft into the game folder and the Wine prefix. `game-database.json` is the
+games under Steam/Proton, Heroic/Wine or Irori on Linux, by deploying DSOAL and
+OpenAL Soft into the game folder and the Wine prefix. `game-database.json` is the
 community database that drives library scanning, compatibility notes and the
 Game Settings step.
 

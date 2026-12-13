@@ -7,7 +7,7 @@ assignees: ""
 ---
 
 **Game & Launcher**
-Which game, and are you using Steam/Proton or Heroic/Wine?
+Which game, and are you using Steam/Proton, Heroic/Wine or Irori?
 
 **What happened**
 A clear description of the bug, including the exact error message if there was one.

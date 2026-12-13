@@ -2,7 +2,7 @@
 
 # EAX Restore for Linux
 
-**Bring back EAX and DirectSound3D audio in classic Windows games on Steam/Proton, and on GOG through Heroic, Lutris, Bottles or Faugus.**
+**Bring back EAX and DirectSound3D audio in classic Windows games on Steam/Proton, and on GOG through Heroic, Lutris, Bottles, Faugus or Irori.**
 
 [![Latest release](https://img.shields.io/github/v/release/tanuki2k/eax-restore-linux?label=release)](https://github.com/tanuki2k/eax-restore-linux/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/tanuki2k/eax-restore-linux)](LICENSE)
@@ -38,6 +38,7 @@ You need a terminal and a few common tools. The script checks for them when it s
 | `curl`, `unzip`, `file`, `grep`, `awk`, `jq` | everything |
 | `protontricks` | Steam games |
 | `winetricks` and `wine` | GOG games |
+| `fzf` 0.35 or newer | the profile browser (optional; 0.58 or newer draws it in boxes). The script offers to install it the first time you open the browser. |
 
 Then download the script, make it executable and run it:
 
@@ -47,7 +48,7 @@ chmod +x eax-restore-linux.sh
 ./eax-restore-linux.sh
 ```
 
-The main menu lets you scan your Steam, Heroic, Lutris, Bottles and Faugus libraries for the game, browse to its folder, or type the path. It also has uninstall and a Tools menu.
+The main menu lets you scan your Steam, Heroic, Irori, Lutris, Bottles and Faugus libraries for the game, browse to its folder, or type the path. It also has uninstall and a Tools menu.
 
 An install has four phases. The first three only ask questions: which game, which audio files and speakers, and which of the game's own settings to change. Nothing on your system changes until you answer the final "Proceed?". [How it works](docs/script/how-it-works.md) goes through each step.
 
