@@ -16,9 +16,10 @@ describe("labels", () => {
     expect(storeLabel("gog")).toBe("GOG");
     expect(storeLabel("epic")).toBe("epic");
   });
-  it("adds the launcher to the grid badge", () => {
-    expect(badgeLabel("gog", "Lutris")).toBe("GOG · Lutris");
-    expect(badgeLabel("gog", null)).toBe("GOG");
+  it("names the launcher on the badge, not the store", () => {
+    expect(badgeLabel("gog", "Lutris")).toBe("Lutris");
+    expect(badgeLabel("gog", null)).toBe("Heroic");
+    expect(badgeLabel("steam", null)).toBe("Steam");
     expect(badgeLabel(null, "Bottles")).toBe("Bottles");
     expect(badgeLabel(null, null)).toBe("");
   });

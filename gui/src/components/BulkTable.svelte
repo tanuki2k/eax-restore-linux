@@ -86,7 +86,7 @@
     type GameCard,
     type RunSnapshot,
   } from "../lib/api";
-  import { formatBytes, storeLabel } from "../lib/format";
+  import { formatBytes, launcherOf } from "../lib/format";
   import { guard } from "../lib/guard.svelte";
   import { search } from "../lib/search";
   import { bulkList, run as tr } from "../lib/strings";
@@ -326,7 +326,7 @@
   // One grid for the header and every row, so the columns line up whichever tool this is.
   const cols = $derived([switches ? null : "16px", "34px", "minmax(160px, 1fr)", t.levels ? "118px" : null, "150px", switches ? "76px" : null].filter(Boolean).join(" "));
 
-  const where = (c: GameCard) => c.via ?? (c.store ? storeLabel(c.store) : null);
+  const where = (c: GameCard) => launcherOf(c.store, c.via);
 </script>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}

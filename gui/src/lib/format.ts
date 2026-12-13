@@ -21,9 +21,8 @@ export const viaOf = (store: string | null, via: string | null): string | null =
 /** What the launcher filter groups by: the launcher, with Steam for a Steam copy since it has no other. */
 export const launcherOf = (store: string | null, via: string | null): string | null => viaOf(store, via) ?? (store === "steam" ? "Steam" : null);
 
-/** The grid badge: the store, then the launcher that runs this copy ("GOG · Lutris"). */
-export const badgeLabel = (store: string | null, via: string | null): string =>
-  [store ? storeLabel(store) : null, via].filter(Boolean).join(" · ");
+/** The badge on a copy: the launcher that runs it ("Heroic", "Lutris"), as the script's list names it. */
+export const badgeLabel = (store: string | null, via: string | null): string => launcherOf(store, via) ?? "";
 
 const APIS: Record<string, string> = { directsound3d: "DirectSound3D", openal: "OpenAL" };
 export const apiLabel = (api: string): string => APIS[api] ?? api;

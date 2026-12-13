@@ -22,9 +22,13 @@ describe("gamesOnThisPc", () => {
     const got = gamesOnThisPc([card("Beta", "enabled"), card("Alpha", "ready"), card("Gone", "not_on_pc")]);
     expect(got.map((g) => g.label)).toEqual(["Alpha", "Beta"]);
   });
-  it("adds the store when the same game is listed twice", () => {
+  it("adds the launcher when the same game is listed twice", () => {
     const got = gamesOnThisPc([card("Alpha", "enabled", "steam"), card("Alpha", "enabled", "gog"), card("Beta", "enabled")]);
-    expect(got.map((g) => g.label)).toEqual(["Alpha (Steam)", "Alpha (GOG)", "Beta"]);
+    expect(got.map((g) => g.label)).toEqual(["Alpha (Steam)", "Alpha (Heroic)", "Beta"]);
+  });
+  it("tells a Heroic copy from a Lutris one", () => {
+    const got = gamesOnThisPc([card("Alpha", "enabled", "gog", "Lutris"), card("Alpha", "enabled", "gog")]);
+    expect(got.map((g) => g.label)).toEqual(["Alpha (Lutris)", "Alpha (Heroic)"]);
   });
   it("names the launcher when one runs the game", () => {
     const got = gamesOnThisPc([card("Alpha", "enabled", null, "Lutris"), card("Alpha", "enabled", "steam")]);
