@@ -208,7 +208,7 @@ ensure_eax_unified_installer() {
 
 # Usage: run_in_prefix <what> <log> <wine args...>
 # Runs a Windows program in the current prefix (protontricks for Steam, the
-# game's Wine for Heroic) under a spinner, output to <log>.
+# game's Wine for Heroic and Irori) under a spinner, output to <log>.
 run_in_prefix() {
     local what="$1" log="$2" arg cmd=""
     shift 2

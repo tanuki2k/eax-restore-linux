@@ -60,12 +60,16 @@ if [ -n "$SETTINGS_TOOL_MODE" ]; then
         break
     done
 
-    APPID=""; HEROIC_APP_NAME=""; PREFIX_PATH=""; LAUNCHER_TYPE=""
+    APPID=""; HEROIC_APP_NAME=""; IRORI_APP_NAME=""; IRORI_STORE=""; PREFIX_PATH=""; LAUNCHER_TYPE=""
     GAME_NAME="$(basename "$GAME_DIR")"; GAME_INSTALL_ROOT=""
     if identify_game_dir "$GAME_DIR"; then
         [ -n "$GAME_ID_NAME" ] && GAME_NAME="$GAME_ID_NAME"
         GAME_INSTALL_ROOT="$GAME_ID_ROOT"
         if [ "$GAME_ID_STORE" == "steam" ]; then LAUNCHER_TYPE="1"; APPID="$GAME_ID"
+        elif [ -n "$GAME_ID" ] && [ -n "$(find_irori_gog_id "$GAME_ID_ROOT")" ]; then
+            # In Irori's library too, so the launcher that would hold the
+            # game's overrides is Irori's, not Heroic's.
+            LAUNCHER_TYPE="3"; IRORI_APP_NAME="$GAME_ID"; IRORI_STORE="gog"
         else LAUNCHER_TYPE="2"; HEROIC_APP_NAME="$GAME_ID"; fi
     fi
     while IFS= read -r line; do

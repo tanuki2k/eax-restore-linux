@@ -2,11 +2,12 @@
 # DSOAL LOGGING (Tools → [D]SOAL logging)
 # ==============================================================================
 # Turns the sound logs on or off for one game by setting variables in its Steam
-# launch options or Heroic environment variables — what you'd otherwise type in
-# by hand to see what a game asks the audio fix to do. OpenAL Soft's log
-# (ALSOFT_LOGLEVEL 3 and ALSOFT_LOGFILE, openal.log) is always set; DSOAL's
-# (DSOAL_LOGLEVEL and DSOAL_LOGFILE, dsoal.log) too when DSOAL is installed in
-# the game folder. DSOAL_LOGLEVEL is one less than DSOAL's internal level: 3 traces startup
+# launch options, Heroic environment variables or Irori DLL overrides — what
+# you'd otherwise type in by hand to see what a game asks the audio fix to do.
+# OpenAL Soft's log (ALSOFT_LOGLEVEL 3 and ALSOFT_LOGFILE, openal.log) is always
+# set; DSOAL's (DSOAL_LOGLEVEL and DSOAL_LOGFILE, dsoal.log) too when DSOAL is
+# installed in the game folder. DSOAL_LOGLEVEL is one less than DSOAL's internal
+# level: 3 traces startup
 # and the API calls, 4 (Debug) adds every EAX property call, which is what
 # shows which EAX version a game actually uses. Changes nothing else, and
 # isn't recorded in the install manifest: running this again turns it off,
