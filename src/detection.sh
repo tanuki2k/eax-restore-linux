@@ -2257,17 +2257,18 @@ _env_find_heroic_prefix() {
     HEROIC_APP_NAME=""
     HEROIC_GAME_ID=""; HEROIC_EXPECTED_PREFIX=""; HEROIC_PREFIX_SOURCE=""; HEROIC_GAME_TITLE=""; HEROIC_ROOT=""; HEROIC_RUNNER_TYPE=""
     DETECTED_PREFIX=""; DETECTED_APP_NAME=""
-    # A scan row for Lutris, Bottles or Faugus picked the launcher: Heroic
-    # may track the game too, but isn't the one to set it up through.
-    case "$SCANNED_LAUNCHER" in Lutris|Bottles|Faugus) return 0 ;; esac
-    if [ "$attempt_auto_detect" -eq 1 ]; then
-        IFS=$'\x1f' read -r DETECTED_PREFIX DETECTED_APP_NAME HEROIC_GAME_ID HEROIC_PREFIX_SOURCE HEROIC_GAME_TITLE HEROIC_ROOT \
-            <<< "$(detect_heroic_prefix_verbose "$GAME_DIR")"
-    else
-        # Still look the game up (quietly) so the prefix check below can
-        # compare a hand-typed prefix with the one Heroic uses.
-        IFS=$'\x1f' read -r DETECTED_PREFIX DETECTED_APP_NAME HEROIC_GAME_ID HEROIC_PREFIX_SOURCE HEROIC_GAME_TITLE HEROIC_ROOT \
-            <<< "$(detect_heroic_prefix_verbose "$GAME_DIR" 2>/dev/null)"
+    # A scan row names its launcher: another launcher may track the game too,
+    # but Heroic is only looked up for its own row, or for a path typed by hand.
+    if [ -z "$SCANNED_LAUNCHER" ] || [ "$SCANNED_LAUNCHER" == "Heroic" ]; then
+        if [ "$attempt_auto_detect" -eq 1 ]; then
+            IFS=$'\x1f' read -r DETECTED_PREFIX DETECTED_APP_NAME HEROIC_GAME_ID HEROIC_PREFIX_SOURCE HEROIC_GAME_TITLE HEROIC_ROOT \
+                <<< "$(detect_heroic_prefix_verbose "$GAME_DIR")"
+        else
+            # Still look the game up (quietly) so the prefix check below can
+            # compare a hand-typed prefix with the one Heroic uses.
+            IFS=$'\x1f' read -r DETECTED_PREFIX DETECTED_APP_NAME HEROIC_GAME_ID HEROIC_PREFIX_SOURCE HEROIC_GAME_TITLE HEROIC_ROOT \
+                <<< "$(detect_heroic_prefix_verbose "$GAME_DIR" 2>/dev/null)"
+        fi
     fi
     HEROIC_EXPECTED_PREFIX="$DETECTED_PREFIX"
     WINE_LAUNCHER=""; WINE_LAUNCHER_WINE=""; WINE_LAUNCHER_FILE=""; WINE_LAUNCHER_ID=""

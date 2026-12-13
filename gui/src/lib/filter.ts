@@ -1,5 +1,4 @@
 import type { GameCard, Rating } from "./api";
-import { launcherOf } from "./format";
 import { search } from "./search";
 
 export type View = "all" | "mine" | "patched" | "favourites";
@@ -41,8 +40,7 @@ export function applyFilters(games: GameCard[], f: Filters): GameCard[] {
     if (f.ratings.length && !f.ratings.includes(g.rating)) return false;
     if (f.stores.length && !(g.store && f.stores.includes(g.store))) return false;
     if (f.launchers.length) {
-      const l = launcherOf(g.store, g.via);
-      if (!(l && f.launchers.includes(l))) return false;
+      if (!(g.via && f.launchers.includes(g.via))) return false;
     }
     return true;
   });

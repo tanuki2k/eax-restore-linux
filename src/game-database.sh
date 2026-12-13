@@ -562,7 +562,7 @@ if [ ${#steam_names[@]} -gt 0 ]; then
             paths+=("$lib/common/$installdir")
             stores+=("steam")
             ids+=("$appid")
-            vias+=("")
+            vias+=("Steam")
         done
     done
 fi
@@ -658,7 +658,7 @@ _scan_pick_game() {
     # path instead, or go back (SCAN_NEXT tells get_game_directory which).
     PAGED_LABELS=("${names[@]}"); PAGED_DETAILS=()
     for i in "${!stores[@]}"; do
-        PAGED_DETAILS+=("(${vias[$i]:-Steam})")
+        PAGED_DETAILS+=("(${vias[$i]})")
     done
     local -a extra=("m|[M]anually type the game path")
     [ -n "$MAIN_MENU_SHOWN" ] && extra+=("|" "r|[R]eturn to the $(return_menu_label)")
@@ -718,7 +718,7 @@ _scan_open_pick() {
 
     # A Steam profile matched in Lutris, Bottles or Faugus isn't a Steam
     # install, so there's no Steam AppID to hand on.
-    [ "${stores[$idx]}" == "steam" ] && [ -z "${vias[$idx]}" ] && SCANNED_APPID="${ids[$idx]}"
+    [ "${vias[$idx]}" == "Steam" ] && SCANNED_APPID="${ids[$idx]}"
     # The row picked names the launcher, so a game several launchers track is
     # set up through the one chosen.
     SCANNED_LAUNCHER="${vias[$idx]}"
@@ -767,8 +767,8 @@ scan_game_libraries() {
     # GOG/Heroic install folder itself) — sourced the same way appid/gog_id
     # already are, independent of the JSON — and becomes GAME_NAME once a
     # pick is made, for use in prompts that need the actual game's name.
-    # vias[] names the launcher (Lutris, Bottles or Faugus) when it isn't the
-    # store's own.
+    # vias[] names the launcher that runs each copy: Steam, Heroic, Lutris,
+    # Bottles or Faugus.
     local names=() meta_names=() paths=() stores=() ids=() vias=()
 
     # Both stores' id -> display name maps come from one jq run each, so the

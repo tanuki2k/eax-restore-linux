@@ -865,3 +865,89 @@ fn wine_launchers_match() {
     );
     assert!(out.contains("GE-Proton9-20/files/bin/wine"), "{out}");
 }
+
+/// A game Heroic and Lutris both track: the launcher a scan row names decides
+/// which one sets it up, in the script (`SCANNED_LAUNCHER`) and the engine
+/// (`gather_via`) alike.
+#[test]
+fn the_launcher_a_row_names_decides_the_same_in_both() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = tmp.path();
+    let game = h.join("Games/Heroic/Both");
+    put(&game.join("Both.exe"), "");
+    put(
+        &h.join(".config/heroic/gog_store/installed.json"),
+        &serde_json::json!({"installed": [
+            {"appName": "700", "install_path": game, "platform": "windows"}
+        ]})
+        .to_string(),
+    );
+    put(
+        &h.join(".config/heroic/GamesConfig/700.json"),
+        &format!(
+            "{{\n  \"700\": {{\n    \"winePrefix\": \"{}\"\n  }}\n}}",
+            h.join("Games/Heroic/Prefixes/Both").display()
+        ),
+    );
+    put(
+        &h.join(".local/share/lutris/games/both-1.yml"),
+        &format!(
+            "game:\n  exe: '{}'\n  prefix: '{}'\n",
+            game.join("Both.exe").display(),
+            h.join("Games/Lutris/Both").display()
+        ),
+    );
+    std::fs::create_dir_all(h.join("Games/Lutris/Both/drive_c")).unwrap();
+    put(
+        &h.join(".local/share/bottles/bottles/Both/bottle.yml"),
+        &format!(
+            "Arch: win64\nExternal_Programs:\n  b1:\n    name: Both\n    path: {}\nName: Both\nRunner: soda-9\n",
+            game.join("Both.exe").display()
+        ),
+    );
+    put(
+        &h.join(".local/share/faugus-launcher/games.json"),
+        &serde_json::json!([
+            {"gameid": "both", "title": "Both", "path": game.join("Both.exe"),
+             "prefix": h.join("Faugus/both"), "runner": "GE-Proton"}
+        ])
+        .to_string(),
+    );
+
+    for row in ["", "Heroic", "Lutris", "Bottles", "Faugus"] {
+        let script = format!(
+            "SCANNED_LAUNCHER='{row}'; GAME_DIR=\"$HOME/Games/Heroic/Both\"; attempt_auto_detect=0; PREFIX_PATH=''\n\
+             _env_find_heroic_prefix\n\
+             if [ -n \"$HEROIC_GAME_ID\" ]; then echo \"Heroic|$DETECTED_PREFIX\"\n\
+             elif [ -n \"$WINE_LAUNCHER\" ]; then echo \"$WINE_LAUNCHER|\"\n\
+             else echo '|'; fi\n"
+        );
+        let from_script = bash(&script, h, &[]);
+
+        let f = eax_restore::engine::prepare::gather_via(
+            &game,
+            None,
+            h,
+            &[],
+            (!row.is_empty()).then_some(row),
+        );
+        let from_engine = match (&f.heroic, &f.wine_launcher) {
+            (Some(g), _) => format!(
+                "Heroic|{}\n",
+                g.prefix
+                    .as_ref()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_default()
+            ),
+            (None, Some(w)) => format!("{}|\n", w.launcher),
+            _ => "|\n".to_string(),
+        };
+        assert_eq!(from_script, from_engine, "row {row:?}");
+        // Agreeing on "nothing" would pass too, so the row's own launcher must win.
+        let want = if row.is_empty() { "Heroic" } else { row };
+        assert!(
+            from_engine.starts_with(&format!("{want}|")),
+            "row {row:?}: {from_engine}"
+        );
+    }
+}

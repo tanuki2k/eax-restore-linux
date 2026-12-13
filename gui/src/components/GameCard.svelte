@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import type { GameCard } from "../lib/api";
   import { editorText, library } from "../lib/strings";
-  import { apiLabel, badgeLabel } from "../lib/format";
+  import { apiLabel } from "../lib/format";
   import Cover from "./Cover.svelte";
   import Rating from "./Rating.svelte";
   import StatusBadge from "./StatusBadge.svelte";
@@ -55,7 +55,7 @@
       <div class="meta">{year}</div>
       {#if tags}<div class="tags">{@render tags()}</div>{:else}<StatusBadge status={game.status} />{/if}
     </div>
-    {#if game.store || game.via}<span class="store">{badgeLabel(game.store, game.via)}</span>{/if}
+    {#if game.via}<span class="store">{game.via}</span>{/if}
     {#if !tags}<div class="over" class:fav={game.favourite}>{@render star()}</div>{/if}
    </div>
   </article>
@@ -73,7 +73,7 @@
       <span class="text">{game.name}</span>
     </button>
     <span class="meta wide">{game.year}</span>
-    <span class="meta wide">{badgeLabel(game.store, game.via)}</span>
+    <span class="meta wide">{game.via ?? ""}</span>
     <span class="meta">{game.api ? apiLabel(game.api) : ""}</span>
     <Rating rating={game.rating} />
     <StatusBadge status={game.status} />

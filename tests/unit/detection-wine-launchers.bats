@@ -332,4 +332,11 @@ JSON
     SCANNED_LAUNCHER="Heroic"
     _env_find_heroic_prefix
     [ "$HEROIC_GAME_ID" == "9001" ]
+    # Any other launcher's row, Steam's included, leaves Heroic alone; a typed path (none) asks it.
+    SCANNED_LAUNCHER="Steam"
+    _env_find_heroic_prefix
+    [ -z "$HEROIC_GAME_ID" ]
+    SCANNED_LAUNCHER=""
+    _env_find_heroic_prefix
+    [ "$HEROIC_GAME_ID" == "9001" ]
 }

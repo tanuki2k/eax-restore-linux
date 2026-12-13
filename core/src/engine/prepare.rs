@@ -157,10 +157,10 @@ pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &
 }
 
 /// `gather` for a library row that names the launcher running the game
-/// (`Found::via`). A game two launchers run has a row for each, so a Lutris,
-/// Bottles or Faugus row sets the game up through that launcher even when
-/// Heroic or another launcher has it too, as the script does with
-/// `SCANNED_LAUNCHER`. No launcher, or Heroic's row, keeps Heroic first.
+/// (`Found::via`). A game two launchers run has a row for each, so the game is
+/// set up through the launcher the row names even when another has it too, as
+/// the script does with `SCANNED_LAUNCHER`. With no launcher, it asks the
+/// launchers which one records the folder (`library::launcher_of_dir`).
 pub fn gather_via(
     game_dir: &Path,
     game: Option<&Game>,
@@ -174,8 +174,10 @@ pub fn gather_via(
         identified.as_ref().map(|i| i.root.as_path()),
         &detect::heroic_install_paths(home),
     );
-    let steam = identified.as_ref().is_some_and(|i| i.store == Store::Steam)
-        || game_dir.to_string_lossy().contains("/steamapps/common/");
+    // A row names its launcher; a folder typed by hand has none, so ask what
+    // the launchers record for it. Everything below branches on the name.
+    let launcher = launcher.or_else(|| crate::library::launcher_of_dir(home, game_dir));
+    let steam = launcher == Some("Steam");
     let mut f = Facts {
         game_dir: game_dir.to_path_buf(),
         install_root: install_root.clone(),
@@ -241,20 +243,13 @@ pub fn gather_via(
             }
         }
     } else {
-        let picked = launcher.filter(|l| matches!(*l, "Lutris" | "Bottles" | "Faugus"));
-        f.heroic = if picked.is_some() {
-            None
-        } else {
-            detect::heroic_game(game_dir, home)
-        };
-        // Not in Heroic's library: Lutris, Bottles or Faugus may run it, and
-        // then its DLL override goes in its own settings (Faugus's launch arguments,
-        // Lutris's DLL overrides) or, for Bottles, the registry.
-        if f.heroic.is_none() {
-            f.wine_launcher = match picked {
-                Some(l) => wine_launchers::for_dir_in(home, game_dir, l),
-                None => wine_launchers::for_dir(home, game_dir),
-            };
+        // Lutris, Bottles or Faugus run it: its DLL override goes in its own
+        // settings (Faugus's launch arguments, Lutris's DLL overrides) or, for
+        // Bottles, the registry.
+        match launcher {
+            Some("Heroic") => f.heroic = detect::heroic_game(game_dir, home),
+            Some(l) => f.wine_launcher = wine_launchers::for_dir_in(home, game_dir, l),
+            None => {}
         }
         if let Some(w) = &f.wine_launcher {
             f.prefix = w.prefix.clone();

@@ -841,6 +841,11 @@ pub fn for_dir(home: &Path, game_dir: &Path) -> Option<LauncherGame> {
     records(home).into_iter().find(|g| exe_near(g, game_dir))
 }
 
+/// `for_dir` over records already read.
+pub fn first_in_dir<'a>(all: &'a [LauncherGame], game_dir: &Path) -> Option<&'a LauncherGame> {
+    all.iter().find(|g| exe_near(g, game_dir))
+}
+
 /// The same, for one launcher's record: a game two launchers run has a row
 /// for each, and the row picked names the one to use.
 pub fn for_dir_in(home: &Path, game_dir: &Path, launcher: &str) -> Option<LauncherGame> {

@@ -78,11 +78,12 @@ pub fn card(
     let store = e.store.map(|s| s.key().to_string());
     let identity = favourite_key.clone().unwrap_or_else(|| e.name.clone());
     GameCard {
-        // A launcher's copy sits beside the store's own, so it needs its own key.
-        key: match e.via {
-            Some(via) => format!("{identity}|{}|{via}", store.as_deref().unwrap_or("")),
-            None => format!("{identity}|{}", store.as_deref().unwrap_or("")),
-        },
+        // The same game can sit in more than one launcher, so each copy is keyed by its launcher too.
+        key: format!(
+            "{identity}|{}|{}",
+            store.as_deref().unwrap_or(""),
+            e.via.unwrap_or("")
+        ),
         favourite: favourite_key
             .as_ref()
             .is_some_and(|k| favourites.contains(k)),
@@ -186,10 +187,11 @@ mod tests {
     }
 
     #[test]
-    fn a_launcher_copy_has_its_own_key() {
+    fn each_launchers_copy_has_its_own_key() {
         // The list is keyed by this, and two cards with one key break it.
         let heroic = Entry {
             store: Some(StoreKind::Gog),
+            via: Some("Heroic"),
             ..entry(DEUS, Status::OnThisPc)
         };
         let lutris = Entry {
@@ -205,10 +207,7 @@ mod tests {
             .map(|e| card(e, &none(), None, None).key)
             .collect();
         assert_eq!(keys.len(), 3);
-        assert!(
-            keys.contains("deus-ex|gog"),
-            "a plain copy's key is unchanged"
-        );
+        assert!(keys.contains("deus-ex|gog|Heroic"));
     }
 
     #[test]

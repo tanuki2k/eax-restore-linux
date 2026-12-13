@@ -15,15 +15,6 @@ export function formatReleased(released: string): string {
 
 export const storeLabel = (store: string): string => detail.store[store] ?? store;
 
-/** The launcher a copy runs from, where the data names none: a GOG copy no Wine launcher runs is Heroic's, the only other place the scan finds GOG games. */
-export const viaOf = (store: string | null, via: string | null): string | null => via ?? (store === "gog" ? "Heroic" : null);
-
-/** What the launcher filter groups by: the launcher, with Steam for a Steam copy since it has no other. */
-export const launcherOf = (store: string | null, via: string | null): string | null => viaOf(store, via) ?? (store === "steam" ? "Steam" : null);
-
-/** The badge on a copy: the launcher that runs it ("Heroic", "Lutris"), as the script's list names it. */
-export const badgeLabel = (store: string | null, via: string | null): string => launcherOf(store, via) ?? "";
-
 const APIS: Record<string, string> = { directsound3d: "DirectSound3D", openal: "OpenAL" };
 export const apiLabel = (api: string): string => APIS[api] ?? api;
 

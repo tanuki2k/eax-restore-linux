@@ -134,17 +134,17 @@ describe("sorting by API", () => {
 
 describe("launcher group", () => {
   const games = [
-    g({ name: "a", store: "steam" }),
-    g({ name: "b", store: "gog" }),
+    g({ name: "a", store: "steam", via: "Steam" }),
+    g({ name: "b", store: "gog", via: "Heroic" }),
     g({ name: "c", store: "gog", via: "Lutris" }),
     g({ name: "d", store: null, via: "Bottles" }),
     g({ name: "e", store: null }),
   ];
   const pick = (launchers: string[]) => applyFilters(games, { ...none, launchers }).map((x) => x.name);
 
-  it("groups a GOG copy no Wine launcher runs under Heroic", () => expect(pick(["Heroic"])).toEqual(["b"]));
+  it("groups a Heroic copy under Heroic", () => expect(pick(["Heroic"])).toEqual(["b"]));
   it("groups a Steam copy under Steam", () => expect(pick(["Steam"])).toEqual(["a"]));
-  it("matches the launcher the data names", () => expect(pick(["Lutris", "Bottles"])).toEqual(["c", "d"]));
-  it("leaves a game with no launcher out once one is chosen", () => expect(pick(["Heroic", "Steam"])).not.toContain("e"));
+  it("groups a Wine launcher's copy under its launcher", () => expect(pick(["Lutris", "Bottles"])).toEqual(["c", "d"]));
+  it("leaves a copy no launcher runs out once one is chosen", () => expect(pick(["Heroic", "Steam"])).not.toContain("e"));
   it("shows everything with none chosen", () => expect(pick([])).toHaveLength(5));
 });

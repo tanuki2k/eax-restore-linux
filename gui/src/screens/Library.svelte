@@ -6,7 +6,7 @@
   import { fetchCovers, listGames, onLibraryStale, setFavourite, type GameCard as Card } from "../lib/api";
   import { applyFilters, clickSort, sortGames, type SortKey, type View } from "../lib/filter";
   import { library, strings } from "../lib/strings";
-  import { launcherOf, storeLabel } from "../lib/format";
+  import { storeLabel } from "../lib/format";
   import GameCard from "../components/GameCard.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
@@ -38,7 +38,7 @@
 
   const filters = (v: View) => ({ view: v, query: kept.query, ratings: kept.rating ? [kept.rating as Card["rating"]] : [], stores: kept.store ? [kept.store] : [], launchers: kept.launcher ? [kept.launcher] : [] });
   const stores = $derived([...new Set(games.map((g) => g.store).filter((s): s is string => !!s))].sort());
-  const launchers = $derived([...new Set(games.map((g) => launcherOf(g.store, g.via)).filter((l): l is string => !!l))].sort());
+  const launchers = $derived([...new Set(games.map((g) => g.via).filter((l): l is string => !!l))].sort());
   const chipViews = Object.keys(library.views) as View[];
 
   const columns: [SortKey, string, string][] = [

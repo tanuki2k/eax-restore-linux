@@ -33,9 +33,8 @@ pub struct Found {
     pub id: String,
     /// The store's install folder (the manifest may sit in a subfolder).
     pub path: PathBuf,
-    /// "Lutris", "Bottles" or "Faugus" when one of them runs it. Heroic's rows
-    /// have none: Heroic is what a GOG copy no Wine launcher runs falls back to.
-    pub via: Option<&'static str>,
+    /// The launcher that runs it: "Steam", "Heroic", "Lutris", "Bottles" or "Faugus".
+    pub via: &'static str,
 }
 
 fn canon(p: &Path) -> PathBuf {
@@ -151,7 +150,7 @@ pub fn scan_steam(home: &Path, ids: &HashSet<u64>) -> Vec<Found> {
                     store: StoreKind::Steam,
                     id: id.to_string(),
                     path,
-                    via: None,
+                    via: "Steam",
                 });
             }
         }
@@ -223,7 +222,7 @@ pub fn scan_heroic(home: &Path, gog_ids: &HashSet<String>) -> Vec<Found> {
                         store: StoreKind::Gog,
                         id: app,
                         path,
-                        via: None,
+                        via: "Heroic",
                     });
                 }
             }
@@ -357,10 +356,44 @@ pub fn scan_wine_launchers(
             store,
             id,
             path,
-            via: Some(g.launcher),
+            via: g.launcher,
         });
     }
     out
+}
+
+/// Whether `dir` is inside a Steam library's `steamapps/common`.
+pub fn under_steamapps(dir: &Path) -> bool {
+    let parts: Vec<_> = dir.components().map(|c| c.as_os_str()).collect();
+    parts
+        .windows(2)
+        .any(|w| w[0] == "steamapps" && w[1] == "common")
+}
+
+/// The launcher that runs a copy in `dir`, by what the launchers themselves
+/// record: Steam for a folder under `steamapps/common`, Heroic when it has a
+/// record for the folder (not merely when the folder sits among its games, so a
+/// game Heroic has dropped names no launcher), else the Lutris, Bottles or
+/// Faugus game whose exe is there. `None` when none of them runs it.
+pub fn launcher_of_dir(home: &Path, dir: &Path) -> Option<&'static str> {
+    launcher_of_dir_among(home, dir, || crate::engine::wine_launchers::records(home))
+}
+
+/// `launcher_of_dir` with the Wine launchers' games handed over, so a caller
+/// asking about many folders reads them once. They're fetched only when
+/// neither Steam nor Heroic claims the folder.
+pub fn launcher_of_dir_among(
+    home: &Path,
+    dir: &Path,
+    wine: impl FnOnce() -> Vec<crate::engine::wine_launchers::LauncherGame>,
+) -> Option<&'static str> {
+    if under_steamapps(dir) {
+        Some("Steam")
+    } else if crate::engine::detect::heroic_game(dir, home).is_some() {
+        Some("Heroic")
+    } else {
+        crate::engine::wine_launchers::first_in_dir(&wine(), dir).map(|g| g.launcher)
+    }
 }
 
 /// Where Heroic keeps games: its default install folder plus the GOG, Epic and
@@ -614,7 +647,7 @@ pub(crate) mod tests {
                 store: StoreKind::Gog,
                 id: "555".into(),
                 path: game,
-                via: None,
+                via: "Heroic",
             }]
         );
         assert!(scan_heroic(w.home.path(), &["556".to_string()].into()).is_empty());
@@ -757,15 +790,60 @@ pub(crate) mod tests {
                     store: StoreKind::Steam,
                     id: "5".into(),
                     path: w.p("Games/Rune/System"),
-                    via: Some("Lutris"),
+                    via: "Lutris",
                 },
                 Found {
                     store: StoreKind::Gog,
                     id: "77".into(),
                     path: w.p("Games/Thief"),
-                    via: Some("Lutris"),
+                    via: "Lutris",
                 },
             ]
         );
+    }
+
+    #[test]
+    fn a_copy_names_the_launcher_that_records_it_and_none_that_does_not() {
+        let w = World::new();
+        let home = w.home.path();
+        // Steam: by the folder.
+        let steam = w.p(".local/share/Steam/steamapps/common/Alpha");
+        fs::create_dir_all(&steam).unwrap();
+        assert_eq!(launcher_of_dir(home, &steam), Some("Steam"));
+        // Heroic: only with a record for the folder.
+        let listed = w.p("Games/Heroic/Listed");
+        let dropped = w.p("Games/Heroic/Dropped");
+        for d in [&listed, &dropped] {
+            fs::create_dir_all(d).unwrap();
+        }
+        w.write(
+            ".config/heroic/config.json",
+            &format!(
+                r#"{{"defaultSettings":{{"defaultInstallPath":"{}"}}}}"#,
+                w.p("Games/Heroic").display()
+            ),
+        );
+        w.write(
+            ".config/heroic/gog_store/installed.json",
+            &format!(
+                r#"{{"installed":[{{"appName":"1","install_path":"{}"}}]}}"#,
+                listed.display()
+            ),
+        );
+        assert_eq!(launcher_of_dir(home, &listed), Some("Heroic"));
+        // In Heroic's default folder, but Heroic no longer lists it: nothing runs it.
+        assert!(heroic_game_folders(home)
+            .iter()
+            .any(|f| dropped.starts_with(f)));
+        assert_eq!(launcher_of_dir(home, &dropped), None);
+        // A Wine launcher: by its exe.
+        let exe = w.p("Games/Rune/System/Rune.exe");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        fs::write(&exe, "").unwrap();
+        w.write(
+            ".local/share/lutris/games/rune-1.yml",
+            &format!("game:\n  exe: {}\n", exe.display()),
+        );
+        assert_eq!(launcher_of_dir(home, exe.parent().unwrap()), Some("Lutris"));
     }
 }

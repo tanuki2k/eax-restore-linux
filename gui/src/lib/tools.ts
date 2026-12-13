@@ -1,5 +1,4 @@
 import type { GameCard } from "./api";
-import { launcherOf } from "./format";
 import { tools as t } from "./strings";
 
 export interface Tool {
@@ -33,7 +32,7 @@ function labelled(have: GameCard[]): InstalledGame[] {
   for (const g of have) count.set(g.name, (count.get(g.name) ?? 0) + 1);
   return have
     .map((card) => {
-      const where = launcherOf(card.store, card.via);
+      const where = card.via;
       const twice = (count.get(card.name) ?? 0) > 1 && where;
       return { card, label: twice ? `${card.name} (${where})` : card.name };
     })

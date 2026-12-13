@@ -161,52 +161,52 @@ fn compat_id(root: &Path) -> Option<String> {
 fn target(home: &Path, entry: &Entry) -> Result<Target, Refused> {
     let name = &entry.name;
     let none = || refuse(None, format!("{name} has no prefix to delete yet."));
-    if let Some(via) = entry.via.filter(|v| !matches!(*v, "Lutris" | "Faugus")) {
-        return Err(refuse(
-            None,
-            format!("{name} runs through {via}, so its prefix has to be deleted from {via}."),
-        ));
-    }
     let dir = entry.path.as_deref().ok_or_else(none)?;
 
-    // A game two launchers run has a row for each, so the prefix comes from
-    // the launcher the row names, never the first one that has the game.
-    let wine_launcher = match entry.via {
-        Some(via) => Some((
-            via,
-            wine_launchers::for_dir_in(home, dir, via)
-                .and_then(|g| g.prefix)
-                .ok_or_else(none)?,
-        )),
-        None => None,
-    };
-    let heroic = if wine_launcher.is_some() {
-        None
-    } else {
-        detect::heroic_game(dir, home)
-    };
-    let shown = status::shown_prefix(entry, home);
-    let (root, launcher, app_id) = if let Some((via, prefix)) = wine_launcher {
-        (whole_prefix(prefix), via, None)
-    } else if let Some(game) = heroic {
-        let root = whole_prefix(shown.or(game.prefix).ok_or_else(none)?);
-        if game.source == Some(detect::PrefixSource::Shared) {
-            return Err(refuse(
-                Some(&root),
-                format!("{name} uses Heroic's shared prefix, which other games use too."),
-            ));
+    // One branch per launcher, keyed by the name the row carries. A game two
+    // launchers run has a row for each, so the prefix always comes from the
+    // launcher the row names, never the first one that has the game.
+    let (root, launcher, app_id) = match entry.via {
+        Some("Steam") => {
+            let root = whole_prefix(status::shown_prefix(entry, home).ok_or_else(none)?);
+            let Some(id) = compat_id(&root) else {
+                return Err(refuse(
+                    None,
+                    format!("{} Steam prefix isn't in a compatdata folder, so it can't be deleted here.", owned(name)),
+                ));
+            };
+            (root, "Steam", Some(id))
         }
-        (root, "Heroic", None)
-    } else {
-        let root = whole_prefix(shown.ok_or_else(none)?);
-        let Some(id) = compat_id(&root) else {
+        Some("Heroic") => {
+            let game = detect::heroic_game(dir, home).ok_or_else(none)?;
+            let shown = status::shown_prefix(entry, home);
+            let root = whole_prefix(shown.or(game.prefix).ok_or_else(none)?);
+            if game.source == Some(detect::PrefixSource::Shared) {
+                return Err(refuse(
+                    Some(&root),
+                    format!("{name} uses Heroic's shared prefix, which other games use too."),
+                ));
+            }
+            (root, "Heroic", None)
+        }
+        Some(via @ ("Lutris" | "Faugus")) => {
+            let prefix = wine_launchers::for_dir_in(home, dir, via)
+                .and_then(|g| g.prefix)
+                .ok_or_else(none)?;
+            (whole_prefix(prefix), via, None)
+        }
+        Some(via) => {
             return Err(refuse(
                 None,
-                "Only prefixes made by Steam, Heroic, Lutris or Faugus can be deleted here."
-                    .to_string(),
-            ));
-        };
-        (root, "Steam", Some(id))
+                format!("{name} runs through {via}, so its prefix has to be deleted from {via}."),
+            ))
+        }
+        None => {
+            return Err(refuse(
+                None,
+                format!("No launcher runs {name}, so there's no prefix to delete here."),
+            ))
+        }
     };
 
     let meta = fs::symlink_metadata(&root).map_err(|_| none())?;
@@ -229,7 +229,9 @@ fn target(home: &Path, entry: &Entry) -> Result<Target, Refused> {
         ));
     }
     let real = canon(&root);
-    if let Some(id) = &app_id {
+    // Where each launcher may keep a prefix, and who else may be using it.
+    if launcher == "Steam" {
+        let id = app_id.as_deref().unwrap_or_default();
         let expected = library::steam_library_dirs(home)
             .iter()
             .any(|lib| canon(lib).join("compatdata").join(id) == real);
@@ -582,6 +584,15 @@ mod tests {
         assert!(w.prefix().is_dir());
     }
 
+    #[test]
+    fn a_copy_no_launcher_runs_has_no_prefix_to_delete() {
+        let w = world();
+        let mut e = entry(&w);
+        e.via = None;
+        assert_refused(&w, &quiet(&w), &e, "No launcher runs");
+        assert!(w.prefix().is_dir());
+    }
+
     /// A game `launcher` runs from `Games/<name>`, with `prefix` as its prefix
     /// (a `drive_c` is made there). The launcher's own files say so.
     fn run_by(w: &World, launcher: &'static str, name: &str, prefix: &Path) -> Entry {
@@ -719,6 +730,7 @@ mod tests {
         e.name = "Gamma".into();
         e.path = Some(game);
         e.game = None;
+        e.via = Some("Heroic");
         e
     }
 

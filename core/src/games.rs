@@ -107,11 +107,7 @@ pub fn folder_name(dir: &Path) -> String {
 /// Heroic's game folders it is GOG's. Only a store the database lists for the
 /// game counts, and a copy anywhere else stays unknown.
 fn store_of_copy(g: &Game, dir: &Path, heroic: &BTreeSet<PathBuf>) -> Option<StoreKind> {
-    let parts: Vec<_> = dir.components().map(|c| c.as_os_str()).collect();
-    let in_steam = parts
-        .windows(2)
-        .any(|w| w[0] == "steamapps" && w[1] == "common");
-    if in_steam && g.stores.steam.is_some() {
+    if library::under_steamapps(dir) && g.stores.steam.is_some() {
         Some(StoreKind::Steam)
     } else if heroic.iter().any(|h| dir.starts_with(h)) && g.stores.gog.is_some() {
         Some(StoreKind::Gog)
@@ -167,7 +163,7 @@ pub fn build_from(
     found.extend(
         library::scan_wine_launchers(home, &gog_ids, &exe_ids)
             .into_iter()
-            .filter(|f| f.via.is_none_or(|v| on(&v.to_lowercase()))),
+            .filter(|f| on(&f.via.to_lowercase())),
     );
     let live = library::live_manifest_dirs(home, state_file);
     let heroic = library::heroic_game_folders(home);
@@ -195,7 +191,7 @@ pub fn build_from(
         for f in copies {
             let mut e = Entry::database_only(g.clone());
             e.store = Some(f.store);
-            e.via = f.via;
+            e.via = Some(f.via);
             e.path = Some(f.path.clone());
             e.status = Status::OnThisPc;
             for d in live.iter().filter(|d| d.starts_with(&f.path)) {
@@ -210,7 +206,16 @@ pub fn build_from(
         }
     }
 
-    for dir in live.iter().filter(|d| !claimed.contains(d)) {
+    // The Wine launchers are read once, and only when some folder needs them.
+    let hand: Vec<&PathBuf> = live.iter().filter(|d| !claimed.contains(d)).collect();
+    let wine = std::cell::OnceCell::new();
+    let launcher_of = |dir: &Path| {
+        library::launcher_of_dir_among(home, dir, || {
+            wine.get_or_init(|| crate::engine::wine_launchers::records(home))
+                .clone()
+        })
+    };
+    for dir in hand {
         // A game installed by hand outside any library: recognise it by its exe,
         // but only when exactly one database game owns that file name.
         let owners: Vec<usize> = db
@@ -227,6 +232,7 @@ pub fn build_from(
                 let entry = &mut entries[first_entry[i]];
                 entry.status = Status::Installed;
                 entry.path = Some(dir.clone());
+                entry.via = launcher_of(dir);
                 entry.store = store_of_copy(&db.games[i], dir, &heroic);
                 entry.engine = engine_in(dir);
             }
@@ -235,6 +241,7 @@ pub fn build_from(
                 let mut e = Entry::database_only(db.games[i].clone());
                 e.status = Status::Installed;
                 e.path = Some(dir.clone());
+                e.via = launcher_of(dir);
                 e.store = store_of_copy(&db.games[i], dir, &heroic);
                 e.engine = engine_in(dir);
                 entries.push(e);
@@ -244,7 +251,7 @@ pub fn build_from(
                 status: Status::Manual,
                 game: None,
                 store: None,
-                via: None,
+                via: launcher_of(dir),
                 path: Some(dir.clone()),
                 engine: engine_in(dir),
             }),
