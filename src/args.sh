@@ -18,8 +18,8 @@ case "${1:-}" in
 ${BOLD}DSOAL & OpenAL Soft Universal Installer${NC}  v${SCRIPT_VERSION} (${SCRIPT_DATE})
 
 Restores EAX/DirectSound3D 3D audio in classic Windows games running under
-Steam/Proton or Heroic/Wine on Linux, by deploying DSOAL + OpenAL Soft (or a
-direct OpenAL Soft swap) into the game folder and Wine/Proton prefix.
+Steam/Proton, Heroic/Wine or Irori on Linux, by deploying DSOAL + OpenAL Soft
+(or a direct OpenAL Soft swap) into the game folder and Wine/Proton prefix.
 
 Usage: $(basename "$0")
 

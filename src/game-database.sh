@@ -197,12 +197,12 @@ steam_library_dirs() {
 
 # Usage: find_installed_game_dirs
 # Every game folder holding this script's live install, found on disk: under
-# each Steam library's steamapps/common, under every Heroic game folder —
-# its default install folder plus the GOG, Epic and sideloaded installs it
-# records (native and Flatpak) — and near each exe Lutris, Bottles and Faugus
-# run. One folder per line.
+# each Steam library's steamapps/common, under every Heroic and Irori game
+# folder — each one's default install folder plus the GOG, Epic and sideloaded
+# installs it records (native and Flatpak) — and near each exe Lutris, Bottles
+# and Faugus run. One folder per line.
 find_installed_game_dirs() {
-    local lib conf m
+    local lib conf m runner rec
     {
         while IFS= read -r lib; do
             find "$lib/common" -mindepth 2 -maxdepth 5 -name .eax-restore-manifest.txt 2>/dev/null
@@ -217,6 +217,17 @@ find_installed_game_dirs() {
                 [ -d "$lib" ] && find "$lib" -maxdepth 5 -name .eax-restore-manifest.txt 2>/dev/null
             done
         done < <(heroic_roots)
+        {
+            while IFS=$'\t' read -r _ conf; do
+                jq -r '.defaultInstallPath // empty' "$conf/settings.json" 2>/dev/null
+            done < <(irori_roots)
+            while IFS=$'\t' read -r runner rec; do
+                irori_records "$runner" "$rec" | cut -d$'\x1f' -f1
+            done < <(irori_record_files)
+        } | sort -u | while IFS= read -r lib; do
+            lib="${lib/#\~/$HOME}"
+            [ -d "$lib" ] && find "$lib" -maxdepth 5 -name .eax-restore-manifest.txt 2>/dev/null
+        done
         while IFS=$'\x1f' read -r _ _ lib _ _; do
             find "$(dirname "$lib")" -maxdepth 3 -name .eax-restore-manifest.txt 2>/dev/null
         done < <(wine_launcher_records)
@@ -228,7 +239,8 @@ find_installed_game_dirs() {
 
 # Usage: games_sharing_prefix <prefix> <game folder to leave out>
 # The other games this script is installed in whose manifests put files in the
-# same Wine prefix (Heroic can share one between games), one folder per line.
+# same Wine prefix (Heroic and Irori can share one between games), one folder per
+# line.
 # A game listing nothing but the prefix's drive_c/windows doesn't count: that
 # is what's left of one uninstalled while sharing, and counting it would keep
 # the prefix's files for good. Not judged by its own folder, which the list of
@@ -533,6 +545,20 @@ while IFS=$'\x1f' read -r db_id db_name; do
 done < <(jq -r '.games[] | select(.stores.gog.id != null) | [(.stores.gog.id | tostring), (.name // "" | split("\n")[0])] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
 }
 
+# Lowercased exe name -> "store\x1fid", the GOG one when the game has both:
+# what a record whose own ID isn't a store ID is matched by — a sideloaded
+# Irori game, whose app_name is one Irori made up, and the Lutris/Bottles/
+# Faugus entries. Database games do share exe names (a common engine's
+# launcher, say); the first one it lists wins.
+_scan_load_exe_ids() {
+    local e st i
+    while IFS=$'\x1f' read -r e st i; do
+        [[ -v exe_ids[$e] ]] || exe_ids[$e]="$st"$'\x1f'"$i"
+    done < <(jq -r '.games[] | select((.exe // "") != "")
+        | (if .stores.gog.id != null then ["gog", .stores.gog.id] elif .stores.steam.id != null then ["steam", .stores.steam.id] else empty end) as $s
+        | [(.exe | ascii_downcase), $s[0], ($s[1] | tostring)] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
+}
+
 # Steam games in the database that are installed in a Steam library.
 _scan_steam_games() {
 if [ ${#steam_names[@]} -gt 0 ]; then
@@ -568,23 +594,32 @@ if [ ${#steam_names[@]} -gt 0 ]; then
 fi
 }
 
-# Heroic (GOG) games in the database that are installed.
+# Heroic (GOG) games in the database that are installed. A record whose app
+# name isn't a database GOG ID can still be one of theirs: the install's own
+# goggame-<id>.info names the game, the same fallback the Irori scan uses.
 _scan_heroic_games() {
-if [ ${#gog_names[@]} -gt 0 ]; then
     local installed_jsons
     installed_jsons=$(heroic_installed_jsons)
+    [ -n "$installed_jsons" ] || return 0
     print_status "Checking Heroic installed.json files..." ""
-    local json_file install_path app_name name meta_name
+    local json_file install_path app_name id name meta_name gog_id_name
     while IFS= read -r json_file; do
         [ -z "$json_file" ] && continue
         while IFS=$'\t' read -r install_path app_name; do
             [ -z "$install_path" ] || [ -z "$app_name" ] && continue
-            [[ -v gog_names[$app_name] ]] || continue
             [ -d "$install_path" ] || continue
-            name="${gog_names[$app_name]}"
-            [ -z "$name" ] && name="GOG ID $app_name"
+            gog_id_name=""
+            if [[ -v gog_names[$app_name] ]]; then
+                id="$app_name"
+            elif identify_game_dir "$install_path"; then
+                id="$GAME_ID"; install_path="$GAME_ID_ROOT"; gog_id_name="$GAME_ID_NAME"
+            else
+                continue
+            fi
+            name="${gog_names[$id]:-$gog_id_name}"
+            [ -z "$name" ] && name="GOG ID $id"
             meta_name="$(basename "$install_path")"
-            [ -z "$meta_name" ] && meta_name="GOG ID $app_name"
+            [ -z "$meta_name" ] && meta_name="GOG ID $id"
             names+=("$name")
             meta_names+=("$meta_name")
             paths+=("$install_path")
@@ -593,7 +628,105 @@ if [ ${#gog_names[@]} -gt 0 ]; then
             vias+=("Heroic")
         done < <(heroic_installed_records "$json_file")
     done <<< "$installed_jsons"
-fi
+}
+
+# Database games Irori has installed. Its GOG library matches by GOG ID; a
+# sideloaded game's record has nothing else to go by — its app_name is one Irori
+# made up, and the database has no profiles for a store that isn't Steam or GOG
+# — so those go by the install's own goggame-<id>.info when it has one, else by
+# the exe the record launches. Irori's records list a game's DLC under the base
+# game's install_path too, so a folder is only added once and the base game's
+# record wins; a folder Heroic's records already added stays as it is, the same
+# game in both launchers being one entry.
+_scan_irori_games() {
+    local record_files
+    record_files=$(irori_record_files)
+    [ -n "$record_files" ] || return 0
+    # No guard on the database's ID maps: a record can still match through
+    # identify_game_dir when the game is in the database under another store
+    # than the one the record came from (a GOG install of a game the database
+    # only lists under Steam, say).
+    print_status "Checking the games in Irori's library..." ""
+    local rec_runner record_file recs=() line round install_path app_name rec_title rec_exe
+    local store id name meta_name lower p dup gog_id_name
+    while IFS=$'\t' read -r rec_runner record_file; do
+        [ -z "$record_file" ] && continue
+        recs=()
+        while IFS= read -r line; do recs+=("$line"); done < <(irori_records "$rec_runner" "$record_file")
+        # Base-game records first, so a DLC sharing its folder can't be added
+        # ahead of the game it belongs to; DLC-only folders come after.
+        for round in 0 1; do
+            for line in "${recs[@]}"; do
+                IFS=$'\x1f' read -r install_path app_name rec_title _prefix _store_prefix is_dlc rec_exe <<< "$line"
+                [ -z "$install_path" ] || [ -z "$app_name" ] && continue
+                [ "$round" -eq 0 ] && [ "$is_dlc" == "true" ] && continue
+                [ "$round" -eq 1 ] && [ "$is_dlc" != "true" ] && continue
+                store=""; id=""; gog_id_name=""
+                if [ "$rec_runner" == "gog" ]; then
+                    # The record's app name is the database's GOG ID when the
+                    # game has a GOG entry; otherwise the install's own
+                    # goggame-<id>.info names the game. A game the database
+                    # lists only under another store still matches by its GOG
+                    # ID, and one the database lacks entirely is still listed
+                    # when the install carries GOG metadata.
+                    if [[ -v gog_names[$app_name] ]]; then
+                        store="gog"; id="$app_name"
+                    elif identify_game_dir "$install_path"; then
+                        store="gog"; id="$GAME_ID"; install_path="$GAME_ID_ROOT"; gog_id_name="$GAME_ID_NAME"
+                    else
+                        continue
+                    fi
+                elif identify_game_dir "$install_path" && [ "$GAME_ID_STORE" == "gog" ] && [[ -v gog_names[$GAME_ID] ]]; then
+                    store="gog"; id="$GAME_ID"; install_path="$GAME_ID_ROOT"
+                elif [ -n "$rec_exe" ]; then
+                    lower="$(basename "$rec_exe")"; lower="${lower,,}"
+                    if [[ -v exe_ids[$lower] ]]; then
+                        IFS=$'\x1f' read -r store id <<< "${exe_ids[$lower]}"
+                    elif [ "$rec_runner" != "sideload" ]; then
+                        # For non-sideload stores (like Epic), the record's exe
+                        # might be a launcher while the database has the game exe.
+                        # Search for any database exe in the install folder.
+                        local found_exe exe_name
+                        while IFS= read -r exe_name; do
+                            [ -z "$exe_name" ] && continue
+                            found_exe="$(_exe_find "$install_path" 1 4 "$(find_glob_escape "$exe_name")" | head -n 1 | cut -f2-)"
+                            if [ -n "$found_exe" ]; then
+                                lower="$(basename "$found_exe")"; lower="${lower,,}"
+                                if [[ -v exe_ids[$lower] ]]; then
+                                    IFS=$'\x1f' read -r store id <<< "${exe_ids[$lower]}"
+                                    break
+                                fi
+                            fi
+                        done < <(jq -r '.games[] | select((.exe // "") != "") | .exe | ascii_downcase' "$GAME_DATABASE_FILE" 2>/dev/null | sort -u)
+                        [ -n "$store" ] || continue
+                    else
+                        continue
+                    fi
+                else
+                    continue
+                fi
+                [ -d "$install_path" ] || continue
+                dup=0
+                for p in "${paths[@]}"; do [ "$p" == "$install_path" ] && { dup=1; break; }; done
+                [ "$dup" -eq 1 ] && continue
+                if [ "$store" == "gog" ]; then
+                    name="${gog_names[$id]:-$gog_id_name}"
+                    [ -z "$name" ] && name="GOG ID $id"
+                else
+                    name="${steam_names[$id]}"
+                    [ -z "$name" ] && name="Steam ID $id"
+                fi
+                meta_name="$(basename "$install_path")"
+                [ -z "$meta_name" ] && meta_name="$name"
+                names+=("$name")
+                meta_names+=("$meta_name")
+                paths+=("$install_path")
+                stores+=("$store")
+                ids+=("$id")
+                vias+=("Irori")
+            done
+        done
+    done <<< "$record_files"
 }
 
 # Database games that Lutris, Bottles or Faugus run: by the GOG install's own
@@ -642,9 +775,9 @@ _scan_wine_launcher_games() {
 # Puts the lists in display-name order.
 _scan_sort_by_name() {
     # Discovery order is appmanifest glob order (AppIDs compared as text)
-    # with Heroic tacked on after, which means nothing to someone scanning
-    # the list by eye -- sort by display name instead, Steam before GOG for
-    # a title owned on both.
+    # with Heroic's and Irori's tacked on after, which means nothing to
+    # someone scanning the list by eye -- sort by display name instead,
+    # Steam before GOG for a title owned on both.
     local i order=() s_names=() s_meta=() s_paths=() s_stores=() s_ids=() s_vias=()
     while IFS= read -r i; do order+=("$i"); done < <(
         for i in "${!names[@]}"; do printf '%s\t%s\t%s\t%d\n' "${names[$i]}" "${stores[$i]}" "${vias[$i]}" "$i"; done \
@@ -719,7 +852,7 @@ _scan_open_pick() {
         beta_branch=$(gdb_field "${ids[$idx]}" steam '.stores.steam.beta_branch // empty')
     fi
     exe_name=$(gdb_field "${ids[$idx]}" "${stores[$idx]}" '.exe // empty')
-    resolve_exe_folder "${paths[$idx]}" "$beta_branch" "$exe_name" "${stores[$idx]}" || return 1
+    resolve_exe_folder "${paths[$idx]}" "$beta_branch" "$exe_name" "${stores[$idx]}" "${vias[$idx]}" || return 1
     GAME_INSTALL_ROOT="${paths[$idx]}"
 
     # A Steam profile matched in Lutris, Bottles or Faugus isn't a Steam
@@ -733,7 +866,7 @@ _scan_open_pick() {
 
 scan_game_libraries() {
     # Usage: scan_game_libraries
-    # Opt-in alternative to browsing/typing a path: scans Steam, Heroic,
+    # Opt-in alternative to browsing/typing a path: scans Steam, Heroic, Irori,
     # Lutris, Bottles and Faugus for games present in game-database.json, lists the
     # matches, and resolves the pick's actual .exe folder (via
     # resolve_exe_folder) into GAME_DIR. Also sets SCANNED_APPID so
@@ -773,21 +906,23 @@ scan_game_libraries() {
     # GOG/Heroic install folder itself) — sourced the same way appid/gog_id
     # already are, independent of the JSON — and becomes GAME_NAME once a
     # pick is made, for use in prompts that need the actual game's name.
-    # vias[] names the launcher that runs each copy: Steam, Heroic, Lutris,
-    # Bottles or Faugus.
+    # vias[] names the launcher that runs each copy: Steam, Heroic, Irori,
+    # Lutris, Bottles or Faugus.
     local names=() meta_names=() paths=() stores=() ids=() vias=()
 
-    # Both stores' id -> display name maps come from one jq run each, so the
-    # loops in the steps below test membership and fetch the name without a
-    # process per game.
-    local -A steam_names=() gog_names=()
+    # Both stores' id -> display name maps and the exe name map come from jq
+    # runs, so the loops in the steps below test membership and fetch the name
+    # without a process per game.
+    local -A steam_names=() gog_names=() exe_ids=()
     _scan_load_db_names
+    _scan_load_exe_ids
     _scan_steam_games
     _scan_heroic_games
+    _scan_irori_games
     _scan_wine_launcher_games
 
     if [ ${#names[@]} -eq 0 ]; then
-        print_warning "No games from the game database were found in your Steam, Heroic, Lutris, Bottles or Faugus libraries."
+        print_warning "No games from the game database were found in your Steam, Heroic, Irori, Lutris, Bottles or Faugus libraries."
         print_note "your games may still have EAX even if the game database doesn't list them" \
             "yet — choose [M] to type a game's path yourself."
         return 1

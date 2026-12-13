@@ -1,35 +1,43 @@
 # ==============================================================================
-# DLL OVERRIDE VIA THE LAUNCHER (Steam launch options / Heroic env variables)
+# DLL OVERRIDE VIA THE LAUNCHER (Steam launch options / Heroic env variables /
+# Irori DLL overrides)
 # ==============================================================================
 # Step 10's "launcher" choice: instead of the Wine prefix registry, the
 # WINEDLLOVERRIDES rule goes where a player would put it by hand — Steam's
-# per-game launch options (userdata/<account>/config/localconfig.vdf) or
+# per-game launch options (userdata/<account>/config/localconfig.vdf),
 # Heroic's per-game environment variables (GamesConfig/<appName>.json, key
-# "enviromentOptions", Heroic's spelling). Both launchers keep these files in
-# memory and write them back themselves (Steam on exit, Heroic when a game's
-# settings change), so they must be closed while this edits them: the script
-# offers to close the one that owns the file (native or Flatpak) and reopen it
-# afterwards, or waits for the player to close it.
+# "enviromentOptions", Heroic's spelling), or Irori's per-game DLL overrides
+# (games/<runner>/<sanitized-appname>.json, key "iroriDllOverrides"). All
+# three launchers keep these files in memory and write them back themselves
+# (Steam on exit, Heroic and Irori when a game's settings change), so they
+# must be closed while this edits them: the script offers to close the one
+# that owns the file (native or Flatpak) and reopen it afterwards, or waits
+# for the player to close it.
 #
 # Values travel as plain strings plus two markers: __ABSENT__ (no launch
-# options line / no WINEDLLOVERRIDES variable) and __NOAPP__ (the launcher has
-# no settings entry for this game at all, e.g. a Steam game never launched).
-# Changes are recorded in the manifest as
-#   LAUNCHER:<steam|heroic|faugus|lutris>\t<file>\t<id>\t<old value|__ABSENT__>\t<new value>
+# options line, no WINEDLLOVERRIDES variable, no DLL overrides yet) and
+# __NOAPP__ (the launcher has no settings entry for this game at all, e.g. a
+# Steam game never launched). Changes are recorded in the manifest as
+#   LAUNCHER:<steam|heroic|irori|faugus|lutris>\t<file>\t<id>\t<old value|__ABSENT__>\t<new value>
 
 HEROIC_PROC_RE='heroic-games-launcher|com\.heroicgameslauncher\.hgl|/heroic/heroic|Heroic[^/]*\.AppImage'
+# The anchors keep "/irori/" inside a game or prefix path, and the script's own
+# arguments, from matching; "irori " catches command lines with arguments, like
+# the "irori gog://…" its desktop file's "Exec=irori %u" produces.
+IRORI_PROC_RE='(^|/)irori( |$)|app\.irori\.Irori|Irori[^/]*\.AppImage'
 
-# Usage: launcher_flatpak_id <steam|heroic|faugus|lutris>
+# Usage: launcher_flatpak_id <steam|heroic|irori|faugus|lutris>
 launcher_flatpak_id() {
     case "$1" in
         steam) echo "com.valvesoftware.Steam" ;;
+        irori) echo "app.irori.Irori" ;;
         faugus) echo "io.github.Faugus.faugus-launcher" ;;
         lutris) echo "net.lutris.Lutris" ;;
         *) echo "com.heroicgameslauncher.hgl" ;;
     esac
 }
 
-# Usage: launcher_kind <steam|heroic>
+# Usage: launcher_kind <steam|heroic|irori>
 # "flatpak" when the settings file being edited (OVERRIDE_FILE) belongs to the
 # Flatpak copy, "native" when it belongs to a native or AppImage one, "" when
 # there's no file yet. Decided by the file rather than by what's running, so a
@@ -57,7 +65,14 @@ faugus_pids() {
     pgrep -af 'faugus[-.]launcher|io\.github\.Faugus\.faugus-launcher' 2>/dev/null | awk '$0 !~ /faugus[-.](runner|run)/ { print $1 }'
 }
 
-# Usage: launcher_native_pids <steam|heroic|faugus>
+# Usage: irori_pids
+# Irori's own window and tray, which keeps a game's DLL overrides in memory
+# and writes them back itself, so it must be closed while they're edited.
+irori_pids() {
+    pgrep -af "$IRORI_PROC_RE" 2>/dev/null
+}
+
+# Usage: launcher_native_pids <steam|heroic|irori|faugus>
 # The launcher's processes outside any Flatpak sandbox: a sandboxed Steam is
 # also a process called "steam", so a plain pgrep can't tell the two apart,
 # but its cgroup can (app-flatpak-<id>-N.scope).
@@ -65,10 +80,10 @@ launcher_native_pids() {
     local pid
     while read -r pid; do
         grep -q 'app-flatpak-' "/proc/$pid/cgroup" 2>/dev/null || echo "$pid"
-    done < <(case "$1" in steam) pgrep -x steam ;; faugus) faugus_pids ;; *) heroic_pids ;; esac 2>/dev/null)
+    done < <(case "$1" in steam) pgrep -x steam ;; irori) irori_pids ;; faugus) faugus_pids ;; *) heroic_pids ;; esac 2>/dev/null)
 }
 
-# Usage: launcher_running <steam|heroic|faugus|lutris>
+# Usage: launcher_running <steam|heroic|irori|faugus|lutris>
 # Lutris reads a game's settings each time it starts the game, so it's never
 # in the way and there's nothing to close.
 launcher_running() {
@@ -78,22 +93,24 @@ launcher_running() {
         *:native) [ -n "$(launcher_native_pids "$1")" ] ;;
         steam:) pgrep -x steam >/dev/null 2>&1 ;;
         heroic:) [ -n "$(heroic_pids)" ] ;;
+        irori:) [ -n "$(irori_pids)" ] ;;
         faugus:) [ -n "$(faugus_pids)" ] ;;
         *) return 1 ;;
     esac
 }
 
-# Usage: launcher_label <steam|heroic|faugus|lutris>
+# Usage: launcher_label <steam|heroic|irori|faugus|lutris>
 launcher_label() {
     case "$1" in
         steam) echo "Steam" ;;
+        irori) echo "Irori" ;;
         faugus) echo "Faugus" ;;
         lutris) echo "Lutris" ;;
         *) echo "Heroic" ;;
     esac
 }
 
-# Usage: launcher_launch_cmd <steam|heroic>
+# Usage: launcher_launch_cmd <steam|heroic|irori|faugus|lutris>
 # How to start the launcher again the way it's running now, as \x1f-separated
 # words: "flatpak run <id>", the AppImage it was started from, or the command
 # on PATH. Prints nothing when there's no way to tell, and then the script
@@ -113,10 +130,10 @@ launcher_launch_cmd() {
     fi
 }
 
-# Usage: launcher_game_running <steam|heroic>
+# Usage: launcher_game_running <steam|heroic|irori|faugus|lutris>
 # True while a game started from the launcher is still running, since closing
 # the launcher would quit it. Steam starts every game through its "reaper
-# SteamLaunch" process; Heroic's and Faugus's games run as Wine/Proton
+# SteamLaunch" process; Heroic's, Irori's and Faugus's games run as Wine/Proton
 # descendants of it.
 launcher_game_running() {
     if [ "$1" == "steam" ]; then
@@ -125,13 +142,15 @@ launcher_game_running() {
     fi
     [ "$1" == "lutris" ] && return 1
     local roots
-    # The processes a game would sit under: Heroic's, or Faugus's window and the
-    # runner it leaves behind after a game closes (which isn't a game itself).
+    # The processes a game would sit under: Heroic's, Irori's, or Faugus's
+    # window and the runner it leaves behind after a game closes (which isn't a
+    # game itself).
     if [ "$1" == "faugus" ]; then roots="$(pgrep -f 'faugus[-.](launcher|runner|run)' 2>/dev/null | tr '\n' ' ')"
+    elif [ "$1" == "irori" ]; then roots="$(irori_pids | tr '\n' ' ')"
     else roots="$(heroic_pids | tr '\n' ' ')"; fi
     [ -n "$roots" ] || return 1
     # This script's own processes are left out: a command line that happens
-    # to mention Heroic, or this check's own pattern, isn't a game.
+    # to mention the launcher, or this check's own pattern, isn't a game.
     ps -eo pid=,ppid=,args= 2>/dev/null | awk -v roots="$roots" -v self="$$" '
         function ours(x) { for (; x > 1; x = ppid[x]) if (x == self) return 1; return 0 }
         { p = $1; ppid[p] = $2; $1 = ""; $2 = ""; args[p] = $0 }
@@ -147,21 +166,27 @@ launcher_game_running() {
         }'
 }
 
-# Usage: _close_launcher_and_wait <steam|heroic> <seconds>
+# Usage: _close_launcher_and_wait <steam|heroic|irori> <seconds>
 # Asks the launcher to quit, then waits for it to be gone. Runs behind
 # run_with_spinner. Steam's own -shutdown hands the request to the running
-# Steam, which saves and exits; Heroic has no such switch, but it saves a
-# game's settings the moment they change, so stopping it loses nothing.
+# Steam, which saves and exits; Heroic and Irori have no such switch, but they
+# save a game's settings the moment they change, so stopping them loses nothing.
 _close_launcher_and_wait() {
     local kind waited=0 pid
     kind="$(launcher_kind "$1")"
     case "$1:$kind" in
         steam:flatpak) timeout 20 flatpak run com.valvesoftware.Steam -shutdown & ;;
         steam:*) timeout 20 steam -shutdown & ;;
-        heroic:flatpak|faugus:flatpak) flatpak kill "$(launcher_flatpak_id "$1")" ;;
+        heroic:flatpak|irori:flatpak|faugus:flatpak) flatpak kill "$(launcher_flatpak_id "$1")" ;;
         heroic:*|faugus:*)
             for pid in $(launcher_native_pids "$1"); do
                 tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q -- '--type=' || kill -TERM "$pid" 2>/dev/null
+            done ;;
+        irori:*)
+            # No "--type=" filter: Irori is a single native gpui process, not
+            # Electron with a renderer child per window.
+            for pid in $(launcher_native_pids irori); do
+                kill -TERM "$pid" 2>/dev/null
             done ;;
     esac
     while launcher_running "$1"; do
@@ -189,7 +214,7 @@ launcher_change_text() {
     fi
 }
 
-# Usage: print_launcher_open <steam|heroic> <add|remove>
+# Usage: print_launcher_open <steam|heroic|irori> <add|remove>
 # The problem and what it's holding up: the launcher is running, so the
 # change can't be made yet. Wrapped at the script's 76 columns, since the
 # game name's length varies.
@@ -200,7 +225,7 @@ print_launcher_open() {
     echo -e "\n${YELLOW}$(printf '%s' "$text" | fold -s -w 76 | sed 's/ $//')${NC}"
 }
 
-# Usage: offer_close_launcher <steam|heroic> <add|remove>
+# Usage: offer_close_launcher <steam|heroic|irori> <add|remove>
 # When the launcher can safely be closed and started again, offers to do it.
 # Returns 0 once it's closed (and queues it in LAUNCHERS_TO_REOPEN), 1 if the
 # player has to close it themselves. Sets LAUNCHER_CLOSE_ASKED to 1 when it
@@ -297,7 +322,7 @@ launch_options_with_override() {
     fi
 }
 
-# Usage: launcher_value_without_override <value> <dll> <steam|heroic>
+# Usage: launcher_value_without_override <value> <dll> <steam|heroic|irori>
 # The value with the install's own <dll>=n,b taken back out, spelled as a
 # manifest spells an old value. Returns 1 when that exact entry isn't there.
 # For Steam <value> is the whole launch options, else just the override list.
@@ -815,6 +840,7 @@ lutris_set_env() {
 launcher_env_get() {
     case "$OVERRIDE_LAUNCHER" in
         steam) echo "__NOAPP__" ;;
+        irori) irori_get_env "$OVERRIDE_FILE" "$1" ;;
         lutris) lutris_get_env "$OVERRIDE_FILE" "$1" ;;
         faugus) faugus_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" ;;
         *) heroic_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" ;;
@@ -823,17 +849,88 @@ launcher_env_get() {
 launcher_env_set() {
     case "$OVERRIDE_LAUNCHER" in
         steam) return 1 ;;
+        irori) irori_set_env "$OVERRIDE_FILE" "$1" "$2" ;;
         lutris) lutris_set_env "$OVERRIDE_FILE" "$1" "$2" ;;
         faugus) faugus_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" "$2" ;;
         *) heroic_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" "$2" ;;
     esac
 }
 
+# Usage: irori_get_env <game settings file> <variable>
+# Prints the game's value for an environment variable, __ABSENT__, or __NOAPP__
+# when the file isn't a settings object at all. A missing file is __ABSENT__,
+# not __NOAPP__: Irori writes the game's file on its first setting, and the game
+# is known to be in the library by the time the script gets here.
+irori_get_env() {
+    [ -f "$1" ] || { echo "__ABSENT__"; return; }
+    jq -r --arg k "$2" '
+        if type == "object" then
+            ([(.enviromentOptions // [])[] | select(.key == $k) | .value] | first) // "__ABSENT__"
+        else "__NOAPP__" end' "$1" 2>/dev/null || echo "__NOAPP__"
+}
+
+# Usage: irori_set_env <game settings file> <variable> <value|__DELETE__>
+irori_set_env() {
+    local file="$1" tmp out
+    mkdir -p "$(dirname "$file")" 2>/dev/null
+    # Irori writes its files without a trailing newline; $(...) drops jq's so
+    # an untouched round trip stays byte-identical. A game Irori hasn't written
+    # settings for yet gets an empty object for the script to fill in.
+    [ -s "$file" ] || printf '{}' > "$file" 2>/dev/null
+    tmp="$(mktemp "$(dirname "$file")/.eax-restore-irori.XXXXXX" 2>/dev/null)" || return 1
+    out="$(jq --arg k "$2" --arg v "$3" '
+        .enviromentOptions = ((.enviromentOptions // [])
+            | if $v == "__DELETE__" then map(select(.key != $k))
+              elif any(.[]; .key == $k) then map(if .key == $k then .value = $v else . end)
+              else . + [{ key: $k, value: $v }] end)' "$file" 2>/dev/null)" \
+        || { rm -f "$tmp"; return 1; }
+    printf '%s' "$out" > "$tmp" || { rm -f "$tmp"; return 1; }
+    swap_in "$tmp" "$file"
+}
+
+# Usage: irori_get_override <game settings file>
+# The game's DLL overrides as a "dll=mode;dll=mode" list, __ABSENT__ when there
+# are none, __NOAPP__ when the file isn't a settings object. Irori turns this
+# list into WINEDLLOVERRIDES at launch, so merge_dll_override's output fits it
+# the way it fits Heroic's variable.
+irori_get_override() {
+    [ -f "$1" ] || { echo "__ABSENT__"; return; }
+    jq -r '
+        if type == "object" then
+            ([(.iroriDllOverrides // [])[] | "\(.dll // "")=\(.mode // "")"] | join(";")) as $s
+            | if $s == "" then "__ABSENT__" else $s end
+        else "__NOAPP__" end' "$1" 2>/dev/null || echo "__NOAPP__"
+}
+
+# Usage: irori_set_override <game settings file> <value|__DELETE__>
+# Replaces the whole list; a "a,b=mode" entry in the value expands to one object
+# per DLL, the way Irori's own settings UI stores them. __DELETE__ drops the key
+# and keeps the game's environment variables, the way removing Heroic's
+# WINEDLLOVERRIDES keeps the rest of its settings.
+irori_set_override() {
+    local file="$1" tmp out
+    mkdir -p "$(dirname "$file")" 2>/dev/null
+    [ -s "$file" ] || printf '{}' > "$file" 2>/dev/null
+    tmp="$(mktemp "$(dirname "$file")/.eax-restore-irori.XXXXXX" 2>/dev/null)" || return 1
+    out="$(jq --arg v "$2" '
+        if $v == "__DELETE__" then del(.iroriDllOverrides)
+        else .iroriDllOverrides = (if $v == "" then []
+            else [$v | split(";")[] | select(. != "") | split("=") as $p
+                | ($p[0] // "") as $names | ($p[1] // "") as $mode
+                | $names | split(",")[] | select(. != "") | { dll: ., mode: $mode }]
+            end)
+        end' "$file" 2>/dev/null)" \
+        || { rm -f "$tmp"; return 1; }
+    printf '%s' "$out" > "$tmp" || { rm -f "$tmp"; return 1; }
+    swap_in "$tmp" "$file"
+}
+
 # Usage: launcher_override_target
-# Sets OVERRIDE_LAUNCHER (steam|heroic|faugus|lutris), OVERRIDE_FILE and OVERRIDE_ID for the
-# picked game, and returns 1 when its launcher has no settings for it that
-# could hold the override (a plain Wine prefix, or a Steam game never
-# launched).
+# Sets OVERRIDE_LAUNCHER (steam|heroic|irori|faugus|lutris), OVERRIDE_FILE and
+# OVERRIDE_ID for the picked game, and returns 1 when its launcher has no
+# settings for it that could hold the override (a plain Wine prefix, a Steam
+# game never launched, or an Irori game whose settings file isn't a settings
+# object).
 launcher_override_target() {
     OVERRIDE_LAUNCHER=""; OVERRIDE_FILE=""; OVERRIDE_ID=""
     if [ "$LAUNCHER_TYPE" == "1" ] && [ -n "${APPID:-}" ]; then
@@ -843,9 +940,16 @@ launcher_override_target() {
         OVERRIDE_LAUNCHER="heroic"; OVERRIDE_ID="$HEROIC_GAME_ID"
         OVERRIDE_FILE="$HEROIC_ROOT/GamesConfig/$HEROIC_GAME_ID.json"
         [ "$(heroic_get_override "$OVERRIDE_FILE" "$OVERRIDE_ID")" == "__NOAPP__" ] && OVERRIDE_FILE=""
+    elif [ -n "${IRORI_GAME_ID:-}" ] && [ -n "${IRORI_ROOT:-}" ] && [ -n "${IRORI_RUNNER:-}" ]; then
+        # The game's own file, not IRORI_JSON: that one falls back to Irori's
+        # global settings when the game has no Wine version of its own, and the
+        # override belongs to the game, wherever Irori keeps its file.
+        OVERRIDE_LAUNCHER="irori"; OVERRIDE_ID="$IRORI_GAME_ID"
+        OVERRIDE_FILE="$IRORI_ROOT/games/$IRORI_RUNNER/$(irori_sanitize "$IRORI_GAME_ID").json"
+        [ "$(irori_get_override "$OVERRIDE_FILE")" == "__NOAPP__" ] && OVERRIDE_FILE=""
     elif [ -n "${WINE_LAUNCHER_FILE:-}" ] && [[ "${WINE_LAUNCHER:-}" == Faugus || "${WINE_LAUNCHER:-}" == Lutris ]]; then
         OVERRIDE_LAUNCHER="${WINE_LAUNCHER,,}"; OVERRIDE_FILE="$WINE_LAUNCHER_FILE"; OVERRIDE_ID="$WINE_LAUNCHER_ID"
-        [ "$(launcher_override_get)" == "__NOAPP__" ] && OVERRIDE_FILE=""
+        [ "$(launcher_override_get)" == "__NOAPP__" ] && OVERRIDE_FILE=
     fi
     [ -n "$OVERRIDE_FILE" ]
 }
@@ -855,6 +959,7 @@ launcher_override_target() {
 launcher_override_get() {
     case "$OVERRIDE_LAUNCHER" in
         steam) vdf_get_launch_options "$OVERRIDE_FILE" "$OVERRIDE_ID" ;;
+        irori) irori_get_override "$OVERRIDE_FILE" ;;
         faugus) faugus_get_env "$OVERRIDE_FILE" "$OVERRIDE_ID" WINEDLLOVERRIDES ;;
         lutris) lutris_get_override "$OVERRIDE_FILE" ;;
         *) heroic_get_override "$OVERRIDE_FILE" "$OVERRIDE_ID" ;;
@@ -863,6 +968,7 @@ launcher_override_get() {
 launcher_override_set() {
     case "$OVERRIDE_LAUNCHER" in
         steam) vdf_set_launch_options "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" ;;
+        irori) irori_set_override "$OVERRIDE_FILE" "$1" ;;
         faugus) faugus_set_env "$OVERRIDE_FILE" "$OVERRIDE_ID" WINEDLLOVERRIDES "$1" ;;
         lutris) lutris_set_override "$OVERRIDE_FILE" "$1" ;;
         *) heroic_set_override "$OVERRIDE_FILE" "$OVERRIDE_ID" "$1" ;;
@@ -870,10 +976,10 @@ launcher_override_set() {
 }
 
 # Usage: runner_label
-# "Proton" for Steam games and Heroic games that run on Proton, else "Wine" —
-# what the player knows their game's prefix as.
+# "Proton" for Steam games and Heroic or Irori games that run on Proton, else
+# "Wine" — what the player knows their game's prefix as.
 runner_label() {
-    if [ "$LAUNCHER_TYPE" == "1" ] || [ "${HEROIC_RUNNER_TYPE:-}" == "proton" ]; then echo "Proton"; else echo "Wine"; fi
+    if [ "$LAUNCHER_TYPE" == "1" ] || [ "${HEROIC_RUNNER_TYPE:-}" == "proton" ] || [ "${IRORI_RUNNER_TYPE:-}" == "proton" ]; then echo "Proton"; else echo "Wine"; fi
 }
 
 # Usage: launcher_override_where
@@ -883,6 +989,7 @@ launcher_override_where() {
     if [ "$OVERRIDE_LAUNCHER" == "steam" ] && [ -n "${OVERRIDE_ID:-}" ] && [ "$OVERRIDE_ID" != "${APPID:-}" ]; then
         echo "Steam's launch options for $(companion_name_for_id "$OVERRIDE_ID")"
     elif [ "$OVERRIDE_LAUNCHER" == "steam" ]; then echo "Steam's launch options for $GAME_NAME"
+    elif [ "$OVERRIDE_LAUNCHER" == "irori" ]; then echo "Irori's DLL overrides for $GAME_NAME"
     elif [ "$OVERRIDE_LAUNCHER" == "faugus" ]; then echo "Faugus's launch arguments for $GAME_NAME"
     elif [ "$OVERRIDE_LAUNCHER" == "lutris" ]; then echo "Lutris's runner options for $GAME_NAME"
     else echo "Heroic's environment variables for $GAME_NAME"; fi
@@ -961,7 +1068,7 @@ sound_log_remove() {
     [ "$ok" -eq 0 ] && ! sound_log_is_on
 }
 
-# Usage: wait_for_launcher_closed <steam|heroic> <add|remove> <what to type to give up>
+# Usage: wait_for_launcher_closed <steam|heroic|irori> <add|remove> <what to type to give up>
 # While the launcher is open, first offers to close it (and reopen it later) —
 # one question, where No skips the override. Only when the script can't close
 # it (a game is running from it, or it didn't close in time) does it say so and
@@ -1087,6 +1194,18 @@ _apply_dsoal_log_env() {
             fi
         fi
         log_cmd "dsoal logging: $OVERRIDE_FILE [$OVERRIDE_ID] '$opts' -> '$new'"
+    elif [ "$OVERRIDE_LAUNCHER" == "irori" ]; then
+        [ -e "$OVERRIDE_FILE.eax-restore.bak" ] || cp -p "$OVERRIDE_FILE" "$OVERRIDE_FILE.eax-restore.bak" 2>/dev/null
+        if ! { { [ -z "$dsoal_level" ] \
+                || { irori_set_env "$OVERRIDE_FILE" DSOAL_LOGLEVEL "$dsoal_level" \
+                    && irori_set_env "$OVERRIDE_FILE" DSOAL_LOGFILE "$wine_log"; }; } \
+            && irori_set_env "$OVERRIDE_FILE" ALSOFT_LOGLEVEL 3 \
+            && irori_set_env "$OVERRIDE_FILE" ALSOFT_LOGFILE "$al_log" \
+            && [ "$(irori_get_env "$OVERRIDE_FILE" ALSOFT_LOGLEVEL)" == "3" ]; }; then
+            print_error_arrow "Couldn't save DSOAL logging to $(launcher_override_where)." "The run log has the details."
+            LAUNCHER_CHANGE=""; return 0
+        fi
+        log_cmd "dsoal logging: $OVERRIDE_FILE [$OVERRIDE_ID] on, dsoal level=${dsoal_level:-none}, openal soft level=3"
     else
         [ -e "$OVERRIDE_FILE.eax-restore.bak" ] || cp -p "$OVERRIDE_FILE" "$OVERRIDE_FILE.eax-restore.bak" 2>/dev/null
         if ! { { [ -z "$dsoal_level" ] \
@@ -1190,7 +1309,8 @@ _write_launcher_override() {
     else
         new="$(merge_dll_override "$( [ "$old" == "__ABSENT__" ] || echo "$old")" "$PRIMARY_DLL_NAME")"
     fi
-    # Heroic's file is re-serialised by jq, so it gets the same one-time copy as Steam's.
+    # Heroic's and Irori's files are re-serialised by jq, so they get the same
+    # one-time copy as Steam's.
     [ "$OVERRIDE_LAUNCHER" == "steam" ] || [ -e "$OVERRIDE_FILE.eax-restore.bak" ] || cp -p "$OVERRIDE_FILE" "$OVERRIDE_FILE.eax-restore.bak" 2>/dev/null
 
     # The manifest keeps one change per line with tab-separated fields, so a
@@ -1247,6 +1367,7 @@ print_cpu_limit_instructions() {
     else
         local where="${WINE_LAUNCHER:-}"
         [ -n "${HEROIC_APP_NAME:-}" ] && where="Heroic"
+        [ -n "${IRORI_APP_NAME:-}" ] && where="Irori"
         if [ -n "$where" ]; then
             echo -e "${BOLD}Environment Variable${NC} (in ${where}'s settings for ${GAME_NAME}):"
         else
@@ -1258,9 +1379,9 @@ print_cpu_limit_instructions() {
 }
 
 # Usage: _write_launcher_env <VAR> <value>
-# Heroic, Faugus and Lutris: sets an environment variable beside the override in the
-# current target and records it as
-#   LAUNCHERENV:<heroic|faugus|lutris>\t<file>\t<id>\t<VAR>\t<old value|__ABSENT__>\t<new value>
+# Sets an environment variable beside the override in the current target and
+# records it as
+#   LAUNCHERENV:<steam|heroic|irori|faugus|lutris>\t<file>\t<id>\t<VAR>\t<old value|__ABSENT__>\t<new value>
 # so uninstall can put it back. Returns 1 when it couldn't be set.
 _write_launcher_env() {
     local var="$1" val="$2" old line
@@ -1378,11 +1499,11 @@ revert_launcher_overrides() {
 
 # Usage: choose_override_method
 # Step 10's menu. Sets OVERRIDE_METHOD to registry | launcher | manual.
-# Steam and Heroic games get 1) launcher (default) / 2) registry / 3) manual; a
-# plain Wine prefix gets 1) registry (default) / 2) manual. Choosing the launcher
-# when it hasn't saved any settings for the game yet works like the prefix
-# step's "not found yet" check: explain, then offer to check again (No goes
-# back to the menu).
+# Steam, Heroic and Irori games get 1) launcher (default) / 2) registry / 3)
+# manual; a plain Wine prefix gets 1) registry (default) / 2) manual. Choosing
+# the launcher when it hasn't saved any settings for the game yet works like the
+# prefix step's "not found yet" check: explain, then offer to check again (No
+# goes back to the menu).
 choose_override_method() {
     OVERRIDE_METHOD=""
     launcher_override_target
