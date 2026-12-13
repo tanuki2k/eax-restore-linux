@@ -15,6 +15,7 @@
   import Chip from "../components/ui/Chip.svelte";
   import IconButton from "../components/ui/IconButton.svelte";
   import ListHead from "../components/ui/ListHead.svelte";
+  import FilterBar from "../components/ui/FilterBar.svelte";
   import PinnedBar from "../components/ui/PinnedBar.svelte";
   import RowList from "../components/ui/RowList.svelte";
   import SearchBox from "../components/ui/SearchBox.svelte";
@@ -114,18 +115,20 @@
 
   <div class="scope">
     <PinnedBar>
-      <div class="bar">
-        <div class="chips">
+      <FilterBar>
+        {#snippet pills()}
           {#each chipViews as v}
             <Chip on={kept.view === v} onclick={() => (kept.view = v)}>{library.views[v]} {applyFilters(games, filters(v)).length}</Chip>
           {/each}
-        </div>
+        {/snippet}
+        {#snippet controls()}
         <RatingSelect value={kept.rating} none={library.anyRating} label="Rating" onchange={(v) => (kept.rating = v)} />
         <Select value={kept.store} label="Store" onchange={(v) => (kept.store = v)} choices={[{ id: "", text: library.anyStore }, ...stores.map((s) => ({ id: s, text: storeLabel(s) }))]} />
         <Select value={kept.launcher} label="Launcher" onchange={(v) => (kept.launcher = v)} choices={[{ id: "", text: library.anyLauncher }, ...launchers.map((l) => ({ id: l, text: l }))]} />
         <Select value={kept.sort} label="Sort by" onchange={(v) => { kept.sort = v as typeof kept.sort; kept.descending = false; }} choices={Object.entries(library.sort).map(([id, text]) => ({ id, text }))} />
         <ViewToggle value={kept.layout} gridLabel={library.grid} listLabel={library.list} onchange={(v) => (kept.layout = v)} />
-      </div>
+        {/snippet}
+      </FilterBar>
       {#if !loading && !error && shown.length > 0 && kept.layout === "list"}{@render listHead()}{/if}
     </PinnedBar>
 
@@ -161,11 +164,6 @@
 
 <style>
   .notlisted { margin-top: 22px; color: var(--mute); font-size: var(--fs-small); }
-  /* Pinned with the column headers under it, so the filters stay in reach while the games scroll. */
-  .bar { display: flex; gap: 10px; align-items: center; padding: 16px 28px; }
-  /* The dropdowns are the same width whatever they show, so the bar doesn't shift as a choice changes. */
-  .bar :global(.rs) { width: 150px; }
-  .chips { display: flex; flex: 1; gap: 8px; min-width: 0; flex-wrap: wrap; }
   .headrow { padding: 0 28px; }
   .page { padding: 4px 28px 28px; }
   .page.flush { padding-top: 0; }

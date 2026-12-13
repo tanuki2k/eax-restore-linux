@@ -27,6 +27,7 @@
   import Chip from "../components/ui/Chip.svelte";
   import IconButton from "../components/ui/IconButton.svelte";
   import ListHead from "../components/ui/ListHead.svelte";
+  import FilterBar from "../components/ui/FilterBar.svelte";
   import PinnedBar from "../components/ui/PinnedBar.svelte";
   import SearchBox from "../components/ui/SearchBox.svelte";
   import SortButton from "../components/ui/SortButton.svelte";
@@ -110,18 +111,20 @@
   {:else}
     <div class="contain"><div class="scope">
     <PinnedBar>
-      <div class="bar">
-        <div class="chips">
+      <FilterBar>
+        {#snippet pills()}
           {#each chips as c (c.id)}
             <Chip on={ed.group === c.id} onclick={() => (ed.group = c.id)}>
               {#if c.id === "draft"}<svg class="draftmark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /></svg>{:else if c.id !== "all"}<span class="chipicon"><Rating rating={c.id} bare /></span>{/if}{chipLabel(c.id)} {c.count}
             </Chip>
           {/each}
-        </div>
+        {/snippet}
+        {#snippet controls()}
         <Select value={ed.store} label="Store" onchange={(v) => (ed.store = v)} choices={[{ id: "", text: t.anyStore }, ...Object.entries(t.stores).map(([id, text]) => ({ id, text }))]} />
         <Select value={ed.sort} label="Sort by" onchange={(v) => { ed.sort = v as typeof ed.sort; ed.descending = startsDescending(ed.sort); }} choices={Object.entries(t.sorts).map(([id, text]) => ({ id, text }))} />
         <ViewToggle value={ed.layout} gridLabel={library.grid} listLabel={library.list} onchange={(v) => (ed.layout = v)} />
-      </div>
+        {/snippet}
+      </FilterBar>
       {#if shown.length > 0 && ed.layout === "list"}
         <div class="headrow">
           <ListHead flush>
@@ -176,11 +179,6 @@
   .pad { padding: 24px 28px; }
   .note { color: var(--mute); }
   .error { color: var(--red); }
-  /* Pinned with the column headers under it, so the filters stay in reach while the profiles scroll. */
-  .bar { display: flex; gap: 10px; align-items: center; padding: 16px 28px; }
-  /* The same width as the Library's dropdowns, whatever they show. */
-  .bar :global(.rs) { width: 150px; }
-  .chips { display: flex; flex: 1; gap: 8px; min-width: 0; flex-wrap: wrap; }
   .headrow { padding: 0 28px; }
   .page { flex: 1; padding: 4px 28px 28px; }
   .page.flush { padding-top: 0; }
