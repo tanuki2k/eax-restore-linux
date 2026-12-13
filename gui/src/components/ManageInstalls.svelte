@@ -47,7 +47,7 @@
     ontray: (tray: Snippet | null) => void;
   } = $props();
 
-  const cols = "16px 34px minmax(120px, 1fr) 72px 104px 90px 100px";
+  const cols = "16px 34px minmax(120px, 1fr) 72px 114px 100px";
   let query = $state("");
   let filter = $state("all");
   let launcher = $state("");
@@ -211,7 +211,6 @@
       <SortButton active={sort === "launcher"} {descending} label={t.sortBy(t.colLauncher)} onclick={() => sortBy("launcher")}>{t.colLauncher}</SortButton>
       <SortButton right active={sort === "eax"} {descending} label={t.sortBy(t.colEax)} onclick={() => sortBy("eax")}>{t.colEax}</SortButton>
       <span></span>
-      <span></span>
     </ListHead>
   </ListToolbar>
   <RowList {cols}>
@@ -227,8 +226,8 @@
         <span class="chip">{#if p || has(g)}<Pill tone={p ? (p === "failed" ? "bad" : "warn") : "good"}>{p ? t[p === "failed" ? "failed" : p === "waiting" ? "waiting" : "working"] : t.installed}</Pill>{/if}</span>
         <span class="act">
           {#if has(g)}<Button disabled={guard.sending} title={t.uninstallHint(g.card.name)} onclick={() => onremove(g.card)}>{tu.go}</Button>{/if}
+          <button type="button" class="quiet danger" disabled={guard.sending} title={t.prefixHint(g.card.name)} onclick={() => (deleting = g.card)}>{prefixText.button}</button>
         </span>
-        <button type="button" class="quiet danger" disabled={guard.sending} title={t.prefixHint(g.card.name)} onclick={() => (deleting = g.card)}>{prefixText.button}</button>
       </li>
     {:else}
       <li class="span mute">{t.noMatch}</li>
@@ -285,7 +284,8 @@
   .name { min-width: 0; overflow-wrap: anywhere; }
   .launcher { color: var(--mute); font-size: var(--fs-small); }
   .chip { display: flex; justify-content: flex-end; }
-  .act { display: flex; justify-content: flex-end; }
+  /* Stacked: side by side the two buttons pushed Delete prefix off the narrow table. */
+  .act { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   .mute { color: var(--mute); font-size: var(--fs-small); }
   /* A plain text button: Delete prefix is the destructive one, so it stays quiet until it's pointed at. */
   .quiet { padding: 6px 8px; border: 0; border-radius: var(--r-btn); background: none; color: var(--mute); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
