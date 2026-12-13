@@ -326,7 +326,7 @@ JSON
     [ "$WINE_LAUNCHER" == "Lutris" ]
     # Heroic may track the game too, but isn't looked up for a Lutris row.
     detect_heroic_prefix_verbose() { printf '/heroic/pfx\x1fapp\x1f9001\x1f\x1ft\x1fr\n'; }
-    _env_find_heroic_prefix
+    _env_find_heroic_prefix || true
     [ -z "$HEROIC_GAME_ID" ]
     [ -z "$DETECTED_PREFIX" ]
     SCANNED_LAUNCHER="Heroic"
@@ -334,7 +334,7 @@ JSON
     [ "$HEROIC_GAME_ID" == "9001" ]
     # Any other launcher's row, Steam's included, leaves Heroic alone; a typed path (none) asks it.
     SCANNED_LAUNCHER="Steam"
-    _env_find_heroic_prefix
+    _env_find_heroic_prefix || true
     [ -z "$HEROIC_GAME_ID" ]
     SCANNED_LAUNCHER=""
     _env_find_heroic_prefix
@@ -363,4 +363,25 @@ JSON
     SCANNED_LAUNCHER="Lutris"
     run _pick_typed_launcher
     [ -z "$output" ]
+}
+
+@test "launchers_for_dir lists Irori when it records the folder" {
+    GAME_DIR="$HOME/Games/Irori/Zeta"
+    mkdir -p "$GAME_DIR"
+    : > "$GAME_DIR/Zeta.exe"
+    mkdir -p "$HOME/.config/irori/stores/gog"
+    printf '{"installed":[{"appName":"9003","install_path":"%s"}]}' "$GAME_DIR" \
+        > "$HOME/.config/irori/stores/gog/installed.json"
+    detect_irori_prefix_verbose() { printf '/pfx\x1fapp\x1f9003\x1f\x1ft\x1fr\n'; }
+    detect_heroic_prefix_verbose() { :; }
+    wine_launcher_records() { :; }
+    [ "$(launchers_for_dir)" == "Irori" ]
+}
+
+@test "_show_common_locations lists Irori's default folder" {
+    LOCATIONS_SHOWN=0
+    run _show_common_locations
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Irori / GOG:"* ]]
+    [[ "$output" == *"~/Games/Irori/[Game]"* ]]
 }
