@@ -145,7 +145,15 @@ fn open(entry: &Entry, home: &Path, prefs: Prefs) -> Result<(Panel, bool), Strin
         return Err(format!("{} isn't on this PC.", entry.name));
     };
     // No build lookup: nothing here offers a build to pick.
-    let panel = Panel::open_with(&entry.name, dir, entry.game.clone(), home, prefs, false);
+    let panel = Panel::open_via(
+        &entry.name,
+        dir,
+        entry.game.clone(),
+        home,
+        prefs,
+        false,
+        entry.via,
+    );
     let enabled = matches!(entry.status, Status::Installed | Status::Manual);
     Ok((panel, enabled))
 }

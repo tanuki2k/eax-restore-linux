@@ -110,7 +110,9 @@ The engine is a port of `src/` under `core/src/engine/`, done in stages. Stage 1
   defaults). `engine/wine_launchers.rs` is `wine_launcher_records`,
   `launcher_exe_for_root` and the prefix step's lookup for Lutris, Bottles and
   Faugus (it runs `sqlite3` as the script does); `prepare::gather` uses it when
-  Heroic doesn't know the game, `library::scan_wine_launchers` lists them with
+  Heroic doesn't know the game, and `gather_via` follows a library row's `via`
+  instead (the script's `SCANNED_LAUNCHER`: a Lutris, Bottles or Faugus row skips
+  Heroic and matches only that launcher), `library::scan_wine_launchers` lists them with
   `Found::via`, and such a copy goes to the script by folder. Checked by
   `detect_oracle.rs`'s `wine_launchers_match`.
 

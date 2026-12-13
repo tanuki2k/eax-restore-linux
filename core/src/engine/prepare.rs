@@ -153,6 +153,21 @@ pub fn cpu_threads() -> usize {
 }
 
 pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &[String]) -> Facts {
+    gather_via(game_dir, game, home, protontricks, None)
+}
+
+/// `gather` for a library row that names the launcher running the game
+/// (`Found::via`). A game two launchers run has a row for each, so a Lutris,
+/// Bottles or Faugus row sets the game up through that launcher even when
+/// Heroic or another launcher has it too, as the script does with
+/// `SCANNED_LAUNCHER`. No launcher, or Heroic's row, keeps Heroic first.
+pub fn gather_via(
+    game_dir: &Path,
+    game: Option<&Game>,
+    home: &Path,
+    protontricks: &[String],
+    launcher: Option<&str>,
+) -> Facts {
     let identified = identify_game_dir(game_dir, home);
     let install_root = game_install_root(
         game_dir,
@@ -226,12 +241,20 @@ pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &
             }
         }
     } else {
-        f.heroic = detect::heroic_game(game_dir, home);
+        let picked = launcher.filter(|l| matches!(*l, "Lutris" | "Bottles" | "Faugus"));
+        f.heroic = if picked.is_some() {
+            None
+        } else {
+            detect::heroic_game(game_dir, home)
+        };
         // Not in Heroic's library: Lutris, Bottles or Faugus may run it, and
         // then its DLL override goes in its own settings (Faugus's launch arguments,
         // Lutris's DLL overrides) or, for Bottles, the registry.
         if f.heroic.is_none() {
-            f.wine_launcher = wine_launchers::for_dir(home, game_dir);
+            f.wine_launcher = match picked {
+                Some(l) => wine_launchers::for_dir_in(home, game_dir, l),
+                None => wine_launchers::for_dir(home, game_dir),
+            };
         }
         if let Some(w) = &f.wine_launcher {
             f.prefix = w.prefix.clone();
@@ -636,5 +659,58 @@ mod tests {
         std::fs::create_dir_all(pfx.join("drive_c")).unwrap();
         let f = gather(&game, None, home, &[]);
         assert_eq!(f.prefix.as_deref(), Some(pfx.as_path()));
+    }
+
+    #[test]
+    fn the_launcher_a_row_names_sets_the_game_up_whatever_else_has_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let game = home.join("Games/Heroic/Test Game");
+        put(&game.join("game.exe"), "MZ");
+        // Heroic and Lutris both have the game, each with a prefix of its own.
+        put(
+            &home.join(".config/heroic/gog_store/installed.json"),
+            &serde_json::json!({"installed": [
+                {"appName": "100", "install_path": game, "platform": "windows"}
+            ]})
+            .to_string(),
+        );
+        let heroic_pfx = home.join("Games/Heroic/Prefixes/Test Game");
+        put(
+            &home.join(".config/heroic/GamesConfig/100.json"),
+            &format!(
+                "{{\n  \"100\": {{\n    \"winePrefix\": \"{}\"\n  }}\n}}",
+                heroic_pfx.display()
+            ),
+        );
+        std::fs::create_dir_all(heroic_pfx.join("drive_c")).unwrap();
+        let lutris_pfx = home.join("pfx/lutris");
+        std::fs::create_dir_all(lutris_pfx.join("drive_c")).unwrap();
+        put(
+            &home.join(".local/share/lutris/games/test-1.yml"),
+            &format!(
+                "game:\n  exe: \"{}\"\n  prefix: \"{}\"\n",
+                game.join("game.exe").display(),
+                lutris_pfx.display()
+            ),
+        );
+
+        // No row, or Heroic's: Heroic first, as before.
+        for launcher in [None, Some("Heroic")] {
+            let f = gather_via(&game, None, home, &[], launcher);
+            assert!(
+                f.heroic.is_some() && f.wine_launcher.is_none(),
+                "{launcher:?}"
+            );
+            assert_eq!(f.prefix.as_deref(), Some(heroic_pfx.as_path()));
+        }
+        // Lutris's row: Lutris, and Heroic isn't asked.
+        let f = gather_via(&game, None, home, &[], Some("Lutris"));
+        assert!(f.heroic.is_none());
+        assert_eq!(f.wine_launcher.as_ref().map(|w| w.launcher), Some("Lutris"));
+        assert_eq!(f.prefix.as_deref(), Some(lutris_pfx.as_path()));
+        // A launcher that doesn't run the game finds nothing, not another one's.
+        let f = gather_via(&game, None, home, &[], Some("Faugus"));
+        assert!(f.heroic.is_none() && f.wine_launcher.is_none());
     }
 }

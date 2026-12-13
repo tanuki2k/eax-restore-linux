@@ -347,6 +347,20 @@ impl Panel {
         prefs: crate::prefs::Prefs,
         look_up_builds: bool,
     ) -> Self {
+        Self::open_via(name, dir, game, home, prefs, look_up_builds, None)
+    }
+
+    /// `open_with` for a library row, whose `via` names the launcher to set
+    /// the game up through (see `prepare::gather_via`).
+    pub fn open_via(
+        name: &str,
+        dir: &Path,
+        game: Option<Game>,
+        home: &Path,
+        prefs: crate::prefs::Prefs,
+        look_up_builds: bool,
+        launcher: Option<&str>,
+    ) -> Self {
         let pt = crate::checks::protontricks();
         // A library hands over the install's top folder; the game's files
         // go next to its exe, which can be folders below it.
@@ -356,7 +370,7 @@ impl Panel {
             game.as_ref().map_or("", |g| g.exe.as_str()),
             launcher_exe.as_deref(),
         );
-        let facts = prepare::gather(&dir, game.as_ref(), home, &pt);
+        let facts = prepare::gather_via(&dir, game.as_ref(), home, &pt, launcher);
         let (installed, kept) = match Installed::read(&facts.game_dir, home) {
             Some(i) if i.only_kept => (None, Some(i)),
             other => (other, None),

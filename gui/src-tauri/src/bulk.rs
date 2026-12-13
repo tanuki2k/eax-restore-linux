@@ -109,7 +109,7 @@ fn panel(e: &Entry, home: &Path, prefs: Prefs) -> Option<Panel> {
         return None;
     }
     let dir = e.path.as_deref().filter(|p| p.is_dir())?;
-    let p = Panel::open_with(&e.name, dir, e.game.clone(), home, prefs, false);
+    let p = Panel::open_via(&e.name, dir, e.game.clone(), home, prefs, false, e.via);
     p.installed.is_some().then_some(p)
 }
 

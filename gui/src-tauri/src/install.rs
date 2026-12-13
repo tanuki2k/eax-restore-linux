@@ -251,6 +251,7 @@ pub fn open_install(
         &entry.name,
         dir,
         entry.game.clone(),
+        entry.via,
     )
 }
 
@@ -265,8 +266,9 @@ fn start(
     name: &str,
     dir: &Path,
     game: Option<eax_restore::db::Game>,
+    launcher: Option<&str>,
 ) -> Result<SetupDto, String> {
-    let mut panel = Panel::open_with(name, dir, game, home, prefs, builds.is_none());
+    let mut panel = Panel::open_via(name, dir, game, home, prefs, builds.is_none(), launcher);
     if let Some(info) = builds {
         panel.set_build_info(info.clone());
     }
@@ -330,7 +332,7 @@ pub fn open_folder(
     }
     let key = format!("folder:{}", dir.display());
     let name = eax_restore::games::folder_name(&dir);
-    start(home, prefs, builds, sessions, &key, &name, &dir, None).map(OpenedFolder::Unlisted)
+    start(home, prefs, builds, sessions, &key, &name, &dir, None, None).map(OpenedFolder::Unlisted)
 }
 
 /// Runs `f` on the open session for `key`.

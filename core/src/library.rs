@@ -33,7 +33,8 @@ pub struct Found {
     pub id: String,
     /// The store's install folder (the manifest may sit in a subfolder).
     pub path: PathBuf,
-    /// "Lutris", "Bottles" or "Faugus" when one of them runs it.
+    /// "Lutris", "Bottles" or "Faugus" when one of them runs it. Heroic's rows
+    /// have none: Heroic is what a GOG copy no Wine launcher runs falls back to.
     pub via: Option<&'static str>,
 }
 

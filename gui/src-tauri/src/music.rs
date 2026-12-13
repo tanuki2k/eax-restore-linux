@@ -47,13 +47,14 @@ fn panel(e: &Entry, home: &Path, prefs: Prefs) -> Option<Panel> {
         return None;
     }
     let dir = e.path.as_deref().filter(|p| p.is_dir())?;
-    Some(Panel::open_with(
+    Some(Panel::open_via(
         &e.name,
         dir,
         e.game.clone(),
         home,
         prefs,
         false,
+        e.via,
     ))
 }
 
