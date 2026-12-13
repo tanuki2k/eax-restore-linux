@@ -590,7 +590,7 @@ if [ ${#gog_names[@]} -gt 0 ]; then
             paths+=("$install_path")
             stores+=("gog")
             ids+=("$app_name")
-            vias+=("")
+            vias+=("Heroic")
         done < <(heroic_installed_records "$json_file")
     done <<< "$installed_jsons"
 fi
@@ -641,8 +641,8 @@ _scan_sort_by_name() {
     # a title owned on both.
     local i order=() s_names=() s_meta=() s_paths=() s_stores=() s_ids=() s_vias=()
     while IFS= read -r i; do order+=("$i"); done < <(
-        for i in "${!names[@]}"; do printf '%s\t%s\t%d\n' "${names[$i]}" "${stores[$i]}" "$i"; done \
-            | sort -f -t$'\t' -k1,1 -k2,2r | cut -f3)
+        for i in "${!names[@]}"; do printf '%s\t%s\t%s\t%d\n' "${names[$i]}" "${stores[$i]}" "${vias[$i]}" "$i"; done \
+            | sort -f -t$'\t' -k1,1 -k2,2r -k3,3 | cut -f4)
     for i in "${order[@]}"; do
         s_names+=("${names[$i]}"); s_meta+=("${meta_names[$i]}"); s_paths+=("${paths[$i]}")
         s_stores+=("${stores[$i]}"); s_ids+=("${ids[$i]}"); s_vias+=("${vias[$i]}")
@@ -658,8 +658,7 @@ _scan_pick_game() {
     # path instead, or go back (SCAN_NEXT tells get_game_directory which).
     PAGED_LABELS=("${names[@]}"); PAGED_DETAILS=()
     for i in "${!stores[@]}"; do
-        if [ -n "${vias[$i]}" ]; then PAGED_DETAILS+=("(${vias[$i]})")
-        elif [ "${stores[$i]}" == "gog" ]; then PAGED_DETAILS+=("(GOG)"); else PAGED_DETAILS+=("(Steam)"); fi
+        PAGED_DETAILS+=("(${vias[$i]:-Steam})")
     done
     local -a extra=("m|[M]anually type the game path")
     [ -n "$MAIN_MENU_SHOWN" ] && extra+=("|" "r|[R]eturn to the $(return_menu_label)")
@@ -720,6 +719,9 @@ _scan_open_pick() {
     # A Steam profile matched in Lutris, Bottles or Faugus isn't a Steam
     # install, so there's no Steam AppID to hand on.
     [ "${stores[$idx]}" == "steam" ] && [ -z "${vias[$idx]}" ] && SCANNED_APPID="${ids[$idx]}"
+    # The row picked names the launcher, so a game several launchers track is
+    # set up through the one chosen.
+    SCANNED_LAUNCHER="${vias[$idx]}"
     return 0
 }
 
@@ -741,6 +743,7 @@ scan_game_libraries() {
     GAME_NAME=""
     GAME_INSTALL_ROOT=""
     SCANNED_APPID=""
+    SCANNED_LAUNCHER=""
     SCANNED_NOTES_SHOWN=""
     BUILT_IN_CONFIRMED=""
     ROLLBACK_CONFIRMED=""

@@ -8,7 +8,9 @@ What it recognises comes from the [game database](../database/database-overview.
 
 * Steam, native, Flatpak or Snap, in every library folder it knows about. A game that's still downloading shows up once Steam has finished installing it.
 * Heroic, native or Flatpak, for GOG and Epic games and the ones you added yourself.
-* Lutris, Bottles and Faugus, native or Flatpak, for the Windows games they run. The list says which launcher has the game, for example "(Lutris)".
+* Lutris, Bottles and Faugus, native or Flatpak, for the Windows games they run.
+
+Each row in the list is named after the launcher that has the game, for example "(Heroic)" or "(Lutris)", and Steam's games say "(Steam)". A game that two launchers have gets a row for each. The row you pick decides which launcher the script sets the game up through.
 
 Steam and Heroic games are matched by their store IDs. For the other three, the script reads the GOG ID from the game's own folder when it's a GOG install, and otherwise matches the `.exe` the launcher starts against the one the database names.
 

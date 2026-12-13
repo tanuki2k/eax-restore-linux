@@ -33,7 +33,7 @@ acf() { # appid name installdir
         > "$STEAM/steamapps/appmanifest_$1.acf"
 }
 
-@test "lists installed database games from Steam and Heroic, sorted by name, Steam before GOG" {
+@test "lists installed database games from Steam and Heroic, sorted by name, Steam before Heroic" {
     acf 300 "Zeta Quest" "Zeta"; mkdir -p "$STEAM/steamapps/common/Zeta"
     acf 100 "Alpha Trek" "Alpha"; mkdir -p "$STEAM/steamapps/common/Alpha"
     acf 200 "Middle Earth" "Middle"; mkdir -p "$STEAM/steamapps/common/Middle"
@@ -44,7 +44,7 @@ acf() { # appid name installdir
         "$HOME/Games/g1" "$HOME/Games/g3" "$HOME/Games/none" > "$HOME/.config/heroic/gog_store/installed.json"
     run scan_game_libraries
     [ "$status" -eq 1 ]
-    [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'alpha trek' 'Gog Only' 'Middle Earth' 'Zeta Quest' 'Zeta Quest' -- '(Steam)' '(GOG)' '(Steam)' '(Steam)' '(GOG)')" ]
+    [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'alpha trek' 'Gog Only' 'Middle Earth' 'Zeta Quest' 'Zeta Quest' -- '(Steam)' '(Heroic)' '(Steam)' '(Steam)' '(Heroic)')" ]
 }
 
 @test "a game whose folder is gone, or that the database lacks, is not listed" {
@@ -65,4 +65,15 @@ acf() { # appid name installdir
     run scan_game_libraries
     [ "$status" -eq 1 ]
     [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'Middle Earth' -- '(Steam)')" ]
+}
+
+@test "a game Heroic and Lutris both run is listed once for each, named by launcher" {
+    mkdir -p "$HOME/Games/Gog Only/System" "$HOME/.config/heroic/gog_store" "$HOME/.config/lutris"
+    : > "$HOME/Games/Gog Only/System/Only.exe"
+    printf '{"installed":[{"appName":"9001","install_path":"%s"}]}' "$HOME/Games/Gog Only" \
+        > "$HOME/.config/heroic/gog_store/installed.json"
+    wine_launcher_records() { printf 'Lutris\x1fGog Only\x1f%s\x1f\x1f\x1f\x1f\n' "$HOME/Games/Gog Only/System/Only.exe"; }
+    printf '{"gameId":"9001","rootGameId":"9001","name":"Gog Only"}' > "$HOME/Games/Gog Only/goggame-9001.info"
+    run scan_game_libraries
+    [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'Gog Only' 'Gog Only' -- '(Heroic)' '(Lutris)')" ]
 }

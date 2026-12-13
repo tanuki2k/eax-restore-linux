@@ -311,3 +311,25 @@ JSON
     run _bottles_records
     [ -z "$output" ]
 }
+
+@test "the launcher a scan row names is the one used, whatever else tracks the game" {
+    lutris_game
+    mkdir -p "$HOME/pfx/deus/drive_c"
+    GAME_DIR="$HOME/Games/Deus Ex/System"; GAME_NAME="Deus Ex"; PREFIX_PATH=""; HEROIC_GAME_ID=""
+    confirm() { return 0; }
+    local attempt_auto_detect=1
+    SCANNED_LAUNCHER="Faugus"
+    _env_find_wine_launcher_prefix > /dev/null
+    [ -z "$WINE_LAUNCHER" ]
+    SCANNED_LAUNCHER="Lutris"
+    _env_find_wine_launcher_prefix > /dev/null
+    [ "$WINE_LAUNCHER" == "Lutris" ]
+    # Heroic may track the game too, but isn't looked up for a Lutris row.
+    detect_heroic_prefix_verbose() { printf '/heroic/pfx\x1fapp\x1f9001\x1f\x1ft\x1fr\n'; }
+    _env_find_heroic_prefix
+    [ -z "$HEROIC_GAME_ID" ]
+    [ -z "$DETECTED_PREFIX" ]
+    SCANNED_LAUNCHER="Heroic"
+    _env_find_heroic_prefix
+    [ "$HEROIC_GAME_ID" == "9001" ]
+}
