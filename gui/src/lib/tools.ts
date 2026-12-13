@@ -19,22 +19,11 @@ export const TOOLS: Tool[] = [
 
 export interface InstalledGame {
   card: GameCard;
-  /** The name, with the store or launcher added when the same game is listed twice. */
-  label: string;
 }
 
-/** Every game found on this PC: each has a prefix that might need deleting. */
+/** Every game found on this PC: each has a prefix that might need deleting. A game two launchers run is listed once for each. */
 export const gamesOnThisPc = (games: GameCard[]): InstalledGame[] =>
-  labelled(games.filter((g) => g.status !== "not_on_pc"));
-
-function labelled(have: GameCard[]): InstalledGame[] {
-  const count = new Map<string, number>();
-  for (const g of have) count.set(g.name, (count.get(g.name) ?? 0) + 1);
-  return have
-    .map((card) => {
-      const where = card.via;
-      const twice = (count.get(card.name) ?? 0) > 1 && where;
-      return { card, label: twice ? `${card.name} (${where})` : card.name };
-    })
-    .sort((a, b) => a.card.name.localeCompare(b.card.name));
-}
+  games
+    .filter((g) => g.status !== "not_on_pc")
+    .map((card) => ({ card }))
+    .sort((a, b) => a.card.name.localeCompare(b.card.name) || (a.card.via ?? "").localeCompare(b.card.via ?? ""));

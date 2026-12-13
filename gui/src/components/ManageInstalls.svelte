@@ -18,8 +18,9 @@
   } from "../lib/api";
   import { guard } from "../lib/guard.svelte";
   import { search } from "../lib/search";
-  import { bulkList, manageText as t, prefixText, uninstall as tu } from "../lib/strings";
+  import { bulkList, library, manageText as t, prefixText, uninstall as tu } from "../lib/strings";
   import type { InstalledGame } from "../lib/tools";
+  import Select from "./ui/Select.svelte";
   import PrefixDialog from "./PrefixDialog.svelte";
   import QuestionDialog from "./QuestionDialog.svelte";
   import Button from "./ui/Button.svelte";
@@ -46,9 +47,10 @@
     ontray: (tray: Snippet | null) => void;
   } = $props();
 
-  const cols = "16px 34px minmax(160px, 1fr) 120px 90px 108px";
+  const cols = "16px 34px minmax(120px, 1fr) 72px 104px 90px 100px";
   let query = $state("");
   let filter = $state("all");
+  let launcher = $state("");
   let deleting: GameCard | null = $state(null);
   let deleted: string | null = $state(null);
 
@@ -58,16 +60,24 @@
   let question: RunSnapshot["question"] = $state(null);
 
   const has = (g: InstalledGame) => g.card.status === "enabled";
-  const found = $derived(search(games, query, (g) => g.label));
-  let sort: "game" | "eax" = $state("game");
+  const launchers = $derived([...new Set(games.map((g) => g.card.via).filter((l): l is string => !!l))].sort());
+  const found = $derived(search(games.filter((g) => !launcher || g.card.via === launcher), query, (g) => `${g.card.name} ${g.card.via ?? ""}`));
+  let sort: "game" | "launcher" | "eax" = $state("game");
   let descending = $state(false);
   // Ascending puts the games with EAX first. Ties fall back to the name so the order is stable.
   const shown = $derived(
     found
       .filter((g) => filter === "all" || (filter === "installed") === has(g))
-      .sort((a, b) => (sort === "eax" ? Number(has(b)) - Number(has(a)) : 0) * (descending ? -1 : 1) || a.label.localeCompare(b.label) * (sort === "game" && descending ? -1 : 1)),
+      .sort((a, b) => {
+        const dir = descending ? -1 : 1;
+        const name = a.card.name.localeCompare(b.card.name);
+        const launcher = (a.card.via ?? "").localeCompare(b.card.via ?? "");
+        if (sort === "eax") return (Number(has(b)) - Number(has(a))) * dir || name || launcher;
+        if (sort === "launcher") return launcher * dir || name;
+        return name * dir || launcher;
+      }),
   );
-  function sortBy(key: "game" | "eax") {
+  function sortBy(key: "game" | "launcher" | "eax") {
     descending = sort === key ? !descending : false;
     sort = key;
   }
@@ -179,6 +189,9 @@
     onrefresh={onreload}
     refreshDisabled={guard.sending}
   >
+    {#snippet more()}
+      <Select value={launcher} label={t.colLauncher} onchange={(v) => (launcher = v)} choices={[{ id: "", text: library.anyLauncher }, ...launchers.map((l) => ({ id: l, text: l }))]} />
+    {/snippet}
     {#snippet banner()}
       {#if deleted}
         <div class="done" transition:fade={{ duration: still ? 0 : 180 }}>
@@ -195,6 +208,7 @@
         onchange={(e) => { const on = e.currentTarget.checked; const next = new Set(picked); for (const g of withEax) on ? next.add(g.card.key) : next.delete(g.card.key); picked = next; }} />
       <span></span>
       <SortButton active={sort === "game"} {descending} label={t.sortBy(t.colGame)} onclick={() => sortBy("game")}>{t.colGame}</SortButton>
+      <SortButton active={sort === "launcher"} {descending} label={t.sortBy(t.colLauncher)} onclick={() => sortBy("launcher")}>{t.colLauncher}</SortButton>
       <SortButton right active={sort === "eax"} {descending} label={t.sortBy(t.colEax)} onclick={() => sortBy("eax")}>{t.colEax}</SortButton>
       <span></span>
       <span></span>
@@ -208,7 +222,8 @@
         <input type="checkbox" aria-label={t.pick(g.card.name)} disabled={!has(g) || guard.sending}
           checked={has(g) && picked.has(g.card.key)} onchange={(e) => tick(g.card.key, e.currentTarget.checked)} />
         {#if art}<img src={convertFileSrc(art)} alt="" />{:else}<span class="noart" aria-hidden="true">{g.card.name.trim().charAt(0).toUpperCase()}</span>{/if}
-        <span class="name">{g.label}</span>
+        <span class="name">{g.card.name}</span>
+        <span class="launcher">{g.card.via ?? ""}</span>
         <span class="chip">{#if p || has(g)}<Pill tone={p ? (p === "failed" ? "bad" : "warn") : "good"}>{p ? t[p === "failed" ? "failed" : p === "waiting" ? "waiting" : "working"] : t.installed}</Pill>{/if}</span>
         <span class="act">
           {#if has(g)}<Button disabled={guard.sending} title={t.uninstallHint(g.card.name)} onclick={() => onremove(g.card)}>{tu.go}</Button>{/if}
@@ -268,6 +283,7 @@
   .done { margin-top: 12px; }
   /* Fixed cells so the pills, Uninstall buttons and prefix buttons line up down the page whichever games have EAX. */
   .name { min-width: 0; overflow-wrap: anywhere; }
+  .launcher { color: var(--mute); font-size: var(--fs-small); }
   .chip { display: flex; justify-content: flex-end; }
   .act { display: flex; justify-content: flex-end; }
   .mute { color: var(--mute); font-size: var(--fs-small); }

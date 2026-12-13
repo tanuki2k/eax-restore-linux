@@ -525,6 +525,7 @@ export const manageText = {
   pick: (name: string) => `Pick ${name}`,
   selectAll: "Select all games with EAX",
   colGame: "Game",
+  colLauncher: "Launcher",
   colEax: "EAX",
   sortBy: (column: string) => `Sort by ${column}`,
   selected: (n: number) => (n === 1 ? "1 game selected" : `${n} games selected`),

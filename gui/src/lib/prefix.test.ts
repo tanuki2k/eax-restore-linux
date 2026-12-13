@@ -10,7 +10,7 @@ const card = (name: string, status: string) => ({ key: name, name, status, store
 describe("deleting a prefix", () => {
   it("offers every game on this PC, installed or not", () => {
     const found = gamesOnThisPc([card("B", "enabled"), card("A", "installed"), card("C", "not_on_pc")]);
-    expect(found.map((g) => g.label)).toEqual(["A", "B"]);
+    expect(found.map((g) => g.card.name)).toEqual(["A", "B"]);
   });
 
   it("gives a name ending in s a bare apostrophe", () => {

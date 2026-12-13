@@ -15,6 +15,7 @@
     onrefresh,
     refreshDisabled = false,
     banner,
+    more,
     children,
   }: {
     query?: string;
@@ -27,6 +28,8 @@
     refreshDisabled?: boolean;
     /** A message between the filter and the headers. */
     banner?: Snippet;
+    /** Another dropdown, drawn before the filter. */
+    more?: Snippet;
     /** The column headers. */
     children: Snippet;
   } = $props();
@@ -36,6 +39,7 @@
   <div class="inner">
     <SearchBox bind:value={query} label={search} fluid />
     <div class="filters">
+      {#if more}{@render more()}{/if}
       <Select label={filterLabel} value={filter} onchange={(id) => (filter = id)} {choices} />
       <IconButton icon="refresh" label={refreshLabel} disabled={refreshDisabled} onclick={onrefresh} />
     </div>
