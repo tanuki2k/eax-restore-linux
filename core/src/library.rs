@@ -256,7 +256,7 @@ pub fn scan_heroic(home: &Path, gog_ids: &HashSet<String>) -> Vec<Found> {
 pub fn scan_irori(
     home: &Path,
     gog_ids: &HashSet<String>,
-    exe_ids: &std::collections::HashMap<String, (StoreKind, String)>,
+    exe_ids: &std::collections::BTreeMap<String, (StoreKind, String)>,
     seen: &BTreeSet<PathBuf>,
 ) -> Vec<Found> {
     use crate::engine::irori::{self, Library};
@@ -311,7 +311,10 @@ pub fn scan_irori(
                                     // The record's exe is one the database
                                     // doesn't list (a launcher, say), so any
                                     // database exe in the install folder
-                                    // matches, as the script's scan does.
+                                    // matches. The database's exe names go in
+                                    // sorted order, as the script's scan does,
+                                    // so which game a folder is listed as
+                                    // doesn't change between runs.
                                     let mut found: Option<(StoreKind, String)> = None;
                                     for (db_exe, (store, id)) in exe_ids {
                                         let candidates = crate::engine::detect::exe_candidates(
@@ -445,7 +448,7 @@ pub fn installed_titles(home: &Path) -> Vec<Title> {
 pub fn scan_wine_launchers(
     home: &Path,
     gog_ids: &HashSet<String>,
-    exe_ids: &std::collections::HashMap<String, (StoreKind, String)>,
+    exe_ids: &std::collections::BTreeMap<String, (StoreKind, String)>,
 ) -> Vec<Found> {
     let mut out = Vec::new();
     for g in crate::engine::wine_launchers::records(home) {

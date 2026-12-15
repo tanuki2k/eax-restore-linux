@@ -157,8 +157,9 @@ pub fn build_from(
         .filter_map(|g| g.stores.gog.as_ref().map(|s| s.id.to_string()))
         .collect();
     // Lowercased exe name to the store and ID the script's scan matches a
-    // Wine launcher's game by: GOG's when the game has both.
-    let mut exe_ids: std::collections::HashMap<String, (StoreKind, String)> = Default::default();
+    // Wine launcher's game by: GOG's when the game has both. Sorted, so the
+    // order the Irori scan's fallback checks them in is the same every run.
+    let mut exe_ids: std::collections::BTreeMap<String, (StoreKind, String)> = Default::default();
     for g in db.games.iter().filter(|g| !g.exe.is_empty()) {
         let key = match (&g.stores.gog, &g.stores.steam) {
             (Some(s), _) => (StoreKind::Gog, s.id.to_string()),
