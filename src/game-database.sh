@@ -852,7 +852,9 @@ _scan_open_pick() {
         beta_branch=$(gdb_field "${ids[$idx]}" steam '.stores.steam.beta_branch // empty')
     fi
     exe_name=$(gdb_field "${ids[$idx]}" "${stores[$idx]}" '.exe // empty')
-    resolve_exe_folder "${paths[$idx]}" "$beta_branch" "$exe_name" "${stores[$idx]}" "${vias[$idx]}" || return 1
+    # resolve_exe_folder takes the launcher name lowercased (steam/heroic/
+    # irori); SCANNED_LAUNCHER keeps the row's capitalised one.
+    resolve_exe_folder "${paths[$idx]}" "$beta_branch" "$exe_name" "${stores[$idx]}" "${vias[$idx],,}" || return 1
     GAME_INSTALL_ROOT="${paths[$idx]}"
 
     # A Steam profile matched in Lutris, Bottles or Faugus isn't a Steam

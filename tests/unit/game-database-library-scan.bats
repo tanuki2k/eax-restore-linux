@@ -288,5 +288,8 @@ JSON
     resolve_exe_folder() { printf '%s\t%s\n' "$4" "$5" > "$BATS_TEST_TMPDIR/resolved"; GAME_DIR="$1/system"; }
     run scan_game_libraries
     [ "$status" -eq 0 ]
-    [ "$(cat "$BATS_TEST_TMPDIR/resolved")" == "$(printf 'gog\tIrori')" ]
+    # The launcher argument reaches resolve_exe_folder lowercased, as its own
+    # Linux-build advice expects (run scan_game_libraries in a subshell, so
+    # SCANNED_LAUNCHER's own capitalisation isn't checked here).
+    [ "$(cat "$BATS_TEST_TMPDIR/resolved")" == "$(printf 'gog\tirori')" ]
 }
