@@ -351,17 +351,14 @@
                     <Card>
                       <h3>{sec.title}</h3>
                       {#each sec.rows as row}
-                        <Row dataRow={row.kind} label={row.title + (row.detected ? ` · ${ti.detected}` : "")}>
-                          <div class="opt">
-                            <Select
-                              value={String(row.chosen)}
-                              disabled={busy}
-                              label={row.title}
-                              onchange={(v) => work(() => setChoice(card.key, row.kind, Number(v)))}
-                              choices={row.options.map((opt, i) => ({ id: String(i), text: opt.label }))}
-                            />
-                            <span class="help">{row.options[row.chosen]?.help}</span>
-                          </div>
+                        <Row dataRow={row.kind} label={row.title + (row.detected ? ` · ${ti.detected}` : "")} hint={row.options[row.chosen]?.help} alts={row.options.map((o) => o.help).filter((h): h is string => !!h)}>
+                          <Select
+                            value={String(row.chosen)}
+                            disabled={busy}
+                            label={row.title}
+                            onchange={(v) => work(() => setChoice(card.key, row.kind, Number(v)))}
+                            choices={row.options.map((opt, i) => ({ id: String(i), text: opt.label }))}
+                          />
                         </Row>
                       {/each}
                     </Card>
@@ -370,17 +367,14 @@
                     <Card>
                       <h3>{extras.soundLog.title}</h3>
                       <div data-row="sound_log">
-                        <Row label={extras.soundLog.title} labelFor="sound-log">
-                          <div class="opt">
-                            <Toggle
-                              id="sound-log"
-                              checked={setup.sound_log}
-                              disabled={busy}
-                              label={extras.soundLog.title}
-                              onchange={() => work(() => setSoundLog(card.key, !setup?.sound_log))}
-                            />
-                            <span class="help">{extras.soundLog.about}</span>
-                          </div>
+                        <Row label={extras.soundLog.title} labelFor="sound-log" hint={extras.soundLog.about}>
+                          <Toggle
+                            id="sound-log"
+                            checked={setup.sound_log}
+                            disabled={busy}
+                            label={extras.soundLog.title}
+                            onchange={() => work(() => setSoundLog(card.key, !setup?.sound_log))}
+                          />
                         </Row>
                       </div>
                     </Card>
@@ -615,8 +609,6 @@
   .places { grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; align-items: baseline; display: grid; }
   .places dd { font-weight: 400; }
   .reset { margin-top: 8px; }
-  .opt { display: grid; justify-items: end; gap: 4px; max-width: 420px; text-align: right; }
-  .help { color: var(--mute); font-size: var(--fs-small); }
   .item { display: grid; gap: 3px; padding: 12px 0; border-top: 1px solid var(--line); }
   .item:first-child { padding-top: 0; border-top: 0; }
   .item b { font-weight: 500; }
