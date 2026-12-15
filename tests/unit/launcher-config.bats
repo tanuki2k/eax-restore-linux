@@ -537,6 +537,22 @@ pgrep_shows() {
     [ "$(faugus_pids)" == "5" ]
 }
 
+# ---- what counts as Irori running -------------------------------------------
+
+@test "irori running: its window counts, and irori_pids prints bare PIDs" {
+    pgrep_shows "9 /usr/bin/irori"
+    OVERRIDE_FILE=""
+    launcher_running irori
+    [ "$(irori_pids)" == "9" ]
+    pgrep_shows "9 /usr/bin/irori" "10 /opt/Irori-1.2.AppImage --no-sandbox"
+    launcher_running irori
+    [ "$(irori_pids)" == "$(printf '9\n10')" ]
+    # A Flatpak's main process, whose command line shows no AppImage either.
+    pgrep_shows "11 /usr/bin/appirori /app/bin/irori"
+    launcher_running irori
+    [ "$(irori_pids)" == "11" ]
+}
+
 # ---- skipping the wait ------------------------------------------------------
 
 @test "a skipped launcher isn't asked about again" {

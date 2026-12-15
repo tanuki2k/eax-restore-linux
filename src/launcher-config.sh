@@ -69,7 +69,7 @@ faugus_pids() {
 # Irori's own window and tray, which keeps a game's DLL overrides in memory
 # and writes them back itself, so it must be closed while they're edited.
 irori_pids() {
-    pgrep -af "$IRORI_PROC_RE" 2>/dev/null
+    pgrep -af "$IRORI_PROC_RE" 2>/dev/null | awk '{ print $1 }'
 }
 
 # Usage: launcher_native_pids <steam|heroic|irori|faugus>
