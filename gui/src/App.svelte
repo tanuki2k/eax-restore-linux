@@ -21,6 +21,7 @@
   import { ed, refreshRows } from "./lib/editorList.svelte";
   import EditorGame from "./screens/EditorGame.svelte";
   import Submit from "./screens/Submit.svelte";
+  import Dialog from "./components/ui/Dialog.svelte";
   import Confirm from "./components/Confirm.svelte";
   import { guard } from "./lib/guard.svelte";
   import { editorText } from "./lib/strings";
@@ -130,6 +131,11 @@
     status: "ready", favourite: false, art: null, icon: null,
   });
 
+  function closeGame() {
+    leave();
+    show({ kind: "library" });
+  }
+
   async function folderOpened(r: Exclude<OpenedFolder, { kind: "choose" }>) {
     if (r.kind === "unlisted") {
       show({ kind: "setup", card: folderCard(r.key, r.name) });
@@ -193,27 +199,6 @@
       {/if}
     {:else if view.kind === "addfolder"}
       <AddFolder onback={() => show({ kind: "library" })} onopened={folderOpened} />
-    {:else if view.kind === "game"}
-      {#key view.card.key}
-        <GameDetail
-          card={view.card}
-          focus={view.focus ?? null}
-          onback={() => {
-            leave();
-            show({ kind: "library" });
-          }}
-          onreview={(installed) => view.kind === "game" && show({ kind: "review", card: view.card, installed })}
-          onrun={() => view.kind === "game" && show({ kind: "run", card: view.card })}
-          onuninstall={() => view.kind === "game" && show({ kind: "uninstall", card: view.card })}
-          onfavourite={(on) => {
-            if (view.kind !== "game") return;
-            const key = view.card.favourite_key;
-            view.card = { ...view.card, favourite: on };
-            // The library draws from this before it reloads, and both stores' copies share the star.
-            listed.games = listed.games?.map((g) => (g.favourite_key === key ? { ...g, favourite: on } : g)) ?? null;
-          }}
-        />
-      {/key}
     {:else if view.kind === "setup"}
       {#key view.card.key}
         <InstallSetup
@@ -259,9 +244,35 @@
   </div>
 </div>
 
+{#if view.kind === "game" && screen === "library"}
+  <!-- The library stays mounted behind it, so closing the pop-up lands on the same scroll and filters. A second modal (the prefix dialog) takes Escape first. -->
+  <Dialog bare role="dialog" width={1100} onclose={() => document.querySelectorAll("[aria-modal]").length === 1 && closeGame()}>
+    <div class="popup">
+      {#key view.card.key}
+        <GameDetail
+          card={view.card}
+          focus={view.focus ?? null}
+          onback={closeGame}
+          onreview={(installed) => view.kind === "game" && show({ kind: "review", card: view.card, installed })}
+          onrun={() => view.kind === "game" && show({ kind: "run", card: view.card })}
+          onuninstall={() => view.kind === "game" && show({ kind: "uninstall", card: view.card })}
+          onfavourite={(on) => {
+            if (view.kind !== "game") return;
+            const key = view.card.favourite_key;
+            view.card = { ...view.card, favourite: on };
+            // The library draws from this before it reloads, and both stores' copies share the star.
+            listed.games = listed.games?.map((g) => (g.favourite_key === key ? { ...g, favourite: on } : g)) ?? null;
+          }}
+        />
+      {/key}
+    </div>
+  </Dialog>
+{/if}
+
 <style>
   /* The row is pinned to the window's height, or a long page stretches it and the whole window scrolls instead of main. */
   .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; overflow: hidden; }
   .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .popup { width: 100%; height: min(86vh, 940px); }
   main { flex: 1; overflow: auto; min-height: 0; }
 </style>

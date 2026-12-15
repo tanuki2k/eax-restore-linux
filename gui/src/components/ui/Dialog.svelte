@@ -42,17 +42,22 @@
       if (!el.contains(document.activeElement)) el.focus();
     }}
   >
-    {#if title}<h2 {id}>{title}</h2>{/if}
-    {@render children()}
-    {#if actions}<div class="actions">{@render actions()}</div>{/if}
+    <div class="face">
+      {#if title}<h2 {id}>{title}</h2>{/if}
+      {@render children()}
+      {#if actions}<div class="actions">{@render actions()}</div>{/if}
+    </div>
   </div>
 </div>
 
 <style>
   /* Above the sticky toolbars and tab bars (z-index 10 to 15). */
   .backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); }
-  .dialog { display: grid; gap: 10px; max-height: 90vh; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); outline: none; }
-  .dialog.bare { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  /* The edge is a frame, as on the Library's grid card: a rounded block of edge colour with 1px of padding around a face clipped to
+     the inner curve (12px less the edge). A border on the curve thins at the corners and shows a dark gap over a busy page. */
+  .dialog { display: flex; flex-direction: column; max-height: 90vh; padding: 1px; border-radius: 12px; background: var(--line); outline: none; }
+  .face { display: grid; gap: 10px; min-height: 0; padding: 20px; overflow: auto; border-radius: 11px; background: var(--panel); clip-path: inset(0 round 11px); }
+  .bare .face { display: flex; flex-direction: column; gap: 0; padding: 0; }
   h2 { font-size: 16px; }
   .actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 </style>

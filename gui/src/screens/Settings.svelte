@@ -116,7 +116,7 @@
             {#each g.fields as field}
               {@const row = byField.get(field)}
               {#if row}
-                <Row label={row.title} hint={row.options[row.selected]?.help}>
+                <Row label={row.title} hint={row.options[row.selected]?.help} alts={row.options.map((o) => o.help).filter((h): h is string => !!h)}>
                   {#if row.options.length <= 4}
                     <Segmented
                       label={row.title}

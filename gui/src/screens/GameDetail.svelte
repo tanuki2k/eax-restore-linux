@@ -595,8 +595,10 @@
   .upd { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 10px; padding: 9px 12px; border: 1px solid var(--brass-line); border-radius: var(--r-btn); background: var(--brass-bg); }
   .linkbtn { padding: 0; border: 0; background: none; color: var(--blue); font-size: var(--fs-small); white-space: nowrap; cursor: pointer; }
   .linkbtn:hover { text-decoration: underline; }
-  /* The button group takes a third of a narrow box and squeezes the message, so it drops under the message while the page is in one column. */
-  @container (max-width: 900px) { .acts { grid-column: 2; justify-self: start; margin-top: 10px; } }
+  /* The checks link stays left of the button at any width; the link wraps its text before the pair would stack. A box with steps drops the group below (see .stepped .acts). */
+  .status:not(.stepped) .acts { flex-wrap: nowrap; }
+  .status:not(.stepped) .acts :global(button:not(.linkbtn)) { flex: none; }
+  .status:not(.stepped) .linkbtn { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: right; }
 
   .issue { padding: 14px 18px; border: 1px solid var(--warn-line); border-radius: var(--r-card); background: color-mix(in srgb, var(--warn) 9%, var(--bg)); }
   .issue h3 { margin-bottom: 4px; }
@@ -633,7 +635,7 @@
   .again { margin-top: 12px; }
 
   .rows { display: grid; margin: 0 0 14px; padding: 0; list-style: none; }
-  .railrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) 12px; gap: 10px; align-items: center; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-weight: 500; text-align: left; cursor: pointer; }
+  .railrow { display: grid; /* The label keeps its width, so a long value wraps beside it rather than squeezing it to nothing. */ grid-template-columns: auto minmax(0, 1fr) 12px; gap: 10px; align-items: center; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-weight: 500; text-align: left; cursor: pointer; }
   .rows li:first-child .railrow { border-top: 0; }
   .railrow:hover .chev, .railrow:focus-visible .chev { color: var(--text); }
   .rvalue { overflow-wrap: anywhere; color: var(--mute); font-size: var(--fs-small); font-weight: 400; text-align: right; }
@@ -644,9 +646,9 @@
   .fine { margin-top: 10px; font-size: var(--fs-small); text-align: center; }
   :global(.focus) { outline: 2px solid var(--brass); outline-offset: 2px; }
 
-  /* Too narrow for two columns: the install card goes between the status and the tabs, so its button stays near the top. */
+  /* Too narrow for two columns: the install card drops to the bottom, under the tabs' content. */
   @container (max-width: 900px) {
-    .cols { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "status" "rail" "tabs" "body"; grid-template-rows: none; }
+    .cols { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "status" "tabs" "body" "rail"; grid-template-rows: none; }
     .cols.solo { grid-template-areas: "hero" "status" "tabs" "body"; }
     .rail { position: static; }
     .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
@@ -671,7 +673,6 @@
     .railrow .chev { grid-column: 2; grid-row: 1 / 3; }
     .rows { grid-template-columns: minmax(0, 1fr); }
     .rows li:nth-child(2) .railrow { border-top: 1px solid var(--line); }
-    .acts { max-width: 100%; justify-content: flex-start; }
     .linkbtn { white-space: normal; text-align: left; }
   }
   @container (max-width: 520px) { .hero { flex-direction: column; } .facts { grid-template-columns: minmax(0, 1fr); } }
