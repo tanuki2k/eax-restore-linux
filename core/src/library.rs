@@ -250,13 +250,19 @@ pub fn scan_heroic(home: &Path, gog_ids: &HashSet<String>) -> Vec<Found> {
 /// when the database knows that ID, else by the exe the record launches
 /// (`exe_ids`). A GOG record whose app name isn't a database ID goes by the
 /// install's own goggame-<id>.info too, so a game the database lists only under
-/// another store is still found. `seen` holds the folders the earlier scans
-/// already listed, since Irori and Heroic can record the same install and it is
-/// one entry. A port of the script's `_scan_irori_games`.
+/// another store is still found. When the record's exe is one the database
+/// doesn't list, `titles` — a game's name to the exe, store and ID that name
+/// identifies — can still name the install, but only when the exe that game
+/// names is in the folder, so two games sharing an exe (the two Fallout
+/// Tactics) are told apart by the record's title and never by the title alone.
+/// `seen` holds the folders the earlier scans already listed, since Irori and
+/// Heroic can record the same install and it is one entry. A port of the
+/// script's `_scan_irori_games`.
 pub fn scan_irori(
     home: &Path,
     gog_ids: &HashSet<String>,
     exe_ids: &std::collections::BTreeMap<String, (StoreKind, String)>,
+    titles: &std::collections::BTreeMap<String, (String, StoreKind, String)>,
     seen: &BTreeSet<PathBuf>,
 ) -> Vec<Found> {
     use crate::engine::irori::{self, Library};
@@ -317,29 +323,51 @@ pub fn scan_irori(
                                     continue;
                                 } else {
                                     // The record's exe is one the database
-                                    // doesn't list (a launcher, say), so any
-                                    // database exe in the install folder
-                                    // matches. The database's exe names go in
-                                    // sorted order, as the script's scan does,
-                                    // so which game a folder is listed as
-                                    // doesn't change between runs. Only an exe
-                                    // that's actually there matches: a folder
-                                    // that holds some exes isn't enough, or an
-                                    // Epic install's launcher folder would be
-                                    // listed under whichever game's exe sorts
-                                    // first, not the one it holds.
-                                    let mut found: Option<(StoreKind, String)> = None;
-                                    for (db_exe, (store, id)) in exe_ids {
+                                    // doesn't list (a launcher, say). Its title
+                                    // can still name the install: when it
+                                    // exactly names a database game whose exe is
+                                    // in the folder, that's the game — the title
+                                    // and the exe together, never the title
+                                    // alone. This tells apart installs sharing
+                                    // an exe, like the two Fallout Tactics.
+                                    let mut by_title: Option<(StoreKind, String)> = None;
+                                    if let Some((game_exe, store, id)) = titles
+                                        .get(&crate::engine::detect::normalize_game_name(&r.title))
+                                    {
                                         if crate::engine::detect::exe_present(
                                             &r.install_path,
-                                            db_exe,
+                                            game_exe,
                                         ) {
-                                            found = Some((*store, id.clone()));
-                                            break;
+                                            by_title = Some((*store, id.clone()));
                                         }
                                     }
-                                    let Some((store, id)) = found else { continue };
-                                    (store, id, r.install_path.clone())
+                                    if let Some((store, id)) = by_title {
+                                        (store, id, r.install_path.clone())
+                                    } else {
+                                        // Otherwise any database exe in the
+                                        // install folder matches. The database's
+                                        // exe names go in sorted order, as the
+                                        // script's scan does, so which game a
+                                        // folder is listed as doesn't change
+                                        // between runs. Only an exe that's
+                                        // actually there matches: a folder that
+                                        // holds some exes isn't enough, or an
+                                        // Epic install's launcher folder would be
+                                        // listed under whichever game's exe sorts
+                                        // first, not the one it holds.
+                                        let mut found: Option<(StoreKind, String)> = None;
+                                        for (db_exe, (store, id)) in exe_ids {
+                                            if crate::engine::detect::exe_present(
+                                                &r.install_path,
+                                                db_exe,
+                                            ) {
+                                                found = Some((*store, id.clone()));
+                                                break;
+                                            }
+                                        }
+                                        let Some((store, id)) = found else { continue };
+                                        (store, id, r.install_path.clone())
+                                    }
                                 }
                             }
                         }
@@ -979,6 +1007,7 @@ pub(crate) mod tests {
             &["555".to_string()].into(),
             &Default::default(),
             &Default::default(),
+            &Default::default(),
         );
         assert_eq!(
             found,
@@ -1013,6 +1042,7 @@ pub(crate) mod tests {
         // The database knows the game only under Steam.
         let found = scan_irori(
             w.home.path(),
+            &Default::default(),
             &Default::default(),
             &Default::default(),
             &Default::default(),
@@ -1072,6 +1102,7 @@ pub(crate) mod tests {
             &Default::default(),
             &Default::default(),
             &Default::default(),
+            &Default::default(),
         )
         .is_empty());
         assert!(scan_heroic(w.home.path(), &Default::default()).is_empty());
@@ -1103,6 +1134,7 @@ pub(crate) mod tests {
             w.home.path(),
             &Default::default(),
             &exe_ids,
+            &Default::default(),
             &Default::default(),
         );
         assert_eq!(
@@ -1148,6 +1180,7 @@ pub(crate) mod tests {
             &Default::default(),
             &exe_ids,
             &Default::default(),
+            &Default::default(),
         );
         assert!(found.is_empty());
     }
@@ -1187,6 +1220,7 @@ pub(crate) mod tests {
             &Default::default(),
             &exe_ids,
             &Default::default(),
+            &Default::default(),
         );
         assert_eq!(
             found,
@@ -1197,6 +1231,95 @@ pub(crate) mod tests {
                 via: "Irori",
             }]
         );
+    }
+
+    #[test]
+    fn an_irori_install_sharing_an_exe_is_named_by_its_title() {
+        // Two database games share bos.exe, and the exe map keeps only the
+        // first, so the folder's exe alone would list the install under the
+        // wrong one. The record's title, matching a database game's name
+        // exactly while that game's exe is in the folder, names the right
+        // one: this is the Fallout Tactics install the store lists as
+        // Brotherhood of Steel while the exe map holds Classic.
+        let w = World::new();
+        let game = w.p("Games/Irori/FalloutTactics");
+        w.write("Games/Irori/FalloutTactics/Launcher.exe", "");
+        w.write("Games/Irori/FalloutTactics/English/BOS.exe", "");
+        w.write(
+            ".config/irori/stores/legendary/installs.json",
+            &format!(
+                r#"{{"epic1":{{"app_name":"epic1","title":"Fallout Tactics: Brotherhood of Steel","install_path":"{}","executable":"Launcher.exe"}}}}"#,
+                game.display()
+            ),
+        );
+        let exe_ids = [
+            (
+                "alphaprime.exe".to_string(),
+                (StoreKind::Steam, "2590".to_string()),
+            ),
+            ("bos.exe".to_string(), (StoreKind::Gog, "3".to_string())),
+        ]
+        .into();
+        let titles = [(
+            crate::engine::detect::normalize_game_name("Fallout Tactics: Brotherhood of Steel"),
+            (
+                "BOS.exe".to_string(),
+                StoreKind::Gog,
+                "1440152063".to_string(),
+            ),
+        )]
+        .into();
+        // The exe map holds Classic (GOG 3); the title names Brotherhood of
+        // Steel (GOG 1440152063), whose BOS.exe is in the folder, so the
+        // install is listed under that game, not Classic's.
+        let found = scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &titles,
+            &Default::default(),
+        );
+        assert_eq!(
+            found,
+            [Found {
+                store: StoreKind::Gog,
+                id: "1440152063".into(),
+                path: game,
+                via: "Irori",
+            }]
+        );
+    }
+
+    #[test]
+    fn an_irori_record_is_not_claimed_by_a_title_whose_exe_is_not_there() {
+        // A title naming a database game only claims the install when that
+        // game's exe is in the folder; the title alone is not enough, the way
+        // it never was before.
+        let w = World::new();
+        w.write("Games/Irori/Doom/Other.exe", "");
+        w.write(
+            ".config/irori/stores/emulation/library.json",
+            &format!(
+                r#"{{"apps":[{{"app_name":"doom","install_folder":"{}","executable":"{}/Other.exe","title":"Doom"}}]}}"#,
+                w.p("Games/Irori/Doom").display(),
+                w.p("Games/Irori/Doom").display()
+            ),
+        );
+        let titles = [(
+            crate::engine::detect::normalize_game_name("Doom"),
+            ("doom.exe".to_string(), StoreKind::Gog, "900".to_string()),
+        )]
+        .into();
+        // The folder holds Other.exe, not the Doom exe the title names, so the
+        // record is not claimed by the title.
+        assert!(scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &Default::default(),
+            &titles,
+            &Default::default(),
+        )
+        .is_empty());
     }
 
     #[test]
@@ -1215,6 +1338,7 @@ pub(crate) mod tests {
         let found = scan_irori(
             w.home.path(),
             &["77".to_string()].into(),
+            &Default::default(),
             &Default::default(),
             &Default::default(),
         );
@@ -1245,7 +1369,14 @@ pub(crate) mod tests {
             .into_iter()
             .map(|f| f.path)
             .collect();
-        assert!(scan_irori(w.home.path(), &gog, &Default::default(), &seen).is_empty());
+        assert!(scan_irori(
+            w.home.path(),
+            &gog,
+            &Default::default(),
+            &Default::default(),
+            &seen
+        )
+        .is_empty());
     }
 
     #[test]
@@ -1267,6 +1398,7 @@ pub(crate) mod tests {
         let found = scan_irori(
             w.home.path(),
             &gog,
+            &Default::default(),
             &Default::default(),
             &Default::default(),
         );
@@ -1298,6 +1430,7 @@ pub(crate) mod tests {
             &Default::default(),
             &exe_ids,
             &Default::default(),
+            &Default::default(),
         )
         .is_empty());
     }
@@ -1318,6 +1451,7 @@ pub(crate) mod tests {
             w.home.path(),
             &Default::default(),
             &exe_ids,
+            &Default::default(),
             &Default::default(),
         )
         .is_empty());

@@ -160,13 +160,20 @@ pub fn build_from(
     // Wine launcher's game by: GOG's when the game has both. Sorted, so the
     // order the Irori scan's fallback checks them in is the same every run.
     let mut exe_ids: std::collections::BTreeMap<String, (StoreKind, String)> = Default::default();
+    // A game's name to the exe, store and ID that name identifies, so the Irori
+    // scan can tell apart installs that share an exe by the record's title.
+    let mut titles: std::collections::BTreeMap<String, (String, StoreKind, String)> =
+        Default::default();
     for g in db.games.iter().filter(|g| !g.exe.is_empty()) {
-        let key = match (&g.stores.gog, &g.stores.steam) {
+        let (store, id) = match (&g.stores.gog, &g.stores.steam) {
             (Some(s), _) => (StoreKind::Gog, s.id.to_string()),
             (None, Some(s)) => (StoreKind::Steam, s.id.to_string()),
             (None, None) => continue,
         };
-        exe_ids.entry(g.exe.to_lowercase()).or_insert(key);
+        titles
+            .entry(crate::engine::detect::normalize_game_name(&g.name))
+            .or_insert((g.exe.to_lowercase(), store, id.clone()));
+        exe_ids.entry(g.exe.to_lowercase()).or_insert((store, id));
     }
     // Steam's copies first, so they are listed before a GOG copy of the same game.
     let on = |key: &str| !skipped.contains(key);
@@ -182,7 +189,9 @@ pub fn build_from(
     // entry: the folders the scans above found are not listed again.
     if on("irori") {
         let seen: BTreeSet<PathBuf> = found.iter().map(|f| f.path.clone()).collect();
-        found.extend(library::scan_irori(home, &gog_ids, &exe_ids, &seen));
+        found.extend(library::scan_irori(
+            home, &gog_ids, &exe_ids, &titles, &seen,
+        ));
     }
     found.extend(
         library::scan_wine_launchers(home, &gog_ids, &exe_ids)
