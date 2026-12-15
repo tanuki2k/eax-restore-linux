@@ -60,6 +60,8 @@ The main menu has a Tools submenu for after the install.
 
 **Music install** puts Microsoft's DirectMusic into a game's prefix without a full install, for a game whose music is silent without it. Uninstall leaves it in place, since the script can't remove it again.
 
+**Game profiles.** The script doesn't have a game profile browser. Each game's page in the [app](../gui.md) shows its profile. The script's job is setting up a game.
+
 ## Safety
 
 The script won't run as root or from Steam's Gaming Mode, and it doesn't modify SteamOS's read-only filesystem. At start-up it checks for a newer version of itself and offers to download it, checking the download against the release's `.sha256` (set `EAX_RESTORE_SKIP_UPDATE_CHECK=1` to skip that). Every run is logged, and [Troubleshooting](troubleshooting.md) says where to find the log.

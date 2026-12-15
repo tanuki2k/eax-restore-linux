@@ -24,6 +24,7 @@ Open an issue and describe what you were trying to do. If it only matters for on
 3. Test on a real game install when you can. The script has a lot of branches that depend on the environment (Steam or Heroic, 32 or 64-bit, Proton or native Wine), and a syntax check won't catch them.
 4. Run `./build.sh && bash -n dist/eax-restore-linux.sh && tests/run.sh`, after installing `bats` (and GNU `parallel`, which runs them several at a time). CI also runs shellcheck and the profiler's Python tests. If you touched `data/`, `tools/` or `game-database.json`, it runs the game database checks as well. A bug fix should come with a test.
 5. Say in the PR description what you tested.
+6. Keep the script to its core job, setting up a game. The app has taken over browsing profiles, so the script's own profile browser was removed (and `fzf` with it). A new way to browse or compare profiles belongs in the app, under `gui/`.
 
 ## Adding or fixing a game
 
