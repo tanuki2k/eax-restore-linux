@@ -184,7 +184,7 @@ their execution order in the assembled script):
    `_wine_reg_read`/`_wine_reg_set`, which, for the `registry` format, edit a dword or string value in the prefix's
    `system.reg`/`user.reg` text, a key as the section; `wine_registry_quiet` waits
    for wineserver to save and exit before the first one is written, since it
-   writes those files back from memory), `resolve_config_file`, `print_game_settings_details` (the database browser's Tab view: every setting's reason, file, keys and values, via `load_game_config_rows` and `print_config_rows` with `__ANY__` for the unknown current value), `offer_alsoft_settings` (phase 3's first question, run from `game_settings_step`),
+   writes those files back from memory), `resolve_config_file`, `offer_alsoft_settings` (phase 3's first question, run from `game_settings_step`),
    `game_settings_step` (phase 3, steps 1-2: audio, then optional), `apply_game_settings` (Phase 4, writes `CONFIG:`
    manifest lines), `print_game_settings_summary`, `revert_game_settings`
    (uninstall step 7). All of it driven by the entry's `game_config` /

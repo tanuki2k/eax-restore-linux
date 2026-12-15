@@ -34,7 +34,7 @@ That last one needs an explanation. Plenty of games ship with EAX turned off in 
 
 Every game in the database has a compatibility rating: Verified, Playable, Unsupported or Unknown. The game's profile shows it, one per store when the stores differ. The [database overview](../database/database-overview.md#compatibility) explains each one.
 
-* **Unknown** games, the ones nobody has checked on a real install yet, are left out of the scan and the install, so they're treated as having no entry. Set `EAX_RESTORE_UNKNOWN_GAMES=1` to include them. The profile browser in the Tools menu can show them too: press Ctrl-T to switch the filter.
+* **Unknown** games, the ones nobody has checked on a real install yet, are left out of the scan and the install, so they're treated as having no entry. Set `EAX_RESTORE_UNKNOWN_GAMES=1` to include them.
 * **Unsupported** games show up in the scan, but the install stops and says why, because there's no EAX for the script to restore in that build.
 
 Single settings can be unverified too, even in a verified game. Those stay hidden unless you set `EAX_RESTORE_UNVERIFIED_SETTINGS=1`, and then they're marked "(unverified)". See [Environment variables](environment-variables.md).

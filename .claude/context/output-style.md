@@ -94,9 +94,9 @@ for a new call site.
   (`"$(tilde_path "$GAME_DIR")"`). Display only — keep the real path in variables.
 - `print_wrapped "free text"` — wraps data-sourced prose (e.g. the `notes` field in
   `game-database.json`, not already hand-wrapped script text) at 76 columns
-  (`WRAP_COLUMNS` overrides it, for the browser's narrower preview) and
+  (`WRAP_COLUMNS` overrides it) and
   indents it, in WHITE (`WRAP_COLOUR` overrides it; empty is the terminal's
-  normal-weight text, which the browser's profile uses for its paragraphs). Don't hardcode line breaks into stored data just to wrap
+  normal-weight text, which the game profile uses for its paragraphs). Don't hardcode line breaks into stored data just to wrap
   it; wrap at render time instead. A break the writer meant (a new line or
   paragraph) is kept: the database readers (`gdb_fields`,
   `load_game_config_rows`) carry it as `\x1e` so a record stays one line, and

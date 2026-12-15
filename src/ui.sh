@@ -411,9 +411,9 @@ print_error_arrow() {
 # hand-wrapped script text) at 76 columns and indents it two spaces, in
 # WHITE. Distinct from print_note/print_warning/print_error, whose multi-line
 # arguments are assumed already wrapped by the caller. WRAP_COLUMNS narrows
-# it for a space smaller than the terminal (the database browser's preview),
-# and WRAP_COLOUR sets its colour: empty prints it in the terminal's own
-# normal-weight text (the browser's paragraphs).
+# it for a space smaller than the terminal, and WRAP_COLOUR sets its colour:
+# empty prints it in the terminal's own normal-weight text (the game
+# profile's paragraphs).
 print_wrapped() {
     # %s for the text: it comes from the game database, and echo -e / %b would turn
     # a written-out \033 or \0033 in it into a real terminal escape.

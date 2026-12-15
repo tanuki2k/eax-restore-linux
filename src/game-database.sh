@@ -1219,7 +1219,7 @@ print_game_profile_stores() {
     # (most of it, since it's stored once per game) is shown once, and only
     # what differs (the audio API, store details, patches, delisted) per
     # store. With a location (the install) the fields end with "System
-    # details" (where this install was found); without one (the browser),
+    # details" (where this install was found); without one (a profile shown on its own),
     # each store's ID gets a row under the name, a Description section
     # follows the fields, and a "Before you play" section after the
     # settings lists gives each setting's follow-up.
