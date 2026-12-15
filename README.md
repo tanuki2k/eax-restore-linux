@@ -38,7 +38,6 @@ You need a terminal and a few common tools. The script checks for them when it s
 | `curl`, `unzip`, `file`, `grep`, `awk`, `jq` | everything |
 | `protontricks` | Steam games |
 | `winetricks` and `wine` | GOG games |
-| `fzf` 0.35 or newer | the profile browser (optional; 0.58 or newer draws it in boxes). The script offers to install it the first time you open the browser. |
 
 Then download the script, make it executable and run it:
 
