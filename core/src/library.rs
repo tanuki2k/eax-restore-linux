@@ -303,9 +303,17 @@ pub fn scan_irori(
                                     .unwrap_or_default();
                                 if let Some((store, id)) = exe_ids.get(&exe) {
                                     (*store, id.clone(), r.install_path.clone())
-                                } else if r.executable.as_os_str().is_empty() {
-                                    // No exe to go by: a record that names no
-                                    // game the database knows is not listed.
+                                } else if r.executable.as_os_str().is_empty()
+                                    || lib == Library::Sideload
+                                {
+                                    // No exe to go by, or a sideload record
+                                    // whose exe the database doesn't list: a
+                                    // record that names no game the database
+                                    // knows is not listed. Sideload's exe is
+                                    // the one the player chose, so a launcher
+                                    // or an unknown exe there isn't searched
+                                    // for a substitute the way another store's
+                                    // record is.
                                     continue;
                                 } else {
                                     // The record's exe is one the database
@@ -314,14 +322,18 @@ pub fn scan_irori(
                                     // matches. The database's exe names go in
                                     // sorted order, as the script's scan does,
                                     // so which game a folder is listed as
-                                    // doesn't change between runs.
+                                    // doesn't change between runs. Only an exe
+                                    // that's actually there matches: a folder
+                                    // that holds some exes isn't enough, or an
+                                    // Epic install's launcher folder would be
+                                    // listed under whichever game's exe sorts
+                                    // first, not the one it holds.
                                     let mut found: Option<(StoreKind, String)> = None;
                                     for (db_exe, (store, id)) in exe_ids {
-                                        let candidates = crate::engine::detect::exe_candidates(
+                                        if crate::engine::detect::exe_present(
                                             &r.install_path,
                                             db_exe,
-                                        );
-                                        if !candidates.is_empty() {
+                                        ) {
                                             found = Some((*store, id.clone()));
                                             break;
                                         }
@@ -1099,6 +1111,89 @@ pub(crate) mod tests {
                 store: StoreKind::Gog,
                 id: "123".into(),
                 path: w.p("Games/Irori/Hitman"),
+                via: "Irori",
+            }]
+        );
+    }
+
+    #[test]
+    fn an_irori_sideloaded_record_with_an_unknown_exe_is_not_matched_by_another_games_exe() {
+        // Sideload's exe is the one the player chose. When the database doesn't
+        // list it, the record isn't searched for a substitute the way another
+        // store's record is — a folder holding more than one game's exe would
+        // otherwise be listed under whichever the database sorts first.
+        let w = World::new();
+        w.write("Games/Irori/Shared/AlphaPrime.exe", "");
+        w.write("Games/Irori/Shared/BOS.exe", "");
+        w.write(
+            ".config/irori/stores/sideload/library.json",
+            &format!(
+                r#"{{"apps":[{{"app_name":"sid","install_folder":"{}","executable":"{}/launcher.exe"}}]}}"#,
+                w.p("Games/Irori/Shared").display(),
+                w.p("Games/Irori/Shared").display()
+            ),
+        );
+        let exe_ids = [
+            (
+                "alphaprime.exe".to_string(),
+                (StoreKind::Steam, "2590".to_string()),
+            ),
+            ("bos.exe".to_string(), (StoreKind::Gog, "3".to_string())),
+        ]
+        .into();
+        // The record's exe (launcher.exe) isn't in the database, and the folder
+        // holds both games' exes; the record isn't listed under either.
+        let found = scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &Default::default(),
+        );
+        assert!(found.is_empty());
+    }
+
+    #[test]
+    fn an_irori_epic_install_is_matched_by_the_exe_there_not_the_first_sorted() {
+        // An Epic record's exe can be a launcher the database doesn't list, so
+        // the install folder is searched for a database exe. Only an exe
+        // actually there matches: a folder that holds some exes isn't enough,
+        // or the install would be listed under whichever database exe sorts
+        // first. This is the Fallout Tactics install whose record names
+        // Launcher.exe while the game's BOS.exe sits in a language subfolder;
+        // Alpha Prime's exe sorts before it but isn't in the folder.
+        let w = World::new();
+        let game = w.p("Games/Irori/FalloutTactics");
+        w.write("Games/Irori/FalloutTactics/Launcher.exe", "");
+        w.write("Games/Irori/FalloutTactics/English/BOS.exe", "");
+        w.write(
+            ".config/irori/stores/legendary/installs.json",
+            &format!(
+                r#"{{"epic1":{{"app_name":"epic1","title":"Fallout Tactics","install_path":"{}","executable":"Launcher.exe"}}}}"#,
+                game.display()
+            ),
+        );
+        let exe_ids = [
+            (
+                "alphaprime.exe".to_string(),
+                (StoreKind::Steam, "2590".to_string()),
+            ),
+            ("bos.exe".to_string(), (StoreKind::Gog, "3".to_string())),
+        ]
+        .into();
+        // alphaprime.exe sorts before bos.exe but isn't in the folder; BOS.exe
+        // is, so the install is listed under bos.exe's game, not Alpha Prime's.
+        let found = scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &Default::default(),
+        );
+        assert_eq!(
+            found,
+            [Found {
+                store: StoreKind::Gog,
+                id: "3".into(),
+                path: game,
                 via: "Irori",
             }]
         );

@@ -303,6 +303,27 @@ pub fn exe_candidates(root: &Path, exe_hint: &str) -> Vec<(PathBuf, String)> {
     exe_candidates_with(root, exe_hint, None)
 }
 
+/// Whether `exe_name` (a file name, matched case-insensitively) sits in `root`
+/// or up to four folders below it, outside the junk folders — the script's
+/// `_exe_find`. Unlike [`exe_candidates`], which always offers the folder's own
+/// exes as candidates even when its hint isn't there, this answers only whether
+/// the named exe is present, so a caller can tell "this game's exe is in the
+/// folder" from "the folder holds some exes".
+pub fn exe_present(root: &Path, exe_name: &str) -> bool {
+    if exe_name.is_empty() {
+        return false;
+    }
+    let want = exe_name.to_lowercase();
+    !files_below(
+        root,
+        1,
+        4,
+        &|p| file_name_of(p).to_lowercase() == want,
+        &junk_dir,
+    )
+    .is_empty()
+}
+
 /// [`exe_candidates`] with the exe the game's launcher starts, which comes
 /// right after the profile's. Unlike the profile's it isn't kept first: a
 /// launcher can point at a setup or launcher program, which the audio
