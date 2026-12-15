@@ -86,7 +86,8 @@
      colour, so the corners are as thick and as bright as the straight sides over any cover, dark or pale, and a hover only has to
      change the frame's colour: no second line, no layout change. */
   .card { --edge: 1px; padding: var(--edge); border-radius: var(--r-card); background: var(--line); }
-  .face { position: relative; overflow: hidden; border-radius: calc(var(--r-card) - var(--edge)); background: var(--panel);
+  /* height: 100% so a card stretched by a taller neighbour in its row grows its face, not a strip of frame colour under it. */
+  .face { position: relative; height: 100%; box-sizing: border-box; overflow: hidden; border-radius: calc(var(--r-card) - var(--edge)); background: var(--panel);
     /* The cover's colour filter puts it on a layer of its own, which WebKit can draw past a rounded overflow; the clip path doesn't care. */
     clip-path: inset(0 round calc(var(--r-card) - var(--edge))); }
   .face :global(.frame), .face :global(.fallback) { border-radius: 0; }
