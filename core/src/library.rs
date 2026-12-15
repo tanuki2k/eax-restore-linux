@@ -4,7 +4,6 @@
 //! `steam_library_dirs`, `scan_game_libraries` and `find_installed_game_dirs`;
 //! every function takes `home` so tests can use a fake one.
 
-use crate::db::Database;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
@@ -259,7 +258,6 @@ pub fn scan_irori(
     gog_ids: &HashSet<String>,
     exe_ids: &std::collections::HashMap<String, (StoreKind, String)>,
     seen: &BTreeSet<PathBuf>,
-    db: &Database,
 ) -> Vec<Found> {
     use crate::engine::irori::{self, Library};
     let mut out = Vec::new();
@@ -303,41 +301,30 @@ pub fn scan_irori(
                                     .file_name()
                                     .map(|n| n.to_string_lossy().to_lowercase())
                                     .unwrap_or_default();
-                                match exe_ids.get(&exe) {
-                                    Some((store, id)) => {
-                                        (*store, id.clone(), r.install_path.clone())
-                                    }
-                                    None => {
-                                        // Fallback: Try to match by title in the database
-                                        if let Some((store, id)) = find_game_by_title(&r.title, db)
-                                        {
-                                            (store, id, r.install_path.clone())
-                                        } else {
-                                            // Fallback: Search for database exe names in the install folder
-                                            let mut found_store = None;
-                                            let mut found_id = None;
-
-                                            for (db_exe, (store, id)) in exe_ids.iter() {
-                                                let candidates =
-                                                    crate::engine::detect::exe_candidates(
-                                                        &r.install_path,
-                                                        db_exe,
-                                                    );
-                                                if !candidates.is_empty() {
-                                                    found_store = Some(*store);
-                                                    found_id = Some(id.clone());
-                                                    break;
-                                                }
-                                            }
-
-                                            match (found_store, found_id) {
-                                                (Some(store), Some(id)) => {
-                                                    (store, id, r.install_path.clone())
-                                                }
-                                                _ => continue,
-                                            }
+                                if let Some((store, id)) = exe_ids.get(&exe) {
+                                    (*store, id.clone(), r.install_path.clone())
+                                } else if r.executable.as_os_str().is_empty() {
+                                    // No exe to go by: a record that names no
+                                    // game the database knows is not listed.
+                                    continue;
+                                } else {
+                                    // The record's exe is one the database
+                                    // doesn't list (a launcher, say), so any
+                                    // database exe in the install folder
+                                    // matches, as the script's scan does.
+                                    let mut found: Option<(StoreKind, String)> = None;
+                                    for (db_exe, (store, id)) in exe_ids {
+                                        let candidates = crate::engine::detect::exe_candidates(
+                                            &r.install_path,
+                                            db_exe,
+                                        );
+                                        if !candidates.is_empty() {
+                                            found = Some((*store, id.clone()));
+                                            break;
                                         }
                                     }
+                                    let Some((store, id)) = found else { continue };
+                                    (store, id, r.install_path.clone())
                                 }
                             }
                         }
@@ -368,31 +355,6 @@ pub struct Title {
     pub name: String,
     /// The store's install folder.
     pub path: PathBuf,
-}
-
-/// Find a game in the database by its name, matching the record's title.
-/// Returns the store and the store's ID (not the database ID) if found.
-/// Find a game in the database by matching its name to the record's title.
-/// Returns the store and the store's ID if found.
-fn find_game_by_title(title: &str, db: &Database) -> Option<(StoreKind, String)> {
-    let title_lower = title.to_lowercase();
-
-    // Try to find a game whose name matches the title
-    for game in &db.games {
-        let name_lower = game.name.to_lowercase();
-        // Check if the title contains the game name or vice versa
-        if title_lower.contains(&name_lower) || name_lower.contains(&title_lower) {
-            // Prefer GOG if available, otherwise use Steam
-            if let Some(gog) = &game.stores.gog {
-                return Some((StoreKind::Gog, gog.id.to_string()));
-            }
-            if let Some(steam) = &game.stores.steam {
-                return Some((StoreKind::Steam, steam.id.to_string()));
-            }
-        }
-    }
-
-    None
 }
 
 /// Steam's own tools show up as installed apps; they aren't games.
@@ -735,10 +697,6 @@ pub fn live_manifest_dirs(home: &Path, state_file: &Path) -> BTreeSet<PathBuf> {
 pub(crate) mod tests {
     use super::*;
 
-    fn empty_db() -> Database {
-        Database { games: vec![] }
-    }
-
     /// A fake home: Steam with a second library, one Heroic GOG game.
     pub struct World {
         pub home: tempfile::TempDir,
@@ -1006,7 +964,6 @@ pub(crate) mod tests {
             &["555".to_string()].into(),
             &Default::default(),
             &Default::default(),
-            &empty_db(),
         );
         assert_eq!(
             found,
@@ -1044,7 +1001,6 @@ pub(crate) mod tests {
             &Default::default(),
             &Default::default(),
             &Default::default(),
-            &empty_db(),
         );
         assert_eq!(
             found,
@@ -1101,7 +1057,6 @@ pub(crate) mod tests {
             &Default::default(),
             &Default::default(),
             &Default::default(),
-            &empty_db(),
         )
         .is_empty());
         assert!(scan_heroic(w.home.path(), &Default::default()).is_empty());
@@ -1134,7 +1089,6 @@ pub(crate) mod tests {
             &Default::default(),
             &exe_ids,
             &Default::default(),
-            &empty_db(),
         );
         assert_eq!(
             found,
@@ -1165,7 +1119,6 @@ pub(crate) mod tests {
             &["77".to_string()].into(),
             &Default::default(),
             &Default::default(),
-            &empty_db(),
         );
         assert_eq!(
             found,
@@ -1194,9 +1147,7 @@ pub(crate) mod tests {
             .into_iter()
             .map(|f| f.path)
             .collect();
-        assert!(
-            scan_irori(w.home.path(), &gog, &Default::default(), &seen, &empty_db()).is_empty()
-        );
+        assert!(scan_irori(w.home.path(), &gog, &Default::default(), &seen).is_empty());
     }
 
     #[test]
@@ -1220,12 +1171,58 @@ pub(crate) mod tests {
             &gog,
             &Default::default(),
             &Default::default(),
-            &empty_db(),
         );
         assert_eq!(
             found.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(),
             ["554"]
         );
+    }
+
+    #[test]
+    fn an_irori_record_is_not_claimed_by_its_title_alone() {
+        // The title fallback claimed any record whose title contained a
+        // database game's name — "Doom" claiming "Doom 3". A record is
+        // matched by its exe, and the database's exe names in the install
+        // folder are checked in sorted order, like the script's scan.
+        let w = World::new();
+        w.write("Games/Irori/Doom/Doom.exe", "");
+        w.write(
+            ".config/irori/stores/emulation/library.json",
+            &format!(
+                r#"{{"apps":[{{"app_name":"doom","install_folder":"{}","executable":"{}/Doom.exe","title":"Doom"}}]}}"#,
+                w.p("Games/Irori/Doom").display(),
+                w.p("Games/Irori/Doom").display()
+            ),
+        );
+        let exe_ids = [("doom3.exe".to_string(), (StoreKind::Gog, "900".to_string()))].into();
+        assert!(scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &Default::default(),
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn an_irori_record_without_an_exe_is_not_claimed_by_its_title() {
+        let w = World::new();
+        fs::create_dir_all(w.p("Games/Irori/Doom")).unwrap();
+        w.write(
+            ".config/irori/stores/emulation/library.json",
+            &format!(
+                r#"{{"apps":[{{"app_name":"doom","install_folder":"{}","title":"Doom 3"}}]}}"#,
+                w.p("Games/Irori/Doom").display()
+            ),
+        );
+        let exe_ids = [("doom3.exe".to_string(), (StoreKind::Gog, "900".to_string()))].into();
+        assert!(scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &Default::default(),
+        )
+        .is_empty());
     }
 
     #[test]

@@ -181,7 +181,7 @@ pub fn build_from(
     // entry: the folders the scans above found are not listed again.
     if on("irori") {
         let seen: BTreeSet<PathBuf> = found.iter().map(|f| f.path.clone()).collect();
-        found.extend(library::scan_irori(home, &gog_ids, &exe_ids, &seen, db));
+        found.extend(library::scan_irori(home, &gog_ids, &exe_ids, &seen));
     }
     found.extend(
         library::scan_wine_launchers(home, &gog_ids, &exe_ids)
