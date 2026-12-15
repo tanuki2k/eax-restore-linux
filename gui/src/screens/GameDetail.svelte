@@ -572,8 +572,8 @@
   .status.warn { --c: var(--warn); --edge: var(--warn-line); --fill: color-mix(in srgb, var(--warn) 9%, var(--bg)); }
   .status.blocked { --c: var(--red); --edge: var(--red-line); --fill: var(--red-bg); }
   .status.none { --c: var(--mute); --edge: var(--line-strong); --fill: var(--panel); }
-  .mark { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: 12px; font-weight: 700; }
-  .said { min-width: 0; overflow-wrap: anywhere; }
+  .mark { grid-column: 1; grid-row: 1; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: 12px; font-weight: 700; }
+  .said { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
   h2 { font-size: 15px; font-weight: 600; line-height: 24px; }
   .said p { color: var(--mute); }
   /* Steps are what the player has to do, so they read in the main text colour at a comfortable line length; the one-line intro above them stays quiet. */
@@ -582,15 +582,16 @@
   ol li { display: grid; grid-template-columns: 22px minmax(0, 1fr); counter-increment: step; }
   ol li::before { content: counter(step) "."; color: var(--c); font-weight: 700; font-variant-numeric: tabular-nums; }
   /* Beside the steps the button would squeeze them into a narrow column, so it drops below. */
-  .stepped .acts { grid-column: 2; justify-self: start; margin-top: 12px; }
+  .stepped .acts { grid-column: 2; grid-row: 2; justify-self: start; margin-top: 12px; }
   .extra { margin-top: 6px; }
   .extra b { font-weight: 600; }
-  .acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; align-self: center; justify-content: flex-end; }
+  .acts { grid-column: 3; grid-row: 1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; align-self: center; justify-content: flex-end; }
   /* A row inside the status box, under the message, for the one thing the box can offer. */
-  .upd { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 10px; padding: 9px 12px; border: 1px solid var(--brass-line); border-radius: var(--r-btn); background: var(--brass-bg); }
+  .upd { grid-column: 2 / -1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 10px; padding: 9px 12px; border: 1px solid var(--brass-line); border-radius: var(--r-btn); background: var(--brass-bg); }
   .linkbtn { padding: 0; border: 0; background: none; color: var(--blue); font-size: var(--fs-small); white-space: nowrap; cursor: pointer; }
   .linkbtn:hover { text-decoration: underline; }
-  @container (max-width: 640px) { .acts { grid-column: 2; justify-self: start; margin-top: 10px; } }
+  /* The button group takes a third of a narrow box and squeezes the message, so it drops under the message while the page is in one column. */
+  @container (max-width: 900px) { .acts { grid-column: 2; grid-row: 2; justify-self: start; margin-top: 10px; } }
 
   .issue { padding: 14px 18px; border: 1px solid var(--warn-line); border-radius: var(--r-card); background: color-mix(in srgb, var(--warn) 9%, var(--bg)); }
   .issue h3 { margin-bottom: 4px; }
@@ -627,10 +628,10 @@
   .again { margin-top: 12px; }
 
   .rows { display: grid; margin: 0 0 14px; padding: 0; list-style: none; }
-  .railrow { display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; gap: 10px; align-items: center; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-weight: 500; text-align: left; cursor: pointer; }
+  .railrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) 12px; gap: 10px; align-items: center; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-weight: 500; text-align: left; cursor: pointer; }
   .rows li:first-child .railrow { border-top: 0; }
   .railrow:hover .chev, .railrow:focus-visible .chev { color: var(--text); }
-  .rvalue { color: var(--mute); font-size: var(--fs-small); font-weight: 400; text-align: right; }
+  .rvalue { overflow-wrap: anywhere; color: var(--mute); font-size: var(--fs-small); font-weight: 400; text-align: right; }
   .rvalue.changed { color: var(--brass); }
   .chev { color: var(--mute); }
   .go { display: grid; gap: 8px; }
@@ -646,5 +647,27 @@
     .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
     .rows li:nth-child(2) .railrow { border-top: 0; }
   }
-  @container (max-width: 520px) { .hero { flex-direction: column; } .facts { grid-template-columns: minmax(0, 1fr); } .kv { grid-template-columns: minmax(0, 1fr); } .kv dt { padding-bottom: 0; } .kv dd { border-top: 0; padding: 4px 0 12px; } }
+  /* The label column keeps its full width otherwise, which leaves the value too thin to read. */
+  @container (max-width: 640px) {
+    .kv, .places { grid-template-columns: minmax(0, 1fr); }
+    .kv dt, .places dt { padding-bottom: 0; border-top: 1px solid var(--line); }
+    .kv dd { border-top: 0; padding: 4px 0 12px; }
+    .places { gap: 0; }
+    .places dt { padding-top: 12px; }
+    .places dd { padding-bottom: 4px; }
+    .places dt:first-of-type { border-top: 0; padding-top: 0; }
+  }
+  @container (max-width: 520px) {
+    .checks li { grid-template-columns: 22px minmax(0, 1fr); gap: 2px 8px; }
+    .checks .cvalue { grid-column: 2; }
+    /* A value like a Proton build name needs the full width, so it goes under its label. */
+    .railrow { grid-template-columns: minmax(0, 1fr) 12px; gap: 2px 10px; }
+    .railrow .rvalue { grid-column: 1; grid-row: 2; text-align: left; }
+    .railrow .chev { grid-column: 2; grid-row: 1 / 3; }
+    .rows { grid-template-columns: minmax(0, 1fr); }
+    .rows li:nth-child(2) .railrow { border-top: 1px solid var(--line); }
+    .acts { max-width: 100%; justify-content: flex-start; }
+    .linkbtn { white-space: normal; text-align: left; }
+  }
+  @container (max-width: 520px) { .hero { flex-direction: column; } .facts { grid-template-columns: minmax(0, 1fr); } }
 </style>
