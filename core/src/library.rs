@@ -403,8 +403,8 @@ pub struct Title {
 /// Steam's own tools show up as installed apps; they aren't games.
 const NOT_GAMES: [&str; 3] = ["Proton", "Steam Linux Runtime", "Steamworks"];
 
-/// Every Steam and Heroic GOG game installed here, by name: what a new profile
-/// can be started from.
+/// Every Steam game, and every GOG game Heroic, Lutris, Bottles or Faugus has
+/// installed here, by name: what a new profile can be started from.
 pub fn installed_titles(home: &Path) -> Vec<Title> {
     let mut out = Vec::new();
     let mut steam = HashSet::new();
@@ -476,8 +476,34 @@ pub fn installed_titles(home: &Path) -> Vec<Title> {
             }
         }
     }
+    // A GOG installer run through Lutris, Bottles or Faugus leaves the same
+    // goggame-<id>.info Heroic's installs have, which names the game.
+    for g in crate::engine::wine_launchers::records(home) {
+        let dir = g.exe.parent().unwrap_or(&g.exe);
+        let Some(i) = crate::engine::identify::identify_game_dir(dir, home)
+            .filter(|i| i.store == crate::engine::identify::Store::Gog)
+        else {
+            continue;
+        };
+        let Ok(id) = i.id.parse::<u64>() else {
+            continue;
+        };
+        let name = if i.name.is_empty() {
+            i.root.file_name().map(|n| n.to_string_lossy().into_owned())
+        } else {
+            Some(i.name)
+        };
+        out.push(Title {
+            store: StoreKind::Gog,
+            id,
+            name: name.unwrap_or_else(|| id.to_string()),
+            path: i.root,
+        });
+    }
     out.sort_by_key(|t| (t.name.to_lowercase(), t.id));
-    out.dedup();
+    // One entry per game: Heroic and a Wine launcher can both know a GOG ID.
+    let mut seen = HashSet::new();
+    out.retain(|t| seen.insert((t.store.key(), t.id)));
     out
 }
 
@@ -839,6 +865,40 @@ pub(crate) mod tests {
             .map(|t| (t.store.key(), t.id, t.name.as_str()))
             .collect();
         assert_eq!(seen, [("gog", 555, "Gamma Ray"), ("steam", 30, "Zeta")]);
+    }
+
+    #[test]
+    fn a_gog_game_lutris_runs_is_listed_once_even_when_heroic_has_it_too() {
+        let w = World::new();
+        w.write("Games/Thief/THIEF.EXE", "");
+        w.write(
+            "Games/Thief/goggame-77.info",
+            r#"{"gameId":"77","rootGameId":"77","name":"Thief Gold"}"#,
+        );
+        w.write("Games/Rune/Rune.exe", "");
+        for (slug, exe) in [
+            ("thief", "Games/Thief/THIEF.EXE"),
+            ("rune", "Games/Rune/Rune.exe"),
+        ] {
+            w.write(
+                &format!(".local/share/lutris/games/{slug}.yml"),
+                &format!("game:\n  exe: {}\n", w.p(exe).display()),
+            );
+        }
+        let game = w.p("Games/Thief");
+        w.write(
+            ".config/heroic/gog_store/installed.json",
+            &format!(
+                r#"{{"installed":[{{"appName":"77","install_path":"{}"}}]}}"#,
+                game.display()
+            ),
+        );
+        let seen: Vec<_> = installed_titles(w.home.path())
+            .iter()
+            .map(|t| (t.store.key(), t.id))
+            .collect();
+        // Rune has no GOG info file, so it has no store ID to start a profile from.
+        assert_eq!(seen, [("gog", 77)]);
     }
 
     #[test]
