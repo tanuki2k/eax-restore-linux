@@ -258,6 +258,21 @@ irori_detect() { detect_irori_prefix_verbose "$1" 2>/dev/null; }
     [ -z "$IRORI_GAME_ID" ]
 }
 
+@test "_env_find_irori_prefix: a scan row naming another launcher skips Irori's library" {
+    local dir; dir="$(irori_game)"
+    GAME_DIR="$dir"; SCANNED_LAUNCHER="Heroic"
+    local attempt_auto_detect=0
+    ! _env_find_irori_prefix > /dev/null
+    [ -z "$IRORI_GAME_ID" ]
+    # Irori's own row, and a path typed by hand, still look it up.
+    SCANNED_LAUNCHER="Irori"
+    _env_find_irori_prefix > /dev/null
+    [ "$IRORI_GAME_ID" == "1207658995" ]
+    SCANNED_LAUNCHER=""
+    _env_find_irori_prefix > /dev/null
+    [ "$IRORI_GAME_ID" == "1207658995" ]
+}
+
 # The Heroic detector is left unstubbed here on purpose: it finds nothing in a
 # Heroic that isn't installed, so a game only Irori knows about isn't treated as
 # Heroic's.
@@ -273,6 +288,22 @@ irori_detect() { detect_irori_prefix_verbose "$1" 2>/dev/null; }
     detect_game_environment >/dev/null
     [ "$LAUNCHER_TYPE" == "3" ]
     [ -z "$HEROIC_GAME_ID" ]
+}
+
+@test "detect_game_environment: a Heroic scan row for an Irori game isn't taken for Irori's" {
+    local dir; dir="$(irori_game)"
+    GAME_DIR="$dir"
+    GAME_NAME="Test Game"
+    SCANNED_LAUNCHER="Heroic"
+    mkdir -p "$HOME/.config/heroic/gog_store"
+    printf '{"installed":[{"appName":"9003","install_path":"%s"}]}' "$dir" \
+        > "$HOME/.config/heroic/gog_store/installed.json"
+    _env_verify_wine_prefix() { return 0; }
+    local attempt_auto_detect=0
+
+    detect_game_environment >/dev/null
+    [ "$LAUNCHER_TYPE" == "2" ]
+    [ "$HEROIC_GAME_ID" == "9003" ]
 }
 
 @test "detect_game_environment: choosing Irori clears Heroic before selecting its override target" {

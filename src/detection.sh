@@ -2718,6 +2718,12 @@ _env_find_irori_prefix() {
     # settings and the run log all read them by name, and a previous game's
     # would name the wrong launcher for this one.
     HEROIC_APP_NAME=""; HEROIC_GAME_ID=""; WINE_LAUNCHER=""; WINE_LAUNCHER_WINE=""
+    # A scan row names its launcher: another launcher may track the game too,
+    # but Irori is only looked up for its own row, or for a path typed by hand.
+    if [ -n "$SCANNED_LAUNCHER" ] && [ "$SCANNED_LAUNCHER" != "Irori" ]; then
+        log_cmd "irori: $GAME_DIR is $SCANNED_LAUNCHER's, not looked up in Irori's library"
+        return 1
+    fi
     local gog
     if [ "$attempt_auto_detect" -eq 1 ]; then
         IFS=$'\x1f' read -r IRORI_EXPECTED_PREFIX gog IRORI_GAME_ID IRORI_PREFIX_SOURCE IRORI_GAME_TITLE IRORI_ROOT IRORI_RUNNER \
@@ -2962,6 +2968,13 @@ detect_game_environment() {
         print_task "Verifying Wine Prefix"
         _env_verify_steam_prefix
     else
+        # A typed folder (no scan row) has no launcher yet: one launcher that
+        # records it is used without asking, more than one, the player says
+        # which — the answer stands in for the row they would have picked.
+        # _env_find_irori_prefix only runs for that choice or no launcher at
+        # all, so an Irori row is never dropped for a Heroic one, and a
+        # Heroic row is never dropped for Irori's.
+        _pick_typed_launcher || return
         # Irori first: its per-game settings and store records are only
         # consulted when the game folder matches one of its libraries, so a
         # manual prefix, a Heroic game or a Lutris/Bottles/Faugus one falls
@@ -2972,7 +2985,6 @@ detect_game_environment() {
         else
             LAUNCHER_TYPE="2"
             print_result "Non-Steam installation detected (Heroic, Lutris, Bottles, Faugus, or a Wine prefix you made yourself)!" "$GREEN"
-            _pick_typed_launcher || return
             _env_find_heroic_prefix
         fi
         _env_verify_wine_prefix || return
