@@ -109,6 +109,17 @@ irori_game() {
     [ "$(find_irori_install_path sid1)" == "/s/one" ]
 }
 
+@test "find_irori_gog_record: the record's config root and app name, from whichever Irori holds it" {
+    irori_root "$ROOT"; irori_root "$FLATPAK"
+    jq -n '{installed: [{appName: "111", install_path: "/g/one"}]}' > "$ROOT/stores/gog/installed.json"
+    [ "$(find_irori_gog_record /g/one)" == "$(printf '%s\t%s' "$ROOT" 111)" ]
+    [ -z "$(find_irori_gog_record /g/none)" ]
+    # Only the Flatpak Irori knows it: the Flatpak root comes back, since the
+    # game's settings belong to the install holding its record.
+    jq -n '{installed: [{appName: "222", install_path: "/g/two"}]}' > "$FLATPAK/stores/gog/installed.json"
+    [ "$(find_irori_gog_record /g/two)" == "$(printf '%s\t%s' "$FLATPAK" 222)" ]
+}
+
 # ---- the prefix Irori launches the game with --------------------------------
 
 @test "irori_prefixes_root: defaultWinePrefixDir, else the install folder's Prefixes" {

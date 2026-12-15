@@ -1175,21 +1175,34 @@ find_irori_install_path() {
     return 0
 }
 
-find_irori_gog_id() {
-    # Usage: find_irori_gog_id <install dir>
-    # The GOG appName Irori's library records for the install in <dir>, for
-    # identify_game_dir's ID correction — the same job heroic_installed_jsons'
-    # jq does for Heroic. Empty when Irori doesn't know the install.
+find_irori_gog_record() {
+    # Usage: find_irori_gog_record <install dir>
+    # The GOG record Irori's library keeps for the install in <dir>, as one
+    # tab-separated line: the config root holding it, then the record's app
+    # name. Empty when Irori doesn't know the install. The root is part of the
+    # answer because either Irori install can hold the record, and a game's
+    # settings belong to the install that knows it.
     local want="${1%/}" rec_runner record_file install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc
     while IFS=$'\t' read -r rec_runner record_file; do
         [ "$rec_runner" == "gog" ] || continue
         while IFS=$'\x1f' read -r install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc; do
             [ -z "$install_path" ] && continue
             install_path="${install_path%/}"
-            if [ "$install_path" == "$want" ]; then printf '%s' "$rec_app"; return 0; fi
+            if [ "$install_path" == "$want" ]; then
+                printf '%s\t%s' "${record_file%/stores/gog/installed.json}" "$rec_app"
+                return 0
+            fi
         done < <(irori_records gog "$record_file")
     done < <(irori_record_files)
     return 0
+}
+
+find_irori_gog_id() {
+    # Usage: find_irori_gog_id <install dir>
+    # The GOG appName Irori's library records for the install in <dir>, for
+    # identify_game_dir's ID correction — the same job heroic_installed_jsons'
+    # jq does for Heroic. Empty when Irori doesn't know the install.
+    find_irori_gog_record "$1" | cut -f2
 }
 
 # ---- Wine launchers: Lutris, Bottles and Faugus -----------------------------

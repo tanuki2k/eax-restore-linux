@@ -118,3 +118,24 @@ irori_cpu_db() {
     snapshot "$BATS_TEST_TMPDIR/after"
     diff "$BATS_TEST_TMPDIR/before" "$BATS_TEST_TMPDIR/after" || { tail -25 "$OUT"; false; }
 }
+
+# Tools → Game settings identifies the game from its own folder. A GOG game
+# Irori's library also knows is attributed to Irori, and Irori's variables are
+# filled from the record, so the run log names the game in Irori the way the
+# install flow's log does.
+@test "Game settings attributes an Irori game to Irori's own variables" {
+    make_irori_world
+    # The tool identifies the game from its folder, so the folder needs the
+    # GOG record file a real GOG install carries.
+    printf '{"gameId":%s,"rootGameId":%s,"name":"Test Game"}' "$IRORI_ID" "$IRORI_ID" \
+        > "$GAME/goggame-$IRORI_ID.info"
+    install_irori
+    # The tool's gate, then the game has no game settings to change (the empty
+    # database), so the run ends there — its log summary is still written.
+    answers "$BATS_TEST_TMPDIR/in" y
+    EAX_RESTORE_NO_LOG= EAX_RESTORE_ACTION=game-settings EAX_RESTORE_GAME_DIR="$GAME" \
+        run_script "$BATS_TEST_TMPDIR/in"
+    grep -rq "Irori game ID:   $IRORI_ID" "$HOME/.local/state/eax-restore-linux" \
+        || { tail -30 "$OUT"; false; }
+    grep -rq "Irori runner:    gog" "$HOME/.local/state/eax-restore-linux"
+}
