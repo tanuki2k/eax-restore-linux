@@ -115,13 +115,13 @@ pub fn speaker_choices() -> Vec<(&'static str, &'static str, Speakers)> {
             Speakers::stereo(Listening::Headphones, false),
         ),
         (
-            "Two speakers",
+            "Stereo speakers",
             "Two speakers in front of you.",
             Speakers::stereo(Listening::Speakers, false),
         ),
         (
-            "Automatic stereo",
-            "The sound engine tells headphones from speakers for you.",
+            "Headphones or speakers, automatic",
+            "The sound engine works out which of the two you're listening on.",
             Speakers::stereo(Listening::Auto, true),
         ),
         (
