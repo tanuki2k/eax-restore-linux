@@ -559,6 +559,20 @@ _scan_load_exe_ids() {
         | [(.exe | ascii_downcase), $s[0], ($s[1] | tostring)] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
 }
 
+# Normalized game name -> "exe\x1fstore\x1fid", the GOG one when the game has
+# both: what an Irori record whose own exe the database doesn't list is matched
+# by its title, checked against that game's exe actually being in the install
+# folder. First game it lists wins, as exe_ids does.
+_scan_load_titles() {
+    local nm exe st i norm
+    while IFS=$'\x1f' read -r nm exe st i; do
+        norm="$(normalize_game_name "$nm")"
+        [[ -v titles[$norm] ]] || titles[$norm]="$exe"$'\x1f'"$st"$'\x1f'"$i"
+    done < <(jq -r '.games[] | select((.exe // "") != "")
+        | (if .stores.gog.id != null then ["gog", .stores.gog.id] elif .stores.steam.id != null then ["steam", .stores.steam.id] else empty end) as $s
+        | [(.name // "" | split("\n")[0]), (.exe | ascii_downcase), $s[0], ($s[1] | tostring)] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
+}
+
 # Steam games in the database that are installed in a Steam library.
 _scan_steam_games() {
 if [ ${#steam_names[@]} -gt 0 ]; then
@@ -683,21 +697,38 @@ _scan_irori_games() {
                     if [[ -v exe_ids[$lower] ]]; then
                         IFS=$'\x1f' read -r store id <<< "${exe_ids[$lower]}"
                     elif [ "$rec_runner" != "sideload" ]; then
-                        # For non-sideload stores (like Epic), the record's exe
-                        # might be a launcher while the database has the game exe.
-                        # Search for any database exe in the install folder.
-                        local found_exe exe_name
-                        while IFS= read -r exe_name; do
-                            [ -z "$exe_name" ] && continue
-                            found_exe="$(_exe_find "$install_path" 1 4 "$(find_glob_escape "$exe_name")" | head -n 1 | cut -f2-)"
-                            if [ -n "$found_exe" ]; then
-                                lower="$(basename "$found_exe")"; lower="${lower,,}"
-                                if [[ -v exe_ids[$lower] ]]; then
-                                    IFS=$'\x1f' read -r store id <<< "${exe_ids[$lower]}"
-                                    break
-                                fi
+                        # The record's exe is one the database doesn't list (a
+                        # launcher, say). Its title can still name the install:
+                        # when it exactly names a database game whose exe is in
+                        # the folder, that's the game, the title and the exe
+                        # together, never the title alone. This tells apart
+                        # installs sharing an exe, like the two Fallout Tactics.
+                        local title_norm title_exe title_store title_id
+                        title_norm="$(normalize_game_name "$rec_title")"
+                        if [[ -n "$title_norm" ]] && [[ -v titles[$title_norm] ]]; then
+                            IFS=$'\x1f' read -r title_exe title_store title_id <<< "${titles[$title_norm]}"
+                            if [ -n "$(_exe_find "$install_path" 1 4 "$(find_glob_escape "$title_exe")" | head -n 1)" ]; then
+                                store="$title_store"; id="$title_id"
                             fi
-                        done < <(jq -r '.games[] | select((.exe // "") != "") | .exe | ascii_downcase' "$GAME_DATABASE_FILE" 2>/dev/null | sort -u)
+                        fi
+                        # Otherwise any database exe in the install folder
+                        # matches, in sorted order, so which game a folder is
+                        # listed as doesn't change between runs. Only an exe
+                        # that's actually there matches.
+                        if [ -z "$store" ]; then
+                            local found_exe exe_name
+                            while IFS= read -r exe_name; do
+                                [ -z "$exe_name" ] && continue
+                                found_exe="$(_exe_find "$install_path" 1 4 "$(find_glob_escape "$exe_name")" | head -n 1 | cut -f2-)"
+                                if [ -n "$found_exe" ]; then
+                                    lower="$(basename "$found_exe")"; lower="${lower,,}"
+                                    if [[ -v exe_ids[$lower] ]]; then
+                                        IFS=$'\x1f' read -r store id <<< "${exe_ids[$lower]}"
+                                        break
+                                    fi
+                                fi
+                            done < <(jq -r '.games[] | select((.exe // "") != "") | .exe | ascii_downcase' "$GAME_DATABASE_FILE" 2>/dev/null | sort -u)
+                        fi
                         [ -n "$store" ] || continue
                     else
                         continue
@@ -912,12 +943,13 @@ scan_game_libraries() {
     # Lutris, Bottles or Faugus.
     local names=() meta_names=() paths=() stores=() ids=() vias=()
 
-    # Both stores' id -> display name maps and the exe name map come from jq
-    # runs, so the loops in the steps below test membership and fetch the name
-    # without a process per game.
-    local -A steam_names=() gog_names=() exe_ids=()
+    # Both stores' id -> display name maps, the exe name map and the title map
+    # come from jq runs, so the loops in the steps below test membership and
+    # fetch the name without a process per game.
+    local -A steam_names=() gog_names=() exe_ids=() titles=()
     _scan_load_db_names
     _scan_load_exe_ids
+    _scan_load_titles
     _scan_steam_games
     _scan_heroic_games
     _scan_irori_games

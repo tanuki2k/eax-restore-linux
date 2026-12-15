@@ -110,10 +110,11 @@ JSON
 
 irori_scan() { # [install folder another launcher already found]...
     local names=() meta_names=() paths=() stores=() ids=() vias=()
-    local -A steam_names=() gog_names=() exe_ids=()
+    local -A steam_names=() gog_names=() exe_ids=() titles=()
     local p i
     _scan_load_db_names
     _scan_load_exe_ids
+    _scan_load_titles
     for p in "$@"; do
         names+=("Heroic"); meta_names+=("$(basename "$p")"); paths+=("$p")
         stores+=("gog"); ids+=("9003"); vias+=("Heroic")
@@ -274,6 +275,77 @@ JSON
          "executable":"'$HOME'/Games/Both/BGMain.exe","install_folder":"'$HOME'/Games/Both"}]}'
     irori_scan
     [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' 'First Game' 9101 Both Irori)" ]
+}
+
+@test "irori: a record's title tells apart two database games sharing an exe" {
+    write_db <<'JSON'
+{"schema_version":3,"games":[
+  {"id":"ftc","name":"Fallout Tactics","exe":"bos.exe","stores":{"gog":{"id":3}}},
+  {"id":"ftbos","name":"Fallout Tactics: Brotherhood of Steel","exe":"bos.exe","stores":{"gog":{"id":1440152063}}}
+]}
+JSON
+    mkdir -p "$HOME/Games/FalloutTactics/English"
+    touch "$HOME/Games/FalloutTactics/Launcher.exe"
+    touch "$HOME/Games/FalloutTactics/English/BOS.exe"
+    mkdir -p "$HOME/.config/irori/stores/legendary"
+    printf '{"epic-bos":{"install_path":"%s/Games/FalloutTactics","title":"Fallout Tactics: Brotherhood of Steel","executable":"%s/Games/FalloutTactics/Launcher.exe"}}' "$HOME" "$HOME" \
+        > "$HOME/.config/irori/stores/legendary/installs.json"
+    irori_scan
+    # The exe map holds Classic (id 3, the first the database lists); the title
+    # names Brotherhood of Steel, whose BOS.exe is in the folder, so that's the
+    # game listed, not the first exe match.
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' 'Fallout Tactics: Brotherhood of Steel' 1440152063 FalloutTactics Irori)" ]
+}
+
+@test "irori: a record's title doesn't claim the install when the game's exe isn't in the folder" {
+    write_db <<'JSON'
+{"schema_version":3,"games":[
+  {"id":"doom","name":"Doom","exe":"doom.exe","stores":{"gog":{"id":900}}}
+]}
+JSON
+    mkdir -p "$HOME/Games/Doom"
+    touch "$HOME/Games/Doom/Other.exe"
+    mkdir -p "$HOME/.config/irori/stores/legendary"
+    printf '{"epic-doom":{"install_path":"%s/Games/Doom","title":"Doom","executable":"%s/Games/Doom/Other.exe"}}' "$HOME" "$HOME" \
+        > "$HOME/.config/irori/stores/legendary/installs.json"
+    irori_scan
+    # The folder holds Other.exe, not the doom.exe the title names, so the title
+    # alone doesn't claim it, and no database exe is there either.
+    [ ! -s "$BATS_TEST_TMPDIR/scanned" ]
+}
+
+@test "irori: a record with no title isn't claimed when no database exe is in the folder" {
+    write_db <<'JSON'
+{"schema_version":3,"games":[
+  {"id":"zeta","name":"Zeta Quest","exe":"zeta.exe","stores":{"gog":{"id":9003}}}
+]}
+JSON
+    mkdir -p "$HOME/Games/NoTitle"
+    touch "$HOME/Games/NoTitle/Other.exe"
+    mkdir -p "$HOME/.config/irori/stores/legendary"
+    printf '{"epic-nt":{"install_path":"%s/Games/NoTitle","title":"","executable":"%s/Games/NoTitle/Other.exe"}}' "$HOME" "$HOME" \
+        > "$HOME/.config/irori/stores/legendary/installs.json"
+    irori_scan
+    # No title to match and no database exe in the folder, so nothing claims it.
+    [ ! -s "$BATS_TEST_TMPDIR/scanned" ]
+}
+
+@test "irori: an Epic install is listed by a database exe in its folder when its title names no game" {
+    write_db <<'JSON'
+{"schema_version":3,"games":[
+  {"id":"zeta","name":"Zeta Quest","exe":"zeta.exe","stores":{"gog":{"id":9003}}}
+]}
+JSON
+    mkdir -p "$HOME/Games/ZetaSub"
+    touch "$HOME/Games/ZetaSub/Launcher.exe"
+    touch "$HOME/Games/ZetaSub/zeta.exe"
+    mkdir -p "$HOME/.config/irori/stores/legendary"
+    printf '{"epic-z":{"install_path":"%s/Games/ZetaSub","title":"Some Launcher","executable":"%s/Games/ZetaSub/Launcher.exe"}}' "$HOME" "$HOME" \
+        > "$HOME/.config/irori/stores/legendary/installs.json"
+    irori_scan
+    # The title names no database game, but zeta.exe is in the folder, so the
+    # exe search lists it under Zeta Quest.
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' 'Zeta Quest' 9003 ZetaSub Irori)" ]
 }
 
 @test "the pick tells resolve_exe_folder an Irori install came from Irori" {
