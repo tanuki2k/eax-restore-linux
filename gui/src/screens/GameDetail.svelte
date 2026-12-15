@@ -302,10 +302,15 @@
 
           {#if game}
             {@const problem = box?.saysProblem ? "" : game.problem}
+            {@const fix = box?.extra || game.rollback ? "" : game.fix}
             {#if problem}
               <div class="issue">
                 <h3>{t.knownIssue}</h3>
                 <p class="pre">{problem}</p>
+                {#if fix}
+                  <p class="extra"><b>{t.steps}</b></p>
+                  <p class="pre">{fix}</p>
+                {/if}
               </div>
             {/if}
           {/if}
@@ -572,8 +577,8 @@
   .status.warn { --c: var(--warn); --edge: var(--warn-line); --fill: color-mix(in srgb, var(--warn) 9%, var(--bg)); }
   .status.blocked { --c: var(--red); --edge: var(--red-line); --fill: var(--red-bg); }
   .status.none { --c: var(--mute); --edge: var(--line-strong); --fill: var(--panel); }
-  .mark { grid-column: 1; grid-row: 1; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: 12px; font-weight: 700; }
-  .said { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
+  .mark { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: 12px; font-weight: 700; }
+  .said { min-width: 0; overflow-wrap: anywhere; }
   h2 { font-size: 15px; font-weight: 600; line-height: 24px; }
   .said p { color: var(--mute); }
   /* Steps are what the player has to do, so they read in the main text colour at a comfortable line length; the one-line intro above them stays quiet. */
@@ -582,16 +587,16 @@
   ol li { display: grid; grid-template-columns: 22px minmax(0, 1fr); counter-increment: step; }
   ol li::before { content: counter(step) "."; color: var(--c); font-weight: 700; font-variant-numeric: tabular-nums; }
   /* Beside the steps the button would squeeze them into a narrow column, so it drops below. */
-  .stepped .acts { grid-column: 2; grid-row: 2; justify-self: start; margin-top: 12px; }
+  .stepped .acts { grid-column: 2; justify-self: start; margin-top: 12px; }
   .extra { margin-top: 6px; }
   .extra b { font-weight: 600; }
-  .acts { grid-column: 3; grid-row: 1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; align-self: center; justify-content: flex-end; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; align-self: center; justify-content: flex-end; }
   /* A row inside the status box, under the message, for the one thing the box can offer. */
-  .upd { grid-column: 2 / -1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 10px; padding: 9px 12px; border: 1px solid var(--brass-line); border-radius: var(--r-btn); background: var(--brass-bg); }
+  .upd { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 10px; padding: 9px 12px; border: 1px solid var(--brass-line); border-radius: var(--r-btn); background: var(--brass-bg); }
   .linkbtn { padding: 0; border: 0; background: none; color: var(--blue); font-size: var(--fs-small); white-space: nowrap; cursor: pointer; }
   .linkbtn:hover { text-decoration: underline; }
   /* The button group takes a third of a narrow box and squeezes the message, so it drops under the message while the page is in one column. */
-  @container (max-width: 900px) { .acts { grid-column: 2; grid-row: 2; justify-self: start; margin-top: 10px; } }
+  @container (max-width: 900px) { .acts { grid-column: 2; justify-self: start; margin-top: 10px; } }
 
   .issue { padding: 14px 18px; border: 1px solid var(--warn-line); border-radius: var(--r-card); background: color-mix(in srgb, var(--warn) 9%, var(--bg)); }
   .issue h3 { margin-bottom: 4px; }
