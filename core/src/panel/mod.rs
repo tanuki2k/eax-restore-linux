@@ -898,7 +898,7 @@ impl Panel {
                 ),
                 Launcher::Irori => (
                     "Irori's DLL overrides",
-                    "Adds WINEDLLOVERRIDES to the game's DLL overrides in Irori.",
+                    "Adds the DLL override to the game's DLL overrides in Irori.",
                 ),
                 Launcher::Faugus => (
                     "Faugus's launch arguments",
