@@ -106,8 +106,7 @@
   .appid { font-family: var(--mono); text-align: right; }
   .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The first letter shows through when there's no picture, or it fails to load. */
-  .icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: 5px; background: var(--panel2); color: var(--mute); font-size: 12px; font-weight: 600; }
+  .icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: 5px; background: var(--panel2); color: var(--mute); font-size: var(--fs-small); font-weight: 600; }
   .icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--panel2); }
-  .link { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; cursor: pointer; }
   .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 </style>

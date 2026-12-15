@@ -21,6 +21,6 @@
 <style>
   p { flex: 1; margin: 0; }
   b { margin-right: 8px; color: var(--blue); font-weight: 600; }
-  button { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--mute); cursor: pointer; }
+  button { flex: none; width: var(--h-compact); height: var(--h-compact); padding: 0; border: 0; border-radius: var(--r-btn); background: none; color: var(--mute); cursor: pointer; }
   button:hover { background: var(--panel2); color: var(--text); }
 </style>

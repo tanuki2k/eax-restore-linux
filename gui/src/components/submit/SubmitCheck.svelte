@@ -58,14 +58,14 @@
 <style>
   .two { display: grid; grid-template-columns: 1fr 340px; gap: 22px; align-items: start; }
   .help { margin: 0 0 10px; color: var(--mute); font-size: var(--fs-small); }
-  .personal { display: grid; gap: 8px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--warn-line); border-radius: 9px; background: color-mix(in srgb, var(--warn) 9%, var(--bg)); font-size: 13px; }
+  .personal { display: grid; gap: 8px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--warn-line); border-radius: 9px; background: color-mix(in srgb, var(--warn) 9%, var(--bg)); font-size: var(--fs-medium); }
   .finding { display: grid; gap: 2px; }
   .finding span { color: var(--mute); }
-  code { color: var(--blue); font-size: 12px; }
-  .tick { display: flex; gap: 10px; align-items: center; padding: 5px 0; color: var(--mute); font-size: 13px; }
+  code { color: var(--blue); font-size: var(--fs-small); }
+  .tick { display: flex; gap: 10px; align-items: center; padding: 5px 0; color: var(--mute); font-size: var(--fs-medium); }
   input[type="checkbox"] { accent-color: var(--brass); }
   textarea { box-sizing: border-box; width: 100%; margin-top: 10px; resize: vertical; }
-  .pick { display: flex; width: 100%; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 10px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .pick { display: flex; width: 100%; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 10px; border: 1px solid transparent; border-radius: var(--r-btn); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
   .pick.on { border-color: var(--brass-line); background: var(--brass-bg); }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .state { padding: 2px 9px; border: 1px solid var(--warn-line); border-radius: 99px; color: var(--warn); font-size: 11.5px; white-space: nowrap; }

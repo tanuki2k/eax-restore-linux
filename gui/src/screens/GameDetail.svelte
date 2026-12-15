@@ -543,9 +543,9 @@
   .hero { display: flex; gap: 22px; align-items: flex-start; padding: 16px; }
   .cover { position: relative; flex: none; width: 160px; overflow: hidden; border-radius: var(--r-card); }
   .cover :global(.frame), .cover :global(.fallback) { border-radius: var(--r-card); }
-  .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); }
-  .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); }
-  .star { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--mute); font-size: 15px; cursor: pointer; opacity: 0; }
+  .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: var(--h-compact); padding: 0 10px; border-radius: var(--r-btn); background: var(--overlay); color: var(--text); font-size: var(--fs-small); }
+  .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--r-btn); background: var(--overlay); }
+  .star { position: absolute; top: 10px; right: 10px; width: var(--h-compact); height: var(--h-compact); padding: 0; border: 0; border-radius: var(--r-btn); background: var(--overlay); color: var(--mute); font-size: 15px; cursor: pointer; opacity: 0; }
   .star.on { color: var(--brass); }
   .star.on, .cover:hover .star, .star:focus-visible { opacity: 1; }
   .star:disabled { cursor: default; }
@@ -571,7 +571,7 @@
   .status.warn { --c: var(--warn); --edge: var(--warn-line); --fill: color-mix(in srgb, var(--warn) 9%, var(--bg)); }
   .status.blocked { --c: var(--red); --edge: var(--red-line); --fill: var(--red-bg); }
   .status.none { --c: var(--mute); --edge: var(--line-strong); --fill: var(--panel); }
-  .mark { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: 12px; font-weight: 700; }
+  .mark { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: var(--fs-small); font-weight: 700; }
   .said { min-width: 0; overflow-wrap: anywhere; }
   h2 { font-size: 15px; font-weight: 600; line-height: 24px; }
   .said p { color: var(--mute); }
@@ -587,8 +587,7 @@
   .acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; align-self: center; justify-content: flex-end; }
   /* A row inside the status box, under the message, for the one thing the box can offer. */
   .upd { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 10px; padding: 9px 12px; border: 1px solid var(--brass-line); border-radius: var(--r-btn); background: var(--brass-bg); }
-  .linkbtn { padding: 0; border: 0; background: none; color: var(--blue); font-size: var(--fs-small); white-space: nowrap; cursor: pointer; }
-  .linkbtn:hover { text-decoration: underline; }
+  .linkbtn { font-size: var(--fs-small); white-space: nowrap; }
   /* The checks link stays left of the button at any width; the link wraps its text before the pair would stack. A box with steps drops the group below (see .stepped .acts). */
   .status:not(.stepped) .acts { flex-wrap: nowrap; }
   .status:not(.stepped) .acts :global(button:not(.linkbtn)) { flex: none; }
@@ -603,8 +602,7 @@
   .kv dt, .kv dd { padding: 12px 0; border-top: 1px solid var(--line); font-size: inherit; }
   .kv dt:first-of-type, .kv dd:first-of-type { border-top: 0; padding-top: 0; }
   .kv dd { padding-left: 28px; font-weight: 400; }
-  .link { display: block; max-width: 100%; padding: 3px 0; border: 0; background: none; color: var(--blue); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-  .link:hover { text-decoration: underline; }
+  .link { display: block; max-width: 100%; padding: 3px 0; text-align: left; overflow-wrap: anywhere; }
   .path { padding: 0; font-family: var(--mono); font-size: var(--fs-small); }
   .places { grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; align-items: baseline; display: grid; }
   .places dd { font-weight: 400; }
@@ -613,7 +611,7 @@
   .item:first-child { padding-top: 0; border-top: 0; }
   .item b { font-weight: 500; }
   .name { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
-  .tag { padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: 12px; white-space: nowrap; }
+  .tag { padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: var(--fs-small); white-space: nowrap; }
   pre { margin-top: 4px; padding: 10px 12px; overflow-x: auto; border-radius: var(--r-input); background: var(--bg); font-family: var(--mono); font-size: var(--fs-small); line-height: 1.7; }
 
   .checks { display: grid; margin: 0; padding: 0; list-style: none; }

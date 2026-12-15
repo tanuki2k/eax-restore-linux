@@ -97,7 +97,7 @@
   .tick { color: var(--dim); }
   .tick.done { color: var(--teal); }
   b { display: block; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
-  small { display: block; color: var(--mute); font-size: 12px; }
+  small { display: block; color: var(--mute); font-size: var(--fs-small); }
   .editors { min-width: 0; }
   @container page (max-width: 860px) {
     .split { grid-template-columns: minmax(0, 1fr); gap: 18px; }

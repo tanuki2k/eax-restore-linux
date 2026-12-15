@@ -31,11 +31,17 @@
   --fs-head: 14px;
   --fs-hero: 26px;
   --fs-small: 12.5px;
+  --fs-medium: 13px;
+  /* Control heights: a full-size input or button, and the compact one in dense rows and on cover badges. */
+  --h-ctl: 34px;
+  --h-compact: 28px;
+  /* The translucent plate behind badges and buttons drawn over cover art. */
+  --overlay: color-mix(in srgb, var(--sidebar) 80%, transparent);
   /* The bottom action bar's height, so its top line meets the line above the sidebar's build number (12px + one line + 22px + the border). */
   --foot-h: 54px;
   --r-card: 10px;
   --r-btn: 8px;
-  --r-input: 7px;
+  --r-input: 8px;
   --font: "IBM Plex Sans", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
 }
@@ -100,10 +106,10 @@ html.scrolling *::after {
 select,
 input[type="search"] {
   box-sizing: border-box;
-  height: 34px;
+  height: var(--h-ctl);
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-input);
   background-color: var(--panel);
   color: var(--text);
   font: inherit;
@@ -134,7 +140,7 @@ textarea {
   padding: 7px 11px;
   border: 1px solid var(--line);
   border-radius: var(--r-input);
-  background-color: var(--panel2);
+  background-color: var(--panel);
   color: var(--text);
   font: inherit;
 }
@@ -143,7 +149,34 @@ input[type="text"],
 input[type="password"],
 input[type="number"],
 input[type="url"] {
-  height: 34px;
+  height: var(--h-ctl);
+}
+
+::placeholder {
+  color: var(--dim);
+  opacity: 1;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brass) 35%, transparent);
+}
+
+/* A button that reads as a blue link. A page adds only its own layout on top. */
+button.link,
+button.linkbtn,
+button.addlink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  cursor: pointer;
+}
+
+button.link:hover,
+button.linkbtn:hover,
+button.addlink:hover {
+  text-decoration: underline;
 }
 
 /* A mark beside a tab or list entry: brass for an unsaved change, red for a problem. */

@@ -22,13 +22,13 @@
 
 <style>
   button {
-    height: 34px;
+    height: var(--h-ctl);
     padding: 0 14px;
     border: 1px solid var(--line);
     border-radius: var(--r-btn);
     background: var(--panel);
     color: var(--text);
-    font-size: 13.5px;
+    font-size: var(--fs-medium);
     font-weight: 500;
     cursor: pointer;
     white-space: nowrap;

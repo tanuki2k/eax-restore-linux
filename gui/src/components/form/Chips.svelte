@@ -19,7 +19,7 @@
 
 <style>
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { position: relative; display: inline-flex; align-items: center; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--mute); cursor: pointer; font-size: 13px; }
+  .chip { position: relative; display: inline-flex; align-items: center; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--mute); cursor: pointer; font-size: var(--fs-medium); }
   .chip.on { border-color: var(--brass); color: var(--brass); }
   input { position: absolute; opacity: 0; pointer-events: none; }
   .chip:focus-within { outline: 2px solid var(--brass); outline-offset: 2px; }

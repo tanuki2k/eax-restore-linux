@@ -74,9 +74,9 @@
 <style>
   .rs { position: relative; display: inline-block; }
   /* The same look as the page's other dropdowns (tokens.css), since a button doesn't get it. */
-  .face { display: inline-flex; gap: 8px; align-items: center; box-sizing: border-box; width: 100%; height: 34px; padding: 0 30px 0 10px; border: 1px solid var(--line); border-radius: 8px; background-color: var(--panel); color: var(--text); font: inherit; line-height: 1.2; text-align: left; cursor: pointer;
+  .face { display: inline-flex; gap: 8px; align-items: center; box-sizing: border-box; width: 100%; height: var(--h-ctl); padding: 0 30px 0 10px; border: 1px solid var(--line); border-radius: var(--r-input); background-color: var(--panel); color: var(--text); font: inherit; line-height: 1.2; text-align: left; cursor: pointer;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a96a3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; background-size: 10px 6px; }
-  ul { max-height: 280px; overflow-y: auto; position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); box-shadow: 0 10px 22px -10px #000c; }
+  ul { max-height: 280px; overflow-y: auto; position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--panel); box-shadow: 0 10px 22px -10px #000c; }
   li { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 6px; white-space: nowrap; cursor: pointer; }
   li.on { background: var(--panel2); }
   li[aria-selected="true"] { color: var(--brass); }

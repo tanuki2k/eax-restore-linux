@@ -3,6 +3,7 @@
   import { needsNotes, route, canTick, type SubmitCheck, type SubmitNeeds } from "../../lib/submit";
   import { submitText as t } from "../../lib/strings";
   import Card from "../ui/Card.svelte";
+  import TextLink from "../ui/TextLink.svelte";
   import Cover from "../Cover.svelte";
 
   let {
@@ -38,7 +39,7 @@
       {#each notes.ok as line}<p class="line"><span class="ok" aria-hidden="true">✓</span>{line}</p>{/each}
       {#each notes.missing as line}<p class="line"><span class="warn" aria-hidden="true">!</span>{line}</p>{/each}
       {#if needs && (route(needs) === "gh" || useBrowser)}
-        <button class="link" onclick={() => (useBrowser = !useBrowser)}>{useBrowser ? t.choose.usePulls : t.choose.useBrowser}</button>
+        <p class="swap"><TextLink onclick={() => (useBrowser = !useBrowser)}>{useBrowser ? t.choose.usePulls : t.choose.useBrowser}</TextLink></p>
       {/if}
     {:else}
       <p class="help">{t.choose.loading}</p>
@@ -56,8 +57,8 @@
   .state { padding: 2px 9px; border: 1px solid var(--blue-line); border-radius: 99px; color: var(--blue); font-size: 11.5px; white-space: nowrap; }
   .state.bad { border-color: var(--red-line); color: var(--red); }
   input[type="checkbox"] { accent-color: var(--brass); }
-  .line { display: flex; gap: 10px; margin: 0; padding: 6px 0; font-size: 13px; }
+  .line { display: flex; gap: 10px; margin: 0; padding: 6px 0; font-size: var(--fs-medium); }
   .ok { color: var(--teal); }
   .warn { color: var(--warn); }
-  .link { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--brass); font: inherit; font-size: var(--fs-small); text-decoration: underline; cursor: pointer; }
+  .swap { margin-top: 8px; font-size: var(--fs-small); }
 </style>

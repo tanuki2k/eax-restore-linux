@@ -58,6 +58,6 @@
   .card { display: grid; align-content: center; gap: 4px; width: 60%; height: 100%; padding: 0 8px; border-radius: 4px; }
   .card i { display: block; height: 4px; border-radius: 2px; opacity: 0.7; }
   .card .short { width: 55%; }
-  b { padding: 1px 7px; border-radius: 4px; font-size: 12px; font-weight: 600; }
-  .name { font-size: 13px; font-weight: 500; }
+  b { padding: 1px 7px; border-radius: 4px; font-size: var(--fs-small); font-weight: 600; }
+  .name { font-size: var(--fs-medium); font-weight: 500; }
 </style>

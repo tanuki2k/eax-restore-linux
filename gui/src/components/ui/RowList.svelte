@@ -13,6 +13,6 @@
   .rows :global(li:first-child) { border-top: 0; }
   .rows :global(li.span) { display: block; }
   .rows :global(input[type="checkbox"]) { flex: none; width: auto; accent-color: var(--brass); }
-  .rows :global(li > img), .rows :global(li > .noart) { flex: none; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: var(--panel2); }
+  .rows :global(li > img), .rows :global(li > .noart) { flex: none; width: 34px; height: var(--h-ctl); border-radius: var(--r-btn); object-fit: cover; background: var(--panel2); }
   .rows :global(li > .noart) { display: grid; place-items: center; color: var(--mute); font-weight: 600; }
 </style>

@@ -92,11 +92,11 @@
 <style>
   header { padding: 18px 22px 14px; border-bottom: 1px solid var(--line); }
   h2 { font-size: 18px; font-weight: 600; }
-  .label { font-size: 12px; color: var(--mute); }
+  .label { font-size: var(--fs-small); color: var(--mute); }
   .body { display: grid; gap: 12px; padding: 16px 22px; overflow-y: auto; }
-  .card { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--bg); font-size: 13px; line-height: 1.5; justify-items: start; }
+  .card { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--bg); font-size: var(--fs-medium); line-height: 1.5; justify-items: start; }
   .card.warn { border-color: var(--brass-line); background: var(--brass-bg); }
-  h3 { font-size: 13px; font-weight: 600; }
+  h3 { font-size: var(--fs-medium); font-weight: 600; }
   ul { margin: 0; padding-left: 18px; }
   footer { display: flex; justify-content: flex-end; padding: 14px 22px; border-top: 1px solid var(--line); }
 </style>

@@ -56,7 +56,7 @@
   b { font-weight: 500; }
   .switch { display: inline-flex; gap: 10px; align-items: center; margin-left: auto; }
   em { font-size: var(--fs-small); font-style: normal; }
-  .tag { padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: 12px; white-space: nowrap; }
+  .tag { padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: var(--fs-small); white-space: nowrap; }
   .mute { color: var(--mute); }
   summary { width: max-content; color: var(--mute); cursor: pointer; }
   summary:hover { color: var(--text); }

@@ -51,5 +51,5 @@
 
 <style>
   .bad :global(input), .bad :global(.face), .bad :global(textarea) { border-color: var(--red); }
-  .err { color: var(--red); font-size: 12px; }
+  .err { color: var(--red); font-size: var(--fs-small); }
 </style>

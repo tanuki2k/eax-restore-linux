@@ -288,7 +288,7 @@
   .act { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   .mute { color: var(--mute); font-size: var(--fs-small); }
   /* A plain text button: Delete prefix is the destructive one, so it stays quiet until it's pointed at. */
-  .quiet { padding: 6px 8px; border: 0; border-radius: var(--r-btn); background: none; color: var(--mute); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+  .quiet { padding: 6px 8px; border: 0; border-radius: var(--r-btn); background: none; color: var(--mute); font: inherit; font-size: var(--fs-medium); cursor: pointer; white-space: nowrap; }
   .quiet:hover, .quiet:focus-visible { color: var(--text); background: var(--panel2); }
   .danger:hover, .danger:focus-visible { color: var(--red); background: var(--red-bg); }
 </style>

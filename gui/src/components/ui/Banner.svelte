@@ -16,7 +16,7 @@
 <div class="banner {tone}" class:inline {role}>{@render children()}</div>
 
 <style>
-  .banner { display: flex; gap: 10px; align-items: center; padding: 8px 28px; border-bottom: 1px solid var(--line); color: var(--text); font-size: 13px; }
+  .banner { display: flex; gap: 10px; align-items: center; padding: 8px 28px; border-bottom: 1px solid var(--line); color: var(--text); font-size: var(--fs-medium); }
   .inline { justify-content: space-between; padding: 9px 14px; border: 1px solid var(--line); border-radius: var(--r-card); }
   .blue { background: var(--blue-bg); color: var(--mute); }
   .brass { background: var(--brass-bg); }

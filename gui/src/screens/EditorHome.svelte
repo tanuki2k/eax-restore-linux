@@ -203,7 +203,7 @@
   .sep { margin: 0 8px; }
   .changed { color: var(--brass); }
   .acts { display: flex; gap: 8px; }
-  .acts :global(button) { height: 28px; padding: 0 12px; font-size: var(--fs-small); }
+  .acts :global(button) { height: var(--h-compact); padding: 0 12px; font-size: var(--fs-small); }
   :global(.tag) { padding: 1px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: 11.5px; white-space: nowrap; }
   :global(.tag.changed) { border-color: var(--blue-line); color: var(--blue); }
   :global(.tag.notbuilt) { border-color: var(--warn-line); color: var(--warn); }

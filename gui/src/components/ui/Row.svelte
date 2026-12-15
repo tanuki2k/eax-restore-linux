@@ -15,7 +15,7 @@
   .row:first-child { border-top: 0; }
   .label { flex: 1 1 280px; min-width: 0; color: var(--mute); }
   .strong { color: var(--text); font-weight: 500; }
-  small { display: grid; /* every text in one cell */ color: var(--mute); font-size: 13px; font-weight: 400; }
+  small { display: grid; /* every text in one cell */ color: var(--mute); font-size: var(--fs-medium); font-weight: 400; }
   small > :global(span) { grid-area: 1 / 1; }
   .alt { visibility: hidden; }
   .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; max-width: 100%; margin-left: auto; }

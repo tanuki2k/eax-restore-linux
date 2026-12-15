@@ -21,7 +21,7 @@
     display: inline-flex;
     gap: 5px;
     align-items: center;
-    font-size: 12.5px;
+    font-size: var(--fs-small);
     white-space: nowrap;
   }
   svg {

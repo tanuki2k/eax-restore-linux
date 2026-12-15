@@ -304,7 +304,7 @@
   .name em { color: var(--brass); font-style: normal; }
   .name span { color: var(--teal); }
   .unsaved { color: var(--brass); font-size: var(--fs-small); white-space: nowrap; }
-  .count { height: 34px; padding: 0 12px; border: 1px solid var(--red-line); border-radius: var(--r-btn); background: var(--red-bg); color: var(--red); font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+  .count { height: var(--h-ctl); padding: 0 12px; border: 1px solid var(--red-line); border-radius: var(--r-btn); background: var(--red-bg); color: var(--red); font-size: var(--fs-medium); cursor: pointer; white-space: nowrap; }
   .raw { padding: 18px 28px; }
   .pad { padding: 14px 28px; }
   .mute { color: var(--mute); }
@@ -312,7 +312,7 @@
   .written { margin: 0 28px 24px; }
   .written h3 { margin-bottom: 6px; font-size: var(--fs-head); }
   .problems { padding-left: 18px; color: var(--red); }
-  .diff { overflow: auto; margin: 0; padding: 10px; border-radius: 8px; background: var(--bg); font: 12px/1.5 var(--mono); }
+  .diff { overflow: auto; margin: 0; padding: 10px; border-radius: var(--r-btn); background: var(--bg); font: 12px/1.5 var(--mono); }
   .diff span { display: block; white-space: pre; }
   .add { background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); }
   .del { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }

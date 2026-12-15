@@ -15,7 +15,7 @@
 </details>
 
 <style>
-  summary { color: var(--mute); font-size: 13px; cursor: pointer; }
+  summary { color: var(--mute); font-size: var(--fs-medium); cursor: pointer; }
   details[open] summary { margin-bottom: 14px; }
   div { display: grid; gap: 18px; }
 </style>

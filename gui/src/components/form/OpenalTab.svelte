@@ -76,8 +76,8 @@
 <style>
   .line { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 16px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); }
   .line:first-child { padding-top: 0; }
-  .lab { font-weight: 500; font-size: 13.5px; margin-right: 6px; }
-  .bad { color: var(--red); font-size: 12px; }
+  .lab { font-weight: 500; font-size: var(--fs-medium); margin-right: 6px; }
+  .bad { color: var(--red); font-size: var(--fs-small); }
   .line :global(.rs) { width: 100%; }
   @container page (max-width: 640px) {
     .line { grid-template-columns: minmax(0, 1fr); gap: 8px; }

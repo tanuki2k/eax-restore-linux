@@ -170,7 +170,7 @@
   .work { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
   .work.side { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); }
   .body { min-width: 0; padding: 0 28px 32px; }
-  .problems { margin: 14px 28px 0; padding: 14px 16px; border: 1px solid var(--red-line); border-radius: var(--r-card); background: var(--red-bg); font-size: 13.5px; }
+  .problems { margin: 14px 28px 0; padding: 14px 16px; border: 1px solid var(--red-line); border-radius: var(--r-card); background: var(--red-bg); font-size: var(--fs-medium); }
   .problems.none { color: var(--mute); }
   .problems ul { display: grid; gap: 6px; margin-top: 8px; padding: 0; list-style: none; }
   .problems button { padding: 0; border: 0; background: none; color: var(--red); font: 12.5px/1.4 var(--mono); text-align: left; cursor: pointer; overflow-wrap: anywhere; }

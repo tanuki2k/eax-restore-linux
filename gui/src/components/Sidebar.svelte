@@ -52,7 +52,7 @@
     position: relative;
     width: 26px;
     height: 26px;
-    border-radius: 7px;
+    border-radius: var(--r-btn);
     background: conic-gradient(from 200deg, var(--brass), color-mix(in srgb, var(--brass) 60%, var(--bg)), var(--brass));
   }
   .brand i::after {
@@ -76,7 +76,7 @@
     align-items: center;
     padding: 10px 10px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--r-btn);
     background: none;
     color: var(--mute);
     font-weight: 500;

@@ -50,7 +50,7 @@
   .mark.bad { color: var(--red); }
   .name { font-weight: 500; }
   .sub { color: var(--mute); font-size: var(--fs-small); }
-  ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--dim); }
+  ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: var(--fs-small); color: var(--dim); }
   li { display: flex; gap: 8px; padding: 2px 0; }
   li.done { color: var(--mute); }
   li.done span { color: var(--teal); }

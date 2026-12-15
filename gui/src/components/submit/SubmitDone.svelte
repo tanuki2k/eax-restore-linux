@@ -42,5 +42,5 @@
   p { margin: 0; color: var(--mute); }
   .row { display: flex; gap: 14px; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
   .bad { color: var(--red); }
-  .link { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; font-family: ui-monospace, monospace; font-size: 12.5px; cursor: pointer; }
+  .link { font-family: var(--mono); font-size: var(--fs-small); }
 </style>

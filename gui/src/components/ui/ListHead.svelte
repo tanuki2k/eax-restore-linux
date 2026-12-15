@@ -9,7 +9,7 @@
 
 <style>
   /* The header rounds the top, so the list's own top edge is square and the header's bottom border is the list's top. */
-  .head { display: grid; grid-template-columns: var(--cols); gap: 12px; align-items: center; margin-top: 12px; padding: 12px 14px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-card) var(--r-card) 0 0; background: var(--panel); color: var(--mute); font-size: 12.5px; font-weight: 500; }
+  .head { display: grid; grid-template-columns: var(--cols); gap: 12px; align-items: center; margin-top: 12px; padding: 12px 14px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-card) var(--r-card) 0 0; background: var(--panel); color: var(--mute); font-size: var(--fs-small); font-weight: 500; }
   .flush { margin-top: 0; }
   .head :global(input[type="checkbox"]) { flex: none; width: auto; accent-color: var(--brass); }
 </style>

@@ -20,7 +20,7 @@
 </button>
 
 <style>
-  button { display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--panel); color: var(--text); cursor: pointer; }
+  button { display: grid; flex: none; place-items: center; width: var(--h-ctl); height: var(--h-ctl); padding: 0; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--panel); color: var(--text); cursor: pointer; }
   button:hover:not(:disabled), button:focus-visible { background: var(--panel2); }
   button:disabled { opacity: 0.5; cursor: default; }
   @media (prefers-reduced-motion: no-preference) { .spin svg { animation: turn 0.9s linear infinite; } }

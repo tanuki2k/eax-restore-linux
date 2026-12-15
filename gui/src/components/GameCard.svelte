@@ -106,15 +106,15 @@
   .art { position: relative; }
   .muted { filter: saturate(0); }
   .card:hover .muted, .row:hover .muted, .card:focus-within .muted { filter: saturate(1); }
-  .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); cursor: pointer; }
+  .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--r-btn); background: var(--overlay); cursor: pointer; }
   .draftmark { width: 18px; height: 18px; fill: none; stroke: var(--mute); stroke-width: 2; stroke-dasharray: 3 3; }
-  .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: color-mix(in srgb, var(--sidebar) 80%, transparent); color: var(--text); font-size: var(--fs-small); pointer-events: none; }
+  .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: var(--h-compact); padding: 0 10px; border-radius: var(--r-btn); background: var(--overlay); color: var(--text); font-size: var(--fs-small); pointer-events: none; }
   /* The star only shows while the pointer or keyboard focus is on the card, or once the game is a favourite. */
   .over { position: absolute; top: 10px; right: 10px; opacity: 0; }
   .over.fav, .card:hover .over, .card:focus-within .over { opacity: 1; }
   @media (prefers-reduced-motion: no-preference) { .over { transition: opacity 0.16s ease; } }
-  .over .star { background: color-mix(in srgb, var(--sidebar) 80%, transparent); }
-  .star { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--mute); font-size: 15px; cursor: pointer; }
+  .over .star { background: var(--overlay); }
+  .star { width: var(--h-compact); height: var(--h-compact); padding: 0; border: 0; border-radius: var(--r-btn); background: none; color: var(--mute); font-size: 15px; cursor: pointer; }
   .star.on { color: var(--brass); }
   .star:disabled { opacity: 0.3; cursor: default; }
   .row { display: grid; grid-template-columns: var(--cols); gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
