@@ -518,7 +518,7 @@ pub fn override_where(l: Launcher) -> &'static str {
         Launcher::Heroic => "Heroic's environment variables",
         Launcher::Faugus => "Faugus's launch arguments",
         Launcher::Lutris => "Lutris's runner options",
-        Launcher::Irori => "Irori's environment variables",
+        Launcher::Irori => "Irori's DLL overrides",
     }
 }
 
