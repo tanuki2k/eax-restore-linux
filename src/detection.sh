@@ -803,12 +803,11 @@ irori_cache_roots() {
     # config folder holds its libraries. A relocated IRORI_HOME's cache is
     # <root>/cache. As for irori_roots, XDG_CACHE_HOME moves the native
     # folder and Irori's other portable layouts aren't covered.
-    local v native root
+    local native root
     if root="$(irori_home_root cache)"; then
         printf 'relocated\t%s\n' "$root/cache"
     fi
-    v="${XDG_CACHE_HOME:-}"; [[ "$v" == /* ]] || v="$HOME/.cache"
-    native="${v%/}/irori"
+    native="$(xdg_cache)/irori"
     [ -d "$native" ] && printf 'native\t%s\n' "$native"
     [ -d "$HOME/.var/app/app.irori.Irori/cache/irori" ] && printf 'flatpak\t%s\n' "$HOME/.var/app/app.irori.Irori/cache/irori"
     return 0
@@ -898,7 +897,7 @@ irori_gog_library_title() {
         [ -z "$root" ] && continue
         lib="$root/stores/gog/library.json"
         [ -f "$lib" ] || continue
-        title=$(jq -r --arg id "$want" '.[]? | select((.app_name // "") == $id) | (.title // "") | select(. != "")' "$lib" 2>/dev/null | head -n 1)
+        title=$(jq -r --arg id "$want" 'select(type == "array") | .[] | select((.app_name // "") == $id) | (.title // "") | select(. != "")' "$lib" 2>/dev/null | head -n 1)
         [ -n "$title" ] && { printf '%s' "$title"; return 0; }
     done < <(irori_cache_roots)
     return 0
@@ -1241,7 +1240,7 @@ find_irori_gog_record() {
     # library lists first (add-ons install inside their base game's), the same
     # way _irori_find_installed picks the record — otherwise a profile lookup
     # would use the add-on's ID for the base game's folder.
-    local want="${1%/}" rec_runner record_file install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc
+    local want="${1%/}" rec_runner record_file root install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc
     local best_root="" best_app="" best_dlc=""
     while IFS=$'\t' read -r rec_runner record_file; do
         [ "$rec_runner" == "gog" ] || continue
@@ -1249,7 +1248,7 @@ find_irori_gog_record() {
             [ -z "$install_path" ] && continue
             install_path="${install_path%/}"
             [ "$install_path" == "$want" ] || continue
-            local root="${record_file%/stores/gog/installed.json}"
+            root="${record_file%/stores/gog/installed.json}"
             if [ -z "$best_app" ] || { [ "$best_dlc" == "true" ] && [ "$rec_dlc" != "true" ]; }; then
                 best_root="$root"; best_app="$rec_app"; best_dlc="$rec_dlc"
             fi

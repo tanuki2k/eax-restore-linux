@@ -105,6 +105,15 @@ irori_game() {
     [ -z "$(irori_gog_library_title 123)" ]
 }
 
+@test "irori_gog_library_title: a cache file that isn't a list gives nothing" {
+    mkdir -p "$HOME/.cache/irori/stores/gog"
+    # Irori's cache is a JSON array of entries; anything else is skipped, the
+    # way the Rust side skips it, rather than have its values searched.
+    jq -n '{"123": {app_name: "123", title: "Fallout Tactics Classic"}}' \
+        > "$HOME/.cache/irori/stores/gog/library.json"
+    [ -z "$(irori_gog_library_title 123)" ]
+}
+
 @test "irori_sanitize: the characters Irori replaces, and the ones it keeps" {
     [ "$(irori_sanitize 'a/b\c:d*e?f"g<h>i|j')" == "a_b_c_d_e_f_g_h_i_j" ]
     [ "$(irori_sanitize "Baldur's Gate 2")" == "Baldur's Gate 2" ]

@@ -294,6 +294,16 @@ xdg_home() {
     printf '%s\n' "${v%/}"
 }
 
+# Usage: xdg_cache
+# $XDG_CACHE_HOME, else ~/.cache. On the same terms as xdg_home: a relative
+# value is ignored, as the XDG spec says. Irori's native cache folder moves
+# with it.
+xdg_cache() {
+    local v="${XDG_CACHE_HOME:-}"
+    [[ "$v" == /* ]] || v="$HOME/.cache"
+    printf '%s\n' "${v%/}"
+}
+
 # Usage: irori_home_root <config|cache>
 # The relocated Irori root IRORI_HOME points at, when it's a usable one: set,
 # absolute, and holding the given subfolder — Irori keeps config and cache
