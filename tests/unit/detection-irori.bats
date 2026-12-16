@@ -1,7 +1,8 @@
 #!/usr/bin/env bats
-# Irori as a launcher of its own: where it keeps its config (native and
-# Flatpak), the three installed-games record files it reads, the prefix it
-# launches a game with, and the Wine build it runs the game on.
+# Irori as a launcher of its own: where it keeps its config (a relocated
+# IRORI_HOME, native and Flatpak), the three installed-games record files it
+# reads, the prefix it launches a game with, and the Wine build it runs the
+# game on.
 
 load ../helpers
 
@@ -10,6 +11,9 @@ setup() {
     load_src detection game-database
     use_temp_home
     log_cmd() { :; }
+    # Irori's relocation root is read from the environment, so a developer's
+    # own IRORI_HOME must not leak into these tests.
+    unset IRORI_HOME
     ROOT="$HOME/.config/irori"
     FLATPAK="$HOME/.var/app/app.irori.Irori/config/irori"
 }
@@ -44,6 +48,61 @@ irori_game() {
     irori_root "$BATS_TEST_TMPDIR/cfg/irori"
     XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/cfg" run irori_roots
     [ "$output" == "$(printf 'native\t%s' "$BATS_TEST_TMPDIR/cfg/irori")" ]
+}
+
+@test "irori_roots: a relocated IRORI_HOME's config comes first" {
+    irori_root "$BATS_TEST_TMPDIR/relocated/config"
+    irori_root "$ROOT"; irori_root "$FLATPAK"
+    IRORI_HOME="$BATS_TEST_TMPDIR/relocated" run irori_roots
+    [ "$output" == "$(printf 'relocated\t%s\nnative\t%s\nflatpak\t%s' \
+        "$BATS_TEST_TMPDIR/relocated/config" "$ROOT" "$FLATPAK")" ]
+    # A relative IRORI_HOME is ignored, as is one whose config folder isn't
+    # there, so only the default folders are left.
+    IRORI_HOME="relative/path" run irori_roots
+    [ "$output" == "$(printf 'native\t%s\nflatpak\t%s' "$ROOT" "$FLATPAK")" ]
+    IRORI_HOME="$BATS_TEST_TMPDIR/empty" run irori_roots
+    [ "$output" == "$(printf 'native\t%s\nflatpak\t%s' "$ROOT" "$FLATPAK")" ]
+}
+
+@test "irori_cache_roots: native and Flatpak cache folders, each labelled" {
+    mkdir -p "$HOME/.cache/irori" "$HOME/.var/app/app.irori.Irori/cache/irori"
+    run irori_cache_roots
+    [ "$output" == "$(printf 'native\t%s\nflatpak\t%s' \
+        "$HOME/.cache/irori" "$HOME/.var/app/app.irori.Irori/cache/irori")" ]
+}
+
+@test "irori_cache_roots: XDG_CACHE_HOME moves the native folder" {
+    [ -z "$(irori_cache_roots)" ]
+    mkdir -p "$BATS_TEST_TMPDIR/cache/irori"
+    XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" run irori_cache_roots
+    [ "$output" == "$(printf 'native\t%s' "$BATS_TEST_TMPDIR/cache/irori")" ]
+}
+
+@test "irori_cache_roots: a relocated IRORI_HOME's cache comes first" {
+    mkdir -p "$BATS_TEST_TMPDIR/relocated/cache" "$HOME/.cache/irori"
+    IRORI_HOME="$BATS_TEST_TMPDIR/relocated" run irori_cache_roots
+    [ "$output" == "$(printf 'relocated\t%s\nnative\t%s' \
+        "$BATS_TEST_TMPDIR/relocated/cache" "$HOME/.cache/irori")" ]
+    # A relative IRORI_HOME is ignored, as is one whose cache folder isn't
+    # there, so only the native folder is left.
+    IRORI_HOME="relative/path" run irori_cache_roots
+    [ "$output" == "$(printf 'native\t%s' "$HOME/.cache/irori")" ]
+    IRORI_HOME="$BATS_TEST_TMPDIR/empty" run irori_cache_roots
+    [ "$output" == "$(printf 'native\t%s' "$HOME/.cache/irori")" ]
+}
+
+@test "irori_gog_library_title: the title the catalogue cache holds for an app name" {
+    mkdir -p "$HOME/.cache/irori/stores/gog"
+    jq -n '[{app_name: "123", title: "Fallout Tactics Classic"},
+            {app_name: "456", title: ""}]' \
+        > "$HOME/.cache/irori/stores/gog/library.json"
+    [ "$(irori_gog_library_title 123)" == "Fallout Tactics Classic" ]
+    # An entry with no title gives nothing, as does an app the cache lacks.
+    [ -z "$(irori_gog_library_title 456)" ]
+    [ -z "$(irori_gog_library_title 999)" ]
+    # No cache folder at all gives nothing, not an error.
+    rm -rf "$HOME/.cache/irori"
+    [ -z "$(irori_gog_library_title 123)" ]
 }
 
 @test "irori_sanitize: the characters Irori replaces, and the ones it keeps" {
@@ -107,6 +166,21 @@ irori_game() {
     jq -n '{apps: [{app_name: "sid1", title: "Sid", executable: "/s/one/game.exe"}]}' \
         > "$ROOT/stores/sideload/library.json"
     [ "$(find_irori_install_path sid1)" == "/s/one" ]
+}
+
+@test "find_irori_gog_id: a base game wins over an add-on listed before it in the same folder" {
+    # An add-on installed inside its base game's folder must not have its ID
+    # returned for the base game's folder, whichever the library lists first.
+    irori_root "$ROOT"
+    jq -n '{installed: [{appName: "dlc", install_path: "/g/one", is_dlc: true},
+                        {appName: "base", install_path: "/g/one", is_dlc: false}]}' \
+        > "$ROOT/stores/gog/installed.json"
+    [ "$(find_irori_gog_id /g/one)" == "base" ]
+    # The other way round, the base is already first.
+    jq -n '{installed: [{appName: "base", install_path: "/g/one", is_dlc: false},
+                        {appName: "dlc", install_path: "/g/one", is_dlc: true}]}' \
+        > "$ROOT/stores/gog/installed.json"
+    [ "$(find_irori_gog_id /g/one)" == "base" ]
 }
 
 @test "find_irori_gog_record: the record's config root and app name, from whichever Irori holds it" {
@@ -187,6 +261,25 @@ irori_detect() { detect_irori_prefix_verbose "$1" 2>/dev/null; }
     [ "$title" == "Test Game" ]
 }
 
+@test "detect_irori_prefix_verbose: a GOG game's default prefix is named after its library title, not its folder" {
+    # installed.json has no title for a GOG game, so Irori names the prefix
+    # after the catalogue's title (the cache), which can differ from the
+    # install folder's name: "Fallout Tactics Classic", not "Fallout Tactics".
+    local dir="$HOME/Games/Fallout Tactics"
+    irori_root "$ROOT"; mkdir -p "$dir"
+    jq -n --arg p "$dir" '{installed: [{appName: "1207658995", install_path: $p}]}' \
+        > "$ROOT/stores/gog/installed.json"
+    mkdir -p "$HOME/.cache/irori/stores/gog"
+    jq -n '[{app_name: "1207658995", title: "Fallout Tactics Classic"}]' \
+        > "$HOME/.cache/irori/stores/gog/library.json"
+    printf '{"defaultInstallPath": "%s/Games"}' "$HOME" > "$ROOT/settings.json"
+    run irori_detect "$dir"
+    IFS=$'\x1f' read -r prefix _gog _id source title _root _runner <<< "$output"
+    [ "$prefix" == "$HOME/Games/Prefixes/Fallout Tactics Classic" ]
+    [ "$source" == "default" ]
+    [ "$title" == "Fallout Tactics Classic" ]
+}
+
 @test "detect_irori_prefix_verbose: a game Irori doesn't know gives nothing" {
     irori_root "$ROOT"
     run irori_detect "$HOME/Games/Unknown"
@@ -221,6 +314,28 @@ irori_detect() { detect_irori_prefix_verbose "$1" 2>/dev/null; }
     [ "$prefix" == "$HOME/Flat Global" ]
     [ "$source" == "global" ]
     [ "$root" == "$FLATPAK" ]
+}
+
+@test "detect_irori_prefix_verbose: a game both a relocated Irori and native know is read from the relocated settings" {
+    local relocated="$BATS_TEST_TMPDIR/relocated"
+    irori_root "$relocated/config"
+    irori_root "$ROOT"
+    local dir="$HOME/Games/Relocated"
+    mkdir -p "$dir"
+    # Both installs know the game, each with its own settings. The relocated
+    # IRORI_HOME comes first — the way Irori resolves it — so its prefix and
+    # root win, putting the DLL override in the install Irori actually uses.
+    jq -n --arg p "$dir" '{installed: [{appName: "600", install_path: $p}]}' \
+        > "$relocated/config/stores/gog/installed.json"
+    jq -n --arg p "$dir" '{installed: [{appName: "600", install_path: $p}]}' \
+        > "$ROOT/stores/gog/installed.json"
+    printf '{"winePrefix": "%s/Relocated Global"}' "$HOME" > "$relocated/config/settings.json"
+    printf '{"winePrefix": "%s/Native Global"}' "$HOME" > "$ROOT/settings.json"
+    IRORI_HOME="$relocated" run irori_detect "$dir"
+    IFS=$'\x1f' read -r prefix _gog _id source _title root _runner <<< "$output"
+    [ "$prefix" == "$HOME/Relocated Global" ]
+    [ "$source" == "global" ]
+    [ "$root" == "$relocated/config" ]
 }
 
 # ---- what the prefix step sets ----------------------------------------------

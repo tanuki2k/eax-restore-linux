@@ -36,6 +36,7 @@ fn bash(script: &str, dir: &Path) -> String {
         // the default folders on both sides.
         .env_remove("XDG_DATA_HOME")
         .env_remove("XDG_CONFIG_HOME")
+        .env_remove("IRORI_HOME")
         .env("LC_ALL", "C.UTF-8")
         .output()
         .expect("bash runs");

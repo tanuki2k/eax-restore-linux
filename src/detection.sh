@@ -777,15 +777,40 @@ find_heroic_install_path() {
 
 irori_roots() {
     # Usage: irori_roots
-    # Prints "label<TAB>dir" for each Irori config folder present — native
-    # first, then Flatpak (app.irori.Irori). Both can exist side by side,
-    # each with its own libraries and per-game settings, so every lookup
-    # walks both. Irori's portable layouts aren't covered: the script only
-    # knows the default folders.
+    # Prints "label<TAB>dir" for each Irori config folder present — a
+    # relocated IRORI_HOME first, then native, then Flatpak (app.irori.Irori).
+    # More than one can exist side by side, each with its own libraries and
+    # per-game settings, so every lookup walks them all. IRORI_HOME puts
+    # config, data and cache under one root, so its config folder is
+    # <root>/config with no "irori" folder of its own, and Irori gives it
+    # precedence over the default folders. Irori's other portable layouts
+    # aren't covered: the script only knows these.
     local native
+    if [ -n "${IRORI_HOME:-}" ] && [[ "$IRORI_HOME" == /* ]] && [ -d "$IRORI_HOME/config" ]; then
+        printf 'relocated\t%s\n' "${IRORI_HOME%/}/config"
+    fi
     native="$(xdg_home config)/irori"
     [ -d "$native" ] && printf 'native\t%s\n' "$native"
     [ -d "$HOME/.var/app/app.irori.Irori/config/irori" ] && printf 'flatpak\t%s\n' "$HOME/.var/app/app.irori.Irori/config/irori"
+    return 0
+}
+
+irori_cache_roots() {
+    # Usage: irori_cache_roots
+    # Prints "label<TAB>dir" for each Irori cache folder present, in the same
+    # order as irori_roots. The cache holds the store API caches Irori shows
+    # the game's title from (paths.rs's cache: store_cache_dir), the way the
+    # config folder holds its libraries. A relocated IRORI_HOME's cache is
+    # <root>/cache. As for irori_roots, XDG_CACHE_HOME moves the native
+    # folder and Irori's other portable layouts aren't covered.
+    local v native
+    if [ -n "${IRORI_HOME:-}" ] && [[ "$IRORI_HOME" == /* ]] && [ -d "$IRORI_HOME/cache" ]; then
+        printf 'relocated\t%s\n' "${IRORI_HOME%/}/cache"
+    fi
+    v="${XDG_CACHE_HOME:-}"; [[ "$v" == /* ]] || v="$HOME/.cache"
+    native="${v%/}/irori"
+    [ -d "$native" ] && printf 'native\t%s\n' "$native"
+    [ -d "$HOME/.var/app/app.irori.Irori/cache/irori" ] && printf 'flatpak\t%s\n' "$HOME/.var/app/app.irori.Irori/cache/irori"
     return 0
 }
 
@@ -855,6 +880,27 @@ irori_records() {
         emulation) jq -r '.entries[]? | [(.root // ""), (.appName // ""), (.title // ""), "", "", "false"] | join("\u001f")' "$2" 2>/dev/null ;;
         recomp) jq -r 'to_entries[]? | [(.value.install_path // ""), .key, (.value.title // ""), "", "", "false"] | join("\u001f")' "$2" 2>/dev/null ;;
     esac
+    return 0
+}
+
+irori_gog_library_title() {
+    # Usage: irori_gog_library_title <app name>
+    # The title Irori shows for a GOG game, read the way Irori's own game page
+    # does: the catalogue it caches under stores/gog/library.json (its
+    # title_of()), keyed by app name. installed.json has no title for a GOG
+    # game, so without this the script falls back to the install folder's name
+    # and names the prefix after that, while Irori names it after the title —
+    # "Fallout Tactics Classic", not "Fallout Tactics". Prints nothing when no
+    # Irori cache has the game or the entry has no title.
+    local want="$1" _ root lib title
+    [ -n "$want" ] || return 0
+    while IFS=$'\t' read -r _ root; do
+        [ -z "$root" ] && continue
+        lib="$root/stores/gog/library.json"
+        [ -f "$lib" ] || continue
+        title=$(jq -r --arg id "$want" '.[]? | select((.app_name // "") == $id) | (.title // "") | select(. != "")' "$lib" 2>/dev/null | head -n 1)
+        [ -n "$title" ] && { printf '%s' "$title"; return 0; }
+    done < <(irori_cache_roots)
     return 0
 }
 
@@ -943,10 +989,18 @@ _irori_find_installed() {
         legendary) store="epic" ;;
         sideload) store="sideload"; is_sideload=1 ;;
     esac
-    title="${best_title:-$(basename "$best_path")}"
+    title="$best_title"
+    if [ -z "$title" ] && [ "$store" == "gog" ]; then
+        # GOG's installed.json has no title, so Irori shows the one its
+        # catalogue cache holds; the prefix is named after that, not the
+        # install folder's name ("Fallout Tactics Classic", not "Fallout
+        # Tactics"). The folder name is the last resort.
+        title="$(irori_gog_library_title "$best_app")"
+    fi
+    [ -n "$title" ] || title="$(basename "$best_path")"
     prefix_name="$best_prefix"
     store_prefix="$best_store_prefix"
-    log_cmd "irori: matched $best_path ($store store, ID $id, runner $runner)"
+    log_cmd "irori: matched $best_path ($store store, ID $id, runner $runner, title ${title:-none})"
     return 0
 }
 
@@ -1060,9 +1114,9 @@ detect_irori_prefix_verbose() {
 
     [ "${#m_id[@]}" -eq 0 ] && { print_status "Search complete. No prefix found." "$YELLOW" >&2; return 0; }
 
-    # First install that yields a prefix wins. Unlike Heroic, native and
-    # Flatpak Irori knowing the game under different prefixes is rare
-    # enough not to warrant a differing-prefix note.
+    # First install that yields a prefix wins. Unlike Heroic, several Irori
+    # installs knowing the game under different prefixes is rare enough not
+    # to warrant a differing-prefix note.
     local i pick=0
     for i in "${!m_id[@]}"; do
         if [ -n "${m_prefix[$i]}" ]; then pick=$i; break; fi
@@ -1182,18 +1236,26 @@ find_irori_gog_record() {
     # name. Empty when Irori doesn't know the install. The root is part of the
     # answer because either Irori install can hold the record, and a game's
     # settings belong to the install that knows it.
+    #
+    # A base game wins over an add-on claiming the same folder, whichever the
+    # library lists first (add-ons install inside their base game's), the same
+    # way _irori_find_installed picks the record — otherwise a profile lookup
+    # would use the add-on's ID for the base game's folder.
     local want="${1%/}" rec_runner record_file install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc
+    local best_root="" best_app="" best_dlc=""
     while IFS=$'\t' read -r rec_runner record_file; do
         [ "$rec_runner" == "gog" ] || continue
         while IFS=$'\x1f' read -r install_path rec_app rec_title rec_prefix rec_store_prefix rec_dlc; do
             [ -z "$install_path" ] && continue
             install_path="${install_path%/}"
-            if [ "$install_path" == "$want" ]; then
-                printf '%s\t%s' "${record_file%/stores/gog/installed.json}" "$rec_app"
-                return 0
+            [ "$install_path" == "$want" ] || continue
+            local root="${record_file%/stores/gog/installed.json}"
+            if [ -z "$best_app" ] || { [ "$best_dlc" == "true" ] && [ "$rec_dlc" != "true" ]; }; then
+                best_root="$root"; best_app="$rec_app"; best_dlc="$rec_dlc"
             fi
         done < <(irori_records gog "$record_file")
     done < <(irori_record_files)
+    [ -n "$best_app" ] && printf '%s\t%s' "$best_root" "$best_app"
     return 0
 }
 

@@ -6,7 +6,7 @@
 //! Irori's other stores (nile, zoom, itch, xbox, emulation) aren't looked up:
 //! the game database has no profiles for them and their record shapes vary.
 
-use super::roots::irori_dirs;
+use super::roots::{irori_cache_dirs, irori_dirs};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -65,15 +65,57 @@ pub struct Record {
     pub executable: PathBuf,
 }
 
-/// Irori's config folders present, native then Flatpak. Both can exist side by
+/// Irori's config folders present: a relocated `IRORI_HOME` first (Irori gives
+/// it precedence), then native, then Flatpak. More than one can exist side by
 /// side, each with its own libraries and per-game settings, so every lookup
-/// walks both. Irori's portable layouts aren't covered: only the default
-/// folders are known.
+/// walks them all. Irori's other portable layouts aren't covered.
 pub fn roots(home: &Path) -> Vec<PathBuf> {
     irori_dirs(home)
         .into_iter()
         .filter(|d| d.is_dir())
         .collect()
+}
+
+/// Irori's cache folders present, in the same order as [`roots`]. The cache
+/// holds the store API caches Irori shows a game's title from (its
+/// `store_cache_dir`), the way the config folder holds its libraries.
+fn cache_roots(home: &Path) -> Vec<PathBuf> {
+    irori_cache_dirs(home)
+        .into_iter()
+        .filter(|d| d.is_dir())
+        .collect()
+}
+
+/// The title Irori shows for a GOG game, read the way its own game page does:
+/// the catalogue it caches under `stores/gog/library.json` (its `title_of()`),
+/// keyed by app name. `installed.json` has no title for a GOG game, so without
+/// this the prefix would be named after the install folder's name
+/// ("Fallout Tactics") instead of the library title Irori uses
+/// ("Fallout Tactics Classic"). `None` when no cache has the game or the entry
+/// has no title.
+fn gog_library_title(home: &Path, app_name: &str) -> Option<String> {
+    if app_name.is_empty() {
+        return None;
+    }
+    for root in cache_roots(home) {
+        let Some(v) = read_json(&root.join("stores/gog/library.json")) else {
+            continue;
+        };
+        // A JSON array of catalogue entries, each with app_name and title. A
+        // cache that isn't an array is skipped, like one that isn't there.
+        let Some(entries) = v.as_array() else {
+            continue;
+        };
+        let title = entries.iter().find_map(|g| {
+            (text(g, "app_name") == app_name)
+                .then(|| text(g, "title"))
+                .filter(|t| !t.is_empty())
+        });
+        if title.is_some() {
+            return title;
+        }
+    }
+    None
 }
 
 /// The record files Irori keeps under a config folder, its stores in order.
@@ -424,14 +466,24 @@ pub fn game(game_dir: &Path, home: &Path) -> Option<IroriGame> {
         let Some((library, record)) = find_installed(&root, &target) else {
             continue;
         };
-        // The store's title when it has one, else the install folder's name.
-        let title = if record.title.is_empty() {
+        // The store's title when it has one. GOG's installed.json has none,
+        // so Irori shows the one its catalogue cache holds and names the
+        // prefix after that — not the install folder's name — and the folder
+        // name is the last resort when the cache has no entry either.
+        let title = if !record.title.is_empty() {
+            record.title.clone()
+        } else if library == Library::Gog {
+            gog_library_title(home, &record.app_name).unwrap_or_else(|| {
+                record
+                    .install_path
+                    .file_name()
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+            })
+        } else {
             record
                 .install_path
                 .file_name()
                 .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-        } else {
-            record.title.clone()
         };
         let (prefix, source) = resolve_prefix(&root, library, &record, &title, home);
         found.push(IroriGame {
@@ -744,6 +796,55 @@ mod tests {
         let g = game(Path::new("/games/Alpha"), t.path()).unwrap();
         assert_eq!(g.prefix, Some(t.path().join("Games/Irori/Prefixes/Alpha")));
         assert_eq!(g.source, Some(PrefixSource::Default));
+    }
+
+    #[test]
+    fn a_gog_games_prefix_is_named_after_its_library_title_not_its_folder() {
+        let t = world();
+        // installed.json has no title for a GOG game; Irori names the prefix
+        // after the catalogue's title, which the cache holds.
+        gog(
+            &t,
+            r#"{"installed":[{"install_path":"/games/Fallout Tactics","appName":"123"}]}"#,
+        );
+        write(
+            &t,
+            ".cache/irori/stores/gog/library.json",
+            r#"[{"app_name":"123","title":"Fallout Tactics Classic"}]"#,
+        );
+        write(
+            &t,
+            ".config/irori/settings.json",
+            r#"{"defaultInstallPath":"~/Games/Irori"}"#,
+        );
+        let g = game(Path::new("/games/Fallout Tactics"), t.path()).unwrap();
+        assert_eq!(g.title, "Fallout Tactics Classic");
+        assert_eq!(
+            g.prefix,
+            Some(
+                t.path()
+                    .join("Games/Irori/Prefixes/Fallout Tactics Classic")
+            )
+        );
+        assert_eq!(g.source, Some(PrefixSource::Default));
+    }
+
+    #[test]
+    fn the_folder_name_is_the_last_resort_for_a_gog_games_title() {
+        let t = world();
+        // No cache entry: the install folder's name is all there is.
+        gog(
+            &t,
+            r#"{"installed":[{"install_path":"/games/Alpha","appName":"123"}]}"#,
+        );
+        write(
+            &t,
+            ".config/irori/settings.json",
+            r#"{"defaultInstallPath":"~/Games/Irori"}"#,
+        );
+        let g = game(Path::new("/games/Alpha"), t.path()).unwrap();
+        assert_eq!(g.title, "Alpha");
+        assert_eq!(g.prefix, Some(t.path().join("Games/Irori/Prefixes/Alpha")));
     }
 
     #[test]

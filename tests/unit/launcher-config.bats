@@ -410,9 +410,10 @@ irori_target() {
     run sound_log_remove
     [ "$status" -eq 0 ]
     ! sound_log_is_on
-    # The game's own settings stay, and nothing of the log is left behind.
+    # The game's own settings stay, and nothing of the log is left behind: the
+    # emptied enviromentOptions key is dropped, not left as an empty list.
     [ "$(jq -r '.winePrefix' "$OVERRIDE_FILE")" == "/p" ]
-    [ "$(jq -c '.enviromentOptions' "$OVERRIDE_FILE")" == "[]" ]
+    [ "$(jq 'has("enviromentOptions")' "$OVERRIDE_FILE")" == "false" ]
 }
 
 @test "sound log: an Irori game's logging variables are saved and put back" {

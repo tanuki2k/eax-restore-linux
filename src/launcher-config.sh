@@ -882,7 +882,11 @@ irori_set_env() {
         .enviromentOptions = ((.enviromentOptions // [])
             | if $v == "__DELETE__" then map(select(.key != $k))
               elif any(.[]; .key == $k) then map(if .key == $k then .value = $v else . end)
-              else . + [{ key: $k, value: $v }] end)' "$file" 2>/dev/null)" \
+              else . + [{ key: $k, value: $v }] end)
+        # A delete that empties the list drops the key, so turning the sound
+        # log off after it was on leaves no empty enviromentOptions behind:
+        # Irori only writes the list when it has something in it.
+        | if (.enviromentOptions | length) == 0 then del(.enviromentOptions) else . end' "$file" 2>/dev/null)" \
         || { rm -f "$tmp"; return 1; }
     printf '%s' "$out" > "$tmp" || { rm -f "$tmp"; return 1; }
     swap_in "$tmp" "$file"

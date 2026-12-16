@@ -101,7 +101,14 @@ fn set_env(v: &mut Value, var: &str, value: Option<&str>) -> Result<()> {
             list
         }
     };
-    *slot = Value::Array(list);
+    // A removal that empties the list drops the key, so turning the sound log
+    // off after it was on doesn't leave an empty "enviromentOptions": [] behind
+    // — Irori only writes the list when it has something in it.
+    if list.is_empty() {
+        root.shift_remove("enviromentOptions");
+    } else {
+        *slot = Value::Array(list);
+    }
     Ok(())
 }
 
@@ -256,6 +263,19 @@ mod tests {
         let text = std::fs::read_to_string(&f).unwrap();
         assert!(text.starts_with("{\n  \"enviromentOptions\": [\n"));
         assert!(!text.ends_with('\n'));
+    }
+
+    #[test]
+    fn removing_the_last_variable_drops_the_list() {
+        let tmp = tempfile::tempdir().unwrap();
+        let f = tmp.path().join("g.json");
+        set_env_file(&f, "A", Some("1")).unwrap();
+        // Removing the only variable leaves no "enviromentOptions": [] behind —
+        // Irori only writes the list when it has something in it.
+        set_env_file(&f, "A", None).unwrap();
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+        assert!(v.get("enviromentOptions").is_none());
+        assert_eq!(get_env(&f, "A"), EnvValue::Absent);
     }
 
     #[test]
