@@ -27,10 +27,10 @@ write_log_header() {
     [ -d "$(xdg_home config)/heroic" ] && heroic_kind="native"
     [ -d "$HOME/.var/app/com.heroicgameslauncher.hgl/config/heroic" ] && heroic_kind="${heroic_kind:+$heroic_kind + }flatpak"
     irori_kind=""
-    # Irori's config folders, same order and conditions as irori_roots
-    # (relocated IRORI_HOME first, then native, then Flatpak); inlined because
-    # this runs before detection.sh defines irori_roots.
-    [ -n "${IRORI_HOME:-}" ] && [[ "$IRORI_HOME" == /* ]] && [ -d "$IRORI_HOME/config" ] && irori_kind="relocated"
+    # Irori's config folders, same order and conditions as irori_roots:
+    # a relocated IRORI_HOME first (the shared irori_home_root check), then
+    # native, then Flatpak.
+    irori_home_root config >/dev/null && irori_kind="relocated"
     [ -d "$(xdg_home config)/irori" ] && irori_kind="${irori_kind:+$irori_kind + }native"
     [ -d "$HOME/.var/app/app.irori.Irori/config/irori" ] && irori_kind="${irori_kind:+$irori_kind + }flatpak"
     steam_kind=""

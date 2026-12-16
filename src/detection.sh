@@ -785,9 +785,9 @@ irori_roots() {
     # <root>/config with no "irori" folder of its own, and Irori gives it
     # precedence over the default folders. Irori's other portable layouts
     # aren't covered: the script only knows these.
-    local native
-    if [ -n "${IRORI_HOME:-}" ] && [[ "$IRORI_HOME" == /* ]] && [ -d "$IRORI_HOME/config" ]; then
-        printf 'relocated\t%s\n' "${IRORI_HOME%/}/config"
+    local native root
+    if root="$(irori_home_root config)"; then
+        printf 'relocated\t%s\n' "$root/config"
     fi
     native="$(xdg_home config)/irori"
     [ -d "$native" ] && printf 'native\t%s\n' "$native"
@@ -803,9 +803,9 @@ irori_cache_roots() {
     # config folder holds its libraries. A relocated IRORI_HOME's cache is
     # <root>/cache. As for irori_roots, XDG_CACHE_HOME moves the native
     # folder and Irori's other portable layouts aren't covered.
-    local v native
-    if [ -n "${IRORI_HOME:-}" ] && [[ "$IRORI_HOME" == /* ]] && [ -d "$IRORI_HOME/cache" ]; then
-        printf 'relocated\t%s\n' "${IRORI_HOME%/}/cache"
+    local v native root
+    if root="$(irori_home_root cache)"; then
+        printf 'relocated\t%s\n' "$root/cache"
     fi
     v="${XDG_CACHE_HOME:-}"; [[ "$v" == /* ]] || v="$HOME/.cache"
     native="${v%/}/irori"

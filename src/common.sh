@@ -293,3 +293,18 @@ xdg_home() {
     fi
     printf '%s\n' "${v%/}"
 }
+
+# Usage: irori_home_root <config|cache>
+# The relocated Irori root IRORI_HOME points at, when it's a usable one: set,
+# absolute, and holding the given subfolder — Irori keeps config and cache
+# under one root, with no "irori" folder of their own. Prints the root with no
+# trailing slash; prints nothing and returns 1 otherwise. Irori gives
+# IRORI_HOME precedence over its default folders and the script honours that;
+# a relative value is ignored, as the XDG ones are.
+irori_home_root() {
+    local sub="$1"
+    if [ -z "${IRORI_HOME:-}" ] || [[ "$IRORI_HOME" != /* ]] || [ ! -d "$IRORI_HOME/$sub" ]; then
+        return 1
+    fi
+    printf '%s' "${IRORI_HOME%/}"
+}
