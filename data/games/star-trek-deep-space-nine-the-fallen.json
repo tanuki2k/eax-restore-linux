@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema.json",
+  "name": "Star Trek: Deep Space Nine - The Fallen",
+  "description": "Star Trek: Deep Space Nine - The Fallen is a singleplayer third-person shooter game in the Star Trek series.",
+  "released": "2000-11",
+  "exe": "DS9.exe",
+  "marker_files": ["DS9.u", "DS9.int"],
+  "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["1.0", "2.0"] },
+  "sources": [
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Star_Trek:_Deep_Space_Nine_-_The_Fallen"
+    },
+    {
+      "title": "TrekCore: The Fallen support",
+      "url": "https://gaming.trekcore.com/thefallen/support.html"
+    },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
+  "notes": "The game installs only a basic audio driver. For EAX, copy Msseax2.m3d from its redist\\win32\\extras folder to redist\\win32, then pick the EAX 2 driver in the Audio options (per TrekCore)."
+}

@@ -732,6 +732,48 @@
       ]
     },
     {
+      "id": "bioshock-legacy-edition",
+      "name": "BioShock: Legacy Edition",
+      "description": "BioShock: Legacy Edition is a singleplayer first-person shooter and immersive sim game, a remaster of 2007's BioShock.",
+      "released": "2016-09-13",
+      "exe": "BioshockHD.exe",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 409710,
+          "store_details": "Steam also gives you the original 2007 BioShock with this purchase (per PCGamingWiki).",
+          "compatibility": "unsupported",
+          "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed (per PCGamingWiki)."
+        },
+        "gog": {
+          "id": 1269268081,
+          "store_details": "GOG sells it as BioShock Remastered.",
+          "compatibility": "unsupported",
+          "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed (per PCGamingWiki)."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed (per PCGamingWiki).",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam store page",
+          "url": "https://store.steampowered.com/app/409710/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/BioShock_Remastered"
+        },
+        {
+          "title": "Wikipedia: BioShock: The Collection",
+          "url": "https://en.wikipedia.org/wiki/BioShock:_The_Collection"
+        }
+      ],
+      "notes": "If you also own the original 2007 BioShock, that one has EAX."
+    },
+    {
       "id": "brothers-in-arms-earned-in-blood",
       "name": "Brothers in Arms: Earned in Blood",
       "description": "Brothers in Arms: Earned in Blood is a singleplayer and multiplayer first-person tactical shooter game and the second in the Brothers in Arms series.",
@@ -4556,6 +4598,42 @@
         }
       ],
       "notes": "Also supports A3D, per the Vogons Wiki citation for this title."
+    },
+    {
+      "id": "star-trek-deep-space-nine-the-fallen",
+      "name": "Star Trek: Deep Space Nine - The Fallen",
+      "description": "Star Trek: Deep Space Nine - The Fallen is a singleplayer third-person shooter game in the Star Trek series.",
+      "released": "2000-11",
+      "exe": "DS9.exe",
+      "marker_files": [
+        "DS9.u",
+        "DS9.int"
+      ],
+      "eax": {
+        "api": "directsound3d",
+        "sound_system": "miles",
+        "versions": [
+          "1.0",
+          "2.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Star_Trek:_Deep_Space_Nine_-_The_Fallen"
+        },
+        {
+          "title": "TrekCore: The Fallen support",
+          "url": "https://gaming.trekcore.com/thefallen/support.html"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "notes": "The game installs only a basic audio driver. For EAX, copy Msseax2.m3d from its redist\\win32\\extras folder to redist\\win32, then pick the EAX 2 driver in the Audio options (per TrekCore).",
+      "stores": {},
+      "tested": false
     },
     {
       "id": "star-trek-elite-force-ii",

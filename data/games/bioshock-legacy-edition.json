@@ -1,0 +1,28 @@
+{
+  "$schema": "../schema.json",
+  "name": "BioShock: Legacy Edition",
+  "description": "BioShock: Legacy Edition is a singleplayer first-person shooter and immersive sim game, a remaster of 2007's BioShock.",
+  "released": "2016-09-13",
+  "exe": "BioshockHD.exe",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": {
+      "id": 409710,
+      "store_details": "Steam also gives you the original 2007 BioShock with this purchase (per PCGamingWiki)."
+    },
+    "gog": { "id": 1269268081, "store_details": "GOG sells it as BioShock Remastered." }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed (per PCGamingWiki)."
+  },
+  "sources": [
+    { "title": "Steam store page", "url": "https://store.steampowered.com/app/409710/" },
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/BioShock_Remastered" },
+    {
+      "title": "Wikipedia: BioShock: The Collection",
+      "url": "https://en.wikipedia.org/wiki/BioShock:_The_Collection"
+    }
+  ],
+  "notes": "If you also own the original 2007 BioShock, that one has EAX."
+}
