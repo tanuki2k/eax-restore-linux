@@ -1,0 +1,27 @@
+{
+  "$schema": "../schema.json",
+  "name": "Final Fantasy VIII Remastered",
+  "description": "Final Fantasy VIII Remastered is a singleplayer third-person role-playing game, a remaster of 1999's Final Fantasy VIII.",
+  "released": "2019-09-03",
+  "exe": "FFVIII_LAUNCHER.exe",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 1026680 },
+    "gog": { "id": 1086370078 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the remaster, not the original Final Fantasy VIII, and it isn't documented as having EAX."
+  },
+  "sources": [
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Final_Fantasy_VIII_Remastered"
+    },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
+  "notes": "If you also own the original Final Fantasy VIII, that one has EAX."
+}

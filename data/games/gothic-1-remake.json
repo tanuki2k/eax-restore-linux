@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema.json",
+  "name": "Gothic 1 Remake",
+  "description": "Gothic 1 Remake is a singleplayer third-person action role-playing game, a remake of 2001's Gothic.",
+  "released": "2026-06-05",
+  "exe": "G1R-Win64-Shipping.exe",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 1297900 },
+    "gog": { "id": 1537831577 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the 2026 remake, not the original Gothic, and it has no EAX."
+  },
+  "sources": [
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Gothic_1_Remake" },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
+  "notes": "If you also own the original Gothic, that one has EAX."
+}

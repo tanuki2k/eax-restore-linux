@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "name": "Company of Heroes - Legacy Edition",
+  "description": "Company of Heroes - Legacy Edition is a singleplayer and multiplayer real-time strategy game in the Company of Heroes series.",
+  "released": "2006-09-11",
+  "exe": "RelicCOH.exe",
+  "stores": {
+    "steam": {
+      "id": 4560,
+      "store_details": "Steam sells this only as a bundle with Company of Heroes (per PCGamingWiki)."
+    }
+  },
+  "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["2.0", "3.0", "4.0"] },
+  "sources": [
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Company_of_Heroes" },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

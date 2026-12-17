@@ -2258,6 +2258,42 @@
       ]
     },
     {
+      "id": "final-fantasy-viii-remastered",
+      "name": "Final Fantasy VIII Remastered",
+      "description": "Final Fantasy VIII Remastered is a singleplayer third-person role-playing game, a remaster of 1999's Final Fantasy VIII.",
+      "released": "2019-09-03",
+      "exe": "FFVIII_LAUNCHER.exe",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 1026680,
+          "compatibility": "unsupported",
+          "problem": "This is the remaster, not the original Final Fantasy VIII, and it isn't documented as having EAX."
+        },
+        "gog": {
+          "id": 1086370078,
+          "compatibility": "unsupported",
+          "problem": "This is the remaster, not the original Final Fantasy VIII, and it isn't documented as having EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the remaster, not the original Final Fantasy VIII, and it isn't documented as having EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Final_Fantasy_VIII_Remastered"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "notes": "If you also own the original Final Fantasy VIII, that one has EAX."
+    },
+    {
       "id": "freedom-fighters",
       "name": "Freedom Fighters",
       "description": "Freedom Fighters is a singleplayer and multiplayer third-person squad shooter game.",
@@ -2432,6 +2468,42 @@
         }
       ],
       "tested": false
+    },
+    {
+      "id": "gothic-1-remake",
+      "name": "Gothic 1 Remake",
+      "description": "Gothic 1 Remake is a singleplayer third-person action role-playing game, a remake of 2001's Gothic.",
+      "released": "2026-06-05",
+      "exe": "G1R-Win64-Shipping.exe",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 1297900,
+          "compatibility": "unsupported",
+          "problem": "This is the 2026 remake, not the original Gothic, and it has no EAX."
+        },
+        "gog": {
+          "id": 1537831577,
+          "compatibility": "unsupported",
+          "problem": "This is the 2026 remake, not the original Gothic, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the 2026 remake, not the original Gothic, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Gothic_1_Remake"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "notes": "If you also own the original Gothic, that one has EAX."
     },
     {
       "id": "half-life",
