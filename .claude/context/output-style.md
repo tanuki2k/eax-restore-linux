@@ -30,6 +30,8 @@ for a new call site.
   `print_task` under the phase progress bar; `run_with_spinner` and
   `fetch_with_progress` wrap a slow command or download; `tool_gate` is a Tools
   item's opening "Continue?"; `print_run_summary` closes a run.
+- `print_copy_heading "Where" ["note"]` and `print_copy_value ["Label:"] "value"` are for text the player
+  pastes elsewhere, such as the manual DLL override.
 - `print_status "text" [COLOR=CYAN]` — an ` -> ` arrow sub-step/result line.
 - `print_detected "Label" "value"` — the ` -> Label: value` line (label in GREEN)
   reporting what auto-detection found, right before the `confirm` asking whether

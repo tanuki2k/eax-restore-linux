@@ -512,18 +512,27 @@ impl Panel {
             (false, None) => line(Check::Unknown, "Arch", "unknown, using 32-bit".into()),
         });
 
-        let shared = f
+        let shared = if f
             .heroic
             .as_ref()
-            .is_some_and(|h| h.source == Some(crate::engine::detect::PrefixSource::Shared));
+            .is_some_and(|h| h.source == Some(crate::engine::detect::PrefixSource::Shared))
+        {
+            Some("Heroic's shared one")
+        } else if f
+            .irori
+            .as_ref()
+            .is_some_and(|i| i.source == Some(crate::engine::irori::PrefixSource::Global))
+        {
+            Some("Irori's global one")
+        } else {
+            None
+        };
         out.push(match &f.prefix {
             // Other games run in it too, and get the same DLLs in system32.
-            Some(p) if shared => line(
-                Check::Warn,
-                "Prefix",
-                format!("{}, Heroic's shared one", tilde(p)),
-            ),
-            Some(p) => line(Check::Ok, "Prefix", tilde(p)),
+            Some(p) => match shared {
+                Some(whose) => line(Check::Warn, "Prefix", format!("{}, {whose}", tilde(p))),
+                None => line(Check::Ok, "Prefix", tilde(p)),
+            },
             None => line(Check::Fail, "Prefix", "none yet: run the game once".into()),
         });
         if f.prefix.is_some() {
@@ -1974,6 +1983,31 @@ mod tests {
             .find(|line| line.label == "Store")
             .unwrap();
         assert_eq!(store.value, "GOG, through Irori");
+    }
+
+    #[test]
+    fn a_game_on_iroris_global_prefix_warns_that_others_share_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let mut p = ready(&home);
+        p.facts.prefix = Some(home.join("Prefixes/Global"));
+        p.facts.irori = Some(crate::engine::irori::IroriGame {
+            prefix: p.facts.prefix.clone(),
+            source: Some(crate::engine::irori::PrefixSource::Global),
+            gog_app: "100".into(),
+            id: "100".into(),
+            title: "Test Game".into(),
+            root: home.join(".config/irori"),
+            library: crate::engine::irori::Library::Gog,
+        });
+
+        let prefix = p
+            .status_lines()
+            .into_iter()
+            .find(|line| line.label == "Prefix")
+            .unwrap();
+        assert!(matches!(prefix.level, Check::Warn));
+        assert!(prefix.value.ends_with(", Irori's global one"));
     }
 
     #[test]

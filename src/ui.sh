@@ -251,6 +251,18 @@ print_link() {
     printf '  %b%s%b\n' "$DIM${1:+  }" "$2" "$NC"
 }
 
+# Usage: print_copy_heading "Where" ["note"]
+# Usage: print_copy_value ["Label:"] "value"
+# Something the player types or pastes elsewhere: a bold "Where note:" line,
+# then each value in CYAN, printed as given.
+print_copy_heading() {
+    echo -e "${BOLD}${1}${NC}${2:+ $2}:"
+}
+print_copy_value() {
+    if [ $# -gt 1 ]; then printf '%-6s ' "$1"; shift; fi
+    echo -e "${CYAN}${1}${NC}"
+}
+
 # Usage: print_detected "Label" "value"
 # A " -> Label: value" line reporting what auto-detection found, with the
 # label in GREEN, just before the confirm that asks whether to use it (e.g.
@@ -645,7 +657,7 @@ paged_select() {
     done
 }
 
-# Usage: print_key_option "[S]can your Steam and GOG libraries"
+# Usage: print_key_option "[S]can your game libraries"
 # One row of a letter menu, where the bracketed letter is what to type. Same
 # indent as print_option; the caller owns the header, blank lines and prompt.
 print_key_option() {

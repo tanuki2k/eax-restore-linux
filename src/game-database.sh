@@ -353,20 +353,25 @@ prompt_installed_game() {
     local -a paths=()
     local p
     print_task "Looking for games installed with this script"
-    scan_with_spinner "Checking your Steam and GOG game folders" installed_game_dirs
+    scan_with_spinner "Checking your game folders" installed_game_dirs
     while IFS= read -r p; do [ -n "$p" ] && paths+=("$p"); done <<< "$SCAN_RESULT"
     [ ${#paths[@]} -eq 0 ] && return 1
 
-    # One line per game, its name and storefront like the library scan's
-    # list; a folder is added only under entries that would otherwise read
+    # One line per game, its name and launcher like the library scan's list
+    # (the store, GOG, when no launcher records the folder); a folder is added only under entries that would otherwise read
     # the same, and shown on its own for a folder that can't be placed.
-    local i
+    local i via
     local -a labels=() details=()
     local -A seen=()
     for i in "${!paths[@]}"; do
         if identify_game_dir "${paths[$i]}" && [ -n "$GAME_ID_NAME" ]; then
             labels[i]="$GAME_ID_NAME"
-            details[i]="(Steam)"; [ "$GAME_ID_STORE" == "gog" ] && details[i]="(GOG)"
+            details[i]="(Steam)"
+            if [ "$GAME_ID_STORE" == "gog" ]; then
+                # In a subshell, since launchers_for_dir reads GAME_DIR.
+                via="$(GAME_DIR="${paths[$i]}"; launchers_for_dir 2>/dev/null | paste -sd, -)"
+                details[i]="(${via:-GOG})"; details[i]="${details[i]//,/, }"
+            fi
         else
             labels[i]="${paths[$i]}"; details[i]=""
         fi

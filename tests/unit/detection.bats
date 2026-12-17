@@ -79,3 +79,16 @@ setup() {
     run prompt_installed_game <<< "1"
     [[ "$output" == *"[M]anually"* && "$output" == *"[B]rowse"* ]]
 }
+
+@test "prompt_installed_game: a GOG install is named by the launchers that record it" {
+    installed_game_dirs() { echo "$BATS_TEST_TMPDIR/game"; }
+    scan_with_spinner() { SCAN_RESULT="$($2)"; }
+    identify_game_dir() { GAME_ID_STORE="gog"; GAME_ID_NAME="Fallout Tactics"; }
+    paged_select() { printf '%s\n' "${PAGED_DETAILS[@]}" > "$BATS_TEST_TMPDIR/details"; PAGED_CHOICE=1; }
+    launchers_for_dir() { printf '%s\n' Heroic Irori; }
+    prompt_installed_game > /dev/null
+    [ "$(cat "$BATS_TEST_TMPDIR/details")" == "(Heroic, Irori)" ]
+    launchers_for_dir() { :; }
+    prompt_installed_game > /dev/null
+    [ "$(cat "$BATS_TEST_TMPDIR/details")" == "(GOG)" ]
+}

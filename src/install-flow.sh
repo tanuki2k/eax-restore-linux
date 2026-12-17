@@ -486,16 +486,16 @@ EOF
 
         OVERRIDE_VALUE="${PRIMARY_DLL_NAME}=n,b"
         if [ "$LAUNCHER_TYPE" == "1" ]; then
-            echo -e "${BOLD}Steam Launch Options:${NC}"
-            echo -e "${CYAN}WINEDLLOVERRIDES=\"$OVERRIDE_VALUE\" %command%${NC}"
+            print_copy_heading "Steam Launch Options"
+            print_copy_value "WINEDLLOVERRIDES=\"$OVERRIDE_VALUE\" %command%"
         elif [ "$LAUNCHER_TYPE" == "3" ]; then
-            echo -e "${BOLD}Irori's DLL overrides (Compatibility layer -> DLL overrides):${NC}"
-            echo -e "DLL:   ${CYAN}${PRIMARY_DLL_NAME}${NC}"
-            echo -e "Mode:  ${CYAN}n,b${NC}"
+            print_copy_heading "Irori's DLL overrides" "(Compatibility layer -> DLL overrides)"
+            print_copy_value "DLL:" "$PRIMARY_DLL_NAME"
+            print_copy_value "Mode:" "n,b"
         else
-            echo -e "${BOLD}Heroic Environment Variable:${NC}"
-            echo -e "Name:  ${CYAN}WINEDLLOVERRIDES${NC}"
-            echo -e "Value: ${CYAN}$OVERRIDE_VALUE${NC}"
+            print_copy_heading "Heroic Environment Variable"
+            print_copy_value "Name:" "WINEDLLOVERRIDES"
+            print_copy_value "Value:" "$OVERRIDE_VALUE"
         fi
     fi
     print_cpu_limit_instructions
