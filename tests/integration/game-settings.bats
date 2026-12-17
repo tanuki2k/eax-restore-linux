@@ -18,6 +18,15 @@ install_profile() {
     grep -q "INSTALLATION COMPLETE" "$OUT" || { tail -30 "$OUT"; false; }
 }
 
+@test "a typed path asks to continue with the game, and No installs nothing" {
+    # main menu back from the No, then quit
+    answers "$BATS_TEST_TMPDIR/in" m "" "$GAME" "" "" "" n q
+    run_script "$BATS_TEST_TMPDIR/in"
+    plain | grep -q "Continue with this game?" || { tail -30 "$OUT"; false; }
+    [ ! -e "$GAME/.eax-restore-manifest.txt" ]
+    [ "$(cat "$GAME/dsound.dll")" == "original dsound" ]
+}
+
 @test "install applies the audio setting and the picked optional setting" {
     install_profile
     [ "$(config_get_ini Audio UseEAX)" == "1" ]
@@ -165,6 +174,7 @@ two_copies_world() {
     answers "$BATS_TEST_TMPDIR/in" n
     EAX_RESTORE_ACTION=optional-settings EAX_RESTORE_GAME_DIR="$GAME" run_script "$BATS_TEST_TMPDIR/in"
     plain | grep -q "GAME SETTINGS"
+    ! plain | grep -q "Continue with this game?"
 }
 
 # $1: what the fixture's settings.ini is replaced with before uninstall.

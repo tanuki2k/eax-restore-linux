@@ -2211,6 +2211,21 @@ show_profile_if_unseen() {
     return 0
 }
 
+# Usage: check_found_game <id> <steam|gog> <acf_file|install_root>
+# What the prefix step does once it knows which game it has: the profile, the
+# EAX checks, then the scan's "Continue with this game?" for a profile first
+# shown here. No sets RESTART_REQUESTED. Not asked in Tools or uninstall.
+check_found_game() {
+    local seen="$SCANNED_NOTES_SHOWN"
+    show_profile_if_unseen "$1" "$2"
+    confirm_continue_if_eax_impossible "$@"
+    [ -z "$seen" ] && [ -n "$SCANNED_NOTES_SHOWN" ] || return 0
+    # "Install anyway?" already asked it.
+    [ -z "$RESTART_REQUESTED$BUILT_IN_CONFIRMED" ] || return 0
+    wants_installed_list && return 0
+    confirm "Continue with this game?" || RESTART_REQUESTED=1
+}
+
 folder_names_audio_api() {
     # Usage: folder_names_audio_api <dir>
     # True when an .exe or .dll directly in <dir> names an audio API (the same
@@ -2733,8 +2748,7 @@ _env_verify_steam_prefix() {
                     [ -f "$ACF_FILE" ] && GAME_NAME=$(acf_value "$ACF_FILE" name)
                     [ -z "$GAME_NAME" ] && GAME_NAME="AppID $APPID"
                 fi
-                show_profile_if_unseen "$APPID" "steam"
-                confirm_continue_if_eax_impossible "$APPID" "steam" "$ACF_FILE"
+                check_found_game "$APPID" "steam" "$ACF_FILE"
                 # User chose to go back and pick a different game — unwind
                 # to the config flow's Step 1-2 loop.
                 [ -n "$RESTART_REQUESTED" ] && return
@@ -3005,8 +3019,7 @@ _env_verify_wine_prefix() {
                 [ -n "$install_path" ] && GAME_NAME="$(basename "$install_path")"
                 [ -z "$GAME_NAME" ] && GAME_NAME="GOG ID $gog_id_for_profile"
             fi
-            show_profile_if_unseen "$gog_id_for_profile" "gog"
-            confirm_continue_if_eax_impossible "$gog_id_for_profile" "gog" "$(game_install_root)"
+            check_found_game "$gog_id_for_profile" "gog" "$(game_install_root)"
             # User chose to go back and pick a different game — unwind to
             # the config flow's Step 1-2 loop.
             [ -n "$RESTART_REQUESTED" ] && return 1

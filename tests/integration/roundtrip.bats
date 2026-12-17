@@ -184,6 +184,7 @@ make_side_by_side_world() {
     make_side_by_side_world
     snapshot "$BATS_TEST_TMPDIR/before"
     install_answers "$BATS_TEST_TMPDIR/in"; echo "" >> "$BATS_TEST_TMPDIR/in"
+    sed -i '6a\\' "$BATS_TEST_TMPDIR/in"   # "Continue with this game?"
     run_script "$BATS_TEST_TMPDIR/in"
     grep -q "INSTALLATION COMPLETE" "$OUT" || { tail -40 "$OUT"; false; }
     [ "$(cat "$ROOT/bin/dsound.dll")" == "fake DSOAL dsound Win32" ]

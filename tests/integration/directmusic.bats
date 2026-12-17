@@ -16,7 +16,7 @@ setup() {
 
 # The answers of a profile install, with Enter for DirectMusic's question.
 install_with_directmusic() {
-    answers "$BATS_TEST_TMPDIR/in" m "" "$GAME" "" "" "" "" "" "" "" "" "" n "" "" "" "" "" "" "" "" y 1 "" "" ""
+    answers "$BATS_TEST_TMPDIR/in" m "" "$GAME" "" "" "" "" "" "" "" "" "" "" n "" "" "" "" "" "" "" "" y 1 "" "" ""
     run_script "$BATS_TEST_TMPDIR/in"
     grep -q "INSTALLATION COMPLETE" "$OUT" || { tail -40 "$OUT"; false; }
 }
@@ -60,7 +60,7 @@ install_with_directmusic() {
 
     # Yes to the advanced tweaks, then No to EAX Unified and the limits, Yes to DirectMusic.
     make_profile_world
-    answers "$BATS_TEST_TMPDIR/in" m "" "$GAME" "" "" "" "" "" "" "" "" "" "" n "" "" "" y "" "" y "" "" "" "" "" y 1 "" "" ""
+    answers "$BATS_TEST_TMPDIR/in" m "" "$GAME" "" "" "" "" "" "" "" "" "" "" "" n "" "" "" y "" "" y "" "" "" "" "" y 1 "" "" ""
     run_script "$BATS_TEST_TMPDIR/in"
     grep -q "INSTALLATION COMPLETE" "$OUT" || { tail -40 "$OUT"; false; }
     grep -q "Install DirectMusic?" "$OUT"
@@ -72,7 +72,7 @@ install_with_directmusic() {
     DB_FILE="$BATS_TEST_TMPDIR/openal-db.json"
     jq '.games[0] |= (del(.game_config) | .eax.api = "openal" | .install = {tweaks: ["directmusic"]})' \
         "$REPO_ROOT/tests/fixtures/game-database.json" > "$DB_FILE"
-    answers "$BATS_TEST_TMPDIR/in" m "" "$GAME" "" "" "" "" "" "" "" "" "" n "" "" "" "" "" "" "" "" ""
+    answers "$BATS_TEST_TMPDIR/in" m "" "$GAME" "" "" "" "" "" "" "" "" "" "" n "" "" "" "" "" "" "" "" ""
     run_script "$BATS_TEST_TMPDIR/in"
     grep -q "INSTALLATION COMPLETE" "$OUT" || { tail -40 "$OUT"; false; }
     grep -q "Install DirectMusic?" "$OUT"

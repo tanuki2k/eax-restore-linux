@@ -98,7 +98,7 @@ irori_cpu_db() {
     make_irori_world; fake_threads 16; irori_cpu_db
     snapshot "$BATS_TEST_TMPDIR/before"
     answers "$BATS_TEST_TMPDIR/in" m "" "$GAME" \
-        "" "" \
+        "" "" "" \
         "" "" \
         "" "" \
         "" "" \

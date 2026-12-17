@@ -29,7 +29,7 @@ cpu_db() {
 # CPU question isn't asked and its answer lands on the next default prompt.
 cpu_install_answers() {
     answers "$1" m "" "$GAME" \
-        "" "" "" \
+        "" "" "" "" \
         "" "" \
         "" "" \
         "" "" \
@@ -99,7 +99,7 @@ setup() {
     local conf="$HOME/.config/heroic/GamesConfig/$HEROIC_ID.json"
     snapshot "$BATS_TEST_TMPDIR/before"
     answers "$BATS_TEST_TMPDIR/in" m "" "$GAME" \
-        "" "" \
+        "" "" "" \
         "" "" \
         "" "" \
         "" "" \

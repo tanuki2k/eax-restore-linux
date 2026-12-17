@@ -151,7 +151,7 @@ uninstall_answers() {
 # is followed by an "Apply?" question in some versions of the script, not others.
 profile_install_answers() {
     answers "$1" m "" "$GAME" \
-        "" "" "" \
+        "" "" "" "" \
         "" "" \
         "" "" \
         "" \

@@ -17,7 +17,7 @@ setup() {
 # Settings' answers, with the boost question (the first of $2) after the override.
 boost_answers() {
     answers "$1" m "" "$GAME" \
-        "" "" "" \
+        "" "" "" "" \
         "" "" \
         "" "" \
         "" \
