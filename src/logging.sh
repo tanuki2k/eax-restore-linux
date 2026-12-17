@@ -100,7 +100,7 @@ write_log_summary() {
         echo "Last step:       ${last_section:-none}"
         [ -n "$GAME_NAME" ] && echo "Game name:       $GAME_NAME"
         echo "Game folder:     ${GAME_DIR:-not set}"
-        echo "Launcher:        $(case "$LAUNCHER_TYPE" in 1) echo "Steam (AppID ${APPID:-unknown})";; 2) echo "Non-Steam / ${SCANNED_LAUNCHER:-${WINE_LAUNCHER:-Heroic}}${HEROIC_APP_NAME:+ (app $HEROIC_APP_NAME)}";; *) echo "not detected";; esac)"
+        echo "Launcher:        $(case "$LAUNCHER_TYPE" in 1) echo "Steam (AppID ${APPID:-unknown})";; 2) echo "Non-Steam / ${SCANNED_LAUNCHER:-${WINE_LAUNCHER:-Heroic}}${HEROIC_APP_NAME:+ (app $HEROIC_APP_NAME)}";; 3) echo "Irori${IRORI_GAME_ID:+ (app $IRORI_GAME_ID)}";; *) echo "not detected";; esac)"
         echo "Prefix:          ${PREFIX_PATH:-not set}"
         echo "Runner:          ${runner:-unknown}${IS_PROTON:+ (IS_PROTON=$IS_PROTON)}"
         [ "$LAUNCHER_TYPE" == "1" ] && echo "Steam library:   ${STEAM_LIBRARY:-unknown}${STEAM_DIR:+ (STEAM_DIR=$STEAM_DIR)}"

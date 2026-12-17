@@ -43,3 +43,10 @@ setup() {
     write_log_header
     grep -qE 'Irori install:[[:space:]]+not found' "$EAX_LOG_FILE"
 }
+
+@test "write_log_summary: names Irori as an Irori game's launcher" {
+    source <(sed -n '/^write_log_summary()/,/^}/p' "$REPO_ROOT/src/logging.sh")
+    LAUNCHER_TYPE=3 IRORI_GAME_ID=100 EAX_LOG_FILE="$BATS_TEST_TMPDIR/run.log"
+    write_log_summary 0
+    grep -qE '^Launcher:[[:space:]]+Irori \(app 100\)$' "$EAX_LOG_FILE"
+}
