@@ -22,7 +22,7 @@ export const ALSOFT: { group: "reverb" | "general"; key: string }[] = [
 ];
 
 export const PLACED: Record<Section, string[]> = {
-  general: ["name", "description", "released", "exe", "notes", "sources"],
+  general: ["name", "description", "released", "exe", "marker_files", "notes", "sources"],
   eax: ["compatibility", "eax.problem", "eax.fix", "eax.api", "eax.versions", "eax.built_in", "eax.sound_system"],
   stores: STORE_FIELDS.map((k) => `stores.${k}`),
   // One array in the file, ticked on two tabs: `install.tweaks` is listed once, under the first.

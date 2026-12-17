@@ -19,6 +19,7 @@
     <SchemaField {ctx} schema={field("released")} name="released" path={["released"]} />
     <SchemaField {ctx} schema={field("exe")} name="exe" path={["exe"]} />
   </div>
+  <SchemaField {ctx} schema={field("marker_files")} name="marker_files" path={["marker_files"]} />
 </Section>
 <Section title={p.player[0]} why={p.player[1]}>
   <SchemaField {ctx} schema={field("notes")} name="notes" path={["notes"]} />
