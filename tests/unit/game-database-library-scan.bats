@@ -62,6 +62,18 @@ JSON
     [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'Known Game' -- '(Heroic)')" ]
 }
 
+@test "a game added to Heroic by hand is matched by its exe" {
+    write_db <<'JSON'
+{"schema_version":3,"games":[{"id":"rune","name":"Rune","exe":"rune.exe","stores":{"gog":{"id":5}}}]}
+JSON
+    mkdir -p "$HOME/Games/Rune/System" "$HOME/.config/heroic/sideload_apps"
+    touch "$HOME/Games/Rune/System/Rune.exe"
+    printf '{"games":[{"title":"Rune","install":{"executable":"%s"}},{"title":"Gone","install":{"executable":"/no/rune.exe"}}]}' \
+        "$HOME/Games/Rune/System/Rune.exe" > "$HOME/.config/heroic/sideload_apps/library.json"
+    run scan_game_libraries
+    [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'Rune' -- '(Heroic)')" ]
+}
+
 @test "a game whose folder is gone, or that the database lacks, is not listed" {
     acf 400 "No Folder" "Missing"
     acf 999 "Not In Database" "Other"; mkdir -p "$STEAM/steamapps/common/Other"

@@ -743,12 +743,24 @@ _scan_irori_games() {
     done <<< "$record_files"
 }
 
-# Database games that Lutris, Bottles or Faugus run: by the GOG install's own
+# The Windows games added to Heroic by hand ("Add Game"), as
+# wine_launcher_records lines: launcher, title, exe.
+_scan_heroic_sideloads() {
+    local root exe title
+    while IFS=$'\t' read -r _ root; do
+        [ -f "$root/sideload_apps/library.json" ] || continue
+        while IFS=$'\x1f' read -r title exe; do
+            [[ "${exe,,}" == *.exe ]] && [ -f "$exe" ] && printf 'Heroic\x1f%s\x1f%s\n' "$title" "$exe"
+        done < <(jq -r '.games[]? | [.title // "", .install.executable // ""] | join("\u001f")' "$root/sideload_apps/library.json" 2>/dev/null)
+    done < <(heroic_roots)
+}
+
+# Database games that Lutris, Bottles, Faugus or a Heroic "Add Game" run: by the GOG install's own
 # goggame-<id>.info when it has one, else by the database's exe name. vias[]
 # gets the launcher's name.
 _scan_wine_launcher_games() {
     local records
-    records="$(wine_launcher_records)"
+    records="$(wine_launcher_records; _scan_heroic_sideloads)"
     [ -n "$records" ] || return 0
     # One line for each launcher that has games, naming what is read, as
     # Heroic's does.
@@ -776,6 +788,12 @@ _scan_wine_launcher_games() {
             [[ -v exe_ids[$lower] ]] || continue
             IFS=$'\x1f' read -r store id <<< "${exe_ids[$lower]}"
         fi
+        # Heroic's own records may already have listed this folder.
+        local n dup=0
+        for n in "${!paths[@]}"; do
+            [ "$launcher" == "Heroic" ] && [ "${vias[$n]}:${paths[$n]}" == "Heroic:$path" ] && dup=1
+        done
+        [ "$dup" -eq 1 ] && continue
         if [ "$store" == "gog" ]; then name="${gog_names[$id]:-}"; else name="${steam_names[$id]:-}"; fi
         names+=("${name:-$title}")
         meta_names+=("${title:-$name}")

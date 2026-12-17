@@ -490,6 +490,24 @@ pub fn installed_titles(home: &Path) -> Vec<Title> {
     out
 }
 
+/// The Windows games added to Heroic by hand ("Add Game"): no store ID, so
+/// they are matched the way a Wine launcher's games are.
+fn heroic_sideloads(home: &Path) -> Vec<(&'static str, PathBuf)> {
+    let mut out = Vec::new();
+    for root in heroic_roots(home) {
+        let Some(v) = read_json(&root.join("sideload_apps/library.json")) else {
+            continue;
+        };
+        for g in v["games"].as_array().into_iter().flatten() {
+            let exe = PathBuf::from(g["install"]["executable"].as_str().unwrap_or(""));
+            if exe.to_string_lossy().to_lowercase().ends_with(".exe") && exe.is_file() {
+                out.push(("Heroic", exe));
+            }
+        }
+    }
+    out
+}
+
 /// Database games Lutris, Bottles or Faugus run: by the GOG install's own
 /// goggame-<id>.info when the database knows that ID, else by the exe name
 /// (`exe_ids`: lowercased exe to the store and ID, GOG's when the game has
@@ -500,15 +518,17 @@ pub fn scan_wine_launchers(
     exe_ids: &std::collections::BTreeMap<String, (StoreKind, String)>,
 ) -> Vec<Found> {
     let mut out = Vec::new();
-    for g in crate::engine::wine_launchers::records(home) {
-        let dir = g.exe.parent().unwrap_or(&g.exe).to_path_buf();
+    let wine = crate::engine::wine_launchers::records(home)
+        .into_iter()
+        .map(|g| (g.launcher, g.exe));
+    for (launcher, game_exe) in wine.chain(heroic_sideloads(home)) {
+        let dir = game_exe.parent().unwrap_or(&game_exe).to_path_buf();
         let gog = crate::engine::identify::identify_game_dir(&dir, home)
             .filter(|i| i.store == crate::engine::identify::Store::Gog && gog_ids.contains(&i.id));
         let (store, id, path) = match gog {
             Some(i) => (StoreKind::Gog, i.id, i.root),
             None => {
-                let exe = g
-                    .exe
+                let exe = game_exe
                     .file_name()
                     .map(|n| n.to_string_lossy().to_lowercase())
                     .unwrap_or_default();
@@ -522,7 +542,7 @@ pub fn scan_wine_launchers(
             store,
             id,
             path,
-            via: g.launcher,
+            via: launcher,
         });
     }
     out
@@ -1505,6 +1525,25 @@ pub(crate) mod tests {
             live_manifest_dirs(w.home.path(), &w.state_file()),
             BTreeSet::from([w.p("Games/Irori/Gamma"), w.p("mnt/games/Irori/Delta")])
         );
+    }
+
+    #[test]
+    fn a_game_added_to_heroic_by_hand_is_found_by_its_exe() {
+        let w = World::new();
+        w.write("Games/Rune/System/Rune.exe", "");
+        w.write(
+            ".config/heroic/sideload_apps/library.json",
+            &format!(
+                r#"{{"games":[{{"title":"Rune","install":{{"executable":"{}"}}}},
+                    {{"title":"Gone","install":{{"executable":"/no/Rune.exe"}}}}]}}"#,
+                w.p("Games/Rune/System/Rune.exe").display()
+            ),
+        );
+        let exe_ids = [("rune.exe".to_string(), (StoreKind::Steam, "5".to_string()))].into();
+        let found = scan_wine_launchers(w.home.path(), &Default::default(), &exe_ids);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].via, "Heroic");
+        assert_eq!(found[0].path, w.p("Games/Rune/System"));
     }
 
     #[test]
