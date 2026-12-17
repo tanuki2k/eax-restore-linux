@@ -60,12 +60,20 @@ if [ -n "$SETTINGS_TOOL_MODE" ]; then
         break
     done
 
-    APPID=""; HEROIC_APP_NAME=""; PREFIX_PATH=""; LAUNCHER_TYPE=""
+    APPID=""; HEROIC_APP_NAME=""; IRORI_APP_NAME=""; IRORI_STORE=""; IRORI_GAME_ID=""; IRORI_ROOT=""; IRORI_RUNNER=""; PREFIX_PATH=""; LAUNCHER_TYPE=""
     GAME_NAME="$(basename "$GAME_DIR")"; GAME_INSTALL_ROOT=""
     if identify_game_dir "$GAME_DIR"; then
         [ -n "$GAME_ID_NAME" ] && GAME_NAME="$GAME_ID_NAME"
         GAME_INSTALL_ROOT="$GAME_ID_ROOT"
         if [ "$GAME_ID_STORE" == "steam" ]; then LAUNCHER_TYPE="1"; APPID="$GAME_ID"
+        elif [ -n "$GAME_ID" ] && [ -n "$(find_irori_gog_id "$GAME_ID_ROOT")" ]; then
+            # In Irori's library too, so the launcher that would hold the
+            # game's overrides is Irori's, not Heroic's. The record's own
+            # config root and app name fill Irori's variables the way
+            # detection's do, so the override target and the run log can
+            # name the game in Irori.
+            LAUNCHER_TYPE="3"; IRORI_APP_NAME="$GAME_ID"; IRORI_STORE="gog"; IRORI_RUNNER="gog"
+            IFS=$'\t' read -r IRORI_ROOT IRORI_GAME_ID <<< "$(find_irori_gog_record "$GAME_ID_ROOT")"
         else LAUNCHER_TYPE="2"; HEROIC_APP_NAME="$GAME_ID"; fi
     fi
     while IFS= read -r line; do

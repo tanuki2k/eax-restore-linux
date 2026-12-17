@@ -184,3 +184,34 @@ sel() { parse_selection "$1" "$2"; local i out=""; for ((i = 1; i <= $1; i++)); 
     parse_selection 3 "^2"
     parse_selection 3 "banana 2"
 }
+
+# ---- irori_home_root ---------------------------------------------------------
+
+@test "irori_home_root: the relocated root when IRORI_HOME holds the subfolder" {
+    local relocated="$BATS_TEST_TMPDIR/relocated"
+    mkdir -p "$relocated/config" "$relocated/cache"
+    IRORI_HOME="$relocated"
+    [ "$(irori_home_root config)" == "$relocated" ]
+    [ "$(irori_home_root cache)" == "$relocated" ]
+    # A trailing slash is dropped, so the folder a caller builds from the root
+    # doesn't end up with a double slash.
+    IRORI_HOME="$relocated/"
+    [ "$(irori_home_root config)" == "$relocated" ]
+}
+
+@test "irori_home_root: nothing and a failure for an unset, relative or missing root" {
+    unset IRORI_HOME
+    run irori_home_root config
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+    # A relative value is ignored, as the XDG ones are.
+    IRORI_HOME="relative/path"
+    run irori_home_root config
+    [ "$status" -eq 1 ]
+    # An absolute root that lacks the subfolder isn't usable for it.
+    mkdir -p "$BATS_TEST_TMPDIR/empty"
+    IRORI_HOME="$BATS_TEST_TMPDIR/empty"
+    run irori_home_root config
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+}

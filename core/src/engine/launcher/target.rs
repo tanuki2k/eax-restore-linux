@@ -3,9 +3,9 @@
 //! `steam_roots`, `steam_localconfig_for_app`, `launcher_override_target`,
 //! `launcher_override_get` and `launcher_override_set`.
 
-use super::heroic::{self, EnvValue};
 use super::vdf::{self, LaunchOptions};
 use super::{faugus, lutris};
+use super::{heroic, EnvValue};
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 
@@ -15,6 +15,7 @@ pub enum Launcher {
     Heroic,
     Faugus,
     Lutris,
+    Irori,
 }
 
 impl Launcher {
@@ -23,6 +24,7 @@ impl Launcher {
         match self {
             Launcher::Steam => "steam",
             Launcher::Heroic => "heroic",
+            Launcher::Irori => "irori",
             Launcher::Faugus => "faugus",
             Launcher::Lutris => "lutris",
         }
@@ -32,6 +34,7 @@ impl Launcher {
         match self {
             Launcher::Steam => "Steam",
             Launcher::Heroic => "Heroic",
+            Launcher::Irori => "Irori",
             Launcher::Faugus => "Faugus",
             Launcher::Lutris => "Lutris",
         }
@@ -41,6 +44,7 @@ impl Launcher {
         match key {
             "steam" => Some(Launcher::Steam),
             "heroic" => Some(Launcher::Heroic),
+            "irori" => Some(Launcher::Irori),
             "faugus" => Some(Launcher::Faugus),
             "lutris" => Some(Launcher::Lutris),
             _ => None,
@@ -51,6 +55,7 @@ impl Launcher {
         match self {
             Launcher::Steam => "com.valvesoftware.Steam",
             Launcher::Heroic => "com.heroicgameslauncher.hgl",
+            Launcher::Irori => "app.irori.Irori",
             Launcher::Faugus => "io.github.Faugus.faugus-launcher",
             Launcher::Lutris => "net.lutris.Lutris",
         }
@@ -182,6 +187,19 @@ impl Target {
         })
     }
 
+    /// An Irori game's target in the Irori config folder `root`, for the game
+    /// ID `id` in library `library`.
+    pub fn irori(root: &Path, library: &str, id: &str) -> Option<Self> {
+        Some(Target {
+            launcher: Launcher::Irori,
+            file: root
+                .join("games")
+                .join(library)
+                .join(format!("{}.json", super::irori::sanitize(id))),
+            id: id.to_string(),
+        })
+    }
+
     pub fn get(&self) -> Held {
         match self.launcher {
             Launcher::Steam => match vdf::get_file(&self.file, &self.id) {
@@ -190,6 +208,11 @@ impl Target {
                 LaunchOptions::Set(s) => Held::Set(s),
             },
             Launcher::Heroic | Launcher::Faugus => self.env(super::OVERRIDE_VAR),
+            Launcher::Irori => match super::irori::get_override(&self.file) {
+                super::EnvValue::NoApp => Held::NoApp,
+                super::EnvValue::Absent => Held::Absent,
+                super::EnvValue::Set(s) => Held::Set(s),
+            },
             Launcher::Lutris => match lutris::get_override(&self.file) {
                 EnvValue::NoApp => Held::NoApp,
                 EnvValue::Absent => Held::Absent,
@@ -203,30 +226,44 @@ impl Target {
         match self.launcher {
             Launcher::Steam => vdf::set_file(&self.file, &self.id, value),
             Launcher::Heroic | Launcher::Faugus => self.set_env(super::OVERRIDE_VAR, value),
+            Launcher::Irori => super::irori::set_override_file(&self.file, value),
             Launcher::Lutris => lutris::set_override_file(&self.file, value),
         }
     }
 
-    /// A Heroic environment variable, a `NAME=value` line in a Faugus game's
-    /// launch arguments, or an entry in a Lutris game's `env` table. Steam
-    /// keeps them in its launch options instead.
+    /// A Heroic, Irori or Faugus environment variable, a `NAME=value` line in a
+    /// Faugus game's launch arguments, or an entry in a Lutris game's `env`
+    /// table. Steam keeps them in its launch options instead.
     pub fn env(&self, var: &str) -> Held {
-        let got = match self.launcher {
-            Launcher::Heroic => heroic::get_env(&self.file, &self.id, var),
-            Launcher::Faugus => faugus::get_env(&self.file, &self.id, var),
-            Launcher::Lutris => lutris::get_env(&self.file, var),
-            Launcher::Steam => EnvValue::NoApp,
-        };
-        match got {
-            EnvValue::NoApp => Held::NoApp,
-            EnvValue::Absent => Held::Absent,
-            EnvValue::Set(s) => Held::Set(s),
+        match self.launcher {
+            Launcher::Heroic => match heroic::get_env(&self.file, &self.id, var) {
+                EnvValue::NoApp => Held::NoApp,
+                EnvValue::Absent => Held::Absent,
+                EnvValue::Set(s) => Held::Set(s),
+            },
+            Launcher::Irori => match super::irori::get_env(&self.file, var) {
+                super::EnvValue::NoApp => Held::NoApp,
+                super::EnvValue::Absent => Held::Absent,
+                super::EnvValue::Set(s) => Held::Set(s),
+            },
+            Launcher::Faugus => match faugus::get_env(&self.file, &self.id, var) {
+                EnvValue::NoApp => Held::NoApp,
+                EnvValue::Absent => Held::Absent,
+                EnvValue::Set(s) => Held::Set(s),
+            },
+            Launcher::Lutris => match lutris::get_env(&self.file, var) {
+                EnvValue::NoApp => Held::NoApp,
+                EnvValue::Absent => Held::Absent,
+                EnvValue::Set(s) => Held::Set(s),
+            },
+            Launcher::Steam => Held::NoApp,
         }
     }
 
     pub fn set_env(&self, var: &str, value: Option<&str>) -> Result<()> {
         match self.launcher {
             Launcher::Heroic => heroic::set_env_file(&self.file, &self.id, var, value),
+            Launcher::Irori => super::irori::set_env_file(&self.file, var, value),
             Launcher::Faugus => faugus::set_env_file(&self.file, &self.id, var, value),
             Launcher::Lutris => lutris::set_env_file(&self.file, var, value),
             Launcher::Steam => {

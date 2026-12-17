@@ -78,6 +78,7 @@ fn bash(script: &str, dir: &Path, env: &[(&str, String)]) -> String {
         // the default folders on both sides.
         .env_remove("XDG_DATA_HOME")
         .env_remove("XDG_CONFIG_HOME")
+        .env_remove("IRORI_HOME")
         .env(
             "PATH",
             format!("{}:{}", stubs().display(), std::env::var("PATH").unwrap()),

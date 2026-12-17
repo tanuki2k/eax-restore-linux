@@ -282,8 +282,8 @@ install_packages() {
 
 # Usage: xdg_home <data|config>
 # $XDG_DATA_HOME or $XDG_CONFIG_HOME, else its default under $HOME. A relative
-# value is ignored, as the XDG spec says. Heroic, Lutris, Bottles and Faugus
-# keep their files there; Steam doesn't follow it.
+# value is ignored, as the XDG spec says. Heroic, Irori, Lutris, Bottles and
+# Faugus keep their files there; Steam doesn't follow it.
 xdg_home() {
     local v
     if [ "$1" == "data" ]; then
@@ -292,4 +292,29 @@ xdg_home() {
         v="${XDG_CONFIG_HOME:-}"; [[ "$v" == /* ]] || v="$HOME/.config"
     fi
     printf '%s\n' "${v%/}"
+}
+
+# Usage: xdg_cache
+# $XDG_CACHE_HOME, else ~/.cache. On the same terms as xdg_home: a relative
+# value is ignored, as the XDG spec says. Irori's native cache folder moves
+# with it.
+xdg_cache() {
+    local v="${XDG_CACHE_HOME:-}"
+    [[ "$v" == /* ]] || v="$HOME/.cache"
+    printf '%s\n' "${v%/}"
+}
+
+# Usage: irori_home_root <config|cache>
+# The relocated Irori root IRORI_HOME points at, when it's a usable one: set,
+# absolute, and holding the given subfolder — Irori keeps config and cache
+# under one root, with no "irori" folder of their own. Prints the root with no
+# trailing slash; prints nothing and returns 1 otherwise. Irori gives
+# IRORI_HOME precedence over its default folders and the script honours that;
+# a relative value is ignored, as the XDG ones are.
+irori_home_root() {
+    local sub="$1"
+    if [ -z "${IRORI_HOME:-}" ] || [[ "$IRORI_HOME" != /* ]] || [ ! -d "$IRORI_HOME/$sub" ]; then
+        return 1
+    fi
+    printf '%s' "${IRORI_HOME%/}"
 }

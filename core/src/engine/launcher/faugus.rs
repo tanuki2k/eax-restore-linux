@@ -5,7 +5,7 @@
 //! the file with four-space indents and no trailing newline, and so does this.
 //! Ports of `faugus_get_env` and `faugus_set_env` in `src/launcher-config.sh`.
 
-use super::heroic::EnvValue;
+use super::EnvValue;
 use anyhow::{bail, Result};
 use serde_json::Value;
 use std::path::Path;

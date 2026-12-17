@@ -1,5 +1,6 @@
-//! Finds what is on this machine: Steam, Heroic, Lutris, Bottles and Faugus game folders, and the folders
-//! holding a live install (`.eax-restore-manifest.txt`). A port of the Bash
+//! Finds what is on this machine: Steam, Heroic, Irori, Lutris, Bottles and Faugus
+//! game folders, and the folders holding a live install
+//! (`.eax-restore-manifest.txt`). A port of the Bash
 //! `steam_library_dirs`, `scan_game_libraries` and `find_installed_game_dirs`;
 //! every function takes `home` so tests can use a fake one.
 
@@ -33,7 +34,7 @@ pub struct Found {
     pub id: String,
     /// The store's install folder (the manifest may sit in a subfolder).
     pub path: PathBuf,
-    /// The launcher that runs it: "Steam", "Heroic", "Lutris", "Bottles" or "Faugus".
+    /// The launcher that runs it: "Steam", "Heroic", "Irori", "Lutris", "Bottles" or "Faugus".
     pub via: &'static str,
 }
 
@@ -70,9 +71,10 @@ fn steam_roots(home: &Path) -> Vec<PathBuf> {
 /// Where the library looks for games: the key saved in `Prefs::skipped_sources`
 /// and the name shown. Lutris, Bottles and Faugus are the Wine launchers
 /// `scan_wine_launchers` reads, named by `Found::via`.
-pub const SOURCES: [(&str, &str); 5] = [
+pub const SOURCES: [(&str, &str); 6] = [
     ("steam", "Steam"),
     ("heroic", "Heroic"),
+    ("irori", "Irori"),
     ("lutris", "Lutris"),
     ("bottles", "Bottles"),
     ("faugus", "Faugus"),
@@ -209,6 +211,8 @@ fn install_records(v: &Value, out: &mut Vec<(PathBuf, String)>) {
 }
 
 /// Database games installed through Heroic (GOG ids), from every `installed.json`.
+/// A record whose app name isn't a database GOG ID is still one of theirs when
+/// the install's own goggame-<id>.info says so, the way the script's scan does.
 pub fn scan_heroic(home: &Path, gog_ids: &HashSet<String>) -> Vec<Found> {
     let mut out = Vec::new();
     for root in heroic_roots(home) {
@@ -217,12 +221,165 @@ pub fn scan_heroic(home: &Path, gog_ids: &HashSet<String>) -> Vec<Found> {
             let mut records = Vec::new();
             install_records(&v, &mut records);
             for (path, app) in records {
-                if gog_ids.contains(&app) && path.is_dir() {
+                if !path.is_dir() {
+                    continue;
+                }
+                let (id, path) = match gog_ids.contains(&app) {
+                    true => (app, path),
+                    false => match crate::engine::identify::identify_game_dir(&path, home) {
+                        Some(i) if i.store == crate::engine::identify::Store::Gog => (i.id, i.root),
+                        _ => continue,
+                    },
+                };
+                out.push(Found {
+                    store: StoreKind::Gog,
+                    id,
+                    path,
+                    via: "Heroic",
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| a.id.cmp(&b.id).then(a.path.cmp(&b.path)));
+    out.dedup();
+    out
+}
+
+/// Database games Irori has installed: the ones from its GOG library by GOG ID,
+/// and a sideloaded or imported Epic game by the install's own goggame-<id>.info
+/// when the database knows that ID, else by the exe the record launches
+/// (`exe_ids`). A GOG record whose app name isn't a database ID goes by the
+/// install's own goggame-<id>.info too, so a game the database lists only under
+/// another store is still found. When the record's exe is one the database
+/// doesn't list, `titles` — a game's name to the exe, store and ID that name
+/// identifies — can still name the install, but only when the exe that game
+/// names is in the folder, so two games sharing an exe (the two Fallout
+/// Tactics) are told apart by the record's title and never by the title alone.
+/// `seen` holds the folders the earlier scans already listed, since Irori and
+/// Heroic can record the same install and it is one entry. A port of the
+/// script's `_scan_irori_games`.
+pub fn scan_irori(
+    home: &Path,
+    gog_ids: &HashSet<String>,
+    exe_ids: &std::collections::BTreeMap<String, (StoreKind, String)>,
+    titles: &std::collections::BTreeMap<String, (String, StoreKind, String)>,
+    seen: &BTreeSet<PathBuf>,
+) -> Vec<Found> {
+    use crate::engine::irori::{self, Library};
+    let mut out = Vec::new();
+    let mut claimed = seen.clone();
+    for root in irori::roots(home) {
+        for (lib, file) in irori::record_files(&root) {
+            let records = irori::records(lib, &file);
+            // Base-game records first, so a DLC sharing its folder can't be
+            // added ahead of the game it belongs to; DLC-only folders after.
+            for dlc in [false, true] {
+                for r in records.iter().filter(|r| r.is_dlc == dlc) {
+                    // GOG's record is matched by its ID alone; the other stores
+                    // name a game the database has no profile for. A GOG record
+                    // whose app name isn't a database ID falls back to the
+                    // install's own goggame-<id>.info, which is also how a game
+                    // the database lists only under another store is found.
+                    let (store, id, path) = if lib == Library::Gog {
+                        match gog_ids.contains(&r.app_name) {
+                            true => (StoreKind::Gog, r.app_name.clone(), r.install_path.clone()),
+                            false => match crate::engine::identify::identify_game_dir(
+                                &r.install_path,
+                                home,
+                            ) {
+                                Some(i) if i.store == crate::engine::identify::Store::Gog => {
+                                    (StoreKind::Gog, i.id, i.root)
+                                }
+                                _ => continue,
+                            },
+                        }
+                    } else {
+                        let gog = crate::engine::identify::identify_game_dir(&r.install_path, home)
+                            .filter(|i| {
+                                i.store == crate::engine::identify::Store::Gog
+                                    && gog_ids.contains(&i.id)
+                            });
+                        match gog {
+                            Some(i) => (StoreKind::Gog, i.id, i.root),
+                            None => {
+                                let exe = r
+                                    .executable
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy().to_lowercase())
+                                    .unwrap_or_default();
+                                if let Some((store, id)) = exe_ids.get(&exe) {
+                                    (*store, id.clone(), r.install_path.clone())
+                                } else if r.executable.as_os_str().is_empty()
+                                    || lib == Library::Sideload
+                                {
+                                    // No exe to go by, or a sideload record
+                                    // whose exe the database doesn't list: a
+                                    // record that names no game the database
+                                    // knows is not listed. Sideload's exe is
+                                    // the one the player chose, so a launcher
+                                    // or an unknown exe there isn't searched
+                                    // for a substitute the way another store's
+                                    // record is.
+                                    continue;
+                                } else {
+                                    // The record's exe is one the database
+                                    // doesn't list (a launcher, say). Its title
+                                    // can still name the install: when it
+                                    // exactly names a database game whose exe is
+                                    // in the folder, that's the game — the title
+                                    // and the exe together, never the title
+                                    // alone. This tells apart installs sharing
+                                    // an exe, like the two Fallout Tactics.
+                                    let mut by_title: Option<(StoreKind, String)> = None;
+                                    if let Some((game_exe, store, id)) = titles
+                                        .get(&crate::engine::detect::normalize_game_name(&r.title))
+                                    {
+                                        if crate::engine::detect::exe_present(
+                                            &r.install_path,
+                                            game_exe,
+                                        ) {
+                                            by_title = Some((*store, id.clone()));
+                                        }
+                                    }
+                                    if let Some((store, id)) = by_title {
+                                        (store, id, r.install_path.clone())
+                                    } else {
+                                        // Otherwise any database exe in the
+                                        // install folder matches. The database's
+                                        // exe names go in sorted order, as the
+                                        // script's scan does, so which game a
+                                        // folder is listed as doesn't change
+                                        // between runs. Only an exe that's
+                                        // actually there matches: a folder that
+                                        // holds some exes isn't enough, or an
+                                        // Epic install's launcher folder would be
+                                        // listed under whichever game's exe sorts
+                                        // first, not the one it holds.
+                                        let mut found: Option<(StoreKind, String)> = None;
+                                        for (db_exe, (store, id)) in exe_ids {
+                                            if crate::engine::detect::exe_present(
+                                                &r.install_path,
+                                                db_exe,
+                                            ) {
+                                                found = Some((*store, id.clone()));
+                                                break;
+                                            }
+                                        }
+                                        let Some((store, id)) = found else { continue };
+                                        (store, id, r.install_path.clone())
+                                    }
+                                }
+                            }
+                        }
+                    };
+                    if !path.is_dir() || !claimed.insert(path.clone()) {
+                        continue;
+                    }
                     out.push(Found {
-                        store: StoreKind::Gog,
-                        id: app,
+                        store,
+                        id,
                         path,
-                        via: "Heroic",
+                        via: "Irori",
                     });
                 }
             }
@@ -331,7 +488,7 @@ pub fn installed_titles(home: &Path) -> Vec<Title> {
 pub fn scan_wine_launchers(
     home: &Path,
     gog_ids: &HashSet<String>,
-    exe_ids: &std::collections::HashMap<String, (StoreKind, String)>,
+    exe_ids: &std::collections::BTreeMap<String, (StoreKind, String)>,
 ) -> Vec<Found> {
     let mut out = Vec::new();
     for g in crate::engine::wine_launchers::records(home) {
@@ -401,6 +558,9 @@ pub fn launchers_of_dir_among(
     if crate::engine::detect::heroic_game(dir, home).is_some() {
         out.push("Heroic");
     }
+    if crate::engine::irori::game(dir, home).is_some() {
+        out.push("Irori");
+    }
     for g in crate::engine::wine_launchers::all_in_dir(&wine(), dir) {
         if !out.contains(&g.launcher) {
             out.push(g.launcher);
@@ -464,6 +624,40 @@ pub fn heroic_game_folders(home: &Path) -> BTreeSet<PathBuf> {
     out
 }
 
+/// Where Irori keeps games: its default install folder plus the installs its
+/// three libraries record. Irori's settings and records can spell a folder with
+/// a leading `~`, so they are expanded here, as the script does.
+pub fn irori_game_folders(home: &Path) -> BTreeSet<PathBuf> {
+    use crate::engine::irori;
+    let mut out = BTreeSet::new();
+    for root in irori::roots(home) {
+        if let Some(v) = read_json(&root.join("settings.json")) {
+            if let Some(p) = v.get("defaultInstallPath").and_then(Value::as_str) {
+                out.insert(expand_home(p, home));
+            }
+        }
+        for (lib, file) in irori::record_files(&root) {
+            for r in irori::records(lib, &file) {
+                if r.install_path.as_os_str().is_empty() {
+                    continue;
+                }
+                out.insert(expand_home(&r.install_path.to_string_lossy(), home));
+            }
+        }
+    }
+    out
+}
+
+/// A path Irori's settings and records spell with a leading `~`, as the script's
+/// `${lib/#\~/$HOME}` does.
+fn expand_home(p: &str, home: &Path) -> PathBuf {
+    match p.strip_prefix("~/") {
+        Some(rest) => home.join(rest),
+        None if p == "~" => home.to_path_buf(),
+        None => PathBuf::from(p),
+    }
+}
+
 /// True when the folder holds this tool's install: a non-empty manifest that
 /// isn't the "uninstalled" marker an uninstall leaves behind.
 pub fn manifest_is_live(dir: &Path) -> bool {
@@ -494,6 +688,11 @@ fn manifest_dirs_on_disk(home: &Path) -> BTreeSet<PathBuf> {
         );
     }
     for folder in heroic_game_folders(home) {
+        if folder.is_dir() {
+            manifests.extend(find_files(&folder, MANIFEST_NAME, 5));
+        }
+    }
+    for folder in irori_game_folders(home) {
         if folder.is_dir() {
             manifests.extend(find_files(&folder, MANIFEST_NAME, 5));
         }
@@ -784,6 +983,506 @@ pub(crate) mod tests {
             .map(|f| f.id)
             .collect();
         assert_eq!(ids, ["20"]);
+    }
+
+    #[test]
+    fn an_irori_gog_install_is_found_by_its_id() {
+        let w = World::new();
+        let game = w.p("Games/Irori/Alpha");
+        fs::create_dir_all(&game).unwrap();
+        w.write(
+            ".config/irori/stores/gog/installed.json",
+            &format!(
+                r#"{{"installed":[
+                    {{"install_path":"{}","appName":"555"}},
+                    {{"install_path":"{}","appName":"999"}},
+                    {{"install_path":"{}","appName":"111"}}]}}"#,
+                game.display(),
+                w.p("Games/Irori/Gone").display(),
+                w.p("Games/Irori/Beta").display()
+            ),
+        );
+        let found = scan_irori(
+            w.home.path(),
+            &["555".to_string()].into(),
+            &Default::default(),
+            &Default::default(),
+            &Default::default(),
+        );
+        assert_eq!(
+            found,
+            [Found {
+                store: StoreKind::Gog,
+                id: "555".into(),
+                path: game,
+                via: "Irori",
+            }]
+        );
+    }
+
+    #[test]
+    fn an_irori_gog_install_the_database_lists_under_another_store_is_found() {
+        let w = World::new();
+        let game = w.p("Games/Irori/BioShock");
+        fs::create_dir_all(&game).unwrap();
+        // BioShock's shape: installed through Irori from GOG under an app name
+        // the database doesn't list as a GOG ID, but the install folder carries
+        // the game's goggame-<id>.info.
+        w.write(
+            "Games/Irori/BioShock/goggame-2022341186.info",
+            r#"{"gameId":2022341186,"rootGameId":2022341186,"name":"BioShock"}"#,
+        );
+        w.write(
+            ".config/irori/stores/gog/installed.json",
+            &format!(
+                r#"{{"installed":[{{"install_path":"{}","appName":"2022341186"}}]}}"#,
+                game.display()
+            ),
+        );
+        // The database knows the game only under Steam.
+        let found = scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &Default::default(),
+            &Default::default(),
+            &Default::default(),
+        );
+        assert_eq!(
+            found,
+            [Found {
+                store: StoreKind::Gog,
+                id: "2022341186".into(),
+                path: game,
+                via: "Irori",
+            }]
+        );
+    }
+
+    #[test]
+    fn a_heroic_gog_install_the_database_lacks_is_found_by_its_info_file() {
+        let w = World::new();
+        let game = w.p("Games/Heroic/BioShock");
+        fs::create_dir_all(&game).unwrap();
+        w.write(
+            "Games/Heroic/BioShock/goggame-2022341186.info",
+            r#"{"gameId":2022341186,"rootGameId":2022341186,"name":"BioShock"}"#,
+        );
+        w.write(
+            ".config/heroic/gog_store/installed.json",
+            &format!(
+                r#"{{"installed":[{{"install_path":"{}","appName":"2022341186"}}]}}"#,
+                game.display()
+            ),
+        );
+        let found = scan_heroic(w.home.path(), &Default::default());
+        assert_eq!(
+            found,
+            [Found {
+                store: StoreKind::Gog,
+                id: "2022341186".into(),
+                path: game,
+                via: "Heroic",
+            }]
+        );
+    }
+
+    #[test]
+    fn a_gog_install_with_no_database_id_and_no_info_file_is_not_listed() {
+        let w = World::new();
+        fs::create_dir_all(w.p("Games/Irori/Unknown")).unwrap();
+        w.write(
+            ".config/irori/stores/gog/installed.json",
+            &format!(
+                r#"{{"installed":[{{"install_path":"{}","appName":"9999"}}]}}"#,
+                w.p("Games/Irori/Unknown").display()
+            ),
+        );
+        assert!(scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &Default::default(),
+            &Default::default(),
+            &Default::default(),
+        )
+        .is_empty());
+        assert!(scan_heroic(w.home.path(), &Default::default()).is_empty());
+    }
+
+    #[test]
+    fn an_irori_sideloaded_game_is_found_by_its_exe() {
+        let w = World::new();
+        w.write("Games/Irori/Hitman/HitmanContracts.exe", "");
+        w.write("Games/Irori/Other/other.exe", "");
+        w.write(
+            ".config/irori/stores/sideload/library.json",
+            &format!(
+                r#"{{"apps":[
+                    {{"app_name":"sid1","install_folder":"{}","executable":"{}/HitmanContracts.exe"}},
+                    {{"app_name":"sid2","executable":"{}/Other/other.exe"}}]}}"#,
+                w.p("Games/Irori/Hitman").display(),
+                w.p("Games/Irori/Hitman").display(),
+                w.p("Games/Irori/Other").display()
+            ),
+        );
+        let exe_ids = [(
+            "hitmancontracts.exe".to_string(),
+            (StoreKind::Gog, "123".to_string()),
+        )]
+        .into();
+        // The second game's exe is one the database doesn't list.
+        let found = scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &Default::default(),
+            &Default::default(),
+        );
+        assert_eq!(
+            found,
+            [Found {
+                store: StoreKind::Gog,
+                id: "123".into(),
+                path: w.p("Games/Irori/Hitman"),
+                via: "Irori",
+            }]
+        );
+    }
+
+    #[test]
+    fn an_irori_sideloaded_record_with_an_unknown_exe_is_not_matched_by_another_games_exe() {
+        // Sideload's exe is the one the player chose. When the database doesn't
+        // list it, the record isn't searched for a substitute the way another
+        // store's record is — a folder holding more than one game's exe would
+        // otherwise be listed under whichever the database sorts first.
+        let w = World::new();
+        w.write("Games/Irori/Shared/AlphaPrime.exe", "");
+        w.write("Games/Irori/Shared/BOS.exe", "");
+        w.write(
+            ".config/irori/stores/sideload/library.json",
+            &format!(
+                r#"{{"apps":[{{"app_name":"sid","install_folder":"{}","executable":"{}/launcher.exe"}}]}}"#,
+                w.p("Games/Irori/Shared").display(),
+                w.p("Games/Irori/Shared").display()
+            ),
+        );
+        let exe_ids = [
+            (
+                "alphaprime.exe".to_string(),
+                (StoreKind::Steam, "2590".to_string()),
+            ),
+            ("bos.exe".to_string(), (StoreKind::Gog, "3".to_string())),
+        ]
+        .into();
+        // The record's exe (launcher.exe) isn't in the database, and the folder
+        // holds both games' exes; the record isn't listed under either.
+        let found = scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &Default::default(),
+            &Default::default(),
+        );
+        assert!(found.is_empty());
+    }
+
+    #[test]
+    fn an_irori_epic_install_is_matched_by_the_exe_there_not_the_first_sorted() {
+        // An Epic record's exe can be a launcher the database doesn't list, so
+        // the install folder is searched for a database exe. Only an exe
+        // actually there matches: a folder that holds some exes isn't enough,
+        // or the install would be listed under whichever database exe sorts
+        // first. This is the Fallout Tactics install whose record names
+        // Launcher.exe while the game's BOS.exe sits in a language subfolder;
+        // Alpha Prime's exe sorts before it but isn't in the folder.
+        let w = World::new();
+        let game = w.p("Games/Irori/FalloutTactics");
+        w.write("Games/Irori/FalloutTactics/Launcher.exe", "");
+        w.write("Games/Irori/FalloutTactics/English/BOS.exe", "");
+        w.write(
+            ".config/irori/stores/legendary/installs.json",
+            &format!(
+                r#"{{"epic1":{{"app_name":"epic1","title":"Fallout Tactics","install_path":"{}","executable":"Launcher.exe"}}}}"#,
+                game.display()
+            ),
+        );
+        let exe_ids = [
+            (
+                "alphaprime.exe".to_string(),
+                (StoreKind::Steam, "2590".to_string()),
+            ),
+            ("bos.exe".to_string(), (StoreKind::Gog, "3".to_string())),
+        ]
+        .into();
+        // alphaprime.exe sorts before bos.exe but isn't in the folder; BOS.exe
+        // is, so the install is listed under bos.exe's game, not Alpha Prime's.
+        let found = scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &Default::default(),
+            &Default::default(),
+        );
+        assert_eq!(
+            found,
+            [Found {
+                store: StoreKind::Gog,
+                id: "3".into(),
+                path: game,
+                via: "Irori",
+            }]
+        );
+    }
+
+    #[test]
+    fn an_irori_install_sharing_an_exe_is_named_by_its_title() {
+        // Two database games share bos.exe, and the exe map keeps only the
+        // first, so the folder's exe alone would list the install under the
+        // wrong one. The record's title, matching a database game's name
+        // exactly while that game's exe is in the folder, names the right
+        // one: this is the Fallout Tactics install the store lists as
+        // Brotherhood of Steel while the exe map holds Classic.
+        let w = World::new();
+        let game = w.p("Games/Irori/FalloutTactics");
+        w.write("Games/Irori/FalloutTactics/Launcher.exe", "");
+        w.write("Games/Irori/FalloutTactics/English/BOS.exe", "");
+        w.write(
+            ".config/irori/stores/legendary/installs.json",
+            &format!(
+                r#"{{"epic1":{{"app_name":"epic1","title":"Fallout Tactics: Brotherhood of Steel","install_path":"{}","executable":"Launcher.exe"}}}}"#,
+                game.display()
+            ),
+        );
+        let exe_ids = [
+            (
+                "alphaprime.exe".to_string(),
+                (StoreKind::Steam, "2590".to_string()),
+            ),
+            ("bos.exe".to_string(), (StoreKind::Gog, "3".to_string())),
+        ]
+        .into();
+        let titles = [(
+            crate::engine::detect::normalize_game_name("Fallout Tactics: Brotherhood of Steel"),
+            (
+                "BOS.exe".to_string(),
+                StoreKind::Gog,
+                "1440152063".to_string(),
+            ),
+        )]
+        .into();
+        // The exe map holds Classic (GOG 3); the title names Brotherhood of
+        // Steel (GOG 1440152063), whose BOS.exe is in the folder, so the
+        // install is listed under that game, not Classic's.
+        let found = scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &titles,
+            &Default::default(),
+        );
+        assert_eq!(
+            found,
+            [Found {
+                store: StoreKind::Gog,
+                id: "1440152063".into(),
+                path: game,
+                via: "Irori",
+            }]
+        );
+    }
+
+    #[test]
+    fn an_irori_record_is_not_claimed_by_a_title_whose_exe_is_not_there() {
+        // A title naming a database game only claims the install when that
+        // game's exe is in the folder; the title alone is not enough, the way
+        // it never was before.
+        let w = World::new();
+        w.write("Games/Irori/Doom/Other.exe", "");
+        w.write(
+            ".config/irori/stores/emulation/library.json",
+            &format!(
+                r#"{{"apps":[{{"app_name":"doom","install_folder":"{}","executable":"{}/Other.exe","title":"Doom"}}]}}"#,
+                w.p("Games/Irori/Doom").display(),
+                w.p("Games/Irori/Doom").display()
+            ),
+        );
+        let titles = [(
+            crate::engine::detect::normalize_game_name("Doom"),
+            ("doom.exe".to_string(), StoreKind::Gog, "900".to_string()),
+        )]
+        .into();
+        // The folder holds Other.exe, not the Doom exe the title names, so the
+        // record is not claimed by the title.
+        assert!(scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &Default::default(),
+            &titles,
+            &Default::default(),
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn an_irori_sideloaded_gog_copy_is_found_by_its_info_file() {
+        let w = World::new();
+        w.write("Games/Irori/Thief/goggame-77.info", "{\"gameId\":\"77\"}");
+        w.write("Games/Irori/Thief/thief.exe", "");
+        w.write(
+            ".config/irori/stores/sideload/library.json",
+            &format!(
+                r#"{{"apps":[{{"app_name":"thief","install_folder":"{}","executable":"{}/thief.exe"}}]}}"#,
+                w.p("Games/Irori/Thief").display(),
+                w.p("Games/Irori/Thief").display()
+            ),
+        );
+        let found = scan_irori(
+            w.home.path(),
+            &["77".to_string()].into(),
+            &Default::default(),
+            &Default::default(),
+            &Default::default(),
+        );
+        assert_eq!(
+            found,
+            [Found {
+                store: StoreKind::Gog,
+                id: "77".into(),
+                path: w.p("Games/Irori/Thief"),
+                via: "Irori",
+            }]
+        );
+    }
+
+    #[test]
+    fn an_irori_install_heroic_already_recorded_is_listed_once() {
+        let w = World::new();
+        let game = w.p("Games/Irori/Alpha");
+        fs::create_dir_all(&game).unwrap();
+        let record = format!(
+            r#"{{"installed":[{{"install_path":"{}","appName":"555"}}]}}"#,
+            game.display()
+        );
+        w.write(".config/heroic/gog_store/installed.json", &record);
+        w.write(".config/irori/stores/gog/installed.json", &record);
+        let gog = ["555".to_string()].into();
+        let seen: BTreeSet<PathBuf> = scan_heroic(w.home.path(), &gog)
+            .into_iter()
+            .map(|f| f.path)
+            .collect();
+        assert!(scan_irori(
+            w.home.path(),
+            &gog,
+            &Default::default(),
+            &Default::default(),
+            &seen
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn a_dlc_listed_first_does_not_take_its_base_games_folder() {
+        let w = World::new();
+        let game = w.p("Games/Irori/Alpha");
+        fs::create_dir_all(&game).unwrap();
+        w.write(
+            ".config/irori/stores/gog/installed.json",
+            &format!(
+                r#"{{"installed":[
+                    {{"install_path":"{}","appName":"555","is_dlc":true}},
+                    {{"install_path":"{}","appName":"554"}}]}}"#,
+                game.display(),
+                game.display()
+            ),
+        );
+        let gog = ["554".to_string(), "555".to_string()].into();
+        let found = scan_irori(
+            w.home.path(),
+            &gog,
+            &Default::default(),
+            &Default::default(),
+            &Default::default(),
+        );
+        assert_eq!(
+            found.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(),
+            ["554"]
+        );
+    }
+
+    #[test]
+    fn an_irori_record_is_not_claimed_by_its_title_alone() {
+        // The title fallback claimed any record whose title contained a
+        // database game's name — "Doom" claiming "Doom 3". A record is
+        // matched by its exe, and the database's exe names in the install
+        // folder are checked in sorted order, like the script's scan.
+        let w = World::new();
+        w.write("Games/Irori/Doom/Doom.exe", "");
+        w.write(
+            ".config/irori/stores/emulation/library.json",
+            &format!(
+                r#"{{"apps":[{{"app_name":"doom","install_folder":"{}","executable":"{}/Doom.exe","title":"Doom"}}]}}"#,
+                w.p("Games/Irori/Doom").display(),
+                w.p("Games/Irori/Doom").display()
+            ),
+        );
+        let exe_ids = [("doom3.exe".to_string(), (StoreKind::Gog, "900".to_string()))].into();
+        assert!(scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &Default::default(),
+            &Default::default(),
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn an_irori_record_without_an_exe_is_not_claimed_by_its_title() {
+        let w = World::new();
+        fs::create_dir_all(w.p("Games/Irori/Doom")).unwrap();
+        w.write(
+            ".config/irori/stores/emulation/library.json",
+            &format!(
+                r#"{{"apps":[{{"app_name":"doom","install_folder":"{}","title":"Doom 3"}}]}}"#,
+                w.p("Games/Irori/Doom").display()
+            ),
+        );
+        let exe_ids = [("doom3.exe".to_string(), (StoreKind::Gog, "900".to_string()))].into();
+        assert!(scan_irori(
+            w.home.path(),
+            &Default::default(),
+            &exe_ids,
+            &Default::default(),
+            &Default::default(),
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn live_manifests_are_found_in_irori_folders() {
+        let w = World::new();
+        w.write(
+            "Games/Irori/Gamma/.eax-restore-manifest.txt",
+            "/x/dsound.dll\n",
+        );
+        w.write(
+            "mnt/games/Irori/Delta/.eax-restore-manifest.txt",
+            "/x/dsound.dll\n",
+        );
+        w.write(
+            ".config/irori/settings.json",
+            r#"{"defaultInstallPath":"~/Games/Irori"}"#,
+        );
+        w.write(
+            ".config/irori/stores/sideload/library.json",
+            &format!(
+                r#"{{"apps":[{{"app_name":"sid1","install_folder":"{}"}}]}}"#,
+                w.p("mnt/games/Irori/Delta").display()
+            ),
+        );
+        assert_eq!(
+            live_manifest_dirs(w.home.path(), &w.state_file()),
+            BTreeSet::from([w.p("Games/Irori/Gamma"), w.p("mnt/games/Irori/Delta")])
+        );
     }
 
     #[test]

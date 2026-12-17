@@ -22,3 +22,24 @@ setup() {
     run end_run_log_for_restart
     [ "$status" -eq 0 ]
 }
+
+# write_log_header also starts the run log when sourced, so take just the
+# function. It reads the same IRORI_HOME terms as irori_roots, which runs later.
+@test "write_log_header: reports a relocated IRORI_HOME for Irori" {
+    source <(sed -n '/^write_log_header()/,/^}/p' "$REPO_ROOT/src/logging.sh")
+    mkdir -p "$BATS_TEST_TMPDIR/relocated/config"
+    IRORI_HOME="$BATS_TEST_TMPDIR/relocated"
+    EAX_LOG_FILE="$BATS_TEST_TMPDIR/run.log"
+    SCRIPT_VERSION="test" SCRIPT_DATE="test"
+    write_log_header
+    grep -qE 'Irori install:[[:space:]]+relocated' "$EAX_LOG_FILE"
+}
+
+@test "write_log_header: ignores a relative IRORI_HOME for Irori" {
+    source <(sed -n '/^write_log_header()/,/^}/p' "$REPO_ROOT/src/logging.sh")
+    IRORI_HOME="relative/path"
+    EAX_LOG_FILE="$BATS_TEST_TMPDIR/run.log"
+    SCRIPT_VERSION="test" SCRIPT_DATE="test"
+    write_log_header
+    grep -qE 'Irori install:[[:space:]]+not found' "$EAX_LOG_FILE"
+}

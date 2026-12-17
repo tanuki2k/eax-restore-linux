@@ -92,11 +92,33 @@ fn is_faugus(args: &str) -> bool {
             || args.contains("io.github.Faugus.faugus-launcher"))
 }
 
+/// Irori's own process, like Heroic's. The Flatpak's main process, or the
+/// AppImage and native binary on a normal install.
+fn is_irori(p: &Proc) -> bool {
+    // Check the executable name first
+    if p.name == "irori" || p.name == "Irori" {
+        return true;
+    }
+    is_irori_args(&p.args)
+}
+
+fn is_irori_args(args: &str) -> bool {
+    // Check for Flatpak app ID in args
+    if args.contains("app.irori.Irori") {
+        return true;
+    }
+    // Check for AppImage pattern
+    let program = args.split(' ').next().unwrap_or_default();
+    let base = program.rsplit('/').next().unwrap_or_default();
+    base.starts_with("Irori") && base.ends_with(".AppImage")
+}
+
 fn is_launcher(p: &Proc, l: Launcher) -> bool {
     match l {
         Launcher::Steam => p.name == "steam",
         Launcher::Heroic => is_heroic(&p.args),
         Launcher::Faugus => is_faugus(&p.args),
+        Launcher::Irori => is_irori(p),
         // Lutris reads a game's settings each time it starts the game, so
         // there's nothing to close.
         Launcher::Lutris => false,
@@ -198,6 +220,7 @@ impl Control {
             Launcher::Steam => "steam",
             Launcher::Heroic => "heroic",
             Launcher::Faugus => "faugus-launcher",
+            Launcher::Irori => "irori",
             Launcher::Lutris => return None,
         };
         on_path(name).map(|_| vec![name.to_string()])
@@ -240,6 +263,25 @@ impl Control {
                 for p in processes(&self.proc_root) {
                     // Electron's helpers (--type=…) go with the main process.
                     if is_launcher(&p, self.launcher) && !p.flatpak && !p.args.contains("--type=") {
+                        let _ = crate::host_env::command("kill")
+                            .args(["-TERM", &p.pid.to_string()])
+                            .stderr(Stdio::null())
+                            .status();
+                    }
+                }
+            }
+            (Launcher::Irori, true) => {
+                let _ = crate::host_env::command("flatpak")
+                    .args(["kill", self.launcher.flatpak_id()])
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            }
+            (Launcher::Irori, false) => {
+                // Irori is a single native gpui process, not Electron with
+                // a renderer child per window, so no "--type=" filter needed.
+                for p in processes(&self.proc_root) {
+                    if is_launcher(&p, self.launcher) && !p.flatpak {
                         let _ = crate::host_env::command("kill")
                             .args(["-TERM", &p.pid.to_string()])
                             .stderr(Stdio::null())
@@ -302,14 +344,15 @@ fn game_running_in(procs: &[Proc], l: Launcher, me: u32) -> bool {
         // A launcher's own processes aren't a game: Heroic's window, or the
         // `faugus.runner` Faugus leaves behind after a game has closed. A game
         // is a Wine, Proton or .exe process somewhere under one of them.
-        Launcher::Heroic | Launcher::Faugus => {
-            let is_root = |args: &str| match l {
-                Launcher::Heroic => is_heroic(args),
-                _ => is_faugus(args) || is_faugus_run(args),
+        Launcher::Heroic | Launcher::Faugus | Launcher::Irori => {
+            let is_root = |p: &Proc| match l {
+                Launcher::Heroic => is_heroic(&p.args),
+                Launcher::Irori => is_irori(p),
+                _ => is_faugus(&p.args) || is_faugus_run(&p.args),
             };
             let roots: HashSet<u32> = procs
                 .iter()
-                .filter(|p| is_root(&p.args) && !ours(p.pid))
+                .filter(|p| is_root(p) && !ours(p.pid))
                 .map(|p| p.pid)
                 .collect();
             procs.iter().any(|p| {
@@ -444,5 +487,34 @@ mod tests {
         ];
         assert!(!game_running_in(&ours, Launcher::Heroic, 999));
         assert!(!game_running_in(&heroic[..1], Launcher::Heroic, 999));
+        // Irori's own window counts as a root even when its command line
+        // doesn't show an AppImage or Flatpak ID — a native /usr/bin/irori.
+        let irori = [
+            p(20, 1, "irori", "/usr/bin/irori", false),
+            p(21, 20, "wine", "wine64 /g/game.exe", false),
+        ];
+        assert!(game_running_in(&irori, Launcher::Irori, 999));
+        // The Flatpak's processes are roots too: the flatpak CLI's own process
+        // (comm "flatpak", the app ID in its arguments) and the app inside the
+        // sandbox (comm "irori", in an app-flatpak- cgroup).
+        let irori_flatpak = [
+            p(30, 1, "flatpak", "flatpak run app.irori.Irori", false),
+            p(31, 30, "irori", "/app/bin/irori", true),
+            p(32, 31, "wine", "wine64 /g/game.exe", true),
+        ];
+        assert!(game_running_in(&irori_flatpak, Launcher::Irori, 999));
+        // The app ID alone in the arguments is a root even when comm isn't
+        // "irori" (the kernel truncates comm to 15 characters).
+        let irori_flatpak_appid = [
+            p(
+                40,
+                1,
+                "appirori",
+                "/app/bin/appirori --arg=app.irori.Irori",
+                true,
+            ),
+            p(41, 40, "wine", "wine64 /g/game.exe", true),
+        ];
+        assert!(game_running_in(&irori_flatpak_appid, Launcher::Irori, 999));
     }
 }

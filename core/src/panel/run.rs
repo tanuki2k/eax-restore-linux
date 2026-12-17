@@ -482,6 +482,7 @@ impl Worker {
         let what = match c.launcher {
             Launcher::Steam => format!("Steam's launch options for {game}"),
             Launcher::Heroic => format!("Heroic's environment variables for {game}"),
+            Launcher::Irori => format!("Irori's DLL overrides for {game}"),
             Launcher::Faugus => format!("Faugus's launch arguments for {game}"),
             Launcher::Lutris => format!("Lutris's runner options for {game}"),
         };

@@ -80,7 +80,7 @@ export const detail = {
     no_exe: (exe: string) => (exe ? `${exe} wasn't found in the game's folder.` : "No .exe file was found in the game's folder."),
     shared_prefix: "Other games use Heroic's shared Wine prefix too, so they'll get the same audio files.",
     ntfs: "The game is on an NTFS drive, which Linux handles less well than its own drives.",
-    no_launcher: "This game wasn't found in Steam, or on GOG through Heroic, Lutris, Bottles or Faugus.",
+    no_launcher: "This game wasn't found in Steam, or on GOG through Heroic, Irori, Lutris, Bottles or Faugus.",
     no_protontricks: (game: string) => `protontricks isn't installed, and ${game} needs it to make changes in its Proton prefix. Install protontricks, then check again.`,
     no_wine: (game: string) => `Couldn't find a version of Wine to set up ${game} with.`,
   },
@@ -94,7 +94,7 @@ export const detail = {
   nothing: "No EAX to restore",
   nothingText: (name: string) => `${name} has no EAX, so there's nothing to install.`,
   away: "Not on this PC",
-  awayText: (name: string) => `Install ${name} in Steam, or on GOG through Heroic, Lutris, Bottles or Faugus, to set up EAX here.`,
+  awayText: (name: string) => `Install ${name} in Steam, or on GOG through Heroic, Irori, Lutris, Bottles or Faugus, to set up EAX here.`,
   done: "EAX is set up",
   doneText: (parts: string[]) => `${parts.join(" and ")} ${parts.length > 1 ? "are" : "is"} installed.`,
   couldntCheck: "Couldn't check this game",
@@ -482,7 +482,7 @@ export const soundLogTable = {
     {
       title: "Before you apply",
       items: [
-        "Steam, Heroic or Faugus has to be closed while the changes are applied. If one of them is open, the app will ask you to close it, then reopen it afterwards. Lutris can stay open.",
+        "Steam, Heroic, Irori or Faugus has to be closed while the changes are applied. If one of them is open, the app will ask you to close it, then reopen it afterwards. Lutris can stay open.",
         "A game that's running has to be closed too.",
         "Start each game again from its launcher for the change to take effect.",
       ],

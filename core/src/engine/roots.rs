@@ -1,6 +1,6 @@
-//! Where the launchers keep their files: `xdg_home`, `steam_roots` and
-//! `heroic_roots` from `src/common.sh` and `src/detection.sh`. Every function
-//! takes `home` so tests can use a fake one.
+//! Where the launchers keep their files: `xdg_home`, `steam_roots`,
+//! `heroic_roots` and `irori_roots` from `src/common.sh` and
+//! `src/detection.sh`. Every function takes `home` so tests can use a fake one.
 
 use std::path::{Path, PathBuf};
 
@@ -68,6 +68,58 @@ pub fn heroic_dirs(home: &Path) -> [PathBuf; 2] {
     ]
 }
 
+/// `$IRORI_HOME` when it relocates Irori for the real home, else None. Irori
+/// reads it for any home, but the engine only does for the real one, so a fake
+/// home in a test gets the default folders, as [`xdg_dir`] does. Irori puts
+/// config, data and cache under the root, so its config folder is
+/// `<root>/config` and its cache `<root>/cache`, each with no "irori" folder
+/// of their own. A relative value is ignored, as the XDG ones are.
+fn irori_home(home: &Path) -> Option<PathBuf> {
+    let real_home = std::env::var_os("HOME").map(PathBuf::from);
+    if real_home.as_deref() != Some(home) {
+        return None;
+    }
+    std::env::var_os("IRORI_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+}
+
+/// Irori's config folders: a relocated `IRORI_HOME` first — Irori gives it
+/// precedence over the default folders — then native, then Flatpak. More than
+/// one can exist side by side, each with its own libraries and per-game
+/// settings, so every lookup walks them all. Irori's other portable layouts
+/// aren't covered: only these are known.
+pub fn irori_dirs(home: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(root) = irori_home(home) {
+        dirs.push(root.join("config"));
+    }
+    dirs.push(xdg_home(home, false).join("irori"));
+    dirs.push(home.join(".var/app/app.irori.Irori/config/irori"));
+    dirs
+}
+
+/// Irori's cache folders, a relocated `IRORI_HOME` first and then native and
+/// Flatpak, on the same terms as [`irori_dirs`]. The cache holds the store API
+/// caches Irori shows a game's title from (its `store_cache_dir`), the way the
+/// config folder holds its libraries. `XDG_CACHE_HOME` moves the native one.
+pub fn irori_cache_dirs(home: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(root) = irori_home(home) {
+        dirs.push(root.join("cache"));
+    }
+    dirs.push(xdg_cache(home).join("irori"));
+    dirs.push(home.join(".var/app/app.irori.Irori/cache/irori"));
+    dirs
+}
+
+/// `$XDG_CACHE_HOME`, else `~/.cache`, on the same terms as [`xdg_home`]:
+/// the variable only counts for the real home, so a fake one in a test gets
+/// the default.
+fn xdg_cache(home: &Path) -> PathBuf {
+    xdg_dir(home, "XDG_CACHE_HOME", ".cache")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,6 +149,16 @@ mod tests {
         let home = Path::new("/nowhere/home");
         assert_eq!(xdg_home(home, true), home.join(".local/share"));
         assert_eq!(heroic_dirs(home)[0], home.join(".config/heroic"));
+        assert_eq!(irori_dirs(home)[0], home.join(".config/irori"));
+        assert_eq!(
+            irori_dirs(home)[1],
+            home.join(".var/app/app.irori.Irori/config/irori")
+        );
+        assert_eq!(irori_cache_dirs(home)[0], home.join(".cache/irori"));
+        assert_eq!(
+            irori_cache_dirs(home)[1],
+            home.join(".var/app/app.irori.Irori/cache/irori")
+        );
     }
 }
 
