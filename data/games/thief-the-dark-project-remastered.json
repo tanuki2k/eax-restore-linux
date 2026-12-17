@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema.json",
+  "name": "Thief: The Dark Project Remastered",
+  "description": "Thief: The Dark Project Remastered is a singleplayer first-person stealth and immersive sim game, a remaster of 1998's Thief: The Dark Project.",
+  "released": "2026-12-03",
+  "exe": "Thief1Remastered.exe",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 4200960, "id_source": "local_install_verified" },
+    "gog": { "id": 1477689565 }
+  },
+  "eax": {
+    "api": "openal",
+    "problem": "This is the Remastered edition, not the classic Thief, and it runs on a new engine that the EAX fix doesn't work with."
+  },
+  "sources": [
+    { "title": "Steam store page", "url": "https://store.steampowered.com/app/4200960/" },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Thief:_The_Dark_Project_Remastered"
+    }
+  ],
+  "notes": "If you also own the classic Thief Gold, that one has EAX."
+}
