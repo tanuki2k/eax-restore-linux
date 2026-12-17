@@ -10,6 +10,7 @@ What it recognises comes from the [game database](../database/database-overview.
 * Heroic, native or Flatpak, for GOG and Epic games and the ones you added yourself.
 * Irori, native, Flatpak or relocated, for the GOG games you installed through it and the ones you added yourself.
 * Lutris, Bottles and Faugus, native or Flatpak, for the Windows games they run.
+* Games added by hand: Steam's **Add a Non-Steam Game** and Heroic's **Add Game**.
 
 Each row in the list is named after the launcher that has the game, for example "(Heroic)" or "(Lutris)", and Steam's games say "(Steam)". A game that two launchers have gets a row for each. The row you pick decides which launcher the script sets the game up through.
 
@@ -57,7 +58,7 @@ A folder you type in has no scan row to say which launcher runs it. If only one 
 
 ## Retail and CD copies
 
-The scanner can't see a game that no launcher knows about, because there's no library to read. A retail copy of Half-Life from a disc, running in a Wine prefix you set up yourself, is an example. Adding it to Heroic, Lutris, Bottles, Faugus or Irori is enough for the scan to find it, as long as the database can tell which game it is, by its files or the name of its `.exe`. Otherwise the install still handles it. Point the script at the folder with the game's `.exe` and give it the prefix path when it asks.
+The scanner can't see a game that no launcher knows about, because there's no library to read. A retail copy of Half-Life from a disc, running in a Wine prefix you set up yourself, is an example. Adding it to Steam, Heroic, Lutris, Bottles, Faugus or Irori is enough for the scan to find it, as long as the database can tell which game it is, by its files or the name of its `.exe`. Otherwise the install still handles it. Point the script at the folder with the game's `.exe` and give it the prefix path when it asks.
 
 ## Adding or fixing a game
 

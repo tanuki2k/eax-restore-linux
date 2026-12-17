@@ -4,7 +4,8 @@
 //! Ports of `vdf_get_raw_launch_options`, `vdf_get_launch_options` and
 //! `vdf_set_launch_options` in `src/launcher-config.sh`.
 
-use anyhow::Result;
+use crate::engine::detect::parse_shortcuts;
+use anyhow::{Context, Result};
 use std::path::Path;
 
 /// What a localconfig.vdf says about a game's launch options.
@@ -175,8 +176,47 @@ pub fn get(data: &[u8], app_id: &str) -> LaunchOptions {
     }
 }
 
+fn is_shortcuts(path: &Path) -> bool {
+    path.file_name().is_some_and(|n| n == "shortcuts.vdf")
+}
+
+/// A non-Steam shortcut's launch options, from the binary shortcuts.vdf. Steam
+/// writes empty ones for a shortcut without any, so those count as absent.
+fn get_shortcut(data: &[u8], app_id: &str) -> LaunchOptions {
+    let entry = parse_shortcuts(data)
+        .into_iter()
+        .find(|s| s.app_id.to_string() == app_id);
+    match entry.map(|s| s.options) {
+        None => LaunchOptions::NoApp,
+        Some(Some(r)) if !r.is_empty() => {
+            LaunchOptions::Set(String::from_utf8_lossy(&data[r]).into_owned())
+        }
+        Some(_) => LaunchOptions::Absent,
+    }
+}
+
+/// Splices the value into the entry; every other byte stays as it was.
+fn set_shortcut(data: &[u8], app_id: &str, value: Option<&str>) -> Option<Vec<u8>> {
+    let entry = parse_shortcuts(data)
+        .into_iter()
+        .find(|s| s.app_id.to_string() == app_id)?;
+    let value = value.unwrap_or("").as_bytes();
+    let mut out = data.to_vec();
+    match entry.options {
+        Some(r) => {
+            out.splice(r, value.iter().copied());
+        }
+        None => {
+            let line = [b"\x01LaunchOptions\0", value, b"\0"].concat();
+            out.splice(entry.end..entry.end, line);
+        }
+    }
+    Some(out)
+}
+
 pub fn get_file(path: &Path, app_id: &str) -> LaunchOptions {
     match std::fs::read(path) {
+        Ok(data) if is_shortcuts(path) => get_shortcut(&data, app_id),
         Ok(data) => get(&data, app_id),
         // awk on a missing file prints the "no block" answer.
         Err(_) => LaunchOptions::NoApp,
@@ -255,7 +295,12 @@ pub fn set(data: &[u8], app_id: &str, value: Option<&str>) -> Vec<u8> {
 /// [`set`] on the file, through a temp file beside it.
 pub fn set_file(path: &Path, app_id: &str, value: Option<&str>) -> Result<()> {
     let data = std::fs::read(path)?;
-    crate::engine::files::write_through_temp(path, &set(&data, app_id, value))
+    let out = if is_shortcuts(path) {
+        set_shortcut(&data, app_id, value).context("the shortcut is gone from shortcuts.vdf")?
+    } else {
+        set(&data, app_id, value)
+    };
+    crate::engine::files::write_through_temp(path, &out)
 }
 
 #[cfg(test)]

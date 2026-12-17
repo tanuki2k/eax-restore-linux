@@ -471,10 +471,14 @@ dsoal_log_path_for_linux() {
 steam_localconfig_for_app() {
     local appid="$1" label root f best="" best_t=0 t
     local -a roots=()
+    # A non-Steam shortcut (its appid has the top bit set) keeps its launch
+    # options in shortcuts.vdf.
+    local name="localconfig.vdf"
+    (( appid > 2147483647 )) && name="shortcuts.vdf"
     [ -n "${STEAM_DIR:-}" ] && roots+=("$STEAM_DIR")
     while IFS=$'\t' read -r label root; do roots+=("$root"); done < <(steam_roots)
     for root in "${roots[@]}"; do
-        for f in "$root"/userdata/*/config/localconfig.vdf; do
+        for f in "$root"/userdata/*/config/"$name"; do
             [ -f "$f" ] || continue
             [ "$(vdf_get_launch_options "$f" "$appid")" == "__NOAPP__" ] && continue
             t="$(stat -c %Y "$f" 2>/dev/null || echo 0)"
@@ -497,12 +501,17 @@ _VDF_AWK_PATH='
 '
 
 # Usage: vdf_get_launch_options <localconfig.vdf> <appid>
+# For a shortcuts.vdf, its own format is read instead.
 # Prints the game's LaunchOptions (unescaped), __ABSENT__ if its block has
 # none, or __NOAPP__ if there's no block for it. VDF escapes \" \\ \n \t and
 # \r inside values; those are undone in bash rather than awk, whose backslash
 # handling in gsub differs between gawk and mawk.
 vdf_get_launch_options() {
     local raw
+    if [[ "$1" == */shortcuts.vdf ]]; then
+        shortcut_get_launch_options "$@"
+        return
+    fi
     raw="$(vdf_get_raw_launch_options "$@")"
     case "$raw" in
         __ABSENT__|__NOAPP__) echo "$raw"; return ;;
@@ -536,6 +545,10 @@ vdf_get_raw_launch_options() {
 # reach awk untouched; it's escaped for VDF in bash first.
 vdf_set_launch_options() {
     local file="$1" value="$3" tmp
+    if [[ "$file" == */shortcuts.vdf ]]; then
+        shortcut_set_launch_options "$@"
+        return
+    fi
     if [ "$value" != "__DELETE__" ]; then
         value="${value//\\/\\\\}"
         value="${value//\"/\\\"}"
@@ -567,6 +580,39 @@ vdf_set_launch_options() {
         }
     ' "$file" > "$tmp" || { rm -f "$tmp"; return 1; }
     swap_in "$tmp" "$file"
+}
+
+# Usage: shortcut_get_launch_options <shortcuts.vdf> <appid>
+# As vdf_get_launch_options. Steam writes empty launch options for a shortcut
+# without any, so those count as absent.
+shortcut_get_launch_options() {
+    local id at len
+    while IFS=$'\x1f' read -r id _ _ at len _; do
+        [ "$id" == "$2" ] || continue
+        if (( len == 0 )); then echo "__ABSENT__"; return; fi
+        tail -c +"$((at + 1))" "$1" | head -c "$len"; echo
+        return
+    done < <(shortcuts_vdf_entries "$1")
+    echo "__NOAPP__"
+}
+
+# Usage: shortcut_set_launch_options <shortcuts.vdf> <appid> <value|__DELETE__>
+# Splices the value into the entry; every other byte stays as it was.
+shortcut_set_launch_options() {
+    local file="$1" value="$3" tmp id at len end
+    [ "$value" == "__DELETE__" ] && value=""
+    while IFS=$'\x1f' read -r id _ _ at len end; do
+        [ "$id" == "$2" ] || continue
+        tmp="$(mktemp "$(dirname "$file")/.eax-restore-vdf.XXXXXX" 2>/dev/null)" || return 1
+        if (( at >= 0 )); then
+            { head -c "$at" "$file"; printf '%s' "$value"; tail -c +"$((at + len + 1))" "$file"; } > "$tmp"
+        else
+            { head -c "$end" "$file"; printf '\1LaunchOptions\0%s\0' "$value"; tail -c +"$((end + 1))" "$file"; } > "$tmp"
+        fi || { rm -f "$tmp"; return 1; }
+        swap_in "$tmp" "$file"
+        return
+    done < <(shortcuts_vdf_entries "$file")
+    return 1
 }
 
 # Usage: heroic_get_env <GamesConfig file> <appName> <variable>

@@ -636,7 +636,11 @@ pub fn scan_wine_launchers(
     let wine = crate::engine::wine_launchers::records(home)
         .into_iter()
         .map(|g| (g.launcher, g.title, g.exe));
-    for (launcher, title, game_exe) in wine.chain(heroic_sideloads(home)) {
+    let shortcuts = crate::engine::detect::steam_shortcuts(home)
+        .into_iter()
+        .filter(|s| s.exe.is_file())
+        .map(|s| ("Steam", s.name, s.exe));
+    for (launcher, title, game_exe) in wine.chain(heroic_sideloads(home)).chain(shortcuts) {
         let dir = game_exe.parent().unwrap_or(&game_exe).to_path_buf();
         let gog = crate::engine::identify::identify_game_dir(&dir, home)
             .filter(|i| i.store == crate::engine::identify::Store::Gog && gog_ids.contains(&i.id));
@@ -698,6 +702,9 @@ pub fn launchers_of_dir_among(
         return vec!["Steam"];
     }
     let mut out = Vec::new();
+    if crate::engine::detect::steam_shortcut_in(home, dir).is_some() {
+        out.push("Steam");
+    }
     if crate::engine::detect::heroic_game(dir, home).is_some() {
         out.push("Heroic");
     }
@@ -1687,6 +1694,46 @@ pub(crate) mod tests {
             m.matches(&empty, "shared.exe", "BETA"),
             [(Some(StoreKind::Gog), "2".to_string())]
         );
+    }
+
+    #[test]
+    fn a_non_steam_shortcut_is_a_steam_game_with_its_own_appid() {
+        let w = World::new();
+        w.write("Games/Rune/System/Rune.exe", "");
+        fs::create_dir_all(w.p(".local/share/Steam/steamapps")).unwrap();
+        fs::create_dir_all(w.p(".local/share/Steam/userdata/1/config")).unwrap();
+        let mut vdf =
+            b"\0shortcuts\0\x000\0\x02appid\0\x0d\x00\x80\xdc\x01AppName\0Rune\0\x01Exe\0\""
+                .to_vec();
+        vdf.extend(
+            w.p("Games/Rune/System/Rune.exe")
+                .display()
+                .to_string()
+                .bytes(),
+        );
+        vdf.extend(b"\"\0\0tags\0\x08\x08\x08\x08");
+        fs::write(
+            w.p(".local/share/Steam/userdata/1/config/shortcuts.vdf"),
+            vdf,
+        )
+        .unwrap();
+        let dir = w.p("Games/Rune/System");
+        let found = crate::engine::detect::steam_shortcut_in(w.home.path(), &dir).unwrap();
+        assert_eq!((found.app_id, found.name.as_str()), (3699376141, "Rune"));
+        assert_eq!(launcher_of_dir(w.home.path(), &dir), Some("Steam"));
+
+        use crate::engine::launcher::vdf::{get_file, set_file, LaunchOptions};
+        let file = w.p(".local/share/Steam/userdata/1/config/shortcuts.vdf");
+        let before = fs::read(&file).unwrap();
+        assert_eq!(get_file(&file, "3699376141"), LaunchOptions::Absent);
+        set_file(&file, "3699376141", Some("%command%")).unwrap();
+        assert_eq!(
+            get_file(&file, "3699376141"),
+            LaunchOptions::Set("%command%".into())
+        );
+        set_file(&file, "3699376141", None).unwrap();
+        assert_eq!(get_file(&file, "3699376141"), LaunchOptions::Absent);
+        assert_eq!(fs::read(&file).unwrap().len(), before.len() + 16);
     }
 
     #[test]

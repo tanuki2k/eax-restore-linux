@@ -123,12 +123,59 @@ JSON
     current_profile
 }
 
+# A binary shortcuts.vdf with one entry, as Steam writes it.
+steam_shortcut() { # <name> <exe>
+    mkdir -p "$STEAM/userdata/1/config"
+    printf '\0shortcuts\0\0000\0\2appid\0\x0d\x00\x80\xdc\1AppName\0%s\0\1Exe\0"%s"\0\0tags\0\x08\x08\x08\x08' \
+        "$1" "$2" > "$STEAM/userdata/1/config/shortcuts.vdf"
+}
+
+@test "a game added to Steam as a non-Steam game is found, with its own appid" {
+    retail_db
+    mkdir -p "$HOME/Games/DS9/system/maps"
+    touch "$HOME/Games/DS9/system/DS9.exe" "$HOME/Games/DS9/system/DS9.u" "$HOME/Games/DS9/system/maps/m01.unr"
+    steam_shortcut "DS9.exe" "$HOME/Games/DS9/system/DS9.exe"
+    run steam_shortcut_appid "$HOME/Games/DS9/system"
+    [ "$output" == 3699376141 ]
+    run scan_game_libraries
+    [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'The Fallen' -- '(Steam)')" ]
+}
+
+@test "a shortcut's launch options are edited in place, and removed to empty" {
+    mkdir -p "$HOME/Games/DS9"
+    steam_shortcut "DS9.exe" "$HOME/Games/DS9/DS9.exe"
+    local f="$STEAM/userdata/1/config/shortcuts.vdf"
+    cp "$f" "$BATS_TEST_TMPDIR/before"
+    [ "$(steam_localconfig_for_app 3699376141)" == "$(realpath "$f")" ]
+    [ "$(vdf_get_launch_options "$f" 3699376141)" == __ABSENT__ ]
+    [ "$(vdf_get_launch_options "$f" 2147483999)" == __NOAPP__ ]
+    local value='WINEDLLOVERRIDES="dsound=n,b" %command%'
+    vdf_set_launch_options "$f" 3699376141 "$value"
+    [ "$(vdf_get_launch_options "$f" 3699376141)" == "$value" ]
+    vdf_set_launch_options "$f" 3699376141 "%command%"
+    [ "$(vdf_get_launch_options "$f" 3699376141)" == "%command%" ]
+    vdf_set_launch_options "$f" 3699376141 __DELETE__
+    [ "$(vdf_get_launch_options "$f" 3699376141)" == __ABSENT__ ]
+    run steam_shortcuts
+    [ "$output" == "3699376141"$'\x1f'"DS9.exe"$'\x1f'"$HOME/Games/DS9/DS9.exe" ]
+    # The added key stays, empty, as Steam writes it; nothing else changed.
+    [ "$(wc -c < "$f")" -eq "$(($(wc -c < "$BATS_TEST_TMPDIR/before") + 16))" ]
+}
+
 @test "a picked retail game keeps its profile, not its AppID" {
     retail_db
     LAUNCHER_TYPE=1; APPID=3699376141
     SCANNED_DB_ID="ds9"; SCANNED_DB_STORE="local"
     current_profile
     [ "$KG_ID:$KG_STORE" == "ds9:local" ]
+}
+
+@test "a non-Steam shortcut's prefix is looked for in the Steam that made it" {
+    mkdir -p "$STEAM/steamapps/compatdata/3699376141" "$HOME/Games/DS9"
+    log_cmd() { :; }
+    GAME_DIR="$HOME/Games/DS9"; APPID=3699376141; STEAM_DIR=""
+    pin_steam_dir
+    [ "$STEAM_LIBRARY" == "$(realpath "$STEAM")" ]
 }
 
 @test "a game whose folder is gone, or that the database lacks, is not listed" {

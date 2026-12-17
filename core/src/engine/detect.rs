@@ -629,6 +629,110 @@ pub fn steam_beta_branch(acf: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// A game added with Steam's "Add a Non-Steam Game".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shortcut {
+    pub app_id: u32,
+    pub name: String,
+    pub exe: PathBuf,
+    /// Where the launch options' bytes are in the file, and where the entry
+    /// ends, for editing it in place.
+    pub(crate) options: Option<std::ops::Range<usize>>,
+    pub(crate) end: usize,
+}
+
+/// Every account's Windows shortcuts, from its binary shortcuts.vdf. A port of
+/// the script's `steam_shortcuts`.
+pub fn steam_shortcuts(home: &Path) -> Vec<Shortcut> {
+    let mut out = Vec::new();
+    for root in crate::engine::roots::steam_roots(home) {
+        let users = std::fs::read_dir(root.join("userdata"));
+        for user in users.into_iter().flatten().flatten() {
+            if let Ok(data) = std::fs::read(user.path().join("config/shortcuts.vdf")) {
+                out.extend(
+                    parse_shortcuts(&data)
+                        .into_iter()
+                        .filter(|s| s.exe.to_string_lossy().to_lowercase().ends_with(".exe")),
+                );
+            }
+        }
+    }
+    out
+}
+
+/// Binary VDF: a type byte (0 map, 1 text, 2 number, 8 end of map), a NUL-ended
+/// key, then the value. Stops at anything else or a cut-off file.
+pub(crate) fn parse_shortcuts(mut data: &[u8]) -> Vec<Shortcut> {
+    fn text(data: &mut &[u8]) -> Option<String> {
+        let end = data.iter().position(|&b| b == 0)?;
+        let s = String::from_utf8_lossy(&data[..end]).into_owned();
+        *data = &data[end + 1..];
+        Some(s)
+    }
+    let mut out = Vec::new();
+    let len = data.len();
+    let mut depth = 0;
+    let (mut app_id, mut name, mut exe) = (0, String::new(), String::new());
+    let mut options = None;
+    while let Some((&kind, rest)) = data.split_first() {
+        data = rest;
+        if kind == 8 {
+            depth -= 1;
+            if depth == 1 {
+                out.push(Shortcut {
+                    app_id,
+                    name: name.clone(),
+                    exe: PathBuf::from(&exe),
+                    options: options.clone(),
+                    end: len - data.len() - 1,
+                });
+            }
+            continue;
+        }
+        let Some(key) = text(&mut data) else { break };
+        let key = key.to_lowercase();
+        match kind {
+            0 => {
+                depth += 1;
+                if depth == 2 {
+                    (app_id, name, exe) = (0, String::new(), String::new());
+                    options = None;
+                }
+            }
+            1 => {
+                let start = len - data.len();
+                let Some(v) = text(&mut data) else { break };
+                if key == "launchoptions" && depth == 2 {
+                    options = Some(start..len - data.len() - 1);
+                }
+                match key.as_str() {
+                    "appname" => name = v,
+                    "exe" => exe = v.trim_matches('"').to_string(),
+                    _ => {}
+                }
+            }
+            2 => {
+                let Some((v, rest)) = data.split_first_chunk::<4>() else {
+                    break;
+                };
+                data = rest;
+                if key == "appid" {
+                    app_id = u32::from_le_bytes(*v);
+                }
+            }
+            _ => break,
+        }
+    }
+    out
+}
+
+/// The shortcut that runs an exe in `dir`.
+pub fn steam_shortcut_in(home: &Path, dir: &Path) -> Option<Shortcut> {
+    steam_shortcuts(home)
+        .into_iter()
+        .find(|s| s.exe.parent() == Some(dir))
+}
+
 /// The AppID whose appmanifest names this game folder's top-level folder
 /// under steamapps/common (ignoring case), from the first manifest that does.
 pub fn steam_appid_for_dir(game_dir: &Path) -> Option<String> {

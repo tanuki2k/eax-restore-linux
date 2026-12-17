@@ -841,12 +841,20 @@ _scan_heroic_sideloads() {
     done < <(heroic_roots)
 }
 
-# Database games that Lutris, Bottles, Faugus or a Heroic "Add Game" run: by the GOG install's own
+# Steam's non-Steam shortcuts, as wine_launcher_records lines.
+_scan_steam_shortcuts() {
+    local id name exe
+    while IFS=$'\x1f' read -r id name exe; do
+        [ -f "$exe" ] && printf 'Steam\x1f%s\x1f%s\n' "$name" "$exe"
+    done < <(steam_shortcuts)
+}
+
+# Database games that Steam shortcuts, Lutris, Bottles, Faugus or a Heroic "Add Game" run: by the GOG install's own
 # goggame-<id>.info when it has one, else by the database's exe name. vias[]
 # gets the launcher's name.
 _scan_wine_launcher_games() {
     local records
-    records="$(wine_launcher_records; _scan_heroic_sideloads)"
+    records="$(wine_launcher_records; _scan_heroic_sideloads; _scan_steam_shortcuts)"
     [ -n "$records" ] || return 0
     # One line for each launcher that has games, naming what is read, as
     # Heroic's does.
@@ -870,7 +878,7 @@ _scan_wine_launcher_games() {
             # Heroic's own records may already have listed this copy.
             local n dup=0
             for n in "${!paths[@]}"; do
-                [ "$launcher" == "Heroic" ] && [ "${vias[$n]}:${paths[$n]}:${ids[$n]}" == "Heroic:$path:$id" ] && dup=1
+                [ "${vias[$n]}:${paths[$n]}:${ids[$n]}" == "$launcher:$path:$id" ] && dup=1
             done
             [ "$dup" -eq 1 ] && continue
             name="$(_scan_db_name "$store" "$id")"
@@ -971,7 +979,11 @@ _scan_open_pick() {
 
     # A Steam profile matched in Lutris, Bottles or Faugus isn't a Steam
     # install, so there's no Steam AppID to hand on.
-    [ "${vias[$idx]}" == "Steam" ] && SCANNED_APPID="${ids[$idx]}"
+    if [ "${vias[$idx]}" == "Steam" ]; then
+        # A non-Steam shortcut has an appid of its own, not the database's.
+        SCANNED_APPID="${ids[$idx]}"
+        [[ "${paths[$idx]}" == */steamapps/common/* ]] || SCANNED_APPID="$(steam_shortcut_appid "${paths[$idx]}")"
+    fi
     # The row picked names the launcher, so a game several launchers track is
     # set up through the one chosen.
     SCANNED_LAUNCHER="${vias[$idx]}"

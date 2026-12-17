@@ -114,6 +114,13 @@ pub fn steam_localconfig_for_app(
     extra_root: Option<&Path>,
     app_id: &str,
 ) -> Option<PathBuf> {
+    // A non-Steam shortcut (its appid has the top bit set) keeps its launch
+    // options in shortcuts.vdf.
+    let name = if app_id.parse::<u32>().is_ok_and(|id| id > i32::MAX as u32) {
+        "config/shortcuts.vdf"
+    } else {
+        "config/localconfig.vdf"
+    };
     let mut roots: Vec<PathBuf> = extra_root.map(Path::to_path_buf).into_iter().collect();
     roots.extend(steam_roots(home));
     let mut best: Option<(PathBuf, std::time::SystemTime)> = None;
@@ -124,7 +131,7 @@ pub fn steam_localconfig_for_app(
         let mut users: Vec<PathBuf> = users.flatten().map(|e| e.path()).collect();
         users.sort();
         for user in users {
-            let f = user.join("config/localconfig.vdf");
+            let f = user.join(name);
             if !f.is_file() || vdf::get_file(&f, app_id) == LaunchOptions::NoApp {
                 continue;
             }

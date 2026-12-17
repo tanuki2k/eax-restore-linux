@@ -342,6 +342,64 @@ gui_picker_available() {
     command -v zenity &>/dev/null || command -v kdialog &>/dev/null
 }
 
+# Usage: shortcuts_vdf_entries <shortcuts.vdf>
+# One line per entry: appid, name, exe, where its launch options start (-1 when
+# it has none), their length and where the entry ends, \x1f between them. The
+# offsets are bytes, for editing the file in place.
+shortcuts_vdf_entries() {
+    # Binary VDF: a type byte (0 map, 1 text, 2 number, 8 end of map), a
+    # NUL-ended key, then the value. LC_ALL=C keeps %c to one byte.
+    od -An -v -tu1 -w1 "$1" | LC_ALL=C awk '
+        function str(  s) { while (i < n && b[i] != 0) s = s sprintf("%c", b[i++]); i++; return s }
+        { b[n++] = $1 + 0 }
+        END {
+            while (i < n) {
+                t = b[i++]
+                if (t == 8) {
+                    if (--depth == 1) printf "%s\037%s\037%s\037%d\037%d\037%d\n", id, name, exe, at, len, i - 1
+                    continue
+                }
+                key = tolower(str())
+                if (t == 0) { if (++depth == 2) { id = name = exe = ""; at = -1; len = 0 } }
+                else if (t == 1) {
+                    start = i; v = str()
+                    if (key == "appname") name = v
+                    if (key == "exe") { gsub(/^"|"$/, "", v); exe = v }
+                    if (key == "launchoptions" && depth == 2) { at = start; len = i - start - 1 }
+                } else if (t == 2) {
+                    v = b[i] + 256 * b[i+1] + 65536 * b[i+2] + 16777216 * b[i+3]; i += 4
+                    if (key == "appid") id = sprintf("%.0f", v)
+                } else exit
+            }
+        }'
+}
+
+# Usage: steam_shortcuts
+# The games added with Steam's "Add a Non-Steam Game", one per line as
+# appid\x1fname\x1fexe, from every account. Only the Windows ones: a native
+# program has no Proton prefix.
+steam_shortcuts() {
+    local root f id name exe
+    while IFS=$'\t' read -r _ root; do
+        for f in "$root"/userdata/*/config/shortcuts.vdf; do
+            [ -f "$f" ] || continue
+            while IFS=$'\x1f' read -r id name exe _; do
+                [[ "${exe,,}" == *.exe ]] && printf '%s\x1f%s\x1f%s\n' "$id" "$name" "$exe"
+            done < <(shortcuts_vdf_entries "$f")
+        done
+    done < <(steam_roots)
+}
+
+# Usage: steam_shortcut_appid <exe folder>
+# The appid of the non-Steam shortcut that runs an exe in the folder.
+steam_shortcut_appid() {
+    local id name exe
+    while IFS=$'\x1f' read -r id name exe; do
+        [ "$(dirname "$exe")" == "${1%/}" ] && { printf '%s' "$id"; return 0; }
+    done < <(steam_shortcuts)
+    return 1
+}
+
 steam_roots() {
     # Usage: steam_roots
     # Prints "label<TAB>dir" for each Steam install present — native first,
@@ -386,6 +444,12 @@ pin_steam_dir() {
     # after this. A STEAM_DIR the user set themselves is left alone.
     local owner label root
     STEAM_LIBRARY="${GAME_DIR%%/steamapps/common/*}"
+    # A non-Steam shortcut's game can be anywhere; its prefix is in a Steam install.
+    if [[ "$GAME_DIR" != */steamapps/common/* ]] && [ -n "${APPID:-}" ]; then
+        while IFS=$'\t' read -r _ root; do
+            [ -d "$root/steamapps/compatdata/$APPID" ] && { STEAM_LIBRARY="$root"; break; }
+        done < <(steam_roots)
+    fi
     if [ -n "$STEAM_DIR" ] && [ -z "$STEAM_DIR_PINNED" ]; then
         log_cmd "steam: library $STEAM_LIBRARY; STEAM_DIR was set by the user ($STEAM_DIR), leaving it"
         return 0
@@ -2746,6 +2810,7 @@ _env_verify_steam_prefix() {
                     # Same source appid/gog_id already come from, not the
                     # curated JSON — the appmanifest's own "name" key.
                     [ -f "$ACF_FILE" ] && GAME_NAME=$(acf_value "$ACF_FILE" name)
+                    [ -z "$GAME_NAME" ] && GAME_NAME=$(steam_shortcuts | awk -F'\x1f' -v id="$APPID" '$1 == id { print $2; exit }')
                     [ -z "$GAME_NAME" ] && GAME_NAME="AppID $APPID"
                 fi
                 check_found_game "$APPID" "steam" "$ACF_FILE"
@@ -2897,6 +2962,7 @@ _env_find_heroic_prefix() {
 # so it isn't listed. The same rule as library::launchers_of_dir in core/.
 launchers_for_dir() {
     local launcher title exe prefix wine cfg_file cfg_id dir id seen=" "
+    steam_shortcut_appid "$GAME_DIR" >/dev/null && echo "Steam"
     IFS=$'\x1f' read -r _ _ id _ <<< "$(detect_heroic_prefix_verbose "$GAME_DIR" 2>/dev/null)"
     [ -z "$id" ] || echo "Heroic"
     IFS=$'\x1f' read -r _ _ id _ <<< "$(detect_irori_prefix_verbose "$GAME_DIR" 2>/dev/null)"
@@ -3047,7 +3113,19 @@ detect_game_environment() {
     local attempt_auto_detect=1
     confirm "Find ${GAME_NAME:-the game}'s prefix automatically?" || attempt_auto_detect=0
 
-    if [[ "$GAME_DIR" == *"/steamapps/common/"* ]]; then
+    # A typed folder (no scan row) has no launcher yet: one launcher that
+    # records it is used without asking, more than one, the player says which —
+    # the answer stands in for the row they would have picked.
+    if [[ "$GAME_DIR" != *"/steamapps/common/"* ]]; then
+        _pick_typed_launcher || return
+    fi
+    # A non-Steam shortcut goes by its own appid, like any Proton game.
+    local shortcut=""
+    if [[ "$GAME_DIR" != *"/steamapps/common/"* ]] && [[ -z "$SCANNED_LAUNCHER" || "$SCANNED_LAUNCHER" == "Steam" ]]; then
+        shortcut="$(steam_shortcut_appid "$GAME_DIR")" && SCANNED_APPID="$shortcut"
+    fi
+
+    if [[ "$GAME_DIR" == *"/steamapps/common/"* ]] || [ -n "$shortcut" ]; then
         LAUNCHER_TYPE="1"
         print_result "Steam installation detected!" "$GREEN"
         _env_find_steam_appid
@@ -3055,13 +3133,9 @@ detect_game_environment() {
         print_task "Verifying Wine Prefix"
         _env_verify_steam_prefix
     else
-        # A typed folder (no scan row) has no launcher yet: one launcher that
-        # records it is used without asking, more than one, the player says
-        # which — the answer stands in for the row they would have picked.
         # _env_find_irori_prefix only runs for that choice or no launcher at
         # all, so an Irori row is never dropped for a Heroic one, and a
         # Heroic row is never dropped for Irori's.
-        _pick_typed_launcher || return
         # Irori first: its per-game settings and store records are only
         # consulted when the game folder matches one of its libraries, so a
         # manual prefix, a Heroic game or a Lutris/Bottles/Faugus one falls

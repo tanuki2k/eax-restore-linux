@@ -37,7 +37,7 @@ pub fn survey(
     include_untested: bool,
 ) -> Vec<Fix> {
     let survey = Survey {
-        store: facts.store.unwrap_or(Store::Steam),
+        store: facts.profile_store().unwrap_or(Store::Steam),
         places: config::paths::Places {
             game_dir: &facts.game_dir,
             install_root: &facts.install_root,

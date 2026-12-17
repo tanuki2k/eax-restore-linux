@@ -224,6 +224,7 @@ pub fn gather_via(
             .filter(|i| i.store == Store::Steam)
             .map(|i| i.id.clone())
             .or_else(|| detect::steam_appid_for_dir(game_dir))
+            .or_else(|| detect::steam_shortcut_in(home, game_dir).map(|s| s.app_id.to_string()))
             .unwrap_or_default();
         if !app_id.is_empty() {
             f.store = Some(Store::Steam);
@@ -332,7 +333,7 @@ pub fn gather_via(
     f.prefix = f.prefix.take().filter(|p| p.join("drive_c").is_dir());
 
     if let Some(g) = game {
-        let store = match f.store {
+        let store = match f.profile_store() {
             Some(Store::Steam) => g.stores.steam.as_ref(),
             Some(Store::Gog) => g.stores.gog.as_ref(),
             None => None,
@@ -393,6 +394,12 @@ pub fn on_path(prog: &str) -> bool {
 }
 
 impl Facts {
+    /// The store whose build this is, for the profile. Not always the
+    /// launcher's: a GOG copy added to Steam as a shortcut is a GOG build.
+    pub fn profile_store(&self) -> Option<Store> {
+        self.identified.as_ref().map(|i| i.store).or(self.store)
+    }
+
     /// What `confirm_continue_if_eax_impossible` asks about for this game.
     /// (`none_to_restore` games don't get this far.)
     pub fn eax_caution(&self, game: &Game) -> Option<EaxCaution> {
@@ -658,6 +665,25 @@ mod tests {
             "",
             "no file means unknown"
         );
+    }
+
+    #[test]
+    fn a_gog_copy_run_by_a_steam_shortcut_keeps_the_gog_profile() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let game = home.join("Games/Test Game");
+        put(&game.join("game.exe"), "MZ");
+        put(&game.join("goggame-100.info"), r#"{"gameId": "100"}"#);
+        std::fs::create_dir_all(home.join(".local/share/Steam/steamapps")).unwrap();
+        let mut vdf = b"\0shortcuts\0\x000\0\x02appid\0\x0d\x00\x80\xdc\x01Exe\0".to_vec();
+        vdf.extend(game.join("game.exe").display().to_string().bytes());
+        vdf.extend(b"\0\x08\x08\x08");
+        let file = home.join(".local/share/Steam/userdata/1/config/shortcuts.vdf");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, vdf).unwrap();
+        let f = gather(&game, None, home, &[]);
+        assert_eq!((f.store, f.id.as_str()), (Some(Store::Steam), "3699376141"));
+        assert_eq!(f.profile_store(), Some(Store::Gog));
     }
 
     #[test]
