@@ -224,16 +224,12 @@ pub fn scan_heroic(home: &Path, gog_ids: &HashSet<String>) -> Vec<Found> {
                 if !path.is_dir() {
                     continue;
                 }
-                let (id, path) = match gog_ids.contains(&app) {
-                    true => (app, path),
-                    false => match crate::engine::identify::identify_game_dir(&path, home) {
-                        Some(i) if i.store == crate::engine::identify::Store::Gog => (i.id, i.root),
-                        _ => continue,
-                    },
-                };
+                if !gog_ids.contains(&app) {
+                    continue;
+                }
                 out.push(Found {
                     store: StoreKind::Gog,
-                    id,
+                    id: app,
                     path,
                     via: "Heroic",
                 });
@@ -248,9 +244,7 @@ pub fn scan_heroic(home: &Path, gog_ids: &HashSet<String>) -> Vec<Found> {
 /// Database games Irori has installed: the ones from its GOG library by GOG ID,
 /// and a sideloaded or imported Epic game by the install's own goggame-<id>.info
 /// when the database knows that ID, else by the exe the record launches
-/// (`exe_ids`). A GOG record whose app name isn't a database ID goes by the
-/// install's own goggame-<id>.info too, so a game the database lists only under
-/// another store is still found. When the record's exe is one the database
+/// (`exe_ids`). When the record's exe is one the database
 /// doesn't list, `titles` — a game's name to the exe, store and ID that name
 /// identifies — can still name the install, but only when the exe that game
 /// names is in the folder, so two games sharing an exe (the two Fallout
@@ -276,23 +270,12 @@ pub fn scan_irori(
             for dlc in [false, true] {
                 for r in records.iter().filter(|r| r.is_dlc == dlc) {
                     // GOG's record is matched by its ID alone; the other stores
-                    // name a game the database has no profile for. A GOG record
-                    // whose app name isn't a database ID falls back to the
-                    // install's own goggame-<id>.info, which is also how a game
-                    // the database lists only under another store is found.
+                    // can fall back to the info file or the exe.
                     let (store, id, path) = if lib == Library::Gog {
-                        match gog_ids.contains(&r.app_name) {
-                            true => (StoreKind::Gog, r.app_name.clone(), r.install_path.clone()),
-                            false => match crate::engine::identify::identify_game_dir(
-                                &r.install_path,
-                                home,
-                            ) {
-                                Some(i) if i.store == crate::engine::identify::Store::Gog => {
-                                    (StoreKind::Gog, i.id, i.root)
-                                }
-                                _ => continue,
-                            },
+                        if !gog_ids.contains(&r.app_name) {
+                            continue;
                         }
+                        (StoreKind::Gog, r.app_name.clone(), r.install_path.clone())
                     } else {
                         let gog = crate::engine::identify::identify_game_dir(&r.install_path, home)
                             .filter(|i| {
@@ -1081,13 +1064,10 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn an_irori_gog_install_the_database_lists_under_another_store_is_found() {
+    fn an_irori_gog_game_the_database_lacks_is_not_listed() {
         let w = World::new();
         let game = w.p("Games/Irori/BioShock");
         fs::create_dir_all(&game).unwrap();
-        // BioShock's shape: installed through Irori from GOG under an app name
-        // the database doesn't list as a GOG ID, but the install folder carries
-        // the game's goggame-<id>.info.
         w.write(
             "Games/Irori/BioShock/goggame-2022341186.info",
             r#"{"gameId":2022341186,"rootGameId":2022341186,"name":"BioShock"}"#,
@@ -1099,27 +1079,18 @@ pub(crate) mod tests {
                 game.display()
             ),
         );
-        // The database knows the game only under Steam.
-        let found = scan_irori(
+        assert!(scan_irori(
             w.home.path(),
             &Default::default(),
             &Default::default(),
             &Default::default(),
             &Default::default(),
-        );
-        assert_eq!(
-            found,
-            [Found {
-                store: StoreKind::Gog,
-                id: "2022341186".into(),
-                path: game,
-                via: "Irori",
-            }]
-        );
+        )
+        .is_empty());
     }
 
     #[test]
-    fn a_heroic_gog_install_the_database_lacks_is_found_by_its_info_file() {
+    fn a_heroic_gog_game_the_database_lacks_is_not_listed() {
         let w = World::new();
         let game = w.p("Games/Heroic/BioShock");
         fs::create_dir_all(&game).unwrap();
@@ -1134,16 +1105,7 @@ pub(crate) mod tests {
                 game.display()
             ),
         );
-        let found = scan_heroic(w.home.path(), &Default::default());
-        assert_eq!(
-            found,
-            [Found {
-                store: StoreKind::Gog,
-                id: "2022341186".into(),
-                path: game,
-                via: "Heroic",
-            }]
-        );
+        assert!(scan_heroic(w.home.path(), &Default::default()).is_empty());
     }
 
     #[test]

@@ -47,19 +47,19 @@ acf() { # appid name installdir
     [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'alpha trek' 'Gog Only' 'Middle Earth' 'Zeta Quest' 'Zeta Quest' -- '(Steam)' '(Heroic)' '(Steam)' '(Steam)' '(Heroic)')" ]
 }
 
-@test "a Heroic GOG record whose app name isn't a database ID is listed by the install's own GOG metadata" {
+@test "a Heroic GOG game the database lacks is not listed, whatever its info file says" {
     write_db <<'JSON'
 {"schema_version":3,"games":[
-  {"id":"bioshock","name":"BioShock","stores":{"steam":{"id":7670}}}
+  {"id":"known","name":"Known Game","stores":{"gog":{"id":7001}}}
 ]}
 JSON
-    mkdir -p "$HOME/Games/BioShock" "$HOME/.config/heroic/gog_store"
+    mkdir -p "$HOME/Games/Known" "$HOME/Games/BioShock"
     gog_info "$HOME/Games/BioShock" 2022341186 "BioShock"
-    printf '{"installed":[{"appName":"2022341186","install_path":"%s"}]}' \
-        "$HOME/Games/BioShock" > "$HOME/.config/heroic/gog_store/installed.json"
+    mkdir -p "$HOME/.config/heroic/gog_store"
+    printf '{"installed":[{"appName":"7001","install_path":"%s"},{"appName":"2022341186","install_path":"%s"}]}' \
+        "$HOME/Games/Known" "$HOME/Games/BioShock" > "$HOME/.config/heroic/gog_store/installed.json"
     run scan_game_libraries
-    [ "$status" -eq 1 ]
-    [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'BioShock' -- '(Heroic)')" ]
+    [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'Known Game' -- '(Heroic)')" ]
 }
 
 @test "a game whose folder is gone, or that the database lacks, is not listed" {
@@ -181,20 +181,17 @@ JSON
         Heroic 9003 Zeta Heroic 'Gog Only' 9001 GogOnly Irori)" ]
 }
 
-@test "irori: a GOG record whose app name isn't a database ID is listed by the install's own GOG metadata" {
-    # BioShock's shape: installed through Irori from GOG under an app name the
-    # database doesn't list as a GOG ID, but the install folder carries the
-    # game's goggame-<id>.info.
+@test "irori: a GOG game the database lacks is not listed, whatever its info file says" {
     write_db <<'JSON'
 {"schema_version":3,"games":[
-  {"id":"bioshock","name":"BioShock","stores":{"steam":{"id":7670}}}
+  {"id":"known","name":"Known Game","stores":{"gog":{"id":7001}}}
 ]}
 JSON
-    mkdir -p "$HOME/Games/BioShock"
+    mkdir -p "$HOME/Games/Known" "$HOME/Games/BioShock"
     gog_info "$HOME/Games/BioShock" 2022341186 "BioShock"
-    irori_gog '{"installed":[{"appName":"2022341186","install_path":"'$HOME'/Games/BioShock"}]}'
+    irori_gog '{"installed":[{"appName":"7001","install_path":"'$HOME'/Games/Known"},{"appName":"2022341186","install_path":"'$HOME'/Games/BioShock"}]}'
     irori_scan
-    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' 'BioShock' 2022341186 BioShock Irori)" ]
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' 'Known Game' 7001 Known Irori)" ]
 }
 
 @test "irori: a GOG record with no database ID and no GOG metadata is not listed" {

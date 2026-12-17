@@ -67,22 +67,6 @@ fn is_match(g: &Game, f: &Found) -> bool {
     }
 }
 
-/// The database game whose title is exactly this name, and only when no other
-/// game has that title. A folder named after a game is a good guess at which
-/// game it is, but two that could own the install are left to be told apart by
-/// store instead of guessed between.
-fn title_owner(games: &[Game], name: &str) -> Option<usize> {
-    let mut hits = games
-        .iter()
-        .enumerate()
-        .filter(|(_, g)| !g.name.is_empty() && g.name.eq_ignore_ascii_case(name))
-        .map(|(i, _)| i);
-    match (hits.next(), hits.next()) {
-        (Some(i), None) => Some(i),
-        _ => None,
-    }
-}
-
 fn dir_has_file(dir: &Path, name: &str) -> bool {
     !name.is_empty()
         && std::fs::read_dir(dir)
@@ -236,55 +220,6 @@ pub fn build_from(
                 claimed.insert(d);
             }
             entries.push(e);
-        }
-    }
-
-    // An install the database lists under no store of its own: a GOG install
-    // found by its goggame-<id>.info when the database has no GOG entry for
-    // that game. A database game whose title is exactly its folder's name takes
-    // it as one of its own, which keeps the game's profile and its cover; else
-    // it gets a row of its own, named after its folder the way a hand-installed
-    // game is, rather than being dropped.
-    let matched = |f: &Found| db.games.iter().any(|g| is_match(g, f));
-    let mut listed: HashSet<PathBuf> = HashSet::new();
-    for f in found.iter().filter(|f| !matched(f)) {
-        if !listed.insert(f.path.clone()) {
-            continue;
-        }
-        let owner = title_owner(&db.games, &folder_name(&f.path));
-        // A game with no copy yet is upgraded in place, so it stays one row; a
-        // game that already has one gets the second install beside it.
-        let at = match owner {
-            Some(i) if entries[first_entry[i]].status == Status::NotOnThisPc => first_entry[i],
-            Some(i) => {
-                entries.push(Entry::database_only(db.games[i].clone()));
-                entries.len() - 1
-            }
-            None => {
-                entries.push(Entry {
-                    name: folder_name(&f.path),
-                    status: Status::OnThisPc,
-                    game: None,
-                    store: Some(f.store),
-                    via: Some(f.via),
-                    path: Some(f.path.clone()),
-                    engine: None,
-                });
-                entries.len() - 1
-            }
-        };
-        let e = &mut entries[at];
-        e.status = Status::OnThisPc;
-        e.store = Some(f.store);
-        e.via = Some(f.via);
-        e.path = Some(f.path.clone());
-        for d in live.iter().filter(|d| d.starts_with(&f.path)) {
-            if e.status != Status::Installed {
-                e.status = Status::Installed;
-                e.path = Some(d.clone());
-                e.engine = engine_in(d);
-            }
-            claimed.insert(d);
         }
     }
 
@@ -578,124 +513,6 @@ mod tests {
             &w.state_file(),
         );
         assert_eq!(by_name(&entries, "Obscure").status, Status::Manual);
-    }
-
-    #[test]
-    fn a_gog_install_the_database_has_no_gog_entry_for_joins_the_game_by_its_title() {
-        // BioShock's shape: the database lists it under Steam only, while the
-        // install is a GOG one Irori recorded.
-        const STEAM_ONLY_DB: &str = r#"{"games":[
-            {"id":"bioshock","name":"BioShock","exe":"Bioshock.exe",
-             "stores":{"steam":{"id":7670}}}]}"#;
-        let w = World::new();
-        let game = w.p("Games/Irori/BioShock");
-        fs::create_dir_all(&game).unwrap();
-        w.write(
-            "Games/Irori/BioShock/goggame-2022341186.info",
-            r#"{"gameId":2022341186,"rootGameId":2022341186,"name":"BioShock"}"#,
-        );
-        w.write(
-            ".config/irori/stores/gog/installed.json",
-            &format!(
-                r#"{{"installed":[{{"install_path":"{}","appName":"2022341186"}}]}}"#,
-                game.display()
-            ),
-        );
-        let entries = build(
-            &Database::parse(STEAM_ONLY_DB).unwrap(),
-            w.home.path(),
-            &w.state_file(),
-        );
-        // One row, the database's own, carrying the install: the title matches
-        // and only one game has it, so the game keeps its profile and its cover.
-        assert_eq!(entries.len(), 1);
-        let row = &entries[0];
-        assert_eq!(row.name, "BioShock");
-        assert_eq!(row.status, Status::OnThisPc);
-        assert_eq!(row.store, Some(StoreKind::Gog));
-        assert_eq!(row.via, Some("Irori"));
-        assert_eq!(row.path.as_deref(), Some(game.as_path()));
-        assert!(row.game.is_some(), "the database profile is kept");
-    }
-
-    #[test]
-    fn a_gog_install_of_two_games_sharing_a_title_is_its_own_row() {
-        const TWINS_DB: &str = r#"{"games":[
-            {"id":"a","name":"Twin","exe":"a.exe","stores":{"steam":{"id":80}}},
-            {"id":"b","name":"Twin","exe":"b.exe","stores":{"steam":{"id":81}}}]}"#;
-        let w = World::new();
-        let game = w.p("Games/Irori/Twin");
-        fs::create_dir_all(&game).unwrap();
-        w.write(
-            "Games/Irori/Twin/goggame-2022341186.info",
-            r#"{"gameId":2022341186,"rootGameId":2022341186,"name":"Twin"}"#,
-        );
-        w.write(
-            ".config/irori/stores/gog/installed.json",
-            &format!(
-                r#"{{"installed":[{{"install_path":"{}","appName":"2022341186"}}]}}"#,
-                game.display()
-            ),
-        );
-        let entries = build(
-            &Database::parse(TWINS_DB).unwrap(),
-            w.home.path(),
-            &w.state_file(),
-        );
-        // Two games could own it, so neither is guessed at: the install is a row
-        // of its own and both database games stay "not on this PC".
-        let row = entries
-            .iter()
-            .find(|e| e.via == Some("Irori"))
-            .expect("the install is listed");
-        assert_eq!(row.name, "Twin");
-        assert!(row.game.is_none());
-        assert_eq!(
-            entries
-                .iter()
-                .filter(|e| e.game.is_some() && e.status == Status::NotOnThisPc)
-                .count(),
-            2
-        );
-    }
-
-    #[test]
-    fn a_gog_install_beside_the_steam_copy_of_the_same_game_is_a_second_row() {
-        const STEAM_ONLY_DB: &str = r#"{"games":[
-            {"id":"bioshock","name":"BioShock","exe":"Bioshock.exe",
-             "stores":{"steam":{"id":7670}}}]}"#;
-        let w = World::new();
-        // The Steam copy, found by the database's Steam id.
-        w.steam_game(".local/share/Steam", 7670, "BioShock");
-        let game = w.p("Games/Irori/BioShock");
-        fs::create_dir_all(&game).unwrap();
-        w.write(
-            "Games/Irori/BioShock/goggame-2022341186.info",
-            r#"{"gameId":2022341186,"rootGameId":2022341186,"name":"BioShock"}"#,
-        );
-        w.write(
-            ".config/irori/stores/gog/installed.json",
-            &format!(
-                r#"{{"installed":[{{"install_path":"{}","appName":"2022341186"}}]}}"#,
-                game.display()
-            ),
-        );
-        let entries = build(
-            &Database::parse(STEAM_ONLY_DB).unwrap(),
-            w.home.path(),
-            &w.state_file(),
-        );
-        // The game already had a copy, so the GOG install is a second row that
-        // still carries the profile, rather than replacing the Steam one.
-        assert_eq!(entries.len(), 2);
-        assert!(
-            entries
-                .iter()
-                .all(|e| e.name == "BioShock" && e.game.is_some()),
-            "both rows are the database's game"
-        );
-        assert!(entries.iter().any(|e| e.store == Some(StoreKind::Gog)));
-        assert!(entries.iter().any(|e| e.store == Some(StoreKind::Steam)));
     }
 
     #[test]

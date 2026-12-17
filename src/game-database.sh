@@ -608,32 +608,23 @@ if [ ${#steam_names[@]} -gt 0 ]; then
 fi
 }
 
-# Heroic (GOG) games in the database that are installed. A record whose app
-# name isn't a database GOG ID can still be one of theirs: the install's own
-# goggame-<id>.info names the game, the same fallback the Irori scan uses.
+# Heroic (GOG) games in the database that are installed.
 _scan_heroic_games() {
     local installed_jsons
     installed_jsons=$(heroic_installed_jsons)
     [ -n "$installed_jsons" ] || return 0
     print_status "Checking Heroic installed.json files..." ""
-    local json_file install_path app_name id name meta_name gog_id_name
+    local json_file install_path app_name name meta_name
     while IFS= read -r json_file; do
         [ -z "$json_file" ] && continue
         while IFS=$'\t' read -r install_path app_name; do
             [ -z "$install_path" ] || [ -z "$app_name" ] && continue
             [ -d "$install_path" ] || continue
-            gog_id_name=""
-            if [[ -v gog_names[$app_name] ]]; then
-                id="$app_name"
-            elif identify_game_dir "$install_path"; then
-                id="$GAME_ID"; install_path="$GAME_ID_ROOT"; gog_id_name="$GAME_ID_NAME"
-            else
-                continue
-            fi
-            name="${gog_names[$id]:-$gog_id_name}"
-            [ -z "$name" ] && name="GOG ID $id"
+            [[ -v gog_names[$app_name] ]] || continue
+            name="${gog_names[$app_name]}"
+            [ -z "$name" ] && name="GOG ID $app_name"
             meta_name="$(basename "$install_path")"
-            [ -z "$meta_name" ] && meta_name="GOG ID $id"
+            [ -z "$meta_name" ] && meta_name="GOG ID $app_name"
             names+=("$name")
             meta_names+=("$meta_name")
             paths+=("$install_path")
@@ -656,13 +647,9 @@ _scan_irori_games() {
     local record_files
     record_files=$(irori_record_files)
     [ -n "$record_files" ] || return 0
-    # No guard on the database's ID maps: a record can still match through
-    # identify_game_dir when the game is in the database under another store
-    # than the one the record came from (a GOG install of a game the database
-    # only lists under Steam, say).
     print_status "Checking the games in Irori's library..." ""
     local rec_runner record_file recs=() line round install_path app_name rec_title rec_exe
-    local store id name meta_name lower p dup gog_id_name
+    local store id name meta_name lower p dup
     while IFS=$'\t' read -r rec_runner record_file; do
         [ -z "$record_file" ] && continue
         recs=()
@@ -675,21 +662,12 @@ _scan_irori_games() {
                 [ -z "$install_path" ] || [ -z "$app_name" ] && continue
                 [ "$round" -eq 0 ] && [ "$is_dlc" == "true" ] && continue
                 [ "$round" -eq 1 ] && [ "$is_dlc" != "true" ] && continue
-                store=""; id=""; gog_id_name=""
+                store=""; id=""
                 if [ "$rec_runner" == "gog" ]; then
-                    # The record's app name is the database's GOG ID when the
-                    # game has a GOG entry; otherwise the install's own
-                    # goggame-<id>.info names the game. A game the database
-                    # lists only under another store still matches by its GOG
-                    # ID, and one the database lacks entirely is still listed
-                    # when the install carries GOG metadata.
-                    if [[ -v gog_names[$app_name] ]]; then
-                        store="gog"; id="$app_name"
-                    elif identify_game_dir "$install_path"; then
-                        store="gog"; id="$GAME_ID"; install_path="$GAME_ID_ROOT"; gog_id_name="$GAME_ID_NAME"
-                    else
-                        continue
-                    fi
+                    # GOG's app name is its GOG ID, and identify_game_dir would
+                    # only hand the same one back.
+                    [[ -v gog_names[$app_name] ]] || continue
+                    store="gog"; id="$app_name"
                 elif identify_game_dir "$install_path" && [ "$GAME_ID_STORE" == "gog" ] && [[ -v gog_names[$GAME_ID] ]]; then
                     store="gog"; id="$GAME_ID"; install_path="$GAME_ID_ROOT"
                 elif [ -n "$rec_exe" ]; then
@@ -741,7 +719,7 @@ _scan_irori_games() {
                 for p in "${paths[@]}"; do [ "$p" == "$install_path" ] && { dup=1; break; }; done
                 [ "$dup" -eq 1 ] && continue
                 if [ "$store" == "gog" ]; then
-                    name="${gog_names[$id]:-$gog_id_name}"
+                    name="${gog_names[$id]}"
                     [ -z "$name" ] && name="GOG ID $id"
                 else
                     name="${steam_names[$id]}"
