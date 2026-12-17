@@ -540,18 +540,33 @@ pgrep_shows() {
 
 # ---- what counts as Irori running -------------------------------------------
 
-@test "irori running: its window counts, and irori_pids prints bare PIDs" {
-    pgrep_shows "9 /usr/bin/irori"
+# Unlike pgrep_shows, applies the pattern: -x to the program's name, -f to the
+# whole command line.
+pgrep_matches() {
+    PGREP_ROWS=("$@")
+    pgrep() {
+        local row cmd name
+        for row in "${PGREP_ROWS[@]}"; do
+            cmd="${row#* }"; name="${cmd%% *}"; name="${name##*/}"
+            if [ "$1" == "-x" ]; then [[ "$name" =~ ^($2)$ ]] && echo "${row%% *}"
+            else [[ "$cmd" =~ $2 ]] && echo "${row%% *}"; fi
+        done
+        return 0
+    }
+}
+
+@test "irori running: native, AppImage and Flatpak processes count" {
+    pgrep_matches "9 /usr/bin/irori gog://1" "10 /opt/Irori-1.2.AppImage --no-sandbox" \
+        "11 bwrap --args 40 app.irori.Irori" "12 /app/bin/appirori --arg=app.irori.Irori" "13 /app/bin/irori"
     OVERRIDE_FILE=""
     launcher_running irori
-    [ "$(irori_pids)" == "9" ]
-    pgrep_shows "9 /usr/bin/irori" "10 /opt/Irori-1.2.AppImage --no-sandbox"
-    launcher_running irori
-    [ "$(irori_pids)" == "$(printf '9\n10')" ]
-    # A Flatpak's main process, whose command line shows no AppImage either.
-    pgrep_shows "11 /usr/bin/appirori /app/bin/irori"
-    launcher_running irori
-    [ "$(irori_pids)" == "11" ]
+    [ "$(irori_pids)" == "$(printf '9\n10\n11\n12\n13')" ]
+}
+
+@test "irori running: another program with an Irori path in its arguments doesn't count" {
+    pgrep_matches "7 /usr/bin/dolphin --new-window $HOME/.config/irori" \
+        "8 /usr/bin/dolphin $HOME/.var/app/app.irori.Irori" "9 /usr/bin/kate /opt/Irori-1.2.AppImage"
+    [ -z "$(irori_pids)" ]
 }
 
 # ---- skipping the wait ------------------------------------------------------

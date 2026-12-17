@@ -104,7 +104,7 @@ fn is_irori(p: &Proc) -> bool {
 
 fn is_irori_args(args: &str) -> bool {
     // Check for Flatpak app ID in args
-    if args.contains("app.irori.Irori") {
+    if args.split([' ', '=']).any(|a| a == "app.irori.Irori") {
         return true;
     }
     // Check for AppImage pattern
@@ -388,6 +388,14 @@ mod tests {
             args: args.into(),
             flatpak,
         }
+    }
+
+    #[test]
+    fn a_path_holding_the_irori_flatpak_id_is_not_irori() {
+        assert!(!is_irori_args("dolphin /home/u/.var/app/app.irori.Irori"));
+        assert!(!is_irori_args("dolphin /home/u/.config/irori"));
+        assert!(is_irori_args("flatpak run app.irori.Irori"));
+        assert!(is_irori_args("/app/bin/appirori --arg=app.irori.Irori"));
     }
 
     #[test]

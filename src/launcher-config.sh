@@ -21,10 +21,10 @@
 #   LAUNCHER:<steam|heroic|irori|faugus|lutris>\t<file>\t<id>\t<old value|__ABSENT__>\t<new value>
 
 HEROIC_PROC_RE='heroic-games-launcher|com\.heroicgameslauncher\.hgl|/heroic/heroic|Heroic[^/]*\.AppImage'
-# The anchors keep "/irori/" inside a game or prefix path, and the script's own
-# arguments, from matching; "irori " catches command lines with arguments, like
-# the "irori gog://…" its desktop file's "Exec=irori %u" produces.
-IRORI_PROC_RE='(^|/)irori( |$)|app\.irori\.Irori|Irori[^/]*\.AppImage'
+# Irori as an AppImage or a Flatpak. A native one goes by its process name
+# (irori_pids), since a path like ~/.config/irori in another program's
+# arguments isn't Irori.
+IRORI_PROC_RE='^([^ ]*/)?Irori[^/]*\.AppImage( |$)|(^|[ =])app\.irori\.Irori( |$)'
 
 # Usage: launcher_flatpak_id <steam|heroic|irori|faugus|lutris>
 launcher_flatpak_id() {
@@ -69,7 +69,7 @@ faugus_pids() {
 # Irori's own window and tray, which keeps a game's DLL overrides in memory
 # and writes them back itself, so it must be closed while they're edited.
 irori_pids() {
-    pgrep -af "$IRORI_PROC_RE" 2>/dev/null | awk '{ print $1 }'
+    { pgrep -x '[Ii]rori'; pgrep -f "$IRORI_PROC_RE"; } 2>/dev/null | sort -un
 }
 
 # Usage: launcher_native_pids <steam|heroic|irori|faugus>
