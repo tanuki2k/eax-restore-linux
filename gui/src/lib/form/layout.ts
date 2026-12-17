@@ -57,6 +57,9 @@ export function usesDirectSound(game: any): boolean {
 
 export const ratingOf = (game: any, store: Store): string => game.stores?.[store]?.compatibility ?? game.compatibility ?? "";
 
+/** A store ID finds the game, so nothing else has to. */
+export const hasStoreId = (game: any): boolean => Object.values(game.stores ?? {}).some((s: any) => !!s?.id);
+
 export function tabCount(game: any, section: Section): number {
   const ticks: string[] = game.install?.tweaks ?? [];
   const limits = ticks.filter((t) => (TWEAKS.limits as readonly string[]).includes(t)).length;

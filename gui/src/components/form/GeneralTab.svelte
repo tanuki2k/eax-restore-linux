@@ -4,6 +4,8 @@
   import Button from "../ui/Button.svelte";
   import type { FormCtx } from "../../lib/form/ctx";
   import { property } from "../../lib/form/schema";
+  import { hasStoreId } from "../../lib/form/layout";
+  import { keeps } from "../../lib/form/visible";
   import { editorText } from "../../lib/strings";
 
   /** `move` is left out where the build tools aren't there to move a profile. */
@@ -19,7 +21,9 @@
     <SchemaField {ctx} schema={field("released")} name="released" path={["released"]} />
     <SchemaField {ctx} schema={field("exe")} name="exe" path={["exe"]} />
   </div>
-  <SchemaField {ctx} schema={field("marker_files")} name="marker_files" path={["marker_files"]} />
+  {#if !hasStoreId(ctx.game) || keeps(ctx, ["marker_files"])}
+    <SchemaField {ctx} schema={field("marker_files")} name="marker_files" path={["marker_files"]} />
+  {/if}
 </Section>
 <Section title={p.player[0]} why={p.player[1]}>
   <SchemaField {ctx} schema={field("notes")} name="notes" path={["notes"]} />

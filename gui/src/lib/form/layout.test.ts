@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PLACED, ratingOf, setSpeakers, speakersOf, storeFields, tabCount, usesDirectSound } from "./layout";
+import { hasStoreId, PLACED, ratingOf, setSpeakers, speakersOf, storeFields, tabCount, usesDirectSound } from "./layout";
 
 const schema = JSON.parse(readFileSync(new URL("../../../../data/schema.json", import.meta.url), "utf8"));
 
@@ -45,6 +45,12 @@ describe("rules", () => {
     const game = { compatibility: "verified", stores: { gog: { compatibility: "playable" }, steam: {} } };
     expect(ratingOf(game, "gog")).toBe("playable");
     expect(ratingOf(game, "steam")).toBe("verified");
+  });
+
+  it("finds a game by a store ID only once one is filled in", () => {
+    expect(hasStoreId({})).toBe(false);
+    expect(hasStoreId({ stores: { steam: {} } })).toBe(false);
+    expect(hasStoreId({ stores: { steam: {}, gog: { id: 1 } } })).toBe(true);
   });
 
   it("counts what each tab holds", () => {
