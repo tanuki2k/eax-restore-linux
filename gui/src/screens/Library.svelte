@@ -5,7 +5,7 @@
   import { checkCovers } from "../lib/coverCheck";
   import { fetchCovers, listGames, onLibraryStale, setFavourite, type GameCard as Card } from "../lib/api";
   import { applyFilters, clickSort, sortGames, type SortKey, type View } from "../lib/filter";
-  import { library, strings } from "../lib/strings";
+  import { addToLibrary, library, strings } from "../lib/strings";
   import { storeLabel } from "../lib/format";
   import GameCard from "../components/GameCard.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
@@ -20,12 +20,11 @@
   import RowList from "../components/ui/RowList.svelte";
   import SearchBox from "../components/ui/SearchBox.svelte";
   import SortButton from "../components/ui/SortButton.svelte";
-  import TextLink from "../components/ui/TextLink.svelte";
   import ViewToggle from "../components/ui/ViewToggle.svelte";
   import { libraryView, listed } from "../lib/libraryView.svelte";
 
   // `preset` is the view the page opens on, as chosen in Settings.
-  let { onopen, onaddfolder, preset = "all" }: { onopen: (g: Card) => void; onaddfolder: () => void; preset?: View } = $props();
+  let { onopen, onadd, preset = "all" }: { onopen: (g: Card) => void; onadd: () => void; preset?: View } = $props();
 
   // A list from an earlier visit shows straight away and is refreshed behind it.
   let games: Card[] = $state(listed.games ?? []);
@@ -109,6 +108,7 @@
     {#snippet actions()}
       <SearchBox bind:value={kept.query} label={library.search} />
       <IconButton icon="refresh" spin={refreshing} label={library.scan} onclick={() => void load()} />
+      <Button kind="primary" onclick={onadd}>{addToLibrary.button}</Button>
     {/snippet}
   </PageHeader>
   {/snippet}
@@ -155,15 +155,11 @@
           {/each}
         </div>
       {/if}
-      {#if !loading}
-        <p class="notlisted">{library.notListed} <TextLink onclick={onaddfolder}>{library.byFolder}</TextLink>.</p>
-      {/if}
     </div>
   </div>
 </ScrollPage>
 
 <style>
-  .notlisted { margin-top: 22px; color: var(--mute); font-size: var(--fs-small); }
   .headrow { padding: 0 28px; }
   .page { padding: 4px 28px 28px; }
   .page.flush { padding-top: 0; }

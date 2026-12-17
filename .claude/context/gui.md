@@ -145,7 +145,9 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   The note is checked as well as the profile. `sent.rs` keeps `submitted.json` beside `gui.json` so a sent profile isn't offered
   again until edited (never in the game files: an update would mistake it for upstream's). A clone's "changed" is a hash compare with a
   fresh download of the project (`files::upstream_hashes`). `EAX_PROFILER_UPSTREAM` and `EAX_PROFILER_BASE` aim it elsewhere (use a throwaway fork to try it).
-- **Not built yet:** in milestone 3 AI and Manage installs. Add a game by folder is built: `install::open_folder`, session key `folder:<canonical path>`
-  (`open_install` reopens one), `screens/AddFolder.svelte` and the dialog plugin; the Library offers it
-  as a fallback under "Not listed?". The panel's own no-prefix gate stops a folder without a Wine prefix.
+- **Not built yet:** in milestone 3 AI and Manage installs. Add a game is built: `components/AddToLibrary.svelte`,
+  a popup over the Library with two choices. Launcher games the Library doesn't list come from
+  `install::launcher_games` (`library::hand_added`, icons read out of each `.exe` by `art::exe_icon`);
+  both choices end in `install::open_folder`, session key `folder:<canonical path>` (`open_install`
+  reopens one). The panel's own no-prefix gate stops a folder without a Wine prefix.
   There is no Uninstall everything tool: the script doesn't have one. See the plan files in `docs/superpowers/plans/`.

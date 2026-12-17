@@ -627,12 +627,9 @@ fn heroic_sideloads(home: &Path) -> Vec<(&'static str, String, PathBuf)> {
 /// goggame-<id>.info when the database knows that ID, else by the exe name
 /// (`exe_ids`: lowercased exe to the store and ID, GOG's when the game has
 /// both). A port of the script's `_scan_wine_launcher_games`.
-pub fn scan_wine_launchers(
-    home: &Path,
-    gog_ids: &HashSet<String>,
-    matcher: &Matcher,
-) -> Vec<Found> {
-    let mut out = Vec::new();
+/// The games of Lutris, Bottles and Faugus, and those added by hand to Heroic
+/// and Steam, as (launcher, title, exe).
+fn wine_like(home: &Path) -> Vec<(&'static str, String, PathBuf)> {
     let wine = crate::engine::wine_launchers::records(home)
         .into_iter()
         .map(|g| (g.launcher, g.title, g.exe));
@@ -640,7 +637,39 @@ pub fn scan_wine_launchers(
         .into_iter()
         .filter(|s| s.exe.is_file())
         .map(|s| ("Steam", s.name, s.exe));
-    for (launcher, title, game_exe) in wine.chain(heroic_sideloads(home)).chain(shortcuts) {
+    wine.chain(heroic_sideloads(home))
+        .chain(shortcuts)
+        .collect()
+}
+
+/// Every Windows game the player added to a launcher themselves, in the
+/// database or not, as (launcher, title, exe).
+pub fn hand_added(home: &Path) -> Vec<(&'static str, String, PathBuf)> {
+    use crate::engine::irori::{self, Library};
+    let mut out = wine_like(home);
+    for root in irori::roots(home) {
+        for (lib, file) in irori::record_files(&root) {
+            if lib != Library::Sideload {
+                continue;
+            }
+            for r in irori::records(lib, &file) {
+                let exe = r.executable.to_string_lossy().to_lowercase();
+                if exe.ends_with(".exe") && r.executable.is_file() {
+                    out.push(("Irori", r.title, r.executable));
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn scan_wine_launchers(
+    home: &Path,
+    gog_ids: &HashSet<String>,
+    matcher: &Matcher,
+) -> Vec<Found> {
+    let mut out = Vec::new();
+    for (launcher, title, game_exe) in wine_like(home) {
         let dir = game_exe.parent().unwrap_or(&game_exe).to_path_buf();
         let gog = crate::engine::identify::identify_game_dir(&dir, home)
             .filter(|i| i.store == crate::engine::identify::Store::Gog && gog_ids.contains(&i.id));

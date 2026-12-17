@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { convertFileSrc } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
   import { editorNew, installedTitles } from "../lib/api";
   import { slugify, unprofiled, type EditorFolder, type InstalledTitle } from "../lib/editor";
@@ -10,6 +9,7 @@
   import Button from "./ui/Button.svelte";
   import Dialog from "./ui/Dialog.svelte";
   import Field from "./ui/Field.svelte";
+  import PickList from "./ui/PickList.svelte";
 
   let { oncreated }: { oncreated: (folder: EditorFolder, id: string) => void } = $props();
 
@@ -63,18 +63,9 @@
           <p class="mute">{installed.length ? t.addNone : t.addNoGames}</p>
         {:else}
           <input type="search" placeholder={t.addSearch} aria-label={t.addSearch} bind:value={query} />
-          <ul>
-            {#each shown as g (g.store + g.id)}
-              <li><button type="button" class="game" class:on={picked === g} aria-pressed={picked === g} onclick={() => pick(g)}>
-                <span class="icon" aria-hidden="true">{g.name.slice(0, 1)}{#if g.icon}<img src={convertFileSrc(g.icon)} alt="" loading="lazy" onerror={(e) => (e.currentTarget as HTMLImageElement).remove()} />{/if}</span>
-                <span class="title">{g.name}</span>
-                <small>{storeLabel(g.store)}</small>
-                <small class="appid">{g.id}</small>
-              </button></li>
-            {:else}
-              <li class="mute">{t.addNoMatch}</li>
-            {/each}
-          </ul>
+          <PickList items={shown} key={(g) => g.store + g.id} {picked} empty={t.addNoMatch} onpick={pick}>
+            {#snippet tail(g)}<small>{storeLabel(g.store)}</small><small class="appid">{g.id}</small>{/snippet}
+          </PickList>
         {/if}
         {#if picked}
           <p class="mute">{t.addFills(storeLabel(picked.store), picked.id)} <button type="button" class="link" onclick={() => (picked = null)}>{t.addClear}</button></p>
@@ -97,16 +88,7 @@
   .from { display: grid; gap: 6px; }
   .head { font-weight: 500; }
   .mute { color: var(--mute); font-size: var(--fs-small); }
-  ul { display: grid; gap: 2px; align-content: start; max-height: 260px; margin: 0; padding: 4px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-input); list-style: none; }
-  li.mute { padding: 4px 8px; }
-  .game { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 11ch; gap: 10px; align-items: center; width: 100%; padding: 5px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text); text-align: left; cursor: pointer; }
-  .game:hover { background: var(--panel2); }
-  .game.on { border-color: var(--brass); background: var(--brass-bg); }
   small { color: var(--mute); }
-  .appid { font-family: var(--mono); text-align: right; }
-  .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* The first letter shows through when there's no picture, or it fails to load. */
-  .icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: 5px; background: var(--panel2); color: var(--mute); font-size: var(--fs-small); font-weight: 600; }
-  .icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--panel2); }
+  .appid { width: 11ch; font-family: var(--mono); text-align: right; }
   .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 </style>

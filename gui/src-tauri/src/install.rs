@@ -10,7 +10,7 @@ use eax_restore::panel::{Check, Panel, RowKind};
 use eax_restore::prefs::Prefs;
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 /// What a review has lined up to run once the player agrees.
@@ -292,6 +292,60 @@ fn start(
     Ok(dto)
 }
 
+/// A game the player added to a launcher that the Library doesn't list.
+#[derive(Serialize)]
+pub struct LauncherGameDto {
+    pub name: String,
+    pub launcher: String,
+    /// The folder of its program, for `open_folder`.
+    pub folder: String,
+    pub icon: Option<String>,
+}
+
+pub fn launcher_games(
+    home: &Path,
+    own_db: Option<&Path>,
+    prefs_file: &Path,
+) -> Result<Vec<LauncherGameDto>, String> {
+    let skipped = Prefs::load_from(prefs_file).skipped_sources;
+    let listed: Vec<(Option<&str>, PathBuf)> = state::entries(home, own_db)?
+        .iter()
+        .filter_map(|e| Some((e.via, e.path.as_deref()?.canonicalize().ok()?)))
+        .collect();
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    for (launcher, title, exe) in eax_restore::library::hand_added(home) {
+        if skipped.contains(launcher) {
+            continue;
+        }
+        let Some(dir) = exe.parent().and_then(|d| d.canonicalize().ok()) else {
+            continue;
+        };
+        let in_library = listed
+            .iter()
+            .any(|(via, p)| *via == Some(launcher) && dir.starts_with(p));
+        if in_library || !seen.insert((launcher, dir.clone())) {
+            continue;
+        }
+        let name = if title.is_empty() {
+            eax_restore::games::folder_name(&dir)
+        } else {
+            title
+        };
+        let icon = crate::art::exe_icon(home, &exe)
+            .or_else(|| crate::art::heroic_picture(home, &dir))
+            .map(|p| p.display().to_string());
+        out.push(LauncherGameDto {
+            name,
+            launcher: launcher.to_string(),
+            folder: dir.display().to_string(),
+            icon,
+        });
+    }
+    out.sort_by_key(|g| (g.name.to_lowercase(), g.launcher.clone()));
+    Ok(out)
+}
+
 /// What a folder the player picked turned out to be.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -513,6 +567,75 @@ mod tests {
             open_dir(&w, file.to_str().unwrap(), &ss).err().as_deref(),
             Some("That's a file, not a folder.")
         );
+    }
+
+    #[test]
+    fn every_hand_added_game_is_offered_and_opens_through_its_launcher() {
+        let w = world();
+        let exe = |name: &str| {
+            let exe = w.home.join("Games").join(name).join("unknown.exe");
+            touch(&exe, "MZ");
+            exe.display().to_string()
+        };
+        touch(
+            &w.home.join(".config/heroic/sideload_apps/library.json"),
+            &serde_json::json!({"games": [{"app_name": "h1", "title": "From Heroic",
+                "install": {"executable": exe("h"), "platform": "windows"},
+                "folder_name": w.home.join("Games/h")}]})
+            .to_string(),
+        );
+        touch(
+            &w.home.join(".config/irori/stores/sideload/library.json"),
+            &serde_json::json!({"apps": [{"app_name": "i1", "title": "From Irori",
+                "platform": "windows", "executable": exe("i")}]})
+            .to_string(),
+        );
+        touch(
+            &w.home.join(".config/faugus-launcher/games.json"),
+            &serde_json::json!([{"gameid": "f1", "title": "From Faugus", "path": exe("f"),
+                "prefix": w.home.join("Faugus/f1")}])
+            .to_string(),
+        );
+        std::fs::create_dir_all(w.home.join(".local/share/Steam/steamapps")).unwrap();
+        let mut vdf =
+            b"\0shortcuts\0\x000\0\x02appid\0\x0d\x00\x80\xdc\x01AppName\0From Steam\0\x01Exe\0"
+                .to_vec();
+        vdf.extend(exe("s").bytes());
+        vdf.extend(b"\0\x08\x08\x08");
+        let file = w
+            .home
+            .join(".local/share/Steam/userdata/1/config/shortcuts.vdf");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, vdf).unwrap();
+
+        let prefs = w.tmp.path().join("gui.json");
+        let games = launcher_games(&w.home, Some(&w.db), &prefs).unwrap();
+        let names: Vec<_> = games.iter().map(|g| g.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["From Faugus", "From Heroic", "From Irori", "From Steam"]
+        );
+        for g in &games {
+            let got = open_folder(
+                &w.home,
+                Some(&w.db),
+                Prefs::default(),
+                offline(),
+                &sessions(),
+                &g.folder,
+                Some(&g.launcher),
+            );
+            assert!(
+                matches!(got, Ok(OpenedFolder::Unlisted(_))),
+                "{}: {:?}",
+                g.name,
+                got.err()
+            );
+        }
+        // A launcher switched off in Settings offers nothing.
+        touch(&prefs, r#"{"skipped_sources": ["Faugus"]}"#);
+        let games = launcher_games(&w.home, Some(&w.db), &prefs).unwrap();
+        assert!(games.iter().all(|g| g.launcher != "Faugus"));
     }
 
     #[test]

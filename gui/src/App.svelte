@@ -14,7 +14,6 @@
   import Uninstall from "./screens/Uninstall.svelte";
   import Tools from "./screens/Tools.svelte";
   import Library from "./screens/Library.svelte";
-  import AddFolder from "./screens/AddFolder.svelte";
   import Settings from "./screens/Settings.svelte";
   import EditorHome from "./screens/EditorHome.svelte";
   import AddGame from "./components/AddGame.svelte";
@@ -23,6 +22,7 @@
   import Submit from "./screens/Submit.svelte";
   import Dialog from "./components/ui/Dialog.svelte";
   import Confirm from "./components/Confirm.svelte";
+  import AddToLibrary from "./components/AddToLibrary.svelte";
   import { guard } from "./lib/guard.svelte";
   import { editorText } from "./lib/strings";
 
@@ -34,9 +34,9 @@
     | { kind: "setup"; card: GameCard; focus?: string }
     | { kind: "review"; card: GameCard; installed: boolean }
     | { kind: "uninstall"; card: GameCard }
-    | { kind: "run"; card: GameCard }
-    | { kind: "addfolder" };
+    | { kind: "run"; card: GameCard };
 
+  let adding = $state(false);
   let screen: Screen = $state("library");
   let view: View = $state({ kind: "library" });
   // Editor mode: the Editor page appears only while it is on.
@@ -137,6 +137,7 @@
   }
 
   async function folderOpened(r: Exclude<OpenedFolder, { kind: "choose" }>) {
+    adding = false;
     if (r.kind === "unlisted") {
       show({ kind: "setup", card: folderCard(r.key, r.name) });
       return;
@@ -168,6 +169,10 @@
   <AddGame oncreated={(folder, id) => guarded(() => (editing = { folder, id }))} />
 {/if}
 
+{#if adding}
+  <AddToLibrary onclose={() => (adding = false)} onopened={folderOpened} />
+{/if}
+
 <div class="shell">
   <Sidebar active={screen} onnavigate={go} editor={editorOn} {build} locked={guard.sending} />
   <div class="stage">
@@ -197,8 +202,6 @@
       {:else}
         <EditorHome onopen={(folder, id) => guarded(() => (editing = { folder, id }))} onsubmit={() => (submitting = {})} />
       {/if}
-    {:else if view.kind === "addfolder"}
-      <AddFolder onback={() => show({ kind: "library" })} onopened={folderOpened} />
     {:else if view.kind === "setup"}
       {#key view.card.key}
         <InstallSetup
@@ -237,7 +240,7 @@
       />
     {:else}
       {#if startView !== null}
-        <Library preset={startView} onopen={(g) => show({ kind: "game", card: g })} onaddfolder={() => show({ kind: "addfolder" })} />
+        <Library preset={startView} onopen={(g) => show({ kind: "game", card: g })} onadd={() => (adding = true)} />
       {/if}
     {/if}
   </main>

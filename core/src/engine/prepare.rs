@@ -154,6 +154,15 @@ pub fn cpu_threads() -> usize {
     std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
 }
 
+/// A non-Steam shortcut's game can be anywhere; its prefix is in the Steam
+/// install that made it.
+fn shortcut_prefix(home: &Path, app_id: &str) -> Option<PathBuf> {
+    crate::engine::roots::steam_roots(home)
+        .into_iter()
+        .map(|r| r.join("steamapps/compatdata").join(app_id).join("pfx"))
+        .find(|p| p.join("drive_c").is_dir())
+}
+
 pub fn gather(game_dir: &Path, game: Option<&Game>, home: &Path, protontricks: &[String]) -> Facts {
     gather_via(game_dir, game, home, protontricks, None)
 }
@@ -229,7 +238,8 @@ pub fn gather_via(
         if !app_id.is_empty() {
             f.store = Some(Store::Steam);
             f.id = app_id.clone();
-            f.prefix = wine::steam_prefix_for_appid(protontricks, &app_id, game_dir);
+            f.prefix = wine::steam_prefix_for_appid(protontricks, &app_id, game_dir)
+                .or_else(|| shortcut_prefix(home, &app_id));
             // No protontricks installed: nothing can run in the prefix.
             f.runner = (!protontricks.is_empty()).then(|| Runner::Protontricks {
                 cmd: protontricks.to_vec(),

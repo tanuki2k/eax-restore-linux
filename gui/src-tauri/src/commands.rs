@@ -232,6 +232,23 @@ pub async fn open_folder_game(
     .map_err(|e| format!("The install page stopped unexpectedly ({e})."))?
 }
 
+/// The games added to a launcher by hand that the Library doesn't list.
+#[tauri::command]
+pub async fn launcher_games(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::install::LauncherGameDto>, String> {
+    let (home, database, prefs_file) = (
+        state.home.clone(),
+        state.database.clone(),
+        state.prefs_file()?.to_path_buf(),
+    );
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::install::launcher_games(&home, database.as_deref(), &prefs_file)
+    })
+    .await
+    .map_err(|e| format!("Reading your launchers stopped unexpectedly ({e})."))?
+}
+
 /// Opening a page reads the game's folder, its prefix and its launcher, which
 /// takes a moment, so it runs off the window's own thread.
 #[tauri::command]

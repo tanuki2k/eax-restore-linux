@@ -76,6 +76,7 @@ pub fn run() {
             commands::reset_settings,
             commands::open_install,
             commands::open_folder_game,
+            commands::launcher_games,
             commands::get_setup,
             commands::set_choice,
             commands::set_tick,

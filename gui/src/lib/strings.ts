@@ -36,20 +36,25 @@ export const library = {
   failed: "Couldn't load your games.",
   retry: "Try again",
   count: (n: number) => (n === 1 ? "1 game" : `${n} games`),
-  notListed: "Not listed? Only games in the database appear here, so yours may not be in it yet. You can still",
-  byFolder: "add it by its folder",
 } as const;
 
-export const addFolder = {
-  title: "Add a game by its folder",
-  intro: "Only games in the database are found automatically. If yours isn't one of them, you can add it here by its folder.",
-  needs: "The game needs a Wine prefix before this can add it. If it doesn't have one yet, you'll be asked to launch the game once first.",
+export const addToLibrary = {
+  button: "Add a game",
+  title: "Add a game",
+  cancel: "Cancel",
+  back: "Back",
+  launchers: { title: "Pick from your launchers", hint: "Games you added to a launcher yourself" },
+  folder: { title: "Choose a game folder", hint: "Point to where the game is installed" },
+  search: "Search games",
+  loading: "Reading your launchers…",
+  none: "There's nothing to add from your launchers. Games you added to them are either in your Library already or weren't found.",
+  noMatch: "No games match your search.",
+  intro: "Pick the folder the game is installed in. The game needs a Wine prefix, so launch it once first if you haven't.",
   label: "Game folder",
   placeholder: "/path/to/the/game",
   browse: "Browse…",
   pick: "Choose the game's folder",
   go: "Continue",
-  back: "Back",
   chooseLauncher: "More than one launcher has this folder. Which launcher should the game be set up through?",
 } as const;
 

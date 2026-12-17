@@ -3,7 +3,8 @@
 
   /**
    * A modal: the backdrop, the box, a title, the body and a row of buttons. Escape calls `onclose` when it's given;
-   * a dialog that must be answered leaves it out. `bare` drops the padding and gap for a body that lays itself out.
+   * a dialog that must be answered leaves it out. `bare` drops the padding and gap for a body that lays itself out, heading
+   * (with `id`) included.
    */
   let {
     title,
@@ -34,7 +35,7 @@
     class:bare
     {role}
     aria-modal="true"
-    aria-labelledby={title ? id : undefined}
+    aria-labelledby={title || bare ? id : undefined}
     tabindex="-1"
     style:width="min({width}px, 92vw)"
     {@attach (el) => {
