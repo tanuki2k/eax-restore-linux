@@ -68,6 +68,12 @@ for f in "${all_files[@]}"; do
         (if .tested != null then "\($f): tested is replaced by compatibility" else empty end),
         ([(.game_config.audio_settings // []) + (.game_config.optional_settings // []) | .[] | select(has("tested")) | .title]
             | if length > 0 then "\($f): settings use tested, which is now verified: \(join(", "))" else empty end),
+        (if (.stores // {}) != {} then empty
+         elif (.exe // "") == "" or (.marker_files // []) == []
+         then "\($f): no stores, so it needs exe and marker_files to be found by"
+         elif (.compatibility == "playable" or .compatibility == "unsupported") and (.eax.problem // "") == ""
+         then "\($f): it is \(.compatibility), so it needs eax.problem saying what'\''s wrong"
+         else empty end),
         (. as $g | (.stores // {}) | to_entries[]
             | (.value.compatibility // $g.compatibility) as $c
             | select(($c == "playable" or $c == "unsupported") and ((.value.problem // $g.eax.problem // "") == ""))

@@ -74,6 +74,55 @@ JSON
     [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'Rune' -- '(Heroic)')" ]
 }
 
+retail_db() {
+    write_db <<'JSON'
+{"schema_version":3,"games":[
+ {"id":"ds9","name":"The Fallen","exe":"DS9.exe","marker_files":["DS9.u","Maps/M01.unr"],"compatibility":"verified","stores":{}},
+ {"id":"hidden","name":"Unrated","exe":"x.exe","marker_files":["x.u"],"stores":{}}
+]}
+JSON
+}
+
+heroic_add() { # <folder> <exe name>
+    mkdir -p "$1" "$HOME/.config/heroic/sideload_apps"
+    touch "$1/$2"
+    printf '{"games":[{"title":"Anything","install":{"executable":"%s"}}]}' "$1/$2" \
+        > "$HOME/.config/heroic/sideload_apps/library.json"
+}
+
+@test "a retail game is found by its marker files, whatever its exe and title" {
+    retail_db
+    heroic_add "$HOME/Games/DS9/system" renamed.exe
+    mkdir -p "$HOME/Games/DS9/system/maps"
+    touch "$HOME/Games/DS9/system/ds9.u" "$HOME/Games/DS9/system/maps/m01.unr"
+    run scan_game_libraries
+    [ "$(cat "$BATS_TEST_TMPDIR/listed")" == "$(printf '%s\n' 'The Fallen' -- '(Heroic)')" ]
+}
+
+@test "a retail game is not matched by its exe alone, or with a marker missing" {
+    retail_db
+    heroic_add "$HOME/Games/DS9/system" DS9.exe
+    touch "$HOME/Games/DS9/system/DS9.u"
+    run scan_game_libraries
+    [ ! -e "$BATS_TEST_TMPDIR/listed" ]
+}
+
+@test "a retail game's profile and game settings are found by its database id" {
+    write_db <<'JSON'
+{"schema_version":3,"games":[
+ {"id":"ds9","name":"The Fallen","exe":"DS9.exe","marker_files":["DS9.u"],"compatibility":"verified","eax":{"api":"directsound3d","versions":["2.0"]},"stores":{}}
+]}
+JSON
+    run print_game_profile_stores "$HOME/Games/DS9" local:ds9
+    echo "$output"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Verified"* ]]
+    [[ "$output" == *"Retail"* && "$output" != *"GOG"* ]]
+    load_src game-config
+    SCANNED_DB_ID=ds9 SCANNED_DB_STORE=local LAUNCHER_TYPE=2 HEROIC_APP_NAME=""
+    current_profile
+}
+
 @test "a game whose folder is gone, or that the database lacks, is not listed" {
     acf 400 "No Folder" "Missing"
     acf 999 "Not In Database" "Other"; mkdir -p "$STEAM/steamapps/common/Other"
@@ -122,11 +171,13 @@ JSON
 
 irori_scan() { # [install folder another launcher already found]...
     local names=() meta_names=() paths=() stores=() ids=() vias=()
-    local -A steam_names=() gog_names=() exe_ids=() titles=()
+    local -A steam_names=() gog_names=() local_names=() exe_ids=() titles=() exe_games=()
+    local -a marker_games=()
     local p i
     _scan_load_db_names
     _scan_load_exe_ids
     _scan_load_titles
+    _scan_load_matches
     for p in "$@"; do
         names+=("Heroic"); meta_names+=("$(basename "$p")"); paths+=("$p")
         stores+=("gog"); ids+=("9003"); vias+=("Heroic")
@@ -270,7 +321,7 @@ JSON
     [ ! -s "$BATS_TEST_TMPDIR/scanned" ]
 }
 
-@test "irori: two database games sharing an exe, the first one the database lists wins" {
+@test "irori: two database games sharing an exe that the title can't tell apart are both listed" {
     write_db <<'JSON'
 {"schema_version":3,"games":[
   {"id":"first","name":"First Game","exe":"BGMain.exe","stores":{"gog":{"id":9101}}},
@@ -283,7 +334,7 @@ JSON
         {"app_name":"abc","title":"Both","platform":"windows",
          "executable":"'$HOME'/Games/Both/BGMain.exe","install_folder":"'$HOME'/Games/Both"}]}'
     irori_scan
-    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' 'First Game' 9101 Both Irori)" ]
+    [ "$(cat "$BATS_TEST_TMPDIR/scanned")" == "$(printf '%s\t%s\t%s\t%s\n' 'First Game' 9101 Both Irori 'Second Game' 9102 Both Irori)" ]
 }
 
 @test "irori: a record's title tells apart two database games sharing an exe" {

@@ -121,6 +121,10 @@ GAME_DATABASE_ATTEMPTED=""
 # loaded copy is older (a branch that hasn't merged a schema bump yet, or a
 # stale offline cache) so the silent `//` fallbacks below are visible.
 GAME_DATABASE_SCHEMA_VERSION=3
+# The database entry picked from the library scan (ID and "steam", "gog" or
+# "local"), for current_profile.
+SCANNED_DB_ID=""
+SCANNED_DB_STORE=""
 # Set by resolve_recommended_tweaks / show_game_details_block from the picked
 # game profile's install.tweaks array. EAX_UNIFIED,
 # RECOMMENDED_AUDIO_LIMITS, and RECOMMENDED_COM_ROUTING mirror membership of

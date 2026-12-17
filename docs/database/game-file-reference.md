@@ -4,11 +4,11 @@ This page covers every field of a game file, in the order of the [example](contr
 
 ## At a glance
 
-Only three things are required: `name`, `stores` (each store with an `id`) and `eax` (with `api`). If you add a `game_config`, it needs `files`, and each setting in it needs a `title`, a `reason` and `changes`.
+Only three things are required: `name`, `stores` (each store with an `id`) and `eax` (with `api`). A [retail-only game](#retail-only-games) has no `stores` and needs `exe` and `marker_files` instead. If you add a `game_config`, it needs `files`, and each setting in it needs a `title`, a `reason` and `changes`.
 
 | Section | Fields | What it holds |
 | --- | --- | --- |
-| [Basics](#basics) | `name`, `description`, `released`, `exe`, `compatibility` | Who the game is, how to find it, and how well EAX works |
+| [Basics](#basics) | `name`, `description`, `released`, `exe`, `marker_files`, `compatibility` | Who the game is, how to find it, and how well EAX works |
 | [`stores`](#stores) | `id`, `delisted`, `compatibility`, `problem`, `api`, `rollback_steps`, `store_details`, `patches`, ... | What's specific to the Steam or GOG listing |
 | [`eax`](#eax) | `api`, `sound_system`, `versions`, `built_in`, `problem`, `fix` | How the game does 3D audio |
 | [`install`](#install) | `tweaks`, `alsoft_ini`, `alsoft_verified` | What the install does differently |
@@ -52,6 +52,16 @@ The date of the game's first Windows release, in its earliest region, written `Y
 The main game executable, as a file name only, like `"DeusEx.exe"`, exactly as it appears in a real install.
 
 The scanner uses it to pick the folder to work in. That handles layouts that name matching gets wrong, like Splinter Cell: Double Agent's separate single-player and multiplayer builds. If someone types a folder that doesn't contain the exe, they get a warning. Only add it after you've checked a real install.
+
+### `marker_files`
+
+Files that tell this game apart from every other, as paths from the folder that holds the `.exe`, like `["DS9.u", "Maps/M01.unr"]`. All of them must be there, in any capitalisation. Pick files only this game has, not engine files such as `Core.dll`, and check them on a real install.
+
+A game a launcher runs without a store ID is matched by its marker files first. A game with no `marker_files` is matched by its `exe`. When two games still fit, the title the launcher gives it decides, and if that doesn't, both are listed.
+
+### Retail-only games
+
+A game that was never sold on Steam or GOG has no `stores` block. Don't make up an ID: it could be another game's. Give it `exe` and `marker_files`. The scan finds it when a launcher (Heroic, Irori, Lutris, Bottles or Faugus) runs it. Like any game, it's listed only once it has a `compatibility`.
 
 ### `compatibility`
 

@@ -30,7 +30,8 @@ impl StoreKind {
 /// A database game found installed by its store, or by a Wine launcher.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
-    pub store: StoreKind,
+    /// None for a game with no store entry; `id` is then its database id.
+    pub store: Option<StoreKind>,
     pub id: String,
     /// The store's install folder (the manifest may sit in a subfolder).
     pub path: PathBuf,
@@ -149,7 +150,7 @@ pub fn scan_steam(home: &Path, ids: &HashSet<u64>) -> Vec<Found> {
             let path = lib.join("common").join(installdir);
             if path.is_dir() && !partial {
                 out.push(Found {
-                    store: StoreKind::Steam,
+                    store: Some(StoreKind::Steam),
                     id: id.to_string(),
                     path,
                     via: "Steam",
@@ -228,7 +229,7 @@ pub fn scan_heroic(home: &Path, gog_ids: &HashSet<String>) -> Vec<Found> {
                     continue;
                 }
                 out.push(Found {
-                    store: StoreKind::Gog,
+                    store: Some(StoreKind::Gog),
                     id: app,
                     path,
                     via: "Heroic",
@@ -258,6 +259,7 @@ pub fn scan_irori(
     exe_ids: &std::collections::BTreeMap<String, (StoreKind, String)>,
     titles: &std::collections::BTreeMap<String, (String, StoreKind, String)>,
     seen: &BTreeSet<PathBuf>,
+    matcher: &Matcher,
 ) -> Vec<Found> {
     use crate::engine::irori::{self, Library};
     let mut out = Vec::new();
@@ -269,6 +271,8 @@ pub fn scan_irori(
             // added ahead of the game it belongs to; DLC-only folders after.
             for dlc in [false, true] {
                 for r in records.iter().filter(|r| r.is_dlc == dlc) {
+                    // The games markers, exe and title say this copy can be.
+                    let mut picks: Vec<(Option<StoreKind>, String)> = Vec::new();
                     // GOG's record is matched by its ID alone; the other stores
                     // can fall back to the info file or the exe.
                     let (store, id, path) = if lib == Library::Gog {
@@ -290,8 +294,13 @@ pub fn scan_irori(
                                     .file_name()
                                     .map(|n| n.to_string_lossy().to_lowercase())
                                     .unwrap_or_default();
-                                if let Some((store, id)) = exe_ids.get(&exe) {
-                                    (*store, id.clone(), r.install_path.clone())
+                                if !r.executable.as_os_str().is_empty() {
+                                    let dir = r.executable.parent().unwrap_or(&r.install_path);
+                                    picks = matcher.matches(dir, &exe, &r.title);
+                                }
+                                if !picks.is_empty() {
+                                    // Replaced by the picks below.
+                                    (StoreKind::Gog, String::new(), r.install_path.clone())
                                 } else if r.executable.as_os_str().is_empty()
                                     || lib == Library::Sideload
                                 {
@@ -358,12 +367,17 @@ pub fn scan_irori(
                     if !path.is_dir() || !claimed.insert(path.clone()) {
                         continue;
                     }
-                    out.push(Found {
-                        store,
-                        id,
-                        path,
-                        via: "Irori",
-                    });
+                    if picks.is_empty() {
+                        picks.push((Some(store), id));
+                    }
+                    for (store, id) in picks {
+                        out.push(Found {
+                            store,
+                            id,
+                            path: path.clone(),
+                            via: "Irori",
+                        });
+                    }
                 }
             }
         }
@@ -490,9 +504,109 @@ pub fn installed_titles(home: &Path) -> Vec<Title> {
     out
 }
 
+/// A database game a launcher copy with no store ID can be.
+#[derive(Debug, Clone)]
+struct Candidate {
+    store: Option<StoreKind>,
+    id: String,
+    name: String,
+}
+
+/// What a launcher game with no store ID of its own is matched against. A port
+/// of the script's `_scan_load_matches` and `_scan_match_game`.
+#[derive(Debug, Default)]
+pub struct Matcher {
+    /// Games with `marker_files`.
+    marked: Vec<(Candidate, Vec<String>)>,
+    /// Lowercased exe to the games without markers. A retail-only game is
+    /// never matched by its exe alone.
+    by_exe: std::collections::BTreeMap<String, Vec<Candidate>>,
+}
+
+/// True when the file is there, whatever the case of each part of the path.
+fn file_in_folder(dir: &Path, relative: &str) -> bool {
+    let mut at = dir.to_path_buf();
+    for part in relative.split('/') {
+        let found = fs::read_dir(&at)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(part));
+        let Some(found) = found else { return false };
+        at = found.path();
+    }
+    at.is_file()
+}
+
+impl Matcher {
+    pub fn new(games: &[crate::db::Game]) -> Self {
+        let mut m = Matcher::default();
+        for g in games {
+            let (store, id) = match (&g.stores.gog, &g.stores.steam) {
+                (Some(s), _) => (Some(StoreKind::Gog), s.id.to_string()),
+                (None, Some(s)) => (Some(StoreKind::Steam), s.id.to_string()),
+                (None, None) => (None, g.id.clone()),
+            };
+            let c = Candidate {
+                store,
+                id,
+                name: g.name.clone(),
+            };
+            if !g.marker_files.is_empty() {
+                m.marked.push((c, g.marker_files.clone()));
+            } else if !g.exe.is_empty() && c.store.is_some() {
+                m.by_exe.entry(g.exe.to_lowercase()).or_default().push(c);
+            }
+        }
+        m
+    }
+
+    /// The games whose markers are all in `dir`: those with the longest list,
+    /// the most specific, as for an expansion.
+    fn marked_in(&self, dir: &Path) -> Vec<&Candidate> {
+        let found: Vec<_> = self
+            .marked
+            .iter()
+            .filter(|(_, files)| files.iter().all(|f| file_in_folder(dir, f)))
+            .collect();
+        let most = found.iter().map(|(_, f)| f.len()).max().unwrap_or(0);
+        found
+            .into_iter()
+            .filter(|(_, f)| f.len() == most)
+            .map(|(c, _)| c)
+            .collect()
+    }
+
+    /// Each game this copy can be: by marker files first, else by exe name
+    /// (lowercased), with the title settling a tie. A tie the title can't
+    /// settle gives every candidate, so the player picks.
+    pub fn matches(&self, dir: &Path, exe: &str, title: &str) -> Vec<(Option<StoreKind>, String)> {
+        let mut found = self.marked_in(dir);
+        if found.is_empty() {
+            found = self.by_exe.get(exe).into_iter().flatten().collect();
+        }
+        if found.len() > 1 && !title.is_empty() {
+            let name = crate::engine::detect::normalize_game_name;
+            let want = name(title);
+            if found.iter().any(|c| name(&c.name) == want) {
+                found.retain(|c| name(&c.name) == want);
+            }
+        }
+        found.into_iter().map(|c| (c.store, c.id.clone())).collect()
+    }
+
+    /// The database ids of the games whose markers are in `dir`.
+    pub fn marked_ids(&self, dir: &Path) -> Vec<String> {
+        self.marked_in(dir)
+            .into_iter()
+            .map(|c| c.id.clone())
+            .collect()
+    }
+}
+
 /// The Windows games added to Heroic by hand ("Add Game"): no store ID, so
 /// they are matched the way a Wine launcher's games are.
-fn heroic_sideloads(home: &Path) -> Vec<(&'static str, PathBuf)> {
+fn heroic_sideloads(home: &Path) -> Vec<(&'static str, String, PathBuf)> {
     let mut out = Vec::new();
     for root in heroic_roots(home) {
         let Some(v) = read_json(&root.join("sideload_apps/library.json")) else {
@@ -501,7 +615,8 @@ fn heroic_sideloads(home: &Path) -> Vec<(&'static str, PathBuf)> {
         for g in v["games"].as_array().into_iter().flatten() {
             let exe = PathBuf::from(g["install"]["executable"].as_str().unwrap_or(""));
             if exe.to_string_lossy().to_lowercase().ends_with(".exe") && exe.is_file() {
-                out.push(("Heroic", exe));
+                let title = g["title"].as_str().unwrap_or("").to_string();
+                out.push(("Heroic", title, exe));
             }
         }
     }
@@ -515,35 +630,34 @@ fn heroic_sideloads(home: &Path) -> Vec<(&'static str, PathBuf)> {
 pub fn scan_wine_launchers(
     home: &Path,
     gog_ids: &HashSet<String>,
-    exe_ids: &std::collections::BTreeMap<String, (StoreKind, String)>,
+    matcher: &Matcher,
 ) -> Vec<Found> {
     let mut out = Vec::new();
     let wine = crate::engine::wine_launchers::records(home)
         .into_iter()
-        .map(|g| (g.launcher, g.exe));
-    for (launcher, game_exe) in wine.chain(heroic_sideloads(home)) {
+        .map(|g| (g.launcher, g.title, g.exe));
+    for (launcher, title, game_exe) in wine.chain(heroic_sideloads(home)) {
         let dir = game_exe.parent().unwrap_or(&game_exe).to_path_buf();
         let gog = crate::engine::identify::identify_game_dir(&dir, home)
             .filter(|i| i.store == crate::engine::identify::Store::Gog && gog_ids.contains(&i.id));
-        let (store, id, path) = match gog {
-            Some(i) => (StoreKind::Gog, i.id, i.root),
+        let (picks, path) = match gog {
+            Some(i) => (vec![(Some(StoreKind::Gog), i.id)], i.root),
             None => {
                 let exe = game_exe
                     .file_name()
                     .map(|n| n.to_string_lossy().to_lowercase())
                     .unwrap_or_default();
-                let Some((store, id)) = exe_ids.get(&exe) else {
-                    continue;
-                };
-                (*store, id.clone(), dir)
+                (matcher.matches(&dir, &exe, &title), dir)
             }
         };
-        out.push(Found {
-            store,
-            id,
-            path,
-            via: launcher,
-        });
+        for (store, id) in picks {
+            out.push(Found {
+                store,
+                id,
+                path: path.clone(),
+                via: launcher,
+            });
+        }
     }
     out
 }
@@ -768,6 +882,7 @@ pub fn live_manifest_dirs(home: &Path, state_file: &Path) -> BTreeSet<PathBuf> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::db::Database;
 
     /// A fake home: Steam with a second library, one Heroic GOG game.
     pub struct World {
@@ -928,7 +1043,7 @@ pub(crate) mod tests {
         assert_eq!(
             found,
             [Found {
-                store: StoreKind::Gog,
+                store: Some(StoreKind::Gog),
                 id: "555".into(),
                 path: game,
                 via: "Heroic",
@@ -1071,11 +1186,12 @@ pub(crate) mod tests {
             &Default::default(),
             &Default::default(),
             &Default::default(),
+            &Default::default(),
         );
         assert_eq!(
             found,
             [Found {
-                store: StoreKind::Gog,
+                store: Some(StoreKind::Gog),
                 id: "555".into(),
                 path: game,
                 via: "Irori",
@@ -1101,6 +1217,7 @@ pub(crate) mod tests {
         );
         assert!(scan_irori(
             w.home.path(),
+            &Default::default(),
             &Default::default(),
             &Default::default(),
             &Default::default(),
@@ -1145,6 +1262,7 @@ pub(crate) mod tests {
             &Default::default(),
             &Default::default(),
             &Default::default(),
+            &Default::default(),
         )
         .is_empty());
         assert!(scan_heroic(w.home.path(), &Default::default()).is_empty());
@@ -1178,11 +1296,18 @@ pub(crate) mod tests {
             &exe_ids,
             &Default::default(),
             &Default::default(),
+            &Matcher::new(
+                &Database::parse(
+                    r#"{"games":[{"id":"h","name":"Hitman","exe":"hitmancontracts.exe","stores":{"gog":{"id":123}}}]}"#,
+                )
+                .unwrap()
+                .games,
+            ),
         );
         assert_eq!(
             found,
             [Found {
-                store: StoreKind::Gog,
+                store: Some(StoreKind::Gog),
                 id: "123".into(),
                 path: w.p("Games/Irori/Hitman"),
                 via: "Irori",
@@ -1221,6 +1346,7 @@ pub(crate) mod tests {
             w.home.path(),
             &Default::default(),
             &exe_ids,
+            &Default::default(),
             &Default::default(),
             &Default::default(),
         );
@@ -1263,11 +1389,12 @@ pub(crate) mod tests {
             &exe_ids,
             &Default::default(),
             &Default::default(),
+            &Default::default(),
         );
         assert_eq!(
             found,
             [Found {
-                store: StoreKind::Gog,
+                store: Some(StoreKind::Gog),
                 id: "3".into(),
                 path: game,
                 via: "Irori",
@@ -1320,11 +1447,12 @@ pub(crate) mod tests {
             &exe_ids,
             &titles,
             &Default::default(),
+            &Default::default(),
         );
         assert_eq!(
             found,
             [Found {
-                store: StoreKind::Gog,
+                store: Some(StoreKind::Gog),
                 id: "1440152063".into(),
                 path: game,
                 via: "Irori",
@@ -1360,6 +1488,7 @@ pub(crate) mod tests {
             &Default::default(),
             &titles,
             &Default::default(),
+            &Default::default(),
         )
         .is_empty());
     }
@@ -1383,11 +1512,12 @@ pub(crate) mod tests {
             &Default::default(),
             &Default::default(),
             &Default::default(),
+            &Default::default(),
         );
         assert_eq!(
             found,
             [Found {
-                store: StoreKind::Gog,
+                store: Some(StoreKind::Gog),
                 id: "77".into(),
                 path: w.p("Games/Irori/Thief"),
                 via: "Irori",
@@ -1416,7 +1546,8 @@ pub(crate) mod tests {
             &gog,
             &Default::default(),
             &Default::default(),
-            &seen
+            &seen,
+            &Default::default(),
         )
         .is_empty());
     }
@@ -1440,6 +1571,7 @@ pub(crate) mod tests {
         let found = scan_irori(
             w.home.path(),
             &gog,
+            &Default::default(),
             &Default::default(),
             &Default::default(),
             &Default::default(),
@@ -1473,6 +1605,7 @@ pub(crate) mod tests {
             &exe_ids,
             &Default::default(),
             &Default::default(),
+            &Default::default(),
         )
         .is_empty());
     }
@@ -1493,6 +1626,7 @@ pub(crate) mod tests {
             w.home.path(),
             &Default::default(),
             &exe_ids,
+            &Default::default(),
             &Default::default(),
             &Default::default(),
         )
@@ -1528,6 +1662,34 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_retail_game_is_found_by_its_markers_and_never_by_exe_alone() {
+        let w = World::new();
+        w.write("Games/DS9/system/Other.exe", "");
+        w.write("Games/DS9/system/ds9.u", "");
+        let db = Database::parse(
+            r#"{"games":[
+                {"id":"ds9","name":"The Fallen","exe":"other.exe","marker_files":["DS9.u","Maps/M01.unr"]},
+                {"id":"a","name":"Alpha","exe":"shared.exe","stores":{"gog":{"id":1}}},
+                {"id":"b","name":"Beta","exe":"shared.exe","stores":{"gog":{"id":2}}}]}"#,
+        )
+        .unwrap();
+        let m = Matcher::new(&db.games);
+        let dir = w.p("Games/DS9/system");
+        assert!(m.matches(&dir, "other.exe", "The Fallen").is_empty());
+        w.write("Games/DS9/system/maps/m01.unr", "");
+        assert_eq!(
+            m.matches(&dir, "renamed.exe", ""),
+            [(None, "ds9".to_string())]
+        );
+        let empty = w.p("Games");
+        assert_eq!(m.matches(&empty, "shared.exe", "").len(), 2);
+        assert_eq!(
+            m.matches(&empty, "shared.exe", "BETA"),
+            [(Some(StoreKind::Gog), "2".to_string())]
+        );
+    }
+
+    #[test]
     fn a_game_added_to_heroic_by_hand_is_found_by_its_exe() {
         let w = World::new();
         w.write("Games/Rune/System/Rune.exe", "");
@@ -1539,7 +1701,11 @@ pub(crate) mod tests {
                 w.p("Games/Rune/System/Rune.exe").display()
             ),
         );
-        let exe_ids = [("rune.exe".to_string(), (StoreKind::Steam, "5".to_string()))].into();
+        let db = Database::parse(
+            r#"{"games":[{"id":"rune","name":"Rune","exe":"rune.exe","stores":{"steam":{"id":5}}}]}"#,
+        )
+        .unwrap();
+        let exe_ids = Matcher::new(&db.games);
         let found = scan_wine_launchers(w.home.path(), &Default::default(), &exe_ids);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].via, "Heroic");
@@ -1563,19 +1729,23 @@ pub(crate) mod tests {
                 &format!("game:\n  exe: {}\n", w.p(exe).display()),
             );
         }
-        let exe_ids = [("rune.exe".to_string(), (StoreKind::Steam, "5".to_string()))].into();
+        let db = Database::parse(
+            r#"{"games":[{"id":"rune","name":"Rune","exe":"rune.exe","stores":{"steam":{"id":5}}}]}"#,
+        )
+        .unwrap();
+        let exe_ids = Matcher::new(&db.games);
         let found = scan_wine_launchers(w.home.path(), &["77".to_string()].into(), &exe_ids);
         assert_eq!(
             found,
             [
                 Found {
-                    store: StoreKind::Steam,
+                    store: Some(StoreKind::Steam),
                     id: "5".into(),
                     path: w.p("Games/Rune/System"),
                     via: "Lutris",
                 },
                 Found {
-                    store: StoreKind::Gog,
+                    store: Some(StoreKind::Gog),
                     id: "77".into(),
                     path: w.p("Games/Thief"),
                     via: "Lutris",

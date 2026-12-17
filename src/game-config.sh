@@ -824,12 +824,12 @@ resolve_config_file() {
 # there's no game profile for it.
 current_profile() {
     KG_ID=""; KG_STORE=""
-    if [ "$LAUNCHER_TYPE" == "1" ]; then KG_ID="$APPID"; KG_STORE="steam"
+    if [ -n "${SCANNED_DB_ID:-}" ]; then KG_ID="$SCANNED_DB_ID"; KG_STORE="$SCANNED_DB_STORE"
+    elif [ "$LAUNCHER_TYPE" == "1" ]; then KG_ID="$APPID"; KG_STORE="steam"
     elif [ -n "${IRORI_APP_NAME:-}" ]; then KG_ID="$IRORI_APP_NAME"; KG_STORE="${IRORI_STORE:-gog}"
     else KG_ID="${HEROIC_APP_NAME:-}"; KG_STORE="gog"; fi
     [ -n "$KG_ID" ] && ensure_game_database || return 1
-    jq -e --arg id "$KG_ID" --arg store "$KG_STORE" \
-        'any(.games[]; (.stores[$store].id // "") | tostring == $id)' "$GAME_DATABASE_FILE" >/dev/null 2>&1
+    [ "$(gdb_jq "$KG_ID" "$KG_STORE" 'matches | length')" -gt 0 ] 2>/dev/null
 }
 
 # Usage: count_game_settings <id> <steam|gog>

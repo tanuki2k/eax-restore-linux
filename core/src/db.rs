@@ -25,6 +25,9 @@ pub struct Game {
     pub released: String,
     #[serde(default)]
     pub exe: String,
+    /// Files, relative to the exe's folder, that tell this game apart.
+    #[serde(default)]
+    pub marker_files: Vec<String>,
     #[serde(default)]
     pub stores: Stores,
     #[serde(default)]

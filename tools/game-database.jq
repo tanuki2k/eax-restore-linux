@@ -50,7 +50,7 @@ def normalize_game:
     | (if .install then .install |= normalize_install else . end)
     | (if .game_config then .game_config |= normalize_game_config else . end)
     | drop_empty
-    | order_keys(["$schema", "name", "description", "released", "exe", "compatibility", "stores", "eax", "install", "game_config", "sources", "notes"]);
+    | order_keys(["$schema", "name", "description", "released", "exe", "marker_files", "compatibility", "stores", "eax", "install", "game_config", "sources", "notes"]);
 
 # One-line rendering with spaces inside braces: { "id": 6910 }, ["1.0", "2.0"].
 def compact:
@@ -99,7 +99,7 @@ def has_rollback:
 # released script reads them (see .claude/context/release.md).
 def legacy_fields:
     . as $g
-    | ([.stores[] | store_compatibility($g)]) as $per_store
+    | ([.stores[] | store_compatibility($g)] | if . == [] then [$g.compatibility // "unknown"] else . end) as $per_store
     | (if all($per_store[]; . == "unknown") then .tested = false else . end)
     | (if .compatibility == "unsupported" then
            .eax.status = (if ((.eax.versions // []) | length) > 0 then "removed_by_patch" else "not_implemented" end)
@@ -119,6 +119,9 @@ def legacy_fields:
 def built_entry($id):
     del(.["$schema"]) as $g
     | { id: $id } + $g
+    # Released scripts run .games[].stores[], which fails on a missing block,
+    # so a retail-only game gets an empty one.
+    | .stores = (.stores // {})
     | .stores |= map_values(
         .compatibility = store_compatibility($g)
         | (.problem // $g.eax.problem) as $p | if $p then .problem = $p else . end)

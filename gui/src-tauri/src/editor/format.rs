@@ -186,6 +186,7 @@ pub fn normalize(game: &Value) -> Value {
                 "description",
                 "released",
                 "exe",
+                "marker_files",
                 "compatibility",
                 "stores",
                 "eax",

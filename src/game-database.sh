@@ -137,9 +137,11 @@ ensure_game_database() {
     # checked for keeps that one.
     if is_truthy "${EAX_RESTORE_UNKNOWN_GAMES:-}"; then
         print_note "Game profiles nobody has checked yet are included, so their settings may be wrong." >&2
-    elif jq -e 'any(.games[].stores[]; .compatibility == "unknown")' "$GAME_DATABASE_FILE" >/dev/null 2>&1; then
+    elif jq -e 'any(.games[]; if (.stores // {}) == {} then (.compatibility // "unknown") == "unknown"
+            else any(.stores[]; .compatibility == "unknown") end)' "$GAME_DATABASE_FILE" >/dev/null 2>&1; then
         if ! _gdb_use_derived_file visible \
-            '.games |= map(.stores |= with_entries(select(.value.compatibility != "unknown")) | select(.stores != {}))'; then
+            '.games |= map(if (.stores // {}) == {} then select((.compatibility // "unknown") != "unknown")
+                else .stores |= with_entries(select(.value.compatibility != "unknown")) | select(.stores != {}) end)'; then
             print_warning "Couldn't hide the game profiles nobody has checked yet, so they may show up with their settings unchecked." >&2
         fi
     fi
@@ -417,7 +419,10 @@ prompt_installed_game() {
 # Usage: gdb_jq <id> <steam|gog> <jq filter using entry / entry0 / matches>
 # Raw jq output for the filter, with errors silenced.
 gdb_jq() {
-    local defs='def matches: [.games[] | select((.stores[$store].id // "") | tostring == $id)];
+    # A retail-only game has no store entry: it goes by store "local" and the
+    # game's own database id.
+    local defs='def matches: [.games[] | select(if $store == "local" then .id == $id and (.stores // {}) == {}
+            else (.stores[$store].id // "") | tostring == $id end)];
         def entry: first(matches[]);
         def entry0: matches[0];'
     jq -r --arg id "$1" --arg store "$2" "$defs $3" "$GAME_DATABASE_FILE" 2>/dev/null
@@ -446,7 +451,7 @@ game_eax_gate() {
     # (EAX is only on the build the store's beta branch or listed GOG builds
     # lead to), "built_in" (EAX already works, so it asks first), or nothing.
     gdb_field "$1" "$2" '
-        if .stores[$store].compatibility == "unsupported" then "unsupported"
+        if (.stores[$store].compatibility // .compatibility) == "unsupported" then "unsupported"
         elif (.stores[$store].beta_branch // "") != "" or ((.stores[$store].rollback_builds // []) | length) > 0 then "rollback"
         elif .eax.built_in == true then "built_in"
         else "" end'
@@ -482,7 +487,7 @@ block_if_eax_not_implemented() {
     ensure_game_database || return
 
     local store="steam"
-    [ "$2" == "gog" ] && store="gog"
+    [[ "$2" == gog || "$2" == local ]] && store="$2"
     [ "$(game_eax_gate "$1" "$store")" == "unsupported" ] || return
     _eax_block "$1" "$store"
 }
@@ -548,6 +553,18 @@ done < <(jq -r '.games[] | select(.stores.steam.id != null) | [(.stores.steam.id
 while IFS=$'\x1f' read -r db_id db_name; do
     [[ -v gog_names[$db_id] ]] || gog_names[$db_id]="$db_name"
 done < <(jq -r '.games[] | select(.stores.gog.id != null) | [(.stores.gog.id | tostring), (.name // "" | split("\n")[0])] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
+while IFS=$'\x1f' read -r db_id db_name; do
+    local_names[$db_id]="$db_name"
+done < <(jq -r '.games[] | select((.stores // {}) == {}) | [.id, (.name // "" | split("\n")[0])] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
+}
+
+# The database's name for a scanned copy.
+_scan_db_name() {
+    case "$1" in
+        gog) printf '%s' "${gog_names[$2]:-}" ;;
+        local) printf '%s' "${local_names[$2]:-}" ;;
+        *) printf '%s' "${steam_names[$2]:-}" ;;
+    esac
 }
 
 # Lowercased exe name -> "store\x1fid", the GOG one when the game has both:
@@ -576,6 +593,75 @@ _scan_load_titles() {
     done < <(jq -r '.games[] | select((.exe // "") != "")
         | (if .stores.gog.id != null then ["gog", .stores.gog.id] elif .stores.steam.id != null then ["steam", .stores.steam.id] else empty end) as $s
         | [(.name // "" | split("\n")[0]), (.exe | ascii_downcase), $s[0], ($s[1] | tostring)] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
+}
+
+# What a launcher game with no store ID of its own is matched against:
+# marker_games, one line for each game with marker_files ("store\x1fid\x1fname"
+# then a \x1f per file), and exe_games, lowercased exe -> the games without
+# markers ("store\x1fid\x1fname" lines). A retail-only game is never matched
+# by its exe alone.
+_scan_load_matches() {
+    local exe line
+    while IFS= read -r line; do
+        marker_games+=("$line")
+    done < <(jq -r "$_SCAN_KEY_JQ"'.games[] | select((.marker_files // []) != [])
+        | key + .marker_files | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
+    while IFS=$'\x1f' read -r exe line; do
+        exe_games[$exe]+="${line//$'\x1e'/$'\x1f'}"$'\n'
+    done < <(jq -r "$_SCAN_KEY_JQ"'.games[] | select((.marker_files // []) == [] and (.exe // "") != "" and (.stores // {}) != {})
+        | [(.exe | ascii_downcase), (key | join("\u001e"))] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
+}
+
+# [store, id, name] of a game: GOG's when it has both stores.
+_SCAN_KEY_JQ='def key: (if .stores.gog.id != null then ["gog", (.stores.gog.id | tostring)]
+    elif .stores.steam.id != null then ["steam", (.stores.steam.id | tostring)]
+    else ["local", .id] end) + [(.name // "" | split("\n")[0])];'
+
+# Usage: _file_in_folder <dir> <relative path>
+# True when the file is there, whatever the case of each part of the path.
+_file_in_folder() {
+    local at="$1" rest="$2" part
+    while [ -n "$rest" ]; do
+        part="${rest%%/*}"
+        [ "$part" == "$rest" ] && rest="" || rest="${rest#*/}"
+        [ "$part" == ".." ] && return 1
+        at="$(find -H "$at" -mindepth 1 -maxdepth 1 -iname "$(find_glob_escape "$part")" -print -quit 2>/dev/null)"
+        [ -n "$at" ] || return 1
+    done
+    [ -f "$at" ]
+}
+
+# Usage: _scan_match_game <exe folder> <exe file name> <launcher title>
+# Fills matched with "store\x1fid" for each database game this copy can be:
+# by marker files first, else by exe name, with the title settling a tie. A tie
+# the title can't settle lists every candidate, so the player picks.
+_scan_match_game() {
+    local dir="$1" exe="${2,,}" title="$3" line file most=0 ok
+    local -a fields found=() titled=()
+    matched=()
+    for line in "${marker_games[@]}"; do
+        IFS=$'\x1f' read -r -a fields <<< "$line"
+        ok=1
+        for file in "${fields[@]:3}"; do
+            _file_in_folder "$dir" "$file" || { ok=""; break; }
+        done
+        [ -n "$ok" ] || continue
+        # The longest list is the most specific, as for an expansion.
+        (( ${#fields[@]} - 3 > most )) && { most=$(( ${#fields[@]} - 3 )); found=(); }
+        (( ${#fields[@]} - 3 == most )) && found+=("${fields[0]}"$'\x1f'"${fields[1]}"$'\x1f'"${fields[2]}")
+    done
+    if [ ${#found[@]} -eq 0 ] && [ -n "$exe" ] && [ -n "${exe_games[$exe]:-}" ]; then
+        mapfile -t found < <(printf '%s' "${exe_games[$exe]}")
+    fi
+    if [ ${#found[@]} -gt 1 ] && [ -n "$title" ]; then
+        local want
+        want="$(normalize_game_name "$title")"
+        for line in "${found[@]}"; do
+            [ "$(normalize_game_name "${line##*$'\x1f'}")" == "$want" ] && titled+=("$line")
+        done
+        [ ${#titled[@]} -gt 0 ] && found=("${titled[@]}")
+    fi
+    for line in "${found[@]}"; do matched+=("${line%$'\x1f'*}"); done
 }
 
 # Steam games in the database that are installed in a Steam library.
@@ -654,7 +740,8 @@ _scan_irori_games() {
     [ -n "$record_files" ] || return 0
     print_status "Checking the games in Irori's library..." ""
     local rec_runner record_file recs=() line round install_path app_name rec_title rec_exe
-    local store id name meta_name lower p dup
+    local store id name meta_name lower p dup pick
+    local -a picks matched
     while IFS=$'\t' read -r rec_runner record_file; do
         [ -z "$record_file" ] && continue
         recs=()
@@ -667,7 +754,7 @@ _scan_irori_games() {
                 [ -z "$install_path" ] || [ -z "$app_name" ] && continue
                 [ "$round" -eq 0 ] && [ "$is_dlc" == "true" ] && continue
                 [ "$round" -eq 1 ] && [ "$is_dlc" != "true" ] && continue
-                store=""; id=""
+                store=""; id=""; matched=()
                 if [ "$rec_runner" == "gog" ]; then
                     # GOG's app name is its GOG ID, and identify_game_dir would
                     # only hand the same one back.
@@ -675,11 +762,10 @@ _scan_irori_games() {
                     store="gog"; id="$app_name"
                 elif identify_game_dir "$install_path" && [ "$GAME_ID_STORE" == "gog" ] && [[ -v gog_names[$GAME_ID] ]]; then
                     store="gog"; id="$GAME_ID"; install_path="$GAME_ID_ROOT"
+                elif [ -n "$rec_exe" ] && { _scan_match_game "$(dirname "$rec_exe")" "$(basename "$rec_exe")" "$rec_title"; [ ${#matched[@]} -gt 0 ]; }; then
+                    :
                 elif [ -n "$rec_exe" ]; then
-                    lower="$(basename "$rec_exe")"; lower="${lower,,}"
-                    if [[ -v exe_ids[$lower] ]]; then
-                        IFS=$'\x1f' read -r store id <<< "${exe_ids[$lower]}"
-                    elif [ "$rec_runner" != "sideload" ]; then
+                    if [ "$rec_runner" != "sideload" ]; then
                         # The record's exe is one the database doesn't list (a
                         # launcher, say). Its title can still name the install:
                         # when it exactly names a database game whose exe is in
@@ -723,21 +809,21 @@ _scan_irori_games() {
                 dup=0
                 for p in "${paths[@]}"; do [ "$p" == "$install_path" ] && { dup=1; break; }; done
                 [ "$dup" -eq 1 ] && continue
-                if [ "$store" == "gog" ]; then
-                    name="${gog_names[$id]}"
-                    [ -z "$name" ] && name="GOG ID $id"
-                else
-                    name="${steam_names[$id]}"
-                    [ -z "$name" ] && name="Steam ID $id"
-                fi
-                meta_name="$(basename "$install_path")"
-                [ -z "$meta_name" ] && meta_name="$name"
-                names+=("$name")
-                meta_names+=("$meta_name")
-                paths+=("$install_path")
-                stores+=("$store")
-                ids+=("$id")
-                vias+=("Irori")
+                picks=("${matched[@]}")
+                [ ${#picks[@]} -gt 0 ] || picks=("$store"$'\x1f'"$id")
+                for pick in "${picks[@]}"; do
+                    IFS=$'\x1f' read -r store id <<< "$pick"
+                    name="$(_scan_db_name "$store" "$id")"
+                    [ -z "$name" ] && name="$rec_title"
+                    meta_name="$(basename "$install_path")"
+                    [ -z "$meta_name" ] && meta_name="$name"
+                    names+=("$name")
+                    meta_names+=("$meta_name")
+                    paths+=("$install_path")
+                    stores+=("$store")
+                    ids+=("$id")
+                    vias+=("Irori")
+                done
             done
         done
     done <<< "$record_files"
@@ -769,38 +855,32 @@ _scan_wine_launcher_games() {
     for l in Lutris Bottles Faugus; do
         [[ "$records" == "$l"$'\x1f'* || "$records" == *$'\n'"$l"$'\x1f'* ]] && print_status "Checking ${reads[$l]}..." ""
     done
-    # Lowercased exe name -> store and ID, the GOG one when the game has both.
-    local -A exe_ids=()
-    local e st i
-    while IFS=$'\x1f' read -r e st i; do
-        [[ -v exe_ids[$e] ]] || exe_ids[$e]="$st"$'\x1f'"$i"
-    done < <(jq -r '.games[] | select((.exe // "") != "")
-        | (if .stores.gog.id != null then ["gog", .stores.gog.id] elif .stores.steam.id != null then ["steam", .stores.steam.id] else empty end) as $s
-        | [(.exe | ascii_downcase), $s[0], ($s[1] | tostring)] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
-    local launcher title exe prefix wine cfg_file cfg_id store id path name lower
+    local launcher title exe prefix wine cfg_file cfg_id store id path name pick
+    local -a matched
     while IFS=$'\x1f' read -r launcher title exe prefix wine cfg_file cfg_id; do
         [ -n "$exe" ] || continue
-        store=""; id=""; path="$(dirname "$exe")"
+        path="$(dirname "$exe")"
         if identify_game_dir "$path" && [ "$GAME_ID_STORE" == "gog" ] && [[ -v gog_names[$GAME_ID] ]]; then
-            store="gog"; id="$GAME_ID"; path="$GAME_ID_ROOT"
+            matched=("gog"$'\x1f'"$GAME_ID"); path="$GAME_ID_ROOT"
         else
-            lower="$(basename "$exe")"; lower="${lower,,}"
-            [[ -v exe_ids[$lower] ]] || continue
-            IFS=$'\x1f' read -r store id <<< "${exe_ids[$lower]}"
+            _scan_match_game "$path" "$(basename "$exe")" "$title"
         fi
-        # Heroic's own records may already have listed this folder.
-        local n dup=0
-        for n in "${!paths[@]}"; do
-            [ "$launcher" == "Heroic" ] && [ "${vias[$n]}:${paths[$n]}" == "Heroic:$path" ] && dup=1
+        for pick in "${matched[@]}"; do
+            IFS=$'\x1f' read -r store id <<< "$pick"
+            # Heroic's own records may already have listed this copy.
+            local n dup=0
+            for n in "${!paths[@]}"; do
+                [ "$launcher" == "Heroic" ] && [ "${vias[$n]}:${paths[$n]}:${ids[$n]}" == "Heroic:$path:$id" ] && dup=1
+            done
+            [ "$dup" -eq 1 ] && continue
+            name="$(_scan_db_name "$store" "$id")"
+            names+=("${name:-$title}")
+            meta_names+=("${title:-$name}")
+            paths+=("$path")
+            stores+=("$store")
+            ids+=("$id")
+            vias+=("$launcher")
         done
-        [ "$dup" -eq 1 ] && continue
-        if [ "$store" == "gog" ]; then name="${gog_names[$id]:-}"; else name="${steam_names[$id]:-}"; fi
-        names+=("${name:-$title}")
-        meta_names+=("${title:-$name}")
-        paths+=("$path")
-        stores+=("$store")
-        ids+=("$id")
-        vias+=("$launcher")
     done <<< "$records"
 }
 
@@ -895,6 +975,9 @@ _scan_open_pick() {
     # The row picked names the launcher, so a game several launchers track is
     # set up through the one chosen.
     SCANNED_LAUNCHER="${vias[$idx]}"
+    # And the profile: a sideloaded or retail game has no store ID in its
+    # launcher for current_profile to go by.
+    SCANNED_DB_ID="${ids[$idx]}"; SCANNED_DB_STORE="${stores[$idx]}"
     return 0
 }
 
@@ -915,7 +998,7 @@ scan_game_libraries() {
     GAME_DIR=""
     GAME_NAME=""
     GAME_INSTALL_ROOT=""
-    SCANNED_APPID=""
+    SCANNED_APPID=""; SCANNED_DB_ID=""; SCANNED_DB_STORE=""
     SCANNED_LAUNCHER=""
     SCANNED_NOTES_SHOWN=""
     BUILT_IN_CONFIRMED=""
@@ -947,10 +1030,12 @@ scan_game_libraries() {
     # Both stores' id -> display name maps, the exe name map and the title map
     # come from jq runs, so the loops in the steps below test membership and
     # fetch the name without a process per game.
-    local -A steam_names=() gog_names=() exe_ids=() titles=()
+    local -A steam_names=() gog_names=() local_names=() exe_ids=() titles=() exe_games=()
+    local -a marker_games=()
     _scan_load_db_names
     _scan_load_exe_ids
     _scan_load_titles
+    _scan_load_matches
     _scan_steam_games
     _scan_heroic_games
     _scan_irori_games
@@ -1000,7 +1085,7 @@ resolve_recommended_tweaks() {
     [ -z "$1" ] && return
     ensure_game_database || return
     local store="steam"
-    [ "$2" == "gog" ] && store="gog"
+    [[ "$2" == gog || "$2" == local ]] && store="$2"
     local tweaks
     tweaks=$(gdb_jq "$1" "$store" 'entry0 | .install.tweaks // [] | .[]')
     [ -z "$tweaks" ] && return
@@ -1399,7 +1484,11 @@ print_game_profile_stores() {
     local entry
     for entry in "$@"; do
         stores+=("${entry%%:*}"); ids+=("${entry#*:}")
-        [ "${entry%%:*}" == "gog" ] && labels+=("GOG") || labels+=("Steam")
+        case "${entry%%:*}" in
+            gog) labels+=("GOG") ;;
+            local) labels+=("Retail") ;;
+            *) labels+=("Steam") ;;
+        esac
     done
     local n=${#stores[@]} i id="${ids[0]}" store="${stores[0]}"
 
@@ -1421,7 +1510,7 @@ print_game_profile_stores() {
             < <(gdb_fields "${ids[i]}" "${stores[i]}" \
             '.stores[$store].api // .eax.api // "directsound3d"' '(if .stores[$store].delisted then "delisted" else "" end)' \
             '.stores[$store].id_source // ""' '.stores[$store].store_details // ""' \
-            '.stores[$store].compatibility // "unknown"' '.stores[$store].problem // .eax.problem // ""' \
+            '.stores[$store].compatibility // .compatibility // "unknown"' '.stores[$store].problem // .eax.problem // ""' \
             '(if (.stores[$store].beta_branch // "") != "" or ((.stores[$store].rollback_builds // []) | length) > 0 then "1" else "" end)')
         [ "${compats[i]}" == "unsupported" ] || all_unsupported=""
         [ -n "${rollbacks[i]}" ] && any_rollback=1
@@ -1517,7 +1606,7 @@ block_if_not_rolled_back() {
     [ -n "$1" ] && [ -n "${3:-}" ] || return
     ensure_game_database || return
     local store="steam"
-    [ "$2" == "gog" ] && store="gog"
+    [[ "$2" == gog || "$2" == local ]] && store="$2"
     local beta_branch rollback_builds where
     [ "$(game_eax_gate "$1" "$store")" == "rollback" ] || return
     IFS=$'\x1f' read -r beta_branch rollback_builds < <(gdb_fields "$1" "$store" \
@@ -1572,7 +1661,7 @@ confirm_continue_if_eax_impossible() {
     [ -z "$1" ] && return
 
     local store="steam"
-    [ "$2" == "gog" ] && store="gog"
+    [[ "$2" == gog || "$2" == local ]] && store="$2"
     local acf_file="$3"
 
     local gate="" beta_branch="" rollback_builds=""

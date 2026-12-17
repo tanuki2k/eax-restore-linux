@@ -53,7 +53,10 @@ impl Entry {
 }
 
 fn is_match(g: &Game, f: &Found) -> bool {
-    match f.store {
+    let Some(store) = f.store else {
+        return g.stores.steam.is_none() && g.stores.gog.is_none() && g.id == f.id;
+    };
+    match store {
         StoreKind::Steam => g
             .stores
             .steam
@@ -169,16 +172,17 @@ pub fn build_from(
     if on("heroic") {
         found.extend(library::scan_heroic(home, &gog_ids));
     }
+    let matcher = library::Matcher::new(&db.games);
     // Irori can record an install Heroic already recorded, and it stays one
     // entry: the folders the scans above found are not listed again.
     if on("irori") {
         let seen: BTreeSet<PathBuf> = found.iter().map(|f| f.path.clone()).collect();
         found.extend(library::scan_irori(
-            home, &gog_ids, &exe_ids, &titles, &seen,
+            home, &gog_ids, &exe_ids, &titles, &seen, &matcher,
         ));
     }
     found.extend(
-        library::scan_wine_launchers(home, &gog_ids, &exe_ids)
+        library::scan_wine_launchers(home, &gog_ids, &matcher)
             .into_iter()
             .filter(|f| on(&f.via.to_lowercase())),
     );
@@ -197,7 +201,7 @@ pub fn build_from(
         let mut seen = HashSet::new();
         let copies: Vec<&Found> = found
             .iter()
-            .filter(|f| is_match(g, f) && seen.insert((f.store.key(), f.via)))
+            .filter(|f| is_match(g, f) && seen.insert((f.store.map(StoreKind::key), f.via)))
             .collect();
         if copies.is_empty() {
             entries.push(Entry::database_only(g.clone()));
@@ -207,7 +211,7 @@ pub fn build_from(
         // from both Steam and GOG is two installs, and each may have the fix.
         for f in copies {
             let mut e = Entry::database_only(g.clone());
-            e.store = Some(f.store);
+            e.store = f.store;
             e.via = Some(f.via);
             e.path = Some(f.path.clone());
             e.status = Status::OnThisPc;
@@ -235,11 +239,19 @@ pub fn build_from(
     for dir in hand {
         // A game installed by hand outside any library: recognise it by its exe,
         // but only when exactly one database game owns that file name.
+        let marked = matcher.marked_ids(dir);
         let owners: Vec<usize> = db
             .games
             .iter()
             .enumerate()
-            .filter(|(_, g)| dir_has_file(dir, &g.exe))
+            .filter(|(_, g)| {
+                if marked.is_empty() {
+                    // A game with markers is only ever known by them.
+                    g.marker_files.is_empty() && dir_has_file(dir, &g.exe)
+                } else {
+                    marked.contains(&g.id)
+                }
+            })
             .map(|(i, _)| i)
             .collect();
         // A game with no copy found has one entry, a database-only one.

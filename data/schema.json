@@ -4,7 +4,8 @@
   "title": "Game profile",
   "description": "One game's profile in the game database (data/games/<id>.json, or data/drafts/<id>.json for one that isn't shipped yet). The id is the file name. Optional fields are omitted when empty or at their default. See docs/database/game-file-reference.md.",
   "type": "object",
-  "required": ["name", "stores", "eax"],
+  "required": ["name", "eax"],
+  "anyOf": [{ "required": ["stores"] }, { "required": ["exe", "marker_files"] }],
   "additionalProperties": false,
   "properties": {
     "$schema": { "type": "string" },
@@ -28,6 +29,13 @@
       "description": "The game's main program file, with its exact capitalisation and no folders, e.g. \"DeusEx.exe\". The script uses it to recognise the right folder.",
       "type": "string",
       "pattern": "^[^/\\\\]+\\.[eE][xX][eE](?!\\n)$"
+    },
+    "marker_files": {
+      "description": "Files that tell this game apart, as paths from the folder that holds the exe, e.g. [\"DS9.u\", \"Maps/M01.unr\"]. All must exist. Required for a game with no stores. Pick files only this game has, not engine files.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[^/\\\\]+(/[^/\\\\]+)*$" }
     },
     "compatibility": { "$ref": "#/$defs/compatibility" },
     "stores": {
