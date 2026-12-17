@@ -161,11 +161,8 @@ if [ "$SCRIPT_ACTION" == "u" ]; then
         # Check the game folder, plus any extra exe folders the game profile
         # entry lists (GOG's F.E.A.R. Platinum expansions), which an install
         # fills the same way
-        if [ "$LAUNCHER_TYPE" == "1" ]; then
-            resolve_extra_exe_folders "$APPID" "steam"
-        else
-            resolve_extra_exe_folders "${HEROIC_APP_NAME:-}" "gog"
-        fi
+        current_profile
+        resolve_extra_exe_folders "$KG_ID" "$KG_STORE"
         for scan_dir in "$GAME_DIR" "${EXTRA_GAME_DIRS[@]}"; do
             for file in "${TARGET_FILES[@]}"; do
                 looks_like_our_file "$scan_dir/$file" && FILES_TO_REMOVE+=("$scan_dir/$file")

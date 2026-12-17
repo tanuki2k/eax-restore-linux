@@ -123,6 +123,14 @@ JSON
     current_profile
 }
 
+@test "a picked retail game keeps its profile, not its AppID" {
+    retail_db
+    LAUNCHER_TYPE=1; APPID=3699376141
+    SCANNED_DB_ID="ds9"; SCANNED_DB_STORE="local"
+    current_profile
+    [ "$KG_ID:$KG_STORE" == "ds9:local" ]
+}
+
 @test "a game whose folder is gone, or that the database lacks, is not listed" {
     acf 400 "No Folder" "Missing"
     acf 999 "Not In Database" "Other"; mkdir -p "$STEAM/steamapps/common/Other"

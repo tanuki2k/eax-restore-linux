@@ -212,13 +212,10 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
     # A title that launches more than one exe from its own folders (GOG's
     # F.E.A.R. Platinum and its expansions) gets the game-folder files in
     # each of them too — checked for write access now, like GAME_DIR above.
-    # The non-Steam id comes from whichever of Heroic and Irori found the
-    # game, the same fallback detect_game_environment's prefix step uses.
-    if [ "$LAUNCHER_TYPE" == "1" ]; then
-        resolve_extra_exe_folders "$APPID" "steam"
-    else
-        resolve_extra_exe_folders "${IRORI_APP_NAME:-${HEROIC_APP_NAME:-}}" "gog"
-    fi
+    # The profile is looked up by current_profile, not the AppID or Heroic id:
+    # a sideloaded, retail or non-Steam shortcut game has neither.
+    current_profile
+    resolve_extra_exe_folders "$KG_ID" "$KG_STORE"
     if [ ${#EXTRA_GAME_DIRS[@]} -gt 0 ]; then
         for extra_dir in "${EXTRA_GAME_DIRS[@]}"; do
             check_target_writable "$extra_dir" "game folder"
@@ -235,11 +232,8 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
     print_step 4 "Audio API Detection"
     print_paragraph "This step works out whether the game plays its 3D sound through DirectSound3D or" \
         "OpenAL, so the matching audio fix is installed."
-    if [ "$LAUNCHER_TYPE" == "1" ]; then
-        confirm_continue_if_openal_native "$APPID" "steam" "$GAME_NAME"
-    else
-        confirm_continue_if_openal_native "${IRORI_APP_NAME:-${HEROIC_APP_NAME:-}}" "gog" "$GAME_NAME"
-    fi
+    current_profile
+    confirm_continue_if_openal_native "$KG_ID" "$KG_STORE" "$GAME_NAME"
 
     # 5. Architecture Scan
     select_architecture 5
@@ -384,11 +378,8 @@ if [ "$SCRIPT_ACTION" == "i" ]; then
     AUDIO_LIMITS_HANDLED=0
     COM_ROUTING_HANDLED=0
     if [ -z "$RECOMMENDED_TWEAKS_RESOLVED" ]; then
-        if [ "$LAUNCHER_TYPE" == "1" ]; then
-            resolve_recommended_tweaks "$APPID" "steam"
-        else
-            resolve_recommended_tweaks "${IRORI_APP_NAME:-${HEROIC_APP_NAME:-}}" "gog"
-        fi
+        current_profile
+        resolve_recommended_tweaks "$KG_ID" "$KG_STORE"
     fi
 
     # A game flagged EAX Unified creates Creative's EAX Unified object (eax.dll
