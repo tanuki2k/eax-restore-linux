@@ -134,7 +134,7 @@ pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
     let mut rows = store::list(&h);
     dates::fill(&h, &mut rows);
     for r in &mut rows {
-        r.art = crate::art::cover_for_ids(home, r.steam, r.gog)
+        r.art = crate::art::cover_for_ids(home, r.steam, r.gog, Some(&r.name))
             .map(|p| p.to_string_lossy().into_owned());
     }
     if build::available(&h) {
@@ -162,7 +162,7 @@ pub fn fetch_covers(
     let wants: Vec<_> = games(cfg, home)?
         .into_iter()
         .filter(|r| {
-            crate::art::cover_for_ids(home, r.steam, r.gog).is_none()
+            crate::art::cover_for_ids(home, r.steam, r.gog, Some(&r.name)).is_none()
                 || (sgdb.is_some() && crate::art::only_stand_in_for_ids(home, r.steam, r.gog))
         })
         .map(|r| crate::covers::Want {
@@ -259,7 +259,7 @@ pub fn installed(home: &Path) -> Vec<Installed> {
                 StoreKind::Gog => (None, Some(t.id)),
             };
             let icon = crate::art::icon_for_ids(home, steam, gog)
-                .or_else(|| crate::art::cover_for_ids(home, steam, gog))
+                .or_else(|| crate::art::cover_for_ids(home, steam, gog, None))
                 .or_else(|| crate::art::heroic_picture(home, &t.path));
             Installed {
                 store: t.store.key(),

@@ -44,18 +44,22 @@ impl Want {
     fn stem(&self) -> Option<String> {
         // Heroic's own poster is the one its library shows, so it's kept apart
         // from, and ahead of, anything fetched by store id.
-        if let Some(url) = &self.url {
-            let hash: String = Sha256::digest(url.as_bytes())
+        let hashed = |kind: &str, s: &str| {
+            let hash: String = Sha256::digest(s.as_bytes())
                 .iter()
                 .take(8)
                 .map(|b| format!("{b:02x}"))
                 .collect();
-            return Some(format!("heroic-{hash}"));
+            format!("{kind}-{hash}")
+        };
+        if let Some(url) = &self.url {
+            return Some(hashed("heroic", url));
         }
         match (self.steam, self.gog) {
             (Some(id), _) => Some(format!("steam-{id}")),
             (None, Some(id)) => Some(format!("gog-{id}")),
-            _ => None,
+            // A game no store sells has only its name to be kept under.
+            _ => self.name.as_deref().map(|n| hashed("name", n)),
         }
     }
 }
@@ -510,6 +514,29 @@ mod tests {
         assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), JPEG);
         assert!(dir(home.path()).join("steam-7.wide").exists());
         assert!(!needs_download(home.path(), &w, true));
+    }
+
+    #[test]
+    fn a_game_no_store_sells_gets_a_cover_kept_by_name() {
+        let home = tempfile::tempdir().unwrap();
+        let w = Want {
+            steam: None,
+            gog: None,
+            url: None,
+            name: Some("DS9".into()),
+        };
+        let search = "https://www.steamgriddb.com/api/v2/search/autocomplete/DS9";
+        let grids = "https://www.steamgriddb.com/api/v2/grids/game/2?dimensions=600x900&types=static&limit=10";
+        let hits: &[u8] = br#"{"data":[{"id":2,"name":"DS9"}]}"#;
+        let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
+        let got = with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(GRID_JPG, JPEG)], &RefCell::new(vec![])),
+            &api(&[(search, hits), (grids, list)], &RefCell::new(vec![])),
+        );
+        assert_eq!(got, 1);
+        assert!(cached(home.path(), &w).is_some());
     }
 
     #[test]
