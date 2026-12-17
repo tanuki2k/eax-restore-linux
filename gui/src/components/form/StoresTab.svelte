@@ -21,6 +21,8 @@
 
   const listed = $derived((ctx.game.stores ?? {}) as Record<string, Record<string, unknown> | undefined>);
   const block = $derived(listed[store]);
+  // A game no store sells is found by its own files instead.
+  const retail = $derived(!!(ctx.game.marker_files as string[] | undefined)?.length);
   const storeSchema = $derived(resolveRef(ctx.root, property(ctx.root, ctx.root, "stores", "steam")));
   const field = (k: string) => property(ctx.root, storeSchema, k) as Schema;
   const at = (k: string): Path => ["stores", store, k];
@@ -81,7 +83,7 @@
   />
 
   {#if !block}
-    {#if Object.keys(listed).length === 0}<p class="note" role="status">{t.needStore}</p>{/if}
+    {#if Object.keys(listed).length === 0}<p class="note" role="status">{retail ? t.retail : t.needStore}</p>{/if}
     <div class="empty">
       <span>{t.noStore(names[store])}</span>
       <Button onclick={add}>{t.addStore(names[store])}</Button>

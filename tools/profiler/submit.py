@@ -153,7 +153,8 @@ def prepare(folder, gid, game):
     errors = dbio.validate(game)
     if "TODO" in json.dumps(game.get("game_config") or {}):
         errors.append("A setting still has a TODO title or reason. Write them before sending.")
-    if not _store_ids(game):
+    # A game no store sells is told apart by its own files instead.
+    if not _store_ids(game) and not game.get("marker_files"):
         errors.append("Add at least one store with its ID, so the profile can be matched to a game.")
     login = gh_login()
     return {"errors": errors, "findings": privacy_findings(game), "gh_user": login,

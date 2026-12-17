@@ -17,6 +17,16 @@ pub fn store_ids(game: &Value) -> Vec<String> {
         .collect()
 }
 
+/// A store ID to find the game by, or for a game no store sells, the files
+/// that tell it apart.
+pub fn findable(game: &Value) -> bool {
+    !store_ids(game).is_empty()
+        || game
+            .get("marker_files")
+            .and_then(Value::as_array)
+            .is_some_and(|m| !m.is_empty())
+}
+
 pub fn title(name: &str, replaced: bool) -> String {
     format!("{} {name}", if replaced { "Update" } else { "Add" })
 }
@@ -67,6 +77,13 @@ mod tests {
 
     fn game() -> Value {
         json!({"name": "Quake 4", "stores": {"steam": {"id": 2210}, "gog": {"id": 1}, "epic": {}}})
+    }
+
+    #[test]
+    fn a_retail_only_game_is_findable_by_its_marker_files() {
+        assert!(findable(&game()));
+        assert!(findable(&json!({"marker_files": ["DS9.u"]})));
+        assert!(!findable(&json!({"stores": {}, "marker_files": []})));
     }
 
     #[test]

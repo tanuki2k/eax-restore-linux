@@ -52,6 +52,12 @@ class IdAndValues(unittest.TestCase):
         with mock.patch.object(submit, "gh_login", lambda: "x"):
             self.assertTrue(any("TODO" in e for e in submit.prepare("games", "t", g)["errors"]))
 
+    def test_a_retail_only_game_needs_no_store_id_to_send(self):
+        import submit
+        g = {"name": "T", "exe": "t.exe", "marker_files": ["t.u"], "eax": {"api": "directsound3d"}}
+        with mock.patch.object(submit, "gh_login", lambda: "x"):
+            self.assertFalse(any("store" in e for e in submit.prepare("games", "t", g)["errors"]))
+
 
 class Redaction(unittest.TestCase):
     def test_home_user_and_long_numbers_are_hidden_but_settings_stay(self):

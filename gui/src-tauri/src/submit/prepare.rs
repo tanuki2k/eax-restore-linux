@@ -130,7 +130,7 @@ pub fn check(home: &Home, id: &str, user_home: &str, user: &str) -> Result<Check
     {
         errors.push(TODO.to_string());
     }
-    if super::pr::store_ids(&game).is_empty() {
+    if !super::pr::findable(&game) {
         errors.push(NO_STORE.to_string());
     }
     Ok(Check {
