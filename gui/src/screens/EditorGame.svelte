@@ -22,11 +22,10 @@
   import Dialog from "../components/ui/Dialog.svelte";
   import Segmented from "../components/ui/Segmented.svelte";
   import JsonView from "../components/form/JsonView.svelte";
-  import Rail from "../components/form/Rail.svelte";
+  import SidePanel from "../components/form/SidePanel.svelte";
   import type { Question } from "../lib/form/ctx";
   import { unsavedFields } from "../lib/form/marks";
   import EditorBanner from "../components/EditorBanner.svelte";
-  import GameHero from "../components/GameHero.svelte";
   import { profileCard } from "../lib/editorCard";
   import { ed, refreshRows } from "../lib/editorList.svelte";
   import { editorText as t } from "../lib/strings";
@@ -67,14 +66,28 @@
   });
 
   let showProblems = $state(false);
-  let showFile = $state(false);
-  const DOCK = "editor-file-dock";
-  let dock: "side" | "bottom" = $state(localStorage.getItem(DOCK) === "bottom" ? "bottom" : "side");
-  function setDock(d: "side" | "bottom") {
-    dock = d;
-    localStorage.setItem(DOCK, d);
+  // The column beside the form shows the preview or the file, or is hidden; the choice is kept like the theme is.
+  const SIDE_VIEW = "editor-side-view";
+  const SIDE_HIDDEN = "editor-side-hidden";
+  let sideView: "preview" | "file" = $state(localStorage.getItem(SIDE_VIEW) === "file" ? "file" : "preview");
+  let sideHidden = $state(localStorage.getItem(SIDE_HIDDEN) === "1");
+  function setSideView(v: "preview" | "file") {
+    sideView = v;
+    localStorage.setItem(SIDE_VIEW, v);
   }
-  /** The file as it will be written, for the preview beside or under the form. */
+  function hideSide(on: boolean) {
+    sideHidden = on;
+    localStorage.setItem(SIDE_HIDDEN, on ? "1" : "0");
+  }
+  // Too narrow for two columns, one shows at a time, picked from a bar above them.
+  let pageW = $state(0);
+  const narrow = $derived(pageW > 0 && pageW <= 1000);
+  let pane: "edit" | "preview" | "file" = $state("edit");
+  function pick(p: "edit" | "preview" | "file") {
+    pane = p;
+    if (p !== "edit") setSideView(p);
+  }
+  /** The file as it will be written, for the side column. */
   const fileText = $derived(JSON.stringify(prune(game), null, 2));
   // A question a part of the form wants answered, drawn out here so the dialog covers the window.
   let question: Question | null = $state(null);
@@ -232,8 +245,8 @@
           <button type="button" class="count" aria-expanded={showProblems} onclick={() => (showProblems = !showProblems)}>{liveProblems.length} {t.problemsWord(liveProblems.length)}</button>
         {/if}
         {#if loaded}
-          {#if view === "form" && schema}
-            <Button onclick={() => (showFile = !showFile)}>{showFile ? t.form.hideFile : t.form.showFile}</Button>
+          {#if view === "form" && schema && sideHidden && !narrow}
+            <Button onclick={() => hideSide(false)}>{sideView === "file" ? t.form.side.showFile : t.form.side.showPreview}</Button>
           {/if}
           <Segmented
             label={t.form.viewLabel}
@@ -249,22 +262,8 @@
     </PageHeader>
   {/snippet}
 
-  <div class="screen">
-
-  {#if !loaded && !error}<p class="mute pad">{t.loading}</p>{/if}
-  {#if error}<p class="error pad" role="alert">{error}</p>{/if}
-
-  {#if loaded}
-    {#if view === "form" && schema}
-      <div class="card">
-        <GameHero art={cover} name={card.name} via={card.via} rating={card.rating} chips={card.chips} facts={card.facts} />
-      </div>
-      <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} file={`${id}.json`} bind:showProblems {showFile} {dock} ondock={setDock} json={fileText} top={0} {move} onask={(q) => (question = q)} onchange={edited} />
-    {:else}
-      <div class="raw">
-        <JsonView editable label={id} value={text} oninput={(v) => { text = v; saved = false; }} />
-      </div>
-    {/if}
+  <div class="screen" bind:clientWidth={pageW}>
+  {#snippet written()}
     {#if problems}
       <div class="written">
         <h3>{t.problems}</h3>
@@ -275,14 +274,40 @@
         {/if}
       </div>
     {/if}
+  {/snippet}
+
+  {#if !loaded && !error}<p class="mute pad">{t.loading}</p>{/if}
+  {#if error}<p class="error pad" role="alert">{error}</p>{/if}
+
+  {#if loaded}
+    {#if view === "form" && schema}
+      {#if narrow}
+        <div class="bar">
+          <Segmented
+            label={t.form.side.viewLabel}
+            options={[{ id: "edit", label: t.form.side.edit }, { id: "preview", label: t.form.side.preview }, { id: "file", label: t.form.side.file }]}
+            value={pane}
+            onchange={(id) => pick(id as "edit" | "preview" | "file")}
+          />
+        </div>
+      {/if}
+      <div class="panes" class:hid={sideHidden && !narrow} class:narrow data-show={pane}>
+        <div class="main">
+          <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} bind:showProblems top={0} {move} onask={(q) => (question = q)} onchange={edited} />
+          {@render written()}
+        </div>
+        <aside class="side">
+          <SidePanel view={sideView} onview={setSideView} onhide={() => hideSide(true)} {card} {cover} json={fileText} file={`${id}.json`} bar={narrow} />
+        </aside>
+      </div>
+    {:else}
+      <div class="raw">
+        <JsonView editable label={id} value={text} oninput={(v) => { text = v; saved = false; }} />
+      </div>
+      {@render written()}
+    {/if}
   {/if}
   </div>
-
-  {#snippet footer()}
-    {#if loaded && view === "form" && schema && showFile && dock === "bottom"}
-      <Rail json={fileText} file={`${id}.json`} {dock} ondock={setDock} />
-    {/if}
-  {/snippet}
 </ScrollPage>
 
 {#if question}
@@ -311,13 +336,27 @@
 
 <style>
   /* The size container for the form's @container rules. */
-  .screen { display: flex; flex-direction: column; min-height: 100%; container: page / inline-size; }
+  /* ScrollPage's `--scroll-h` is the visible height, which a percentage isn't once it's inside a scrolling flex item. */
+  .screen { display: flex; flex-direction: column; height: var(--scroll-h, 100%); container: page / inline-size; }
+  /* The form and the side column each scroll under the header, so the preview stays in view beside a long form. */
+  .panes { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) clamp(380px, 50%, 600px); grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  .panes.hid { grid-template-columns: minmax(0, 1fr); }
+  .panes.hid .side { display: none; }
+  .main, .side { min-width: 0; min-height: 0; overflow: auto; }
+  /* The form's width rules (`@container page`) follow this column, not the whole page. */
+  .main { container: page / inline-size; }
+  .side { border-left: 1px solid var(--line); }
+  .panes.narrow { grid-template-columns: minmax(0, 1fr); }
+  .panes.narrow .side { border-left: 0; }
+  .panes.narrow[data-show="edit"] .side, .panes.narrow:not([data-show="edit"]) .main { display: none; }
+  .bar { padding: 10px 20px; border-bottom: 1px solid var(--line); }
+  .bar :global(.seg) { display: flex; }
+  .bar :global(.seg button) { flex: 1; }
   .name { min-width: 0; }
   .name h1 { overflow: hidden; font-size: var(--fs-title); font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
   .name p { overflow: hidden; color: var(--mute); font-size: var(--fs-small); text-overflow: ellipsis; white-space: nowrap; }
   .name em { color: var(--brass); font-style: normal; }
   .saved { color: var(--teal); font-size: var(--fs-small); white-space: nowrap; }
-  .card { padding: 18px 28px 4px; }
   .unsaved { color: var(--brass); font-size: var(--fs-small); white-space: nowrap; }
   .count { height: var(--h-ctl); padding: 0 12px; border: 1px solid var(--red-line); border-radius: var(--r-btn); background: var(--red-bg); color: var(--red); font-size: var(--fs-medium); cursor: pointer; white-space: nowrap; }
   .raw { padding: 18px 28px; }

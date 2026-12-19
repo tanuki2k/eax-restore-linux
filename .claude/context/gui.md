@@ -104,9 +104,16 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   - A field with a value, an unsaved change or a problem is never hidden or folded (`keeps`).
   - Every field carries a `data-path` so a problem can find it.
   - Game settings stays mounted once opened, so half-typed rows survive switching tabs.
-  - The page is a size container (`@container page`). Draw dialogs outside it (`onask`), or they're
-    boxed into the page instead of covering the window.
-  - `form.css` classes are global; don't reuse names like `plain` elsewhere under the form.
+  - The profile page (`screens/EditorGame.svelte`) is two columns that scroll on their own: the form, and `SidePanel`
+    beside it, which shows the Library's page for the profile (`GameHero`, the known issue and the About card, from
+    `lib/editorCard.ts` so the labels come from the Library's own `facts()`) or the file as it will be written. The panel
+    can be hidden; the view and the hidden state are kept in `localStorage` (`editor-side-view`, `editor-side-hidden`).
+    At 1000px of page width or less it's one column, picked from an Edit | Preview | File bar. The preview is the form's
+    object, so the JSON view has no panel.
+  - The page and the form column are size containers (`@container page`; the nearest wins, so the form's rules follow its
+    column). Draw dialogs outside them (`onask`), or they're boxed in instead of covering the window.
+  - `form.css` classes are global (`.two`, `.plain`, `.addlink`…): a new wrapper class under the form must not reuse
+    them, or its layout silently changes (`.two` sets `align-items: start`).
   `lib/guard.svelte.ts` tells `App` there are unwritten changes.
 - **Shared UI parts** (`src/components/ui/`, tokens in `src/lib/tokens.css`; plan
   `docs/superpowers/plans/2026-12-06-gui-ui-pass.md`): `Button`, `Pill`, `Chip`, `Toggle`, `Segmented`,

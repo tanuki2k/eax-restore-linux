@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick as settle } from "svelte";
-  import Rail from "./Rail.svelte";
   import GeneralTab from "./GeneralTab.svelte";
   import EaxTab from "./EaxTab.svelte";
   import StoresTab from "./StoresTab.svelte";
@@ -22,12 +21,7 @@
     schema,
     problems,
     checking,
-    file,
     showProblems = $bindable(),
-    showFile,
-    dock,
-    ondock,
-    json,
     top,
     move,
     onask,
@@ -38,15 +32,7 @@
     schema: Schema;
     problems: string[];
     checking: boolean;
-    /** The file's name, shown over the preview. */
-    file: string;
     showProblems: boolean;
-    showFile: boolean;
-    /** Where the file preview sits; the bottom one is drawn by the page, under the scrolling part. */
-    dock: "side" | "bottom";
-    ondock: (d: "side" | "bottom") => void;
-    /** The file as it will be written. */
-    json: string;
     /** How far down the pinned header reaches, so the tabs pin under it. */
     top: number;
     move?: { label: string; disabled: boolean; why: string; run: () => void };
@@ -79,7 +65,6 @@
     onchange();
   }
 
-  let tabbar = $state(0);
 
   /** Switches to the problem's tab, opens what's folded around it, then scrolls to it, flashes it and focuses it. */
   async function jump(problem: string) {
@@ -128,7 +113,7 @@
 </script>
 
 <div class="form" style:--top="{top}px">
-  <div class="tabbar" bind:offsetHeight={tabbar}>
+  <div class="tabbar">
     <Tabs tabs={SECTIONS.map((k) => ({ id: k, label: t.sections[k], count: tabCount(game, k), edited: edited.has(k), problem: marked.has(k) }))} active={section} onchange={(id) => (section = id as Section)} />
   </div>
 
@@ -143,8 +128,7 @@
     </div>
   {/if}
 
-  <div class="work" class:side={showFile && dock === "side"} style:--top="{top + tabbar}px">
-    <div class="body">
+  <div class="body">
       {#if section === "general"}
         <GeneralTab ctx={fctx} {move} />
       {:else if section === "eax"}
@@ -159,16 +143,12 @@
       {#if seenGame || section === "game"}
         <div hidden={section !== "game"}><GameTab ctx={boxed} /></div>
       {/if}
-    </div>
-    {#if showFile && dock === "side"}<Rail {json} {file} {dock} {ondock} />{/if}
   </div>
 </div>
 
 <style>
   .form { display: flex; flex: 1; flex-direction: column; min-width: 0; }
   .tabbar { position: sticky; top: var(--top); z-index: 15; padding: 0 28px; background: var(--bg); }
-  .work { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
-  .work.side { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); }
   .body { min-width: 0; padding: 0 28px 32px; }
   .problems { margin: 14px 28px 0; padding: 14px 16px; border: 1px solid var(--red-line); border-radius: var(--r-card); background: var(--red-bg); font-size: var(--fs-medium); }
   .problems.none { color: var(--mute); }
@@ -176,12 +156,6 @@
   .problems button { padding: 0; border: 0; background: none; color: var(--red); font: 12.5px/1.4 var(--mono); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
   :global(.flash) { animation: flash 1.4s ease-out; }
   @keyframes flash { from { background: color-mix(in srgb, var(--red) 28%, transparent); } to { background: transparent; } }
-  /* Too narrow for two columns: the file slides over the form. */
-  @container page (max-width: 1000px) {
-    .work.side { grid-template-columns: minmax(0, 1fr); }
-    .work.side > :global(*) { grid-area: 1 / 1; }
-    .work.side > :global(aside) { z-index: 16; justify-self: end; width: min(340px, 100%); box-shadow: -18px 0 30px -18px rgb(0 0 0 / 0.8); }
-  }
   @container page (max-width: 640px) {
     .tabbar, .body { padding-left: 16px; padding-right: 16px; }
     .problems { margin-left: 16px; margin-right: 16px; }

@@ -55,4 +55,15 @@ describe("profileCard", () => {
     expect(blank.name).toBe("new-game");
     expect(blank.facts.map((f) => f.id)).toEqual(["compat", "eax", "restore"]);
   });
+
+  it("carries the overview text for the shown store, and the store's own problem over the game's", () => {
+    const c = profileCard(
+      { name: "A", description: "D", notes: "N", stores: { gog: { id: 1, delisted: true, store_details: "S", patches: "P", problem: "Own." } }, eax: { api: "openal", problem: "Game's.", fix: "Steps." } },
+      "a",
+      false,
+    );
+    expect(c.about).toEqual({ description: "D", storeDetails: "S", delisted: "Delisted from GOG, but existing owners keep access.", patches: "P", notes: "N" });
+    expect(c.issue).toEqual({ problem: "Own.", fix: "Steps." });
+    expect(profileCard({ eax: { problem: "Game's." } }, "a", false).issue.problem).toBe("Game's.");
+  });
 });

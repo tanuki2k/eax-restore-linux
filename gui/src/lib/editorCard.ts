@@ -16,6 +16,10 @@ export interface ProfileCard {
   via: string | null;
   chips: string[];
   facts: Fact[];
+  /** The text of the Library page's Overview, for the store the card shows. */
+  about: { description: string; storeDetails: string; delisted: string; patches: string; notes: string };
+  /** The known issue and its steps, as the page shows them. */
+  issue: { problem: string; fix: string };
 }
 
 /**
@@ -52,5 +56,14 @@ export function profileCard(game: Obj, id: string, draft: boolean): ProfileCard 
   const chips = [];
   if (draft) chips.push(editorText.draft);
   if (store.delisted === true) chips.push(page.delistedChip);
-  return { name: text(game.name) || id, rating, via: key ? storeLabel(key) : null, chips, facts: facts({ rating }, detail) };
+  const about = {
+    description: text(game.description),
+    storeDetails: text(store.store_details),
+    delisted: key && store.delisted === true ? page.delisted(storeLabel(key)) : "",
+    patches: text(store.patches),
+    notes: text(game.notes),
+  };
+  // A store's own problem text replaces the game's, as in the database.
+  const issue = { problem: text(store.problem) || text(eax.problem), fix: text(eax.fix) };
+  return { name: text(game.name) || id, rating, via: key ? storeLabel(key) : null, chips, facts: facts({ rating }, detail), about, issue };
 }

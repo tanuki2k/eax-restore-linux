@@ -18,6 +18,7 @@
     facts = [],
     message = "",
     star,
+    compact = false,
   }: {
     art: string | null;
     name: string;
@@ -27,10 +28,12 @@
     facts?: Fact[];
     message?: string;
     star?: { on: boolean; disabled: boolean; onclick: () => void };
+    /** A smaller poster, for a narrow column beside a form. */
+    compact?: boolean;
   } = $props();
 </script>
 
-<div class="hero">
+<div class="hero" class:compact>
   <div class="cover">
     <Cover {art} {name} />
     {#if via}<span class="store">{via}</span>{/if}
@@ -84,6 +87,8 @@
   .tone-playable { color: var(--brass); }
   .tone-unsupported { color: var(--warn); }
   .tone-unknown { color: var(--mute); }
+  .compact { gap: 18px; }
+  .compact .cover { width: 120px; }
   p { margin: 0; }
   .mute { color: var(--mute); }
   @container (max-width: 520px) { .hero { flex-direction: column; } .facts { grid-template-columns: minmax(0, 1fr); } }
