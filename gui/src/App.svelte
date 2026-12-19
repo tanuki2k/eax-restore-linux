@@ -251,7 +251,7 @@
   <!-- Held here so the page is still whole while the closing animation plays and `view` has already moved on. -->
   {@const shown = view}
   <!-- The library stays mounted behind it, so closing the pop-up lands on the same scroll and filters. A second modal (the prefix dialog) takes Escape first. -->
-  <Dialog bare animate role="dialog" width={1100} onclose={() => document.querySelectorAll("[aria-modal]").length === 1 && closeGame()}>
+  <Dialog bare animate role="dialog" width={1240} onclose={() => document.querySelectorAll("[aria-modal]").length === 1 && closeGame()}>
     <div class="popup">
       {#key shown.card.key}
         <GameDetail

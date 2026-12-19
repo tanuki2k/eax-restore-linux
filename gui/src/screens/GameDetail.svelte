@@ -257,7 +257,8 @@
 
           <div class="a-status">
           {#if box && game}
-            <div class="status {box.tone}" class:stepped={box.steps.length > 0}>
+            <div class="status {box.tone}">
+              <div class="row">
               <span class="mark" aria-hidden="true">{box.mark}</span>
               <div class="said">
                 <h2>{box.title}</h2>
@@ -275,6 +276,7 @@
                   <button class="linkbtn" onclick={() => (tab = "checks")}>{link.text} ›</button>
                 {/if}
                 {#if box.recheck}<Button disabled={checking || busy} onclick={recheck}>{ti.checkAgain}</Button>{/if}
+              </div>
               </div>
               {#if installed && status?.update}
                 <div class="upd">
@@ -492,7 +494,7 @@
 {/if}
 
 <style>
-  .page { max-width: 1180px; padding: 24px 28px 40px; }
+  .page { max-width: 1320px; padding: 24px 28px 40px; }
   /* The columns follow the page's own width, not the window's: the sidebar takes 232px of it. */
   .page { container-type: inline-size; }
   .cols {
@@ -501,7 +503,7 @@
   }
   .cols.solo { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "status" "tabs" "body"; grid-template-rows: none; max-width: 980px; }
   .a-hero { grid-area: hero; min-width: 0; }
-  .a-status { grid-area: status; display: grid; gap: 14px; min-width: 0; }
+  .a-status { grid-area: status; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
   .a-status:empty { display: none; }
   .a-tabs { grid-area: tabs; min-width: 0; }
   .body { grid-area: body; }
@@ -511,33 +513,31 @@
   .pre { max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; }
 
   /* As tall while checking as a ready game's box, so the tabs below don't jump when the answer lands. */
-  .status { min-height: 70px; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 12px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--r-card); background: var(--fill); }
+  /* The card is a row: mark, text, then the actions pinned right and centred on the text. Every part may shrink and wrap, so nothing can push past the border at any width. */
+  .status { min-width: 0; min-height: 70px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--r-card); background: var(--fill); overflow-wrap: anywhere; }
+  .row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .mark { display: grid; flex: none; place-items: center; align-self: flex-start; width: 24px; height: 24px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: var(--fs-small); font-weight: 700; }
+  .said { flex: 1 1 0; min-width: 0; }
+  /* The checks link sits left of the button; the link wraps its words before the pair would stack. */
+  .acts { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; max-width: 50%; margin-left: auto; }
+  .acts :global(button:not(.linkbtn)) { flex: none; }
+  .linkbtn { flex: 0 1 auto; min-width: 0; font-size: var(--fs-small); text-align: right; }
+  /* A row inside the status box, under the message, for the one thing the box can offer. */
+  .upd { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 10px; padding: 9px 12px; border: 1px solid var(--brass-line); border-radius: var(--r-btn); background: var(--brass-bg); }
+  .upd > span { flex: 1 1 14em; min-width: 0; }
   .status.ready { --c: var(--teal); --edge: var(--teal-line); --fill: var(--teal-bg); }
   .status.catch { --c: var(--brass); --edge: var(--brass-line); --fill: var(--brass-bg); }
   .status.warn { --c: var(--warn); --edge: var(--warn-line); --fill: color-mix(in srgb, var(--warn) 9%, var(--bg)); }
   .status.blocked { --c: var(--red); --edge: var(--red-line); --fill: var(--red-bg); }
   .status.none { --c: var(--mute); --edge: var(--line-strong); --fill: var(--panel); }
-  .mark { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: var(--fs-small); font-weight: 700; }
-  .said { min-width: 0; overflow-wrap: anywhere; }
   h2 { font-size: var(--fs-section); font-weight: 600; line-height: 24px; }
   .said p { color: var(--mute); }
   /* Steps are what the player has to do, so they read in the main text colour at a comfortable line length; the one-line intro above them stays quiet. */
-  .stepped .said > p:first-of-type { margin-bottom: 4px; }
   ol { display: grid; gap: 8px; margin-top: 10px; padding: 0; list-style: none; counter-reset: step; max-width: 62ch; color: var(--text); line-height: 1.55; }
   ol li { display: grid; grid-template-columns: 22px minmax(0, 1fr); counter-increment: step; }
   ol li::before { content: counter(step) "."; color: var(--c); font-weight: 700; font-variant-numeric: tabular-nums; }
-  /* Beside the steps the button would squeeze them into a narrow column, so it drops below. */
-  .stepped .acts { grid-column: 2; justify-self: start; margin-top: 12px; }
   .extra { margin-top: 6px; }
   .extra b { font-weight: 600; }
-  .acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; align-self: center; justify-content: flex-end; }
-  /* A row inside the status box, under the message, for the one thing the box can offer. */
-  .upd { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 10px; padding: 9px 12px; border: 1px solid var(--brass-line); border-radius: var(--r-btn); background: var(--brass-bg); }
-  .linkbtn { font-size: var(--fs-small); white-space: nowrap; }
-  /* The checks link stays left of the button at any width; the link wraps its text before the pair would stack. A box with steps drops the group below (see .stepped .acts). */
-  .status:not(.stepped) .acts { flex-wrap: nowrap; }
-  .status:not(.stepped) .acts :global(button:not(.linkbtn)) { flex: none; }
-  .status:not(.stepped) .linkbtn { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: right; }
 
 
   .body { display: grid; gap: 14px; }
@@ -601,6 +601,5 @@
     .railrow .chev { grid-column: 2; grid-row: 1 / 3; }
     .rows { grid-template-columns: minmax(0, 1fr); }
     .rows li:nth-child(2) .railrow { border-top: 1px solid var(--line); }
-    .linkbtn { white-space: normal; text-align: left; }
   }
 </style>
