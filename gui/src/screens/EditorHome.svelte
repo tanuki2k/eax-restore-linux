@@ -117,7 +117,7 @@
       <FilterBar active={ed.store ? 1 : 0} onreset={() => (ed.store = "")}>
         {#snippet pills()}
           {#each chips as c (c.id)}
-            <Chip on={ed.group === c.id} icon={c.id === "all" ? "library" : undefined} onclick={() => (ed.group = c.id)}>
+            <Chip on={ed.group === c.id} icon={c.id === "all" ? "layers" : undefined} onclick={() => (ed.group = c.id)}>
               {#if c.id === "draft"}<svg class="draftmark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /></svg>{:else if c.id !== "all"}<span class="chipicon"><Rating rating={c.id} bare /></span>{/if}{chipLabel(c.id)} {c.count}
             </Chip>
           {/each}

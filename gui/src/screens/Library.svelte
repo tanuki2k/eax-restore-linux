@@ -45,7 +45,7 @@
   ]);
   const launchers = $derived([...new Set(games.map((g) => g.via).filter((l): l is string => !!l))].sort());
   const chipViews = Object.keys(library.views) as View[];
-  const VIEW_ICON: Record<View, IconName> = { all: "library", mine: "desktop", patched: "speaker", favourites: "star" };
+  const VIEW_ICON: Record<View, IconName> = { all: "layers", mine: "desktop", patched: "speaker", favourites: "star" };
 
   const columns: [SortKey, string, string][] = [
     ["name", library.columns.game, ""],
