@@ -74,6 +74,6 @@
 
 <style>
   .intro { margin-bottom: 10px; font-size: var(--fs-small); }
-  input { width: min(280px, 100%); }
+  input { width: 360px; max-width: 100%; }
   .acts { display: flex; justify-content: flex-end; padding-top: 10px; }
 </style>
