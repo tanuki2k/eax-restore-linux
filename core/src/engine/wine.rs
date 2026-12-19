@@ -359,6 +359,25 @@ pub fn protontricks_sees(protontricks: &[String], app_id: &str, prefix: &Path) -
     steam_prefix_from_protontricks(protontricks, app_id).is_some_and(|p| same(&p, prefix))
 }
 
+/// The last line protontricks wrote to stderr when asked for the prefix, so a
+/// crash can be shown as what it said instead of "can't find the prefix".
+pub fn protontricks_last_error(protontricks: &[String], app_id: &str) -> Option<String> {
+    let (program, args) = protontricks.split_first()?;
+    let out = crate::host_env::command(program)
+        .args(args)
+        .arg("-c")
+        .arg("echo $WINEPREFIX")
+        .arg(app_id)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stderr);
+    text.lines()
+        .rfind(|l| !l.trim().is_empty())
+        .map(|l| l.trim().to_string())
+}
+
 fn steam_prefix_from_protontricks(protontricks: &[String], app_id: &str) -> Option<PathBuf> {
     let (program, args) = protontricks.split_first()?;
     let out = crate::host_env::command(program)

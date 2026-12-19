@@ -143,6 +143,17 @@ pub fn protontricks_problem(facts: &Facts, name: &str) -> Option<String> {
     }
     let mut text =
         format!("protontricks can't find {name}'s Proton prefix, so nothing was installed.");
+    // A crash looks the same as a missing prefix from here, so say what it printed.
+    if let Some(err) = wine::protontricks_last_error(cmd, app_id) {
+        if prefix.join("drive_c").is_dir() {
+            text = format!(
+                "protontricks crashed for {name}, so nothing was installed. It said: {err}"
+            );
+            if err.contains("appinfo.vdf") {
+                text.push_str("\nSteam has split its game data into several files, which protontricks can't read yet.");
+            }
+        }
+    }
     if cmd.first().is_some_and(|c| c == "flatpak") {
         let game = facts.game_dir.to_string_lossy();
         let library = game.split("/steamapps/common/").next().unwrap_or(&game);
@@ -279,6 +290,20 @@ mod tests {
         let why = protontricks_problem(&f, "Test Game").unwrap();
         assert!(
             why.starts_with("protontricks can't find Test Game's Proton prefix"),
+            "{why}"
+        );
+        // One that crashes says so instead of claiming the prefix is missing.
+        script(
+            &home.join("pt"),
+            "echo \"FileNotFoundError: no such file: '/x/appinfo.vdf'\" >&2; exit 1",
+        );
+        let why = protontricks_problem(&f, "Test Game").unwrap();
+        assert!(
+            why.starts_with("protontricks crashed for Test Game"),
+            "{why}"
+        );
+        assert!(
+            why.contains("appinfo.vdf'") && why.contains("split its game data"),
             "{why}"
         );
         // One that can, can.
