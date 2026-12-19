@@ -678,7 +678,7 @@ export const editorText = {
     button: "Fill from PCGamingWiki",
     looking: "Looking on PCGamingWiki…",
     title: (name: string) => `Fill ${name} from PCGamingWiki`,
-    byName: "This profile has no PCGamingWiki link, so the page was looked up by the game's name.",
+    byName: "This profile has no PCGamingWiki link, so the app looked the page up by the game's name.",
     open: "Open the page",
     now: "Now",
     wiki: "PCGamingWiki says",
