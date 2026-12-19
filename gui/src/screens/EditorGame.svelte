@@ -250,7 +250,7 @@
           {/if}
           <Segmented
             label={t.form.viewLabel}
-            options={[{ id: "form", label: t.form.viewForm }, { id: "json", label: t.form.viewJson }]}
+            options={[{ id: "form", label: t.form.viewForm, icon: "form" }, { id: "json", label: t.form.viewJson, icon: "braces" }]}
             value={view}
             onchange={(id) => show(id as "form" | "json")}
           />
@@ -285,7 +285,7 @@
         <div class="bar">
           <Segmented
             label={t.form.side.viewLabel}
-            options={[{ id: "edit", label: t.form.side.edit }, { id: "preview", label: t.form.side.preview }, { id: "file", label: t.form.side.file }]}
+            options={[{ id: "edit", label: t.form.side.edit, icon: "pencil" }, { id: "preview", label: t.form.side.preview, icon: "eye" }, { id: "file", label: t.form.side.file, icon: "file" }]}
             value={pane}
             onchange={(id) => pick(id as "edit" | "preview" | "file")}
           />

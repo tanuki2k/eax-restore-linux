@@ -7,9 +7,11 @@
   import OpenalTab from "./OpenalTab.svelte";
   import GameTab from "./GameTab.svelte";
   import Tabs from "../ui/Tabs.svelte";
+  import type { IconName } from "../../lib/icons";
   import type { Schema } from "../../lib/api";
   import type { FormCtx, Question } from "../../lib/form/ctx";
   import { parseProblem, pathKey, prune, sectionOf, type Path, type Section } from "../../lib/form/paths";
+  const ICON: Record<Section, IconName> = { general: "general", eax: "speaker", stores: "store", compat: "shield", openal: "wave", game: "settings" };
   import { SECTIONS, tabCount, type Store } from "../../lib/form/layout";
   import { unsavedFields } from "../../lib/form/marks";
   import { editorText } from "../../lib/strings";
@@ -114,7 +116,7 @@
 
 <div class="form" style:--top="{top}px">
   <div class="tabbar">
-    <Tabs tabs={SECTIONS.map((k) => ({ id: k, label: t.sections[k], count: tabCount(game, k), edited: edited.has(k), problem: marked.has(k) }))} active={section} onchange={(id) => (section = id as Section)} />
+    <Tabs tabs={SECTIONS.map((k) => ({ id: k, label: t.sections[k], icon: ICON[k], count: tabCount(game, k), edited: edited.has(k), problem: marked.has(k) }))} active={section} onchange={(id) => (section = id as Section)} />
   </div>
 
   {#if showProblems}

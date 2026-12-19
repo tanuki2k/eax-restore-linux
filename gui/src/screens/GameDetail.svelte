@@ -29,6 +29,7 @@
   import { detail as t, extras, install as ti, prefixText, tools, uninstall as tu } from "../lib/strings";
   import { storeLabel } from "../lib/format";
   import { checksLink, facts, railRows, statusBox, type RailRow } from "../lib/gamePage";
+  import type { IconName } from "../lib/icons";
   import AboutCard from "../components/AboutCard.svelte";
   import Badge from "../components/ui/Badge.svelte";
   import KnownIssue from "../components/KnownIssue.svelte";
@@ -206,13 +207,13 @@
   const tabs = $derived.by(() => {
     const g = game as GameDetail | null;
     if (!g) return [];
-    const list: { id: string; label: string; count?: number }[] = [{ id: "overview", label: t.tabs.overview }];
-    if (session) list.push({ id: "restore", label: t.tabs.restore });
-    if (audioCount) list.push({ id: "audio", label: t.tabs.audio, count: audioCount });
-    if (offers && g.optional_settings.length) list.push({ id: "optional", label: t.tabs.optional, count: g.optional_settings.length });
-    if (g.sources.length) list.push({ id: "sources", label: t.tabs.sources, count: g.sources.length });
-    if (status) list.push({ id: "checks", label: t.tabs.checks, count: status.checks.length });
-    if (card.status !== "not_on_pc") list.push({ id: "files", label: t.tabs.files });
+    const list: { id: string; label: string; icon: IconName; count?: number }[] = [{ id: "overview", label: t.tabs.overview, icon: "info" }];
+    if (session) list.push({ id: "restore", label: t.tabs.restore, icon: "undo" });
+    if (audioCount) list.push({ id: "audio", label: t.tabs.audio, icon: "settings", count: audioCount });
+    if (offers && g.optional_settings.length) list.push({ id: "optional", label: t.tabs.optional, icon: "plus-circle", count: g.optional_settings.length });
+    if (g.sources.length) list.push({ id: "sources", label: t.tabs.sources, icon: "link", count: g.sources.length });
+    if (status) list.push({ id: "checks", label: t.tabs.checks, icon: "checks", count: status.checks.length });
+    if (card.status !== "not_on_pc") list.push({ id: "files", label: t.tabs.files, icon: "folder" });
     return list;
   });
   const active = $derived(tabs.some((x) => x.id === tab) ? tab : (tabs[0]?.id ?? ""));

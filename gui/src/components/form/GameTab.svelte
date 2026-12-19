@@ -36,6 +36,7 @@
   options={(Object.keys(keys) as Sub[]).map((k) => ({
     id: k,
     label: t.gameSubs[k],
+    icon: ({ files: "file", audio: "speaker", optional: "plus-circle" } as const)[k],
     count: counts[k],
     disabled: locked(k),
     title: locked(k) ? t.needFileFirst : undefined,

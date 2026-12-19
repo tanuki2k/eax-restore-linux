@@ -35,7 +35,7 @@
 </script>
 
 <div class="head" class:bar>
-  <Segmented label={t.label} options={[{ id: "preview", label: t.preview }, { id: "file", label: t.file }]} value={view} onchange={(v) => onview(v as "preview" | "file")} compact />
+  <Segmented label={t.label} options={[{ id: "preview", label: t.preview, icon: "eye" }, { id: "file", label: t.file, icon: "file" }]} value={view} onchange={(v) => onview(v as "preview" | "file")} compact />
   <span class="cap">{view === "file" ? t.fileFor(file) : t.previewFor}</span>
   <span class="sp"></span>
   <IconButton icon="collapse" label={t.hide} onclick={onhide} />

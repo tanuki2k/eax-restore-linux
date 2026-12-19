@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from "../components/ui/Icon.svelte";
+  import type { IconName } from "../lib/icons";
   import Section from "../components/ui/Section.svelte";
   import Select from "../components/ui/Select.svelte";
   import { onMount } from "svelte";
@@ -24,14 +26,7 @@
 
   const SECTIONS = ["library", "installs", "appearance", "cache", "advanced"] as const;
   type Section = (typeof SECTIONS)[number];
-  // Outline paths on a 24 by 24 grid, drawn like the sidebar's.
-  const ICONS: Record<Section, string> = {
-    library: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
-    installs: "M12 3v12M7 10l5 5 5-5M4 20h16",
-    appearance: "M12 3a9 9 0 100 18c1.4 0 2-1 2-2 0-1.5-1-1.6-1-3 0-1 1-2 2.5-2H18a3 3 0 003-3c0-4.4-4-8-9-8zM7.5 11a.5.5 0 100 1 .5.5 0 000-1zM10 7a.5.5 0 100 1 .5.5 0 000-1zM15 7a.5.5 0 100 1 .5.5 0 000-1z",
-    cache: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
-    advanced: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4h4v6h-4zM7 14h4v6H7z",
-  };
+  const ICONS: Record<Section, IconName> = { library: "library", installs: "install", appearance: "appearance", cache: "cache", advanced: "advanced" };
   let section: Section = $state("library");
 
   // The clear-cache dialog is drawn here, not in the cache card: the page below is a size container, which would box a fixed dialog in.
@@ -140,7 +135,7 @@
       <nav aria-label={t.title}>
         {#each SECTIONS as id}
           <button class:on={section === id} aria-current={section === id ? "page" : undefined} onclick={() => (section = id)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[id]} /></svg>
+            <Icon name={ICONS[id]} size={18} />
             {names[id]}
           </button>
         {/each}
@@ -189,8 +184,7 @@
   nav button { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid transparent; border-radius: var(--r-card); background: none; color: var(--mute); font-weight: 500; text-align: left; cursor: pointer; }
   nav button:hover { color: var(--text); }
   nav button.on { border-color: var(--line-strong); background: var(--panel); color: var(--text); }
-  nav svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
-  nav button.on svg { stroke: var(--brass); }
+  nav button.on :global(svg) { stroke: var(--brass); }
   .content { display: grid; gap: 22px; max-width: 720px; min-width: 0; }
   .error { margin-bottom: 14px; color: var(--red); }
   @container (max-width: 700px) {

@@ -122,6 +122,8 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `ui/FilterBar`: pills left, a Filters button (its panel holds the dropdowns, each in a `ui/FilterField`) and the view switch right,
   always one row; Sort lives in the panel in grid view only, since list headers sort. Under a 1100px window the sidebar is a 68px icon
   rail (`--rail-w` on `.shell`), so a page is never under about 890px wide.
+- **Icons:** every icon is a path in `lib/icons.ts`, drawn by `ui/Icon` (24px grid, 1.7 stroke, `currentColor`). Don't paste an `<svg>`;
+  add the path there. `Tabs`, `form/SubTabs` and `Segmented` take an optional `icon` per tab, and an active tab's icon turns brass.
 - **Shared UI parts** (`src/components/ui/`, tokens in `src/lib/tokens.css`; plan
   `docs/superpowers/plans/2026-12-06-gui-ui-pass.md`): `Button`, `Pill`, `Chip`, `Toggle`, `Segmented`,
   `Tabs`, `Stepper`, `PageHeader` (62px by default via `--head-h`), `ScrollPage`, `Card`, `Row`, `Field`. **Every screen is a `ScrollPage`**: the header (and a footer) sit outside the scrolling part, so the scrollbar runs between them, and `main` itself never scrolls. Sticky things inside (a filter bar, a tab bar) pin at `top: 0` of that part, not under the header; `ScrollPage` publishes its visible height as `--scroll-h` for a sticky panel that needs it (the form's side file panel). The file panel's bottom dock is `EditorGame`'s footer slot, so `EditorGame` owns the dock choice and the file text and passes them down to `Form`. The
