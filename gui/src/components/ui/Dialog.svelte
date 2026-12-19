@@ -1,10 +1,13 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { cubicOut } from "svelte/easing";
+  import { fade, fly } from "svelte/transition";
 
   /**
    * A modal: the backdrop, the box, a title, the body and a row of buttons. Escape calls `onclose` when it's given;
    * a dialog that must be answered leaves it out. `bare` drops the padding and gap for a body that lays itself out, heading
-   * (with `id`) included.
+   * (with `id`) included. `animate` fades the backdrop and lifts the box in, then drops it away on close; the pages that
+   * show a dialog from an `{#if}` of their own keep what it shows until it has gone (hence `|global`).
    */
   let {
     title,
@@ -12,6 +15,7 @@
     width = 500,
     role = "alertdialog",
     bare = false,
+    animate = false,
     onclose,
     children,
     actions,
@@ -21,17 +25,23 @@
     width?: number;
     role?: "dialog" | "alertdialog";
     bare?: boolean;
+    animate?: boolean;
     onclose?: () => void;
     children: Snippet;
     actions?: Snippet;
   } = $props();
+
+  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const ms = $derived(animate && !still ? 180 : 0);
 </script>
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && onclose?.()} />
 
-<div class="backdrop" role="presentation">
+<div class="backdrop" role="presentation" transition:fade|global={{ duration: ms }}>
   <div
     class="dialog"
+    in:fly|global={{ y: 40, duration: ms && 280, easing: cubicOut }}
+    out:fly|global={{ y: 16, duration: ms, easing: cubicOut }}
     class:bare
     {role}
     aria-modal="true"

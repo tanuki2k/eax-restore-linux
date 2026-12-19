@@ -26,7 +26,9 @@
   import type { Question } from "../lib/form/ctx";
   import { unsavedFields } from "../lib/form/marks";
   import EditorBanner from "../components/EditorBanner.svelte";
-  import { refreshRows } from "../lib/editorList.svelte";
+  import GameHero from "../components/GameHero.svelte";
+  import { profileCard } from "../lib/editorCard";
+  import { ed, refreshRows } from "../lib/editorList.svelte";
   import { editorText as t } from "../lib/strings";
 
   let { folder, id, onmoved, onback, onsubmit }: { folder: string; id: string; onmoved: (to: string) => void; onback: () => void; onsubmit: () => void } = $props();
@@ -83,6 +85,9 @@
   }
   const unsavedCount = $derived(view === "form" && loaded ? unsavedFields(game, savedGame).length : 0);
   const move = $derived(tools ? { label: folder === "games" ? t.moveToDrafts : t.moveToDatabase, disabled: dirty, why: dirty ? t.moveUnsaved : "", run: () => void moveProfile() } : undefined);
+  // The card follows the form as it is edited; its cover is the one the front page keeps.
+  const card = $derived(profileCard(game, id, folder === "drafts"));
+  const cover = $derived(ed.rows.find((r) => r.id === id)?.art ?? null);
   const title = $derived((view === "form" && typeof game.name === "string" && game.name) || id);
 
   function revertAll() {
@@ -94,6 +99,7 @@
   }
 
   let askedFor = 0;
+  let savedTimer: ReturnType<typeof setTimeout> | undefined;
   function edited() {
     saved = false;
     clearTimeout(timer);
@@ -173,6 +179,8 @@
       savedGame = JSON.parse(r.json);
       savedText = r.json;
       saved = true;
+      clearTimeout(savedTimer);
+      savedTimer = setTimeout(() => (saved = false), 3000);
       preview = null;
       error = null;
       void refreshRows();
@@ -209,10 +217,12 @@
     <EditorBanner />
     <PageHeader wrap>
       {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
-      <div class="name">
-        <h1>{title}</h1>
-        <p>{id}.json{#if folder === "drafts"} <em>{t.draft}</em>{/if}{#if saved} <span>{t.saved}</span>{/if}</p>
-      </div>
+      {#if view === "json"}
+        <div class="name">
+          <h1>{title}</h1>
+          <p>{id}.json{#if folder === "drafts"} <em>{t.draft}</em>{/if}</p>
+        </div>
+      {/if}
       {#snippet actions()}
         {#if dirty}
           <span class="unsaved">{unsavedCount > 0 ? t.form.unsavedCount(unsavedCount) : t.unsavedWord}</span>
@@ -232,6 +242,7 @@
             onchange={(id) => show(id as "form" | "json")}
           />
         {/if}
+        {#if saved}<span class="saved" role="status">{t.saved}</span>{/if}
         {#if folder === "games"}<Button disabled={!loaded || dirty} title={dirty ? t.submitSaveFirst : ""} onclick={onsubmit}>{t.submitProfile}</Button>{/if}
         <Button kind="primary" disabled={!loaded} onclick={ask}>{t.save}</Button>
       {/snippet}
@@ -245,6 +256,9 @@
 
   {#if loaded}
     {#if view === "form" && schema}
+      <div class="card">
+        <GameHero art={cover} name={card.name} via={card.via} rating={card.rating} chips={card.chips} facts={card.facts} />
+      </div>
       <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} file={`${id}.json`} bind:showProblems {showFile} {dock} ondock={setDock} json={fileText} top={0} {move} onask={(q) => (question = q)} onchange={edited} />
     {:else}
       <div class="raw">
@@ -302,7 +316,8 @@
   .name h1 { overflow: hidden; font-size: var(--fs-title); font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
   .name p { overflow: hidden; color: var(--mute); font-size: var(--fs-small); text-overflow: ellipsis; white-space: nowrap; }
   .name em { color: var(--brass); font-style: normal; }
-  .name span { color: var(--teal); }
+  .saved { color: var(--teal); font-size: var(--fs-small); white-space: nowrap; }
+  .card { padding: 18px 28px 4px; }
   .unsaved { color: var(--brass); font-size: var(--fs-small); white-space: nowrap; }
   .count { height: var(--h-ctl); padding: 0 12px; border: 1px solid var(--red-line); border-radius: var(--r-btn); background: var(--red-bg); color: var(--red); font-size: var(--fs-medium); cursor: pointer; white-space: nowrap; }
   .raw { padding: 18px 28px; }

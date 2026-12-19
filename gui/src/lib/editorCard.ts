@@ -1,0 +1,56 @@
+import type { Rating } from "./api";
+import { facts, type Fact, type FactsOf } from "./gamePage";
+import { storeLabel } from "./format";
+import { detail as page, editorText } from "./strings";
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+const RATINGS: Rating[] = ["verified", "playable", "unsupported"];
+const rate = (v: unknown): Rating | null => RATINGS.find((r) => r === v) ?? null;
+
+export interface ProfileCard {
+  name: string;
+  rating: Rating;
+  /** The first store's name, for the cover's badge; none for a retail-only profile. */
+  via: string | null;
+  chips: string[];
+  facts: Fact[];
+}
+
+/**
+ * What the Library's first card would say about this profile, read from the file as it's being edited. It goes through the
+ * Library's own `facts`, so the labels and their order are the same.
+ */
+export function profileCard(game: Obj, id: string, draft: boolean): ProfileCard {
+  const stores = obj(game.stores);
+  const key = (["steam", "gog"] as const).find((k) => stores[k] !== undefined) ?? null;
+  const store = key ? obj(stores[key]) : {};
+  const eax = obj(game.eax);
+
+  // A store's own rating wins, then the game's; stores that all agree stand in for a game with none.
+  const each = Object.values(stores).map((s) => rate(obj(s).compatibility));
+  const rating: Rating =
+    rate(store.compatibility) ?? rate(game.compatibility) ?? (each.length && each.every((r) => r && r === each[0]) ? each[0]! : "unknown");
+
+  const builtIn = eax.built_in === true;
+  const api = text(store.api) || text(eax.api);
+  const versions = Array.isArray(eax.versions) ? eax.versions.filter((v): v is string => typeof v === "string") : [];
+  const detail: FactsOf = {
+    released: text(game.released),
+    store: key,
+    store_id: store.id === undefined ? "" : String(store.id),
+    eax_versions: versions,
+    eax_api: api || null,
+    sound_system: text(eax.sound_system) || null,
+    // The same rule as the Library's: nothing to restore for an unsupported copy or one that already has EAX.
+    restore_with: rating === "unsupported" || builtIn ? null : api === "openal" ? "OpenAL Soft" : "DSOAL + OpenAL Soft",
+    rollback: Object.values(stores).some((s) => obj(s).beta_branch !== undefined || obj(s).rollback_builds !== undefined),
+    built_in: builtIn,
+  };
+
+  const chips = [];
+  if (draft) chips.push(editorText.draft);
+  if (store.delisted === true) chips.push(page.delistedChip);
+  return { name: text(game.name) || id, rating, via: key ? storeLabel(key) : null, chips, facts: facts({ rating }, detail) };
+}

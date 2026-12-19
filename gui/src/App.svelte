@@ -248,13 +248,15 @@
 </div>
 
 {#if view.kind === "game" && screen === "library"}
+  <!-- Held here so the page is still whole while the closing animation plays and `view` has already moved on. -->
+  {@const shown = view}
   <!-- The library stays mounted behind it, so closing the pop-up lands on the same scroll and filters. A second modal (the prefix dialog) takes Escape first. -->
-  <Dialog bare role="dialog" width={1100} onclose={() => document.querySelectorAll("[aria-modal]").length === 1 && closeGame()}>
+  <Dialog bare animate role="dialog" width={1100} onclose={() => document.querySelectorAll("[aria-modal]").length === 1 && closeGame()}>
     <div class="popup">
-      {#key view.card.key}
+      {#key shown.card.key}
         <GameDetail
-          card={view.card}
-          focus={view.focus ?? null}
+          card={shown.card}
+          focus={shown.focus ?? null}
           onback={closeGame}
           onreview={(installed) => view.kind === "game" && show({ kind: "review", card: view.card, installed })}
           onrun={() => view.kind === "game" && show({ kind: "run", card: view.card })}

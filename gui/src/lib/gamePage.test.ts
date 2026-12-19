@@ -17,6 +17,7 @@ const status = (over: Partial<GameStatus> = {}): GameStatus => ({
   update: null,
   folder: "~/g",
   prefix: "~/p",
+  identified: null,
   ...over,
 });
 const card = { name: "Test Game", rating: "verified", status: "ready" } as const;

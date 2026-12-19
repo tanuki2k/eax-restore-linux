@@ -138,6 +138,32 @@ pub struct StatusDto {
     pub update: Option<String>,
     pub folder: String,
     pub prefix: Option<String>,
+    /// How a retail copy (no store id) was recognised; None for a store's copy.
+    pub identified: Option<Identified>,
+}
+
+/// The files in a retail game's folder that say which game it is.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct Identified {
+    /// "markers" (the profile's marker files) or "exe" (its program's name).
+    pub by: &'static str,
+    pub files: Vec<String>,
+}
+
+/// What matched a game with no store: its marker files, else its exe's name.
+fn identified(entry: &Entry, dir: &Path) -> Option<Identified> {
+    let g = entry.game.as_ref().filter(|_| entry.store.is_none())?;
+    let found = |by, files: Vec<String>| (!files.is_empty()).then_some(Identified { by, files });
+    if !g.marker_files.is_empty() {
+        return found(
+            "markers",
+            eax_restore::library::markers_found(dir, &g.marker_files),
+        );
+    }
+    found(
+        "exe",
+        eax_restore::library::markers_found(dir, std::slice::from_ref(&g.exe)),
+    )
 }
 
 fn open(entry: &Entry, home: &Path, prefs: Prefs) -> Result<(Panel, bool), String> {
@@ -243,6 +269,7 @@ pub fn of(
         }),
         folder: tilde(&p.facts.game_dir),
         prefix: p.facts.prefix.as_deref().map(tilde),
+        identified: entry.path.as_deref().and_then(|d| identified(entry, d)),
     })
 }
 
@@ -330,5 +357,49 @@ mod tests {
         let s = status(&w.home, Some(&w.db), Prefs::default(), &w.key).unwrap();
         assert_eq!(s.installed, ["DSOAL", "OpenAL Soft"]);
         assert!(s.enabled);
+    }
+
+    fn retail(json: &str, store: Option<eax_restore::library::StoreKind>) -> Entry {
+        let game: eax_restore::db::Game = serde_json::from_str(json).unwrap();
+        let mut e = Entry::database_only(game);
+        e.store = store;
+        e
+    }
+
+    #[test]
+    fn a_retail_copy_says_which_files_identified_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        fs::write(dir.join("Game.exe"), "x").unwrap();
+        fs::create_dir(dir.join("Data")).unwrap();
+        fs::write(dir.join("Data/core.pak"), "x").unwrap();
+
+        let marked = retail(
+            r#"{"id":"a","name":"A","exe":"game.exe","marker_files":["data/core.pak"]}"#,
+            None,
+        );
+        let got = identified(&marked, dir).unwrap();
+        assert_eq!(
+            (got.by, got.files),
+            ("markers", vec!["data/core.pak".to_string()])
+        );
+
+        let by_exe = retail(r#"{"id":"b","name":"B","exe":"game.exe"}"#, None);
+        let got = identified(&by_exe, dir).unwrap();
+        assert_eq!((got.by, got.files), ("exe", vec!["game.exe".to_string()]));
+
+        let gone = retail(r#"{"id":"c","name":"C","exe":"other.exe"}"#, None);
+        assert_eq!(identified(&gone, dir), None, "nothing to point at");
+    }
+
+    #[test]
+    fn a_store_copy_is_found_by_its_store_id_so_it_says_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("game.exe"), "x").unwrap();
+        let steam = retail(
+            r#"{"id":"a","name":"A","exe":"game.exe"}"#,
+            Some(eax_restore::library::StoreKind::Steam),
+        );
+        assert_eq!(identified(&steam, tmp.path()), None);
     }
 }

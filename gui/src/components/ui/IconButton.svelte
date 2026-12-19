@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  /** A square button holding an icon: refresh, add. `spin` turns a refresh icon while it works. */
+  /** A square button holding an icon: refresh, add, close. `spin` turns a refresh icon while it works. */
   let {
     label,
     icon,
@@ -9,12 +9,12 @@
     disabled = false,
     onclick,
     children,
-  }: { label: string; icon?: "refresh" | "add"; spin?: boolean; disabled?: boolean; onclick: () => void; children?: Snippet } = $props();
+  }: { label: string; icon?: "refresh" | "add" | "close"; spin?: boolean; disabled?: boolean; onclick: () => void; children?: Snippet } = $props();
 </script>
 
 <button type="button" class:spin aria-label={label} title={label} {disabled} {onclick}>
   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    {#if icon === "refresh"}<path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />{:else if icon === "add"}<path d="M12 5v14M5 12h14" />{/if}
+    {#if icon === "refresh"}<path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />{:else if icon === "add"}<path d="M12 5v14M5 12h14" />{:else if icon === "close"}<path d="M6 6l12 12M18 6L6 18" />{/if}
   </svg>
   {#if children}{@render children()}{/if}
 </button>

@@ -156,7 +156,12 @@ export interface Fact {
 }
 
 /** The header's facts, in the order the script's game details print them. */
-export function facts(card: Pick<GameCard, "rating">, game: GameDetail): Fact[] {
+export type FactsOf = Pick<
+  GameDetail,
+  "released" | "store" | "store_id" | "eax_versions" | "eax_api" | "sound_system" | "restore_with" | "rollback" | "built_in"
+>;
+
+export function facts(card: Pick<GameCard, "rating">, game: FactsOf): Fact[] {
   const list: Fact[] = [{ id: "compat", label: t.facts.compat, value: strings.rating[card.rating], tone: card.rating }];
   if (game.released) list.push({ id: "released", label: t.facts.released, value: formatReleased(game.released) });
   if (game.store) list.push({ id: "id", label: t.facts.id, value: game.store_id });

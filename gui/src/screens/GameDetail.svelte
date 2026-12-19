@@ -26,16 +26,16 @@
     type GameStatus,
     type Setup,
   } from "../lib/api";
-  import { detail as t, extras, install as ti, library, prefixText, tools, uninstall as tu } from "../lib/strings";
+  import { detail as t, extras, install as ti, prefixText, tools, uninstall as tu } from "../lib/strings";
   import { storeLabel } from "../lib/format";
   import { checksLink, facts, railRows, statusBox, type RailRow } from "../lib/gamePage";
-  import Cover from "../components/Cover.svelte";
-  import Rating from "../components/Rating.svelte";
+  import GameHero from "../components/GameHero.svelte";
   import SettingList from "../components/SettingList.svelte";
   import PrefixDialog from "../components/PrefixDialog.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
   import Button from "../components/ui/Button.svelte";
+  import IconButton from "../components/ui/IconButton.svelte";
   import Tabs from "../components/ui/Tabs.svelte";
   import Select from "../components/ui/Select.svelte";
   import Row from "../components/ui/Row.svelte";
@@ -228,7 +228,7 @@
 <ScrollPage>
   {#snippet header()}
   <PageHeader>
-      {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
+      {#snippet actions()}<IconButton icon="close" label={t.close} onclick={onback} />{/snippet}
     </PageHeader>
   {/snippet}
 
@@ -238,34 +238,17 @@
     {:else}
       <div class="cols" class:solo={!session}>
           <!-- The poster and title come from the card at once; the rest fills in when the details arrive. -->
-          <div class="panel hero">
-            <div class="cover">
-              <Cover art={card.art} name={card.name} />
-              {#if card.via}<span class="store">{card.via}</span>{/if}
-              <span class="rate"><Rating rating={card.rating} bare size={18} /></span>
-              <button class="star" class:on={card.favourite} onclick={star} disabled={!card.favourite_key}
-                aria-label={card.favourite ? library.unstar : library.star} aria-pressed={card.favourite}>{card.favourite ? "★" : "☆"}</button>
-            </div>
-            <div class="info">
-              <div class="titlerow">
-                <h1 title={game?.name ?? card.name}>{game?.name ?? card.name}</h1>
-                {#if game?.delisted}<span class="chip">{t.delistedChip}</span>{/if}
-              </div>
-              {#if !game}
-                <p class="mute">{t.loading}</p>
-              {:else if !game.in_database}
-                <p class="mute">{t.noRecord}</p>
-              {:else}
-                <dl class="facts">
-                  {#each factList as f (f.id)}
-                    <div>
-                      <dt>{f.label}</dt>
-                      <dd class={f.tone ? `tone-${f.tone}` : ""}>{f.value}{#if f.note}<span class="note">({f.note})</span>{/if}</dd>
-                    </div>
-                  {/each}
-                </dl>
-              {/if}
-            </div>
+          <div class="a-hero">
+            <GameHero
+              art={card.art}
+              name={game?.name ?? card.name}
+              via={card.via}
+              rating={card.rating}
+              chips={game?.delisted ? [t.delistedChip] : []}
+              facts={factList}
+              message={!game ? t.loading : !game.in_database ? t.noRecord : ""}
+              star={{ on: card.favourite, disabled: !card.favourite_key, onclick: star }}
+            />
           </div>
 
           <div class="a-status">
@@ -425,6 +408,15 @@
                   <h3>{t.checks.title}</h3>
                   <p class="mute sub">{t.checks.sub}</p>
                   <ul class="checks">
+                    {#if status.identified}
+                      {#each status.identified.files as f}
+                        <li class="ok">
+                          <span class="cmark" aria-label={ti.check.ok}>{mark.ok}</span>
+                          <span class="clabel">{t.checks.found[status.identified.by]}</span>
+                          <span class="cvalue">{f}</span>
+                        </li>
+                      {/each}
+                    {/if}
                     {#each status.checks as c}
                       <li class={c.level}>
                         <span class="cmark" aria-label={ti.check[c.level]}>{mark[c.level]}</span>
@@ -527,42 +519,17 @@
     grid-template-areas: "hero rail" "status rail" "tabs rail" "body rail"; grid-template-rows: auto auto auto 1fr;
   }
   .cols.solo { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "status" "tabs" "body"; grid-template-rows: none; max-width: 980px; }
-  .hero { grid-area: hero; }
+  .a-hero { grid-area: hero; min-width: 0; }
   .a-status { grid-area: status; display: grid; gap: 14px; min-width: 0; }
   .a-status:empty { display: none; }
   .a-tabs { grid-area: tabs; min-width: 0; }
   .body { grid-area: body; }
   .rail { grid-area: rail; position: sticky; top: 0; }
-  .panel { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   p { margin: 0; }
   .mute { color: var(--mute); }
   .sub { margin: -8px 0 12px; font-size: var(--fs-small); }
   .error { color: var(--red); }
   .pre { max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; }
-
-  .hero { display: flex; gap: 22px; align-items: flex-start; padding: 16px; }
-  .cover { position: relative; flex: none; width: 160px; overflow: hidden; border-radius: var(--r-card); }
-  .cover :global(.frame), .cover :global(.fallback) { border-radius: var(--r-card); }
-  .store { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; height: var(--h-compact); padding: 0 10px; border-radius: var(--r-btn); background: var(--overlay); color: var(--text); font-size: var(--fs-small); }
-  .rate { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--r-btn); background: var(--overlay); }
-  .star { position: absolute; top: 10px; right: 10px; width: var(--h-compact); height: var(--h-compact); padding: 0; border: 0; border-radius: var(--r-btn); background: var(--overlay); color: var(--mute); font-size: 15px; cursor: pointer; opacity: 0; }
-  .star.on { color: var(--brass); }
-  .star.on, .cover:hover .star, .star:focus-visible { opacity: 1; }
-  .star:disabled { cursor: default; }
-  .cover:hover .star:disabled { opacity: 0.3; }
-  @media (prefers-reduced-motion: no-preference) { .star { transition: opacity 0.16s ease; } }
-  .info { display: flex; flex: 1; flex-direction: column; gap: 12px; min-width: 0; }
-  .titlerow { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-  h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; }
-  .chip { padding: 2px 10px; border: 1px solid var(--warn-line); border-radius: 6px; color: var(--warn); font-size: var(--fs-small); }
-  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; }
-  dt { color: var(--mute); font-size: var(--fs-small); }
-  dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
-  .note { margin-left: 0.3em; color: var(--mute); font-weight: 400; }
-  .tone-verified { color: var(--teal); }
-  .tone-playable { color: var(--brass); }
-  .tone-unsupported { color: var(--warn); }
-  .tone-unknown { color: var(--mute); }
 
   /* As tall while checking as a ready game's box, so the tabs below don't jump when the answer lands. */
   .status { min-height: 70px; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 12px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--r-card); background: var(--fill); }
@@ -665,5 +632,4 @@
     .rows li:nth-child(2) .railrow { border-top: 1px solid var(--line); }
     .linkbtn { white-space: normal; text-align: left; }
   }
-  @container (max-width: 520px) { .hero { flex-direction: column; } .facts { grid-template-columns: minmax(0, 1fr); } }
 </style>

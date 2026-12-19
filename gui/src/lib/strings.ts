@@ -65,7 +65,7 @@ export const detail = {
     text: (builds: string) => `Newer builds are available: ${builds}. Updating only replaces those files.`,
     button: "Update builds",
   },
-  back: "Back to library",
+  close: "Close",
   loading: "Loading the game…",
   store: { steam: "Steam", gog: "GOG" } as Record<string, string>,
   facts: { compat: "Compatibility", id: "ID", released: "Released", versions: "EAX", audio: "Audio", restore: "Restore with" },
@@ -114,7 +114,12 @@ export const detail = {
   description: "Description",
   rail: { title: "Your install", sub: "What Restore EAX will use", restore: "Restore EAX", loading: "Looking at what the install will use…" },
   settingsOn: (n: number) => `${n} on`,
-  checks: { title: "Checks", sub: "Read from this PC at the last check" },
+  checks: {
+    title: "Checks",
+    sub: "Read from this PC at the last check",
+    // The files a retail copy was matched by, listed with the checks.
+    found: { markers: "Game file", exe: "Program" },
+  },
   noSources: "No sources listed for this game yet.",
   knownIssue: "Known issue",
   delistedChip: "Delisted",

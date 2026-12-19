@@ -523,6 +523,15 @@ pub struct Matcher {
     by_exe: std::collections::BTreeMap<String, Vec<Candidate>>,
 }
 
+/// The marker files of a game that are in `dir`: what a retail copy was matched by.
+pub fn markers_found(dir: &Path, markers: &[String]) -> Vec<String> {
+    markers
+        .iter()
+        .filter(|m| file_in_folder(dir, m))
+        .cloned()
+        .collect()
+}
+
 /// True when the file is there, whatever the case of each part of the path.
 fn file_in_folder(dir: &Path, relative: &str) -> bool {
     let mut at = dir.to_path_buf();
@@ -1897,5 +1906,20 @@ pub(crate) mod tests {
         // Callers that can't ask take the first.
         assert_eq!(launcher_of_dir(home, &dir), Some("Heroic"));
         assert!(launchers_of_dir(home, &w.p("Games/Nowhere")).is_empty());
+    }
+
+    #[test]
+    fn markers_found_lists_only_the_files_that_are_there() {
+        let w = World::new();
+        w.write("g/Data/Core.PAK", "x");
+        w.write("g/readme.txt", "x");
+        let dir = w.p("g");
+        let want = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            markers_found(&dir, &want(&["data/core.pak", "missing.dat", "README.TXT"])),
+            want(&["data/core.pak", "README.TXT"]),
+            "the case of a file doesn't matter, and the list keeps the database's spelling"
+        );
+        assert!(markers_found(&dir, &[]).is_empty());
     }
 }
