@@ -18,6 +18,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
 
 pub const STEAM_ROOTS: [&str; 3] = [
@@ -254,7 +255,13 @@ fn steam_url(id: u64, file: &str) -> String {
 }
 
 /// An authorised download: the address, then the SteamGridDB key.
-pub type GetAuth<'a> = &'a dyn Fn(&str, &str) -> Option<Vec<u8>>;
+pub type GetAuth<'a> = &'a (dyn Fn(&str, &str) -> Option<Vec<u8>> + Sync);
+
+/// A plain download. `Sync` because [`fetch`] runs several at once.
+pub type Get<'a> = &'a (dyn Fn(&str) -> Option<Vec<u8>> + Sync);
+
+/// How many covers are downloaded at the same time.
+const AT_ONCE: usize = 6;
 
 const SGDB: &str = "https://www.steamgriddb.com/api/v2";
 const SGDB_QUERY: &str = "?dimensions=600x900&types=static&limit=10";
@@ -427,44 +434,58 @@ fn write_whole(path: &Path, bytes: &[u8]) -> bool {
     fs::write(&part, bytes).is_ok() && fs::rename(&part, path).is_ok()
 }
 
-/// Downloads what's wanted and returns how many covers were saved.
-pub fn fetch(
-    home: &Path,
-    wants: &[Want],
-    get: &dyn Fn(&str) -> Option<Vec<u8>>,
-    sgdb: Option<(&str, GetAuth)>,
-) -> usize {
+/// Downloads one game's cover and keeps it. True when a cover was saved.
+fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> bool {
+    let Some(stem) = w.stem() else { return false };
     let folder = dir(home);
-    if fs::create_dir_all(&folder).is_err() {
-        return 0;
-    }
-    let mut saved = 0;
-    for w in wants
-        .iter()
-        .filter(|w| needs_download(home, w, sgdb.is_some()))
-    {
-        let Some(stem) = w.stem() else { continue };
-        let upgrading = cached(home, w).is_some();
-        let (found, failed) = download(w, get, sgdb, !upgrading);
-        match found {
-            Some((bytes, wide)) if write_whole(&folder.join(format!("{stem}.jpg")), &bytes) => {
-                let _ = fs::remove_file(folder.join(format!("{stem}.none")));
-                let marker = folder.join(format!("{stem}.wide"));
-                if wide {
-                    let _ = fs::write(marker, b"");
-                } else {
-                    let _ = fs::remove_file(marker);
-                }
-                saved += 1;
+    let upgrading = cached(home, w).is_some();
+    let (found, failed) = download(w, get, sgdb, !upgrading);
+    match found {
+        Some((bytes, wide)) if write_whole(&folder.join(format!("{stem}.jpg")), &bytes) => {
+            let _ = fs::remove_file(folder.join(format!("{stem}.none")));
+            let marker = folder.join(format!("{stem}.wide"));
+            if wide {
+                let _ = fs::write(marker, b"");
+            } else {
+                let _ = fs::remove_file(marker);
             }
-            // A failed SteamGridDB request says nothing about the game, so it's tried again.
-            _ if failed => {}
-            _ => {
-                let _ = fs::write(folder.join(format!("{stem}.none")), b"");
-            }
+            true
+        }
+        // A failed SteamGridDB request says nothing about the game, so it's tried again.
+        _ if failed => false,
+        _ => {
+            let _ = fs::write(folder.join(format!("{stem}.none")), b"");
+            false
         }
     }
-    saved
+}
+
+/// Downloads what's wanted, [`AT_ONCE`] at a time, and returns how many covers
+/// were saved.
+pub fn fetch(home: &Path, wants: &[Want], get: Get, sgdb: Option<(&str, GetAuth)>) -> usize {
+    if fs::create_dir_all(dir(home)).is_err() {
+        return 0;
+    }
+    // Two games can share a file, and two workers must not write it at once.
+    let mut seen = std::collections::HashSet::new();
+    let todo: Vec<&Want> = wants
+        .iter()
+        .filter(|w| needs_download(home, w, sgdb.is_some()))
+        .filter(|w| w.stem().is_some_and(|s| seen.insert(s)))
+        .collect();
+    let (next, saved) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    std::thread::scope(|scope| {
+        for _ in 0..AT_ONCE.min(todo.len()) {
+            scope.spawn(|| {
+                while let Some(w) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    if save_one(home, w, get, sgdb) {
+                        saved.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+    });
+    saved.into_inner()
 }
 
 /// One download with curl, the way the rest of the app fetches things.
@@ -514,7 +535,21 @@ pub fn curl_auth(url: &str, key: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
+    use std::sync::{Mutex, MutexGuard};
+
+    /// `RefCell` for a downloader that has to be `Sync`.
+    struct RefCell<T>(Mutex<T>);
+    impl<T> RefCell<T> {
+        fn new(v: T) -> Self {
+            Self(Mutex::new(v))
+        }
+        fn borrow(&self) -> MutexGuard<'_, T> {
+            self.0.lock().unwrap()
+        }
+        fn borrow_mut(&self) -> MutexGuard<'_, T> {
+            self.0.lock().unwrap()
+        }
+    }
     use std::fs;
 
     fn put(path: &Path, bytes: &[u8]) {
@@ -525,7 +560,7 @@ mod tests {
     const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
 
     /// Most tests fetch with no SteamGridDB key.
-    fn fetch(home: &Path, wants: &[Want], get: &dyn Fn(&str) -> Option<Vec<u8>>) -> usize {
+    fn fetch(home: &Path, wants: &[Want], get: Get) -> usize {
         super::fetch(home, wants, get, None)
     }
 
@@ -548,12 +583,7 @@ mod tests {
         }
     }
 
-    fn with_key<'a>(
-        home: &Path,
-        wants: &[Want],
-        get: &dyn Fn(&str) -> Option<Vec<u8>>,
-        auth: &'a dyn Fn(&str, &str) -> Option<Vec<u8>>,
-    ) -> usize {
+    fn with_key<'a>(home: &Path, wants: &[Want], get: Get, auth: GetAuth<'a>) -> usize {
         super::fetch(home, wants, get, Some(("K", auth)))
     }
 
@@ -1070,6 +1100,29 @@ mod tests {
     fn wants_a_better_one(h: &Path, id: u64) -> bool {
         let shown = cover_for_ids(h, Some(id), None, None);
         needs_cover(h, shown.as_deref(), &want(Some(id), None), true)
+    }
+
+    #[test]
+    fn covers_download_up_to_six_at_a_time_and_every_one_is_kept() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        let home = tempfile::tempdir().unwrap();
+        let (active, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let get = |_: &str| {
+            let now = active.fetch_add(1, SeqCst) + 1;
+            most.fetch_max(now, SeqCst);
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            active.fetch_sub(1, SeqCst);
+            Some(JPEG.to_vec())
+        };
+        // Two games with one Steam id share a file, so it's downloaded once.
+        let mut wants: Vec<Want> = (1..=10).map(|id| want(Some(id), None)).collect();
+        wants.push(want(Some(1), None));
+        assert_eq!(fetch(home.path(), &wants, &get), 10);
+        let most = most.load(SeqCst);
+        assert!((2..=AT_ONCE).contains(&most), "{most} at once");
+        for id in 1..=10 {
+            assert!(cached(home.path(), &want(Some(id), None)).is_some());
+        }
     }
 
     #[test]

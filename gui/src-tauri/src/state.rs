@@ -353,7 +353,7 @@ pub fn set_source(prefs_file: &Path, key: &str, on: bool) -> Result<(), String> 
 pub fn fetch_covers(
     home: &Path,
     own_db: Option<&Path>,
-    get: &dyn Fn(&str) -> Option<Vec<u8>>,
+    get: crate::artwork::Get,
     sgdb: Option<(&str, artwork::GetAuth)>,
 ) -> Result<usize, String> {
     let wants: Vec<_> = entries(home, own_db)?
@@ -558,17 +558,17 @@ mod tests {
             fs::write(dir.join(format!("{id}.jpg")), jpeg).unwrap();
         }
         fs::write(dir.join("steam-11.wide"), b"").unwrap();
-        let asked = std::cell::RefCell::new(vec![]);
+        let asked = std::sync::Mutex::new(vec![]);
         let get = |_: &str| None;
         let auth = |url: &str, _: &str| {
-            asked.borrow_mut().push(url.to_string());
+            asked.lock().unwrap().push(url.to_string());
             None
         };
         assert_eq!(
             fetch_covers(&w.home, Some(&w.db), &get, Some(("K", &auth))).unwrap(),
             0
         );
-        let asked = asked.borrow();
+        let asked = asked.lock().unwrap();
         assert_eq!(asked.len(), 1, "{asked:?}");
         assert!(asked[0].contains("/grids/steam/11?"), "{asked:?}");
     }
@@ -613,13 +613,13 @@ mod tests {
             r#"{"games":[{"id":"here","name":"Test Game","exe":"game.exe","stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d"}}]}"#,
         );
         steam_art(&w.home, JPEG_BYTES);
-        let asked = std::cell::Cell::new(false);
+        let asked = std::sync::atomic::AtomicBool::new(false);
         let auth = |_: &str, _: &str| {
-            asked.set(true);
+            asked.store(true, std::sync::atomic::Ordering::Relaxed);
             None
         };
         fetch_covers(&w.home, Some(&w.db), &|_: &str| None, Some(("K", &auth))).unwrap();
-        assert!(!asked.get());
+        assert!(!asked.load(std::sync::atomic::Ordering::Relaxed));
     }
 
     #[test]

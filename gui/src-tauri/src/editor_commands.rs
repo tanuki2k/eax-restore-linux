@@ -156,7 +156,7 @@ pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
 pub fn fetch_covers(
     cfg: &Path,
     home: &Path,
-    get: &dyn Fn(&str) -> Option<Vec<u8>>,
+    get: crate::artwork::Get,
     sgdb: Option<(&str, crate::artwork::GetAuth)>,
 ) -> Result<usize, String> {
     let wants: Vec<_> = games(cfg, home)?
@@ -381,13 +381,13 @@ mod tests {
         let art = home.join(".steam/steam/appcache/librarycache/7/library_600x900.jpg");
         std::fs::create_dir_all(art.parent().unwrap()).unwrap();
         std::fs::write(&art, b"jpg").unwrap();
-        let asked = std::cell::RefCell::new(Vec::new());
+        let asked = std::sync::Mutex::new(Vec::new());
         let get = |url: &str| {
-            asked.borrow_mut().push(url.to_string());
+            asked.lock().unwrap().push(url.to_string());
             None
         };
         fetch_covers(&cfg, &home, &get, None).unwrap();
-        let asked = asked.into_inner();
+        let asked = asked.into_inner().unwrap();
         assert!(asked.iter().any(|u| u.contains("/8/")), "{asked:?}");
         assert!(!asked.iter().any(|u| u.contains("/7/")), "{asked:?}");
     }

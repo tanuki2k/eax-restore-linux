@@ -472,7 +472,7 @@ pub fn quit_now(app: tauri::AppHandle) {
 async fn download_covers<F>(state: &AppState, job: F) -> Result<usize, String>
 where
     F: FnOnce(
-            &dyn Fn(&str) -> Option<Vec<u8>>,
+            crate::artwork::Get,
             Option<(&str, crate::artwork::GetAuth)>,
         ) -> Result<usize, String>
         + Send
