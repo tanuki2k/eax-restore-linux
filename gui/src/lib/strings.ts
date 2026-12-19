@@ -30,7 +30,6 @@ export const library = {
   anyStore: "Store: All",
   coverLoading: "Finding artwork…",
   coverNone: "No artwork found",
-  retail: "Non-store copy",
   manual: "Added manually",
   anyLauncher: "Launcher: All",
   grid: "Grid view",
@@ -739,7 +738,7 @@ export const editorText = {
   chips: { all: "All profiles", draft: "Draft" },
   anyStore: "All",
   digitalStores: "Digital stores",
-  stores: { steam: "Steam", gog: "GOG", non_store: "Non-store copy", retail: "Non-store copy" },
+  stores: { steam: "Steam", gog: "GOG", non_store: "Non-store copy" },
   sorts: { name: "Game", year: "Year", api: "API", settings: "Settings", unverified: "Unverified", rating: "Rating", state: "Tags", edited: "Last edited", created: "Created" },
   columnTags: "Tags",
   /** The state pill on a grid card. */

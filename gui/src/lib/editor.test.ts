@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { editorText as t } from "./strings";
 import { cardState, cardStores, buildTag, diffLines, tagTone, filterEditorRows, sortEditorRows, isGameObject, problemsOf, slugify, unsavedEdits, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
@@ -91,11 +92,11 @@ describe("isGameObject", () => {
 });
 
 
-describe("retail filter", () => {
+describe("non-store filter", () => {
   it("keeps only profiles with no store ID", () => {
     const all = [{ ...row("a", "A"), steam: 1 }, { ...row("b", "B"), gog: 2 }, row("c", "C")];
     const ids = (store: string) => filterEditorRows(all, { group: "all", query: "", store }).map((r) => r.id);
-    expect(ids("retail")).toEqual(["c"]);
+    expect(ids("non_store")).toEqual(["c"]);
     expect(ids("steam")).toEqual(["a"]);
   });
 
@@ -134,10 +135,10 @@ describe("cardState", () => {
 });
 
 describe("cardStores", () => {
-  it("lists the stores with an ID, and falls back to retail", () => {
+  it("lists the stores with an ID, and falls back to non_store", () => {
     expect(cardStores({ steam: 1, gog: 2 })).toEqual(["steam", "gog"]);
     expect(cardStores({ steam: null, gog: 2 })).toEqual(["gog"]);
-    expect(cardStores({ steam: null, gog: null })).toEqual(["retail"]);
+    expect(cardStores({ steam: null, gog: null })).toEqual(["non_store"]);
   });
 });
 
@@ -152,5 +153,12 @@ describe("problemsOf", () => {
     ]);
     expect(problemsOf(new Error("boom"))[0].text).toBe("boom");
     expect(problemsOf([])[0].text).toBe("");
+  });
+});
+
+describe("store filter choices", () => {
+  it("names each store once", () => {
+    const names = Object.values(t.stores);
+    expect(new Set(names).size).toBe(names.length);
   });
 });

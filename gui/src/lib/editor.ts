@@ -133,7 +133,7 @@ export function filterEditorRows(
   const shown = rows.filter((r) => {
     if (f.group !== "all" && groupOf(r) !== f.group) return false;
     if (f.store === "digital" && r.steam == null && r.gog == null) return false;
-    if (f.store === "retail" && (r.steam != null || r.gog != null)) return false;
+    if (f.store === "non_store" && (r.steam != null || r.gog != null)) return false;
     if (f.store === "steam" && r.steam == null) return false;
     if (f.store === "gog" && r.gog == null) return false;
     return true;
@@ -205,12 +205,12 @@ export function cardState(r: EditorRow): CardState | null {
   return b ? (b.kind === "changed" ? "changed" : "notbuilt") : r.build ? "current" : null;
 }
 
-/** The stores a profile has an ID for, or "retail" when it has none. */
-export function cardStores(r: Pick<EditorRow, "steam" | "gog">): ("steam" | "gog" | "retail")[] {
+/** The stores a profile has an ID for, or "non_store" when it has none. */
+export function cardStores(r: Pick<EditorRow, "steam" | "gog">): ("steam" | "gog" | "non_store")[] {
   const out: ("steam" | "gog")[] = [];
   if (r.steam !== null) out.push("steam");
   if (r.gog !== null) out.push("gog");
-  return out.length > 0 ? out : ["retail"];
+  return out.length > 0 ? out : ["non_store"];
 }
 
 export function editorTags(r: EditorRow): EditorTag[] {
