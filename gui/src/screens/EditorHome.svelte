@@ -208,6 +208,6 @@
   .changed { color: var(--brass); }
   .acts { display: flex; gap: 8px; }
   .acts :global(button) { height: var(--h-compact); padding: 0 12px; font-size: var(--fs-small); }
-  .chipicon { margin-right: 5px; vertical-align: middle; }
-  .draftmark { width: 13px; height: 13px; margin: -2px 5px -2px 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 3 3; vertical-align: middle; }
+  .chipicon { display: inline-flex; margin-right: 5px; }
+  .draftmark { width: 13px; height: 13px; margin: 0 5px 0 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 3 3; }
 </style>

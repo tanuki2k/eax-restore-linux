@@ -9,9 +9,8 @@
 <button type="button" class:on aria-pressed={on} {onclick}>{#if icon}<span class="ico"><Icon name={icon} size={18} /></span>{/if}{@render children()}</button>
 
 <style>
-  button { padding: 5px 13px; border: 1px solid var(--line); border-radius: 99px; background: none; white-space: nowrap; color: var(--mute); font-size: var(--fs-medium); cursor: pointer; }
-  .ico { margin-right: 7px; vertical-align: -4px; }
-  .ico :global(svg) { display: inline-block; }
+  button { display: inline-flex; align-items: center; padding: 5px 13px; border: 1px solid var(--line); border-radius: 99px; background: none; white-space: nowrap; color: var(--mute); font-size: var(--fs-medium); cursor: pointer; }
+  .ico { display: inline-flex; margin-right: 7px; }
   button.on .ico { color: var(--brass); }
   button:hover { color: var(--text); }
   button.on { border-color: var(--line-strong); background: var(--panel2); color: var(--text); }
