@@ -11,10 +11,11 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `core/` by path. The GUI never reimplements the engine, and it never runs the Bash
   script. A change to engine behaviour goes in bash and Rust as CLAUDE.md says, and the
   GUI picks it up.
-- **Rust side:** `model.rs` (a game as a card), `art.rs` (cover art from Steam's and
-  Heroic's own caches, then from `covers.rs`'s kept downloads) and `covers.rs` (downloads
-  one cover by Steam or GOG id with `curl`, into `~/.local/share/eax-restore-linux/covers`;
-  the downloader is passed in so tests never use the network), `detail.rs` (the game page's database half, for this copy's store only; file places and setting
+- **Rust side:** `model.rs` (a game as a card), `artwork.rs` (a game's cover: Steam's and
+  Heroic's own art on this PC, then one downloaded by Steam or GOG id with `curl` into
+  `~/.local/share/eax-restore-linux/covers`; the downloader is passed in so tests never use the network;
+  the Library and the Profile Editor share its one `needs_cover` decision), `heroic.rs` (Heroic's library
+  entries, cached art and icons, found by install folder), `icons.rs` (the small icons beside a name), `detail.rs` (the game page's database half, for this copy's store only; file places and setting
   filtering are `core`'s `describe.rs`), `status.rs` (its this-PC half: builds a `Panel`, reads the
   checks and drops it, so looking at a game opens no install session; `lib/gamePage.ts` turns both into
   the status box), `settings.rs`
@@ -113,7 +114,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `lib/editor.ts` (`editorChips`, `filterEditorRows`, `sortEditorRows`, `editorTags`) and the kept state in
   `ed` (`lib/editorList.svelte.ts`). `EditorRow.art` follows the Library's cover order through `art::cover_for_ids` (Steam's real art, a kept cover, Steam's stand-in), and `editor_commands::fetch_covers` downloads the missing ones. `lib/coverCheck.ts` runs each screen's check once per run, the same for both.
   A profile's page has a Back button, and the unsaved and problems counts sit beside Save.
-- **Covers** (`covers.rs`, `art.rs`; plan `docs/superpowers/plans/2026-12-06-gui-steamgriddb.md`): a game's
+- **Covers** (`artwork.rs`; plan `docs/superpowers/plans/2026-12-06-gui-steamgriddb.md`): a game's
   cover is Heroic's poster, then Steam's tall cover, then GOG's, then SteamGridDB's, and last Steam's wide
   header. SteamGridDB is opt-in: the player's own key is in the desktop wallet via the `keyring` crate (`artkey.rs`; `gui.json` just says so, and holds it only when no wallet runs), is only passed to curl
   on stdin, and never goes to the window (`get_art_key` returns a bool). It looks up by Steam id, and by

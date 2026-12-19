@@ -1,13 +1,14 @@
-mod art;
 mod artkey;
+mod artwork;
 mod bulk;
 mod cache;
 mod commands;
-mod covers;
 mod detail;
 mod editor;
 mod editor_commands;
 mod folder;
+mod heroic;
+mod icons;
 mod install;
 mod model;
 mod music;

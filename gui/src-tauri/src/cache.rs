@@ -26,7 +26,7 @@ pub struct Info {
 fn parts(home: &Path) -> Vec<(&'static str, &'static str, Vec<PathBuf>)> {
     let cache = Cache::new(home);
     vec![
-        ("Cover images", "", vec![crate::covers::dir(home)]),
+        ("Cover images", "", vec![crate::artwork::dir(home)]),
         (
             "Downloaded install files",
             "The audio libraries and Visual C++ runtime that installs download.",

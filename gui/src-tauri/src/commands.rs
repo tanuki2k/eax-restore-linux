@@ -473,7 +473,7 @@ async fn download_covers<F>(state: &AppState, job: F) -> Result<usize, String>
 where
     F: FnOnce(
             &dyn Fn(&str) -> Option<Vec<u8>>,
-            Option<(&str, crate::covers::GetAuth)>,
+            Option<(&str, crate::artwork::GetAuth)>,
         ) -> Result<usize, String>
         + Send
         + 'static,
@@ -487,8 +487,8 @@ where
         };
         let auth = key
             .as_deref()
-            .map(|k| (k, &crate::covers::curl_auth as crate::covers::GetAuth));
-        job(&crate::covers::curl, auth)
+            .map(|k| (k, &crate::artwork::curl_auth as crate::artwork::GetAuth));
+        job(&crate::artwork::curl, auth)
     })
     .await
     .map_err(|e| format!("The cover download stopped unexpectedly ({e})."))?
@@ -626,7 +626,7 @@ pub fn get_art_key(state: State<'_, AppState>) -> bool {
 pub fn set_art_key(state: State<'_, AppState>, key: String) -> Result<bool, String> {
     crate::artkey::save(&state.gui_config, &key)?;
     if !key.trim().is_empty() {
-        crate::covers::forget_misses(&state.home);
+        crate::artwork::forget_misses(&state.home);
     }
     Ok(crate::artkey::load(&state.gui_config).is_some())
 }

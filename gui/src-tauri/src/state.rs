@@ -2,7 +2,7 @@
 //! at a temporary home. The player's own files are only touched through the
 //! engine's loaders and the one atomic writer below.
 
-use crate::{art, model};
+use crate::{artwork, icons, model};
 use eax_restore::games::Entry;
 use eax_restore::prefs::{BuildPref, OverridePref, Prefs, SpeakerPref, VcPref, ViewPref};
 use eax_restore::{fetch, games, library};
@@ -195,8 +195,8 @@ fn cards(entries: &[Entry], home: &Path, prefs_file: &Path) -> LibraryDto {
                 model::card(
                     e,
                     &favourites,
-                    art::cover_for(e, home),
-                    art::icon_for(e, home),
+                    artwork::cover_for(e, home),
+                    icons::icon_for(e, home),
                 )
             })
             .collect(),
@@ -354,20 +354,22 @@ pub fn fetch_covers(
     home: &Path,
     own_db: Option<&Path>,
     get: &dyn Fn(&str) -> Option<Vec<u8>>,
-    sgdb: Option<(&str, crate::covers::GetAuth)>,
+    sgdb: Option<(&str, artwork::GetAuth)>,
 ) -> Result<usize, String> {
     let wants: Vec<_> = entries(home, own_db)?
         .iter()
-        .map(|e| (e, crate::covers::Want::of(e, home)))
-        // A game needs a cover if it has no tall one, or, with a key, only the wide header or Steam's generated stand-in.
+        .map(|e| (e, artwork::Want::of(e, home)))
         .filter(|(e, w)| {
-            art::poster_for(e, home).is_none()
-                || (sgdb.is_some()
-                    && (crate::covers::is_wide(home, w) || art::has_only_stand_in(e, home)))
+            artwork::needs_cover(
+                home,
+                artwork::poster_for(e, home).as_deref(),
+                w,
+                sgdb.is_some(),
+            )
         })
         .map(|(_, w)| w)
         .collect();
-    Ok(crate::covers::fetch(home, &wants, get, sgdb))
+    Ok(artwork::fetch(home, &wants, get, sgdb))
 }
 
 #[cfg(test)]
@@ -550,7 +552,7 @@ mod tests {
               {"id":"tall","name":"Tall","exe":"t.exe","stores":{"steam":{"id":22}},"eax":{"api":"directsound3d"}}]}"#,
         );
         let jpeg: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 1];
-        let dir = crate::covers::dir(&w.home);
+        let dir = crate::artwork::dir(&w.home);
         fs::create_dir_all(&dir).unwrap();
         for id in ["steam-11", "steam-22"] {
             fs::write(dir.join(format!("{id}.jpg")), jpeg).unwrap();
@@ -590,7 +592,7 @@ mod tests {
         let stand_in = steam_art(&w.home, PNG);
         let e = &entries(&w.home, Some(&w.db)).unwrap()[0];
         // With no key, and for the player's eyes, Steam's file is still the cover.
-        assert_eq!(art::cover_for(e, &w.home), Some(stand_in.clone()));
+        assert_eq!(artwork::cover_for(e, &w.home), Some(stand_in.clone()));
         let get = |_: &str| None;
         let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
         let tall =
@@ -601,8 +603,8 @@ mod tests {
             fetch_covers(&w.home, Some(&w.db), &tall, Some(("K", &auth))).unwrap(),
             1
         );
-        let shown = art::cover_for(e, &w.home).unwrap();
-        assert!(shown.starts_with(crate::covers::dir(&w.home)), "{shown:?}");
+        let shown = artwork::cover_for(e, &w.home).unwrap();
+        assert!(shown.starts_with(crate::artwork::dir(&w.home)), "{shown:?}");
     }
 
     #[test]
@@ -629,6 +631,6 @@ mod tests {
         );
         let jpeg = |_: &str| Some(vec![0xFF, 0xD8, 0xFF, 0xE0, 1]);
         assert_eq!(fetch_covers(&w.home, Some(&w.db), &jpeg, None).unwrap(), 2);
-        assert!(crate::covers::dir(&w.home).join("steam-999.jpg").is_file());
+        assert!(crate::artwork::dir(&w.home).join("steam-999.jpg").is_file());
     }
 }

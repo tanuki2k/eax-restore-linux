@@ -134,7 +134,7 @@ pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
     let mut rows = store::list(&h);
     dates::fill(&h, &mut rows);
     for r in &mut rows {
-        r.art = crate::art::cover_for_ids(home, r.steam, r.gog, Some(&r.name))
+        r.art = crate::artwork::cover_for_ids(home, r.steam, r.gog, Some(&r.name))
             .map(|p| p.to_string_lossy().into_owned());
     }
     if build::available(&h) {
@@ -157,22 +157,22 @@ pub fn fetch_covers(
     cfg: &Path,
     home: &Path,
     get: &dyn Fn(&str) -> Option<Vec<u8>>,
-    sgdb: Option<(&str, crate::covers::GetAuth)>,
+    sgdb: Option<(&str, crate::artwork::GetAuth)>,
 ) -> Result<usize, String> {
     let wants: Vec<_> = games(cfg, home)?
         .into_iter()
-        .filter(|r| {
-            crate::art::cover_for_ids(home, r.steam, r.gog, Some(&r.name)).is_none()
-                || (sgdb.is_some() && crate::art::only_stand_in_for_ids(home, r.steam, r.gog))
-        })
-        .map(|r| crate::covers::Want {
+        .map(|r| crate::artwork::Want {
             steam: r.steam,
             gog: r.gog,
             url: None,
             name: Some(r.name),
         })
+        .filter(|w| {
+            let shown = crate::artwork::cover_for_ids(home, w.steam, w.gog, w.name.as_deref());
+            crate::artwork::needs_cover(home, shown.as_deref(), w, sgdb.is_some())
+        })
         .collect();
-    Ok(crate::covers::fetch(home, &wants, get, sgdb))
+    Ok(crate::artwork::fetch(home, &wants, get, sgdb))
 }
 
 pub fn game(cfg: &Path, home: &Path, folder: &str, id: &str) -> Result<Value, String> {
@@ -258,9 +258,9 @@ pub fn installed(home: &Path) -> Vec<Installed> {
                 StoreKind::Steam => (Some(t.id), None),
                 StoreKind::Gog => (None, Some(t.id)),
             };
-            let icon = crate::art::icon_for_ids(home, steam, gog)
-                .or_else(|| crate::art::cover_for_ids(home, steam, gog, None))
-                .or_else(|| crate::art::heroic_picture(home, &t.path));
+            let icon = crate::icons::icon_for_ids(home, steam, gog)
+                .or_else(|| crate::artwork::cover_for_ids(home, steam, gog, None))
+                .or_else(|| crate::heroic::heroic_picture(home, &t.path));
             Installed {
                 store: t.store.key(),
                 id: t.id,
