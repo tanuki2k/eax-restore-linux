@@ -3106,6 +3106,67 @@
       ]
     },
     {
+      "id": "halo-combat-evolved",
+      "name": "Halo: Combat Evolved",
+      "description": "Halo: Combat Evolved is a singleplayer and multiplayer first-person shooter game in the Halo series.",
+      "released": "2003-09-30",
+      "exe": "halo.exe",
+      "marker_files": [
+        "bungie.bik",
+        "MAPS/bitmaps.map",
+        "MAPS/gephyrophobia.map"
+      ],
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Halo%3A_Combat_Evolved"
+        }
+      ],
+      "stores": {},
+      "tested": false
+    },
+    {
+      "id": "heretic-ii",
+      "name": "Heretic II",
+      "description": "Heretic II is a singleplayer and multiplayer third-person shooter game in the Heretic series.",
+      "released": "1998-11-24",
+      "exe": "Heretic2.exe",
+      "marker_files": [
+        "base/Htic2-0.pak",
+        "base/Htic2-1.pak"
+      ],
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Heretic_II"
+        }
+      ],
+      "stores": {},
+      "tested": false
+    },
+    {
       "id": "hidden-and-dangerous-2",
       "name": "Hidden & Dangerous 2",
       "description": "Hidden & Dangerous 2 is a singleplayer and multiplayer first- and third-person tactical shooter game and the second in the Hidden & Dangerous series.",
@@ -6494,6 +6555,32 @@
         }
       ],
       "notes": "If you also own the classic 1999 System Shock 2, that one has EAX — it's no longer sold, but existing owners keep it."
+    },
+    {
+      "id": "the-chronicles-of-riddick-assault-on-dark-athena",
+      "name": "The Chronicles of Riddick: Assault on Dark Athena",
+      "description": "The Chronicles of Riddick: Assault on Dark Athena is a singleplayer and multiplayer first-person stealth action game.",
+      "released": "2009-06-16",
+      "stores": {
+        "steam": {
+          "id": 9860,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1207659070,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d"
+      },
+      "sources": [
+        {
+          "title": "Steam",
+          "url": "https://store.steampowered.com/app/9860/"
+        }
+      ],
+      "tested": false
     },
     {
       "id": "the-suffering",

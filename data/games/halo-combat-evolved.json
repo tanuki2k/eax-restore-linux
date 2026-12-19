@@ -3,6 +3,8 @@
   "name": "Halo: Combat Evolved",
   "description": "Halo: Combat Evolved is a singleplayer and multiplayer first-person shooter game in the Halo series.",
   "released": "2003-09-30",
+  "exe": "halo.exe",
+  "marker_files": ["bungie.bik", "MAPS/bitmaps.map", "MAPS/gephyrophobia.map"],
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
   "sources": [
     {
