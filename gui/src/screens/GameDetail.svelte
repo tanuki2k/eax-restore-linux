@@ -19,6 +19,7 @@
     setChoice,
     setFavourite,
     setSoundLog,
+    setSoundLogLevel,
     setTick,
     startRun,
     type GameCard,
@@ -26,7 +27,7 @@
     type GameStatus,
     type Setup,
   } from "../lib/api";
-  import { detail as t, extras, install as ti, prefixText, tools, uninstall as tu } from "../lib/strings";
+  import { detail as t, extras, install as ti, prefixText, soundLogTable, tools, uninstall as tu } from "../lib/strings";
   import { storeLabel } from "../lib/format";
   import { checksLink, facts, railRows, statusBox, type RailRow } from "../lib/gamePage";
   import type { IconName } from "../lib/icons";
@@ -43,6 +44,7 @@
   import Tabs from "../components/ui/Tabs.svelte";
   import Select from "../components/ui/Select.svelte";
   import Row from "../components/ui/Row.svelte";
+  import Segmented from "../components/ui/Segmented.svelte";
   import Toggle from "../components/ui/Toggle.svelte";
 
   let {
@@ -231,7 +233,7 @@
 
 <ScrollPage>
   {#snippet header()}
-  <PageHeader>
+  <PageHeader title={t.heading}>
       {#snippet actions()}<IconButton icon="close" label={t.close} onclick={onback} />{/snippet}
     </PageHeader>
   {/snippet}
@@ -290,8 +292,8 @@
           {#if openError}<p class="error" role="alert">{openError}</p>{/if}
 
           {#if game}
-            {@const problem = box?.saysProblem ? "" : game.problem}
-            {@const fix = box?.extra || game.rollback ? "" : game.fix}
+            {@const problem = box?.saysProblem || status?.on_rollback_build ? "" : game.problem}
+            {@const fix = box?.extra ? "" : game.fix}
             {#if problem}
               <KnownIssue {problem} {fix} />
             {/if}
@@ -342,6 +344,21 @@
                             onchange={() => work(() => setSoundLog(card.key, !setup?.sound_log))}
                           />
                         </Row>
+                        {#if setup.sound_log && setup.sound_log_levels}
+                          <Row label={soundLogTable.levels.label}>
+                            <fieldset class="bare" disabled={busy}>
+                              <Segmented
+                                label={soundLogTable.levels.label}
+                                value={setup.sound_log_level}
+                                options={[
+                                  { id: "basic", label: soundLogTable.levels.basic },
+                                  { id: "full", label: soundLogTable.levels.full },
+                                ]}
+                                onchange={(id) => work(() => setSoundLogLevel(card.key, id === "full" ? "full" : "basic"))}
+                              />
+                            </fieldset>
+                          </Row>
+                        {/if}
                       </div>
                     </Card>
                   {/if}
@@ -494,6 +511,7 @@
 {/if}
 
 <style>
+  .bare { margin: 0; padding: 0; border: 0; min-width: 0; }
   .page { max-width: 1320px; padding: 24px 28px 40px; }
   /* The columns follow the page's own width, not the window's: the sidebar takes 232px of it. */
   .page { container-type: inline-size; }

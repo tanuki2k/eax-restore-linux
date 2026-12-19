@@ -113,6 +113,8 @@ export type Concern =
 export interface GameStatus {
   gate: "no_prefix" | "linux_build" | "not_rolled_back" | null;
   gate_lines: string[];
+  /** On the build its rollback leads to, so the known issue is behind it. */
+  on_rollback_build: boolean;
   problem: string | null;
   blocked: boolean;
   checks: Check[];
@@ -215,6 +217,9 @@ export interface Setup {
   settings: GameSetting[];
   /** Whether sound logging is on; null when this game has no switch for it. */
   sound_log: boolean | null;
+  /** The log has a Basic and a Full level for this game. */
+  sound_log_levels: boolean;
+  sound_log_level: "basic" | "full";
   /** An installed game has changes to apply. */
   changed: boolean;
 }
@@ -380,6 +385,7 @@ export const resetCover = (folder: string, id: string): Promise<void> => invoke(
 /** The same for the Editor's profiles. */
 export const fetchEditorCovers = (): Promise<number> => invoke("fetch_editor_covers");
 
+export const setSoundLogLevel = (key: string, level: "basic" | "full"): Promise<Setup> => invoke("set_sound_log_level", { key, level });
 export const queueSoundLog = (key: string): Promise<void> => invoke("queue_sound_log", { key });
 export const queueUpdateBuilds = (key: string): Promise<void> => invoke("queue_update_builds", { key });
 

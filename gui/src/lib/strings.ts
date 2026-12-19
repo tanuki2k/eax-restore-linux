@@ -69,6 +69,7 @@ export const detail = {
     text: (builds: string) => `Newer builds are available: ${builds}. Updating only replaces those files.`,
     button: "Update builds",
   },
+  heading: "Game profile",
   close: "Close",
   loading: "Loading the game…",
   store: { steam: "Steam", gog: "GOG" } as Record<string, string>,

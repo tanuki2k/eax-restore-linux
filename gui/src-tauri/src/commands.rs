@@ -309,6 +309,15 @@ pub fn set_sound_log(
 }
 
 #[tauri::command]
+pub fn set_sound_log_level(
+    state: State<'_, AppState>,
+    key: String,
+    level: String,
+) -> Result<crate::install::SetupDto, String> {
+    crate::install::set_sound_log_level(&state.sessions, &key, &level)
+}
+
+#[tauri::command]
 pub fn set_tick(
     state: State<'_, AppState>,
     key: String,

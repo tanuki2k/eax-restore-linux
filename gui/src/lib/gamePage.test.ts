@@ -7,6 +7,7 @@ const game = (over: Partial<GameDetail> = {}) =>
 const status = (over: Partial<GameStatus> = {}): GameStatus => ({
   gate: null,
   gate_lines: [],
+  on_rollback_build: false,
   problem: null,
   blocked: false,
   checks: [],

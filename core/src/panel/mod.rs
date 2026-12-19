@@ -294,6 +294,8 @@ pub struct Panel {
     /// What the player has the sound-log switch at on the game's page; it only
     /// changes the launcher when the changes are applied.
     pub sound_log_want: bool,
+    /// The level the player has chosen for it; only used where there are two.
+    pub sound_log_level_want: LogLevel,
     /// The player's home folder, for showing paths with ~.
     pub home: PathBuf,
     untested: bool,
@@ -393,6 +395,7 @@ impl Panel {
             sound_log_on: false,
             sound_log_level: None,
             sound_log_want: false,
+            sound_log_level_want: LogLevel::Basic,
             home: home.to_path_buf(),
             untested: ops::untested_from_env(),
             prefs,
@@ -1171,6 +1174,7 @@ impl Panel {
             .as_ref()
             .and_then(|t| changes::log_state(t).level());
         self.sound_log_want = self.sound_log_on;
+        self.sound_log_level_want = self.sound_log_level.unwrap_or(LogLevel::Basic);
         self.dsoal_row = None;
         self.place_dsoal_row();
         self.survey_settings(true);
@@ -1443,6 +1447,48 @@ impl Panel {
         true
     }
 
+    /// Stages the level the sound log will record at. Like the switch, nothing
+    /// is written until the changes are applied or the install runs.
+    pub fn set_sound_log_level(&mut self, level: LogLevel) -> bool {
+        if !self.has_sound_log_target() {
+            return false;
+        }
+        self.sound_log_level_want = level;
+        true
+    }
+
+    /// Whether the log has a Basic and a Full level for this game: DSOAL is
+    /// (or is about to be) its dsound.dll.
+    pub fn sound_log_has_levels(&self) -> bool {
+        if self.installed.is_some() {
+            self.has_dsoal_log()
+        } else {
+            self.plan().engine == Engine::Dsoal
+        }
+    }
+
+    /// The level the log will be set to: the chosen one where there are two,
+    /// the basic one where there's only one.
+    pub fn sound_log_level_staged(&self) -> LogLevel {
+        if self.sound_log_has_levels() {
+            self.sound_log_level_want
+        } else {
+            LogLevel::Basic
+        }
+    }
+
+    /// How the review words the log's state: "Off", "On", or "On (Full)".
+    fn sound_log_words(&self, level: Option<LogLevel>) -> String {
+        match level {
+            None => "Off".into(),
+            Some(l) if self.sound_log_has_levels() => format!(
+                "On ({})",
+                if l == LogLevel::Full { "Full" } else { "Basic" }
+            ),
+            Some(_) => "On".into(),
+        }
+    }
+
     /// Whether Apply has anything to do for an installed game.
     pub fn has_changes(&self) -> bool {
         let (lines, jobs) = self.changes();
@@ -1484,7 +1530,10 @@ impl Panel {
         let mut lines = plan.summary(&self.home);
         let sound_log = self.sound_log_want && self.has_sound_log_target();
         if sound_log {
-            lines.push(("Sound log".into(), "On".into()));
+            lines.push((
+                "Sound log".into(),
+                self.sound_log_words(Some(self.sound_log_level_staged())),
+            ));
         }
         // The page's own name for the setup, as its Speakers row shows it.
         for (label, value) in &mut lines {
@@ -1510,7 +1559,7 @@ impl Panel {
                 }];
                 // After the install, which puts DSOAL in place for the log to name.
                 if sound_log {
-                    jobs.push(Job::SoundLog(Some(LogLevel::Basic)));
+                    jobs.push(Job::SoundLog(Some(self.sound_log_level_staged())));
                 }
                 jobs
             },
@@ -1679,19 +1728,22 @@ impl Panel {
                 });
             }
         }
-        if self.installed.is_some()
-            && self.has_sound_log_target()
-            && self.sound_log_want != self.sound_log_on
-        {
-            let (from, to) = if self.sound_log_want {
-                ("Off", "On")
-            } else {
-                ("On", "Off")
-            };
-            lines.push(("Sound log".into(), format!("{from} → {to}")));
-            jobs.push(Job::SoundLog(
-                self.sound_log_want.then_some(LogLevel::Basic),
-            ));
+        if self.installed.is_some() && self.has_sound_log_target() {
+            let now = self
+                .sound_log_on
+                .then(|| self.sound_log_level.unwrap_or(LogLevel::Basic));
+            let want = self.sound_log_want.then(|| self.sound_log_level_staged());
+            if now != want {
+                lines.push((
+                    "Sound log".into(),
+                    format!(
+                        "{} → {}",
+                        self.sound_log_words(now),
+                        self.sound_log_words(want)
+                    ),
+                ));
+                jobs.push(Job::SoundLog(want));
+            }
         }
         (lines, jobs)
     }
@@ -2635,13 +2687,58 @@ mod tests {
         let r = p.review_install();
         assert!(r
             .lines
-            .contains(&("Sound log".to_string(), "On".to_string())));
+            .contains(&("Sound log".to_string(), "On (Basic)".to_string())));
         assert!(matches!(
             r.jobs.as_slice(),
             [Job::Install { .. }, Job::SoundLog(Some(LogLevel::Basic))]
         ));
+        p.set_sound_log_level(LogLevel::Full);
+        assert!(matches!(
+            p.review_install().jobs.as_slice(),
+            [Job::Install { .. }, Job::SoundLog(Some(LogLevel::Full))]
+        ));
         p.set_sound_log(false);
         assert_eq!(p.review_install().jobs.len(), 1);
+    }
+
+    #[test]
+    fn the_sound_log_level_is_staged_and_only_where_dsoal_has_two() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = installed(&tmp.path().join("home"));
+        use crate::engine::launcher::target::{Launcher, Target};
+        p.facts.launcher = Some(Target {
+            launcher: Launcher::Heroic,
+            file: tmp.path().join("1.json"),
+            id: "1".into(),
+        });
+        p.set_sound_log(true);
+        p.set_sound_log_level(LogLevel::Full);
+        // No DSOAL in the game folder, so there's only the basic level.
+        assert!(!p.sound_log_has_levels());
+        assert!(matches!(
+            p.changes().1.as_slice(),
+            [Job::SoundLog(Some(LogLevel::Basic))]
+        ));
+
+        std::fs::create_dir_all(&p.facts.game_dir).unwrap();
+        std::fs::write(p.facts.game_dir.join("dsoal-aldrv.dll"), "").unwrap();
+        let (lines, jobs) = p.changes();
+        assert!(lines.contains(&("Sound log".to_string(), "Off → On (Full)".to_string())));
+        assert!(matches!(
+            jobs.as_slice(),
+            [Job::SoundLog(Some(LogLevel::Full))]
+        ));
+
+        // Already on at Basic: choosing Full is a change, choosing Basic isn't.
+        p.sound_log_on = true;
+        p.sound_log_level = Some(LogLevel::Basic);
+        let (lines, _) = p.changes();
+        assert!(lines.contains(&(
+            "Sound log".to_string(),
+            "On (Basic) → On (Full)".to_string()
+        )));
+        p.set_sound_log_level(LogLevel::Basic);
+        assert!(!p.has_changes());
     }
 
     #[test]

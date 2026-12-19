@@ -6,6 +6,7 @@
 use crate::{model, state};
 use eax_restore::build_choice::BuildInfo;
 use eax_restore::engine::game_settings::{Category, Status};
+use eax_restore::engine::launcher::changes::LogLevel;
 use eax_restore::panel::{Check, Panel, RowKind};
 use eax_restore::prefs::Prefs;
 use serde::Serialize;
@@ -93,6 +94,10 @@ pub struct SetupDto {
     /// Whether the game's sound log is on, for a game that has the fix and a
     /// launcher to put the log in; None when there's no switch to show.
     pub sound_log: Option<bool>,
+    /// The log has a Basic and a Full level for this game.
+    pub sound_log_levels: bool,
+    /// The level chosen, "basic" or "full".
+    pub sound_log_level: &'static str,
     /// An installed game has changes to apply.
     pub changed: bool,
 }
@@ -150,6 +155,11 @@ fn setup(key: &str, p: &mut Panel) -> SetupDto {
         name: p.name.clone(),
         installed: p.installed.is_some(),
         sound_log: p.has_sound_log_target().then_some(p.sound_log_want),
+        sound_log_levels: p.has_sound_log_target() && p.sound_log_has_levels(),
+        sound_log_level: match p.sound_log_level_staged() {
+            LogLevel::Basic => "basic",
+            LogLevel::Full => "full",
+        },
         changed: p.installed.is_some() && p.has_changes(),
         gate: p.gate_lines(),
         problem: p.problem.clone(),
@@ -466,6 +476,24 @@ pub fn set_choice(
 pub fn set_sound_log(sessions: &Sessions, key: &str, on: bool) -> Result<SetupDto, String> {
     with_panel(sessions, key, |p| {
         if !p.set_sound_log(on) {
+            return Err("This game has no launcher settings to hold the sound log.".to_string());
+        }
+        Ok(setup(key, p))
+    })
+}
+
+pub fn set_sound_log_level(
+    sessions: &Sessions,
+    key: &str,
+    level: &str,
+) -> Result<SetupDto, String> {
+    let level = match level {
+        "basic" => LogLevel::Basic,
+        "full" => LogLevel::Full,
+        _ => return Err("That isn't a log level.".to_string()),
+    };
+    with_panel(sessions, key, |p| {
+        if !p.set_sound_log_level(level) {
             return Err("This game has no launcher settings to hold the sound log.".to_string());
         }
         Ok(setup(key, p))

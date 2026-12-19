@@ -82,6 +82,7 @@ pub fn run() {
             commands::set_choice,
             commands::set_tick,
             commands::set_sound_log,
+            commands::set_sound_log_level,
             commands::check_again,
             commands::close_install,
             commands::review_install,

@@ -121,6 +121,9 @@ pub struct StatusDto {
     /// "no_prefix", "linux_build" or "not_rolled_back".
     pub gate: Option<&'static str>,
     pub gate_lines: Vec<String>,
+    /// The store says the game is on the build its rollback leads to (the
+    /// beta branch, or a GOG build that keeps EAX), so the known issue is behind it.
+    pub on_rollback_build: bool,
     /// Something wrong with the game's folder that stops the install.
     pub problem: Option<String>,
     /// The engine would refuse a fresh install.
@@ -246,6 +249,14 @@ pub fn of(
             Gate::NotRolledBack => "not_rolled_back",
         }),
         gate_lines: p.gate_lines().unwrap_or_default(),
+        on_rollback_build: p.game.as_ref().is_some_and(|g| {
+            eax_restore::engine::prepare::on_rollback_build(
+                g,
+                p.facts.store,
+                &p.facts.beta_branch,
+                &p.facts.gog_build,
+            ) == Some(true)
+        }),
         problem: p.problem.clone(),
         blocked: p.blocked(),
         warnings: concerns(&p, &lines, Check::Warn),
@@ -306,6 +317,13 @@ mod tests {
             Some("DSOAL r693 · OpenAL Soft 1.25.2")
         );
         assert_eq!(ask(None), None, "no lookup, no offer");
+    }
+
+    #[test]
+    fn a_game_with_no_rollback_is_never_on_its_rollback_build() {
+        let w = world();
+        let s = status(&w.home, Some(&w.db), Prefs::default(), &w.key).unwrap();
+        assert!(!s.on_rollback_build);
     }
 
     #[test]
