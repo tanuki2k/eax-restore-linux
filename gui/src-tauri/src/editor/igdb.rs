@@ -1,3 +1,8 @@
+//! **Not used by the app for now.** Checked against Quake 4 and Deep Space Nine, IGDB added almost nothing a finished profile lacked, and it
+//! needs each contributor to register a Twitch application. PCGamingWiki, which the database already cites, has the same facts plus EAX
+//! notes, with no key. The front end (Settings group and the Fill panel) was removed; `git show 110abbf` has it if this comes back. The
+//! commands stay registered and tested so it can.
+//!
 //! IGDB, Twitch's games database, for filling in a profile: a description, the
 //! first Windows release date and the Steam and GOG ids.
 //!

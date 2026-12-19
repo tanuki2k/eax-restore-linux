@@ -673,27 +673,6 @@ export const submitText = {
 } as const;
 
 export const editorText = {
-  /** Fill from IGDB, on the General tab. */
-  igdb: {
-    button: "Fill from IGDB",
-    needsKey: "Add your IGDB details in Settings to use this.",
-    looking: "Looking on IGDB…",
-    nothing: "IGDB has no game with that name.",
-    pick: "Which game is it?",
-    from: (name: string) => `${name}${name.endsWith("s") ? "'" : "'s"} IGDB details`,
-    open: "Open on IGDB",
-    description: "Description",
-    released: "Release date",
-    steam: "Steam ID",
-    gog: "GOG ID",
-    now: "Now",
-    suggested: "IGDB says",
-    empty: "empty",
-    checkDate: "Check the release date against a second source before you keep it.",
-    apply: "Use the ticked ones",
-    cancel: "Cancel",
-    nothingNew: "IGDB has nothing new for this profile.",
-  },
   pageTitle: "Profile editor",
   banner: "Profile editor",
   bannerText: "Changes here edit game profiles. Your installed games aren't touched.",
@@ -1048,21 +1027,6 @@ export const appearance = {
   help: "Pick the colours the app uses. A theme applies straight away and is kept on this computer.",
   system: "Match my system",
   groups: { dark: "Dark", light: "Light" },
-} as const;
-
-/** Settings: the Twitch application IGDB needs, and the page that explains how to register one. */
-export const igdbSettings = {
-  heading: "IGDB",
-  intro: "Fills in a game's description, release date and store IDs from IGDB. It needs a free Twitch application of your own, and IGDB's guide shows",
-  guide: "how to register one",
-  guidePage: "https://api-docs.igdb.com/#account-creation",
-  clientId: "Client ID",
-  secret: "Client secret",
-  save: "Save",
-  checking: "Checking with Twitch…",
-  forget: "Forget",
-  saved: (id: string) => `Connected with client ID ${id}.`,
-  forgotten: "Forgotten.",
 } as const;
 
 export const editorSettings = {

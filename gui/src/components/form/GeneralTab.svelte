@@ -2,7 +2,6 @@
   import Section from "./Section.svelte";
   import SchemaField from "./SchemaField.svelte";
   import Button from "../ui/Button.svelte";
-  import IgdbPanel from "./IgdbPanel.svelte";
   import type { FormCtx } from "../../lib/form/ctx";
   import { property } from "../../lib/form/schema";
   import { hasStoreId } from "../../lib/form/layout";
@@ -21,7 +20,6 @@
     <Button disabled={move.disabled} title={move.why} onclick={move.run}>{move.label}</Button>
   </div>
 {/if}
-<IgdbPanel {ctx} />
 <Section title={p.game[0]} why={p.game[1]}>
   <SchemaField {ctx} schema={field("name")} name="name" path={["name"]} />
   <SchemaField {ctx} schema={field("description")} name="description" path={["description"]} />

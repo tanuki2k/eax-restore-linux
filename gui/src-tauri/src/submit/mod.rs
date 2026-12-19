@@ -85,16 +85,13 @@ pub fn github_url(url: &str) -> bool {
     url.starts_with("https://github.com/")
 }
 
-/// The pages Settings sends a player to for a free key, and (below) a game's own page on IGDB, which Fill from IGDB links to: IGDB's account guide and SteamGridDB's key page. They are listed whole, so
-/// the app can't be made to open anything else; the same addresses are in `strings.ts` (`igdbSettings.guidePage`, `artwork.keyPage`).
-const KEY_PAGES: [&str; 2] = [
-    "https://api-docs.igdb.com/#account-creation",
-    "https://www.steamgriddb.com/profile/preferences/api",
-];
+/// The one page Settings sends a player to outside GitHub: where to get a free SteamGridDB key. It is listed whole, so the app can't be
+/// made to open anything else; the same address is in `strings.ts` (`artwork.keyPage`).
+const KEY_PAGES: [&str; 1] = ["https://www.steamgriddb.com/profile/preferences/api"];
 
 /// Whether `open_url` may open this address.
 pub fn openable_url(url: &str) -> bool {
-    github_url(url) || KEY_PAGES.contains(&url) || url.starts_with("https://www.igdb.com/games/")
+    github_url(url) || KEY_PAGES.contains(&url)
 }
 
 /// Checks the saved profile again and, if it passes, sends it.
@@ -240,8 +237,7 @@ mod tests {
     }
 
     #[test]
-    fn the_two_key_pages_open_and_nothing_near_them_does() {
-        assert!(openable_url("https://api-docs.igdb.com/#account-creation"));
+    fn the_key_page_opens_and_nothing_near_it_does() {
         assert!(openable_url(
             "https://www.steamgriddb.com/profile/preferences/api"
         ));
@@ -249,13 +245,9 @@ mod tests {
             "https://github.com/tanuki2k/eax-restore-linux"
         ));
         assert!(!openable_url(
-            "https://api-docs.igdb.com/#account-creation.evil.example"
-        ));
-        assert!(!openable_url(
             "https://www.steamgriddb.com/profile/preferences/api?next=x"
         ));
-        assert!(openable_url("https://www.igdb.com/games/alpha-prime"));
-        assert!(!openable_url("https://www.igdb.com.evil.example/games/x"));
+        assert!(!openable_url("https://api-docs.igdb.com/#account-creation"));
         assert!(!openable_url("https://www.steamgriddb.com/"));
         assert!(!openable_url("file:///etc/passwd"));
     }

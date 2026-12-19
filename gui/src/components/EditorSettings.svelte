@@ -1,6 +1,5 @@
 <script lang="ts">
   import Section from "./ui/Section.svelte";
-  import IgdbSettings from "./IgdbSettings.svelte";
   import { onMount } from "svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { getEditor, setEditor, updateGameFiles, type EditorState } from "../lib/api";
@@ -100,7 +99,6 @@
   </Card>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </Section>
-{#if current?.enabled}<IgdbSettings />{/if}
 
 <style>
   .inline { display: flex; gap: 8px; padding-bottom: 9px; }
