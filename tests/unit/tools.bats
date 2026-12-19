@@ -150,3 +150,80 @@ _db_workdir() {
     [ "$status" -ne 0 ]
     [[ "$output" == *"not-listed.sh"* ]]
 }
+
+# ---- non_store: a copy that didn't come from a digital store ----------------
+
+@test "build-game-database: a non_store block sits beside stores in the built entry, not in it" {
+    local w; w="$(_db_workdir)"
+    echo '{"name":"Both","exe":"b.exe","compatibility":"unsupported","stores":{"steam":{"id":1},"non_store":{"compatibility":"verified"}},"eax":{"api":"directsound3d","problem":"Steam lost EAX."}}' > "$w/data/games/both.json"
+    run "$w/tools/build-game-database.sh"
+    [ "$status" -eq 0 ]
+    q() { jq -c ".games[] | select(.id == \"both\") | $1" "$w/game-database.json"; }
+    [ "$(q '.stores | keys')" == '["steam"]' ]
+    [ "$(q '.stores.steam.compatibility')" == '"unsupported"' ]
+    [ "$(q '.non_store.compatibility')" == '"verified"' ]
+}
+
+@test "build-game-database: a game with only a non_store block builds with an empty stores, as released scripts expect" {
+    local w; w="$(_db_workdir)"
+    echo '{"name":"Disc","exe":"d.exe","marker_files":["d.pak"],"compatibility":"verified","stores":{"non_store":{}},"eax":{"api":"directsound3d"}}' > "$w/data/games/disc.json"
+    run "$w/tools/build-game-database.sh"
+    [ "$status" -eq 0 ]
+    q() { jq -c ".games[] | select(.id == \"disc\") | $1" "$w/game-database.json"; }
+    [ "$(q '.stores')" == '{}' ]
+    [ "$(q '.non_store.compatibility')" == '"verified"' ]
+}
+
+@test "build-game-database: a non_store block needs exe, and a game with no other store needs marker_files too" {
+    local w; w="$(_db_workdir)"
+    echo '{"name":"NoExe","stores":{"steam":{"id":1},"non_store":{}},"eax":{"api":"openal"}}' > "$w/data/games/noexe.json"
+    echo '{"name":"NoMarkers","exe":"n.exe","stores":{"non_store":{}},"eax":{"api":"openal"}}' > "$w/data/games/nomarkers.json"
+    run "$w/tools/build-game-database.sh"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"noexe.json: non_store needs exe"* ]]
+    [[ "$output" == *"nomarkers.json: no steam or gog block, so non_store needs marker_files"* ]]
+}
+
+@test "build-game-database: a store's own patches list replaces the game's, an empty one hides it, no key inherits it" {
+    local w; w="$(_db_workdir)"
+    echo '{"name":"P","exe":"p.exe","patches":[{"title":"All","url":"https://example.org/all"}],
+           "stores":{"steam":{"id":1,"patches":[{"title":"Steam","description":"Only here.","url":"https://example.org/s"}]},
+                     "gog":{"id":2,"patches":[]},"non_store":{}},"eax":{"api":"openal"}}' > "$w/data/games/p.json"
+    run "$w/tools/build-game-database.sh"
+    [ "$status" -eq 0 ]
+    q() { jq -c ".games[] | select(.id == \"p\") | $1" "$w/game-database.json"; }
+    [ "$(q '.stores.steam.patch_list | map(.title)')" == '["Steam"]' ]
+    [ "$(q '.stores.gog.patch_list')" == '[]' ]
+    [ "$(q '.stores.gog | has("patches")')" == 'false' ]
+    [ "$(q '.non_store.patch_list | map(.title)')" == '["All"]' ]
+}
+
+@test "the schema accepts a non_store block, and refuses an id or rollback field in one" {
+    local w="$BATS_TEST_TMPDIR"
+    echo '{"name":"Ok","exe":"o.exe","stores":{"non_store":{"compatibility":"verified","official_patches":[{"title":"Patch","version":"1.1","url":"https://example.org/p"}]}},"eax":{"api":"openal"}}' > "$w/ok.json"
+    echo '{"name":"Bad","exe":"o.exe","stores":{"non_store":{"id":5,"rollback_steps":"x"}},"eax":{"api":"openal"}}' > "$w/bad.json"
+    check() { python3 -I - "$REPO_ROOT/data/schema.json" "$1" <<'PY'
+import json, sys
+from jsonschema import Draft202012Validator
+v = Draft202012Validator(json.load(open(sys.argv[1])))
+errs = list(v.iter_errors(json.load(open(sys.argv[2]))))
+print("\n".join(e.message for e in errs))
+sys.exit(1 if errs else 0)
+PY
+    }
+    run check "$w/ok.json"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    run check "$w/bad.json"
+    [ "$status" -ne 0 ]
+}
+
+@test "build-game-database: a verified non_store-only game still reads as rated to released scripts" {
+    local w; w="$(_db_workdir)"
+    echo '{"name":"Disc","exe":"d.exe","marker_files":["d.pak"],"stores":{"non_store":{"compatibility":"verified"}},"eax":{"api":"directsound3d"}}' > "$w/data/games/disc.json"
+    echo '{"name":"Unrated","exe":"u.exe","marker_files":["u.pak"],"stores":{"non_store":{}},"eax":{"api":"directsound3d"}}' > "$w/data/games/unrated.json"
+    run "$w/tools/build-game-database.sh"
+    [ "$status" -eq 0 ]
+    q() { jq -c ".games[] | select(.id == \"$1\") | $2" "$w/game-database.json"; }
+    [ "$(q disc '[.compatibility, .tested]')" == '["verified",null]' ]
+    [ "$(q unrated '[.compatibility, .tested]')" == '[null,false]' ]
+}

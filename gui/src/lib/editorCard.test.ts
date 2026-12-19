@@ -69,12 +69,29 @@ describe("profileCard", () => {
 
   it("carries the overview text for the shown store, and the store's own problem over the game's", () => {
     const c = profileCard(
-      { name: "A", description: "D", notes: "N", stores: { gog: { id: 1, delisted: true, store_details: "S", patches: "P", problem: "Own." } }, eax: { api: "openal", problem: "Game's.", fix: "Steps." } },
+      { name: "A", description: "D", notes: "N", patches: [{ title: "Game", url: "https://example.org/g" }], stores: { gog: { id: 1, delisted: true, store_details: "S", patches: [{ title: "P", description: "Does it.", url: "https://example.org/p" }, { title: "half typed", url: "" }], problem: "Own." } }, eax: { api: "openal", problem: "Game's.", fix: "Steps." } },
       "a",
       false,
     );
-    expect(c.about).toEqual({ description: "D", storeDetails: "S", delisted: "Delisted from GOG, but existing owners keep access.", patches: "P", notes: "N" });
+    expect(c.about).toEqual({ description: "D", storeDetails: "S", delisted: "Delisted from GOG, but existing owners keep access.", patches: [{ title: "P", description: "Does it.", url: "https://example.org/p" }], notes: "N" });
     expect(c.issue).toEqual({ problem: "Own.", fix: "Steps." });
     expect(profileCard({ eax: { problem: "Game's." } }, "a", false).issue.problem).toBe("Game's.");
+  });
+
+  it("lists a non-store copy's official patches first, and lets an empty list hide the game's", () => {
+    const game = {
+      name: "A",
+      patches: [{ title: "Game", url: "https://example.org/g" }],
+      stores: {
+        steam: { id: 1, patches: [] },
+        non_store: { official_patches: [{ title: "Patch 1.1", version: "1.1.1.0", url: "https://example.org/o" }] },
+      },
+    };
+    expect(profileStores(game)).toEqual(["steam", "non_store"]);
+    expect(profileCard(game, "a", false, "steam").about.patches).toEqual([]);
+    expect(profileCard(game, "a", false, "non_store").about.patches).toEqual([
+      { title: "Patch 1.1", description: "", url: "https://example.org/o", version: "1.1.1.0", official: true },
+      { title: "Game", description: "", url: "https://example.org/g" },
+    ]);
   });
 });

@@ -3,6 +3,7 @@
   import GeneralTab from "./GeneralTab.svelte";
   import EaxTab from "./EaxTab.svelte";
   import StoresTab from "./StoresTab.svelte";
+  import PatchesTab from "./PatchesTab.svelte";
   import CompatTab from "./CompatTab.svelte";
   import OpenalTab from "./OpenalTab.svelte";
   import GameTab from "./GameTab.svelte";
@@ -11,7 +12,7 @@
   import type { Schema } from "../../lib/api";
   import type { FormCtx, Question } from "../../lib/form/ctx";
   import { parseProblem, pathKey, prune, sectionOf, type Path, type Section } from "../../lib/form/paths";
-  const ICON: Record<Section, IconName> = { general: "general", eax: "speaker", stores: "store", compat: "shield", openal: "wave", game: "settings" };
+  const ICON: Record<Section, IconName> = { general: "general", eax: "speaker", stores: "store", patches: "patch", compat: "shield", openal: "wave", game: "settings" };
   import { SECTIONS, tabCount, type StoreTab } from "../../lib/form/layout";
   import { unsavedFields } from "../../lib/form/marks";
   import { editorText } from "../../lib/strings";
@@ -41,7 +42,7 @@
     move?: { label: string; disabled: boolean; why: string; run: () => void };
     onask: (q: Question) => void;
     /** Called when the Stores tab moves to a store, so the preview beside the form can follow. */
-    onstore?: (k: "steam" | "gog") => void;
+    onstore?: (k: "steam" | "gog" | "non_store") => void;
     onchange: () => void;
   } = $props();
 
@@ -52,9 +53,9 @@
   // svelte-ignore state_referenced_locally
   if (!(game.stores as Record<string, unknown> | undefined)?.steam && (game.stores as Record<string, unknown> | undefined)?.gog) store = "gog";
   // svelte-ignore state_referenced_locally
-  if (Object.keys((game.stores as object | undefined) ?? {}).length === 0 && (game.marker_files as unknown[] | undefined)?.length) store = "sideloaded";
+  if (!(game.stores as Record<string, unknown> | undefined)?.steam && !(game.stores as Record<string, unknown> | undefined)?.gog && (game.stores as Record<string, unknown> | undefined)?.non_store) store = "non_store";
   $effect(() => {
-    if (store !== "sideloaded") onstore?.(store);
+    onstore?.(store);
   });
   // Settings are mounted the first time they're opened and then kept, with whatever is half typed in them.
   let seenGame = $state(false);
@@ -145,6 +146,8 @@
         <EaxTab ctx={fctx} />
       {:else if section === "stores"}
         <StoresTab ctx={fctx} bind:store />
+      {:else if section === "patches"}
+        <PatchesTab ctx={fctx} />
       {:else if section === "compat"}
         <CompatTab ctx={fctx} />
       {:else if section === "openal"}

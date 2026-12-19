@@ -38,9 +38,8 @@
   const kept = libraryView(preset);
 
   const filters = (v: View) => ({ view: v, query: kept.query, ratings: kept.rating ? [kept.rating as Card["rating"]] : [], stores: kept.store ? [kept.store] : [], launchers: kept.launcher ? [kept.launcher] : [] });
-  const stores = $derived([...new Set(games.map((g) => g.store).filter((s): s is string => !!s))].sort());
+  const stores = $derived([...new Set(games.map((g) => g.store ?? (g.manual ? "" : "non_store")).filter(Boolean))].sort());
   const origins = $derived([
-    ...(games.some((g) => !g.store && !g.manual) ? [{ id: "retail", text: library.retail }] : []),
     ...(games.some((g) => g.manual) ? [{ id: "manual", text: library.manual }] : []),
   ]);
   const launchers = $derived([...new Set(games.map((g) => g.via).filter((l): l is string => !!l))].sort());

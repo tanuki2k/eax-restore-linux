@@ -61,4 +61,4 @@ export const ALSOFT_CHOICES: Record<string, string[]> = {
 };
 
 /** Fields that hold a paragraph, so they get a text area. */
-export const LONG_TEXT = /^(description|notes|reason|problem|fix|store_details|patches|follow_up)$/;
+export const LONG_TEXT = /^(description|notes|reason|problem|fix|store_details|follow_up)$/;

@@ -29,6 +29,19 @@ export function rowFromSource(s: unknown): SourceRow {
   return { title: "", url: "" };
 }
 
+export type PatchRow = { title: string; description: string; url: string };
+
+/** A patch's description is left out of the file when it's empty. */
+export function patchFromRow(r: PatchRow): { title: string; description?: string; url: string } {
+  return r.description.trim() === "" ? { title: r.title, url: r.url } : { title: r.title, description: r.description, url: r.url };
+}
+
+export function rowFromPatch(p: unknown): PatchRow {
+  const o = typeof p === "object" && p !== null ? (p as Record<string, unknown>) : {};
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  return { title: str(o.title), description: str(o.description), url: str(o.url) };
+}
+
 /** The schema's address rule: http or https, no spaces. */
 export const isUrl = (v: string): boolean => /^https?:\/\/\S+$/.test(v);
 

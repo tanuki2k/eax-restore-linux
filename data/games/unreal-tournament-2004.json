@@ -8,14 +8,12 @@
     "steam": {
       "id": 13230,
       "delisted": true,
-      "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale.",
-      "patches": "OldUnreal's patches add a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other."
+      "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale."
     },
     "gog": {
       "id": 1207658691,
       "delisted": true,
-      "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale.",
-      "patches": "OldUnreal's patches add a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other."
+      "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale."
     }
   },
   "eax": { "api": "openal", "versions": ["3.0", "5.0"] },
@@ -37,6 +35,13 @@
       }
     ]
   },
+  "patches": [
+    {
+      "title": "OldUnreal's UT2004 patch",
+      "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+      "url": "https://github.com/OldUnreal/UT2004Patches"
+    }
+  ],
   "sources": [
     { "title": "OldUnreal", "url": "https://www.oldunreal.com" },
     {

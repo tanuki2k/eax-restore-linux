@@ -85,7 +85,8 @@ export interface GameDetail {
   store_id: string;
   delisted: boolean;
   store_details: string;
-  patches: string;
+  /** The publisher's official updates (with a version) come first, then the community patches. */
+  patches: { title: string; description: string; url: string; version: string; official: boolean }[];
   problem: string;
   fix: string;
   rollback: boolean;
@@ -144,6 +145,7 @@ export const deletePrefix = (key: string): Promise<void> => invoke("delete_prefi
 export const getGame = (key: string): Promise<GameDetail> => invoke("get_game", { key });
 export const gameStatus = (key: string, again = false): Promise<GameStatus> => invoke("game_status", { key, again });
 export const openSource = (key: string, index: number): Promise<void> => invoke("open_source", { key, index });
+export const openPatch = (key: string, index: number): Promise<void> => invoke("open_patch", { key, index });
 
 export interface SettingOption {
   label: string;

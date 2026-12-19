@@ -10,7 +10,7 @@
   import { markerPaths, type Schema } from "../../lib/api";
   import type { FormCtx } from "../../lib/form/ctx";
   import { ALSOFT_CHOICES, BASES, BASE_HELP, human } from "../../lib/form/labels";
-  import { fileName, idValue, isUrl, joinLocation, rowFromSource, sourceFromRow, splitLocation } from "../../lib/form/rows";
+  import { fileName, idValue, isUrl, joinLocation, patchFromRow, rowFromPatch, rowFromSource, sourceFromRow, splitLocation } from "../../lib/form/rows";
   import { isUnsaved, revertAt } from "../../lib/form/unsaved";
   import { getAt, pathKey, setAt, stableJson, type Path } from "../../lib/form/paths";
   import { fieldKind, noneLabel, resolveRef } from "../../lib/form/schema";
@@ -85,9 +85,9 @@
   // A value that isn't one of the known choices stays selectable, so opening a profile never silently changes it.
   const withCurrent = (known: string[]) => (typeof value === "string" && value && !known.includes(value) ? [...known, value] : known);
   const names = $derived((t.choices as Record<string, Record<string, string>>)[id] ?? {});
-  const route = $derived(name === "locations" ? "locations" : name === "sources" ? "sources" : alsoft ? "choice" : kind);
+  const route = $derived(name === "locations" ? "locations" : name === "sources" ? "sources" : name === "patches" ? "patches" : alsoft ? "choice" : kind);
 
-  const isList = $derived(route === "locations" || route === "sources" || route === "list");
+  const isList = $derived(route === "locations" || route === "sources" || route === "patches" || route === "list");
   const isControl = $derived(["choice", "enum", "integer", "text", "long"].includes(route));
   // In a list only the rows that differ light up; a control carries its own mark; the rest get the box.
   const mark = $derived(!unsaved ? "none" : ctx.boxed ? "box" : isList ? "none" : isControl ? "input" : "box");
@@ -138,6 +138,26 @@
         />
       {/snippet}
     </ListField>
+  {:else if route === "patches"}
+    <ListField items={list} blank={{ title: "", url: "" }} addLabel={t.addPatch} reorder onchange={(next) => set(next)}>
+      {#snippet row(item, update, i)}
+        {@const r = rowFromPatch(item)}
+        <div class="patch">
+          <input type="text" class:changed={rowClass(i)} aria-label={t.patchTitle} placeholder={t.patchTitle} value={r.title} oninput={(e) => update(patchFromRow({ ...r, title: e.currentTarget.value }))} />
+          <input
+            type="text"
+            class:changed={rowClass(i)}
+            class:bad={r.url !== "" && !isUrl(r.url)}
+            title={r.url !== "" && !isUrl(r.url) ? t.badUrl : ""}
+            aria-label={t.patchUrl}
+            placeholder={t.sourceUrl}
+            value={r.url}
+            oninput={(e) => update(patchFromRow({ ...r, url: e.currentTarget.value }))}
+          />
+          <textarea class:changed={rowClass(i)} rows="2" maxlength="300" aria-label={t.patchDescription} placeholder={t.patchDescription} value={r.description} oninput={(e) => update(patchFromRow({ ...r, description: e.currentTarget.value }))}></textarea>
+        </div>
+      {/snippet}
+    </ListField>
   {:else if route === "list"}
     <ListField items={list} blank={""} addLabel={t.addItem} reorder onchange={(next) => set(next)}>
       {#snippet row(item, update, i)}
@@ -177,4 +197,11 @@
 <style>
   .pick { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
   .pick .bad { color: var(--red); font-size: var(--fs-small); }
+  /* A patch is a name and an address side by side, with what it does under both. */
+  .patch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 6px; width: 100%; }
+  .patch textarea { grid-column: 1 / -1; }
+  .patch input.bad { border-color: var(--red); }
+  @container page (max-width: 640px) {
+    .patch { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

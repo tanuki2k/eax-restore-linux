@@ -53,7 +53,15 @@ fn with_obj(v: &Value, f: impl FnOnce(Obj) -> Obj) -> Value {
 
 fn normalize_store(v: &Value) -> Value {
     with_obj(v, |o| {
+        // An empty patches list is kept: it hides the game's list for this store.
+        let no_patches = o
+            .get("patches")
+            .and_then(Value::as_array)
+            .is_some_and(Vec::is_empty);
         let mut o = drop_empty(o);
+        if no_patches {
+            o.insert("patches".into(), Value::Array(Vec::new()));
+        }
         if o.get("delisted") == Some(&Value::Bool(false)) {
             o.shift_remove("delisted");
         }
@@ -76,6 +84,7 @@ fn normalize_store(v: &Value) -> Value {
                 "companion_apps",
                 "store_details",
                 "patches",
+                "official_patches",
             ],
         )
     })
@@ -172,7 +181,7 @@ pub fn normalize(game: &Value) -> Value {
                     .into_iter()
                     .map(|(k, v)| (k, normalize_store(&v)))
                     .collect();
-                order_keys(s, &["steam", "gog"])
+                order_keys(s, &["steam", "gog", "non_store"])
             })
         });
         update(&mut o, "eax", normalize_eax);
@@ -192,6 +201,7 @@ pub fn normalize(game: &Value) -> Value {
                 "eax",
                 "install",
                 "game_config",
+                "patches",
                 "sources",
                 "notes",
             ],
@@ -305,6 +315,15 @@ pub fn canonical(game: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stores_empty_patch_list_survives_and_non_store_goes_last() {
+        let game = json!({"name": "x", "stores": {"non_store": {}, "gog": {"id": 2, "patches": []}, "steam": {"id": 1}}});
+        let out = normalize(&game);
+        assert_eq!(out["stores"]["gog"]["patches"], json!([]));
+        let keys: Vec<_> = out["stores"].as_object().unwrap().keys().cloned().collect();
+        assert_eq!(keys, ["steam", "gog", "non_store"]);
+    }
     use serde_json::{json, Map};
     use std::path::{Path, PathBuf};
     use std::process::Command;

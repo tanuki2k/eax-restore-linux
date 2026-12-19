@@ -182,7 +182,9 @@
 
 
 <style>
-  .page { padding: 24px 28px 40px; }
+  /* Tight at the bottom and under the step bar, so the finished summary fits the pop-up without scrolling. */
+  .page { padding: 24px 28px 16px; }
+  .page > :global(ol) { margin-bottom: 16px; }
   .fail { color: var(--red); }
   .bar { height: 6px; margin: 14px 0 0; border-radius: 3px; background: var(--panel2); overflow: hidden; }
   .fill { height: 100%; background: var(--brass); transition: width 0.3s; }

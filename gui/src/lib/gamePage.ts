@@ -164,7 +164,7 @@ export type FactsOf = Pick<
 export function facts(card: Pick<GameCard, "rating">, game: FactsOf): Fact[] {
   const list: Fact[] = [{ id: "compat", label: t.facts.compat, value: strings.rating[card.rating], tone: card.rating }];
   if (game.released) list.push({ id: "released", label: t.facts.released, value: formatReleased(game.released) });
-  if (game.store) list.push({ id: "id", label: t.facts.id, value: game.store_id });
+  if (game.store && game.store_id) list.push({ id: "id", label: t.facts.id, value: game.store_id });
   list.push({ id: "eax", label: t.facts.versions, value: game.eax_versions.join(", ") || t.none, note: eaxNote(card.rating, game) });
   if (game.eax_api) {
     const system = game.sound_system ? ` (${t.soundSystem[game.sound_system] ?? game.sound_system})` : "";

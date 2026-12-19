@@ -346,6 +346,8 @@ pub fn installed(home: &Path) -> Vec<Installed> {
             let (steam, gog) = match t.store {
                 StoreKind::Steam => (Some(t.id), None),
                 StoreKind::Gog => (None, Some(t.id)),
+                // A launcher title always comes from a store.
+                StoreKind::NonStore => (None, None),
             };
             let icon = crate::icons::icon_for_ids(home, steam, gog)
                 .or_else(|| crate::artwork::cover_for_ids(home, steam, gog, None))

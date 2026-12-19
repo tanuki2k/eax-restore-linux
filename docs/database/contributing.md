@@ -32,7 +32,7 @@ CI checks every file against the schema, checks that it's formatted, and checks 
 ## Two rules
 
 > [!IMPORTANT]
-> * Only add a store `id` you've checked against the store's own page or API. A wrong ID points the script at somebody else's prefix. A game never sold on Steam or GOG has no `stores`; see [sideloaded games](game-file-reference.md#sideloaded-games).
+> * Only add a store `id` you've checked against the store's own page or API. A wrong ID points the script at somebody else's prefix. A game never sold on Steam or GOG gets a `non_store` block instead; see [`stores.non_store`](game-file-reference.md#storesnon_store).
 > * Leave a field out when it's empty or at its default. These files have no `null`s. The formatter drops empty fields and each field's default, though a setting's `verified: false` is accepted and kept as written.
 
 ## A game file

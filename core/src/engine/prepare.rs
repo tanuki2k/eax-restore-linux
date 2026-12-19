@@ -111,6 +111,8 @@ pub fn on_rollback_build(
             (!s.rollback_builds.is_empty() && !gog_build.is_empty())
                 .then(|| s.rollback_builds.iter().any(|b| b == gog_build))
         }
+        // A non-store copy has no rollback.
+        Store::NonStore => None,
     }
 }
 
@@ -346,7 +348,7 @@ pub fn gather_via(
         let store = match f.profile_store() {
             Some(Store::Steam) => g.stores.steam.as_ref(),
             Some(Store::Gog) => g.stores.gog.as_ref(),
-            None => None,
+            Some(Store::NonStore) | None => g.non_store.as_ref(),
         };
         f.profile_api = store
             .and_then(|s| s.api.clone())
@@ -408,6 +410,16 @@ impl Facts {
     /// launcher's: a GOG copy added to Steam as a shortcut is a GOG build.
     pub fn profile_store(&self) -> Option<Store> {
         self.identified.as_ref().map(|i| i.store).or(self.store)
+    }
+
+    /// The store this copy's profile is read from: its own, else the
+    /// non-store block when the game has one, else Steam's as before.
+    pub fn settings_store(&self, game: &Game) -> Store {
+        self.profile_store().unwrap_or(if game.non_store.is_some() {
+            Store::NonStore
+        } else {
+            Store::Steam
+        })
     }
 
     /// What `confirm_continue_if_eax_impossible` asks about for this game.

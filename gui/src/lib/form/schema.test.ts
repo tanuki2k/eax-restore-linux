@@ -32,7 +32,7 @@ describe("fieldKind", () => {
   });
 
   it("gives paragraphs a text area", () => {
-    for (const k of ["description", "notes", "reason", "problem", "fix", "store_details", "patches", "follow_up"]) {
+    for (const k of ["description", "notes", "reason", "problem", "fix", "store_details", "follow_up"]) {
       expect(fieldKind(root, { type: "string" }, k)).toBe("long");
     }
     expect(fieldKind(root, { type: "string" }, "title")).toBe("text");

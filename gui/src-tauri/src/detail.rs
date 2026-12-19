@@ -14,6 +14,18 @@ pub struct SourceInfo {
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct PatchInfo {
+    pub title: String,
+    pub description: String,
+    pub url: String,
+    /// The version an official patch brings the game to; empty for a community one.
+    pub version: String,
+    /// The publisher's own update, which a non-store copy lists apart from the
+    /// community patches.
+    pub official: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct FileChange {
     pub name: String,
     /// Where the file is, as `describe` words it; empty when the database doesn't say.
@@ -61,7 +73,7 @@ pub struct GameDetail {
     pub store_id: String,
     pub delisted: bool,
     pub store_details: String,
-    pub patches: String,
+    pub patches: Vec<PatchInfo>,
     pub problem: String,
     /// Extra steps from the database.
     pub fix: String,
@@ -143,10 +155,16 @@ fn source(s: &Source) -> SourceInfo {
 
 /// The address of source number `index`, if it's a web page.
 pub fn source_url(d: &GameDetail, index: usize) -> Result<&str, String> {
-    d.sources
-        .get(index)
-        .map(|s| s.url.as_str())
-        .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+    web_page(d.sources.get(index).map(|s| s.url.as_str()))
+}
+
+/// The address of patch number `index`, if it's a web page.
+pub fn patch_url(d: &GameDetail, index: usize) -> Result<&str, String> {
+    web_page(d.patches.get(index).map(|p| p.url.as_str()))
+}
+
+fn web_page(url: Option<&str>) -> Result<&str, String> {
+    url.filter(|u| u.starts_with("https://") || u.starts_with("http://"))
         .ok_or_else(|| "The page couldn't be opened.".to_string())
 }
 
@@ -156,8 +174,11 @@ fn shown_store<'a>(e: &Entry, g: &'a Game) -> Option<&'a str> {
     let sold = g.store_list();
     e.store
         .map(StoreKind::key)
-        .filter(|k| sold.iter().any(|(s, _)| s == k))
+        .filter(|k| {
+            sold.iter().any(|(s, _)| s == k) || (*k == "non_store" && g.non_store.is_some())
+        })
         .or_else(|| sold.first().map(|(k, _)| *k))
+        .or_else(|| g.non_store.as_ref().map(|_| "non_store"))
 }
 
 /// The audio API this copy uses, where the database says.
@@ -181,6 +202,7 @@ pub fn detail(e: &Entry) -> GameDetail {
     let store = g.store(shown);
     let kind = shown.map(|k| match k {
         "gog" => StoreKind::Gog,
+        "non_store" => StoreKind::NonStore,
         _ => StoreKind::Steam,
     });
     let api = copy_api(e).unwrap_or_default();
@@ -203,10 +225,31 @@ pub fn detail(e: &Entry) -> GameDetail {
         eax_versions: g.eax.versions.clone(),
         sound_system: g.eax.sound_system.clone(),
         store: shown.map(str::to_string),
-        store_id: store.map(|s| s.id.to_string()).unwrap_or_default(),
+        store_id: store
+            .filter(|_| shown != Some("non_store"))
+            .map(|s| s.id.to_string())
+            .unwrap_or_default(),
         delisted: store.is_some_and(|s| s.delisted),
         store_details: store.map(|s| s.store_details.clone()).unwrap_or_default(),
-        patches: store.map(|s| s.patches.clone()).unwrap_or_default(),
+        patches: store
+            .into_iter()
+            .flat_map(|s| s.official_patches.iter())
+            .map(|p| PatchInfo {
+                title: p.title.clone(),
+                description: String::new(),
+                url: p.url.clone(),
+                version: p.version.clone(),
+                official: true,
+            })
+            .chain(g.patches(shown).iter().map(|p| PatchInfo {
+                title: p.title.clone(),
+                description: p.description.clone(),
+                url: p.url.clone(),
+                version: String::new(),
+                official: false,
+            }))
+            .filter(|p| !p.url.is_empty())
+            .collect(),
         problem: g.problem(shown).to_string(),
         fix: g.fix(shown).to_string(),
         rollback: g.has_rollback(shown),
@@ -251,10 +294,14 @@ mod tests {
     const TWO_STORES: &str = r#"{"games":[{
         "id":"deus-ex","name":"Deus Ex","description":"A cyberpunk RPG.","released":"2000-06-23",
         "notes":"Run the launcher once.",
+        "patches":[{"title":"Everywhere","url":"file:///etc/passwd"},{"title":"Wiki fix","url":"https://example.org/w"}],
         "eax":{"api":"directsound3d","versions":["2.0"],"problem":"Reverb is thin."},
         "stores":{
-          "steam":{"id":6910,"store_details":"Steam copy.","patches":"1.112fm"},
+          "steam":{"id":6910,"store_details":"Steam copy.",
+            "patch_list":[{"title":"1.112fm","description":"Fixes the Steam build.","url":"https://example.org/f"}]},
           "gog":{"id":1207658,"problem":"GOG-only problem.","delisted":true,"api":"openal"}},
+        "non_store":{"compatibility":"verified","patch_list":[],
+          "official_patches":[{"title":"Patch 1.1","version":"1.1.1.0","url":"https://example.org/o"}]},
         "install":{"tweaks":["directmusic"],"alsoft_ini":{"reverb":{"boost":"6"}}},
         "game_config":{
           "files":{"a.ini":{"format":"ini","locations":["game_exe:a.ini"]}},
@@ -282,13 +329,27 @@ mod tests {
         assert_eq!(d.store_details, "");
         assert_eq!(d.problem, "GOG-only problem.");
         assert_eq!(d.restore_with.as_deref(), Some("OpenAL Soft"));
+        assert_eq!(d.patches.len(), 2, "no list of its own, so the game's");
+        assert_eq!(d.patches[1].title, "Wiki fix");
 
         let d = detail(&entry(Some(StoreKind::Steam)));
         assert_eq!(d.store_details, "Steam copy.");
-        assert_eq!(d.patches, "1.112fm");
+        assert_eq!(d.patches.len(), 1, "its own list replaces the game's");
+        assert_eq!(d.patches[0].title, "1.112fm");
+        assert_eq!(d.patches[0].description, "Fixes the Steam build.");
         assert_eq!(d.problem, "Reverb is thin.");
         assert_eq!(d.restore_with.as_deref(), Some("DSOAL + OpenAL Soft"));
         assert!(!d.delisted);
+    }
+
+    #[test]
+    fn a_non_store_copy_shows_its_official_patches_and_not_the_games_community_list() {
+        let d = detail(&entry(Some(StoreKind::NonStore)));
+        assert_eq!(d.store.as_deref(), Some("non_store"));
+        assert_eq!(d.store_id, "", "a non-store copy has no ID to show");
+        assert_eq!(d.patches.len(), 1, "its empty list hides the game's");
+        assert!(d.patches[0].official);
+        assert_eq!(d.patches[0].version, "1.1.1.0");
     }
 
     #[test]
@@ -336,6 +397,14 @@ mod tests {
         assert!(source_url(&d, 2).is_err());
         d.sources[0].url = "file:///etc/passwd".into();
         assert!(source_url(&d, 0).is_err());
+    }
+
+    #[test]
+    fn only_a_web_patch_can_be_opened() {
+        let d = detail(&entry(Some(StoreKind::Gog)));
+        assert!(patch_url(&d, 0).is_err(), "a file: address is refused");
+        assert_eq!(patch_url(&d, 1).unwrap(), "https://example.org/w");
+        assert!(patch_url(&d, 2).is_err());
     }
 
     #[test]

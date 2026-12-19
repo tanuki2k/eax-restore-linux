@@ -68,11 +68,11 @@ for f in "${all_files[@]}"; do
         (if .tested != null then "\($f): tested is replaced by compatibility" else empty end),
         ([(.game_config.audio_settings // []) + (.game_config.optional_settings // []) | .[] | select(has("tested")) | .title]
             | if length > 0 then "\($f): settings use tested, which is now verified: \(join(", "))" else empty end),
-        (if (.stores // {}) != {} or ($f | startswith("data/drafts/")) then empty
-         elif (.exe // "") == "" or (.marker_files // []) == []
-         then "\($f): no stores, so it needs exe and marker_files to be found by"
-         elif (.compatibility == "playable" or .compatibility == "unsupported") and (.eax.problem // "") == ""
-         then "\($f): it is \(.compatibility), so it needs eax.problem saying what'\''s wrong"
+        (if $f | startswith("data/drafts/") then empty
+         elif (.stores // {}) == {} then "\($f): no stores, so it needs stores.non_store (with exe and marker_files) or a steam or gog block"
+         elif (.stores.non_store != null) and (.exe // "") == "" then "\($f): non_store needs exe, to find the game by"
+         elif (.stores.non_store != null) and .stores.steam == null and .stores.gog == null and (.marker_files // []) == []
+         then "\($f): no steam or gog block, so non_store needs marker_files"
          else empty end),
         (. as $g | (.stores // {}) | to_entries[]
             | (.value.compatibility // $g.compatibility) as $c

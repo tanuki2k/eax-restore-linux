@@ -8,7 +8,13 @@
     "steam": {
       "id": 211740,
       "store_details": "The original build, without the NewDark engine patch.",
-      "patches": "T2Fix bundles the NewDark engine patch along with a range of modern-system fixes, and is worth installing alongside EAX."
+      "patches": [
+        {
+          "title": "T2Fix",
+          "description": "Bundles the NewDark engine with a range of modern-system fixes, and is worth installing alongside EAX.",
+          "url": "https://www.moddb.com/mods/t2fix"
+        }
+      ]
     },
     "gog": {
       "id": 1207659001,

@@ -123,6 +123,8 @@ describe("sectionOf and pathKey", () => {
     expect(sectionOf(["eax", "api"])).toBe("eax");
     expect(sectionOf(["compatibility"])).toBe("eax");
     expect(sectionOf(["stores", "steam", "id"])).toBe("stores");
+    expect(sectionOf(["patches", 0, "url"])).toBe("patches");
+    expect(sectionOf(["stores", "steam", "patches", 1, "title"])).toBe("patches");
     expect(sectionOf(["install", "tweaks", 0])).toBe("compat");
     expect(sectionOf(["install", "tweaks", "expand_audio_limits"])).toBe("openal");
     expect(sectionOf(["install", "alsoft_ini", "reverb", "boost"])).toBe("openal");

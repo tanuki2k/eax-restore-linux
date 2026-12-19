@@ -15,6 +15,8 @@ pub const MANIFEST_NAME: &str = crate::engine::manifest::FILE_NAME;
 pub enum StoreKind {
     Steam,
     Gog,
+    /// A copy that came from no store: a disc, or a community build.
+    NonStore,
 }
 
 impl StoreKind {
@@ -23,6 +25,7 @@ impl StoreKind {
         match self {
             StoreKind::Steam => "steam",
             StoreKind::Gog => "gog",
+            StoreKind::NonStore => "non_store",
         }
     }
 }
@@ -510,6 +513,9 @@ struct Candidate {
     store: Option<StoreKind>,
     id: String,
     name: String,
+    /// The Steam copy of a game that also has a non-store block: the one a
+    /// copy inside a Steam library is.
+    steam: Option<String>,
 }
 
 /// What a launcher game with no store ID of its own is matched against. A port
@@ -518,7 +524,7 @@ struct Candidate {
 pub struct Matcher {
     /// Games with `marker_files`.
     marked: Vec<(Candidate, Vec<String>)>,
-    /// Lowercased exe to the games without markers. A retail-only game is
+    /// Lowercased exe to the games without markers. A game with only a non-store copy is
     /// never matched by its exe alone.
     by_exe: std::collections::BTreeMap<String, Vec<Candidate>>,
 }
@@ -551,19 +557,27 @@ impl Matcher {
     pub fn new(games: &[crate::db::Game]) -> Self {
         let mut m = Matcher::default();
         for g in games {
-            let (store, id) = match (&g.stores.gog, &g.stores.steam) {
-                (Some(s), _) => (Some(StoreKind::Gog), s.id.to_string()),
-                (None, Some(s)) => (Some(StoreKind::Steam), s.id.to_string()),
-                (None, None) => (None, g.id.clone()),
+            // As the script's key: the non-store copy when the game has that
+            // block, else GOG's, else Steam's.
+            let (store, id) = match (&g.non_store, &g.stores.gog, &g.stores.steam) {
+                (Some(_), _, _) => (Some(StoreKind::NonStore), g.id.clone()),
+                (None, Some(s), _) => (Some(StoreKind::Gog), s.id.to_string()),
+                (None, None, Some(s)) => (Some(StoreKind::Steam), s.id.to_string()),
+                (None, None, None) => (None, g.id.clone()),
             };
             let c = Candidate {
                 store,
                 id,
                 name: g.name.clone(),
+                steam: g
+                    .non_store
+                    .as_ref()
+                    .and(g.stores.steam.as_ref())
+                    .map(|s| s.id.to_string()),
             };
             if !g.marker_files.is_empty() {
                 m.marked.push((c, g.marker_files.clone()));
-            } else if !g.exe.is_empty() && c.store.is_some() {
+            } else if !g.exe.is_empty() && (g.stores.steam.is_some() || g.stores.gog.is_some()) {
                 m.by_exe.entry(g.exe.to_lowercase()).or_default().push(c);
             }
         }
@@ -601,7 +615,16 @@ impl Matcher {
                 found.retain(|c| name(&c.name) == want);
             }
         }
-        found.into_iter().map(|c| (c.store, c.id.clone())).collect()
+        // A copy inside a Steam library is Steam's, even for a game that also has a
+        // non-store block.
+        let in_steam = under_steamapps(dir);
+        found
+            .into_iter()
+            .map(|c| match (&c.steam, in_steam) {
+                (Some(id), true) => (Some(StoreKind::Steam), id.clone()),
+                _ => (c.store, c.id.clone()),
+            })
+            .collect()
     }
 
     /// The database ids of the games whose markers are in `dir`.
@@ -1713,7 +1736,7 @@ pub(crate) mod tests {
         w.write("Games/DS9/system/ds9.u", "");
         let db = Database::parse(
             r#"{"games":[
-                {"id":"ds9","name":"The Fallen","exe":"other.exe","marker_files":["DS9.u","Maps/M01.unr"]},
+                {"id":"ds9","name":"The Fallen","exe":"other.exe","marker_files":["DS9.u","Maps/M01.unr"],"non_store":{}},
                 {"id":"a","name":"Alpha","exe":"shared.exe","stores":{"gog":{"id":1}}},
                 {"id":"b","name":"Beta","exe":"shared.exe","stores":{"gog":{"id":2}}}]}"#,
         )
@@ -1724,7 +1747,7 @@ pub(crate) mod tests {
         w.write("Games/DS9/system/maps/m01.unr", "");
         assert_eq!(
             m.matches(&dir, "renamed.exe", ""),
-            [(None, "ds9".to_string())]
+            [(Some(StoreKind::NonStore), "ds9".to_string())]
         );
         let empty = w.p("Games");
         assert_eq!(m.matches(&empty, "shared.exe", "").len(), 2);

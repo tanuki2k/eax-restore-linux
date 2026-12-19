@@ -73,6 +73,7 @@ fn lookup(db: &Database, game: &Game) -> Option<(Store, String)> {
         let s = match store {
             Store::Steam => g.stores.steam.as_ref(),
             Store::Gog => g.stores.gog.as_ref(),
+            Store::NonStore => None,
         };
         s.is_some_and(|s| s.id == id)
     })?;

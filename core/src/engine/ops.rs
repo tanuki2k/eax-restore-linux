@@ -6,7 +6,6 @@
 use super::apply::{self, Host, RevertGroup, UpdateReport};
 use super::config::{self, Format};
 use super::game_settings::{self, Fix, PlanRow, Purpose, Survey};
-use super::identify::Store;
 use super::install::{Override, Plan};
 use super::installed::Installed;
 use super::launcher::target::Target;
@@ -37,7 +36,7 @@ pub fn survey(
     include_untested: bool,
 ) -> Vec<Fix> {
     let survey = Survey {
-        store: facts.profile_store().unwrap_or(Store::Steam),
+        store: facts.settings_store(game),
         places: config::paths::Places {
             game_dir: &facts.game_dir,
             install_root: &facts.install_root,

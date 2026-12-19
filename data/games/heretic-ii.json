@@ -5,6 +5,9 @@
   "released": "1998-11-24",
   "exe": "Heretic2.exe",
   "marker_files": ["base/Htic2-0.pak", "base/Htic2-1.pak"],
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
   "sources": [
     {

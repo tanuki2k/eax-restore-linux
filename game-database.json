@@ -2082,8 +2082,15 @@
       "stores": {
         "steam": {
           "id": 21110,
-          "patches": "The English version loses some radio voices when hardware sound is on, and the unofficial 'F.E.A.R. Extraction Point EAX Fix' brings them back (per PCGamingWiki).",
-          "compatibility": "verified"
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "F.E.A.R. Extraction Point EAX Fix",
+              "description": "Brings back the radio voices the English version loses when hardware sound is on.",
+              "url": "https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix"
+            }
+          ],
+          "patches": "F.E.A.R. Extraction Point EAX Fix: Brings back the radio voices the English version loses when hardware sound is on. (https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix)"
         }
       },
       "eax": {
@@ -2124,6 +2131,13 @@
           }
         ]
       },
+      "patches": [
+        {
+          "title": "F.E.A.R. Extraction Point EAX Fix",
+          "description": "Brings back the radio voices the English version loses when hardware sound is on.",
+          "url": "https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix"
+        }
+      ],
       "sources": [
         {
           "title": "PCGamingWiki: F.E.A.R.",
@@ -2216,8 +2230,15 @@
             "FEARXP2"
           ],
           "store_details": "This bundles F.E.A.R. with its Extraction Point and Perseus Mandate expansions in one install, each with its own exe.",
-          "patches": "The English version of Extraction Point loses some radio voices when hardware sound is on, and the unofficial 'F.E.A.R. Extraction Point EAX Fix' brings them back (per PCGamingWiki).",
-          "compatibility": "verified"
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "F.E.A.R. Extraction Point EAX Fix",
+              "description": "Brings back the radio voices the English version of Extraction Point loses when hardware sound is on.",
+              "url": "https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix"
+            }
+          ],
+          "patches": "F.E.A.R. Extraction Point EAX Fix: Brings back the radio voices the English version of Extraction Point loses when hardware sound is on. (https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix)"
         }
       },
       "eax": {
@@ -2297,6 +2318,13 @@
           }
         ]
       },
+      "patches": [
+        {
+          "title": "F.E.A.R. Extraction Point EAX Fix",
+          "description": "Brings back the radio voices the English version of Extraction Point loses when hardware sound is on.",
+          "url": "https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix"
+        }
+      ],
       "sources": [
         {
           "title": "PCGamingWiki: F.E.A.R.",
@@ -2988,8 +3016,15 @@
           "id": 12120,
           "delisted": true,
           "store_details": "There's no in-game EAX toggle unlike GTA III and Vice City. The current build (v3.0 / 'NewSteam') is a from-scratch Xbox-based port; the EAX/NVIDIA splash only shows on a downgraded v1.0, though the EAX Unified code is present in every version.",
-          "patches": "SilentPatch SA is the usual companion fix. If the stock reverb is too faint to make out, the community ReverbSA plugin ('[SA|OpenAL] Reverb' on GTAForums) adds pervasive, clearly audible reverb.",
-          "compatibility": "unknown"
+          "compatibility": "unknown",
+          "patch_list": [
+            {
+              "title": "SilentPatch",
+              "description": "Fixes many San Andreas bugs, and is the usual companion fix.",
+              "url": "https://github.com/CookiePLMonster/SilentPatch"
+            }
+          ],
+          "patches": "SilentPatch: Fixes many San Andreas bugs, and is the usual companion fix. (https://github.com/CookiePLMonster/SilentPatch)"
         }
       },
       "eax": {
@@ -3007,6 +3042,13 @@
           "com_registry_routing"
         ]
       },
+      "patches": [
+        {
+          "title": "SilentPatch",
+          "description": "Fixes many San Andreas bugs, and is the usual companion fix.",
+          "url": "https://github.com/CookiePLMonster/SilentPatch"
+        }
+      ],
       "sources": [
         {
           "title": "Vogons Wiki: List of games with EAX support",
@@ -3026,9 +3068,17 @@
       "stores": {
         "steam": {
           "id": 70,
-          "patches": "MetaAudio (github.com/LAGonauta/MetaAudio, needs MetaHookSv) adds EAX/A3D-style reverb and HRTF to the current Steam build.",
+          "problem": "The original release used DirectSound3D, but a 2013 update replaced it with a newer audio engine that dropped EAX entirely.",
+          "rollback_steps": "If you still have the pre-2013 retail release, point this script at that install instead — EAX still works there.",
+          "patches": "MetaAudio: Adds EAX- and A3D-style reverb and HRTF to the current Steam build. It needs MetaHookSv installed alongside it. (https://github.com/LAGonauta/MetaAudio)",
           "compatibility": "unsupported",
-          "problem": "The original release used DirectSound3D, but a 2013 update replaced it with a newer audio engine that dropped EAX entirely."
+          "patch_list": [
+            {
+              "title": "MetaAudio",
+              "description": "Adds EAX- and A3D-style reverb and HRTF to the current Steam build. It needs MetaHookSv installed alongside it.",
+              "url": "https://github.com/LAGonauta/MetaAudio"
+            }
+          ]
         }
       },
       "eax": {
@@ -3036,8 +3086,6 @@
         "versions": [
           "1.0"
         ],
-        "problem": "The original release used DirectSound3D, but a 2013 update replaced it with a newer audio engine that dropped EAX entirely.",
-        "fix": "If you still have the pre-2013 retail release, point this script at that install instead — EAX still works there.",
         "status": "removed_by_patch"
       },
       "sources": [
@@ -3045,7 +3093,11 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "verified",
+        "store_details": "The original retail release, from before Steam's 2013 update."
+      }
     },
     {
       "id": "half-life-blue-shift",
@@ -3116,6 +3168,7 @@
         "MAPS/bitmaps.map",
         "MAPS/gephyrophobia.map"
       ],
+      "stores": {},
       "eax": {
         "api": "directsound3d",
         "versions": [
@@ -3134,7 +3187,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Halo%3A_Combat_Evolved"
         }
       ],
-      "stores": {},
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -3147,6 +3202,7 @@
         "base/Htic2-0.pak",
         "base/Htic2-1.pak"
       ],
+      "stores": {},
       "eax": {
         "api": "directsound3d",
         "versions": [
@@ -3163,7 +3219,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Heretic_II"
         }
       ],
-      "stores": {},
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -4951,15 +5009,29 @@
       "stores": {
         "steam": {
           "id": 20530,
-          "patches": "Dash Faction fixes many of Red Faction's bugs and adds widescreen support. It also positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub). Its installer swaps in the 1.20 North American RF.exe it needs.",
           "compatibility": "verified",
-          "problem": "With EAX on, every sound plays in mono (per a bug report on GitHub)."
+          "problem": "With EAX on, every sound plays in mono (per a bug report on GitHub).",
+          "patch_list": [
+            {
+              "title": "Dash Faction",
+              "description": "Fixes many of Red Faction's bugs and adds widescreen support. It positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub), and its installer swaps in the 1.20 North American RF.exe it needs.",
+              "url": "https://github.com/rafalh/dashfaction"
+            }
+          ],
+          "patches": "Dash Faction: Fixes many of Red Faction's bugs and adds widescreen support. It positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub), and its installer swaps in the 1.20 North American RF.exe it needs. (https://github.com/rafalh/dashfaction)"
         },
         "gog": {
           "id": 1207660623,
-          "patches": "Dash Faction fixes many of Red Faction's bugs and adds widescreen support. It also positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub). Its installer swaps in the 1.20 North American RF.exe it needs.",
           "compatibility": "verified",
-          "problem": "With EAX on, every sound plays in mono (per a bug report on GitHub)."
+          "problem": "With EAX on, every sound plays in mono (per a bug report on GitHub).",
+          "patch_list": [
+            {
+              "title": "Dash Faction",
+              "description": "Fixes many of Red Faction's bugs and adds widescreen support. It positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub), and its installer swaps in the 1.20 North American RF.exe it needs.",
+              "url": "https://github.com/rafalh/dashfaction"
+            }
+          ],
+          "patches": "Dash Faction: Fixes many of Red Faction's bugs and adds widescreen support. It positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub), and its installer swaps in the 1.20 North American RF.exe it needs. (https://github.com/rafalh/dashfaction)"
         }
       },
       "eax": {
@@ -4976,6 +5048,13 @@
           "eax_unified"
         ]
       },
+      "patches": [
+        {
+          "title": "Dash Faction",
+          "description": "Fixes many of Red Faction's bugs and adds widescreen support. It positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub), and its installer swaps in the 1.20 North American RF.exe it needs.",
+          "url": "https://github.com/rafalh/dashfaction"
+        }
+      ],
       "sources": [
         {
           "title": "DSOAL issue #18",
@@ -5743,6 +5822,7 @@
         "DS9.u",
         "DS9.int"
       ],
+      "stores": {},
       "eax": {
         "api": "directsound3d",
         "sound_system": "miles",
@@ -5766,7 +5846,9 @@
         }
       ],
       "notes": "The game installs only a basic audio driver. For EAX, copy Msseax2.m3d from its redist\\win32\\extras folder to redist\\win32, then pick the EAX 2 driver in the Audio options (per TrekCore).",
-      "stores": {},
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -6462,14 +6544,12 @@
           "id": 238210,
           "delisted": true,
           "store_details": "The classic 1999 build was delisted in October 2025. It comes with the NewDark engine pre-installed.",
-          "patches": "The System Shock 2 Community Patch (SCP) fixes bugs and polishes the game, and is worth installing alongside EAX.",
           "compatibility": "verified"
         },
         "gog": {
           "id": 1207659172,
           "delisted": true,
           "store_details": "The classic 1999 build was delisted in October 2025. It comes with the NewDark engine pre-installed.",
-          "patches": "The System Shock 2 Community Patch (SCP) fixes bugs and polishes the game, and is worth installing alongside EAX.",
           "compatibility": "verified"
         }
       },
@@ -6781,8 +6861,15 @@
         "steam": {
           "id": 211600,
           "store_details": "The original build, without the NewDark engine patch.",
-          "patches": "TFix bundles the NewDark engine patch along with a range of modern-system fixes, and is worth installing alongside EAX.",
-          "compatibility": "unknown"
+          "patches": "TFix: Bundles the NewDark engine with a range of modern-system fixes, and is worth installing alongside EAX. (https://www.moddb.com/mods/tfix)",
+          "compatibility": "unknown",
+          "patch_list": [
+            {
+              "title": "TFix",
+              "description": "Bundles the NewDark engine with a range of modern-system fixes, and is worth installing alongside EAX.",
+              "url": "https://www.moddb.com/mods/tfix"
+            }
+          ]
         },
         "gog": {
           "id": 1207658997,
@@ -6879,8 +6966,15 @@
         "steam": {
           "id": 211740,
           "store_details": "The original build, without the NewDark engine patch.",
-          "patches": "T2Fix bundles the NewDark engine patch along with a range of modern-system fixes, and is worth installing alongside EAX.",
-          "compatibility": "unknown"
+          "patches": "T2Fix: Bundles the NewDark engine with a range of modern-system fixes, and is worth installing alongside EAX. (https://www.moddb.com/mods/t2fix)",
+          "compatibility": "unknown",
+          "patch_list": [
+            {
+              "title": "T2Fix",
+              "description": "Bundles the NewDark engine with a range of modern-system fixes, and is worth installing alongside EAX.",
+              "url": "https://www.moddb.com/mods/t2fix"
+            }
+          ]
         },
         "gog": {
           "id": 1207659001,
@@ -6951,13 +7045,27 @@
       "stores": {
         "steam": {
           "id": 6980,
-          "patches": "The unofficial 'Sneaky Upgrade' patch  contains various bugfixes and game improvements such as widescreen support.",
-          "compatibility": "verified"
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "Sneaky Upgrade",
+              "description": "An unofficial patch with bug fixes and game improvements such as widescreen support.",
+              "url": "https://www.moddb.com/mods/thief-3-sneaky-upgrade"
+            }
+          ],
+          "patches": "Sneaky Upgrade: An unofficial patch with bug fixes and game improvements such as widescreen support. (https://www.moddb.com/mods/thief-3-sneaky-upgrade)"
         },
         "gog": {
           "id": 1207659036,
-          "patches": "The unofficial 'Sneaky Upgrade' patch  contains various bugfixes and game improvements such as widescreen support.",
-          "compatibility": "verified"
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "Sneaky Upgrade",
+              "description": "An unofficial patch with bug fixes and game improvements such as widescreen support.",
+              "url": "https://www.moddb.com/mods/thief-3-sneaky-upgrade"
+            }
+          ],
+          "patches": "Sneaky Upgrade: An unofficial patch with bug fixes and game improvements such as widescreen support. (https://www.moddb.com/mods/thief-3-sneaky-upgrade)"
         }
       },
       "eax": {
@@ -6998,6 +7106,13 @@
           }
         ]
       },
+      "patches": [
+        {
+          "title": "Sneaky Upgrade",
+          "description": "An unofficial patch with bug fixes and game improvements such as widescreen support.",
+          "url": "https://www.moddb.com/mods/thief-3-sneaky-upgrade"
+        }
+      ],
       "sources": [
         {
           "title": "PC Gaming Wiki",
@@ -7316,13 +7431,27 @@
       "stores": {
         "steam": {
           "id": 13560,
-          "patches": "The community patched Enhanced Splinter Cell fixes bugs and provides additional game improvements.",
-          "compatibility": "verified"
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "Enhanced Splinter Cell",
+              "description": "A community patch that fixes bugs and restores the Xbox version's lighting and textures.",
+              "url": "https://github.com/Joshhhuaaa/EnhancedSC"
+            }
+          ],
+          "patches": "Enhanced Splinter Cell: A community patch that fixes bugs and restores the Xbox version's lighting and textures. (https://github.com/Joshhhuaaa/EnhancedSC)"
         },
         "gog": {
           "id": 1207659034,
-          "patches": "The community patched Enhanced Splinter Cell fixes bugs and provides additional game improvements.",
-          "compatibility": "verified"
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "Enhanced Splinter Cell",
+              "description": "A community patch that fixes bugs and restores the Xbox version's lighting and textures.",
+              "url": "https://github.com/Joshhhuaaa/EnhancedSC"
+            }
+          ],
+          "patches": "Enhanced Splinter Cell: A community patch that fixes bugs and restores the Xbox version's lighting and textures. (https://github.com/Joshhhuaaa/EnhancedSC)"
         }
       },
       "eax": {
@@ -7425,6 +7554,13 @@
           }
         ]
       },
+      "patches": [
+        {
+          "title": "Enhanced Splinter Cell",
+          "description": "A community patch that fixes bugs and restores the Xbox version's lighting and textures.",
+          "url": "https://github.com/Joshhhuaaa/EnhancedSC"
+        }
+      ],
       "sources": [
         {
           "title": "EnhancedSC",
@@ -7703,15 +7839,29 @@
           "id": 13250,
           "delisted": true,
           "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale.",
-          "patches": "OldUnreal's v227 patch adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
-          "compatibility": "verified"
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "OldUnreal's 227 patch",
+              "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+              "url": "https://www.oldunreal.com/downloads/unreal/oldunreal-patches"
+            }
+          ],
+          "patches": "OldUnreal's 227 patch: Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other. (https://www.oldunreal.com/downloads/unreal/oldunreal-patches)"
         },
         "gog": {
           "id": 1207658679,
           "delisted": true,
           "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale.",
-          "patches": "OldUnreal's v227 patch adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
-          "compatibility": "verified"
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "OldUnreal's 227 patch",
+              "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+              "url": "https://www.oldunreal.com/downloads/unreal/oldunreal-patches"
+            }
+          ],
+          "patches": "OldUnreal's 227 patch: Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other. (https://www.oldunreal.com/downloads/unreal/oldunreal-patches)"
         }
       },
       "eax": {
@@ -7834,6 +7984,13 @@
           }
         ]
       },
+      "patches": [
+        {
+          "title": "OldUnreal's 227 patch",
+          "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+          "url": "https://www.oldunreal.com/downloads/unreal/oldunreal-patches"
+        }
+      ],
       "sources": [
         {
           "title": "OldUnreal",
@@ -7932,15 +8089,29 @@
           "id": 13230,
           "delisted": true,
           "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale.",
-          "patches": "OldUnreal's patches add a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
-          "compatibility": "unknown"
+          "compatibility": "unknown",
+          "patch_list": [
+            {
+              "title": "OldUnreal's UT2004 patch",
+              "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+              "url": "https://github.com/OldUnreal/UT2004Patches"
+            }
+          ],
+          "patches": "OldUnreal's UT2004 patch: Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other. (https://github.com/OldUnreal/UT2004Patches)"
         },
         "gog": {
           "id": 1207658691,
           "delisted": true,
           "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale.",
-          "patches": "OldUnreal's patches add a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
-          "compatibility": "unknown"
+          "compatibility": "unknown",
+          "patch_list": [
+            {
+              "title": "OldUnreal's UT2004 patch",
+              "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+              "url": "https://github.com/OldUnreal/UT2004Patches"
+            }
+          ],
+          "patches": "OldUnreal's UT2004 patch: Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other. (https://github.com/OldUnreal/UT2004Patches)"
         }
       },
       "eax": {
@@ -7975,6 +8146,13 @@
           }
         ]
       },
+      "patches": [
+        {
+          "title": "OldUnreal's UT2004 patch",
+          "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+          "url": "https://github.com/OldUnreal/UT2004Patches"
+        }
+      ],
       "sources": [
         {
           "title": "OldUnreal",
@@ -8069,15 +8247,29 @@
           "id": 13240,
           "delisted": true,
           "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale.",
-          "patches": "Creative's official 'EAX Library Patch' (uteaxsys.zip, then uteaxdm.zip and uteaxctf.zip) adds full EAX 2.0 reverb and muffling of sounds through walls to the original Deathmatch and Capture the Flag maps — historically mirrored at patches-scrolls.com.\n\nOldUnreal's patches add a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
-          "compatibility": "unknown"
+          "compatibility": "unknown",
+          "patch_list": [
+            {
+              "title": "OldUnreal's Unreal Tournament patch",
+              "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+              "url": "https://github.com/OldUnreal/UnrealTournamentPatches"
+            }
+          ],
+          "patches": "OldUnreal's Unreal Tournament patch: Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other. (https://github.com/OldUnreal/UnrealTournamentPatches)"
         },
         "gog": {
           "id": 1207658692,
           "delisted": true,
           "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale.",
-          "patches": "Creative's official 'EAX Library Patch' (uteaxsys.zip, then uteaxdm.zip and uteaxctf.zip) adds full EAX 2.0 reverb and muffling of sounds through walls to the original Deathmatch and Capture the Flag maps — historically mirrored at patches-scrolls.com.\n\nOldUnreal's patches add a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
-          "compatibility": "unknown"
+          "compatibility": "unknown",
+          "patch_list": [
+            {
+              "title": "OldUnreal's Unreal Tournament patch",
+              "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+              "url": "https://github.com/OldUnreal/UnrealTournamentPatches"
+            }
+          ],
+          "patches": "OldUnreal's Unreal Tournament patch: Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other. (https://github.com/OldUnreal/UnrealTournamentPatches)"
         }
       },
       "eax": {
@@ -8190,6 +8382,13 @@
           }
         ]
       },
+      "patches": [
+        {
+          "title": "OldUnreal's Unreal Tournament patch",
+          "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+          "url": "https://github.com/OldUnreal/UnrealTournamentPatches"
+        }
+      ],
       "sources": [
         {
           "title": "OldUnreal",

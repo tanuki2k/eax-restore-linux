@@ -8,7 +8,13 @@
     "steam": {
       "id": 211600,
       "store_details": "The original build, without the NewDark engine patch.",
-      "patches": "TFix bundles the NewDark engine patch along with a range of modern-system fixes, and is worth installing alongside EAX."
+      "patches": [
+        {
+          "title": "TFix",
+          "description": "Bundles the NewDark engine with a range of modern-system fixes, and is worth installing alongside EAX.",
+          "url": "https://www.moddb.com/mods/tfix"
+        }
+      ]
     },
     "gog": {
       "id": 1207658997,

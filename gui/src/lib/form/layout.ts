@@ -4,13 +4,13 @@
 
 import type { Section } from "./paths";
 
-export const SECTIONS: Section[] = ["general", "eax", "stores", "compat", "openal", "game"];
+export const SECTIONS: Section[] = ["general", "eax", "stores", "patches", "compat", "openal", "game"];
 
 const STORE_FIELDS = [
-  "id", "delisted", "store_details", "patches",
+  "id", "delisted", "store_details",
   "api", "compatibility", "problem",
   "beta_branch", "rollback_steps", "rollback_builds",
-  "extra_exe_folders", "companion_apps", "id_source",
+  "extra_exe_folders", "companion_apps", "id_source", "official_patches",
 ];
 
 export const ALSOFT: { group: "reverb" | "general"; key: string }[] = [
@@ -24,8 +24,10 @@ export const ALSOFT: { group: "reverb" | "general"; key: string }[] = [
 export const PLACED: Record<Section, string[]> = {
   general: ["name", "description", "released", "exe", "notes", "sources"],
   eax: ["compatibility", "eax.problem", "eax.fix", "eax.api", "eax.versions", "eax.built_in", "eax.sound_system"],
-  // The Sideloaded tab holds the files that find a game no store sells.
+  // The Non-store copy tab holds the files that find a copy no store sold.
   stores: [...STORE_FIELDS.map((k) => `stores.${k}`), "marker_files"],
+  // The game's own list, and the store lists that replace it for one store.
+  patches: ["patches", "stores.patches"],
   // One array in the file, ticked on two tabs: `install.tweaks` is listed once, under the first.
   compat: ["install.tweaks"],
   openal: [...ALSOFT.map((a) => `install.alsoft_ini.${a.group}.${a.key}`), "install.alsoft_verified"],
@@ -36,14 +38,17 @@ export const PLACED: Record<Section, string[]> = {
   ],
 };
 
-export type Store = "steam" | "gog";
+export type Store = "steam" | "gog" | "non_store";
 
-/** The Stores tab's switch: a store, or the files that find a game no store sells. */
-export type StoreTab = Store | "sideloaded";
+/** The Stores tab's switch. */
+export type StoreTab = Store;
 
-const ONLY: Record<string, Store> = { beta_branch: "steam", companion_apps: "steam", rollback_builds: "gog" };
+const ONLY: Record<string, Store> = { beta_branch: "steam", companion_apps: "steam", rollback_builds: "gog", official_patches: "non_store" };
+/** What a copy with no store has no use for: an ID, a delisting, and anything about rolling back. */
+const STORE_ONLY = ["id", "delisted", "id_source", "rollback_steps", "beta_branch", "rollback_builds", "companion_apps"];
 
-export const storeFields = (store: Store): string[] => STORE_FIELDS.filter((f) => !ONLY[f] || ONLY[f] === store);
+export const storeFields = (store: Store): string[] =>
+  STORE_FIELDS.filter((f) => (!ONLY[f] || ONLY[f] === store) && !(store === "non_store" && STORE_ONLY.includes(f)));
 
 export const TWEAKS = {
   dependencies: ["eax_unified", "directmusic"],
@@ -70,6 +75,8 @@ export function tabCount(game: any, section: Section): number {
   switch (section) {
     case "stores":
       return Object.keys(game.stores ?? {}).length;
+    case "patches":
+      return (game.patches?.length ?? 0) + Object.values(game.stores ?? {}).filter((s: any) => s?.patches?.length).length;
     case "compat":
       return ticks.length - limits;
     case "openal":

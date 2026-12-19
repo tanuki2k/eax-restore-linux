@@ -4,21 +4,22 @@ This page covers every field of a game file, in the order of the [example](contr
 
 ## At a glance
 
-Only three things are required: `name`, `stores` (each store with an `id`) and `eax` (with `api`). A [sideloaded game](#sideloaded-games) has no `stores` and needs `exe` and `marker_files` instead. If you add a `game_config`, it needs `files`, and each setting in it needs a `title`, a `reason` and `changes`.
+Only three things are required: `name`, `stores` and `eax` (with `api`). Steam and GOG blocks need an `id`. A game with a [`non_store`](#storesnon_store) block and no Steam or GOG block needs `exe` and `marker_files` to be found by. If you add a `game_config`, it needs `files`, and each setting in it needs a `title`, a `reason` and `changes`.
 
 | Section | Fields | What it holds |
 | --- | --- | --- |
 | [Basics](#basics) | `name`, `description`, `released`, `exe`, `marker_files`, `compatibility` | Who the game is, how to find it, and how well EAX works |
-| [`stores`](#stores) | `id`, `delisted`, `compatibility`, `problem`, `api`, `rollback_steps`, `store_details`, `patches`, ... | What's specific to the Steam or GOG listing |
+| [`stores`](#stores) | `id`, `delisted`, `compatibility`, `problem`, `api`, `rollback_steps`, `store_details`, `patches`, `official_patches`, ... | What's specific to the Steam, GOG or non-store copy |
 | [`eax`](#eax) | `api`, `sound_system`, `versions`, `built_in`, `problem`, `fix` | How the game does 3D audio |
 | [`install`](#install) | `tweaks`, `alsoft_ini`, `alsoft_verified` | What the install does differently |
 | [`game_config`](#game_config) | `files`, `audio_settings`, `optional_settings` | Edits to the game's own config files |
+| [`patches`](#patches) | `title`, `description`, `url` | Community patches and mods worth knowing about |
 | [`sources`](#sources) | | Pages that back up the entry's claims |
 | [`notes`](#notes) | | Caveats that fit nowhere else |
 
 > [!TIP]
 > Leave a field out when it's empty or at its default. Long text fields can hold line breaks, covered [at the end](#line-breaks-in-long-text).
-> `description`, `reason`, `follow_up`, `problem`, `fix` and `store_details` take up to 300 characters, `notes` up to 350 and `patches` up to 450.
+> `description`, `reason`, `follow_up`, `problem`, `fix` and `store_details` take up to 300 characters, `notes` up to 350. A patch's `description` takes up to 300 and its `title` up to 80.
 
 ## Basics
 
@@ -57,11 +58,7 @@ The scanner uses it to pick the folder to work in. That handles layouts that nam
 
 Files that tell this game apart from every other, as paths from the folder that holds the `.exe`, like `["DS9.u", "Maps/M01.unr"]`. All of them must be there, in any capitalisation. Pick files only this game has, not engine files such as `Core.dll`, and check them on a real install.
 
-A game a launcher runs without a store ID is matched by its marker files first. A game with no `marker_files` is matched by its `exe`. When two games still fit, the title the launcher gives it decides, and if that doesn't, both are listed.
-
-### Sideloaded games
-
-A game that was never sold on Steam or GOG has no `stores` block. Don't make up an ID: it could be another game's. Give it `exe` and `marker_files`. The scan finds it when a launcher (Heroic, Irori, Lutris, Bottles or Faugus) runs it. Like any game, it's listed only once it has a `compatibility`.
+A copy a launcher runs without a store ID is matched by its marker files first. A game with no `marker_files` is matched by its `exe`, unless its only block is `non_store`, which needs `marker_files`. Either way the copy counts as a [non-store copy](#storesnon_store) when the game has that block. When two games still fit, the title the launcher gives it decides, and if that doesn't, both are listed.
 
 ### `compatibility`
 
@@ -77,10 +74,22 @@ The [database overview](database-overview.md#compatibility) has the questions to
 
 ## `stores`
 
-An object with a `"steam"` key, a `"gog"` key or both. Every field below goes inside a store's block.
+An object with a `"steam"` key, a `"gog"` key, a `"non_store"` key, or any of them. Every field below goes inside one of these blocks.
 
 > [!IMPORTANT]
 > Leave out the key for a store that doesn't sell the game. A GOG-only game has no `"steam"` key, so there's no need to write "GOG only" anywhere.
+
+### `stores.non_store`
+
+The copies of the game that didn't come from a digital store: a disc, or a free community build such as OldUnreal's. The database doesn't tell retail and community copies apart. Add the block where someone has checked such a copy, and give it its own rating if that differs from the game's. An empty `"non_store": {}` takes the game's rating.
+
+A game with the block needs `exe`, and one with no Steam or GOG block also needs `marker_files`, since a copy with no store ID is found by its files. Don't make up an ID. A copy of a game that has no `non_store` block shows as Unknown, because nobody has checked it.
+
+The block takes `compatibility`, `problem`, `api`, `store_details`, `patches`, `extra_exe_folders` and `official_patches`, with the same meaning as for a store. It has no `id`, `delisted`, `id_source` or `companion_apps`, and nothing to roll back: no `rollback_steps`, `beta_branch` or `rollback_builds`. Half-Life is an example. Its Steam block is unsupported, and its `non_store` block is verified, for the pre-2013 release.
+
+### `stores.non_store.official_patches`
+
+The publisher's own updates a disc copy needs to reach the current build. A store keeps its own build patched, so only `non_store` has the field. Each entry is `{ "title": "Patch 1.1.1.0", "version": "1.1.1.0", "url": "https://example.org/patch" }`, and all three are required. The profile lists them under "Official patches" and doesn't check which version is installed. Link the publisher's own page for the patch, never a mirror. Community patches go in [`patches`](#storespatches) instead.
 
 ### `stores.*.id`
 
@@ -166,9 +175,9 @@ A few rules apply:
 
 ### `stores.*.patches`
 
-Prose for this store's build, shown under "Suggested community patches:". It lists community patches and mods worth knowing about: TFix and T2Fix, SilentPatch, Sneaky Upgrade, the Unofficial Patches and so on.
+A list of patches for this store's build only. It replaces the game's [`patches`](#patches) for this store, so set it when the stores run different engines and need different patches (for example, one build ships NewDark and the other doesn't). An empty list, `"patches": []`, shows none for this store. A store with no `patches` key takes the game's list. Each entry has the same fields as in [`patches`](#patches).
 
-Include patches that are also the practical way to get a legitimate copy of a delisted game, like OldUnreal's patches. Present a community OpenAL reimplementation as a good alternative to this script's approach, not as a second-best fallback. Don't use `patches` to suggest buying the game from another retailer. That goes in `notes`.
+A patch for one copy only goes in that block, with no game-level list. In `non_store`, that's how to list OldUnreal's community patches for a game whose Steam and GOG builds don't need them.
 
 ## `eax`
 
@@ -366,6 +375,14 @@ Optional. Something the player should do after the install. It appears in the fi
 
 Optional. Set it to `true` once the setting is checked on a real install, and it shows "(verified)". A setting without it, or with `false`, is unverified. It stays hidden unless the player sets `EAX_RESTORE_UNVERIFIED_SETTINGS=1`, and shows "(unverified)" when it appears.
 
+## `patches`
+
+Community patches and mods worth knowing about, shown under "Suggested community patches:" with a link to each. They apply to every copy that has no list of its own, including a non-store copy. A store or non-store block whose build needs different patches sets its own [`stores.*.patches`](#storespatches) instead, and an empty one hides this list for that block.
+
+Each patch is `{ "title": "TFix", "description": "Bundles the NewDark engine with a range of modern-system fixes.", "url": "https://www.moddb.com/mods/tfix" }`. The `title` and `url` are required. The `description` is optional, one or two sentences on what it does for the player, with no line breaks.
+
+Include patches that are also the practical way to get a legitimate copy of a delisted game, like OldUnreal's patches. Present a community OpenAL reimplementation as a good alternative to this script's approach, not as a second-best fallback. Don't use `patches` to suggest buying the game from another retailer. That goes in `notes`. Link the patch's own page, such as its GitHub repository or release thread, never a mirror, and leave the patch out until you have one.
+
 ## `sources`
 
 The pages that back up the entry's claims. The short "(per PCGamingWiki)" citations in the prose point here. They're listed last on the script's game profile screen as clickable links.
@@ -378,4 +395,4 @@ Caveats that no other field covers: pointers to sibling entries, notes that set 
 
 ## Line breaks in long text
 
-These fields can hold line breaks: `description`, `notes`, `store_details`, `patches`, `eax.problem`, `eax.fix`, and a setting's `reason` and `follow_up`. Write `\n` in the JSON (or press Enter in the profiler's editor) for a new line, and `\n\n` for a blank line between paragraphs. Don't break lines just to wrap them. The script wraps text to fit the screen.
+These fields can hold line breaks: `description`, `notes`, `store_details`, `eax.problem`, `eax.fix`, and a setting's `reason` and `follow_up`. Write `\n` in the JSON (or press Enter in the profiler's editor) for a new line, and `\n\n` for a blank line between paragraphs. Don't break lines just to wrap them. The script wraps text to fit the screen.

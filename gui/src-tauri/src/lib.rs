@@ -70,6 +70,7 @@ pub fn run() {
             commands::get_game,
             commands::game_status,
             commands::open_source,
+            commands::open_patch,
             commands::get_settings,
             commands::load_builds,
             commands::queue_update_builds,

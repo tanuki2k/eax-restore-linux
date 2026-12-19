@@ -773,7 +773,9 @@ impl Panel {
                 format!("Uninstall {name} in Heroic."),
                 "Install it again with Windows as the platform.".into(),
             ],
-            None => vec![format!("Switch {name} to the Windows version in its launcher.")],
+            Some(Store::NonStore) | None => {
+                vec![format!("Switch {name} to the Windows version in its launcher.")]
+            }
         }
     }
 

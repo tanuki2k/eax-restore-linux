@@ -9,6 +9,7 @@ pub fn key_of(k: StoreKind) -> &'static str {
     match k {
         StoreKind::Steam => "steam",
         StoreKind::Gog => "gog",
+        StoreKind::NonStore => "non_store",
     }
 }
 

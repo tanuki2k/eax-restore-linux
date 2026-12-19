@@ -275,8 +275,8 @@ mod tests {
 
     #[test]
     fn a_game_with_no_store_reads_current_after_a_rebuild() {
-        // A retail-only game is built with an empty stores block, so it matches.
-        let retail = json!({"name": "Retail", "exe": "a.exe", "marker_files": ["a.dat"], "eax": {"api": "directsound3d"}});
+        // A game with only a non-store copy is built with an empty stores block, so it matches.
+        let retail = json!({"name": "Retail", "exe": "a.exe", "marker_files": ["a.dat"], "stores": {"non_store": {}}, "eax": {"api": "directsound3d"}});
         let (_t, home) = clone_with(&[("retail", &retail)], &[]);
         rebuild(&home).unwrap();
         assert_eq!(states(&home)["retail"].state, "current");

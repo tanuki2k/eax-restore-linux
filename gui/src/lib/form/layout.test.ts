@@ -11,7 +11,7 @@ function schemaFields(): string[] {
   return [
     ...Object.keys(p).filter((k) => !["$schema", "stores", "eax", "install", "game_config"].includes(k)),
     ...keys(p.eax).map((k) => `eax.${k}`),
-    ...keys(schema.$defs.store).map((k) => `stores.${k}`),
+    ...new Set([...keys(schema.$defs.store), ...keys(schema.$defs.non_store)].map((k) => `stores.${k}`)),
     ...keys(p.install).filter((k) => k !== "alsoft_ini").map((k) => `install.${k}`),
     ...Object.entries(alsoft).flatMap(([g, v]) => keys(v).map((k) => `install.alsoft_ini.${g}.${k}`)),
     ...keys(schema.$defs.config_file).map((k) => `files.${k}`),
@@ -31,6 +31,13 @@ describe("placement", () => {
     expect(storeFields("gog")).toContain("rollback_builds");
     expect(storeFields("gog")).not.toContain("beta_branch");
     expect(storeFields("gog")).not.toContain("companion_apps");
+    expect(storeFields("gog")).not.toContain("official_patches");
+  });
+
+  it("offers a non-store copy no ID and no rollback, but its official patches", () => {
+    const f = storeFields("non_store");
+    for (const k of ["id", "delisted", "id_source", "rollback_steps", "beta_branch", "rollback_builds", "companion_apps"]) expect(f).not.toContain(k);
+    for (const k of ["official_patches", "patches", "compatibility", "api", "problem", "store_details", "extra_exe_folders"].filter((k) => k !== "patches")) expect(f).toContain(k);
   });
 });
 
@@ -64,6 +71,7 @@ describe("rules", () => {
     expect(tabCount(game, "openal")).toBe(2);
     expect(tabCount(game, "game")).toBe(3);
     expect(tabCount(game, "general")).toBe(0);
+    expect(tabCount({ patches: [{}, {}], stores: { steam: { patches: [{}] }, gog: {} } }, "patches")).toBe(3);
   });
 
   it("writes one speaker as text and several as a list, in the schema's order", () => {

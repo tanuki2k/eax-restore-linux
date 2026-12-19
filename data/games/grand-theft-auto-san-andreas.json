@@ -8,14 +8,20 @@
     "steam": {
       "id": 12120,
       "delisted": true,
-      "store_details": "There's no in-game EAX toggle unlike GTA III and Vice City. The current build (v3.0 / 'NewSteam') is a from-scratch Xbox-based port; the EAX/NVIDIA splash only shows on a downgraded v1.0, though the EAX Unified code is present in every version.",
-      "patches": "SilentPatch SA is the usual companion fix. If the stock reverb is too faint to make out, the community ReverbSA plugin ('[SA|OpenAL] Reverb' on GTAForums) adds pervasive, clearly audible reverb."
+      "store_details": "There's no in-game EAX toggle unlike GTA III and Vice City. The current build (v3.0 / 'NewSteam') is a from-scratch Xbox-based port; the EAX/NVIDIA splash only shows on a downgraded v1.0, though the EAX Unified code is present in every version."
     }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0", "4.0"] },
   "install": {
     "tweaks": ["eax_unified", "com_registry_routing"]
   },
+  "patches": [
+    {
+      "title": "SilentPatch",
+      "description": "Fixes many San Andreas bugs, and is the usual companion fix.",
+      "url": "https://github.com/CookiePLMonster/SilentPatch"
+    }
+  ],
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",

@@ -6,10 +6,7 @@
   "exe": "FEARXP.exe",
   "compatibility": "verified",
   "stores": {
-    "steam": {
-      "id": 21110,
-      "patches": "The English version loses some radio voices when hardware sound is on, and the unofficial 'F.E.A.R. Extraction Point EAX Fix' brings them back (per PCGamingWiki)."
-    }
+    "steam": { "id": 21110 }
   },
   "eax": { "api": "directsound3d", "versions": ["2.0", "4.0"] },
   "install": {
@@ -31,6 +28,13 @@
       }
     ]
   },
+  "patches": [
+    {
+      "title": "F.E.A.R. Extraction Point EAX Fix",
+      "description": "Brings back the radio voices the English version loses when hardware sound is on.",
+      "url": "https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix"
+    }
+  ],
   "sources": [
     { "title": "PCGamingWiki: F.E.A.R.", "url": "https://www.pcgamingwiki.com/wiki/F.E.A.R." },
     {

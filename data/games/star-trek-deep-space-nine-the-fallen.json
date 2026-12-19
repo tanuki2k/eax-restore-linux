@@ -5,6 +5,9 @@
   "released": "2000-11",
   "exe": "DS9.exe",
   "marker_files": ["DS9.u", "DS9.int"],
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["1.0", "2.0"] },
   "sources": [
     {

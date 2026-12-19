@@ -264,7 +264,7 @@ fn facts_lines(f: &Facts) -> Vec<String> {
         ),
         (_, _, Some(_)) => format!("GOG{id} through Heroic"),
         (Some(Store::Gog), _, _) => format!("GOG{id}"),
-        (None, None, None) => "not detected".into(),
+        (Some(Store::NonStore) | None, None, None) => "not detected".into(),
     };
     out.push(format!("Launcher:        {store}"));
     let prefix = f

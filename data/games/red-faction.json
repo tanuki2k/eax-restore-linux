@@ -6,14 +6,8 @@
   "exe": "RF.exe",
   "compatibility": "verified",
   "stores": {
-    "steam": {
-      "id": 20530,
-      "patches": "Dash Faction fixes many of Red Faction's bugs and adds widescreen support. It also positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub). Its installer swaps in the 1.20 North American RF.exe it needs."
-    },
-    "gog": {
-      "id": 1207660623,
-      "patches": "Dash Faction fixes many of Red Faction's bugs and adds widescreen support. It also positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub). Its installer swaps in the 1.20 North American RF.exe it needs."
-    }
+    "steam": { "id": 20530 },
+    "gog": { "id": 1207660623 }
   },
   "eax": {
     "api": "directsound3d",
@@ -24,6 +18,13 @@
   "install": {
     "tweaks": ["eax_unified"]
   },
+  "patches": [
+    {
+      "title": "Dash Faction",
+      "description": "Fixes many of Red Faction's bugs and adds widescreen support. It positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub), and its installer swaps in the 1.20 North American RF.exe it needs.",
+      "url": "https://github.com/rafalh/dashfaction"
+    }
+  ],
   "sources": [
     { "title": "DSOAL issue #18", "url": "https://github.com/kcat/dsoal/issues/18" },
     { "title": "Dash Faction", "url": "https://github.com/rafalh/dashfaction" },

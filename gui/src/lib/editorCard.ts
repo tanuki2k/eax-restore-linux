@@ -6,13 +6,21 @@ import { detail as page, editorText } from "./strings";
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
+/** The patches a profile lists; a row still being typed (no name or address yet) is left out. */
+const patchList = (v: unknown): { title: string; description: string; url: string }[] =>
+  (Array.isArray(v) ? v : []).map((p) => ({ title: text(obj(p).title), description: text(obj(p).description), url: text(obj(p).url) })).filter((p) => p.title && p.url);
+/** A non-store copy's official patches, listed ahead of the community ones. */
+const officialList = (v: unknown): { title: string; description: string; url: string; version: string; official: boolean }[] =>
+  (Array.isArray(v) ? v : [])
+    .map((p) => ({ title: text(obj(p).title), description: "", url: text(obj(p).url), version: text(obj(p).version), official: true }))
+    .filter((p) => p.title && p.url);
 const RATINGS: Rating[] = ["verified", "playable", "unsupported"];
 const rate = (v: unknown): Rating | null => RATINGS.find((r) => r === v) ?? null;
 
-export type StoreKey = "steam" | "gog";
+export type StoreKey = "steam" | "gog" | "non_store";
 
 /** The stores a profile has an entry for, in the order the preview opens on. */
-export const profileStores = (game: Obj): StoreKey[] => (["steam", "gog"] as const).filter((k) => obj(game.stores)[k] !== undefined);
+export const profileStores = (game: Obj): StoreKey[] => (["steam", "gog", "non_store"] as const).filter((k) => obj(game.stores)[k] !== undefined);
 
 export interface ProfileCard {
   name: string;
@@ -24,7 +32,7 @@ export interface ProfileCard {
   chips: string[];
   facts: Fact[];
   /** The text of the Library page's Overview, for the store the card shows. */
-  about: { description: string; storeDetails: string; delisted: string; patches: string; notes: string };
+  about: { description: string; storeDetails: string; delisted: string; patches: { title: string; description: string; url: string; version?: string; official?: boolean }[]; notes: string };
   /** The known issue and its steps, as the page shows them. */
   issue: { problem: string; fix: string };
 }
@@ -68,7 +76,8 @@ export function profileCard(game: Obj, id: string, draft: boolean, pick?: StoreK
     description: text(game.description),
     storeDetails: text(store.store_details),
     delisted: key && store.delisted === true ? page.delisted(storeLabel(key)) : "",
-    patches: text(store.patches),
+    // A store's own list replaces the game's, and an empty one hides it.
+    patches: [...officialList(store.official_patches), ...patchList(Array.isArray(store.patches) ? store.patches : game.patches)],
     notes: text(game.notes),
   };
   // A store's own problem text replaces the game's, as in the database.

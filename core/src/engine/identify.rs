@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 pub enum Store {
     Steam,
     Gog,
+    /// No store: a disc, or a community build. Never what a store's own files
+    /// identify; only what a game's profile picks for a copy outside the stores.
+    NonStore,
 }
 
 impl Store {
@@ -17,6 +20,7 @@ impl Store {
         match self {
             Store::Steam => "steam",
             Store::Gog => "gog",
+            Store::NonStore => "non_store",
         }
     }
 }

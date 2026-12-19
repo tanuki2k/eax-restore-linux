@@ -38,8 +38,8 @@ export function applyFilters(games: GameCard[], f: Filters): GameCard[] {
     if (f.view === "patched" && g.status !== "enabled") return false;
     if (f.view === "favourites" && !g.favourite) return false;
     if (f.ratings.length && !f.ratings.includes(g.rating)) return false;
-    // A game with no store is retail unless it was added by hand.
-    if (f.stores.length && !f.stores.includes(g.manual ? "manual" : (g.store ?? "retail"))) return false;
+    // A copy with no store is a non-store copy unless it was added by hand.
+    if (f.stores.length && !f.stores.includes(g.manual ? "manual" : (g.store ?? "non_store"))) return false;
     if (f.launchers.length) {
       if (!(g.via && f.launchers.includes(g.via))) return false;
     }

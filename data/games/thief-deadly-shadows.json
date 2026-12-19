@@ -6,14 +6,8 @@
   "exe": "T3Main.exe",
   "compatibility": "verified",
   "stores": {
-    "steam": {
-      "id": 6980,
-      "patches": "The unofficial 'Sneaky Upgrade' patch  contains various bugfixes and game improvements such as widescreen support."
-    },
-    "gog": {
-      "id": 1207659036,
-      "patches": "The unofficial 'Sneaky Upgrade' patch  contains various bugfixes and game improvements such as widescreen support."
-    }
+    "steam": { "id": 6980 },
+    "gog": { "id": 1207659036 }
   },
   "eax": { "api": "directsound3d", "versions": ["3.0", "4.0"] },
   "install": {
@@ -40,6 +34,13 @@
       }
     ]
   },
+  "patches": [
+    {
+      "title": "Sneaky Upgrade",
+      "description": "An unofficial patch with bug fixes and game improvements such as widescreen support.",
+      "url": "https://www.moddb.com/mods/thief-3-sneaky-upgrade"
+    }
+  ],
   "sources": [
     { "title": "PC Gaming Wiki", "url": "https://www.pcgamingwiki.com/wiki/Thief:_Deadly_Shadows" },
     {

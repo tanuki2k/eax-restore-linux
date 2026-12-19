@@ -15,6 +15,7 @@
     openFolder,
     openInstall,
     openSource,
+    openPatch,
     queueUpdateBuilds,
     setChoice,
     setFavourite,
@@ -304,7 +305,7 @@
             <div class="a-tabs"><Tabs {tabs} {active} onchange={(id) => (tab = id)} /></div>
             <div class="body">
               {#if active === "overview"}
-                <AboutCard name={game.name} about={{ description: game.description, storeDetails: game.store_details, delisted, patches: game.patches, notes: game.notes }} />
+                <AboutCard name={game.name} about={{ description: game.description, storeDetails: game.store_details, delisted, patches: game.patches, notes: game.notes }} open={(i) => attempt(() => openPatch(card.key, i))} />
               {:else if active === "restore"}
                 {#if setupError && !setup}
                   <p class="error" role="alert">{setupError}</p>

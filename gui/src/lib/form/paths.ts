@@ -105,7 +105,7 @@ export function parseProblem(text: string): { path: Path; message: string } {
   return { path, message };
 }
 
-export type Section = "general" | "eax" | "stores" | "compat" | "openal" | "game";
+export type Section = "general" | "eax" | "stores" | "patches" | "compat" | "openal" | "game";
 
 /** The tab that holds a path. */
 export function sectionOf(path: Path): Section {
@@ -114,8 +114,11 @@ export function sectionOf(path: Path): Section {
     case "compatibility":
       return "eax";
     case "stores":
+      return path[2] === "patches" ? "patches" : "stores";
     case "marker_files":
       return "stores";
+    case "patches":
+      return "patches";
     case "install":
       return String(path[1]).startsWith("alsoft") || path[2] === "expand_audio_limits" ? "openal" : "compat";
     case "game_config":

@@ -77,8 +77,8 @@ JSON
 retail_db() {
     write_db <<'JSON'
 {"schema_version":3,"games":[
- {"id":"ds9","name":"The Fallen","exe":"DS9.exe","marker_files":["DS9.u","Maps/M01.unr"],"compatibility":"verified","stores":{}},
- {"id":"hidden","name":"Unrated","exe":"x.exe","marker_files":["x.u"],"stores":{}}
+ {"id":"ds9","name":"The Fallen","exe":"DS9.exe","marker_files":["DS9.u","Maps/M01.unr"],"compatibility":"verified","stores":{},"non_store":{"compatibility":"verified"}},
+ {"id":"hidden","name":"Unrated","exe":"x.exe","marker_files":["x.u"],"stores":{},"non_store":{"compatibility":"unknown"}}
 ]}
 JSON
 }
@@ -110,16 +110,16 @@ heroic_add() { # <folder> <exe name>
 @test "a retail game's profile and game settings are found by its database id" {
     write_db <<'JSON'
 {"schema_version":3,"games":[
- {"id":"ds9","name":"The Fallen","exe":"DS9.exe","marker_files":["DS9.u"],"compatibility":"verified","eax":{"api":"directsound3d","versions":["2.0"]},"stores":{}}
+ {"id":"ds9","name":"The Fallen","exe":"DS9.exe","marker_files":["DS9.u"],"compatibility":"verified","eax":{"api":"directsound3d","versions":["2.0"]},"stores":{},"non_store":{"compatibility":"verified"}}
 ]}
 JSON
-    run print_game_profile_stores "$HOME/Games/DS9" local:ds9
+    run print_game_profile_stores "$HOME/Games/DS9" non_store:ds9
     echo "$output"
     [ "$status" -eq 0 ]
     [[ "$output" == *"Verified"* ]]
-    [[ "$output" == *"Retail"* && "$output" != *"GOG"* ]]
+    [[ "$output" == *"Non-store copy"* && "$output" != *"GOG"* ]]
     load_src game-config
-    SCANNED_DB_ID=ds9 SCANNED_DB_STORE=local LAUNCHER_TYPE=2 HEROIC_APP_NAME=""
+    SCANNED_DB_ID=ds9 SCANNED_DB_STORE=non_store LAUNCHER_TYPE=2 HEROIC_APP_NAME=""
     current_profile
 }
 
@@ -165,9 +165,9 @@ steam_shortcut() { # <name> <exe>
 @test "a picked retail game keeps its profile, not its AppID" {
     retail_db
     LAUNCHER_TYPE=1; APPID=3699376141
-    SCANNED_DB_ID="ds9"; SCANNED_DB_STORE="local"
+    SCANNED_DB_ID="ds9"; SCANNED_DB_STORE="non_store"
     current_profile
-    [ "$KG_ID:$KG_STORE" == "ds9:local" ]
+    [ "$KG_ID:$KG_STORE" == "ds9:non_store" ]
 }
 
 @test "a non-Steam shortcut's prefix is looked for in the Steam that made it" {

@@ -54,7 +54,7 @@ impl Entry {
 
 fn is_match(g: &Game, f: &Found) -> bool {
     let Some(store) = f.store else {
-        return g.stores.steam.is_none() && g.stores.gog.is_none() && g.id == f.id;
+        return false;
     };
     match store {
         StoreKind::Steam => g
@@ -67,6 +67,7 @@ fn is_match(g: &Game, f: &Found) -> bool {
             .gog
             .as_ref()
             .is_some_and(|s| s.id.to_string() == f.id),
+        StoreKind::NonStore => g.non_store.is_some() && g.id == f.id,
     }
 }
 
@@ -115,6 +116,8 @@ fn store_of_copy(g: &Game, dir: &Path, heroic: &BTreeSet<PathBuf>) -> Option<Sto
         Some(StoreKind::Steam)
     } else if heroic.iter().any(|h| dir.starts_with(h)) && g.stores.gog.is_some() {
         Some(StoreKind::Gog)
+    } else if g.non_store.is_some() {
+        Some(StoreKind::NonStore)
     } else {
         None
     }
@@ -301,6 +304,14 @@ pub fn favorite_key(e: &Entry) -> Option<String> {
 /// An entry's own rating: its store's, else the game's; a game the database
 /// doesn't list is unknown.
 pub fn entry_compat(e: &Entry) -> Compat {
+    // A copy on this PC that no store claims, of a game with no non-store
+    // block, hasn't been checked: unknown, not the game's or Steam's rating.
+    if e.store.is_none()
+        && e.path.is_some()
+        && e.game.as_ref().is_some_and(|g| g.non_store.is_none())
+    {
+        return Compat::Unknown;
+    }
     let key = e.store.map(StoreKind::key);
     e.game.as_ref().map_or(Compat::Unknown, |g| g.compat(key))
 }
@@ -616,6 +627,64 @@ mod tests {
         );
         assert_eq!(copies(&entries, "Both")[0].store, None);
         assert_eq!(copies(&entries, "Steam Only")[0].store, None);
+    }
+
+    #[test]
+    fn a_copy_outside_the_stores_is_non_store_only_when_the_game_has_that_block() {
+        let w = World::new();
+        // Both games are sold on Steam; only "Disc" has a non_store block.
+        w.write(".local/share/Steam/steamapps/common/Disc/disc.exe", "");
+        w.write(
+            ".local/share/Steam/steamapps/common/Disc/.eax-restore-manifest.txt",
+            "/x\n",
+        );
+        w.write("mnt/games/Disc/disc.exe", "");
+        w.write("mnt/games/Disc/.eax-restore-manifest.txt", "/x\n");
+        w.write("mnt/games/Plain/plain.exe", "");
+        w.write("mnt/games/Plain/.eax-restore-manifest.txt", "/x\n");
+        w.write(
+            ".local/state/eax-restore-linux/installed-games.txt",
+            &format!(
+                "{}\n{}\n",
+                w.p("mnt/games/Disc").display(),
+                w.p("mnt/games/Plain").display()
+            ),
+        );
+        let db = r#"{"games":[
+            {"id":"disc","name":"Disc","exe":"disc.exe","stores":{"steam":{"id":80}},"non_store":{"compatibility":"verified"}},
+            {"id":"plain","name":"Plain","exe":"plain.exe","stores":{"steam":{"id":81}}}]}"#;
+        let entries = build(
+            &Database::parse(db).unwrap(),
+            w.home.path(),
+            &w.state_file(),
+        );
+        let at = |name: &str, part: &str| {
+            copies(&entries, name)
+                .into_iter()
+                .find(|e| {
+                    e.path
+                        .as_ref()
+                        .is_some_and(|p| p.to_string_lossy().contains(part))
+                })
+                .and_then(|e| e.store)
+        };
+        assert_eq!(at("Disc", "steamapps/common"), Some(StoreKind::Steam));
+        assert_eq!(at("Disc", "mnt/games"), Some(StoreKind::NonStore));
+        assert_eq!(at("Plain", "mnt/games"), None);
+        assert_eq!(
+            entry_compat(copies(&entries, "Plain")[0]),
+            Compat::Unknown,
+            "a copy no store claims, of a game with no non_store block, is unchecked"
+        );
+        assert_eq!(
+            entry_compat(
+                copies(&entries, "Disc")
+                    .iter()
+                    .find(|e| e.store == Some(StoreKind::NonStore))
+                    .unwrap()
+            ),
+            Compat::Verified
+        );
     }
 
     #[test]

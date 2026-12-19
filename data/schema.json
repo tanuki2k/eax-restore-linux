@@ -5,7 +5,7 @@
   "description": "One game's profile in the game database (data/games/<id>.json, or data/drafts/<id>.json for one that isn't shipped yet). The id is the file name. Optional fields are omitted when empty or at their default. See docs/database/game-file-reference.md.",
   "type": "object",
   "required": ["name", "eax"],
-  "anyOf": [{ "required": ["stores"] }, { "required": ["exe", "marker_files"] }],
+  "anyOf": [{ "required": ["stores"] }],
   "additionalProperties": false,
   "properties": {
     "$schema": { "type": "string" },
@@ -31,7 +31,7 @@
       "pattern": "^[^/\\\\]+\\.[eE][xX][eE](?!\\n)$"
     },
     "marker_files": {
-      "description": "Files that tell this game apart, as paths from the folder that holds the exe, e.g. [\"DS9.u\", \"Maps/M01.unr\"]. All must exist. Required for a game with no stores. Pick files only this game has, not engine files.",
+      "description": "Files that tell this game apart, as paths from the folder that holds the exe, e.g. [\"DS9.u\", \"Maps/M01.unr\"]. All must exist. Required for a game with no steam or gog block, which a copy outside a store is found by. Pick files only this game has, not engine files.",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
@@ -39,13 +39,14 @@
     },
     "compatibility": { "$ref": "#/$defs/compatibility" },
     "stores": {
-      "description": "Where the game is sold. Leave a store out if the game isn't sold there.",
+      "description": "Where the game is sold, and the copies that came from no store. Leave a store out if the game isn't sold there. non_store covers a disc or a free community build; give the game an exe for it.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": false,
       "properties": {
         "steam": { "$ref": "#/$defs/store" },
-        "gog": { "$ref": "#/$defs/store" }
+        "gog": { "$ref": "#/$defs/store" },
+        "non_store": { "$ref": "#/$defs/non_store" }
       }
     },
     "eax": {
@@ -171,6 +172,10 @@
         ]
       }
     },
+    "patches": {
+      "description": "Community patches and mods worth knowing about for this game, shown under \"Suggested community patches\". Each has a name, a web address and, if it helps, a sentence on what it does. A store's own patches list replaces this one for that store, and an empty one hides it.",
+      "$ref": "#/$defs/patches"
+    },
     "notes": {
       "description": "Anything worth telling the player that the other fields don't cover.",
       "type": "string",
@@ -178,6 +183,20 @@
     }
   },
   "$defs": {
+    "patches": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["title", "url"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 80, "description": "The patch's name, as its own page calls it." },
+          "description": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^[^\\n]+$", "description": "What it does for the player, in a sentence or two." },
+          "url": { "type": "string", "pattern": "^https?://[^\\s]+(?!\\n)$", "description": "The page to get it from." }
+        }
+      }
+    },
     "compatibility": {
       "description": "How well EAX works with this script. Leave it out until someone has checked the game (unknown).\nverified: checked on a real install; EAX works without problems.\nplayable: works with the script, but something sounds wrong with EAX restored that sounds right without it. Say what in eax.problem.\nunsupported: the script can't restore EAX on this build (a remaster that never had EAX, or an update removed it with no way back). Say why in eax.problem; the install is blocked.\nA bug the game has without the script, or a step the script does for the player, doesn't make a game playable.",
       "enum": ["verified", "playable", "unsupported"]
@@ -243,7 +262,35 @@
         "compatibility": { "$ref": "#/$defs/compatibility", "description": "Set only when this store's copy rates differently from the game's compatibility, for example when only one store's copy was checked." },
         "problem": { "type": "string", "maxLength": 300, "description": "This store's own problem text, shown in place of eax.problem for this store. Set it with a store compatibility of playable or unsupported when the problem differs." },
         "store_details": { "type": "string", "maxLength": 300, "description": "What's different about this store's listing.\nDon't mention an Enhanced Edition, remaster or remake of a game that isn't one, unless the store sells them together. Then name every game in it." },
-        "patches": { "type": "string", "maxLength": 450 }
+        "patches": { "$ref": "#/$defs/patches", "description": "This store's own community patches, shown in place of the game's patches for this store. Set it when the stores' builds need different patches. An empty list hides the game's patches for this store." }
+      }
+    },
+    "non_store": {
+      "description": "Copies of the game that didn't come from a digital store: a disc, or a free community build. Found by the game's exe and marker_files. Everything here is optional; an empty block takes the game's own rating.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api": { "$ref": "#/$defs/store/properties/api" },
+        "extra_exe_folders": { "$ref": "#/$defs/store/properties/extra_exe_folders" },
+        "compatibility": { "$ref": "#/$defs/compatibility", "description": "Set only when a non-store copy rates differently from the game's compatibility." },
+        "problem": { "$ref": "#/$defs/store/properties/problem" },
+        "store_details": { "type": "string", "maxLength": 300, "description": "What's different about this copy: which release it is, or where a community build comes from." },
+        "patches": { "$ref": "#/$defs/patches", "description": "Community patches shown only for non-store copies, in place of the game's patches. An empty list hides the game's patches." },
+        "official_patches": {
+          "description": "The publisher's own updates a disc copy needs to reach the current build, shown under Official patches. A store keeps its own build patched, so only non-store copies have them.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": ["title", "version", "url"],
+            "additionalProperties": false,
+            "properties": {
+              "title": { "type": "string", "minLength": 1, "maxLength": 80, "description": "The patch's name, as its own page calls it." },
+              "version": { "type": "string", "minLength": 1, "maxLength": 40, "description": "The version it brings the game to, e.g. 1.1.1.0." },
+              "url": { "type": "string", "pattern": "^https?://[^\\s]+(?!\\n)$", "description": "The page to get it from." }
+            }
+          }
+        }
       }
     },
     "name_part": {

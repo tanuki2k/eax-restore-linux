@@ -15,11 +15,14 @@ def order_keys($keys):
 def drop_empty:
     with_entries(select(.value != null and .value != [] and .value != {}));
 
+# An empty patches list is kept: it hides the game's list for this store.
 def normalize_store:
-    drop_empty
+    (has("patches") and .patches == []) as $none
+    | drop_empty
+    | if $none then .patches = [] else . end
     | if .delisted == false then del(.delisted) else . end
     | if .id_source == "storefront_verified" then del(.id_source) else . end
-    | order_keys(["id", "delisted", "id_source", "compatibility", "problem", "api", "beta_branch", "rollback_builds", "rollback_steps", "extra_exe_folders", "companion_apps", "store_details", "patches"]);
+    | order_keys(["id", "delisted", "id_source", "compatibility", "problem", "api", "beta_branch", "rollback_builds", "rollback_steps", "extra_exe_folders", "companion_apps", "store_details", "patches", "official_patches"]);
 
 def normalize_eax:
     drop_empty
@@ -45,12 +48,12 @@ def normalize_game_config:
     | order_keys(["files", "audio_settings", "optional_settings"]);
 
 def normalize_game:
-    (if .stores then .stores |= (map_values(normalize_store) | order_keys(["steam", "gog"])) else . end)
+    (if .stores then .stores |= (map_values(normalize_store) | order_keys(["steam", "gog", "non_store"])) else . end)
     | (if .eax then .eax |= normalize_eax else . end)
     | (if .install then .install |= normalize_install else . end)
     | (if .game_config then .game_config |= normalize_game_config else . end)
     | drop_empty
-    | order_keys(["$schema", "name", "description", "released", "exe", "marker_files", "compatibility", "stores", "eax", "install", "game_config", "sources", "notes"]);
+    | order_keys(["$schema", "name", "description", "released", "exe", "marker_files", "compatibility", "stores", "eax", "install", "game_config", "patches", "sources", "notes"]);
 
 # One-line rendering with spaces inside braces: { "id": 6910 }, ["1.0", "2.0"].
 def compact:
@@ -99,8 +102,12 @@ def has_rollback:
 # released script reads them (see .claude/context/release.md).
 def legacy_fields:
     . as $g
-    | ([.stores[] | store_compatibility($g)] | if . == [] then [$g.compatibility // "unknown"] else . end) as $per_store
+    | ([.stores[] | store_compatibility($g)] + [(.non_store // empty) | store_compatibility($g)] | if . == [] then [$g.compatibility // "unknown"] else . end) as $per_store
     | (if all($per_store[]; . == "unknown") then .tested = false else . end)
+    # Released scripts rate a game with no store by its own compatibility, so a
+    # game with only a non-store copy lends it that copy's.
+    | (if .stores == {} and .non_store != null and .compatibility == null and .non_store.compatibility != "unknown"
+       then .compatibility = .non_store.compatibility else . end)
     | (if .compatibility == "unsupported" then
            .eax.status = (if ((.eax.versions // []) | length) > 0 then "removed_by_patch" else "not_implemented" end)
        elif .eax.built_in == true then .eax.status = "built_in"
@@ -113,6 +120,18 @@ def legacy_fields:
                | (if .optional_settings then .optional_settings |= map(if .verified == true then .tested = true else . end) else . end))
        else . end);
 
+# A store's community patches worked out the way its problem text is: its own
+# list when the store has the key (an empty one hides the game's), else the
+# game's, as patch_list. Released scripts read stores.*.patches as one block of
+# text, so that field keeps a flattened copy for them. Drop the copy with
+# legacy_fields once no released script reads it.
+def resolve_patches($g):
+    (if has("patches") then .patches else ($g.patches // []) end) as $list
+    | (if has("patches") or ($list | length) > 0 then .patch_list = $list else . end)
+    | if ($list | length) > 0 then
+          .patches = ($list | map(.title + (if .description then ": " + .description else "" end) + " (" + .url + ")") | join("\n\n"))
+      else del(.patches) end;
+
 # One game's entry in game-database.json: its id and file (minus the editor's
 # "$schema" hint), each store's compatibility and problem worked out so readers
 # never have to fall back from store to game themselves, and the legacy fields.
@@ -124,7 +143,13 @@ def built_entry($id):
     | .stores = (.stores // {})
     | .stores |= map_values(
         .compatibility = store_compatibility($g)
-        | (.problem // $g.eax.problem) as $p | if $p then .problem = $p else . end)
+        | (.problem // $g.eax.problem) as $p | if $p then .problem = $p else . end
+        | resolve_patches($g))
+    # Released scripts treat stores == {} as a game with no store, so the
+    # non-store block is kept out of stores. New readers fold it back.
+    | (.stores.non_store // null) as $non_store
+    | .stores |= del(.non_store)
+    | (if $non_store then .non_store = $non_store else . end)
     | legacy_fields;
 
 # A built game-database.json with this entry added, or replacing the one with

@@ -153,7 +153,7 @@ describe("origin filter", () => {
   const games = [g({ name: "a", store: "steam" }), g({ name: "b" }), g({ name: "c", manual: true })];
   const names = (stores: string[]) => applyFilters(games, { ...none, stores }).map((x) => x.name);
   it("separates retail from manually added games", () => {
-    expect(names(["retail"])).toEqual(["b"]);
+    expect(names(["non_store"])).toEqual(["b"]);
     expect(names(["manual"])).toEqual(["c"]);
     expect(names(["steam"])).toEqual(["a"]);
   });

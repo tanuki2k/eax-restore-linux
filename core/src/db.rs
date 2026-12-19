@@ -30,6 +30,10 @@ pub struct Game {
     pub marker_files: Vec<String>,
     #[serde(default)]
     pub stores: Stores,
+    /// Copies that came from no store (a disc, a community build). The build
+    /// keeps the block out of `stores`, which released scripts read as "no
+    /// store"; [`Game::store`] folds it back in under `non_store`.
+    pub non_store: Option<Store>,
     #[serde(default)]
     pub eax: Eax,
     /// The game's own compatibility as its file sets it; each store's,
@@ -41,6 +45,10 @@ pub struct Game {
     pub(crate) tested: bool,
     #[serde(default)]
     pub notes: String,
+    /// Community patches worth knowing about, for every copy of the game
+    /// that has no list of its own; see [`Game::patches`].
+    #[serde(default)]
+    pub patches: Vec<Patch>,
     #[serde(default)]
     pub sources: Vec<Source>,
     #[serde(default)]
@@ -61,6 +69,8 @@ pub struct Stores {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Store {
+    /// The store's ID for the game; 0 for a non-store block, which has none.
+    #[serde(default)]
     pub id: u64,
     #[serde(default)]
     pub delisted: bool,
@@ -68,8 +78,13 @@ pub struct Store {
     pub id_source: Option<String>,
     #[serde(default)]
     pub store_details: String,
+    /// This store's own community patches as the build writes them: present
+    /// when the store has a list of its own (an empty one hides the game's),
+    /// absent when it takes the game's.
+    pub patch_list: Option<Vec<Patch>>,
+    /// The publisher's own updates for a non-store copy.
     #[serde(default)]
-    pub patches: String,
+    pub official_patches: Vec<OfficialPatch>,
     /// This store's own audio API, when it differs from the game's.
     pub api: Option<String>,
     /// More exe folders that need the same files (`game_root:` for one
@@ -159,17 +174,18 @@ pub struct Eax {
 }
 
 impl Game {
-    /// The block under `stores` for a database store key ("steam", "gog").
+    /// The block for a database store key ("steam", "gog", "non_store").
     pub fn store(&self, key: Option<&str>) -> Option<&Store> {
         match key? {
             "steam" => self.stores.steam.as_ref(),
             "gog" => self.stores.gog.as_ref(),
+            "non_store" => self.non_store.as_ref(),
             _ => None,
         }
     }
 
     /// How to get back to a build with EAX on this store: its own `fix`, else
-    /// the game's. No store (a retail copy) takes the game's.
+    /// the game's. No store known takes the game's.
     pub fn fix(&self, store: Option<&str>) -> &str {
         self.store(store)
             .map(|s| s.rollback_steps.as_str())
@@ -185,12 +201,16 @@ impl Game {
             .collect()
     }
 
-    /// This store's compatibility. With no store (a retail copy), the
-    /// game's own, else the one its stores share, else unknown.
+    /// This store's compatibility. With no store, the game's own, else the
+    /// one its stores share, else unknown. A non-store copy of a game with no
+    /// non_store block is unknown: nobody has checked it.
     pub fn compat(&self, store: Option<&str>) -> Compat {
         let of = |s: &Store| Compat::parse(s.compatibility.as_deref().unwrap_or(""));
         if let Some(s) = self.store(store) {
             return of(s);
+        }
+        if store == Some("non_store") {
+            return Compat::Unknown;
         }
         if let Some(c) = &self.compatibility {
             return Compat::parse(c);
@@ -208,6 +228,14 @@ impl Game {
             .and_then(|s| s.problem.as_deref())
             .filter(|p| !p.is_empty())
             .unwrap_or(&self.eax.problem)
+    }
+
+    /// This store's own community patches when it has a list (an empty one
+    /// hides the game's), else the game's.
+    pub fn patches(&self, store: Option<&str>) -> &[Patch] {
+        self.store(store)
+            .and_then(|s| s.patch_list.as_deref())
+            .unwrap_or(&self.patches)
     }
 
     /// The store can roll back to a build with EAX (see [`Store::has_rollback`]).
@@ -265,6 +293,23 @@ impl Game {
         // For a game with no store entry (and a copy found without one).
         self.compatibility = Some(c.to_string());
     }
+}
+
+/// A community patch or mod, with the page to get it from.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Patch {
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    pub url: String,
+}
+
+/// A publisher's update a disc copy needs, with the page to get it from.
+#[derive(Debug, Clone, Deserialize)]
+pub struct OfficialPatch {
+    pub title: String,
+    pub version: String,
+    pub url: String,
 }
 
 /// A page behind the entry's claims: a bare address, or a titled one.
@@ -406,6 +451,54 @@ mod tests {
         );
         assert_eq!(g.problem(Some("gog")), "GOG text.");
         assert!(g.has_rollback(Some("steam")) && !g.has_rollback(Some("gog")));
+    }
+
+    #[test]
+    fn a_stores_own_patches_replace_the_games() {
+        let db = Database::parse(
+            r#"{"games":[{"id":"a","name":"A","eax":{},
+            "patches":[{"title":"All","url":"https://example.org/all"}],
+            "stores":{"steam":{"id":1,"patches":"old text","patch_list":[{"title":"Steam","description":"Only here.","url":"https://example.org/s"}]},
+                      "gog":{"id":2,"patch_list":[]}},
+            "non_store":{"compatibility":"verified"}}]}"#,
+        )
+        .unwrap();
+        let g = &db.games[0];
+        assert_eq!(g.patches(Some("steam"))[0].title, "Steam");
+        assert_eq!(g.patches(Some("steam"))[0].description, "Only here.");
+        assert!(
+            g.patches(Some("gog")).is_empty(),
+            "an empty list hides the game's"
+        );
+        assert_eq!(
+            g.patches(Some("non_store"))[0].title,
+            "All",
+            "no list takes the game's"
+        );
+        assert_eq!(g.patches(None)[0].title, "All");
+    }
+
+    #[test]
+    fn a_non_store_copy_takes_its_blocks_rating_and_is_unknown_without_one() {
+        let db = Database::parse(
+            r#"{"games":[
+            {"id":"a","name":"A","compatibility":"unsupported","stores":{"steam":{"id":1,"compatibility":"unsupported"}},
+             "non_store":{"compatibility":"verified","official_patches":[{"title":"P","version":"1.1","url":"https://example.org/p"}]}},
+            {"id":"b","name":"B","compatibility":"verified","stores":{"steam":{"id":2,"compatibility":"verified"}}}]}"#,
+        )
+        .unwrap();
+        assert_eq!(db.games[0].compat(Some("non_store")), Compat::Verified);
+        assert_eq!(db.games[0].compat(Some("steam")), Compat::Unsupported);
+        assert_eq!(db.games[1].compat(Some("non_store")), Compat::Unknown);
+        let p = &db.games[0]
+            .store(Some("non_store"))
+            .unwrap()
+            .official_patches;
+        assert_eq!((p[0].title.as_str(), p[0].version.as_str()), ("P", "1.1"));
+        assert!(db.games[0]
+            .store_list()
+            .iter()
+            .all(|(k, _)| *k != "non_store"));
     }
 
     #[test]

@@ -154,6 +154,25 @@ pub async fn open_source(
     .map_err(|e| format!("The page couldn't be opened ({e})."))?
 }
 
+/// Opens one of the game's community patches, named by position like a source.
+#[tauri::command]
+pub async fn open_patch(
+    state: State<'_, AppState>,
+    key: String,
+    index: usize,
+) -> Result<(), String> {
+    let (home, database) = (state.home.clone(), state.database.clone());
+    let scan = state.scan.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let game = crate::detail::detail(&scan.entry(&home, database.as_deref(), &key)?);
+        let url = crate::detail::patch_url(&game, index)?;
+        crate::folder::open_target(std::ffi::OsStr::new(url))
+            .map_err(|()| "The page couldn't be opened.".to_string())
+    })
+    .await
+    .map_err(|e| format!("The page couldn't be opened ({e})."))?
+}
+
 #[tauri::command]
 pub fn get_settings(
     state: State<'_, AppState>,

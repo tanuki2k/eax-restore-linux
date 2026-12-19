@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUrl, joinLocation, rowFromSource, sourceFromRow, splitLocation, fileName, idValue } from "./rows";
+import { isUrl, joinLocation, patchFromRow, rowFromPatch, rowFromSource, sourceFromRow, splitLocation, fileName, idValue } from "./rows";
 
 describe("locations", () => {
   it("splits at the first colon only, so a Windows-style path keeps its own", () => {
@@ -15,6 +15,19 @@ describe("locations", () => {
     expect(joinLocation({ base: "game_exe", path: "a.ini" })).toBe("game_exe:a.ini");
     expect(joinLocation({ base: "game_exe", path: "" })).toBe("");
     expect(joinLocation({ base: "", path: "" })).toBe("");
+  });
+});
+
+describe("patches", () => {
+  it("leaves the description out of the file when it's empty", () => {
+    expect(patchFromRow({ title: "TFix", description: "", url: "https://a.example" })).toEqual({ title: "TFix", url: "https://a.example" });
+    expect(patchFromRow({ title: "TFix", description: "  ", url: "https://a.example" })).not.toHaveProperty("description");
+  });
+
+  it("keeps a description that's there, and opens anything else as empty boxes", () => {
+    expect(patchFromRow({ title: "T", description: "D", url: "https://a.example" })).toEqual({ title: "T", description: "D", url: "https://a.example" });
+    expect(rowFromPatch({ title: "T", url: "https://a.example" })).toEqual({ title: "T", description: "", url: "https://a.example" });
+    expect(rowFromPatch(undefined)).toEqual({ title: "", description: "", url: "" });
   });
 });
 

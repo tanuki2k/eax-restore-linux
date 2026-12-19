@@ -327,6 +327,7 @@ fn identifying_a_game_folder_matches() {
                 match found.store {
                     Store::Steam => "steam",
                     Store::Gog => "gog",
+                    Store::NonStore => "non_store",
                 },
                 found.id,
                 found.name,

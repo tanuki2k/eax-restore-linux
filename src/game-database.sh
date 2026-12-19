@@ -137,11 +137,13 @@ ensure_game_database() {
     # checked for keeps that one.
     if is_truthy "${EAX_RESTORE_UNKNOWN_GAMES:-}"; then
         print_note "Game profiles nobody has checked yet are included, so their settings may be wrong." >&2
-    elif jq -e 'any(.games[]; if (.stores // {}) == {} then (.compatibility // "unknown") == "unknown"
-            else any(.stores[]; .compatibility == "unknown") end)' "$GAME_DATABASE_FILE" >/dev/null 2>&1; then
+    elif jq -e 'any(.games[]; if (.stores // {}) == {} and .non_store == null then (.compatibility // "unknown") == "unknown"
+            else any(.stores[]; .compatibility == "unknown") or .non_store.compatibility == "unknown" end)' "$GAME_DATABASE_FILE" >/dev/null 2>&1; then
         if ! _gdb_use_derived_file visible \
-            '.games |= map(if (.stores // {}) == {} then select((.compatibility // "unknown") != "unknown")
-                else .stores |= with_entries(select(.value.compatibility != "unknown")) | select(.stores != {}) end)'; then
+            '.games |= map(if (.stores // {}) == {} and .non_store == null then select((.compatibility // "unknown") != "unknown")
+                else .stores |= with_entries(select(.value.compatibility != "unknown"))
+                    | (if .non_store.compatibility == "unknown" then del(.non_store) else . end)
+                    | select(.stores != {} or .non_store != null) end)'; then
             print_warning "Couldn't hide the game profiles nobody has checked yet, so they may show up with their settings unchecked." >&2
         fi
     fi
@@ -419,10 +421,13 @@ prompt_installed_game() {
 # Usage: gdb_jq <id> <steam|gog> <jq filter using entry / entry0 / matches>
 # Raw jq output for the filter, with errors silenced.
 gdb_jq() {
-    # A retail-only game has no store entry: it goes by store "local" and the
-    # game's own database id.
-    local defs='def matches: [.games[] | select(if $store == "local" then .id == $id and (.stores // {}) == {}
-            else (.stores[$store].id // "") | tostring == $id end)];
+    # A copy from no store goes by store "non_store" and the game's own
+    # database id. The build keeps its block outside stores (released scripts
+    # read stores == {} as a game with no store), so fold it back in here and
+    # .stores[$store] works for it like for the others.
+    local defs='def fold: if .non_store then .stores = ((.stores // {}) + {non_store: .non_store}) else . end;
+        def matches: [.games[] | select(if $store == "non_store" then .id == $id and .non_store != null
+            else (.stores[$store].id // "") | tostring == $id end) | fold];
         def entry: first(matches[]);
         def entry0: matches[0];'
     jq -r --arg id "$1" --arg store "$2" "$defs $3" "$GAME_DATABASE_FILE" 2>/dev/null
@@ -487,7 +492,7 @@ block_if_eax_not_implemented() {
     ensure_game_database || return
 
     local store="steam"
-    [[ "$2" == gog || "$2" == local ]] && store="$2"
+    [[ "$2" == gog || "$2" == non_store ]] && store="$2"
     [ "$(game_eax_gate "$1" "$store")" == "unsupported" ] || return
     _eax_block "$1" "$store"
 }
@@ -555,14 +560,14 @@ while IFS=$'\x1f' read -r db_id db_name; do
 done < <(jq -r '.games[] | select(.stores.gog.id != null) | [(.stores.gog.id | tostring), (.name // "" | split("\n")[0])] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
 while IFS=$'\x1f' read -r db_id db_name; do
     local_names[$db_id]="$db_name"
-done < <(jq -r '.games[] | select((.stores // {}) == {}) | [.id, (.name // "" | split("\n")[0])] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
+done < <(jq -r '.games[] | select(.non_store != null) | [.id, (.name // "" | split("\n")[0])] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
 }
 
 # The database's name for a scanned copy.
 _scan_db_name() {
     case "$1" in
         gog) printf '%s' "${gog_names[$2]:-}" ;;
-        local) printf '%s' "${local_names[$2]:-}" ;;
+        non_store) printf '%s' "${local_names[$2]:-}" ;;
         *) printf '%s' "${steam_names[$2]:-}" ;;
     esac
 }
@@ -598,10 +603,16 @@ _scan_load_titles() {
 # What a launcher game with no store ID of its own is matched against:
 # marker_games, one line for each game with marker_files ("store\x1fid\x1fname"
 # then a \x1f per file), and exe_games, lowercased exe -> the games without
-# markers ("store\x1fid\x1fname" lines). A retail-only game is never matched
+# markers ("store\x1fid\x1fname" lines). A game with only a non-store copy is never matched
 # by its exe alone.
 _scan_load_matches() {
-    local exe line
+    local exe line gid sid
+    # The Steam ID of a game that also has a non-store block: a copy inside a
+    # Steam library is Steam's, whichever launcher runs it.
+    while IFS=$'\x1f' read -r gid sid; do
+        steam_alt[$gid]="$sid"
+    done < <(jq -r '.games[] | select(.non_store != null and .stores.steam.id != null)
+        | [.id, (.stores.steam.id | tostring)] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
     while IFS= read -r line; do
         marker_games+=("$line")
     done < <(jq -r "$_SCAN_KEY_JQ"'.games[] | select((.marker_files // []) != [])
@@ -612,10 +623,12 @@ _scan_load_matches() {
         | [(.exe | ascii_downcase), (key | join("\u001e"))] | join("\u001f")' "$GAME_DATABASE_FILE" 2>/dev/null)
 }
 
-# [store, id, name] of a game: GOG's when it has both stores.
-_SCAN_KEY_JQ='def key: (if .stores.gog.id != null then ["gog", (.stores.gog.id | tostring)]
-    elif .stores.steam.id != null then ["steam", (.stores.steam.id | tostring)]
-    else ["local", .id] end) + [(.name // "" | split("\n")[0])];'
+# [store, id, name] of a game found with no store ID of its own (so by its marker
+# files or exe): the non-store copy when the game has that block, else GOG's,
+# else Steam's.
+_SCAN_KEY_JQ='def key: (if .non_store != null then ["non_store", .id]
+    elif .stores.gog.id != null then ["gog", (.stores.gog.id | tostring)]
+    else ["steam", (.stores.steam.id | tostring)] end) + [(.name // "" | split("\n")[0])];'
 
 # Usage: _file_in_folder <dir> <relative path>
 # True when the file is there, whatever the case of each part of the path.
@@ -661,7 +674,16 @@ _scan_match_game() {
         done
         [ ${#titled[@]} -gt 0 ] && found=("${titled[@]}")
     fi
-    for line in "${found[@]}"; do matched+=("${line%$'\x1f'*}"); done
+    local store id
+    for line in "${found[@]}"; do
+        line="${line%$'\x1f'*}"
+        IFS=$'\x1f' read -r store id <<< "$line"
+        # Inside a Steam library the copy is Steam's, even for a game with a non-store block.
+        if [ "$store" == non_store ] && [ -n "${steam_alt[$id]:-}" ] && [[ "$dir" == */steamapps/common/* ]]; then
+            line="steam"$'\x1f'"${steam_alt[$id]}"
+        fi
+        matched+=("$line")
+    done
 }
 
 # Steam games in the database that are installed in a Steam library.
@@ -987,7 +1009,7 @@ _scan_open_pick() {
     # The row picked names the launcher, so a game several launchers track is
     # set up through the one chosen.
     SCANNED_LAUNCHER="${vias[$idx]}"
-    # And the profile: a sideloaded or retail game has no store ID in its
+    # And the profile: a non-store copy has no store ID in its
     # launcher for current_profile to go by.
     SCANNED_DB_ID="${ids[$idx]}"; SCANNED_DB_STORE="${stores[$idx]}"
     return 0
@@ -1042,7 +1064,7 @@ scan_game_libraries() {
     # Both stores' id -> display name maps, the exe name map and the title map
     # come from jq runs, so the loops in the steps below test membership and
     # fetch the name without a process per game.
-    local -A steam_names=() gog_names=() local_names=() exe_ids=() titles=() exe_games=()
+    local -A steam_names=() gog_names=() local_names=() exe_ids=() titles=() exe_games=() steam_alt=()
     local -a marker_games=()
     _scan_load_db_names
     _scan_load_exe_ids
@@ -1097,7 +1119,7 @@ resolve_recommended_tweaks() {
     [ -z "$1" ] && return
     ensure_game_database || return
     local store="steam"
-    [[ "$2" == gog || "$2" == local ]] && store="$2"
+    [[ "$2" == gog || "$2" == non_store ]] && store="$2"
     local tweaks
     tweaks=$(gdb_jq "$1" "$store" 'entry0 | .install.tweaks // [] | .[]')
     [ -z "$tweaks" ] && return
@@ -1177,9 +1199,7 @@ show_game_details_block() {
     [ "${match_count:-0}" -gt 0 ] || return
 
     PROFILE_API=$(gdb_field "$id" "$store" '(.stores[$store].api // .eax.api // "directsound3d")')
-    # The first match's whole text, not its first line: patches can hold a
-    # line break between suggestions.
-    PROFILE_PATCHES=$(gdb_jq "$id" "$store" 'entry0 | .stores[$store].patches // empty')
+    PROFILE_PATCHES=$(game_patch_records "$id" "$store")
     resolve_recommended_tweaks "$id" "$store"
 
     print_banner "GAME PROFILE"
@@ -1447,16 +1467,23 @@ _gp_closing_sections() {
         print_subheading "Notes"
         WRAP_COLOUR="$prose_colour" print_wrapped "$notes"
     fi
+    local i
+    for i in "${!stores[@]}"; do
+        [ -n "${officials[i]}" ] || continue
+        if [ "$n" -eq 1 ]; then print_subheading "Official patches"
+        else print_subheading "Official patches for ${labels[i]}"; fi
+        WRAP_COLOUR="$prose_colour" print_official_patch_records "${officials[i]}"
+    done
     if [ "$n" -eq 1 ] || { [ -n "${patches[0]}" ] && _gp_same_for_all patches; }; then
         if [ -n "${patches[0]}" ]; then
             print_subheading "Suggested community patches"
-            WRAP_COLOUR="$prose_colour" print_wrapped "${patches[0]}"
+            WRAP_COLOUR="$prose_colour" print_patch_records "${patches[0]}"
         fi
     else
         for i in "${!stores[@]}"; do
             [ -n "${patches[i]}" ] || continue
             print_subheading "Suggested community patches for ${labels[i]}"
-            WRAP_COLOUR="$prose_colour" print_wrapped "${patches[i]}"
+            WRAP_COLOUR="$prose_colour" print_patch_records "${patches[i]}"
         done
     fi
 }
@@ -1492,13 +1519,13 @@ print_game_profile_stores() {
     # settings lists gives each setting's follow-up.
     local location="$1"; shift
     local -a stores=() ids=() labels=() apis=() listings=() id_sources=() details=() patches=() fixes=() counts=()
-    local -a compats=() problems=() rollbacks=()
+    local -a compats=() problems=() rollbacks=() officials=()
     local entry
     for entry in "$@"; do
         stores+=("${entry%%:*}"); ids+=("${entry#*:}")
         case "${entry%%:*}" in
             gog) labels+=("GOG") ;;
-            local) labels+=("Retail") ;;
+            non_store) labels+=("Non-store copy") ;;
             *) labels+=("Steam") ;;
         esac
     done
@@ -1526,9 +1553,8 @@ print_game_profile_stores() {
             '(if (.stores[$store].beta_branch // "") != "" or ((.stores[$store].rollback_builds // []) | length) > 0 then "1" else "" end)')
         [ "${compats[i]}" == "unsupported" ] || all_unsupported=""
         [ -n "${rollbacks[i]}" ] && any_rollback=1
-        # The first match's whole text, not its first line: patches can hold
-        # a line break between suggestions.
-        patches[i]=$(gdb_jq "${ids[i]}" "${stores[i]}" 'entry0 | .stores[$store].patches // empty')
+        patches[i]=$(game_patch_records "${ids[i]}" "${stores[i]}")
+        officials[i]=$(game_official_patch_records "${ids[i]}" "${stores[i]}")
         # This store's own way back to EAX, else the game's. jq's // keeps an
         # empty string, so the fallback tests for one.
         fixes[i]=$(gdb_jq "${ids[i]}" "${stores[i]}" \
@@ -1547,6 +1573,51 @@ print_game_profile_stores() {
     echo ""
 }
 
+# Usage: game_patch_records <id> <steam|gog|non_store>
+# The community patches for one game as this store sees them, one per line:
+# title, description and address joined by \x1f. The store's own list (the
+# build's patch_list, even when empty) wins over the game's, as its problem
+# text does.
+game_patch_records() {
+    gdb_jq "$1" "$2" 'entry0
+        | ((.stores[$store] // {}) | if has("patch_list") then .patch_list else null end) as $own
+        | ($own // .patches // [])
+        | .[] | [.title, (.description // ""), .url] | join("\u001f")'
+}
+
+# Usage: game_official_patch_records <id> <steam|gog|non_store>
+# The publisher's own updates for one store's copy, one per line: title,
+# version and address joined by \x1f. Only a non-store copy has any.
+game_official_patch_records() {
+    gdb_jq "$1" "$2" 'entry0 | (.stores[$store].official_patches // [])[]
+        | [.title, .version, .url] | join("\u001f")'
+}
+
+# Usage: print_official_patch_records <records from game_official_patch_records>
+# Each patch as a link with its address under it.
+print_official_patch_records() {
+    local title version url first=1
+    while IFS=$'\x1f' read -r title version url; do
+        [ -n "$url" ] || continue
+        [ "$first" -eq 1 ] || echo ""
+        first=0
+        print_link "$title (version $version)" "$url"
+    done <<< "$1"
+}
+
+# Usage: print_patch_records <records from game_patch_records>
+# Each patch as a link with its address under it, then what it does.
+print_patch_records() {
+    local title desc url first=1
+    while IFS=$'\x1f' read -r title desc url; do
+        [ -n "$url" ] || continue
+        [ "$first" -eq 1 ] || echo ""
+        first=0
+        print_link "$title" "$url"
+        [ -n "$desc" ] && print_wrapped "$desc"
+    done <<< "$1"
+}
+
 # Usage: print_community_patches_summary
 # INSTALLATION COMPLETE's "Suggested community patches" section: the same text
 # the GAME PROFILE block showed, repeated where the player will still
@@ -1554,7 +1625,7 @@ print_game_profile_stores() {
 print_community_patches_summary() {
     [ -n "$PROFILE_PATCHES" ] || return 0
     print_result "${BOLD}Suggested community patches:" "$YELLOW"
-    print_wrapped "$PROFILE_PATCHES"
+    print_patch_records "$PROFILE_PATCHES"
 }
 
 # Hard stop for a game with nothing to restore (print_eax_block_error says
@@ -1618,7 +1689,7 @@ block_if_not_rolled_back() {
     [ -n "$1" ] && [ -n "${3:-}" ] || return
     ensure_game_database || return
     local store="steam"
-    [[ "$2" == gog || "$2" == local ]] && store="$2"
+    [[ "$2" == gog || "$2" == non_store ]] && store="$2"
     local beta_branch rollback_builds where
     [ "$(game_eax_gate "$1" "$store")" == "rollback" ] || return
     IFS=$'\x1f' read -r beta_branch rollback_builds < <(gdb_fields "$1" "$store" \
@@ -1673,7 +1744,7 @@ confirm_continue_if_eax_impossible() {
     [ -z "$1" ] && return
 
     local store="steam"
-    [[ "$2" == gog || "$2" == local ]] && store="$2"
+    [[ "$2" == gog || "$2" == non_store ]] && store="$2"
     local acf_file="$3"
 
     local gate="" beta_branch="" rollback_builds=""

@@ -82,6 +82,10 @@ fn legacy_fields(e: &mut Obj) -> Result<(), String> {
         .and_then(Value::as_object)
         .map(|s| s.values().map(|st| store_compatibility(st, e)).collect())
         .unwrap_or_default();
+    let mut per_store = per_store;
+    if let Some(n) = e.get("non_store").filter(|n| truthy(Some(n))) {
+        per_store.push(store_compatibility(n, e));
+    }
     let per_store = if per_store.is_empty() {
         vec![alt(e.get("compatibility"), None)
             .cloned()
@@ -91,6 +95,22 @@ fn legacy_fields(e: &mut Obj) -> Result<(), String> {
     };
     if per_store.iter().all(|c| c.as_str() == Some("unknown")) {
         e.insert("tested".into(), Value::Bool(false));
+    }
+    // Released scripts rate a game with no store by its own compatibility, so a
+    // game with only a non-store copy lends it that copy's.
+    let no_stores = e
+        .get("stores")
+        .and_then(Value::as_object)
+        .is_some_and(Map::is_empty);
+    let lent = e
+        .get("non_store")
+        .and_then(|n| n.get("compatibility"))
+        .filter(|c| !is(Some(c), "unknown"))
+        .cloned();
+    if no_stores && !not_null(e.get("compatibility")) && e.contains_key("non_store") {
+        if let Some(c) = lent {
+            e.insert("compatibility".into(), c);
+        }
     }
     let any_rollback = e
         .get("stores")
@@ -139,6 +159,42 @@ fn legacy_fields(e: &mut Obj) -> Result<(), String> {
     Ok(())
 }
 
+/// A store's community patches worked out the way its problem text is: its own
+/// list when it has the key (an empty one hides the game's), else the game's,
+/// as `patch_list`. Released scripts read
+/// `stores.*.patches` as one block of text, so that field keeps a flattened
+/// copy (the build's `resolve_patches` in `tools/game-database.jq`).
+fn resolve_patches(store: &mut Obj, game: Option<&Value>) {
+    let own = store.contains_key("patches");
+    let list = if own {
+        store.get("patches").cloned().unwrap_or(Value::Null)
+    } else {
+        alt(game, None)
+            .cloned()
+            .unwrap_or_else(|| Value::Array(Vec::new()))
+    };
+    if own || length(Some(&list)) > 0 {
+        store.insert("patch_list".into(), list.clone());
+    }
+    let Some(list) = list.as_array().filter(|a| !a.is_empty()) else {
+        store.shift_remove("patches");
+        return;
+    };
+    let text = list
+        .iter()
+        .map(|p| {
+            let field = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or_default();
+            let said = p
+                .get("description")
+                .and_then(Value::as_str)
+                .map_or_else(String::new, |d| format!(": {d}"));
+            format!("{}{said} ({})", field("title"), field("url"))
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    store.insert("patches".into(), Value::String(text));
+}
+
 /// One game's entry in `game-database.json`: its id and file (minus the
 /// editor's `$schema` hint), each store's compatibility and problem worked out
 /// so readers never have to fall back from store to game themselves, and the
@@ -178,9 +234,16 @@ pub fn built_entry(id: &str, game: &Value) -> Result<Value, String> {
             let p = problem.cloned().unwrap_or_default();
             s.insert("problem".into(), p);
         }
+        resolve_patches(&mut s, g.get("patches"));
         built.insert(name, Value::Object(s));
     }
+    // Released scripts treat stores == {} as a game with no store, so the
+    // non-store block stays out of stores.
+    let non_store = built.shift_remove("non_store");
     e.insert("stores".into(), Value::Object(built));
+    if truthy(non_store.as_ref()) {
+        e.insert("non_store".into(), non_store.unwrap_or_default());
+    }
     legacy_fields(&mut e)?;
     Ok(Value::Object(e))
 }
@@ -298,19 +361,25 @@ pub fn problems(f: &str, g: &Value) -> Result<Vec<String>, String> {
     let game_problem = g.get("eax").and_then(|e| e.get("problem"));
     let compat = g.get("compatibility");
     let bad = |c: Option<&Value>| is(c, "playable") || is(c, "unsupported");
-    if stores != Some(&Value::Object(Obj::new())) && stores.is_some() {
-        // Has stores: each is checked below.
-    } else if !f.starts_with("data/drafts/")
-        && (problem_empty(g.get("exe"))
-            || alt(g.get("marker_files"), None).is_none_or(|m| m == &Value::Array(vec![])))
+    let store_of = |k: &str| stores.and_then(|s| s.get(k));
+    let non_store = not_null(store_of("non_store"));
+    let no_marker_files =
+        alt(g.get("marker_files"), None).is_none_or(|m| m == &Value::Array(vec![]));
+    if f.starts_with("data/drafts/") {
+        // A draft may still lack what a finished game needs.
+    } else if stores.is_none() || stores == Some(&Value::Object(Obj::new())) {
+        out.push(format!(
+            "{f}: no stores, so it needs stores.non_store (with exe and marker_files) or a steam or gog block"
+        ));
+    } else if non_store && problem_empty(g.get("exe")) {
+        out.push(format!("{f}: non_store needs exe, to find the game by"));
+    } else if non_store
+        && !not_null(store_of("steam"))
+        && !not_null(store_of("gog"))
+        && no_marker_files
     {
         out.push(format!(
-            "{f}: no stores, so it needs exe and marker_files to be found by"
-        ));
-    } else if bad(compat) && problem_empty(game_problem) {
-        let c = compat.and_then(Value::as_str).unwrap_or_default();
-        out.push(format!(
-            "{f}: it is {c}, so it needs eax.problem saying what's wrong"
+            "{f}: no steam or gog block, so non_store needs marker_files"
         ));
     }
     if let Some(Value::Object(stores)) = g.get("stores") {
@@ -580,7 +649,15 @@ fn explain_line(name: &str, msg: &str) -> String {
         );
     }
     if msg.starts_with("no stores") {
-        return format!("{name} needs a Steam or GOG ID, or an exe and marker_files.");
+        return format!(
+            "{name} needs a Steam or GOG ID, or a non-store copy with an exe and marker_files."
+        );
+    }
+    if msg.starts_with("non_store needs exe") {
+        return format!("{name} lists a non-store copy, so it needs an exe to find the game by.");
+    }
+    if msg.starts_with("no steam or gog block") {
+        return format!("{name} has no Steam or GOG ID, so its non-store copy needs marker_files to be found by.");
     }
     if msg.starts_with("it is ") && msg.contains("saying what's wrong") {
         let c = file("it is ", ", so");
@@ -679,7 +756,7 @@ mod tests {
             r#"{"name":"Halo: Combat Evolved"}"#,
         );
         put(t.path(), "data/drafts/alias.json", r#"{"name":"Alias"}"#);
-        let said = "data/games/halo.json: no stores, so it needs exe and marker_files to be found by\n\
+        let said = "data/games/halo.json: no stores, so it needs stores.non_store (with exe and marker_files) or a steam or gog block\n\
                     data/drafts/alias.json: it is unsupported, so it needs eax.problem saying what's wrong";
         let got = explain(t.path(), said);
         assert_eq!(got.len(), 2);
@@ -868,7 +945,8 @@ mod tests {
                 ("patched", r#"{"$schema":"x","name":"Patched","compatibility":"unsupported","stores":{"steam":{"id":2}},"eax":{"api":"directsound3d","versions":["1.0"],"problem":"An update removed it."}}"#),
                 ("rolled", r#"{"name":"Rolled","compatibility":"verified","stores":{"steam":{"id":3,"beta_branch":"old"},"gog":{"id":4,"compatibility":"playable","problem":"GOG only."}},"eax":{"api":"directsound3d"}}"#),
                 ("built", r#"{"name":"Built","stores":{"steam":{"id":5}},"eax":{"api":"openal","built_in":true},"install":{"alsoft_ini":{"reverb":{"boost":"3"}},"alsoft_verified":true},"game_config":{"files":{"a.ini":{"format":"ini","locations":["game_exe:a.ini"]}},"audio_settings":[{"title":"Enable EAX","reason":"r","changes":{"a.ini":{"k":"1"}},"verified":true},{"title":"Other","reason":"r","changes":{"a.ini":{"j":"1"}}}],"optional_settings":[{"title":"Opt","reason":"r","changes":{"a.ini":{"j":"1"}},"verified":true}]}}"#),
-                ("retail", r#"{"name":"retail only","exe":"a.exe","marker_files":["a.dat"],"eax":{"api":"openal"}}"#),
+                ("retail", r#"{"name":"retail only","exe":"a.exe","marker_files":["a.dat"],"stores":{"non_store":{"compatibility":"verified","official_patches":[{"title":"P","version":"1.1","url":"https://example.org/p"}]}},"eax":{"api":"openal"}}"#),
+                ("optout", r#"{"name":"Opt out","exe":"o.exe","patches":[{"title":"All","url":"https://example.org/a"}],"stores":{"steam":{"id":10,"patches":[]},"gog":{"id":11},"non_store":{"patches":[{"title":"Disc","url":"https://example.org/d"}]}},"eax":{"api":"openal"}}"#),
                 ("rollback", r#"{"name":"Rollback","compatibility":"playable","stores":{"steam":{"id":6,"rollback_builds":["1"]}},"eax":{"api":"openal","problem":"p"}}"#),
                 ("del", "{\"name\":\"Del\",\"description\":\"a\u{7f}b é \\u2028\",\"stores\":{\"steam\":{\"id\":7,\"problem\":\"mine\"}},\"eax\":{\"api\":\"openal\",\"problem\":\"game\"}}"),
                 ("nullstore", r#"{"name":"Zed","id":"other","tested":null,"stores":{"steam":null},"eax":null}"#),
@@ -972,12 +1050,12 @@ mod tests {
                 ("nothing", r#"{"name":"Nothing","eax":{"api":"openal"}}"#),
                 (
                     "badretail",
-                    r#"{"name":"Bad","compatibility":"unsupported","exe":"a.exe","marker_files":["a"],"eax":{"api":"openal"}}"#,
+                    r#"{"name":"Bad","compatibility":"unsupported","exe":"a.exe","marker_files":["a"],"stores":{"non_store":{}},"eax":{"api":"openal"}}"#,
                 ),
             ],
             &[],
         );
-        assert!(e.contains("no stores") && e.contains("it is unsupported"));
+        assert!(e.contains("no stores") && e.contains("non_store is unsupported"));
     }
 
     #[test]
