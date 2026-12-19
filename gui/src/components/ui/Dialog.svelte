@@ -68,7 +68,7 @@
      the inner curve (12px less the edge). A border on the curve thins at the corners and shows a dark gap over a busy page. */
   .dialog { display: flex; flex-direction: column; max-height: 90vh; padding: 1px; border-radius: 12px; background: var(--line); outline: none; }
   .face { display: grid; gap: 10px; min-height: 0; padding: 20px; overflow: auto; border-radius: 11px; background: var(--panel); clip-path: inset(0 round 11px); }
-  .bare .face { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  .bare > .face { display: flex; flex-direction: column; gap: 0; padding: 0; }
   h2 { font-size: var(--fs-dialog); }
   .actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 </style>

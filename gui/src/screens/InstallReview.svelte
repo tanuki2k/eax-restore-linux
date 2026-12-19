@@ -9,6 +9,7 @@
   import Button from "../components/ui/Button.svelte";
   import BottomBar from "../components/ui/BottomBar.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
+  import ToolSplit from "../components/ui/ToolSplit.svelte";
 
   let {
     card,
@@ -50,6 +51,8 @@
 
   <div class="page">
     <Stepper steps={[...t.steps]} current={1} />
+    <ToolSplit stack>
+      {#snippet main()}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
     {#if !review && !error}
@@ -72,10 +75,18 @@
         {/if}
       </BottomBar>
     {/if}
+      {/snippet}
+      {#snippet side()}
+        <Card title={t.goodTitle}>
+          <ul class="tips">{#each t.good as item}<li>{item}</li>{/each}</ul>
+        </Card>
+      {/snippet}
+    </ToolSplit>
   </div>
 </ScrollPage>
 
 <style>
-  .page { display: grid; gap: 18px; max-width: 900px; padding: 24px 28px 40px; }
+  .page { display: grid; gap: 18px; padding: 24px 28px 40px; }
+  .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }
   .caution { margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--brass-line); border-radius: var(--r-input); background: var(--brass-bg); white-space: pre-line; }
 </style>

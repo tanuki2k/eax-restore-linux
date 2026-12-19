@@ -32,9 +32,9 @@
     | { kind: "library" }
     | { kind: "game"; card: GameCard; focus?: string }
     | { kind: "setup"; card: GameCard; focus?: string }
-    | { kind: "review"; card: GameCard; installed: boolean }
-    | { kind: "uninstall"; card: GameCard }
-    | { kind: "run"; card: GameCard };
+    | { kind: "review"; card: GameCard; installed: boolean; popup?: boolean }
+    | { kind: "uninstall"; card: GameCard; popup?: boolean }
+    | { kind: "run"; card: GameCard; popup?: boolean };
 
   let adding = $state(false);
   let screen: Screen = $state("library");
@@ -220,7 +220,7 @@
           onrun={() => view.kind === "setup" && show({ kind: "run", card: view.card })}
         />
       {/key}
-    {:else if view.kind === "review"}
+    {:else if view.kind === "review" && !view.popup}
       {#key view.card.key}
         <InstallReview
           card={view.card}
@@ -229,7 +229,7 @@
           onstart={() => view.kind === "review" && show({ kind: "run", card: view.card })}
         />
       {/key}
-    {:else if view.kind === "uninstall"}
+    {:else if view.kind === "uninstall" && !view.popup}
       {#key view.card.key}
         <Uninstall
           card={view.card}
@@ -237,7 +237,7 @@
           onstart={() => view.kind === "uninstall" && show({ kind: "run", card: view.card })}
         />
       {/key}
-    {:else if view.kind === "run"}
+    {:else if view.kind === "run" && !view.popup}
       <InstallRun card={view.card} ongame={() => view.kind === "run" && toGame(view.card)} />
     {:else if screen === "tools"}
       <Tools
@@ -255,20 +255,36 @@
   </div>
 </div>
 
-{#if view.kind === "game" && screen === "library"}
+{#if (view.kind === "game" || ((view.kind === "review" || view.kind === "uninstall" || view.kind === "run") && view.popup)) && screen === "library"}
   <!-- Held here so the page is still whole while the closing animation plays and `view` has already moved on. -->
   {@const shown = view}
   <!-- The library stays mounted behind it, so closing the pop-up lands on the same scroll and filters. A second modal (the prefix dialog) takes Escape first. -->
-  <Dialog bare animate role="dialog" width={1240} onclose={() => document.querySelectorAll("[aria-modal]").length === 1 && closeGame()}>
+  <Dialog bare animate role="dialog" width={1240} onclose={shown.kind === "run" ? undefined : () => document.querySelectorAll("[aria-modal]").length === 1 && closeGame()}>
     <div class="popup">
       {#key shown.card.key}
+        {#if shown.kind === "review"}
+          <InstallReview
+            card={shown.card}
+            installed={shown.installed}
+            onback={() => show({ kind: "game", card: shown.card })}
+            onstart={() => show({ kind: "run", card: shown.card, popup: true })}
+          />
+        {:else if shown.kind === "uninstall"}
+          <Uninstall
+            card={shown.card}
+            onback={() => show({ kind: "game", card: shown.card })}
+            onstart={() => show({ kind: "run", card: shown.card, popup: true })}
+          />
+        {:else if shown.kind === "run"}
+          <InstallRun card={shown.card} ongame={() => toGame(shown.card)} />
+        {:else}
         <GameDetail
           card={shown.card}
           focus={shown.focus ?? null}
           onback={closeGame}
-          onreview={(installed) => view.kind === "game" && show({ kind: "review", card: view.card, installed })}
-          onrun={() => view.kind === "game" && show({ kind: "run", card: view.card })}
-          onuninstall={() => view.kind === "game" && show({ kind: "uninstall", card: view.card })}
+          onreview={(installed) => view.kind === "game" && show({ kind: "review", card: view.card, installed, popup: true })}
+          onrun={() => view.kind === "game" && show({ kind: "run", card: view.card, popup: true })}
+          onuninstall={() => view.kind === "game" && show({ kind: "uninstall", card: view.card, popup: true })}
           onfavourite={(on) => {
             if (view.kind !== "game") return;
             const key = view.card.favourite_key;
@@ -277,6 +293,7 @@
             listed.games = listed.games?.map((g) => (g.favourite_key === key ? { ...g, favourite: on } : g)) ?? null;
           }}
         />
+        {/if}
       {/key}
     </div>
   </Dialog>

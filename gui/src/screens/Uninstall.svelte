@@ -17,6 +17,7 @@
   import Button from "../components/ui/Button.svelte";
   import BottomBar from "../components/ui/BottomBar.svelte";
   import Stepper from "../components/ui/Stepper.svelte";
+  import ToolSplit from "../components/ui/ToolSplit.svelte";
 
   let { card, onback, onstart }: { card: GameCard; onback: () => void; onstart: () => void } =
     $props();
@@ -63,7 +64,8 @@
   {/snippet}
 
   <div class="page">
-    <p class="mute">{card.name}</p>
+    <ToolSplit stack>
+      {#snippet main()}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
     {#if !review && !error}
@@ -97,11 +99,19 @@
         <Button kind="danger" disabled={starting} onclick={go}>{t.go}</Button>
       </BottomBar>
     {/if}
+      {/snippet}
+      {#snippet side()}
+        <Card title={t.goodTitle}>
+          <ul class="tips">{#each t.good as item}<li>{item}</li>{/each}</ul>
+        </Card>
+      {/snippet}
+    </ToolSplit>
   </div>
 </ScrollPage>
 
 <style>
-  .page { display: grid; gap: 18px; max-width: 900px; padding: 24px 28px 40px; }
+  .page { display: grid; gap: 18px; padding: 24px 28px 40px; }
+  .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }
   .files { display: grid; gap: 6px; padding: 0; list-style: none; word-break: break-all; font-size: var(--fs-small); }
   code { font-family: var(--mono); }
 </style>

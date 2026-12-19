@@ -151,7 +151,7 @@
 
       {/snippet}
       {#snippet side()}
-        {#if current && !done && current.steps.some((s) => s.details.length)}
+        {#if current}
           <Card title={t.logTitle}>
             <ul class="log">
               {#each current.steps as step, i}

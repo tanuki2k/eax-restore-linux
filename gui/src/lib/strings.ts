@@ -251,6 +251,12 @@ export const install = {
   start: "Install",
   apply: "Apply changes",
   reviewing: "Getting the review ready…",
+  goodTitle: "Good to know",
+  good: [
+    "Nothing changes until you press Install or Apply changes.",
+    "A file this replaces is backed up first, with the date in its name.",
+    "Uninstall, from the game's profile, removes the installed files and puts the originals back.",
+  ],
 } as const;
 
 export const run = {
@@ -284,6 +290,12 @@ export const uninstall = {
       ? "1 other game uses this prefix, so its shared files stay."
       : `${n} other games use this prefix, so its shared files stay.`,
   choices: "Choices",
+  goodTitle: "Good to know",
+  good: [
+    "Nothing is removed until you press Uninstall.",
+    "Where the install replaced a file, the original is put back.",
+    "A file that has changed since the install is kept, so its changes aren't lost.",
+  ],
   go: "Uninstall",
   back: "Back",
 } as const;
