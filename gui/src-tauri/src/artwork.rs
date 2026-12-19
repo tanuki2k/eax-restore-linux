@@ -19,7 +19,8 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, SystemTime};
+use std::sync::Mutex;
+use std::time::{Duration, Instant, SystemTime};
 
 pub const STEAM_ROOTS: [&str; 3] = [
     ".steam/steam",
@@ -263,6 +264,14 @@ pub type Get<'a> = &'a (dyn Fn(&str) -> Option<Vec<u8>> + Sync);
 /// How many covers are downloaded at the same time.
 const AT_ONCE: usize = 6;
 
+/// The least time between one download starting and the next, so a first load
+/// doesn't hit the image servers all at once. Short in tests, which have no server.
+const SPACING: Duration = if cfg!(test) {
+    Duration::from_millis(5)
+} else {
+    Duration::from_millis(150)
+};
+
 const SGDB: &str = "https://www.steamgriddb.com/api/v2";
 const SGDB_QUERY: &str = "?dimensions=600x900&types=static&limit=10";
 
@@ -474,10 +483,18 @@ pub fn fetch(home: &Path, wants: &[Want], get: Get, sgdb: Option<(&str, GetAuth)
         .filter(|w| w.stem().is_some_and(|s| seen.insert(s)))
         .collect();
     let (next, saved) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    // When the next download may start. Held while waiting, so starts queue up in turn.
+    let gate = Mutex::new(Instant::now());
     std::thread::scope(|scope| {
         for _ in 0..AT_ONCE.min(todo.len()) {
             scope.spawn(|| {
                 while let Some(w) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    {
+                        let mut at = gate.lock().unwrap_or_else(|e| e.into_inner());
+                        let start = (*at).max(Instant::now());
+                        std::thread::sleep(start.saturating_duration_since(Instant::now()));
+                        *at = start + SPACING;
+                    }
                     if save_one(home, w, get, sgdb) {
                         saved.fetch_add(1, Ordering::Relaxed);
                     }
@@ -1122,6 +1139,24 @@ mod tests {
         assert!((2..=AT_ONCE).contains(&most), "{most} at once");
         for id in 1..=10 {
             assert!(cached(home.path(), &want(Some(id), None)).is_some());
+        }
+    }
+
+    #[test]
+    fn downloads_start_at_least_the_spacing_apart() {
+        let home = tempfile::tempdir().unwrap();
+        let starts = Mutex::new(vec![]);
+        let get = |_: &str| {
+            starts.lock().unwrap().push(Instant::now());
+            Some(JPEG.to_vec())
+        };
+        let wants: Vec<Want> = (1..=8).map(|id| want(Some(id), None)).collect();
+        assert_eq!(fetch(home.path(), &wants, &get), 8);
+        let mut starts = starts.into_inner().unwrap();
+        starts.sort();
+        for pair in starts.windows(2) {
+            // A hair under, for the clock reads either side of the wait.
+            assert!(pair[1] - pair[0] >= SPACING - Duration::from_millis(1));
         }
     }
 
