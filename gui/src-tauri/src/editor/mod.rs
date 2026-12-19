@@ -8,5 +8,6 @@ pub mod dates;
 pub mod files;
 pub mod format;
 pub mod igdb;
+pub mod pcgw;
 pub mod store;
 pub mod validate;

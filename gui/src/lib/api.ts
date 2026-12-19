@@ -333,6 +333,19 @@ export const getArtKey = (): Promise<boolean> => invoke("get_art_key");
 /** Saves the key, or removes it when blank. Resolves to whether one is set now. */
 export const setArtKey = (key: string): Promise<boolean> => invoke("set_art_key", { key });
 
+/** What PCGamingWiki says about a game, as suggestions for its profile. */
+export interface PcgwFacts {
+  title: string;
+  url: string;
+  description: string | null;
+  released: string | null;
+  steam: number | null;
+  gog: number | null;
+  eax: boolean | null;
+  eax_notes: string | null;
+}
+/** Reads the wiki page called `title`; `name` is the profile's name, which the description starts with. */
+export const pcgwFind = (name: string, title: string): Promise<PcgwFacts> => invoke("pcgw_find", { name, title });
 /** Downloads covers no launcher has; resolves with how many arrived. */
 export const fetchCovers = (): Promise<number> => invoke("fetch_covers");
 /** This build's number as the sidebar shows it. */

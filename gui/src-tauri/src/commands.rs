@@ -666,6 +666,17 @@ pub fn igdb_forget(state: State<'_, AppState>) -> Result<(), String> {
     crate::editor::igdb::forget(&state.gui_config)
 }
 
+/// What PCGamingWiki says about a game, to offer as suggestions for its profile. `title` is the wiki page, taken from the profile's
+/// own PCGamingWiki source link; `name` is the profile's name, which the description starts with.
+#[tauri::command]
+pub async fn pcgw_find(name: String, title: String) -> Result<crate::editor::pcgw::Facts, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::editor::pcgw::find(&name, &title).map_err(String::from)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// IGDB's games for a profile, to offer as suggestions.
 #[tauri::command]
 pub async fn igdb_find(

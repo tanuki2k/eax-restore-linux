@@ -1,6 +1,7 @@
 <script lang="ts">
   import Section from "./Section.svelte";
   import SchemaField from "./SchemaField.svelte";
+  import PcgwFill from "./PcgwFill.svelte";
   import Button from "../ui/Button.svelte";
   import type { FormCtx } from "../../lib/form/ctx";
   import { property } from "../../lib/form/schema";
@@ -21,6 +22,7 @@
   </div>
 {/if}
 <Section title={p.game[0]} why={p.game[1]}>
+  <PcgwFill {ctx} />
   <SchemaField {ctx} schema={field("name")} name="name" path={["name"]} />
   <SchemaField {ctx} schema={field("description")} name="description" path={["description"]} />
   <div class="two">

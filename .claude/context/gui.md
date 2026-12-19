@@ -95,6 +95,12 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **IGDB (backend only):** `src-tauri/src/editor/igdb.rs`, the `igdb_*` commands and the IGDB slot in `artkey.rs` are kept and tested, but nothing in
   the UI uses them: it added almost nothing a finished profile lacked and needs a Twitch application per contributor. `git show 110abbf` has
   the Settings group and the Fill panel. The Fill action uses PCGamingWiki instead.
+- **Fill from PCGamingWiki** (`src-tauri/src/editor/pcgw.rs`, `components/form/PcgwFill.svelte`, `lib/form/pcgw.ts`): no key. A page's wikitext is
+  public (`action=parse`); the wiki refuses arbitrary Cargo queries, so the infobox and Audio box are read straight from the markup. The page
+  title comes from the profile's own PCGamingWiki source link (`pageTitle`), else the game's name. It offers `released` (earliest Windows row,
+  as precise as the wiki is), a `description` built from the infobox's modes, first perspective, genres and series, and the Steam and GOG
+  ids; the EAX flag and notes are shown, never saved (the wiki's text is CC BY-NC-SA, so only facts are taken). The pop-up never ticks a
+  description over one the profile already has (hand-written lines like Quake 4's "fourth in the Quake series" are better than the pattern).
 - **Editor forms** (`src/components/form/`, `src/lib/form/`; design
   `docs/superpowers/specs/2026-12-08-gui-editor-profile-redesign-design.md`): the logic is pure
   TypeScript with tests — `layout.ts` (which tab and section holds each field; its test walks

@@ -102,6 +102,7 @@ pub fn run() {
             commands::igdb_save,
             commands::igdb_forget,
             commands::igdb_find,
+            commands::pcgw_find,
             commands::queue_sound_log,
             commands::directmusic_survey,
             commands::queue_directmusic,

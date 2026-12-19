@@ -673,6 +673,30 @@ export const submitText = {
 } as const;
 
 export const editorText = {
+  /** Fill from PCGamingWiki, on the General tab. */
+  pcgw: {
+    button: "Fill from PCGamingWiki",
+    looking: "Looking on PCGamingWiki…",
+    title: (name: string) => `Fill ${name} from PCGamingWiki`,
+    byName: "This profile has no PCGamingWiki link, so the page was looked up by the game's name.",
+    open: "Open the page",
+    now: "Now",
+    wiki: "PCGamingWiki says",
+    empty: "empty",
+    same: "Already the same",
+    none: "Nothing listed",
+    description: "Description",
+    released: "Release date",
+    steam: "Steam ID",
+    gog: "GOG ID",
+    source: "PCGamingWiki link",
+    checkDate: "Check the release date against a second source before you keep it.",
+    eaxYes: "PCGamingWiki lists EAX for this game.",
+    eaxNo: "PCGamingWiki says this game has no EAX.",
+    nothingNew: "PCGamingWiki has nothing new for this profile.",
+    apply: "Use the ticked ones",
+    cancel: "Cancel",
+  },
   pageTitle: "Profile editor",
   banner: "Profile editor",
   bannerText: "Changes here edit game profiles. Your installed games aren't touched.",
