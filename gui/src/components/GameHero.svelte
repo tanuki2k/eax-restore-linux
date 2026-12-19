@@ -77,7 +77,7 @@
   @media (prefers-reduced-motion: no-preference) { .star { transition: opacity 0.16s ease; } }
   .info { display: flex; flex: 1; flex-direction: column; gap: 12px; min-width: 0; }
   .titlerow { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-  h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+  h1 { font-size: var(--fs-name); font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; }
   .chip { padding: 2px 10px; border: 1px solid var(--warn-line); border-radius: 6px; color: var(--warn); font-size: var(--fs-small); }
   .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; }
   dt { color: var(--mute); font-size: var(--fs-small); }

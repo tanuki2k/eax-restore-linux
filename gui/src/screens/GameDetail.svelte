@@ -540,7 +540,7 @@
   .status.none { --c: var(--mute); --edge: var(--line-strong); --fill: var(--panel); }
   .mark { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: var(--fs-small); font-weight: 700; }
   .said { min-width: 0; overflow-wrap: anywhere; }
-  h2 { font-size: 15px; font-weight: 600; line-height: 24px; }
+  h2 { font-size: var(--fs-section); font-weight: 600; line-height: 24px; }
   .said p { color: var(--mute); }
   /* Steps are what the player has to do, so they read in the main text colour at a comfortable line length; the one-line intro above them stays quiet. */
   .stepped .said > p:first-of-type { margin-bottom: 4px; }

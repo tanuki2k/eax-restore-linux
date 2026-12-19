@@ -366,7 +366,7 @@
   .written { margin: 0 28px 24px; }
   .written h3 { margin-bottom: 6px; font-size: var(--fs-head); }
   .problems { padding-left: 18px; color: var(--red); }
-  .diff { overflow: auto; margin: 0; padding: 10px; border-radius: var(--r-btn); background: var(--bg); font: 12px/1.5 var(--mono); }
+  .diff { overflow: auto; margin: 0; padding: 10px; border-radius: var(--r-btn); background: var(--bg); font: var(--fs-code)/1.5 var(--mono); }
   .diff span { display: block; white-space: pre; }
   .add { background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); }
   .del { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }

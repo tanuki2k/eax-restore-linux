@@ -32,6 +32,11 @@
   --fs-hero: 26px;
   --fs-small: 12.5px;
   --fs-medium: 13px;
+  --fs-tiny: 11.5px;
+  --fs-code: 12.5px;
+  --fs-section: 15px;
+  --fs-dialog: 16px;
+  --fs-name: 22px;
   /* Control heights: a full-size input or button, and the compact one in dense rows and on cover badges. */
   --h-ctl: 34px;
   --h-compact: 28px;

@@ -54,7 +54,7 @@
   .pr.off { opacity: 0.55; cursor: default; }
   .thumb { width: 30px; height: 30px; overflow: hidden; border-radius: 5px; }
   .name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-  .state { padding: 2px 9px; border: 1px solid var(--blue-line); border-radius: 99px; color: var(--blue); font-size: 11.5px; white-space: nowrap; }
+  .state { padding: 2px 9px; border: 1px solid var(--blue-line); border-radius: 99px; color: var(--blue); font-size: var(--fs-tiny); white-space: nowrap; }
   .state.bad { border-color: var(--red-line); color: var(--red); }
   input[type="checkbox"] { accent-color: var(--brass); }
   .line { display: flex; gap: 10px; margin: 0; padding: 6px 0; font-size: var(--fs-medium); }

@@ -68,6 +68,6 @@
   .pick { display: flex; width: 100%; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 10px; border: 1px solid transparent; border-radius: var(--r-btn); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
   .pick.on { border-color: var(--brass-line); background: var(--brass-bg); }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .state { padding: 2px 9px; border: 1px solid var(--warn-line); border-radius: 99px; color: var(--warn); font-size: 11.5px; white-space: nowrap; }
+  .state { padding: 2px 9px; border: 1px solid var(--warn-line); border-radius: 99px; color: var(--warn); font-size: var(--fs-tiny); white-space: nowrap; }
   .state.ok { border-color: var(--teal-line); color: var(--teal); }
 </style>

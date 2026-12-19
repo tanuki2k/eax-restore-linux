@@ -198,13 +198,13 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
   /* Sits below the scrolling part, so the scrollbar ends above it. */
   footer { display: flex; gap: 12px; align-items: center; justify-content: space-between; box-sizing: border-box; height: var(--foot-h); padding: 0 28px; border-top: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
-  footer :global(button) { height: 42px; padding: 0 20px; font-size: 14.5px; }
+  footer :global(button) { height: 42px; padding: 0 20px; font-size: var(--fs-head); }
   .info strong { color: var(--text); font-weight: 500; }
   .sep { margin: 0 8px; }
   .changed { color: var(--brass); }
   .acts { display: flex; gap: 8px; }
   .acts :global(button) { height: var(--h-compact); padding: 0 12px; font-size: var(--fs-small); }
-  :global(.tag) { padding: 1px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: 11.5px; white-space: nowrap; }
+  :global(.tag) { padding: 1px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: var(--fs-tiny); white-space: nowrap; }
   :global(.tag.changed) { border-color: var(--blue-line); color: var(--blue); }
   :global(.tag.notbuilt) { border-color: var(--warn-line); color: var(--warn); }
   .chipicon { margin-right: 5px; vertical-align: middle; }

@@ -92,10 +92,10 @@
 
 <style>
   .filehead { display: flex; gap: 8px; align-items: baseline; font: 500 13px var(--mono); overflow-wrap: anywhere; }
-  .filehead span { color: var(--mute); font: 12px var(--font); }
+  .filehead span { color: var(--mute); font: var(--fs-small) var(--font); }
   .group { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   .gname { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 4px; color: var(--mute); font-size: var(--fs-small); }
-  input { min-width: 0; width: 100%; font: 12.5px var(--mono); }
+  input { min-width: 0; width: 100%; font: var(--fs-code) var(--mono); }
   .head, .kv { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 34px; gap: 6px; align-items: start; }
   .head { color: var(--mute); font-size: var(--fs-small); }
   .val { display: flex; gap: 4px; min-width: 0; }

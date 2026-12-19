@@ -12,5 +12,5 @@
 
 <style>
   section { display: grid; gap: 10px; }
-  h2 { font-size: 15px; font-weight: 600; }
+  h2 { font-size: var(--fs-section); font-weight: 600; }
 </style>

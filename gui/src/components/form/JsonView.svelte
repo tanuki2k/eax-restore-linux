@@ -16,7 +16,7 @@
   .json { display: grid; min-width: 0; }
   /* Both layers share one cell and one set of text metrics, or the colours drift from the caret. The box grows with
      its text and the page does the scrolling, so there's no second scroll position to keep in step. */
-  pre, textarea { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 0; border: 0; font: 12.5px/1.6 var(--mono); letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+  pre, textarea { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 0; border: 0; font: var(--fs-code)/1.6 var(--mono); letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
   .editable { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
   .editable:focus-within { border-color: var(--brass); }
   .editable pre, .editable textarea { padding: 12px 14px; }

@@ -137,5 +137,5 @@
   .space { flex: 1; }
   .block { display: grid; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--line); }
   .block:last-child { border-bottom: 0; }
-  h4 { font-size: 14px; font-weight: 600; }
+  h4 { font-size: var(--fs-head); font-weight: 600; }
 </style>

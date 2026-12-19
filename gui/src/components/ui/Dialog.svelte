@@ -69,6 +69,6 @@
   .dialog { display: flex; flex-direction: column; max-height: 90vh; padding: 1px; border-radius: 12px; background: var(--line); outline: none; }
   .face { display: grid; gap: 10px; min-height: 0; padding: 20px; overflow: auto; border-radius: 11px; background: var(--panel); clip-path: inset(0 round 11px); }
   .bare .face { display: flex; flex-direction: column; gap: 0; padding: 0; }
-  h2 { font-size: 16px; }
+  h2 { font-size: var(--fs-dialog); }
   .actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 </style>

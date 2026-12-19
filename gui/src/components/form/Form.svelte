@@ -153,7 +153,7 @@
   .problems { margin: 14px 28px 0; padding: 14px 16px; border: 1px solid var(--red-line); border-radius: var(--r-card); background: var(--red-bg); font-size: var(--fs-medium); }
   .problems.none { color: var(--mute); }
   .problems ul { display: grid; gap: 6px; margin-top: 8px; padding: 0; list-style: none; }
-  .problems button { padding: 0; border: 0; background: none; color: var(--red); font: 12.5px/1.4 var(--mono); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+  .problems button { padding: 0; border: 0; background: none; color: var(--red); font: var(--fs-code)/1.4 var(--mono); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
   :global(.flash) { animation: flash 1.4s ease-out; }
   @keyframes flash { from { background: color-mix(in srgb, var(--red) 28%, transparent); } to { background: transparent; } }
   @container page (max-width: 640px) {

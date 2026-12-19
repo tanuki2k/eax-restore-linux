@@ -20,7 +20,7 @@
   .tile :global(section) { display: grid; gap: 8px; grid-template-rows: auto auto 1fr auto; padding: 20px; }
   .icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: var(--r-btn); background: var(--panel2); color: var(--brass); }
   svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  h3 { margin: 0; font-size: var(--fs-section); font-weight: 600; }
   p { margin: 0; color: var(--mute); font-size: var(--fs-medium); }
   .act { margin-top: 6px; }
 </style>
