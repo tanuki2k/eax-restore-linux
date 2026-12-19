@@ -1,0 +1,12 @@
+{
+  "$schema": "../schema.json",
+  "name": "The Chronicles of Riddick: Assault on Dark Athena",
+  "description": "The Chronicles of Riddick: Assault on Dark Athena is a singleplayer and multiplayer first-person stealth action game.",
+  "released": "2009-06-16",
+  "stores": {
+    "steam": { "id": 9860 },
+    "gog": { "id": 1207659070 }
+  },
+  "eax": { "api": "directsound3d" },
+  "sources": [{ "title": "Steam", "url": "https://store.steampowered.com/app/9860/" }]
+}

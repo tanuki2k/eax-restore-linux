@@ -1,0 +1,17 @@
+{
+  "$schema": "../schema.json",
+  "name": "Civilization IV",
+  "description": "Civilization IV is a singleplayer and multiplayer turn-based strategy game and the fourth in the Civilization series.",
+  "released": "2005-10-20",
+  "stores": {
+    "steam": { "id": 3900 },
+    "gog": { "id": 1760534591 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

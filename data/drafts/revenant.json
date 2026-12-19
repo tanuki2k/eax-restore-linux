@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Revenant",
+  "description": "Revenant is a singleplayer action role-playing game.",
+  "released": "1999-10-26",
+  "stores": {
+    "gog": { "id": 1207665803 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

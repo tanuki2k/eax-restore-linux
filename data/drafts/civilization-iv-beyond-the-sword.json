@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Civilization IV: Beyond the Sword",
+  "description": "Civilization IV: Beyond the Sword is a singleplayer and multiplayer turn-based strategy expansion to Civilization IV.",
+  "released": "2007-07-24",
+  "stores": {
+    "steam": { "id": 8800 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

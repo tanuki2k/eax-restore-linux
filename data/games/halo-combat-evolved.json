@@ -1,0 +1,14 @@
+{
+  "$schema": "../schema.json",
+  "name": "Halo: Combat Evolved",
+  "description": "Halo: Combat Evolved is a singleplayer and multiplayer first-person shooter game in the Halo series.",
+  "released": "2003-09-30",
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Halo%3A_Combat_Evolved" }
+  ]
+}

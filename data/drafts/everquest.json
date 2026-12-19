@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "EverQuest",
+  "description": "EverQuest is a multiplayer fantasy massively multiplayer online role-playing game.",
+  "released": "2012-12-13",
+  "stores": {
+    "steam": { "id": 205710 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

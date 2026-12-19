@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Command & Conquer: Renegade",
+  "description": "Command & Conquer: Renegade is a singleplayer and multiplayer first-person shooter game set in the Command & Conquer universe.",
+  "released": "2002-02-26",
+  "stores": {
+    "steam": { "id": 2229890 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

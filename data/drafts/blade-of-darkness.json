@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Blade of Darkness",
+  "description": "Blade of Darkness is a singleplayer third-person fantasy action game.",
+  "released": "2021-10-07",
+  "stores": {
+    "steam": { "id": 1710170 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

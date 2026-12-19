@@ -1,0 +1,15 @@
+{
+  "$schema": "../schema.json",
+  "name": "Heretic II",
+  "description": "Heretic II is a singleplayer and multiplayer third-person shooter game in the Heretic series.",
+  "released": "1998-11-24",
+  "exe": "Heretic2.exe",
+  "eax": { "api": "directsound3d", "versions": ["1.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Heretic_II" }
+  ]
+}

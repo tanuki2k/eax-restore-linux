@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Tom Clancy's Ghost Recon: Desert Siege",
+  "description": "Tom Clancy's Ghost Recon: Desert Siege is a singleplayer and multiplayer first-person tactical shooter expansion to Ghost Recon.",
+  "released": "2008-07-15",
+  "stores": {
+    "steam": { "id": 13620 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

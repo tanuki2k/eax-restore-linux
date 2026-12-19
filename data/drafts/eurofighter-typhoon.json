@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Eurofighter Typhoon",
+  "description": "Eurofighter Typhoon is a singleplayer flight simulation game.",
+  "released": "2014-05-02",
+  "stores": {
+    "steam": { "id": 283350 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

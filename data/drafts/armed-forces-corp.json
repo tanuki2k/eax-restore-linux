@@ -1,0 +1,14 @@
+{
+  "$schema": "../schema.json",
+  "name": "Armed Forces Corp.",
+  "description": "Armed Forces Corp. is a singleplayer first-person shooter game.",
+  "released": "2009-02-27",
+  "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Armed_Forces_Corp." }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Counter-Strike",
+  "description": "Counter-Strike is a multiplayer first-person tactical shooter game.",
+  "released": "2000-11-01",
+  "stores": {
+    "steam": { "id": 10 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

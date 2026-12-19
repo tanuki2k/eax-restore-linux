@@ -1,0 +1,17 @@
+{
+  "$schema": "../schema.json",
+  "name": "Ys: The Oath in Felghana",
+  "description": "Ys: The Oath in Felghana is a singleplayer action role-playing game in the Ys series.",
+  "released": "2012-03-19",
+  "stores": {
+    "steam": { "id": 207320 },
+    "gog": { "id": 1422357788 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

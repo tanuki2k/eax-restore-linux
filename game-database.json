@@ -3,6 +3,42 @@
   "_readme": "Generated from data/games/*.json by tools/build-game-database.sh; do not edit by hand. Each store carries its worked-out compatibility (verified, playable, unsupported or unknown). tested, eax.status, eax.fix_in_place and the settings' tested are kept for older scripts. Field reference: data/schema.json and docs/database/game-file-reference.md.",
   "games": [
     {
+      "id": "aliens-versus-predator-classic-2000",
+      "name": "Aliens versus Predator Classic 2000",
+      "description": "Aliens versus Predator Classic 2000 is a singleplayer and multiplayer first-person shooter and survival horror game in the Alien vs. Predator series.",
+      "released": "1999-05-13",
+      "exe": "AvP_Classic.exe",
+      "stores": {
+        "steam": {
+          "id": 3730,
+          "extra_exe_folders": [
+            "game_root:bin",
+            "game_root:bin_Crossplay"
+          ],
+          "store_details": "The game's launcher offers two builds: the standard Steam one and a crossplay build for multiplayer with GOG players.",
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1207665883,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "notes": "Both stores label this 'Classic 2000' to set it apart from 2010's Aliens vs. Predator, a different game.",
+      "tested": false
+    },
+    {
       "id": "alpha-centauri",
       "name": "Alpha Centauri",
       "description": "Alpha Centauri is a singleplayer and multiplayer turn-based 4X strategy game.",
@@ -990,6 +1026,31 @@
       "tested": false
     },
     {
+      "id": "chaser",
+      "name": "Chaser",
+      "description": "Chaser is a singleplayer and multiplayer first-person shooter game.",
+      "released": "2003-06-20",
+      "stores": {
+        "gog": {
+          "id": 1207658894,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "chrome",
       "name": "Chrome",
       "description": "Chrome is a singleplayer and multiplayer first-person shooter game and the first in the Chrome series.",
@@ -1168,6 +1229,94 @@
       ]
     },
     {
+      "id": "commandos-strike-force",
+      "name": "Commandos: Strike Force",
+      "description": "Commandos: Strike Force is a singleplayer and multiplayer first-person tactical shooter game and the fourth in the Commandos series.",
+      "released": "2006-03-17",
+      "stores": {
+        "steam": {
+          "id": 6820,
+          "delisted": true,
+          "id_source": "steamdb_historical",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "company-of-heroes",
+      "name": "Company of Heroes",
+      "description": "Company of Heroes is a singleplayer and multiplayer real-time strategy game and the first in the Company of Heroes series.",
+      "released": "2006-09-11",
+      "stores": {
+        "steam": {
+          "id": 228200,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "2.0",
+          "3.0",
+          "4.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "company-of-heroes-legacy-edition",
+      "name": "Company of Heroes - Legacy Edition",
+      "description": "Company of Heroes - Legacy Edition is a singleplayer and multiplayer real-time strategy game in the Company of Heroes series.",
+      "released": "2006-09-11",
+      "exe": "RelicCOH.exe",
+      "stores": {
+        "steam": {
+          "id": 4560,
+          "store_details": "Steam sells this only as a bundle with Company of Heroes (per PCGamingWiki).",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "sound_system": "miles",
+        "versions": [
+          "2.0",
+          "3.0",
+          "4.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Company_of_Heroes"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "condemned-criminal-origins",
       "name": "Condemned: Criminal Origins",
       "description": "Condemned: Criminal Origins is a singleplayer first-person survival horror and action game and the first in the Condemned series.",
@@ -1224,6 +1373,58 @@
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
+    },
+    {
+      "id": "crime-cities",
+      "name": "Crime Cities",
+      "description": "Crime Cities is a singleplayer and multiplayer vehicle combat game.",
+      "released": "2000-12-01",
+      "stores": {
+        "gog": {
+          "id": 1485600994,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "daikatana",
+      "name": "Daikatana",
+      "description": "Daikatana is a singleplayer and multiplayer first-person shooter game.",
+      "released": "2000-05-23",
+      "exe": "daikatana.exe",
+      "stores": {
+        "steam": {
+          "id": 242980,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1207659168,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d"
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
     },
     {
       "id": "descent-3",
@@ -2219,6 +2420,35 @@
       ]
     },
     {
+      "id": "far-cry",
+      "name": "Far Cry",
+      "description": "Far Cry is a singleplayer first-person shooter game and the first in the Far Cry series.",
+      "released": "2004-03-23",
+      "stores": {
+        "steam": {
+          "id": 13520,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1207658750,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "2.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "far-cry-2",
       "name": "Far Cry 2",
       "description": "Far Cry 2 is a singleplayer and multiplayer open-world first-person shooter game and the second in the Far Cry series.",
@@ -2256,6 +2486,38 @@
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
+    },
+    {
+      "id": "final-fantasy-viii",
+      "name": "Final Fantasy VIII",
+      "description": "Final Fantasy VIII is a singleplayer third-person role-playing game and the eighth main game in the Final Fantasy series.",
+      "released": "2000-01-26",
+      "stores": {
+        "steam": {
+          "id": 39150,
+          "store_details": "The original 2013 PC port.",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0"
+        ]
+      },
+      "install": {
+        "tweaks": [
+          "eax_unified"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
     },
     {
       "id": "final-fantasy-viii-remastered",
@@ -2470,6 +2732,186 @@
       "tested": false
     },
     {
+      "id": "freespace-2",
+      "name": "Freespace 2",
+      "description": "Freespace 2 is a singleplayer and multiplayer space combat simulation game and the second in the FreeSpace series.",
+      "released": "1999-09-30",
+      "stores": {
+        "gog": {
+          "id": 5,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "frontlines-fuel-of-war",
+      "name": "Frontlines: Fuel of War",
+      "description": "Frontlines: Fuel of War is a singleplayer and multiplayer first-person shooter game.",
+      "released": "2008-02-25",
+      "stores": {
+        "steam": {
+          "id": 9460,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "openal",
+        "versions": [
+          "3.0",
+          "4.0",
+          "5.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "full-spectrum-warrior",
+      "name": "Full Spectrum Warrior",
+      "description": "Full Spectrum Warrior is a singleplayer and multiplayer third-person real-time tactics game and the first in the Full Spectrum Warrior series.",
+      "released": "2004-09-21",
+      "stores": {
+        "steam": {
+          "id": 4520,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "3.0",
+          "4.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "full-spectrum-warrior-ten-hammers",
+      "name": "Full Spectrum Warrior: Ten Hammers",
+      "description": "Full Spectrum Warrior: Ten Hammers is a singleplayer and multiplayer third-person real-time tactics game and the second in the Full Spectrum Warrior series.",
+      "released": "2006-03-27",
+      "stores": {
+        "steam": {
+          "id": 4530,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "5.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "ghost-master",
+      "name": "Ghost Master",
+      "description": "Ghost Master is a singleplayer puzzle and strategy game.",
+      "released": "2003-05-23",
+      "stores": {
+        "steam": {
+          "id": 6200,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "giants-citizen-kabuto",
+      "name": "Giants: Citizen Kabuto",
+      "description": "Giants: Citizen Kabuto is a singleplayer and multiplayer third-person shooter and real-time strategy game.",
+      "released": "2000-12-07",
+      "stores": {
+        "gog": {
+          "id": 1207658650,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "gothic",
+      "name": "Gothic",
+      "description": "Gothic is a singleplayer third-person action role-playing game and the first in the Gothic series.",
+      "released": "2001-03-15",
+      "exe": "GOTHIC.EXE",
+      "stores": {
+        "steam": {
+          "id": 65540,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "2.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "gothic-1-remake",
       "name": "Gothic 1 Remake",
       "description": "Gothic 1 Remake is a singleplayer third-person action role-playing game, a remake of 2001's Gothic.",
@@ -2504,6 +2946,75 @@
         }
       ],
       "notes": "If you also own the original Gothic, that one has EAX."
+    },
+    {
+      "id": "gothic-ii-gold-edition",
+      "name": "Gothic II: Gold Edition",
+      "description": "Gothic II: Gold Edition is a singleplayer third-person action role-playing game, bundling Gothic II, the second game in the Gothic series, with its Night of the Raven expansion.",
+      "released": "2002-11-29",
+      "exe": "Gothic2.exe",
+      "stores": {
+        "steam": {
+          "id": 39510,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1207658718,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "2.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "grand-theft-auto-san-andreas",
+      "name": "Grand Theft Auto: San Andreas",
+      "description": "Grand Theft Auto: San Andreas is a singleplayer open-world third-person action-adventure game and the fifth main game in the Grand Theft Auto series.",
+      "released": "2005-06-07",
+      "exe": "gta-sa.exe",
+      "stores": {
+        "steam": {
+          "id": 12120,
+          "delisted": true,
+          "store_details": "There's no in-game EAX toggle unlike GTA III and Vice City. The current build (v3.0 / 'NewSteam') is a from-scratch Xbox-based port; the EAX/NVIDIA splash only shows on a downgraded v1.0, though the EAX Unified code is present in every version.",
+          "patches": "SilentPatch SA is the usual companion fix. If the stock reverb is too faint to make out, the community ReverbSA plugin ('[SA|OpenAL] Reverb' on GTAForums) adds pervasive, clearly audible reverb.",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0",
+          "4.0"
+        ]
+      },
+      "install": {
+        "tweaks": [
+          "eax_unified",
+          "com_registry_routing"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "notes": "EAX is used very sparingly here, so even a correct setup is subtle. The clearest place to check is the enclosed warehouse in the 'Robbing Uncle Sam' mission, ideally compared against toggling the audio override off.",
+      "tested": false
     },
     {
       "id": "half-life",
@@ -3053,6 +3564,127 @@
         }
       ],
       "notes": "If you also own the classic Icewind Dale, it's a separate GOG purchase, 'Icewind Dale Complete', and that one has EAX."
+    },
+    {
+      "id": "incoming-forces",
+      "name": "Incoming Forces",
+      "description": "Incoming Forces is a singleplayer and multiplayer vehicle combat shooter game and the second in the Incoming series.",
+      "released": "2002-03-08",
+      "stores": {
+        "gog": {
+          "id": 1207663873,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "2.0",
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "infernal",
+      "name": "Infernal",
+      "description": "Infernal is a singleplayer third-person shooter and action-adventure game.",
+      "released": "2007-02-23",
+      "stores": {
+        "steam": {
+          "id": 7060,
+          "delisted": true,
+          "id_source": "steamdb_historical",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0",
+          "4.0"
+        ]
+      },
+      "install": {
+        "tweaks": [
+          "eax_unified"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "kane-and-lynch-dead-men",
+      "name": "Kane & Lynch: Dead Men",
+      "description": "Kane & Lynch: Dead Men is a singleplayer and multiplayer third-person shooter game and the first in the Kane & Lynch series.",
+      "released": "2007-11-13",
+      "exe": "kaneandlynch.exe",
+      "stores": {
+        "steam": {
+          "id": 8080,
+          "delisted": true,
+          "store_details": "Square Enix removed it from sale on Steam in February 2021 and has said it has no plans to restore it.",
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1721096025,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "openal",
+        "versions": [
+          "2.0",
+          "3.0",
+          "4.0",
+          "5.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "killing-floor",
+      "name": "Killing Floor",
+      "description": "Killing Floor is a singleplayer and multiplayer first-person co-op survival shooter game and the first in the Killing Floor series.",
+      "released": "2009-05-14",
+      "stores": {
+        "steam": {
+          "id": 1250,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
     },
     {
       "id": "mafia",
@@ -3675,6 +4307,35 @@
       "notes": "The original 1999 Outcast supports EAX, and GOG includes it as a separate download among the extras."
     },
     {
+      "id": "painkiller-gold-edition",
+      "name": "Painkiller: Gold Edition",
+      "description": "Painkiller: Gold Edition is a singleplayer and multiplayer first-person shooter game, bundling Painkiller, the first game in the Painkiller series, with its Battle out of Hell expansion.",
+      "released": "2004-04-12",
+      "stores": {
+        "steam": {
+          "id": 3200,
+          "delisted": true,
+          "id_source": "local_install_verified",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "planescape-torment",
       "name": "Planescape: Torment",
       "description": "Planescape: Torment is a singleplayer isometric role-playing game.",
@@ -3761,6 +4422,158 @@
         }
       ],
       "notes": "If you still own the original 1999 Planescape: Torment, which GOG stopped selling on its own in April 2017, that one still supports EAX."
+    },
+    {
+      "id": "populous-the-beginning",
+      "name": "Populous: The Beginning",
+      "description": "Populous: The Beginning is a singleplayer and multiplayer real-time strategy and god game and the third in the Populous series.",
+      "released": "1998-11-17",
+      "stores": {
+        "gog": {
+          "id": 1207659027,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "postal-2",
+      "name": "Postal 2",
+      "description": "Postal 2 is a singleplayer and multiplayer first-person shooter game and the second in the Postal series.",
+      "released": "2003-04-14",
+      "stores": {
+        "steam": {
+          "id": 223470,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1207658755,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "openal",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "prince-of-persia-the-sands-of-time",
+      "name": "Prince of Persia: The Sands of Time",
+      "description": "Prince of Persia: The Sands of Time is a singleplayer third-person action-adventure and platform game and the first in the Sands of Time trilogy of the Prince of Persia series.",
+      "released": "2003-12-02",
+      "stores": {
+        "steam": {
+          "id": 13600,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0"
+        ]
+      },
+      "install": {
+        "tweaks": [
+          "eax_unified"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "prince-of-persia-the-two-thrones",
+      "name": "Prince of Persia: The Two Thrones",
+      "description": "Prince of Persia: The Two Thrones is a singleplayer third-person action-adventure and platform game and the third in the Sands of Time trilogy of the Prince of Persia series.",
+      "released": "2005-12-01",
+      "stores": {
+        "steam": {
+          "id": 13530,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0"
+        ]
+      },
+      "install": {
+        "tweaks": [
+          "eax_unified"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "prince-of-persia-warrior-within",
+      "name": "Prince of Persia: Warrior Within",
+      "description": "Prince of Persia: Warrior Within is a singleplayer third-person action-adventure and platform game and the second in the Sands of Time trilogy of the Prince of Persia series.",
+      "released": "2004-12-02",
+      "stores": {
+        "steam": {
+          "id": 13500,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0"
+        ]
+      },
+      "install": {
+        "tweaks": [
+          "eax_unified"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
     },
     {
       "id": "project-eden",
@@ -4041,6 +4854,33 @@
       ]
     },
     {
+      "id": "race-driver-grid",
+      "name": "Race Driver: GRID",
+      "description": "Race Driver: GRID is a singleplayer and multiplayer racing game and the first in the Grid series.",
+      "released": "2008-05-30",
+      "stores": {
+        "gog": {
+          "id": 1207659233,
+          "delisted": true,
+          "store_details": "Delisted from GOG and other stores at the end of 2016; GOG attributed the removal to expired car and music licensing.",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "5.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "red-faction",
       "name": "Red Faction",
       "description": "Red Faction is a singleplayer and multiplayer first-person shooter game and the first in the Red Faction series.",
@@ -4139,6 +4979,57 @@
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
+    },
+    {
+      "id": "resident-evil-2",
+      "name": "Resident Evil 2",
+      "description": "Resident Evil 2 is a singleplayer third-person survival horror game and the second in the Resident Evil series.",
+      "released": "1999-02-19",
+      "stores": {
+        "gog": {
+          "id": 1534123252,
+          "store_details": "Sold only on GOG.",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "rollercoaster-tycoon-3-complete-edition",
+      "name": "RollerCoaster Tycoon 3: Complete Edition",
+      "description": "RollerCoaster Tycoon 3: Complete Edition is a singleplayer construction and management simulation game, an updated edition of the third in the RollerCoaster Tycoon series that includes its Soaked! and Wild! expansions.",
+      "released": "2020-09-24",
+      "stores": {
+        "gog": {
+          "id": 1207659032,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
     },
     {
       "id": "rune-classic",
@@ -4474,6 +5365,64 @@
       "tested": false
     },
     {
+      "id": "serious-sam-classic-the-first-encounter",
+      "name": "Serious Sam Classic: The First Encounter",
+      "description": "Serious Sam Classic: The First Encounter is a singleplayer and multiplayer first-person shooter game and the first in the Serious Sam series.",
+      "released": "2001-03-21",
+      "stores": {
+        "steam": {
+          "id": 41050,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1207658876,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "2.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "serious-sam-classic-the-second-encounter",
+      "name": "Serious Sam Classic: The Second Encounter",
+      "description": "Serious Sam Classic: The Second Encounter is a singleplayer and multiplayer first-person shooter game and the second in the Serious Sam series.",
+      "released": "2002-02-05",
+      "stores": {
+        "steam": {
+          "id": 41060,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1207658877,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "2.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "shogo-mobile-armor-division",
       "name": "Shogo: Mobile Armor Division",
       "description": "Shogo: Mobile Armor Division is a singleplayer and multiplayer first-person shooter game.",
@@ -4534,6 +5483,58 @@
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
+    },
+    {
+      "id": "sid-meiers-pirates",
+      "name": "Sid Meier's Pirates!",
+      "description": "Sid Meier's Pirates! is a singleplayer action-adventure and strategy game, a remake of the 1987 Pirates!.",
+      "released": "2004-11-22",
+      "stores": {
+        "steam": {
+          "id": 3920,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "simcity-3000-unlimited",
+      "name": "SimCity 3000: Unlimited",
+      "description": "SimCity 3000: Unlimited is a singleplayer city-building game, an expanded edition of the third in the SimCity series.",
+      "released": "1999-02-01",
+      "stores": {
+        "gog": {
+          "id": 2086050016,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
     },
     {
       "id": "soldier-of-fortune-ii-double-helix",
@@ -4980,6 +5981,43 @@
       "notes": "Game's default graphical settings are low. These could be maxed out by updating the game's profile with its higher settings."
     },
     {
+      "id": "star-wars-battlefront-ii-classic-2005",
+      "name": "Star Wars: Battlefront II (Classic, 2005)",
+      "description": "Star Wars: Battlefront II (Classic, 2005) is a singleplayer and multiplayer first- and third-person shooter game and the second in the Star Wars: Battlefront series.",
+      "released": "2005-10-31",
+      "stores": {
+        "steam": {
+          "id": 6060,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1421404701,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0",
+          "4.0"
+        ]
+      },
+      "install": {
+        "tweaks": [
+          "eax_unified"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "star-wars-knights-of-the-old-republic",
       "name": "Star Wars: Knights of the Old Republic",
       "description": "Star Wars: Knights of the Old Republic is a singleplayer third-person role-playing game and the first in the Star Wars: Knights of the Old Republic series.",
@@ -5226,6 +6264,57 @@
       ]
     },
     {
+      "id": "stronghold",
+      "name": "Stronghold",
+      "description": "Stronghold is a singleplayer and multiplayer real-time strategy and castle-building game and the first in the Stronghold series.",
+      "released": "2001-10-19",
+      "stores": {
+        "gog": {
+          "id": 1207658712,
+          "store_details": "Sold only on GOG, as 'Stronghold HD' — the original 2001 Firefly Studios build.",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "stubbs-the-zombie-in-rebel-without-a-pulse",
+      "name": "Stubbs the Zombie in Rebel Without a Pulse",
+      "description": "Stubbs the Zombie in Rebel Without a Pulse is a singleplayer and multiplayer third-person action-adventure game.",
+      "released": "2005-11-21",
+      "stores": {
+        "steam": {
+          "id": 7800,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "4.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "swat-4",
       "name": "SWAT 4",
       "description": "SWAT 4 is a singleplayer and multiplayer first-person tactical shooter game and the fourth in the SWAT series.",
@@ -5405,6 +6494,58 @@
         }
       ],
       "notes": "If you also own the classic 1999 System Shock 2, that one has EAX — it's no longer sold, but existing owners keep it."
+    },
+    {
+      "id": "the-suffering",
+      "name": "The Suffering",
+      "description": "The Suffering is a singleplayer first- and third-person shooter and survival horror game and the first in The Suffering series.",
+      "released": "2004-06-07",
+      "exe": "SUFFERING.EXE",
+      "stores": {
+        "gog": {
+          "id": 1268478205,
+          "delisted": true,
+          "store_details": "Delisted from GOG on 1 September 2024 at Warner Bros.' request; GOG was the only storefront that carried it.",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d"
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "notes": "The Vogons Wiki confirms an 'Enable EAX' option in the game's configuration utility but doesn't record which EAX version(s) it covers.",
+      "tested": false
+    },
+    {
+      "id": "the-suffering-ties-that-bind",
+      "name": "The Suffering: Ties That Bind",
+      "description": "The Suffering: Ties That Bind is a singleplayer first- and third-person shooter and survival horror game and the second in The Suffering series.",
+      "released": "2005-09-26",
+      "exe": "SufferingTTB.exe",
+      "stores": {
+        "gog": {
+          "id": 1578481504,
+          "delisted": true,
+          "store_details": "Delisted from GOG on 1 September 2024 at Warner Bros.' request; GOG was the only storefront that carried it.",
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d"
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "notes": "The Vogons Wiki confirms an 'Enable EAX' option in the game's configuration utility but doesn't record which EAX version(s) it covers.",
+      "tested": false
     },
     {
       "id": "the-wheel-of-time",
@@ -6385,6 +7526,85 @@
       ]
     },
     {
+      "id": "ufo-aftermath",
+      "name": "UFO: Aftermath",
+      "description": "UFO: Aftermath is a singleplayer real-time tactics and strategy game and the first in the UFO series.",
+      "released": "2003-10-03",
+      "stores": {
+        "gog": {
+          "id": 1207658815,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0",
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "ufo-aftershock",
+      "name": "UFO: Aftershock",
+      "description": "UFO: Aftershock is a singleplayer real-time tactics and strategy game and the second in the UFO series.",
+      "released": "2005-10-21",
+      "stores": {
+        "gog": {
+          "id": 1207658816,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "2.0",
+          "3.0",
+          "4.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "ultima-9-ascension",
+      "name": "Ultima 9: Ascension",
+      "description": "Ultima 9: Ascension is a singleplayer third-person role-playing game and the ninth in the Ultima series.",
+      "released": "1999-11-23",
+      "stores": {
+        "gog": {
+          "id": 1207659093,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "unreal-gold",
       "name": "Unreal Gold",
       "description": "Unreal Gold is a singleplayer and multiplayer first-person shooter game, bundling Unreal, the first game in the Unreal series, with its Return to Na Pali expansion.",
@@ -6900,6 +8120,84 @@
       "tested": false
     },
     {
+      "id": "vampire-the-masquerade-bloodlines",
+      "name": "Vampire: The Masquerade - Bloodlines",
+      "description": "Vampire: The Masquerade - Bloodlines is a singleplayer first- and third-person action role-playing game and the second in the Vampire: The Masquerade series.",
+      "released": "2004-11-16",
+      "stores": {
+        "steam": {
+          "id": 2600,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1207659240,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d"
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "notes": "Bloodlines isn't documented (per PCGamingWiki) as having hardware EAX — its sound design is mostly scripted ambience rather than DirectSound3D reverb zones, so restoring EAX may make little to no audible difference here. That's expected, not a fault. (The earlier Vampire: The Masquerade – Redemption, 2000, is the EAX-capable one.)",
+      "tested": false
+    },
+    {
+      "id": "vampire-the-masquerade-redemption",
+      "name": "Vampire: The Masquerade - Redemption",
+      "description": "Vampire: The Masquerade - Redemption is a singleplayer and multiplayer third-person role-playing game and the first in the Vampire: The Masquerade series.",
+      "released": "2000-06-07",
+      "stores": {
+        "gog": {
+          "id": 1207658831,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0",
+          "2.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "id": "warhammer-40-000-fire-warrior",
+      "name": "Warhammer 40,000: Fire Warrior",
+      "description": "Warhammer 40,000: Fire Warrior is a singleplayer and multiplayer first-person shooter game in the Warhammer 40,000 series.",
+      "released": "2003-09-24",
+      "stores": {
+        "gog": {
+          "id": 1394528466,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "3.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
+    },
+    {
       "id": "x-com-enforcer",
       "name": "X-COM: Enforcer",
       "description": "X-COM: Enforcer is a singleplayer and multiplayer third-person shooter game and a spin-off in the X-COM series.",
@@ -7012,6 +8310,35 @@
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ]
+    },
+    {
+      "id": "x2-the-threat",
+      "name": "X2: The Threat",
+      "description": "X2: The Threat is a singleplayer space trading and combat simulation game and the second in the X series.",
+      "released": "2003-12-01",
+      "stores": {
+        "steam": {
+          "id": 2800,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1441032629,
+          "compatibility": "unknown"
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "versions": [
+          "1.0"
+        ]
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "tested": false
     }
   ]
 }

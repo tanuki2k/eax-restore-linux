@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Silent Hunter III",
+  "description": "Silent Hunter III is a singleplayer submarine simulation game set in the Second World War.",
+  "released": "2008-06-13",
+  "stores": {
+    "steam": { "id": 15210 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

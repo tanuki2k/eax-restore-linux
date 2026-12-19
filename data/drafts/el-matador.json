@@ -1,0 +1,17 @@
+{
+  "$schema": "../schema.json",
+  "name": "El Matador",
+  "description": "El Matador is a singleplayer third-person shooter game.",
+  "released": "2006-09-29",
+  "stores": {
+    "steam": { "id": 289280 },
+    "gog": { "id": 1651577736 }
+  },
+  "eax": { "api": "openal", "versions": ["3.0", "4.0", "5.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

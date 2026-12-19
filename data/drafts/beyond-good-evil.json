@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Beyond Good & Evil",
+  "description": "Beyond Good & Evil is a singleplayer third-person action-adventure game.",
+  "released": "2003-12-14",
+  "stores": {
+    "gog": { "id": 1207658746 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

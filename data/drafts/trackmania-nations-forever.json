@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "TrackMania Nations Forever",
+  "description": "TrackMania Nations Forever is a singleplayer and multiplayer arcade racing game.",
+  "released": "2008-04-16",
+  "stores": {
+    "steam": { "id": 11020 }
+  },
+  "eax": { "api": "openal", "versions": ["3.0", "4.0", "5.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

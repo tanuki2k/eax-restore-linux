@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Civilization IV: Warlords",
+  "description": "Civilization IV: Warlords is a singleplayer and multiplayer turn-based strategy expansion to Civilization IV.",
+  "released": "2007-04-06",
+  "stores": {
+    "steam": { "id": 3990 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

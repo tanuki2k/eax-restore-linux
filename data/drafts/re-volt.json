@@ -1,0 +1,17 @@
+{
+  "$schema": "../schema.json",
+  "name": "Re-Volt",
+  "description": "Re-Volt is a singleplayer and multiplayer remote-control car racing game.",
+  "released": "1999-07-31",
+  "stores": {
+    "steam": { "id": 287310 },
+    "gog": { "id": 1207659863 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}

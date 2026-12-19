@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema.json",
+  "name": "Railroad Tycoon 3",
+  "description": "Railroad Tycoon 3 is a singleplayer and multiplayer railway business simulation game.",
+  "released": "2003-10-23",
+  "stores": {
+    "gog": { "id": 1445251062 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ]
+}
