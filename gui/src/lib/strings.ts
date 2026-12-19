@@ -694,7 +694,7 @@ export const editorText = {
     eaxYes: "PCGamingWiki lists EAX for this game.",
     eaxNo: "PCGamingWiki says this game has no EAX.",
     nothingNew: "PCGamingWiki has nothing new for this profile.",
-    apply: "Use the ticked ones",
+    apply: "Apply",
     cancel: "Cancel",
   },
   pageTitle: "Profile editor",
