@@ -36,8 +36,7 @@
 
 <div class="head" class:bar>
   <Segmented label={t.label} options={[{ id: "preview", label: t.preview, icon: "eye" }, { id: "file", label: t.file, icon: "file" }]} value={view} onchange={(v) => onview(v as "preview" | "file")} compact />
-  <span class="cap">{view === "file" ? t.fileFor(file) : t.previewFor}</span>
-  <span class="sp"></span>
+  <span class="cap" title={view === "file" ? t.fileFor(file) : undefined}>{view === "file" ? t.fileFor(file) : t.previewFor}</span>
   <IconButton icon="collapse" label={t.hide} onclick={onhide} />
 </div>
 
@@ -53,8 +52,9 @@
 
 <style>
   .head { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center; height: 44px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
-  .cap { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sp { flex: 1; }
+  /* The file name can be long: it gives way, never the switch or the hide button. */
+  .head :global(.seg) { flex: none; }
+  .cap { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar { display: none; }
   .preview { display: grid; gap: 14px; padding: 16px 20px 32px; }
   .file { padding: 4px 20px 32px; }
