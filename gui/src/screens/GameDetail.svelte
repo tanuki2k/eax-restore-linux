@@ -29,6 +29,8 @@
   import { detail as t, extras, install as ti, prefixText, tools, uninstall as tu } from "../lib/strings";
   import { storeLabel } from "../lib/format";
   import { checksLink, facts, railRows, statusBox, type RailRow } from "../lib/gamePage";
+  import AboutCard from "../components/AboutCard.svelte";
+  import KnownIssue from "../components/KnownIssue.svelte";
   import GameHero from "../components/GameHero.svelte";
   import SettingList from "../components/SettingList.svelte";
   import PrefixDialog from "../components/PrefixDialog.svelte";
@@ -287,14 +289,7 @@
             {@const problem = box?.saysProblem ? "" : game.problem}
             {@const fix = box?.extra || game.rollback ? "" : game.fix}
             {#if problem}
-              <div class="issue">
-                <h3>{t.knownIssue}</h3>
-                <p class="pre">{problem}</p>
-                {#if fix}
-                  <p class="extra"><b>{t.steps}</b></p>
-                  <p class="pre">{fix}</p>
-                {/if}
-              </div>
+              <KnownIssue {problem} {fix} />
             {/if}
           {/if}
           </div>
@@ -303,23 +298,7 @@
             <div class="a-tabs"><Tabs {tabs} {active} onchange={(id) => (tab = id)} /></div>
             <div class="body">
               {#if active === "overview"}
-                <Card>
-                  <h3>{t.about}</h3>
-                  <p class="mute sub">{t.aboutFor(shownStore ? storeLabel(shownStore) : "")}</p>
-                  {#if !(game.description || game.store_details || delisted || game.patches || game.notes)}
-                    <p class="mute">{t.noNotes(game.name)}</p>
-                  {:else}
-                    <dl class="kv">
-                      {#if game.description}<dt>{t.description}</dt><dd class="pre">{game.description}</dd>{/if}
-                      {#if game.store_details || delisted}
-                        <dt>{t.storeDetails}</dt>
-                        <dd><p class="pre">{game.store_details}</p>{#if game.store_details && delisted}<p class="mute pre">{delisted}</p>{:else if delisted}<p class="pre">{delisted}</p>{/if}</dd>
-                      {/if}
-                      {#if game.patches}<dt>{t.patches}</dt><dd class="pre">{game.patches}</dd>{/if}
-                      {#if game.notes}<dt>{t.notes}</dt><dd class="pre">{game.notes}</dd>{/if}
-                    </dl>
-                  {/if}
-                </Card>
+                <AboutCard name={game.name} via={shownStore ? storeLabel(shownStore) : ""} about={{ description: game.description, storeDetails: game.store_details, delisted, patches: game.patches, notes: game.notes }} />
               {:else if active === "restore"}
                 {#if setupError && !setup}
                   <p class="error" role="alert">{setupError}</p>
@@ -560,15 +539,9 @@
   .status:not(.stepped) .acts :global(button:not(.linkbtn)) { flex: none; }
   .status:not(.stepped) .linkbtn { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: right; }
 
-  .issue { padding: 14px 18px; border: 1px solid var(--warn-line); border-radius: var(--r-card); background: color-mix(in srgb, var(--warn) 9%, var(--bg)); }
-  .issue h3 { margin-bottom: 4px; }
 
   .body { display: grid; gap: 14px; }
   h3 { margin-bottom: 12px; font-size: var(--fs-head); font-weight: 600; }
-  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0; margin: 0; }
-  .kv dt, .kv dd { padding: 12px 0; border-top: 1px solid var(--line); font-size: inherit; }
-  .kv dt:first-of-type, .kv dd:first-of-type { border-top: 0; padding-top: 0; }
-  .kv dd { padding-left: 28px; font-weight: 400; }
   .link { display: block; max-width: 100%; padding: 3px 0; text-align: left; overflow-wrap: anywhere; }
   .path { padding: 0; font-family: var(--mono); font-size: var(--fs-small); }
   .places { grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; align-items: baseline; display: grid; }
@@ -613,9 +586,8 @@
   }
   /* The label column keeps its full width otherwise, which leaves the value too thin to read. */
   @container (max-width: 640px) {
-    .kv, .places { grid-template-columns: minmax(0, 1fr); }
-    .kv dt, .places dt { padding-bottom: 0; border-top: 1px solid var(--line); }
-    .kv dd { border-top: 0; padding: 4px 0 12px; }
+    .places { grid-template-columns: minmax(0, 1fr); }
+    .places dt { padding-bottom: 0; border-top: 1px solid var(--line); }
     .places { gap: 0; }
     .places dt { padding-top: 12px; }
     .places dd { padding-bottom: 4px; }
