@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Badge from "./ui/Badge.svelte";
   import type { GameSetting, SettingInfo } from "../lib/api";
   import { detail as t, install as ti } from "../lib/strings";
   import { storeLabel } from "../lib/format";
@@ -25,9 +26,9 @@
   <div class="item" data-row={now ? "game_setting" : undefined}>
     <div class="name">
       <b>{s.title}</b>
-      {#if s.speakers.length}<span class="tag">{t.speakers(s.speakers)}</span>{/if}
-      {#if s.store_only}<span class="tag">{t.onlyOn(storeLabel(store))}</span>{/if}
-      {#if !s.verified}<span class="tag">{t.unverified}</span>{/if}
+      {#if s.speakers.length}<Badge>{t.speakers(s.speakers)}</Badge>{/if}
+      {#if s.store_only}<Badge>{t.onlyOn(storeLabel(store))}</Badge>{/if}
+      {#if !s.verified}<Badge>{t.unverified}</Badge>{/if}
       {#if now}
         <span class="switch">
           {#if !now.tickable}<em class="mute">{ti.settingStatus[now.status] ?? ""}</em>{/if}
@@ -56,7 +57,6 @@
   b { font-weight: 500; }
   .switch { display: inline-flex; gap: 10px; align-items: center; margin-left: auto; }
   em { font-size: var(--fs-small); font-style: normal; }
-  .tag { padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: var(--fs-small); white-space: nowrap; }
   .mute { color: var(--mute); }
   summary { width: max-content; color: var(--mute); cursor: pointer; }
   summary:hover { color: var(--text); }

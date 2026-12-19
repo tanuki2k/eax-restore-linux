@@ -30,6 +30,7 @@
   import { storeLabel } from "../lib/format";
   import { checksLink, facts, railRows, statusBox, type RailRow } from "../lib/gamePage";
   import AboutCard from "../components/AboutCard.svelte";
+  import Badge from "../components/ui/Badge.svelte";
   import KnownIssue from "../components/KnownIssue.svelte";
   import GameHero from "../components/GameHero.svelte";
   import SettingList from "../components/SettingList.svelte";
@@ -353,7 +354,7 @@
                   />
                   {#if game.openal.length}
                     <div class="item">
-                      <div class="name"><b>{t.openal}</b>{#if !game.openal_verified}<span class="tag">{t.unverified}</span>{/if}</div>
+                      <div class="name"><b>{t.openal}</b>{#if !game.openal_verified}<Badge>{t.unverified}</Badge>{/if}</div>
                       {#each game.openal as v}{#if v.help}<p class="mute">{v.help}</p>{/if}{/each}
                       <pre>{game.openal.map((v) => `[${v.section}] ${v.key} = ${v.value}`).join("\n")}</pre>
                     </div>
@@ -551,7 +552,6 @@
   .item:first-child { padding-top: 0; border-top: 0; }
   .item b { font-weight: 500; }
   .name { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
-  .tag { padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: var(--fs-small); white-space: nowrap; }
   pre { margin-top: 4px; padding: 10px 12px; overflow-x: auto; border-radius: var(--r-input); background: var(--bg); font-family: var(--mono); font-size: var(--fs-small); line-height: 1.7; }
 
   .checks { display: grid; margin: 0; padding: 0; list-style: none; }

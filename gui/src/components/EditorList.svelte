@@ -1,8 +1,9 @@
 <script lang="ts">
   import Cover from "./Cover.svelte";
   import Rating from "./Rating.svelte";
+  import Badge from "./ui/Badge.svelte";
   import type { Rating as Value } from "../lib/api";
-  import { buildTag, editorTags, type EditorRow } from "../lib/editor";
+  import { buildTag, editorTags, tagTone, type EditorRow } from "../lib/editor";
   import { apiLabel, formatDay } from "../lib/format";
   import { editorText as t } from "../lib/strings";
   import RowList from "./ui/RowList.svelte";
@@ -33,7 +34,7 @@
         <span class="meta c-created">{date(r.created)}</span>
         <span class="tags">
           {#each tags(r) as tag}
-            <span class="tag {tag.kind}" title={tag.kind === "changed" || tag.kind === "notbuilt" ? t.tagTitle(buildTag(r)?.fields ?? []) : undefined}>{tag.text}</span>
+            <Badge tone={tagTone(tag.kind)} title={tag.kind === "changed" || tag.kind === "notbuilt" ? t.tagTitle(buildTag(r)?.fields ?? []) : undefined}>{tag.text}</Badge>
           {/each}
         </span>
       </div>

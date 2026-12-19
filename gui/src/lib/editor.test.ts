@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTag, diffLines, filterEditorRows, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
+import { buildTag, diffLines, tagTone, filterEditorRows, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
   id,
@@ -97,5 +97,11 @@ describe("retail filter", () => {
     const ids = (store: string) => filterEditorRows(all, { group: "all", query: "", store }).map((r) => r.id);
     expect(ids("retail")).toEqual(["c"]);
     expect(ids("steam")).toEqual(["a"]);
+  });
+});
+
+describe("tagTone", () => {
+  it("colours changed blue, not built warn, drafts brass and the rest plain", () => {
+    expect(["changed", "notbuilt", "draft", "unverified"].map((k) => tagTone(k as never))).toEqual(["blue", "warn", "brass", "mute"]);
   });
 });

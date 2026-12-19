@@ -10,6 +10,7 @@
     filterEditorRows,
     sortEditorRows,
     startsDescending,
+    tagTone,
     type EditorFolder,
     type EditorGroup,
     type EditorRow,
@@ -23,6 +24,7 @@
   import GameCard from "../components/GameCard.svelte";
   import EditorList from "../components/EditorList.svelte";
   import Rating from "../components/Rating.svelte";
+  import Badge from "../components/ui/Badge.svelte";
   import Button from "../components/ui/Button.svelte";
   import Chip from "../components/ui/Chip.svelte";
   import IconButton from "../components/ui/IconButton.svelte";
@@ -86,7 +88,7 @@
 
 {#snippet tagsFor(r: EditorRow)}
   {#each editorTags(r) as tag}
-    <span class="tag {tag.kind}" title={tag.kind === "changed" || tag.kind === "notbuilt" ? t.tagTitle(buildTag(r)?.fields ?? []) : undefined}>{tag.text}</span>
+    <Badge tone={tagTone(tag.kind)} title={tag.kind === "changed" || tag.kind === "notbuilt" ? t.tagTitle(buildTag(r)?.fields ?? []) : undefined}>{tag.text}</Badge>
   {/each}
 {/snippet}
 
@@ -204,10 +206,6 @@
   .changed { color: var(--brass); }
   .acts { display: flex; gap: 8px; }
   .acts :global(button) { height: var(--h-compact); padding: 0 12px; font-size: var(--fs-small); }
-  :global(.tag) { padding: 1px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: var(--fs-tiny); white-space: nowrap; }
-  :global(.tag.changed) { border-color: var(--blue-line); color: var(--blue); }
-  :global(.tag.notbuilt) { border-color: var(--warn-line); color: var(--warn); }
   .chipicon { margin-right: 5px; vertical-align: middle; }
   .draftmark { width: 13px; height: 13px; margin: -2px 5px -2px 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 3 3; vertical-align: middle; }
-  :global(.tag.draft) { border-color: var(--brass); color: var(--brass); }
 </style>

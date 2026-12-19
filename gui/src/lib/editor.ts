@@ -185,6 +185,11 @@ export interface EditorTag {
 }
 
 /** What to flag on a card: a draft, a file that differs from the built database or isn't in it, and unverified settings. */
+/** The colour a row's tag is drawn in. */
+export function tagTone(kind: EditorTag["kind"]): "blue" | "warn" | "brass" | "mute" {
+  return kind === "changed" ? "blue" : kind === "notbuilt" ? "warn" : kind === "draft" ? "brass" : "mute";
+}
+
 export function editorTags(r: EditorRow): EditorTag[] {
   const tags: EditorTag[] = [];
   if (r.folder === "drafts") tags.push({ kind: "draft", text: "Draft" });
