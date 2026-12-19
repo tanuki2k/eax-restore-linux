@@ -559,10 +559,10 @@ mod tests {
         }
         fs::write(dir.join("steam-11.wide"), b"").unwrap();
         let asked = std::sync::Mutex::new(vec![]);
-        let get = |_: &str| None;
+        let get = |_: &str| Err(artwork::Lost::Gone);
         let auth = |url: &str, _: &str| {
             asked.lock().unwrap().push(url.to_string());
-            None
+            Err(artwork::Lost::Gone)
         };
         assert_eq!(
             fetch_covers(&w.home, Some(&w.db), &get, Some(("K", &auth))).unwrap(),
@@ -593,11 +593,18 @@ mod tests {
         let e = &entries(&w.home, Some(&w.db)).unwrap()[0];
         // With no key, and for the player's eyes, Steam's file is still the cover.
         assert_eq!(artwork::cover_for(e, &w.home), Some(stand_in.clone()));
-        let get = |_: &str| None;
+        let get = |_: &str| Err(artwork::Lost::Gone);
         let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
-        let tall =
-            |u: &str| (u == "https://cdn.steamgriddb.com/grid/a.jpg").then(|| JPEG_BYTES.to_vec());
-        let auth = |u: &str, _: &str| u.contains("/grids/steam/424242?").then(|| list.to_vec());
+        let tall = |u: &str| {
+            (u == "https://cdn.steamgriddb.com/grid/a.jpg")
+                .then(|| JPEG_BYTES.to_vec())
+                .ok_or(artwork::Lost::Gone)
+        };
+        let auth = |u: &str, _: &str| {
+            u.contains("/grids/steam/424242?")
+                .then(|| list.to_vec())
+                .ok_or(artwork::Lost::Gone)
+        };
         assert_eq!(fetch_covers(&w.home, Some(&w.db), &get, None).unwrap(), 0);
         assert_eq!(
             fetch_covers(&w.home, Some(&w.db), &tall, Some(("K", &auth))).unwrap(),
@@ -616,9 +623,15 @@ mod tests {
         let asked = std::sync::atomic::AtomicBool::new(false);
         let auth = |_: &str, _: &str| {
             asked.store(true, std::sync::atomic::Ordering::Relaxed);
-            None
+            Err(artwork::Lost::Gone)
         };
-        fetch_covers(&w.home, Some(&w.db), &|_: &str| None, Some(("K", &auth))).unwrap();
+        fetch_covers(
+            &w.home,
+            Some(&w.db),
+            &|_: &str| Err(artwork::Lost::Gone),
+            Some(("K", &auth)),
+        )
+        .unwrap();
         assert!(!asked.load(std::sync::atomic::Ordering::Relaxed));
     }
 
@@ -629,7 +642,7 @@ mod tests {
               {"id":"here","name":"Test Game","exe":"game.exe","stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d"}},
               {"id":"away","name":"Elsewhere","exe":"a.exe","stores":{"steam":{"id":999}},"eax":{"api":"directsound3d"}}]}"#,
         );
-        let jpeg = |_: &str| Some(vec![0xFF, 0xD8, 0xFF, 0xE0, 1]);
+        let jpeg = |_: &str| Ok(vec![0xFF, 0xD8, 0xFF, 0xE0, 1]);
         assert_eq!(fetch_covers(&w.home, Some(&w.db), &jpeg, None).unwrap(), 2);
         assert!(crate::artwork::dir(&w.home).join("steam-999.jpg").is_file());
     }

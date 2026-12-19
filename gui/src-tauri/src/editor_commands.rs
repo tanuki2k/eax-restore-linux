@@ -384,7 +384,7 @@ mod tests {
         let asked = std::sync::Mutex::new(Vec::new());
         let get = |url: &str| {
             asked.lock().unwrap().push(url.to_string());
-            None
+            Err(crate::artwork::Lost::Gone)
         };
         fetch_covers(&cfg, &home, &get, None).unwrap();
         let asked = asked.into_inner().unwrap();

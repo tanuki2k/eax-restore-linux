@@ -16,6 +16,7 @@ use eax_restore::games::Entry;
 use eax_restore::library::StoreKind;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -128,7 +129,11 @@ fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
     None
 }
 
-const RETRY_AFTER: Duration = Duration::from_secs(7 * 24 * 3600);
+/// How long a game that found nothing is left alone. A game with a Steam id is
+/// asked again daily, since Steam's art turns up late for new releases; one with
+/// only a name or a GOG id waits a week.
+const RETRY_STEAM: Duration = Duration::from_secs(24 * 3600);
+const RETRY_OTHER: Duration = Duration::from_secs(7 * 24 * 3600);
 
 /// The store ids a game's cover can be found by.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -150,6 +155,14 @@ impl Want {
             gog: stores.and_then(|s| s.gog.as_ref()).map(|s| s.id),
             url: e.path.as_deref().and_then(|p| heroic_poster_url(home, p)),
             name: Some(e.name.clone()),
+        }
+    }
+
+    fn retry_after(&self) -> Duration {
+        if self.steam.is_some() {
+            RETRY_STEAM
+        } else {
+            RETRY_OTHER
         }
     }
 
@@ -206,7 +219,7 @@ pub fn needs_download(home: &Path, w: &Want, has_key: bool) -> bool {
     let tried = fs::metadata(folder.join(format!("{stem}.none")))
         .and_then(|m| m.modified())
         .ok();
-    tried.is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > RETRY_AFTER)
+    tried.is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > w.retry_after())
 }
 
 /// Width and height from a JPEG or PNG header.
@@ -255,16 +268,28 @@ fn steam_url(id: u64, file: &str) -> String {
     format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/{file}")
 }
 
+/// Why a download gave nothing. `Gone` is the server saying there is none (a
+/// 404); `Failed` is no answer at all (no network, a timeout, a bad key, a rate
+/// limit), which says nothing about the game, so it's worth trying again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lost {
+    Gone,
+    Failed,
+}
+
+/// What a download came to.
+pub type Got = Result<Vec<u8>, Lost>;
+
 /// An authorised download: the address, then the SteamGridDB key.
-pub type GetAuth<'a> = &'a (dyn Fn(&str, &str) -> Option<Vec<u8>> + Sync);
+pub type GetAuth<'a> = &'a (dyn Fn(&str, &str) -> Got + Sync);
 
 /// A plain download. `Sync` because [`fetch`] runs several at once.
-pub type Get<'a> = &'a (dyn Fn(&str) -> Option<Vec<u8>> + Sync);
+pub type Get<'a> = &'a (dyn Fn(&str) -> Got + Sync);
 
 /// How many covers are downloaded at the same time.
 const AT_ONCE: usize = 6;
 
-/// The least time between one download starting and the next, so a first load
+/// The least time between one request starting and the next, so a first load
 /// doesn't hit the image servers all at once. Short in tests, which have no server.
 const SPACING: Duration = if cfg!(test) {
     Duration::from_millis(5)
@@ -306,28 +331,30 @@ fn best_grid(body: &[u8]) -> Option<String> {
         .map(|u| u.to_string())
 }
 
-/// What a SteamGridDB lookup came to. `Failed` (no answer, a bad key, a rate
-/// limit) is worth trying again next time; `Nothing` is a real "no cover".
-enum Sgdb {
-    Got(Vec<u8>),
-    Nothing,
-    Failed,
-}
-
 /// A tall cover from SteamGridDB: by Steam id when there is one, else by the
 /// game's name, taking only a result whose name is exactly ours and is the
-/// only one with that name.
-fn sgdb_cover(w: &Want, key: &str, auth: GetAuth, image: &dyn Fn(&str) -> Option<Vec<u8>>) -> Sgdb {
+/// only one with that name. No answer at all sets `failed`, so the game isn't
+/// written off for a week over a bad key or a dropped connection.
+fn sgdb_cover(
+    w: &Want,
+    key: &str,
+    auth: GetAuth,
+    image: &dyn Fn(&str) -> Option<Vec<u8>>,
+    failed: &Cell<bool>,
+) -> Option<Vec<u8>> {
+    let ask = |url: &str| match auth(url, key) {
+        Ok(body) => Some(body),
+        Err(Lost::Gone) => None,
+        Err(Lost::Failed) => {
+            failed.set(true);
+            None
+        }
+    };
     let list_url = match (w.steam, w.name.as_deref()) {
         (Some(id), _) => format!("{SGDB}/grids/steam/{id}{SGDB_QUERY}"),
         (None, Some(name)) => {
-            let Some(found) = auth(&format!("{SGDB}/search/autocomplete/{}", encode(name)), key)
-            else {
-                return Sgdb::Failed;
-            };
-            let Ok(json) = serde_json::from_slice::<Value>(&found) else {
-                return Sgdb::Nothing;
-            };
+            let found = ask(&format!("{SGDB}/search/autocomplete/{}", encode(name)))?;
+            let json: Value = serde_json::from_slice(&found).ok()?;
             let ids: Vec<u64> = json["data"]
                 .as_array()
                 .into_iter()
@@ -339,22 +366,13 @@ fn sgdb_cover(w: &Want, key: &str, auth: GetAuth, image: &dyn Fn(&str) -> Option
                 })
                 .filter_map(|g| g["id"].as_u64())
                 .collect();
-            let [id] = ids[..] else { return Sgdb::Nothing };
+            let [id] = ids[..] else { return None };
             format!("{SGDB}/grids/game/{id}{SGDB_QUERY}")
         }
-        _ => return Sgdb::Nothing,
+        _ => return None,
     };
-    let Some(list) = auth(&list_url, key) else {
-        return Sgdb::Failed;
-    };
-    let Some(url) = best_grid(&list) else {
-        return Sgdb::Nothing;
-    };
-    match image(&url) {
-        None => Sgdb::Failed,
-        Some(b) if is_image(&b) => Sgdb::Got(b),
-        Some(_) => Sgdb::Nothing,
-    }
+    let url = best_grid(&ask(&list_url)?)?;
+    image(&url).filter(|b| is_image(b))
 }
 
 /// The config curl reads on stdin, so the key never shows in the process
@@ -379,15 +397,23 @@ fn gog_url(id: u64, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
 /// What a game's cover is, in order: Heroic's poster, Steam's tall cover,
 /// GOG's, SteamGridDB's (with a key), and last Steam's wide header. The bool
 /// says it was the header, which a key can later replace. The second part says
-/// SteamGridDB failed outright, so the miss shouldn't be remembered.
+/// some request got no answer, so the miss shouldn't be remembered.
 fn download(
     w: &Want,
-    get: &dyn Fn(&str) -> Option<Vec<u8>>,
+    get: Get,
     sgdb: Option<(&str, GetAuth)>,
     allow_header: bool,
 ) -> (Option<(Vec<u8>, bool)>, bool) {
-    let image = |u: &str| get(u).filter(|b| is_image(b));
-    let mut failed = false;
+    let failed = Cell::new(false);
+    let body = |u: &str| match get(u) {
+        Ok(b) => Some(b),
+        Err(Lost::Gone) => None,
+        Err(Lost::Failed) => {
+            failed.set(true);
+            None
+        }
+    };
+    let image = |u: &str| body(u).filter(|b| is_image(b));
     let tall = w
         .url
         .as_deref()
@@ -397,19 +423,12 @@ fn download(
                 .and_then(|id| image(&steam_url(id, "library_600x900.jpg")))
         })
         .or_else(|| {
-            let url = gog_url(w.gog?, get)?;
+            let url = gog_url(w.gog?, &body)?;
             image(&url)
         })
         .or_else(|| {
             let (key, auth) = sgdb?;
-            match sgdb_cover(w, key, auth, get) {
-                Sgdb::Got(b) => Some(b),
-                Sgdb::Nothing => None,
-                Sgdb::Failed => {
-                    failed = true;
-                    None
-                }
-            }
+            sgdb_cover(w, key, auth, &body, &failed)
         });
     if let Some(bytes) = tall {
         return (Some((bytes, false)), false);
@@ -421,7 +440,7 @@ fn download(
     } else {
         None
     };
-    (header, failed)
+    (header, failed.get())
 }
 
 /// Forgets every "found nothing" marker, so a newly saved key gets a fresh go
@@ -483,18 +502,10 @@ pub fn fetch(home: &Path, wants: &[Want], get: Get, sgdb: Option<(&str, GetAuth)
         .filter(|w| w.stem().is_some_and(|s| seen.insert(s)))
         .collect();
     let (next, saved) = (AtomicUsize::new(0), AtomicUsize::new(0));
-    // When the next download may start. Held while waiting, so starts queue up in turn.
-    let gate = Mutex::new(Instant::now());
     std::thread::scope(|scope| {
         for _ in 0..AT_ONCE.min(todo.len()) {
             scope.spawn(|| {
                 while let Some(w) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    {
-                        let mut at = gate.lock().unwrap_or_else(|e| e.into_inner());
-                        let start = (*at).max(Instant::now());
-                        std::thread::sleep(start.saturating_duration_since(Instant::now()));
-                        *at = start + SPACING;
-                    }
                     if save_one(home, w, get, sgdb) {
                         saved.fetch_add(1, Ordering::Relaxed);
                     }
@@ -505,37 +516,75 @@ pub fn fetch(home: &Path, wants: &[Want], get: Get, sgdb: Option<(&str, GetAuth)
     saved.into_inner()
 }
 
+/// Waits until [`SPACING`] has passed since the last request started, whichever
+/// worker made it. The wait is held, so requests queue up in turn.
+fn pace() {
+    static NEXT: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut at = NEXT.lock().unwrap_or_else(|e| e.into_inner());
+    let start = at.unwrap_or_else(Instant::now).max(Instant::now());
+    std::thread::sleep(start.saturating_duration_since(Instant::now()));
+    *at = Some(start + SPACING);
+}
+
+/// What curl printed: the body, a newline, then the HTTP status it was asked to
+/// write out. Only a 404 or 410 says the thing isn't there; anything else
+/// without a body (a 5xx, a 429, `000` for no answer) is worth asking again.
+fn reply(mut stdout: Vec<u8>) -> Got {
+    let cut = stdout
+        .iter()
+        .rposition(|&b| b == b'\n')
+        .ok_or(Lost::Failed)?;
+    let code: u16 = std::str::from_utf8(&stdout[cut + 1..])
+        .ok()
+        .and_then(|c| c.trim().parse().ok())
+        .ok_or(Lost::Failed)?;
+    match code {
+        200..=299 => {
+            stdout.truncate(cut);
+            Ok(stdout)
+        }
+        404 | 410 => Err(Lost::Gone),
+        _ => Err(Lost::Failed),
+    }
+}
+
 /// One download with curl, the way the rest of the app fetches things.
-pub fn curl(url: &str) -> Option<Vec<u8>> {
+pub fn curl(url: &str) -> Got {
+    pace();
     let out = eax_restore::host_env::command("curl")
         .args([
-            "-fsSL",
+            "-sSL",
             "--proto",
             "=http,https",
             "--connect-timeout",
             "5",
             "--max-time",
             "20",
+            "-w",
+            "\n%{http_code}",
             "--url",
             url,
         ])
         .output()
-        .ok()?;
-    out.status.success().then_some(out.stdout)
+        .map_err(|_| Lost::Failed)?;
+    reply(out.stdout)
 }
 
 /// One download with curl that sends a SteamGridDB key, given to curl on stdin.
-pub fn curl_auth(url: &str, key: &str) -> Option<Vec<u8>> {
+pub fn curl_auth(url: &str, key: &str) -> Got {
     use std::io::Write;
     use std::process::Stdio;
-    let config = curl_config(url, key)?;
+    let config = curl_config(url, key).ok_or(Lost::Failed)?;
+    pace();
     let mut child = eax_restore::host_env::command("curl")
         .args([
-            "-fsS",
+            "-sS",
             "--connect-timeout",
             "5",
             "--max-time",
             "20",
+            "-w",
+            "\n%{http_code}",
             "-K",
             "-",
         ])
@@ -543,10 +592,15 @@ pub fn curl_auth(url: &str, key: &str) -> Option<Vec<u8>> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .ok()?;
-    child.stdin.take()?.write_all(config.as_bytes()).ok()?;
-    let out = child.wait_with_output().ok()?;
-    out.status.success().then_some(out.stdout)
+        .map_err(|_| Lost::Failed)?;
+    child
+        .stdin
+        .take()
+        .ok_or(Lost::Failed)?
+        .write_all(config.as_bytes())
+        .map_err(|_| Lost::Failed)?;
+    let out = child.wait_with_output().map_err(|_| Lost::Failed)?;
+    reply(out.stdout)
 }
 
 #[cfg(test)]
@@ -590,13 +644,14 @@ mod tests {
     fn api<'a>(
         known: &'a [(&'a str, &'a [u8])],
         asked: &'a RefCell<Vec<String>>,
-    ) -> impl Fn(&str, &str) -> Option<Vec<u8>> + 'a {
+    ) -> impl Fn(&str, &str) -> Got + 'a {
         move |url, key| {
             asked.borrow_mut().push(format!("{url} {key}"));
             known
                 .iter()
                 .find(|(u, _)| *u == url)
                 .map(|(_, b)| b.to_vec())
+                .ok_or(Lost::Gone)
         }
     }
 
@@ -842,21 +897,22 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_request_is_not_remembered_but_an_empty_answer_is() {
+    fn a_failed_steamgriddb_request_is_not_remembered_but_an_empty_answer_is() {
         // A 401, a 429 or no network all look like "no answer": try again next time.
         let home = tempfile::tempdir().unwrap();
         let w = want(Some(7), None);
+        let failing = |_: &str, _: &str| Err(Lost::Failed);
         let got = with_key(
             home.path(),
             std::slice::from_ref(&w),
             &net(&[], &RefCell::new(vec![])),
-            &api(&[], &RefCell::new(vec![])),
+            &failing,
         );
         assert_eq!(got, 0);
         assert!(!dir(home.path()).join("steam-7.none").exists());
         assert!(needs_download(home.path(), &w, true));
 
-        // SteamGridDB answering with no grids is a real "nothing": wait a week.
+        // SteamGridDB answering with no grids is a real "nothing": wait.
         let empty: &[u8] = br#"{"data":[]}"#;
         with_key(
             home.path(),
@@ -910,13 +966,14 @@ mod tests {
     fn net<'a>(
         known: &'a [(&'a str, &'a [u8])],
         asked: &'a RefCell<Vec<String>>,
-    ) -> impl Fn(&str) -> Option<Vec<u8>> + 'a {
+    ) -> impl Fn(&str) -> Got + 'a {
         move |url| {
             asked.borrow_mut().push(url.to_string());
             known
                 .iter()
                 .find(|(u, _)| *u == url)
                 .map(|(_, b)| b.to_vec())
+                .ok_or(Lost::Gone)
         }
     }
 
@@ -1129,7 +1186,7 @@ mod tests {
             most.fetch_max(now, SeqCst);
             std::thread::sleep(std::time::Duration::from_millis(50));
             active.fetch_sub(1, SeqCst);
-            Some(JPEG.to_vec())
+            Ok(JPEG.to_vec())
         };
         // Two games with one Steam id share a file, so it's downloaded once.
         let mut wants: Vec<Want> = (1..=10).map(|id| want(Some(id), None)).collect();
@@ -1143,21 +1200,102 @@ mod tests {
     }
 
     #[test]
-    fn downloads_start_at_least_the_spacing_apart() {
-        let home = tempfile::tempdir().unwrap();
-        let starts = Mutex::new(vec![]);
-        let get = |_: &str| {
-            starts.lock().unwrap().push(Instant::now());
-            Some(JPEG.to_vec())
-        };
-        let wants: Vec<Want> = (1..=8).map(|id| want(Some(id), None)).collect();
-        assert_eq!(fetch(home.path(), &wants, &get), 8);
-        let mut starts = starts.into_inner().unwrap();
-        starts.sort();
-        for pair in starts.windows(2) {
-            // A hair under, for the clock reads either side of the wait.
-            assert!(pair[1] - pair[0] >= SPACING - Duration::from_millis(1));
+    fn requests_are_paced_the_spacing_apart_whichever_worker_makes_them() {
+        let began = Instant::now();
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| (0..3).for_each(|_| pace()));
+            }
+        });
+        // Twelve requests leave eleven gaps, however the workers share them.
+        assert!(began.elapsed() >= SPACING * 11 - Duration::from_millis(2));
+    }
+
+    /// Curl's output for a status: the body, a newline, then the code.
+    fn out(body: &[u8], code: &str) -> Vec<u8> {
+        [body, b"\n", code.as_bytes()].concat()
+    }
+
+    #[test]
+    fn only_a_404_or_410_says_there_is_no_cover() {
+        assert_eq!(
+            reply(out(b"\xFF\xD8\nbody", "200")),
+            Ok(b"\xFF\xD8\nbody".to_vec())
+        );
+        assert_eq!(reply(out(b"", "404")), Err(Lost::Gone));
+        assert_eq!(reply(out(b"", "410")), Err(Lost::Gone));
+        // No answer, a rate limit, a server error and garbled output are all "try again".
+        for code in ["000", "429", "500", "503", "401", "x"] {
+            assert_eq!(reply(out(b"", code)), Err(Lost::Failed), "{code}");
         }
+        assert_eq!(reply(b"no code at all".to_vec()), Err(Lost::Failed));
+        assert_eq!(reply(vec![]), Err(Lost::Failed));
+    }
+
+    #[test]
+    fn no_answer_is_not_remembered_but_a_404_is() {
+        // A dropped connection says nothing about the game: ask again next time.
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), Some(9));
+        let down = |_: &str| Err(Lost::Failed);
+        assert_eq!(fetch(home.path(), std::slice::from_ref(&w), &down), 0);
+        assert!(!dir(home.path()).join("steam-7.none").exists());
+        assert!(needs_download(home.path(), &w, false));
+        // One request failing among 404s is enough to keep the game unmarked.
+        let one_down = |u: &str| {
+            if u.contains("library_600x900") {
+                Err(Lost::Failed)
+            } else {
+                Err(Lost::Gone)
+            }
+        };
+        fetch(home.path(), std::slice::from_ref(&w), &one_down);
+        assert!(!dir(home.path()).join("steam-7.none").exists());
+        // The server saying there is none is remembered.
+        let gone = |_: &str| Err(Lost::Gone);
+        fetch(home.path(), std::slice::from_ref(&w), &gone);
+        assert!(dir(home.path()).join("steam-7.none").exists());
+        assert!(!needs_download(home.path(), &w, false));
+    }
+
+    #[test]
+    fn a_game_steamgriddb_has_never_heard_of_is_remembered() {
+        // A 404 for an unknown Steam id is a real "nothing", not a failure.
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[], &RefCell::new(vec![])),
+            &api(&[], &RefCell::new(vec![])),
+        );
+        assert!(dir(home.path()).join("steam-7.none").exists());
+    }
+
+    #[test]
+    fn a_steam_game_is_asked_again_after_a_day_and_any_other_after_a_week() {
+        let home = tempfile::tempdir().unwrap();
+        let age = |w: &Want, days: u64| {
+            let marker = dir(home.path()).join(format!("{}.none", w.stem().unwrap()));
+            put(&marker, b"");
+            let then = SystemTime::now() - Duration::from_secs(days * 24 * 3600);
+            fs::File::options()
+                .write(true)
+                .open(&marker)
+                .unwrap()
+                .set_modified(then)
+                .unwrap();
+        };
+        let steam = want(Some(7), None);
+        let gog = want(None, Some(9));
+        age(&steam, 2);
+        age(&gog, 2);
+        assert!(needs_download(home.path(), &steam, false));
+        assert!(!needs_download(home.path(), &gog, false));
+        age(&steam, 0);
+        assert!(!needs_download(home.path(), &steam, false));
+        age(&gog, 8);
+        assert!(needs_download(home.path(), &gog, false));
     }
 
     #[test]
