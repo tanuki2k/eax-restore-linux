@@ -1,7 +1,7 @@
-//! A clone's build status: how each game file stands against the built
-//! `game-database.json`, and rebuilding it. The build stays in `jq` and
-//! `tools/build-game-database.sh`; this only calls them.
+//! A copy's build status: how each game file stands against the built
+//! `game-database.json`, and rebuilding it. The build itself is `database.rs`.
 
+use super::database;
 use super::files::Home;
 use serde::Serialize;
 use serde_json::Value;
@@ -16,52 +16,9 @@ pub struct BuildState {
     pub fields: Vec<String>,
 }
 
-pub(crate) fn jq_on_path() -> bool {
-    eax_restore::host_env::command("jq")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success())
-}
-
-/// A folder with `jq` and the build's files. A clone has them; the app's own copy gets them from `ensure_tools`.
+/// A folder with game files to build from. A clone has them, and so does the app's own copy once it's downloaded.
 pub fn available(home: &Home) -> bool {
-    let r = home.root();
-    r.join("tools/game-database.jq").is_file()
-        && r.join("tools/build-game-database.sh").is_file()
-        && jq_on_path()
-}
-
-/// The app's own copy has no `tools/`, so the project's two build files are fetched into it, which
-/// lets the same rebuild and build-state code work there. Needs `jq`; a failed download leaves it as it was.
-/// Returns whether the tools are there afterwards.
-pub fn ensure_tools(
-    home: &Home,
-    get: &dyn Fn(&str) -> Result<Vec<u8>, String>,
-    from: &str,
-) -> bool {
-    let Home::Own(root) = home else {
-        return available(home);
-    };
-    if !jq_on_path() {
-        return false;
-    }
-    let names = ["game-database.jq", "build-game-database.sh"];
-    if names.iter().all(|n| root.join("tools").join(n).is_file()) {
-        return true;
-    }
-    // Both or neither: a half-fetched set would pass the file check and then fail to build.
-    let mut got = Vec::new();
-    for n in names {
-        match get(&format!("{from}/tools/{n}")) {
-            Ok(b) => got.push((n, b)),
-            Err(_) => return false,
-        }
-    }
-    if std::fs::create_dir_all(root.join("tools")).is_err() {
-        return false;
-    }
-    got.into_iter()
-        .all(|(n, b)| std::fs::write(root.join("tools").join(n), b).is_ok())
+    home.root().join("data/games").is_dir()
 }
 
 fn read_folder(root: &Path, folder: &str) -> Vec<(String, Value)> {
@@ -99,57 +56,13 @@ fn built_entries(root: &Path) -> HashMap<String, Value> {
         .collect()
 }
 
-/// What the build makes of each game, by the build's own `jq`. One run for
-/// all of them; if that fails (one game it can't build), one run each, so
-/// only the broken game goes without.
-fn built_forms(root: &Path, games: serde_json::Map<String, Value>) -> HashMap<String, Value> {
-    if games.is_empty() {
-        return HashMap::new();
-    }
-    if let Some(all) = run_jq(root, games.clone()) {
-        return all;
-    }
-    if games.len() < 2 {
-        return HashMap::new();
-    }
+/// What the build makes of each game. One it can't build is left out, so only
+/// that game reads as changed.
+fn built_forms(games: Vec<(String, Value)>) -> HashMap<String, Value> {
     games
         .into_iter()
-        .filter_map(|(id, g)| {
-            let mut one = serde_json::Map::new();
-            one.insert(id, g);
-            run_jq(root, one)
-        })
-        .flatten()
+        .filter_map(|(id, g)| Some((id.clone(), database::built_entry(&id, &g).ok()?)))
         .collect()
-}
-
-/// One `jq` run over these games; None when it fails.
-fn run_jq(root: &Path, games: serde_json::Map<String, Value>) -> Option<HashMap<String, Value>> {
-    let mut child = eax_restore::host_env::command("jq")
-        .args(["-c", "-L"])
-        .arg(root.join("tools"))
-        .arg(r#"include "game-database"; with_entries(.key as $id | .value |= built_entry($id))"#)
-        .current_dir(root)
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .ok()?;
-    if let Some(mut stdin) = child.stdin.take() {
-        use std::io::Write;
-        // A thread keeps a big input from deadlocking against jq's output.
-        let text = Value::Object(games).to_string();
-        std::thread::spawn(move || {
-            let _ = stdin.write_all(text.as_bytes());
-        });
-    }
-    let out = child.wait_with_output().ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    serde_json::from_slice::<serde_json::Map<String, Value>>(&out.stdout)
-        .ok()
-        .map(|m| m.into_iter().collect())
 }
 
 /// Every game file's state, by id.
@@ -160,16 +73,7 @@ pub fn states(home: &Home) -> HashMap<String, BuildState> {
     let root = home.root();
     let built = built_entries(root);
     let games = read_folder(root, "games");
-    let with_stores = games
-        .iter()
-        .filter(|(_, g)| {
-            g.get("stores")
-                .and_then(Value::as_object)
-                .is_some_and(|s| !s.is_empty())
-        })
-        .map(|(id, g)| (id.clone(), g.clone()))
-        .collect();
-    let wants = built_forms(root, with_stores);
+    let wants = built_forms(games.clone());
     let mut out = HashMap::new();
     for (id, _) in &games {
         let state = match (wants.get(id), built.get(id)) {
@@ -235,38 +139,15 @@ pub fn stale(home: &Home) -> Vec<String> {
     out
 }
 
-/// Runs `tools/build-game-database.sh`; the error is what it printed.
+/// Rebuilds `game-database.json`; the error is what the build refused over.
 pub fn rebuild(home: &Home) -> Result<String, String> {
-    let root = home.root();
-    let out = eax_restore::host_env::command("bash")
-        .arg(root.join("tools/build-game-database.sh"))
-        .current_dir(root)
-        .output()
-        .map_err(|e| e.to_string())?;
-    let said = |o: &[u8]| String::from_utf8_lossy(o).trim().to_string();
-    if out.status.success() {
-        Ok(said(&out.stderr))
-    } else {
-        let err = said(&out.stderr);
-        Err(if err.is_empty() {
-            said(&out.stdout)
-        } else {
-            err
-        })
-    }
+    database::rebuild(home.root())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
-
-    fn have_jq() -> bool {
-        std::process::Command::new("jq")
-            .arg("--version")
-            .output()
-            .is_ok()
-    }
 
     fn game(name: &str) -> Value {
         json!({"name": name, "stores": {"steam": {"id": 1}}, "eax": {"api": "directsound3d"}})
@@ -280,10 +161,6 @@ mod tests {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let tmp = tempfile::tempdir().unwrap();
         let r = tmp.path().to_path_buf();
-        std::fs::create_dir_all(r.join("tools")).unwrap();
-        for f in ["game-database.jq", "build-game-database.sh"] {
-            std::fs::copy(repo.join("tools").join(f), r.join("tools").join(f)).unwrap();
-        }
         std::fs::create_dir_all(r.join("data/games")).unwrap();
         std::fs::create_dir_all(r.join("data/drafts")).unwrap();
         std::fs::copy(repo.join("data/schema.json"), r.join("data/schema.json")).unwrap();
@@ -306,9 +183,6 @@ mod tests {
 
     #[test]
     fn a_matching_entry_is_current() {
-        if !have_jq() {
-            return;
-        }
         let (_t, home) = clone_with(&[("alpha", &game("Alpha"))], &[]);
         rebuild(&home).unwrap();
         assert_eq!(
@@ -322,9 +196,6 @@ mod tests {
 
     #[test]
     fn an_edited_game_is_changed_and_names_the_fields() {
-        if !have_jq() {
-            return;
-        }
         let (t, home) = clone_with(&[("alpha", &game("Alpha"))], &[]);
         rebuild(&home).unwrap();
         std::fs::write(
@@ -339,9 +210,6 @@ mod tests {
 
     #[test]
     fn an_unbuilt_game_is_new() {
-        if !have_jq() {
-            return;
-        }
         let (t, home) = clone_with(&[("alpha", &game("Alpha"))], &[]);
         rebuild(&home).unwrap();
         std::fs::write(
@@ -354,9 +222,6 @@ mod tests {
 
     #[test]
     fn drafts_are_never_built() {
-        if !have_jq() {
-            return;
-        }
         let (_t, home) = clone_with(&[("alpha", &game("Alpha"))], &[("wip", &game("Wip"))]);
         assert_eq!(
             states(&home)["wip"],
@@ -369,9 +234,6 @@ mod tests {
 
     #[test]
     fn a_game_with_no_built_database_is_new() {
-        if !have_jq() {
-            return;
-        }
         let (_t, home) = clone_with(&[("alpha", &game("Alpha"))], &[]);
         assert_eq!(states(&home)["alpha"].state, "new");
     }
@@ -380,15 +242,12 @@ mod tests {
     fn no_clone_means_unavailable() {
         assert!(!available(&Home::Own("/nowhere".into())));
         let (_t, home) = clone_with(&[], &[]);
-        assert_eq!(available(&home), have_jq());
+        assert!(available(&home));
         assert!(states(&Home::Own("/nowhere".into())).is_empty());
     }
 
     #[test]
     fn stale_lists_built_entries_whose_file_is_gone() {
-        if !have_jq() {
-            return;
-        }
         let (t, home) = clone_with(&[("alpha", &game("Alpha")), ("beta", &game("Beta"))], &[]);
         rebuild(&home).unwrap();
         std::fs::remove_file(t.path().join("data/games/beta.json")).unwrap();
@@ -396,10 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn rebuild_reports_the_scripts_failure_text() {
-        if !have_jq() {
-            return;
-        }
+    fn rebuild_reports_why_it_refused() {
         let (t, home) = clone_with(&[("alpha", &game("Alpha"))], &[]);
         std::fs::create_dir_all(t.path().join("data/games/tested")).unwrap();
         std::fs::write(t.path().join("data/games/tested/old.json"), "{}").unwrap();
@@ -409,9 +265,6 @@ mod tests {
 
     #[test]
     fn one_malformed_game_doesnt_mark_the_others() {
-        if !have_jq() {
-            return;
-        }
         let bad =
             json!({"name": "Bad", "stores": {"steam": "123"}, "eax": {"api": "directsound3d"}});
         let (_t, home) = clone_with(&[("alpha", &game("Alpha")), ("bad", &bad)], &[]);
@@ -420,48 +273,20 @@ mod tests {
         assert_eq!(s["bad"].state, "changed");
     }
 
-    fn serve(url: &str) -> Result<Vec<u8>, String> {
-        if url.ends_with("tools/game-database.jq") {
-            Ok(b"# jq".to_vec())
-        } else if url.ends_with("tools/build-game-database.sh") {
-            Ok(b"#!/usr/bin/env bash".to_vec())
-        } else {
-            Err("not found".into())
-        }
+    #[test]
+    fn a_game_with_no_store_reads_current_after_a_rebuild() {
+        // A retail-only game is built with an empty stores block, so it matches.
+        let retail = json!({"name": "Retail", "exe": "a.exe", "marker_files": ["a.dat"], "eax": {"api": "directsound3d"}});
+        let (_t, home) = clone_with(&[("retail", &retail)], &[]);
+        rebuild(&home).unwrap();
+        assert_eq!(states(&home)["retail"].state, "current");
     }
 
     #[test]
-    fn the_own_copy_fetches_the_build_files_when_jq_is_there() {
-        let t = tempfile::tempdir().unwrap();
-        let home = Home::Own(t.path().to_path_buf());
-        let got = ensure_tools(&home, &serve, "https://example.test/raw");
-        assert_eq!(got, have_jq());
-        assert_eq!(t.path().join("tools/game-database.jq").is_file(), have_jq());
-        assert_eq!(
-            t.path().join("tools/build-game-database.sh").is_file(),
-            have_jq()
-        );
-    }
-
-    #[test]
-    fn a_failed_download_leaves_the_own_copy_without_tools() {
-        let t = tempfile::tempdir().unwrap();
-        let home = Home::Own(t.path().to_path_buf());
-        assert!(!ensure_tools(
-            &home,
-            &|_| Err("offline".into()),
-            "https://example.test/raw"
-        ));
-        assert!(!t.path().join("tools").exists() || !available(&home));
-    }
-
-    #[test]
-    fn a_clone_is_left_alone() {
-        let (_t, home) = clone_with(&[], &[]);
-        let before = available(&home);
-        assert_eq!(
-            ensure_tools(&home, &serve, "https://example.test/raw"),
-            before
-        );
+    fn rebuild_returns_the_owned_list_warning_and_writes_the_file() {
+        let (t, home) = clone_with(&[("alpha", &game("Alpha"))], &[]);
+        std::fs::write(t.path().join("data/owned.json"), r#"["gone"]"#).unwrap();
+        assert!(rebuild(&home).unwrap().contains("gone"));
+        assert!(t.path().join("game-database.json").is_file());
     }
 }

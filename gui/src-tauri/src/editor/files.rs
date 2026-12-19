@@ -39,8 +39,8 @@ pub fn is_ready(own: &Path) -> bool {
     own.join("data/schema.json").is_file()
 }
 
-/// A folder the editor may treat as a local copy of the repository: the files it
-/// edits and the script that rebuilds the database from them.
+/// A folder the editor may treat as a local copy of the repository: the schema
+/// its forms are built from and the folder of game files it edits.
 pub fn check_clone(path: &Path) -> Result<(), String> {
     let missing = |what: &str| {
         format!("That folder doesn't look like the eax-restore-linux repository: there's no {what} in it.")
@@ -50,9 +50,6 @@ pub fn check_clone(path: &Path) -> Result<(), String> {
     }
     if !path.join("data/games").is_dir() {
         return Err(missing("data/games folder"));
-    }
-    if !path.join("tools/build-game-database.sh").is_file() {
-        return Err(missing("tools/build-game-database.sh"));
     }
     Ok(())
 }
@@ -466,7 +463,7 @@ mod tests {
     }
 
     #[test]
-    fn a_clone_needs_its_schema_games_folder_and_build_script() {
+    fn a_clone_needs_its_schema_and_games_folder() {
         let tmp = tempfile::tempdir().unwrap();
         let c = tmp.path();
         assert!(check_clone(c).unwrap_err().contains("data/schema.json"));
@@ -474,11 +471,6 @@ mod tests {
         std::fs::write(c.join("data/schema.json"), "{}").unwrap();
         assert!(check_clone(c).unwrap_err().contains("data/games"));
         std::fs::create_dir_all(c.join("data/games")).unwrap();
-        assert!(check_clone(c)
-            .unwrap_err()
-            .contains("tools/build-game-database.sh"));
-        std::fs::create_dir_all(c.join("tools")).unwrap();
-        std::fs::write(c.join("tools/build-game-database.sh"), "").unwrap();
         assert_eq!(check_clone(c), Ok(()));
         assert!(check_clone(&c.join("nope")).is_err());
     }

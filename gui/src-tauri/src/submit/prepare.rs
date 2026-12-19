@@ -206,10 +206,10 @@ mod tests {
     }
 
     #[test]
-    fn a_clone_with_no_jq_tools_has_no_changed_profiles() {
+    fn a_clone_with_no_built_database_has_every_profile_changed() {
         let (tmp, _) = own(&[("a", GOOD)]);
         let clone = Home::Clone(tmp.path().to_path_buf());
-        assert!(changed(&clone, &Default::default(), None).is_empty());
+        assert_eq!(changed(&clone, &Default::default(), None), ["a"]);
     }
 
     fn hash_of(root: &Path, id: &str) -> String {
@@ -236,9 +236,6 @@ mod tests {
     #[test]
     fn a_clone_compares_with_the_projects_copy() {
         let (tmp, _) = own(&[("same", GOOD), ("edited", GOOD), ("new", GOOD)]);
-        for f in ["tools/game-database.jq", "tools/build-game-database.sh"] {
-            put(tmp.path(), f, "");
-        }
         let clone = Home::Clone(tmp.path().to_path_buf());
         let up: std::collections::BTreeMap<String, String> = [
             (

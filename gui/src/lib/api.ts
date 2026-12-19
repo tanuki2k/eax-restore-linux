@@ -125,6 +125,8 @@ export interface GameStatus {
   update: string | null;
   folder: string;
   prefix: string | null;
+  /** How a retail copy (one with no store id) was recognised; null for a store's copy. */
+  identified: { by: "markers" | "exe"; files: string[] } | null;
 }
 
 export interface PrefixPlan {
@@ -399,7 +401,7 @@ export interface EditorState {
   clone: string | null;
   /** The game files are there to edit. */
   ready: boolean;
-  /** A clone with `jq`: build tags, Rebuild database and Move are on offer. */
+  /** The game files are there to build from: build tags, Rebuild database and Move are on offer. */
   tools: boolean;
   /** The clone's checked-out branch. */
   branch: string | null;

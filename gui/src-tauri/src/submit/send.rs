@@ -46,6 +46,15 @@ pub struct Job<'a> {
     pub stamp: &'a str,
 }
 
+/// Whether `jq` is installed. Sending builds the project's database entry with the
+/// project's own filter, so an app older than the project still matches it.
+pub fn jq_on_path() -> bool {
+    eax_restore::host_env::command("jq")
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
 /// `jq` with these arguments and this on its stdin, giving its stdout.
 pub type Jq<'a> = &'a dyn Fn(&[&str], &str) -> Result<String, String>;
 

@@ -912,7 +912,7 @@ pub async fn submit_needs() -> Result<crate::submit::prepare::Needs, String> {
     tauri::async_runtime::spawn_blocking(|| {
         crate::submit::prepare::needs(
             &crate::submit::gh::real,
-            crate::editor::build::jq_on_path(),
+            crate::submit::send::jq_on_path(),
             &crate::submit::send::target(),
         )
     })

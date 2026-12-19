@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 type Obj = Map<String, Value>;
 
 /// jq's truthiness: only null and false are falsy.
-fn truthy(v: Option<&Value>) -> bool {
+pub(super) fn truthy(v: Option<&Value>) -> bool {
     !matches!(v, None | Some(Value::Null) | Some(Value::Bool(false)))
 }
 

@@ -102,16 +102,6 @@ pub fn prepare(cfg: &Path, home: &Path, get: Get) -> Result<bool, String> {
             } else {
                 files::fetch(&p, get).map(|_| true)?
             };
-            // The project's build files too, so the Rebuild button works here; offline just leaves it off.
-            let t = crate::submit::send::target();
-            build::ensure_tools(
-                &Home::Own(p),
-                get,
-                &format!(
-                    "https://raw.githubusercontent.com/{}/{}",
-                    t.upstream, t.base
-                ),
-            );
             Ok(fresh)
         }
     }
@@ -199,15 +189,9 @@ pub fn save(
     store::save(&open(cfg, home)?, folder, id, game)
 }
 
-const NO_TOOLS: &str = "Rebuilding needs a copy of the project and jq installed.";
-
-/// Rebuilds `game-database.json`; what the build script said, when it failed.
+/// Rebuilds `game-database.json`; why it refused, when it did.
 pub fn rebuild(cfg: &Path, home: &Path) -> Result<String, String> {
-    let h = open(cfg, home)?;
-    if !build::available(&h) {
-        return Err(NO_TOOLS.to_string());
-    }
-    build::rebuild(&h)
+    build::rebuild(&open(cfg, home)?)
 }
 
 /// Built entries whose game file is gone: the next build drops them.
@@ -222,11 +206,7 @@ pub fn stale(cfg: &Path, home: &Path) -> Result<Vec<String>, String> {
 
 /// Moves a game between the database and drafts.
 pub fn move_game(cfg: &Path, home: &Path, id: &str, from: &str, to: &str) -> Result<(), String> {
-    let h = open(cfg, home)?;
-    if !build::available(&h) {
-        return Err(NO_TOOLS.to_string());
-    }
-    store::promote(&h, id, from, to)
+    store::promote(&open(cfg, home)?, id, from, to)
 }
 
 /// The games folder's `data/schema.json`, for the forms to be built from.
@@ -322,9 +302,7 @@ mod tests {
 
     fn a_clone(dir: &Path) {
         std::fs::create_dir_all(dir.join("data/games")).unwrap();
-        std::fs::create_dir_all(dir.join("tools")).unwrap();
         std::fs::write(dir.join("data/schema.json"), "{}").unwrap();
-        std::fs::write(dir.join("tools/build-game-database.sh"), "").unwrap();
         std::fs::write(
             dir.join("data/games/clone-game.json"),
             r#"{"name": "In the clone"}"#,
@@ -543,22 +521,11 @@ mod tests {
     }
 
     #[test]
-    fn a_clone_with_the_build_tools_shows_build_state_and_can_rebuild_and_move() {
-        if std::process::Command::new("jq")
-            .arg("--version")
-            .output()
-            .is_err()
-        {
-            return;
-        }
+    fn a_clone_shows_build_state_and_can_rebuild_and_move() {
         let (t, cfg, home) = setup();
         let clone = t.path().join("clone");
         let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        std::fs::create_dir_all(clone.join("tools")).unwrap();
         std::fs::create_dir_all(clone.join("data/games")).unwrap();
-        for f in ["game-database.jq", "build-game-database.sh"] {
-            std::fs::copy(repo.join("tools").join(f), clone.join("tools").join(f)).unwrap();
-        }
         std::fs::copy(
             repo.join("data/schema.json"),
             clone.join("data/schema.json"),
@@ -599,27 +566,17 @@ mod tests {
     }
 
     #[test]
-    fn the_own_copy_has_no_build_tools_when_they_cant_be_fetched() {
+    fn an_own_copy_with_no_game_files_has_nothing_to_rebuild() {
         let (_t, cfg, home) = setup();
         set_editor(&cfg, &home, true, None).unwrap();
-        prepare(&cfg, &home, &|url| {
-            if url.contains("/tools/") {
-                Err("offline".to_string())
-            } else {
-                Ok(download())
-            }
-        })
-        .unwrap();
         assert!(!get_editor(&cfg, &home).tools);
-        assert!(games(&cfg, &home)
-            .unwrap()
-            .iter()
-            .all(|r| r.build.is_none()));
+        let said = "The game files haven't been downloaded yet.";
+        assert_eq!(rebuild(&cfg, &home).unwrap_err(), said);
         assert_eq!(
-            rebuild(&cfg, &home).unwrap_err(),
-            "Rebuilding needs a copy of the project and jq installed."
+            move_game(&cfg, &home, "a", "games", "drafts").unwrap_err(),
+            said
         );
-        assert!(stale(&cfg, &home).unwrap().is_empty());
+        assert!(stale(&cfg, &home).is_err());
     }
 
     #[test]
@@ -694,22 +651,11 @@ mod tests {
     }
 
     #[test]
-    fn the_own_copy_gets_the_rebuild_button_once_the_build_files_arrive() {
-        if !build::jq_on_path() {
-            return;
-        }
+    fn the_own_copy_gets_the_rebuild_button_once_the_game_files_arrive() {
         let (_t, cfg, home) = setup();
         set_editor(&cfg, &home, true, None).unwrap();
-        prepare(&cfg, &home, &|url| {
-            if url.ends_with("tools/game-database.jq")
-                || url.ends_with("tools/build-game-database.sh")
-            {
-                Ok(b"x".to_vec())
-            } else {
-                Ok(download())
-            }
-        })
-        .unwrap();
+        assert!(!get_editor(&cfg, &home).tools);
+        prepare(&cfg, &home, &|_| Ok(download())).unwrap();
         assert!(get_editor(&cfg, &home).tools);
     }
 }

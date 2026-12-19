@@ -29,7 +29,7 @@ export interface EditorRow {
   edited: number | null;
   /** The kept cover's path, when one is downloaded. */
   art?: string | null;
-  /** Against the built database; only with a clone and `jq`. */
+  /** Against the built database; only when the game files are there to build from. */
   build: EditorBuild | null;
 }
 
