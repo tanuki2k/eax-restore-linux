@@ -16,6 +16,7 @@
   import IconButton from "../components/ui/IconButton.svelte";
   import ListHead from "../components/ui/ListHead.svelte";
   import FilterBar from "../components/ui/FilterBar.svelte";
+  import FilterField from "../components/ui/FilterField.svelte";
   import PinnedBar from "../components/ui/PinnedBar.svelte";
   import RowList from "../components/ui/RowList.svelte";
   import SearchBox from "../components/ui/SearchBox.svelte";
@@ -119,17 +120,19 @@
 
   <div class="scope">
     <PinnedBar>
-      <FilterBar>
+      <FilterBar active={[kept.rating, kept.store, kept.launcher].filter(Boolean).length} onreset={() => { kept.rating = ""; kept.store = ""; kept.launcher = ""; }}>
         {#snippet pills()}
           {#each chipViews as v}
             <Chip on={kept.view === v} onclick={() => (kept.view = v)}>{library.views[v]} {applyFilters(games, filters(v)).length}</Chip>
           {/each}
         {/snippet}
+        {#snippet panel()}
+        <FilterField label="Rating"><RatingSelect value={kept.rating} none={library.anyRating} label="Rating" onchange={(v) => (kept.rating = v)} /></FilterField>
+        <FilterField label="Store"><Select value={kept.store} label="Store" onchange={(v) => (kept.store = v)} choices={[{ id: "", text: library.anyStore }, ...stores.map((s) => ({ id: s, text: storeLabel(s) })), ...origins]} /></FilterField>
+        <FilterField label="Launcher"><Select value={kept.launcher} label="Launcher" onchange={(v) => (kept.launcher = v)} choices={[{ id: "", text: library.anyLauncher }, ...launchers.map((l) => ({ id: l, text: l }))]} /></FilterField>
+        {#if kept.layout === "grid"}<FilterField label="Sort by"><Select value={kept.sort} label="Sort by" onchange={(v) => { kept.sort = v as typeof kept.sort; kept.descending = false; }} choices={Object.entries(library.sort).map(([id, text]) => ({ id, text }))} /></FilterField>{/if}
+        {/snippet}
         {#snippet controls()}
-        <RatingSelect value={kept.rating} none={library.anyRating} label="Rating" onchange={(v) => (kept.rating = v)} />
-        <Select value={kept.store} label="Store" onchange={(v) => (kept.store = v)} choices={[{ id: "", text: library.anyStore }, ...stores.map((s) => ({ id: s, text: storeLabel(s) })), ...origins]} />
-        <Select value={kept.launcher} label="Launcher" onchange={(v) => (kept.launcher = v)} choices={[{ id: "", text: library.anyLauncher }, ...launchers.map((l) => ({ id: l, text: l }))]} />
-        <Select value={kept.sort} label="Sort by" onchange={(v) => { kept.sort = v as typeof kept.sort; kept.descending = false; }} choices={Object.entries(library.sort).map(([id, text]) => ({ id, text }))} />
         <ViewToggle value={kept.layout} gridLabel={library.grid} listLabel={library.list} onchange={(v) => (kept.layout = v)} />
         {/snippet}
       </FilterBar>

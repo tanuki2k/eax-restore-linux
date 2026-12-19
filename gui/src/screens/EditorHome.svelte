@@ -30,6 +30,7 @@
   import IconButton from "../components/ui/IconButton.svelte";
   import ListHead from "../components/ui/ListHead.svelte";
   import FilterBar from "../components/ui/FilterBar.svelte";
+  import FilterField from "../components/ui/FilterField.svelte";
   import PinnedBar from "../components/ui/PinnedBar.svelte";
   import SearchBox from "../components/ui/SearchBox.svelte";
   import SortButton from "../components/ui/SortButton.svelte";
@@ -113,7 +114,7 @@
   {:else}
     <div class="contain"><div class="scope">
     <PinnedBar>
-      <FilterBar>
+      <FilterBar active={ed.store ? 1 : 0} onreset={() => (ed.store = "")}>
         {#snippet pills()}
           {#each chips as c (c.id)}
             <Chip on={ed.group === c.id} onclick={() => (ed.group = c.id)}>
@@ -121,9 +122,11 @@
             </Chip>
           {/each}
         {/snippet}
+        {#snippet panel()}
+        <FilterField label="Store"><Select value={ed.store} label="Store" onchange={(v) => (ed.store = v)} choices={[{ id: "", text: t.anyStore }, ...Object.entries(t.stores).map(([id, text]) => ({ id, text }))]} /></FilterField>
+        {#if ed.layout === "grid"}<FilterField label="Sort by"><Select value={ed.sort} label="Sort by" onchange={(v) => { ed.sort = v as typeof ed.sort; ed.descending = startsDescending(ed.sort); }} choices={Object.entries(t.sorts).map(([id, text]) => ({ id, text }))} /></FilterField>{/if}
+        {/snippet}
         {#snippet controls()}
-        <Select value={ed.store} label="Store" onchange={(v) => (ed.store = v)} choices={[{ id: "", text: t.anyStore }, ...Object.entries(t.stores).map(([id, text]) => ({ id, text }))]} />
-        <Select value={ed.sort} label="Sort by" onchange={(v) => { ed.sort = v as typeof ed.sort; ed.descending = startsDescending(ed.sort); }} choices={Object.entries(t.sorts).map(([id, text]) => ({ id, text }))} />
         <ViewToggle value={ed.layout} gridLabel={library.grid} listLabel={library.list} onchange={(v) => (ed.layout = v)} />
         {/snippet}
       </FilterBar>

@@ -23,6 +23,8 @@ export const library = {
   views: { all: "All games", mine: "My library", patched: "Patched", favourites: "Favourites" },
   sort: { name: "Game", rating: "Rating", year: "Year", status: "Status", store: "Store", api: "API" },
   scan: "Refresh",
+  filters: "Filters",
+  reset: "Reset",
   columns: { game: "Game", year: "Year", store: "Store", api: "API", rating: "Rating", status: "Status" },
   anyRating: "Rating: Any",
   anyStore: "Store: All",
