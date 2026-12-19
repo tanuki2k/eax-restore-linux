@@ -373,10 +373,14 @@ fn ranked_grids(body: &[u8]) -> Vec<Grid> {
                 .iter()
                 .any(|e| lower.ends_with(e))
                 .then_some(())?;
-            let score = g["score"]
+            // Net votes when SteamGridDB gives them: its own "score" can read 0 on art people have voted for.
+            let votes = g["upvotes"]
                 .as_i64()
-                .or_else(|| Some(g["upvotes"].as_i64()? - g["downvotes"].as_i64().unwrap_or(0)))
-                .unwrap_or(0);
+                .or_else(|| g["downvotes"].as_i64().map(|_| 0));
+            let score = match votes {
+                Some(up) => up - g["downvotes"].as_i64().unwrap_or(0),
+                None => g["score"].as_i64().unwrap_or(0),
+            };
             Some(Grid {
                 url: url.to_string(),
                 thumb: g["thumb"].as_str().map(str::to_string),
@@ -880,6 +884,7 @@ mod tests {
         let list: &[u8] = br#"{"data":[
             {"url":"https://x/low.jpg","score":2},
             {"url":"https://x/votes.png","upvotes":9,"downvotes":2},
+            {"url":"https://x/zero.png","score":0,"upvotes":3,"downvotes":0},
             {"url":"https://x/top.png","score":8},
             {"url":"https://x/anim.webp","score":99},
             {"url":"https://x/tie.jpg","score":8}]}"#;
@@ -891,6 +896,7 @@ mod tests {
                 "https://x/top.png",
                 "https://x/tie.jpg",
                 "https://x/votes.png",
+                "https://x/zero.png",
                 "https://x/low.jpg"
             ]
         );

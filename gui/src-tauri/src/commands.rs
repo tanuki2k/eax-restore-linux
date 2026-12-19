@@ -988,11 +988,25 @@ pub fn editor_new(
 
 /// Rebuilds `game-database.json` from the game files: a moment's work.
 #[tauri::command]
-pub async fn rebuild_database(state: State<'_, AppState>) -> Result<String, String> {
+pub async fn rebuild_database(
+    state: State<'_, AppState>,
+) -> Result<String, Vec<crate::editor::database::Problem>> {
     let (cfg, home) = (state.gui_config.clone(), state.home.clone());
-    tauri::async_runtime::spawn_blocking(move || crate::editor_commands::rebuild(&cfg, &home))
-        .await
-        .map_err(|e| format!("The rebuild stopped unexpectedly ({e})."))?
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::editor_commands::rebuild_explained(&cfg, &home)
+    })
+    .await
+    .map_err(|e| {
+        vec![crate::editor::database::Problem::plain(format!(
+            "The rebuild stopped unexpectedly ({e})."
+        ))]
+    })?
+}
+
+/// Marker file paths for files picked in the file chooser, measured from the folder that holds the exe.
+#[tauri::command]
+pub fn marker_paths(picked: Vec<String>, exe: String) -> Result<Vec<String>, String> {
+    crate::editor_commands::marker_paths(&picked, &exe)
 }
 
 #[tauri::command]

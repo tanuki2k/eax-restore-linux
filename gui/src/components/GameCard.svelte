@@ -8,6 +8,7 @@
   import { coverStatus } from "../lib/coverStatus.svelte";
   import Rating from "./Rating.svelte";
   import StatusBadge from "./StatusBadge.svelte";
+  import { titleScroll } from "../lib/titleScroll";
 
   let {
     game,
@@ -39,12 +40,6 @@
   const muted = $derived(!tags && game.status === "not_on_pc");
   const year = $derived(game.year ? String(game.year) : "");
 
-  // A title too long for the card scrolls into view while the pointer or focus is on the card.
-  let titleBox: HTMLElement | undefined = $state();
-  let shift = $state(0);
-  function measure() {
-    shift = titleBox ? Math.max(0, titleBox.scrollWidth - titleBox.clientWidth) : 0;
-  }
 </script>
 
 {#snippet star()}
@@ -53,7 +48,7 @@
 {/snippet}
 
 {#if layout === "grid"}
-  <article class="card" onmouseenter={measure} onfocusin={measure}>
+  <article class="card">
    <div class="face">
     <div class="art">
       <button class="open" class:muted onclick={() => onopen(game)} aria-label={game.name}>
@@ -66,7 +61,7 @@
       </span>
     </div>
     <div class="body">
-      <div class="title" class:scrolls={shift > 0} bind:this={titleBox} style:--shift="{shift}px" style:--dur="{Math.max(shift / 27, 4)}s" title={game.name}><span>{game.name}</span></div>
+      <div class="title" use:titleScroll title={game.name}><span>{game.name}</span><i class="more" aria-hidden="true">…</i></div>
       <div class="meta">{year}</div>
       {#if tags}<div class="tags">{@render tags()}</div>{:else}<StatusBadge status={game.status} />{/if}
     </div>
@@ -117,26 +112,12 @@
   .open { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; cursor: pointer; }
   .body { display: grid; gap: 9px; padding: 12px 13px 14px; }
   .title { position: relative; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-  /* The name is plain text at rest, so the ellipsis works as it always did. While a long one scrolls, an ellipsis of its own stays
-     over the right edge and goes while the end of the name is showing. The scroll runs to the end, holds, fades out, and starts again
-     from the beginning for as long as the pointer stays. A pass takes at least 4s, a fifth of it holding on the end of the name, and
-     moves at about 45px a second on a long name. The fade is on the whole title, so the name and its ellipsis fade as one; the
-     ellipsis only has to be switched off for the hold, which happens while the title is faded out or the end is in view. */
-  @media (prefers-reduced-motion: no-preference) {
-    .card:hover .scrolls, .card:focus-within .scrolls { text-overflow: clip; animation: title-fade var(--dur) linear 0.4s infinite; }
-    .card:hover .scrolls span, .card:focus-within .scrolls span { display: inline-block; animation: title-scroll var(--dur) linear 0.4s infinite; }
-    .card:hover .scrolls::after, .card:focus-within .scrolls::after {
-      content: "…"; position: absolute; top: 0; right: 0; bottom: 0; padding-left: 8px; background: linear-gradient(90deg, transparent, var(--panel) 8px);
-      animation: ellipsis-hold var(--dur) linear 0.4s infinite;
-    }
-    @keyframes title-fade { 0%, 88% { opacity: 1; } 94%, 94.01% { opacity: 0; } 100% { opacity: 1; } }
-    @keyframes title-scroll {
-      0%, 8% { transform: translateX(0); }
-      68%, 94% { transform: translateX(calc(-1 * var(--shift))); }
-      94.01%, 100% { transform: translateX(0); }
-    }
-    @keyframes ellipsis-hold { 0%, 60% { opacity: 1; } 68%, 93.9% { opacity: 0; } 94%, 100% { opacity: 1; } }
-  }
+  /* The name is plain text at rest, so the ellipsis works as it always did. While a long one scrolls (lib/titleScroll.ts times it),
+     the title is marked data-scroll: the name becomes a box that can move, and an ellipsis of its own stays over the right edge. */
+  .more { display: none; position: absolute; top: 0; right: 0; bottom: 0; padding-left: 8px; font-style: normal; background: linear-gradient(90deg, transparent, var(--panel) 8px); }
+  .title:global([data-scroll]) { text-overflow: clip; }
+  .title:global([data-scroll]) span { display: inline-block; }
+  .title:global([data-scroll]) .more { display: block; }
   .meta { color: var(--mute); font-size: var(--fs-small); }
   .art { position: relative; }
   .muted { filter: saturate(0); }

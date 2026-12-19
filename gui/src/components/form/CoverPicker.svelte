@@ -48,6 +48,12 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if choices === null && !error}
       <p role="status">{t.loading}</p>
+      <!-- Stand-ins in the shape of the covers, fading gently like a card whose art is still on its way. -->
+      <div class="grid" aria-hidden="true">
+        {#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
+          <div class="pick skeleton" style="--h:{(i * 47) % 360}"><div class="stand"></div><span>&nbsp;</span></div>
+        {/each}
+      </div>
     {:else if choices}
       <div class="grid">
         {#each choices as c (c.url)}
@@ -68,9 +74,13 @@
 <style>
   .note { color: var(--mute); }
   .error { color: var(--bad, #e5484d); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; max-height: 50vh; overflow-y: auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; max-height: 50vh; overflow-y: auto; /* Room inside the scroll box, so the edges and the hover outline of the outer tiles aren't clipped. */ padding: 4px 10px 4px 4px; }
   .pick { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font-size: var(--fs-small); cursor: pointer; text-align: center; }
   .pick:hover:not(:disabled), .pick:focus-visible { outline: 2px solid var(--accent, currentColor); }
   .pick:disabled { opacity: 0.5; cursor: default; }
+  .skeleton { cursor: default; }
+  .stand { aspect-ratio: 2 / 3; border-radius: 5px; background: linear-gradient(160deg, hsl(var(--h) 30% 22%), hsl(var(--h) 35% 9%)); }
+  @media (prefers-reduced-motion: no-preference) { .skeleton { animation: breathe 2.4s ease-in-out infinite; } }
+  @keyframes breathe { 50% { opacity: 0.6; } }
   img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 5px; }
 </style>

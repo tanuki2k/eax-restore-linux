@@ -4,8 +4,7 @@
 use serde_json::Value;
 
 /// The words for a game that has neither a store ID nor an exe and marker files.
-const NO_WAY_TO_FIND: &str =
-    "The game needs a Steam or GOG ID, or an exe and marker_files so it can be found.";
+const NO_WAY_TO_FIND: &str = "The game needs a Steam or GOG ID, or an exe and marker_files.";
 
 /// Every problem with `game`, as `where: message`, in the order of `where`.
 pub fn errors(schema: &Value, game: &Value) -> Vec<String> {
@@ -57,7 +56,7 @@ pub fn errors_for(schema: &Value, game: &Value, draft: bool) -> Vec<String> {
                 format!("{at}: {msg}")
             }));
         }
-        Err(e) => out.push(format!("(schema): data/schema.json couldn't be read: {e}")),
+        Err(_) => out.push("(schema): The game files couldn't be read, so update them in Settings, then try again.".to_string()),
     }
     out.extend(undefined_files(game));
     out

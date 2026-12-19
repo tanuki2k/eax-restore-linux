@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardState, cardStores, buildTag, diffLines, tagTone, filterEditorRows, sortEditorRows, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
+import { cardState, cardStores, buildTag, diffLines, tagTone, filterEditorRows, sortEditorRows, isGameObject, problemsOf, slugify, unsavedEdits, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
   id,
@@ -138,5 +138,19 @@ describe("cardStores", () => {
     expect(cardStores({ steam: 1, gog: 2 })).toEqual(["steam", "gog"]);
     expect(cardStores({ steam: null, gog: 2 })).toEqual(["gog"]);
     expect(cardStores({ steam: null, gog: null })).toEqual(["retail"]);
+  });
+});
+
+describe("problemsOf", () => {
+  it("keeps a list from a command that explained itself", () => {
+    const list = [{ id: "halo", folder: "games", text: "Halo has no store." }];
+    expect(problemsOf(list)).toEqual(list);
+  });
+  it("turns any other error into one plain item", () => {
+    expect(problemsOf("The game files haven't been downloaded yet.")).toEqual([
+      { id: "", folder: "", text: "The game files haven't been downloaded yet." },
+    ]);
+    expect(problemsOf(new Error("boom"))[0].text).toBe("boom");
+    expect(problemsOf([])[0].text).toBe("");
   });
 });

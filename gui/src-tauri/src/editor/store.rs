@@ -3,6 +3,7 @@
 
 use super::files::Home;
 use super::format::canonical;
+use super::plain;
 use super::validate;
 use serde::Serialize;
 use serde_json::Value;
@@ -73,7 +74,9 @@ pub fn schema(home: &Home) -> Result<Value, String> {
     let p = home.root().join("data/schema.json");
     let bytes = std::fs::read(&p)
         .map_err(|_| "The game files have no data/schema.json file.".to_string())?;
-    serde_json::from_slice(&bytes).map_err(|e| format!("data/schema.json couldn't be read: {e}"))
+    serde_json::from_slice(&bytes).map_err(|_| {
+        "The game files couldn't be read, so update them in Settings, then try again.".to_string()
+    })
 }
 
 fn count_settings(g: &Value) -> (usize, usize) {
@@ -180,7 +183,13 @@ pub fn list(home: &Home) -> Vec<Row> {
 pub fn load(home: &Home, folder: &str, id: &str) -> Result<Value, String> {
     let p = path(home, folder, id)?;
     let bytes = std::fs::read(&p).map_err(|_| format!("There's no {id} profile."))?;
-    serde_json::from_slice(&bytes).map_err(|e| format!("{id} isn't valid JSON yet: {e}"))
+    serde_json::from_slice(&bytes).map_err(|e| {
+        format!(
+            "The file for {id} has a formatting error near line {}, column {}, so the editor can't open it.",
+            e.line(),
+            e.column()
+        )
+    })
 }
 
 /// The game as it will be written: no `id`, in canonical form.
@@ -224,10 +233,11 @@ pub fn save(home: &Home, folder: &str, id: &str, game: &Value) -> Result<Saved, 
     }
     let json = rendered(game);
     if let Some(dir) = p.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(dir).map_err(|e| plain::io(&format!("Couldn't save {id}"), &e))?;
     }
-    std::fs::write(&p, &json).map_err(|e| e.to_string())?;
-    let written: Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    std::fs::write(&p, &json).map_err(|e| plain::io(&format!("Couldn't save {id}"), &e))?;
+    let written: Value = serde_json::from_str(&json)
+        .map_err(|_| plain::failed(&format!("Couldn't check {id} after saving it")))?;
     let errors = match schema(home) {
         Ok(s) => validate::errors_for(&s, &written, folder == "drafts"),
         Err(e) => vec![e],
@@ -268,7 +278,7 @@ pub fn remove(home: &Home, folder: &str, id: &str) -> Result<(), String> {
     if !p.is_file() {
         return Err(format!("There's no {id} profile."));
     }
-    std::fs::remove_file(p).map_err(|e| e.to_string())
+    std::fs::remove_file(p).map_err(|e| plain::io(&format!("Couldn't delete {id}"), &e))
 }
 
 /// Moves a game file between `games` and `drafts`. `git mv` when git tracks
@@ -282,7 +292,7 @@ pub fn promote(home: &Home, id: &str, from: &str, to: &str) -> Result<(), String
         return Err(format!("There's already a {id} profile in {to}."));
     }
     if let Some(dir) = b.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(dir).map_err(|e| plain::io(&format!("Couldn't move {id}"), &e))?;
     }
     let git = |args: &[&std::ffi::OsStr]| {
         eax_restore::host_env::command("git")
@@ -297,13 +307,17 @@ pub fn promote(home: &Home, id: &str, from: &str, to: &str) -> Result<(), String
     ])
     .is_ok_and(|o| o.status.success());
     if tracked {
-        let out = git(&["mv".as_ref(), a.as_os_str(), b.as_os_str()]).map_err(|e| e.to_string())?;
+        let out = git(&["mv".as_ref(), a.as_os_str(), b.as_os_str()]).map_err(|_| {
+            plain::failed(&format!(
+                "Couldn't move {id}, because git, which it uses for the move, couldn't be started"
+            ))
+        })?;
         if !out.status.success() {
-            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+            return Err(plain::git(&format!("Couldn't move {id}"), &out.stderr));
         }
         Ok(())
     } else {
-        std::fs::rename(&a, &b).map_err(|e| e.to_string())
+        std::fs::rename(&a, &b).map_err(|e| plain::io(&format!("Couldn't move {id}"), &e))
     }
 }
 

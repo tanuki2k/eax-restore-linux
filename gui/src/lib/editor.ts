@@ -221,3 +221,12 @@ export function editorTags(r: EditorRow): EditorTag[] {
   if (r.unverified > 0) tags.push({ kind: "unverified", text: `${r.unverified} unverified ${r.unverified === 1 ? "setting" : "settings"}` });
   return tags;
 }
+
+/** One thing the editor wants fixed. `id` and `folder` name the profile to open; both are empty when it isn't about one. */
+export type EditorProblem = { id: string; folder: string; text: string };
+
+/** What an editor command refused with, as a list. A command that explains itself sends the list; any other error is one plain item. */
+export function problemsOf(e: unknown): EditorProblem[] {
+  if (Array.isArray(e) && e.length > 0 && e.every((p) => p && typeof p.text === "string")) return e as EditorProblem[];
+  return [{ id: "", folder: "", text: e instanceof Error ? e.message : String(e) }];
+}

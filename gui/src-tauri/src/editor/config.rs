@@ -2,8 +2,11 @@
 //! `gui.json`, which this never touches.
 
 use super::files::{self, Home};
+use super::plain;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+
+const SAVE_FAILED: &str = "Couldn't save the editor settings";
 
 #[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq, Eq)]
 #[serde(default)]
@@ -44,18 +47,18 @@ pub fn save(file: &Path, cfg: &EditorConfig) -> Result<(), String> {
         .cloned()
         .filter(serde_json::Value::is_object)
         .unwrap_or_else(|| serde_json::json!({}));
-    let mine = serde_json::to_value(cfg).map_err(|e| e.to_string())?;
+    let mine = serde_json::to_value(cfg).map_err(|_| SAVE_FAILED.to_string())?;
     if let (Some(e), Some(m)) = (editor.as_object_mut(), mine.as_object()) {
         e.extend(m.clone());
     }
     all["editor"] = editor;
     if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(dir).map_err(|e| plain::io(SAVE_FAILED, &e))?;
     }
-    let text = serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&all).map_err(|_| SAVE_FAILED.to_string())?;
     let part = file.with_extension("json.part");
-    std::fs::write(&part, text + "\n").map_err(|e| e.to_string())?;
-    std::fs::rename(&part, file).map_err(|e| e.to_string())
+    std::fs::write(&part, text + "\n").map_err(|e| plain::io(SAVE_FAILED, &e))?;
+    std::fs::rename(&part, file).map_err(|e| plain::io(SAVE_FAILED, &e))
 }
 
 /// Which game files the editor works on.

@@ -26,7 +26,10 @@
   import GameCard from "../components/GameCard.svelte";
   import EditorList from "../components/EditorList.svelte";
   import Rating from "../components/Rating.svelte";
+  import ErrorDialog from "../components/form/ErrorDialog.svelte";
+  import Banner from "../components/ui/Banner.svelte";
   import Button from "../components/ui/Button.svelte";
+  import TextLink from "../components/ui/TextLink.svelte";
   import Chip from "../components/ui/Chip.svelte";
   import IconButton from "../components/ui/IconButton.svelte";
   import ListHead from "../components/ui/ListHead.svelte";
@@ -153,11 +156,19 @@
     </PinnedBar>
 
     <div class="page" class:flush={ed.layout === "list"}>
-      {#if ed.error}<p class="error" role="alert">{ed.error}</p>{/if}
-      {#if ed.rebuilt}<p class="note">{t.rebuilt}</p>{/if}
-      {#if ed.stale.length > 0}<p class="note">{t.stale(ed.stale)}</p>{/if}
+      {#if ed.rebuilt || ed.stale.length > 0 || shown.length === 0}
+        <div class="cards">
+          {#if ed.rebuilt}
+            <Banner inline tone="good"><span>{t.rebuilt}</span><TextLink onclick={() => (ed.rebuilt = false)}>{t.bannerDismiss}</TextLink></Banner>
+          {/if}
+          {#if ed.stale.length > 0}
+            <Banner inline><span>{t.stale(ed.stale)}</span>{#if ed.tools}<Button disabled={ed.rebuilding} onclick={rebuild}>{ed.rebuilding ? t.rebuilding : t.rebuild}</Button>{/if}</Banner>
+          {/if}
+          {#if shown.length === 0}<Banner inline tone="blue">{t.none}</Banner>{/if}
+        </div>
+      {/if}
       {#if shown.length === 0}
-        <p class="note">{t.none}</p>
+        <!-- The card above says so. -->
       {:else if ed.layout === "list"}
         <EditorList rows={shown} onopen={(r) => onopen(r.folder, r.id)} />
       {:else}
@@ -189,12 +200,26 @@
   {/snippet}
 </ScrollPage>
 
+{#if ed.alert}
+  <ErrorDialog
+    title={ed.alert.title}
+    intro={ed.alert.intro}
+    problems={ed.alert.problems}
+    onclose={() => (ed.alert = null)}
+    onopen={(folder, id) => {
+      ed.alert = null;
+      onopen(folder as EditorFolder, id);
+    }}
+  />
+{/if}
+
 <style>
   .pad { padding: 24px 28px; }
   .note { color: var(--mute); }
   .headrow { padding: 0 28px; }
   .page { flex: 1; padding: 4px 28px 28px; }
   .page.flush { padding-top: 0; }
+  .cards { display: grid; gap: 10px; margin-bottom: 14px; }
   .contain { flex: 1; container: list / inline-size; }
   /* The list's columns, for its header and its rows. A narrower window gives up columns, least needed first, so the name keeps room.
      The sort menu still reaches them. */

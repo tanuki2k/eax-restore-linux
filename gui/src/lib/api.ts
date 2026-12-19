@@ -465,6 +465,7 @@ export const editorSave = (folder: string, id: string, game: unknown): Promise<E
 export const editorNew = (id: string, name: string, store?: string, storeId?: number): Promise<EditorSaved> =>
   invoke("editor_new", { id, name, store, storeId });
 export const installedTitles = (): Promise<import("./editor").InstalledTitle[]> => invoke("installed_titles");
+/** Resolves with the build's warnings. Refuses with a list of {@link import("./editor").EditorProblem}. */
 export const rebuildDatabase = (): Promise<string> => invoke("rebuild_database");
 export const editorStale = (): Promise<string[]> => invoke("editor_stale");
 /** Deletes a profile's file. */
@@ -475,6 +476,8 @@ export const editorMove = (id: string, from: string, to: string): Promise<void> 
 /** data/schema.json, as the forms read it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Schema = Record<string, any>;
+/** Picked files as marker paths, from the folder that holds the exe. */
+export const markerPaths = (picked: string[], exe: string): Promise<string[]> => invoke("marker_paths", { picked, exe });
 export const editorSchema = (): Promise<Schema> => invoke("editor_schema");
 export const editorValidate = (folder: string, game: unknown): Promise<string[]> => invoke("editor_validate", { folder, game });
 

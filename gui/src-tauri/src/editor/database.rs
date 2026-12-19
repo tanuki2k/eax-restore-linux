@@ -503,9 +503,249 @@ pub fn rebuild(root: &Path) -> Result<String, String> {
     Ok(built.warnings)
 }
 
+/// One thing wrong, in words for the person editing: which profile (so the window can open it) and what to do about it.
+#[derive(serde::Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct Problem {
+    pub id: String,
+    pub folder: String,
+    pub text: String,
+}
+
+impl Problem {
+    /// A problem with no profile to open.
+    pub fn plain(text: impl Into<String>) -> Self {
+        Problem {
+            id: String::new(),
+            folder: String::new(),
+            text: text.into(),
+        }
+    }
+}
+
+/// The text between `from` and `to`, or between `from` and the end when `to` is empty.
+fn between<'a>(s: &'a str, from: &str, to: &str) -> Option<&'a str> {
+    let rest = &s[s.find(from)? + from.len()..];
+    Some(if to.is_empty() {
+        rest
+    } else {
+        &rest[..rest.find(to)?]
+    })
+}
+
+/// A format's name for a sentence: key_value reads as "key/value".
+fn kind_text(kind: &str) -> String {
+    kind.replace('_', "/")
+}
+
+/// One build problem (`data/games/x.json: …`, from [`problems`]) as a sentence that says what to do. A line that isn't
+/// one of those comes back as it is.
+fn explain_line(name: &str, msg: &str) -> String {
+    let title = between(msg, "\"", "\"").unwrap_or_default();
+    let file = |from: &str, to: &str| between(msg, from, to).unwrap_or("that file");
+    if msg.contains("which isn't defined in game_config.files") {
+        let f = file("changes ", ", which");
+        return format!("\"{title}\" in {name} changes {f}, but {f} isn't one of the game's files. Add it to the game's files, or choose a file that is listed.");
+    }
+    if msg.contains("uses true or false for") {
+        let f = file("for ", ", which is");
+        return format!("\"{title}\" in {name} puts true or false into {f}, but that file only takes text. Write the value as text.");
+    }
+    if msg.contains("without a section:") {
+        let (f, kind) = (
+            file("changes ", " without"),
+            kind_text(file("section: ", " needs")),
+        );
+        return format!("\"{title}\" in {name} changes {f} without a section, but {kind} files need one. Give it the file, section, key and value.");
+    }
+    if msg.contains("with a section:") {
+        let (f, kind) = (
+            file("changes ", " with a"),
+            kind_text(file("section: ", " takes")),
+        );
+        return format!("\"{title}\" in {name} changes {f} with a section, but {kind} files don't have sections. Give it just the file, key and value.");
+    }
+    if msg.starts_with("eax.status and eax.fix_in_place") {
+        return format!("{name} still uses the old EAX status and fix-in-place fields. Use compatibility and built_in instead, plus the rollback fields on each store.");
+    }
+    if msg.starts_with("install.alsoft_tested") {
+        return format!("{name} still uses alsoft_tested, which is now called alsoft_verified.");
+    }
+    if msg.starts_with("tested is replaced") {
+        return format!("{name} still uses \"tested\", which is now called compatibility.");
+    }
+    if msg.starts_with("settings use tested") {
+        let list = between(msg, "now verified: ", "").unwrap_or_default();
+        return format!(
+            "{name} has settings that still use \"tested\" ({list}). That field is now called \"verified\"."
+        );
+    }
+    if msg.starts_with("no stores") {
+        return format!("{name} needs a Steam or GOG ID, or an exe and marker_files.");
+    }
+    if msg.starts_with("it is ") && msg.contains("saying what's wrong") {
+        let c = file("it is ", ", so");
+        return format!("{name} is marked {c}, so it needs an EAX problem saying what's wrong.");
+    }
+    if msg.contains("needs eax.problem (or the store's own problem)") {
+        let (store, c) = msg
+            .split_once(" is ")
+            .map_or(("a store", "unsupported"), |(a, b)| {
+                (a, b.split(',').next().unwrap_or(b))
+            });
+        return format!(
+            "{name} is marked {c} on {store}, so it needs an EAX problem saying what's wrong."
+        );
+    }
+    if msg.starts_with("not valid JSON") {
+        return format!("{name}'s file isn't valid JSON, or isn't shaped like a game file. Open its JSON tab to see where.");
+    }
+    if msg.ends_with("couldn't be built") {
+        return format!(
+            "{name} couldn't be built into the database. Open it and check its fields."
+        );
+    }
+    msg.to_string()
+}
+
+/// What a failed build said, as one [`Problem`] for each profile it names. Anything else comes back as a single plain one.
+pub fn explain(root: &Path, error: &str) -> Vec<Problem> {
+    let name_of = |folder: &str, id: &str| {
+        std::fs::read(root.join("data").join(folder).join(format!("{id}.json")))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            .and_then(|v| v.get("name")?.as_str().map(str::to_string))
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| id.to_string())
+    };
+    let listed = |line: &str| {
+        let path = line.trim().strip_prefix("data/")?;
+        let (folder, file) = path.rsplit_once('/')?;
+        Some((
+            folder.rsplit('/').next()?.to_string(),
+            file.strip_suffix(".json")?.to_string(),
+        ))
+    };
+    let mut out = Vec::new();
+    let mut tail = false;
+    for line in error.lines().filter(|l| !l.trim().is_empty()) {
+        if let Some((path, msg)) = line
+            .split_once(": ")
+            .filter(|(p, _)| p.starts_with("data/"))
+        {
+            if let Some((folder, id)) = listed(path) {
+                let text = explain_line(&name_of(&folder, &id), msg);
+                out.push(Problem { id, folder, text });
+                continue;
+            }
+        }
+        // A heading with the files under it: "These games are in both…:", then "  file.json" lines.
+        if line.ends_with(':') || line.contains("aren't used any more") {
+            tail = line.contains("both");
+            continue;
+        }
+        if line.starts_with("  ") {
+            let file = line.trim();
+            let (folder, id) = listed(file)
+                .unwrap_or_else(|| ("games".into(), file.trim_end_matches(".json").into()));
+            let name = name_of(&folder, &id);
+            let text = if tail {
+                format!("{name} is in both the games and the drafts folders. Delete one copy.")
+            } else {
+                format!(
+                    "{name} is in an old 'tested' or 'untested' folder. Move it into the games folder."
+                )
+            };
+            out.push(Problem { id, folder, text });
+            continue;
+        }
+        out.push(Problem::plain(line));
+    }
+    if out.is_empty() {
+        out.push(Problem::plain(error));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_build_refusal_becomes_a_sentence_for_each_profile() {
+        let t = tempfile::tempdir().unwrap();
+        put(
+            t.path(),
+            "data/games/halo.json",
+            r#"{"name":"Halo: Combat Evolved"}"#,
+        );
+        put(t.path(), "data/drafts/alias.json", r#"{"name":"Alias"}"#);
+        let said = "data/games/halo.json: no stores, so it needs exe and marker_files to be found by\n\
+                    data/drafts/alias.json: it is unsupported, so it needs eax.problem saying what's wrong";
+        let got = explain(t.path(), said);
+        assert_eq!(got.len(), 2);
+        assert_eq!(
+            (got[0].id.as_str(), got[0].folder.as_str()),
+            ("halo", "games")
+        );
+        assert!(
+            got[0]
+                .text
+                .starts_with("Halo: Combat Evolved needs a Steam or GOG ID"),
+            "{}",
+            got[0].text
+        );
+        assert_eq!(
+            (got[1].id.as_str(), got[1].folder.as_str()),
+            ("alias", "drafts")
+        );
+        assert_eq!(
+            got[1].text,
+            "Alias is marked unsupported, so it needs an EAX problem saying what's wrong."
+        );
+    }
+
+    #[test]
+    fn setting_problems_name_the_setting_and_the_file() {
+        let line = explain_line(
+            "Quake 4",
+            "\"Enable EAX\" changes Quake4Config.cfg, which isn't defined in game_config.files",
+        );
+        assert!(
+            line.starts_with("\"Enable EAX\" in Quake 4 changes Quake4Config.cfg"),
+            "{line}"
+        );
+        let line = explain_line(
+            "Quake 4",
+            "settings use tested, which is now verified: A, B",
+        );
+        assert!(line.contains("(A, B)"), "{line}");
+    }
+
+    #[test]
+    fn listed_files_and_unknown_lines_are_handled() {
+        let t = tempfile::tempdir().unwrap();
+        put(t.path(), "data/games/doom.json", r#"{"name":"DOOM"}"#);
+        let both = "These games are in both data/games and data/drafts \u{2014} keep one copy:\n  doom.json";
+        let got = explain(t.path(), both);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].id, "doom");
+        assert!(
+            got[0].text.starts_with("DOOM is in both"),
+            "{}",
+            got[0].text
+        );
+        // Anything else is one plain item, said as it came.
+        let got = explain(
+            t.path(),
+            "game-database.json couldn't be written (disk full).",
+        );
+        assert_eq!(
+            got,
+            vec![Problem::plain(
+                "game-database.json couldn't be written (disk full)."
+            )]
+        );
+    }
     use std::process::Command;
 
     fn have_jq() -> bool {

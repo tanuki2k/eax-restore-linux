@@ -144,6 +144,7 @@ pub fn run() {
             commands::submit_note_check,
             commands::open_url,
             commands::editor_schema,
+            commands::marker_paths,
             commands::editor_validate,
             commands::editor_move,
         ])

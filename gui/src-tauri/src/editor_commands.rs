@@ -244,8 +244,19 @@ pub fn save(
 }
 
 /// Rebuilds `game-database.json`; why it refused, when it did.
+#[cfg(test)]
 pub fn rebuild(cfg: &Path, home: &Path) -> Result<String, String> {
     build::rebuild(&open(cfg, home)?)
+}
+
+/// [`rebuild`] for the window: a refusal comes back as one plain item for each profile it names.
+pub fn rebuild_explained(
+    cfg: &Path,
+    home: &Path,
+) -> Result<String, Vec<crate::editor::database::Problem>> {
+    use crate::editor::database::{explain, Problem};
+    let h = open(cfg, home).map_err(|e| vec![Problem::plain(e)])?;
+    build::rebuild(&h).map_err(|e| explain(h.root(), &e))
 }
 
 /// Built entries whose game file is gone: the next build drops them.
@@ -266,6 +277,36 @@ pub fn move_game(cfg: &Path, home: &Path, id: &str, from: &str, to: &str) -> Res
 /// Deletes a profile's file.
 pub fn delete_game(cfg: &Path, home: &Path, folder: &str, id: &str) -> Result<(), String> {
     store::remove(&open(cfg, home)?, folder, id)
+}
+
+/// Marker file paths for the files a player picked: each as the path from the folder that holds `exe`, found by walking up from the
+/// file. With no exe named there is no folder to measure from, so a file counts by its own name.
+pub fn marker_paths(picked: &[String], exe: &str) -> Result<Vec<String>, String> {
+    picked
+        .iter()
+        .map(|p| {
+            let path = Path::new(p);
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or(p);
+            if exe.is_empty() {
+                return Ok(name.to_string());
+            }
+            path.ancestors()
+                .skip(1)
+                .find(|dir| dir.join(exe).is_file())
+                .and_then(|dir| path.strip_prefix(dir).ok())
+                .map(|rel| {
+                    rel.components()
+                        .map(|c| c.as_os_str().to_string_lossy())
+                        .collect::<Vec<_>>()
+                        .join("/")
+                })
+                .ok_or_else(|| {
+                    format!(
+                        "{name} isn't in the folder that holds {exe}, or in a folder inside it."
+                    )
+                })
+        })
+        .collect()
 }
 
 /// The games folder's `data/schema.json`, for the forms to be built from.
@@ -332,6 +373,38 @@ pub fn new_game(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn marker_paths_are_measured_from_the_folder_holding_the_exe() {
+        let t = tempfile::tempdir().unwrap();
+        let game = t.path().join("Halo");
+        std::fs::create_dir_all(game.join("maps")).unwrap();
+        std::fs::write(game.join("halo.exe"), b"").unwrap();
+        std::fs::write(game.join("maps/bloodgulch.map"), b"").unwrap();
+        std::fs::write(game.join("haloce.dll"), b"").unwrap();
+        let pick = |f: &str| game.join(f).to_string_lossy().to_string();
+        assert_eq!(
+            marker_paths(
+                &[pick("maps/bloodgulch.map"), pick("haloce.dll")],
+                "halo.exe"
+            )
+            .unwrap(),
+            ["maps/bloodgulch.map", "haloce.dll"]
+        );
+        // Without an exe there is nothing to measure from, so a file counts by its own name.
+        assert_eq!(
+            marker_paths(&[pick("maps/bloodgulch.map")], "").unwrap(),
+            ["bloodgulch.map"]
+        );
+        // A file outside the exe's folder is refused, by name.
+        let elsewhere = t.path().join("other.txt");
+        std::fs::write(&elsewhere, b"").unwrap();
+        let err = marker_paths(&[elsewhere.to_string_lossy().to_string()], "halo.exe").unwrap_err();
+        assert_eq!(
+            err,
+            "other.txt isn't in the folder that holds halo.exe, or in a folder inside it."
+        );
+    }
+
     use super::*;
     use std::cell::Cell;
 

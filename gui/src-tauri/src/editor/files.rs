@@ -1,7 +1,10 @@
 //! The folder the editor's game files live in: the app's own copy, downloaded
 //! once, or a clone the maintainer names.
 
+use super::plain;
 use std::path::{Path, PathBuf};
+
+const UPDATE_FAILED: &str = "Couldn't save the game files";
 
 pub enum Home {
     Own(PathBuf),
@@ -86,11 +89,14 @@ pub fn curl(url: &str) -> Result<Vec<u8>, String> {
     let out = eax_restore::host_env::command("curl")
         .args(["-fsSL", "--max-time", "120", url])
         .output()
-        .map_err(|e| e.to_string())?;
+        .map_err(|_| {
+            "The download couldn't start, so check that curl is installed, then try again."
+                .to_string()
+        })?;
     if out.status.success() {
         Ok(out.stdout)
     } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        Err(plain::failed("The download didn't finish"))
     }
 }
 
@@ -146,10 +152,10 @@ fn unpack(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
 fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
     let part = path.with_extension("part");
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(dir).map_err(|e| plain::io(UPDATE_FAILED, &e))?;
     }
-    std::fs::write(&part, data).map_err(|e| e.to_string())?;
-    std::fs::rename(&part, path).map_err(|e| e.to_string())
+    std::fs::write(&part, data).map_err(|e| plain::io(UPDATE_FAILED, &e))?;
+    std::fs::rename(&part, path).map_err(|e| plain::io(UPDATE_FAILED, &e))
 }
 
 /// Fetches the game files into `own`. A file the contributor has edited (its
@@ -185,7 +191,7 @@ pub fn fetch(
             }
             Ok(m) if !m.is_file() => report.kept.push(rel),
             Ok(_) => {
-                let cur = sha(&std::fs::read(&target).map_err(|e| e.to_string())?);
+                let cur = sha(&std::fs::read(&target).map_err(|e| plain::io(UPDATE_FAILED, &e))?);
                 if cur == new {
                     base.insert(rel, new);
                 } else if base.get(&rel) == Some(&cur) {
@@ -212,7 +218,7 @@ pub fn fetch(
                 base.remove(&rel);
             }
             Ok(bytes) if base.get(&rel) == Some(&sha(&bytes)) => {
-                std::fs::remove_file(&target).map_err(|e| e.to_string())?;
+                std::fs::remove_file(&target).map_err(|e| plain::io(UPDATE_FAILED, &e))?;
                 base.remove(&rel);
                 report.removed += 1;
             }
@@ -220,8 +226,8 @@ pub fn fetch(
         }
     }
     report.kept.sort();
-    std::fs::create_dir_all(own).map_err(|e| e.to_string())?;
-    let text = serde_json::to_string_pretty(&base).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(own).map_err(|e| plain::io(UPDATE_FAILED, &e))?;
+    let text = serde_json::to_string_pretty(&base).map_err(|_| plain::failed(UPDATE_FAILED))?;
     write_atomic(&base_path, text.as_bytes())?;
     Ok(report)
 }

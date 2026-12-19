@@ -11,13 +11,14 @@
     type EditorPreview,
     type Schema,
   } from "../lib/api";
-  import { diffLines, isGameObject, unsavedEdits } from "../lib/editor";
+  import { diffLines, isGameObject, problemsOf, unsavedEdits, type EditorProblem } from "../lib/editor";
   import { prune } from "../lib/form/paths";
   import { guard } from "../lib/guard.svelte";
   import Confirm from "../components/Confirm.svelte";
   import Form from "../components/form/Form.svelte";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import ScrollPage from "../components/ui/ScrollPage.svelte";
+  import Banner from "../components/ui/Banner.svelte";
   import Button from "../components/ui/Button.svelte";
   import Dialog from "../components/ui/Dialog.svelte";
   import Segmented from "../components/ui/Segmented.svelte";
@@ -25,6 +26,7 @@
   import SidePanel from "../components/form/SidePanel.svelte";
   import CoverPicker from "../components/form/CoverPicker.svelte";
   import DeleteProfile from "../components/form/DeleteProfile.svelte";
+  import ErrorDialog from "../components/form/ErrorDialog.svelte";
   import type { Question } from "../lib/form/ctx";
   import { unsavedFields } from "../lib/form/marks";
   import EditorBanner from "../components/EditorBanner.svelte";
@@ -39,8 +41,9 @@
   let savedText = $state("");
   let loaded = $state(false);
   let error: string | null = $state(null);
+  /** A refusal from a command (open, save, move, check), shown as a pop-up. Typing mistakes in the JSON view stay in `error`. */
+  let alert: { title: string; problems: EditorProblem[] } | null = $state(null);
   let preview: EditorPreview | null = $state(null);
-  let problems: string[] | null = $state(null);
   let saved = $state(false);
   let choosingCover = $state(false);
   let deleting = $state(false);
@@ -179,7 +182,7 @@
     try {
       preview = await editorPreview(folder, id, candidate);
     } catch (e) {
-      error = String(e);
+      alert = { title: t.alert.checkTitle, problems: problemsOf(e) };
     }
   }
 
@@ -190,14 +193,15 @@
       await refreshRows();
       onmoved(to);
     } catch (e) {
-      error = String(e);
+      alert = { title: t.alert.moveTitle, problems: problemsOf(e) };
     }
   }
 
   async function write(): Promise<boolean> {
     try {
       const r = await editorSave(folder, id, view === "form" ? prune(game) : JSON.parse(text));
-      problems = r.errors;
+      // Saved either way (a draft may be unfinished); what is still wrong comes up as a pop-up.
+      if (r.errors.length > 0) alert = { title: t.alert.savedWithProblems(r.errors.length), problems: r.errors.map((e) => ({ id: "", folder: "", text: e.replace(/^\(root\): /, "") })) };
       text = r.json;
       // The form keeps its own object, so cards stay open and blank rows stay put; it compares equal to what was written.
       savedGame = JSON.parse(r.json);
@@ -210,7 +214,7 @@
       void refreshRows();
       return true;
     } catch (e) {
-      error = String(e);
+      alert = { title: t.alert.saveTitle, problems: problemsOf(e) };
       preview = null;
       return false;
     }
@@ -233,7 +237,7 @@
       tools = (await getEditor()).tools;
       loaded = true;
     } catch (e) {
-      error = String(e);
+      alert = { title: t.alert.openTitle, problems: problemsOf(e) };
     }
   });
 </script>
@@ -275,18 +279,6 @@
   {/snippet}
 
   <div class="screen" bind:clientWidth={pageW}>
-  {#snippet written()}
-    {#if problems}
-      <div class="written">
-        <h3>{t.problems}</h3>
-        {#if problems.length === 0}
-          <p class="mute">{t.noProblems}</p>
-        {:else}
-          <ul class="problems">{#each problems as p}<li>{p}</li>{/each}</ul>
-        {/if}
-      </div>
-    {/if}
-  {/snippet}
 
   {#if !loaded && !error}<p class="mute pad">{t.loading}</p>{/if}
   {#if deleting}
@@ -295,7 +287,17 @@
   {#if choosingCover}
     <CoverPicker {folder} {id} onclose={() => (choosingCover = false)} ondone={() => { choosingCover = false; void refreshRows(); }} />
   {/if}
-  {#if error}<p class="error pad" role="alert">{error}</p>{/if}
+  {#if error}<div class="pad"><Banner inline tone="bad" role="alert">{error}</Banner></div>{/if}
+  {#if alert}
+    <ErrorDialog
+      title={alert.title}
+      problems={alert.problems}
+      onclose={() => {
+        alert = null;
+        if (!loaded) onback();
+      }}
+    />
+  {/if}
 
   {#if loaded}
     {#if view === "form" && schema}
@@ -312,7 +314,6 @@
       <div class="panes" class:hid={sideHidden && !narrow} class:narrow data-show={pane}>
         <div class="main">
           <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} bind:showProblems top={0} {move} onask={(q) => (question = q)} onchange={edited} onstore={(k) => (previewStore = k)} />
-          {@render written()}
         </div>
         <aside class="side">
           <SidePanel view={sideView} onview={setSideView} onhide={() => hideSide(true)} {card} {stores} onstore={(k) => (previewStore = k)} {cover} json={fileText} file={`${id}.json`} bar={narrow} onchangecover={() => (choosingCover = true)} />
@@ -322,7 +323,6 @@
       <div class="raw">
         <JsonView editable label={id} value={text} oninput={(v) => { text = v; saved = false; }} />
       </div>
-      {@render written()}
     {/if}
   {/if}
   </div>
@@ -379,9 +379,6 @@
   .count { height: var(--h-ctl); padding: 0 12px; border: 1px solid var(--red-line); border-radius: var(--r-btn); background: var(--red-bg); color: var(--red); font-size: var(--fs-medium); cursor: pointer; white-space: nowrap; }
   .raw { padding: 18px 28px; }
   .pad { padding: 14px 28px; }
-  .written { margin: 0 28px 24px; }
-  .written h3 { margin-bottom: 6px; font-size: var(--fs-head); }
-  .problems { padding-left: 18px; color: var(--red); }
   .diff { overflow: auto; margin: 0; padding: 10px; border-radius: var(--r-btn); background: var(--bg); font: var(--fs-code)/1.5 var(--mono); }
   .diff span { display: block; white-space: pre; }
   .add { background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); }

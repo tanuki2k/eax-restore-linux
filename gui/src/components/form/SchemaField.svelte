@@ -7,7 +7,7 @@
   import Chips from "./Chips.svelte";
   import ListField from "./ListField.svelte";
   import Switch from "./Switch.svelte";
-  import type { Schema } from "../../lib/api";
+  import { markerPaths, type Schema } from "../../lib/api";
   import type { FormCtx } from "../../lib/form/ctx";
   import { ALSOFT_CHOICES, BASES, BASE_HELP, human } from "../../lib/form/labels";
   import { fileName, idValue, isUrl, joinLocation, rowFromSource, sourceFromRow, splitLocation } from "../../lib/form/rows";
@@ -54,6 +54,20 @@
     // Both capitalisations: the picker's filter on Linux can be case-sensitive.
     const picked = await open({ multiple: false, title: t.pickExe(typeof ctx.game.name === "string" ? ctx.game.name : ""), filters: [{ name: t.programFiles, extensions: ["exe", "EXE"] }] });
     if (typeof picked === "string") set(fileName(picked));
+  }
+  // The files are measured from the folder that holds the exe, and the ones already listed stay.
+  let pickError = $state("");
+  async function browseMarkers() {
+    pickError = "";
+    const picked = await open({ multiple: true, title: t.pickMarkers(typeof ctx.game.name === "string" ? ctx.game.name : "") });
+    const files = typeof picked === "string" ? [picked] : (picked ?? []);
+    if (files.length === 0) return;
+    try {
+      const paths = await markerPaths(files, typeof ctx.game.exe === "string" ? ctx.game.exe : "");
+      set([...new Set([...(list as string[]).filter((x) => x !== ""), ...paths])]);
+    } catch (e) {
+      pickError = String(e);
+    }
   }
   const revert = () => {
     revertAt(ctx.game, ctx.saved, path);
@@ -132,6 +146,9 @@
         <input type="text" class:changed={rowClass(i)} value={String(item)} oninput={(e) => update(numeric && /^\d+$/.test(e.currentTarget.value) ? Number(e.currentTarget.value) : e.currentTarget.value)} />
       {/snippet}
     </ListField>
+    {#if name === "marker_files"}
+      <div class="pick"><Button onclick={browseMarkers}>{t.browse}</Button>{#if pickError}<span class="bad" role="alert">{pickError}</span>{/if}</div>
+    {/if}
   {:else if route === "choice"}
     <Select value={text} label={lab} onchange={set} choices={[{ id: "", text: t.alsoftDefault }, ...withCurrent(alsoft ?? []).map((o) => ({ id: o, text: o }))]} />
   {:else if kind === "enum" && name === "compatibility"}
@@ -156,3 +173,8 @@
     {#if (kind === "text" || kind === "long") && s.maxLength}<span class="counter" class:over={text.length > s.maxLength - 5}>{text.length}/{s.maxLength}</span>{/if}
   {/snippet}
 </Field>
+
+<style>
+  .pick { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+  .pick .bad { color: var(--red); font-size: var(--fs-small); }
+</style>

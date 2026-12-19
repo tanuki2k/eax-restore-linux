@@ -765,6 +765,19 @@ export const editorText = {
   rebuild: "Rebuild database",
   rebuilding: "Rebuilding…",
   rebuilt: "Rebuilt game-database.json.",
+  /** The pop-up for an error about the whole editor or something just pressed. */
+  alert: {
+    rebuildTitle: "The database couldn't be rebuilt",
+    refreshTitle: "The profile list couldn't be refreshed",
+    savedWithProblems: (n: number) => `Saved, but ${n === 1 ? "1 problem needs" : `${n} problems need`} fixing`,
+    openTitle: "The profile couldn't be opened",
+    saveTitle: "The profile couldn't be saved",
+    moveTitle: "The profile couldn't be moved",
+    checkTitle: "The changes couldn't be checked",
+    rebuildIntro: (n: number) => `${n === 1 ? "1 profile needs" : `${n} profiles need`} fixing before the database can be rebuilt.`,
+    open: "Open",
+    close: "Close",
+  },
   stale: (ids: string[]) =>
     `game-database.json still lists ${ids.length === 1 ? "1 game" : `${ids.length} games`} with no file (${ids.join(", ")}), so the next rebuild will drop ${ids.length === 1 ? "it" : "them"}.`,
   moveToDrafts: "Move to drafts",
@@ -977,6 +990,7 @@ export const editorText = {
     allLocationsNeeds: "Needs a second place above.",
     help: "What is this?",
     browse: "Browse…",
+    pickMarkers: (game: string) => `Choose files only ${game || "this game"} has`,
     pickExe: (game: string) => `Choose ${game ? `${game}'s` : "the game's"} program file`,
     programFiles: "Windows programs (*.exe)",
     unsupported: "(unsupported)",

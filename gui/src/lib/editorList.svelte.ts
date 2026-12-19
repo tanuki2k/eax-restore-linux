@@ -1,12 +1,15 @@
 import { editorGames, editorStale, fetchEditorCovers, getEditor, prepareEditor, rebuildDatabase } from "./api";
 import { checkCovers, forgetCoverCheck } from "./coverCheck";
-import type { EditorGroup, EditorRow, EditorSort } from "./editor";
+import { problemsOf, type EditorGroup, type EditorProblem, type EditorRow, type EditorSort } from "./editor";
+import { editorText } from "./strings";
 
 /** What the Editor's front page and its profile pages share: the profiles and the state of the files behind them. */
 export const ed = $state({
   rows: [] as EditorRow[],
   phase: "preparing" as "preparing" | "failed" | "ready",
   error: null as string | null,
+  /** An error about the whole page or something just pressed, shown as a pop-up. */
+  alert: null as { title: string; intro?: string; problems: EditorProblem[] } | null,
   tools: false,
   stale: [] as string[],
   branch: null as string | null,
@@ -46,7 +49,7 @@ export async function refreshRows() {
   try {
     ed.rows = await editorGames();
   } catch (e) {
-    ed.error = String(e);
+    ed.alert = { title: editorText.alert.refreshTitle, problems: problemsOf(e) };
   }
 }
 
@@ -56,12 +59,12 @@ export async function rescanList() {
   try {
     ed.rows = await editorGames();
     ed.stale = ed.tools ? await editorStale() : [];
-    ed.error = null;
+    ed.alert = null;
     // A new or renamed profile has no cover yet, so look again rather than wait for the app to reopen.
     forgetCoverCheck("editor");
     void checkCovers("editor", fetchEditorCovers, refreshRows);
   } catch (e) {
-    ed.error = String(e);
+    ed.alert = { title: editorText.alert.refreshTitle, problems: problemsOf(e) };
   } finally {
     ed.refreshing = false;
   }
@@ -75,9 +78,11 @@ export async function rebuild() {
     ed.rows = await editorGames();
     ed.stale = await editorStale();
     ed.rebuilt = true;
-    ed.error = null;
+    ed.alert = null;
   } catch (e) {
-    ed.error = String(e);
+    const problems = problemsOf(e);
+    const files = problems.filter((x) => x.id).length;
+    ed.alert = { title: editorText.alert.rebuildTitle, intro: files ? editorText.alert.rebuildIntro(files) : undefined, problems };
   } finally {
     ed.rebuilding = false;
   }

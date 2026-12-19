@@ -9,5 +9,6 @@ pub mod files;
 pub mod format;
 pub mod igdb;
 pub mod pcgw;
+pub mod plain;
 pub mod store;
 pub mod validate;
