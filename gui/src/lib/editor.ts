@@ -132,6 +132,7 @@ export function filterEditorRows(
 ): EditorRow[] {
   const shown = rows.filter((r) => {
     if (f.group !== "all" && groupOf(r) !== f.group) return false;
+    if (f.store === "retail" && (r.steam != null || r.gog != null)) return false;
     if (f.store === "steam" && r.steam == null) return false;
     if (f.store === "gog" && r.gog == null) return false;
     return true;

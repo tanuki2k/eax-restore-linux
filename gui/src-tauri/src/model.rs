@@ -56,6 +56,8 @@ pub struct GameCard {
     pub art: Option<String>,
     /// A small square icon for the list view, when the store has one.
     pub icon: Option<String>,
+    /// A live install of a game the database doesn't list.
+    pub manual: bool,
 }
 
 pub fn status_kind(status: Status, rating: Rating) -> StatusKind {
@@ -101,6 +103,7 @@ pub fn card(
         status: status_kind(e.status, rating),
         art: art.map(|p| p.to_string_lossy().into_owned()),
         icon: icon.map(|p| p.to_string_lossy().into_owned()),
+        manual: e.status == Status::Manual,
     }
 }
 

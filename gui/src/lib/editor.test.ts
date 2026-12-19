@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTag, diffLines, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
+import { buildTag, diffLines, filterEditorRows, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
   id,
@@ -90,3 +90,12 @@ describe("isGameObject", () => {
   });
 });
 
+
+describe("retail filter", () => {
+  it("keeps only profiles with no store ID", () => {
+    const all = [{ ...row("a", "A"), steam: 1 }, { ...row("b", "B"), gog: 2 }, row("c", "C")];
+    const ids = (store: string) => filterEditorRows(all, { group: "all", query: "", store }).map((r) => r.id);
+    expect(ids("retail")).toEqual(["c"]);
+    expect(ids("steam")).toEqual(["a"]);
+  });
+});

@@ -148,3 +148,13 @@ describe("launcher group", () => {
   it("leaves a copy no launcher runs out once one is chosen", () => expect(pick(["Heroic", "Steam"])).not.toContain("e"));
   it("shows everything with none chosen", () => expect(pick([])).toHaveLength(5));
 });
+
+describe("origin filter", () => {
+  const games = [g({ name: "a", store: "steam" }), g({ name: "b" }), g({ name: "c", manual: true })];
+  const names = (stores: string[]) => applyFilters(games, { ...none, stores }).map((x) => x.name);
+  it("separates retail from manually added games", () => {
+    expect(names(["retail"])).toEqual(["b"]);
+    expect(names(["manual"])).toEqual(["c"]);
+    expect(names(["steam"])).toEqual(["a"]);
+  });
+});

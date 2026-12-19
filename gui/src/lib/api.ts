@@ -20,6 +20,8 @@ export interface GameCard {
   art: string | null;
   /** A small square icon for the list view, when the store has one. */
   icon: string | null;
+  /** A live install of a game the database doesn't list. */
+  manual?: boolean;
 }
 
 export interface Library {
