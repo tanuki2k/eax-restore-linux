@@ -55,5 +55,5 @@
   .inner { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
   .filters { display: flex; gap: 8px; align-items: center; }
   /* The same width in every list, whatever it shows. */
-  .filters :global(.rs) { width: 150px; }
+  .filters :global(.rs) { width: min(150px, 100%); }
 </style>

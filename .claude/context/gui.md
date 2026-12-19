@@ -115,6 +115,13 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   - `form.css` classes are global (`.two`, `.plain`, `.addlink`…): a new wrapper class under the form must not reuse
     them, or its layout silently changes (`.two` sets `align-items: start`).
   `lib/guard.svelte.ts` tells `App` there are unwritten changes.
+- **Text, tags and filters:** sizes are tokens in `tokens.css` (`--fs-tiny` 11.5, `--fs-small` 12.5, `--fs-code` mono 12.5,
+  `--fs-medium` 13, `--fs-head` 14, `--fs-section` 15, `--fs-dialog` 16, `--fs-title` 20, `--fs-name` 22, `--fs-hero` 26); don't write a raw
+  px size, and `.mute` / `.error` colours are global. A small tag is `ui/Badge` (tones mute, blue, warn, red, teal, brass), never a hand-made
+  span. The Library page and the Editor's preview share `AboutCard` and `KnownIssue`, so change them there. A list page's filter row is
+  `ui/FilterBar`: pills left, a Filters button (its panel holds the dropdowns, each in a `ui/FilterField`) and the view switch right,
+  always one row; Sort lives in the panel in grid view only, since list headers sort. Under a 1100px window the sidebar is a 68px icon
+  rail (`--rail-w` on `.shell`), so a page is never under about 890px wide.
 - **Shared UI parts** (`src/components/ui/`, tokens in `src/lib/tokens.css`; plan
   `docs/superpowers/plans/2026-12-06-gui-ui-pass.md`): `Button`, `Pill`, `Chip`, `Toggle`, `Segmented`,
   `Tabs`, `Stepper`, `PageHeader` (62px by default via `--head-h`), `ScrollPage`, `Card`, `Row`, `Field`. **Every screen is a `ScrollPage`**: the header (and a footer) sit outside the scrolling part, so the scrollbar runs between them, and `main` itself never scrolls. Sticky things inside (a filter bar, a tab bar) pin at `top: 0` of that part, not under the header; `ScrollPage` publishes its visible height as `--scroll-h` for a sticky panel that needs it (the form's side file panel). The file panel's bottom dock is `EditorGame`'s footer slot, so `EditorGame` owns the dock choice and the file text and passes them down to `Form`. The

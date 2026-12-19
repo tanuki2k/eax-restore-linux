@@ -276,7 +276,8 @@
 
 <style>
   /* The row is pinned to the window's height, or a long page stretches it and the whole window scrolls instead of main. */
-  .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; overflow: hidden; }
+  .shell { display: grid; grid-template-columns: var(--rail-w, 232px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; overflow: hidden; }
+  @media (max-width: 1100px) { .shell { --rail-w: 68px; } }
   .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .popup { width: 100%; height: min(86vh, 940px); }
   main { flex: 1; overflow: auto; min-height: 0; }

@@ -14,20 +14,20 @@
 </script>
 
 {#snippet entry(item: Item)}
-  <button class:on={active === item.id} disabled={locked} aria-current={active === item.id ? "page" : undefined} onclick={() => onnavigate(item.id)}>
+  <button class:on={active === item.id} disabled={locked} aria-label={item.label} title={item.label} aria-current={active === item.id ? "page" : undefined} onclick={() => onnavigate(item.id)}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg>
-    {item.label}
+    <span class="lbl">{item.label}</span>
   </button>
 {/snippet}
 
 <aside>
-  <div class="brand"><i></i>{strings.app}</div>
+  <div class="brand"><i></i><span class="lbl">{strings.app}</span></div>
   <nav>
     {#each items as item (item.id)}{@render entry(item)}{/each}
   </nav>
   <div class="bottom">
     {@render entry(settings)}
-    {#if build}<div class="foot">{strings.nav.build} <b>{build}</b></div>{/if}
+    {#if build}<div class="foot lbl">{strings.nav.build} <b>{build}</b></div>{/if}
   </div>
 </aside>
 
@@ -97,5 +97,12 @@
   }
   .on svg {
     stroke: var(--brass);
+  }
+  /* A narrow window gets an icon rail: the page keeps its width, and each item still has its name as a tooltip. */
+  @media (max-width: 1100px) {
+    aside { padding: 22px 10px; }
+    .lbl { display: none; }
+    .brand, button { justify-content: center; padding-left: 0; padding-right: 0; }
+    .brand { padding-bottom: 22px; }
   }
 </style>

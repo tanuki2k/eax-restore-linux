@@ -68,7 +68,7 @@
 
 <style>
   form { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; justify-content: flex-end; }
-  input { flex: 1 1 200px; min-width: 0; width: 240px; }
+  input { flex: 1 1 200px; min-width: 0; width: min(240px, 100%); }
   form :global(button) { flex: none; }
   .note { margin-top: 10px; color: var(--mute); font-size: var(--fs-small); }
 </style>

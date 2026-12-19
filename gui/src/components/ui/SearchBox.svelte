@@ -6,6 +6,6 @@
 <input type="search" class:fluid placeholder={label} aria-label={label} bind:value />
 
 <style>
-  input { width: 300px; }
+  input { width: min(300px, 100%); }
   .fluid { flex: 0 1 360px; width: auto; min-width: 0; }
 </style>
