@@ -1,12 +1,30 @@
-//! The player's SteamGridDB key. Like Heroic, it goes in the system's secret
-//! store (the desktop's wallet) and `gui.json` only records that it's there.
-//! With no wallet running it falls back to the file, readable by the player
-//! only. It's only ever read here and passed to curl; the window can ask
-//! whether one is set, never what it is.
+//! The player's secrets for outside services: the SteamGridDB key and the IGDB
+//! client secret. Like Heroic, each goes in the system's secret store (the
+//! desktop's wallet) and `gui.json` only records that it's there. With no
+//! wallet running it falls back to the file, readable by the player only.
+//! They're only ever read here and passed to curl; the window can ask whether
+//! one is set, never what it is.
 
 use std::path::Path;
 
-const FIELD: &str = "steamgriddb_key";
+/// One secret: the field in `gui.json`, its name in the wallet, and what to
+/// call it when a value is refused.
+pub struct Slot {
+    pub field: &'static str,
+    account: &'static str,
+    what: &'static str,
+}
+
+pub const STEAMGRIDDB: Slot = Slot {
+    field: "steamgriddb_key",
+    account: "steamgriddb-key",
+    what: "a SteamGridDB key",
+};
+pub const IGDB: Slot = Slot {
+    field: "igdb_client_secret",
+    account: "igdb-client-secret",
+    what: "an IGDB client secret",
+};
 /// What `gui.json` holds when the key itself is in the wallet.
 const IN_WALLET: &str = "keyring:v1";
 
@@ -17,29 +35,29 @@ pub trait Vault {
     fn delete(&self);
 }
 
-pub struct Wallet;
+pub struct Wallet(&'static str);
 
 impl Wallet {
-    fn entry() -> Option<keyring::Entry> {
-        keyring::Entry::new("eax-restore-linux", "steamgriddb-key").ok()
+    fn entry(&self) -> Option<keyring::Entry> {
+        keyring::Entry::new("eax-restore-linux", self.0).ok()
     }
 }
 
 impl Vault for Wallet {
     fn get(&self) -> Option<String> {
-        Self::entry()?.get_password().ok()
+        self.entry()?.get_password().ok()
     }
     fn set(&self, secret: &str) -> bool {
-        Self::entry().is_some_and(|e| e.set_password(secret).is_ok())
+        self.entry().is_some_and(|e| e.set_password(secret).is_ok())
     }
     fn delete(&self) {
-        if let Some(e) = Self::entry() {
+        if let Some(e) = self.entry() {
             let _ = e.delete_credential();
         }
     }
 }
 
-fn read(file: &Path) -> serde_json::Value {
+pub(crate) fn read(file: &Path) -> serde_json::Value {
     std::fs::read(file)
         .ok()
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
@@ -47,7 +65,7 @@ fn read(file: &Path) -> serde_json::Value {
         .unwrap_or_else(|| serde_json::json!({}))
 }
 
-fn write(file: &Path, all: &serde_json::Value) -> Result<(), String> {
+pub(crate) fn write(file: &Path, all: &serde_json::Value) -> Result<(), String> {
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
@@ -64,11 +82,11 @@ fn write(file: &Path, all: &serde_json::Value) -> Result<(), String> {
     std::fs::rename(&part, file).map_err(|e| e.to_string())
 }
 
-/// The saved key, trimmed; None when there isn't one. A key an older version
+/// The saved secret, trimmed; None when there isn't one. One an older version
 /// left in the file is moved into the wallet.
-pub fn load_with(vault: &dyn Vault, file: &Path) -> Option<String> {
+pub fn load_with(vault: &dyn Vault, file: &Path, slot: &Slot) -> Option<String> {
     let all = read(file);
-    let stored = all.get(FIELD)?.as_str()?.trim().to_string();
+    let stored = all.get(slot.field)?.as_str()?.trim().to_string();
     if stored.is_empty() {
         return None;
     }
@@ -80,38 +98,46 @@ pub fn load_with(vault: &dyn Vault, file: &Path) -> Option<String> {
     }
     if vault.set(&stored) {
         let mut moved = all;
-        moved[FIELD] = serde_json::Value::String(IN_WALLET.to_string());
+        moved[slot.field] = serde_json::Value::String(IN_WALLET.to_string());
         let _ = write(file, &moved);
     }
     Some(stored)
 }
 
-/// Saves the key, or removes it when it's blank, keeping everything else in
-/// the file. A key that could end a line in curl's config is refused.
-pub fn save_with(vault: &dyn Vault, file: &Path, key: &str) -> Result<(), String> {
+/// Saves the secret, or removes it when it's blank, keeping everything else in
+/// the file. One that could end a line in curl's config is refused.
+pub fn save_with(vault: &dyn Vault, file: &Path, slot: &Slot, key: &str) -> Result<(), String> {
     let key = key.trim();
     if key.chars().any(|c| matches!(c, '\n' | '\r' | '"' | '\\')) {
-        return Err("That doesn't look like a SteamGridDB key.".to_string());
+        return Err(format!("That doesn't look like {}.", slot.what));
     }
     let mut all = read(file);
     if key.is_empty() {
         vault.delete();
-        all.as_object_mut().map(|o| o.remove(FIELD));
+        all.as_object_mut().map(|o| o.remove(slot.field));
     } else if vault.set(key) {
-        all[FIELD] = serde_json::Value::String(IN_WALLET.to_string());
+        all[slot.field] = serde_json::Value::String(IN_WALLET.to_string());
     } else {
         // No wallet running: keep it in the file, as Heroic does.
-        all[FIELD] = serde_json::Value::String(key.to_string());
+        all[slot.field] = serde_json::Value::String(key.to_string());
     }
     write(file, &all)
 }
 
 pub fn load(file: &Path) -> Option<String> {
-    load_with(&Wallet, file)
+    load_with(&Wallet(STEAMGRIDDB.account), file, &STEAMGRIDDB)
 }
 
 pub fn save(file: &Path, key: &str) -> Result<(), String> {
-    save_with(&Wallet, file, key)
+    save_with(&Wallet(STEAMGRIDDB.account), file, &STEAMGRIDDB, key)
+}
+
+pub fn load_igdb_secret(file: &Path) -> Option<String> {
+    load_with(&Wallet(IGDB.account), file, &IGDB)
+}
+
+pub fn save_igdb_secret(file: &Path, secret: &str) -> Result<(), String> {
+    save_with(&Wallet(IGDB.account), file, &IGDB, secret)
 }
 
 #[cfg(test)]
@@ -156,9 +182,9 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let f = t.path().join("cfg/gui.json");
         let v = Mem::new(true);
-        assert_eq!(load_with(&v, &f), None);
-        save_with(&v, &f, "  abc123  ").unwrap();
-        assert_eq!(load_with(&v, &f).as_deref(), Some("abc123"));
+        assert_eq!(load_with(&v, &f, &STEAMGRIDDB), None);
+        save_with(&v, &f, &STEAMGRIDDB, "  abc123  ").unwrap();
+        assert_eq!(load_with(&v, &f, &STEAMGRIDDB).as_deref(), Some("abc123"));
         assert_eq!(v.held.borrow().as_deref(), Some("abc123"));
         assert!(!text(&f).contains("abc123"), "{}", text(&f));
         assert!(text(&f).contains(IN_WALLET));
@@ -169,8 +195,8 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let f = t.path().join("gui.json");
         let v = Mem::new(false);
-        save_with(&v, &f, "abc123").unwrap();
-        assert_eq!(load_with(&v, &f).as_deref(), Some("abc123"));
+        save_with(&v, &f, &STEAMGRIDDB, "abc123").unwrap();
+        assert_eq!(load_with(&v, &f, &STEAMGRIDDB).as_deref(), Some("abc123"));
         assert!(text(&f).contains("abc123"));
         #[cfg(unix)]
         {
@@ -188,9 +214,9 @@ mod tests {
         let f = t.path().join("gui.json");
         std::fs::write(&f, r#"{"steamgriddb_key":"old-key"}"#).unwrap();
         let v = Mem::new(true);
-        assert_eq!(load_with(&v, &f).as_deref(), Some("old-key"));
+        assert_eq!(load_with(&v, &f, &STEAMGRIDDB).as_deref(), Some("old-key"));
         assert!(!text(&f).contains("old-key"));
-        assert_eq!(load_with(&v, &f).as_deref(), Some("old-key"));
+        assert_eq!(load_with(&v, &f, &STEAMGRIDDB).as_deref(), Some("old-key"));
     }
 
     #[test]
@@ -198,9 +224,9 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let f = t.path().join("gui.json");
         let v = Mem::new(true);
-        save_with(&v, &f, "abc").unwrap();
+        save_with(&v, &f, &STEAMGRIDDB, "abc").unwrap();
         v.delete();
-        assert_eq!(load_with(&v, &f), None);
+        assert_eq!(load_with(&v, &f, &STEAMGRIDDB), None);
     }
 
     #[test]
@@ -208,11 +234,11 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let f = t.path().join("gui.json");
         let v = Mem::new(true);
-        save_with(&v, &f, "abc").unwrap();
-        save_with(&v, &f, "   ").unwrap();
-        assert_eq!(load_with(&v, &f), None);
+        save_with(&v, &f, &STEAMGRIDDB, "abc").unwrap();
+        save_with(&v, &f, &STEAMGRIDDB, "   ").unwrap();
+        assert_eq!(load_with(&v, &f, &STEAMGRIDDB), None);
         assert_eq!(*v.held.borrow(), None);
-        assert!(!text(&f).contains(FIELD));
+        assert!(!text(&f).contains(STEAMGRIDDB.field));
     }
 
     #[test]
@@ -220,11 +246,11 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let f = t.path().join("gui.json");
         std::fs::write(&f, r#"{"editor":{"enabled":true,"clone":"/x"}}"#).unwrap();
-        save_with(&Mem::new(true), &f, "abc").unwrap();
+        save_with(&Mem::new(true), &f, &STEAMGRIDDB, "abc").unwrap();
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
         assert_eq!(v["editor"]["enabled"], true);
         assert_eq!(v["editor"]["clone"], "/x");
-        assert_eq!(v[FIELD], IN_WALLET);
+        assert_eq!(v[STEAMGRIDDB.field], IN_WALLET);
     }
 
     #[test]
@@ -233,9 +259,27 @@ mod tests {
         let f = t.path().join("gui.json");
         let v = Mem::new(true);
         for bad in ["a\nb", "a\"b", "a\\b", "a\rb"] {
-            assert!(save_with(&v, &f, bad).is_err(), "{bad:?}");
+            assert!(save_with(&v, &f, &STEAMGRIDDB, bad).is_err(), "{bad:?}");
         }
-        assert_eq!(load_with(&v, &f), None);
+        assert_eq!(load_with(&v, &f, &STEAMGRIDDB), None);
         assert_eq!(*v.held.borrow(), None);
+    }
+
+    #[test]
+    fn the_two_secrets_are_kept_apart() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("gui.json");
+        let key = Mem::new(true);
+        let secret = Mem::new(true);
+        save_with(&key, &f, &STEAMGRIDDB, "art").unwrap();
+        save_with(&secret, &f, &IGDB, "twitch").unwrap();
+        assert_eq!(load_with(&key, &f, &STEAMGRIDDB).as_deref(), Some("art"));
+        assert_eq!(load_with(&secret, &f, &IGDB).as_deref(), Some("twitch"));
+        save_with(&secret, &f, &IGDB, "").unwrap();
+        assert_eq!(load_with(&secret, &f, &IGDB), None);
+        assert_eq!(load_with(&key, &f, &STEAMGRIDDB).as_deref(), Some("art"));
+        assert!(save_with(&secret, &f, &IGDB, "a\nb")
+            .unwrap_err()
+            .contains("IGDB client secret"));
     }
 }

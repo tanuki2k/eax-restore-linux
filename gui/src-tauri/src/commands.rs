@@ -631,6 +631,58 @@ pub fn set_art_key(state: State<'_, AppState>, key: String) -> Result<bool, Stri
     Ok(crate::artkey::load(&state.gui_config).is_some())
 }
 
+/// What Settings shows for IGDB: the saved client ID (never the secret), or none.
+#[tauri::command]
+pub fn igdb_status(state: State<'_, AppState>) -> Option<String> {
+    crate::editor::igdb::saved(&state.gui_config).map(|c| c.client_id)
+}
+
+/// Saves a Twitch application once Twitch has accepted it.
+#[tauri::command]
+pub async fn igdb_save(
+    state: State<'_, AppState>,
+    client_id: String,
+    secret: String,
+) -> Result<String, String> {
+    let creds = crate::editor::igdb::Creds {
+        client_id: client_id.trim().to_string(),
+        secret: secret.trim().to_string(),
+    };
+    if creds.client_id.is_empty() || creds.secret.is_empty() {
+        return Err("Enter both the client ID and the client secret.".to_string());
+    }
+    let file = state.gui_config.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::editor::igdb::verify(&creds)?;
+        crate::editor::igdb::save(&file, &creds)?;
+        Ok(creds.client_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn igdb_forget(state: State<'_, AppState>) -> Result<(), String> {
+    crate::editor::igdb::forget(&state.gui_config)
+}
+
+/// IGDB's games for a profile, to offer as suggestions.
+#[tauri::command]
+pub async fn igdb_find(
+    state: State<'_, AppState>,
+    name: String,
+    steam: Option<u64>,
+    gog: Option<u64>,
+) -> Result<Vec<crate::editor::igdb::Facts>, String> {
+    let creds = crate::editor::igdb::saved(&state.gui_config)
+        .ok_or("Save a Twitch application for IGDB in Settings first.")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::editor::igdb::find(&creds, &name, steam, gog).map_err(String::from)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub fn queue_update_builds(state: State<'_, AppState>, key: String) -> Result<(), String> {
     crate::review::queue_update_builds(&state.sessions, &key)

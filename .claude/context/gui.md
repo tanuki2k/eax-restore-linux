@@ -92,6 +92,15 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   the port and compare the bytes, so change them together. `build.rs` compares each game file with the
   built database and writes the rebuild through `database.rs`. Commands are plain
   functions in `editor_commands.rs` that `commands.rs` wraps. Editor mode is off by default.
+- **Fill from IGDB** (`src-tauri/src/editor/igdb.rs`, `components/form/IgdbPanel.svelte`, `components/IgdbSettings.svelte`; modelled on
+  Irori's IGDB client): each contributor registers their own free Twitch application and saves its client ID (in `gui.json`) and secret
+  (wallet, `artkey::IGDB`). Save checks the pair with Twitch first. The app token is in memory only. Requests are curl POSTs of Apicalypse
+  text, 250 ms apart, with the config on stdin so the secret never reaches a process list; a 401 renews the token once. `find` looks a
+  game up by Steam or GOG id first (`external_games`, sources 1 and 5), else by name. `released` is the earliest **Windows** (platform 6)
+  date, not IGDB's `first_release_date`, because the database means the first Windows release. The description is built in the database's
+  one-sentence pattern from modes, perspective, genre and franchise, and is left out when IGDB gives none of them. The panel only
+  suggests: nothing is written until ticked rows are applied. IGDB's terms: free for non-commercial use under the Twitch Developer
+  Service Agreement, 4 requests a second, caching allowed.
 - **Editor forms** (`src/components/form/`, `src/lib/form/`; design
   `docs/superpowers/specs/2026-12-08-gui-editor-profile-redesign-design.md`): the logic is pure
   TypeScript with tests — `layout.ts` (which tab and section holds each field; its test walks

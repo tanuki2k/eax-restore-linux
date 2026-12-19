@@ -1,11 +1,12 @@
 <script lang="ts">
   import Section from "./ui/Section.svelte";
   import { onMount } from "svelte";
-  import { fetchCovers, getArtKey, setArtKey } from "../lib/api";
+  import { fetchCovers, getArtKey, openUrl, setArtKey } from "../lib/api";
   import { artwork as t } from "../lib/strings";
   import Card from "./ui/Card.svelte";
   import Row from "./ui/Row.svelte";
   import Button from "./ui/Button.svelte";
+  import TextLink from "./ui/TextLink.svelte";
 
   let isSet = $state(false);
   let key = $state("");
@@ -60,7 +61,7 @@
         {/if}
       </form>
     </Row>
-    <p class="note">{t.sends}</p>
+    <p class="note">{t.sends} <TextLink onclick={() => openUrl(t.keyPage)}>{t.getKey}</TextLink></p>
   </Card>
   {#if note}<p class="mute" role="status">{note}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}

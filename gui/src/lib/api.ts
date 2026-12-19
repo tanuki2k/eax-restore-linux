@@ -332,6 +332,23 @@ export async function onCloseBlocked(cb: () => void): Promise<() => void> {
 export const getArtKey = (): Promise<boolean> => invoke("get_art_key");
 /** Saves the key, or removes it when blank. Resolves to whether one is set now. */
 export const setArtKey = (key: string): Promise<boolean> => invoke("set_art_key", { key });
+
+/** What IGDB says about a game, as suggestions for its profile. */
+export interface IgdbFacts {
+  id: number;
+  name: string;
+  url: string | null;
+  description: string | null;
+  released: string | null;
+  steam: number | null;
+  gog: number | null;
+}
+/** The saved Twitch application's client ID, or null. The secret never leaves the app. */
+export const igdbStatus = (): Promise<string | null> => invoke("igdb_status");
+/** Saves a Twitch application once Twitch accepts it. Returns the client ID. */
+export const igdbSave = (clientId: string, secret: string): Promise<string> => invoke("igdb_save", { clientId, secret });
+export const igdbForget = (): Promise<void> => invoke("igdb_forget");
+export const igdbFind = (name: string, steam: number | null, gog: number | null): Promise<IgdbFacts[]> => invoke("igdb_find", { name, steam, gog });
 /** Downloads covers no launcher has; resolves with how many arrived. */
 export const fetchCovers = (): Promise<number> => invoke("fetch_covers");
 /** This build's number as the sidebar shows it. */
