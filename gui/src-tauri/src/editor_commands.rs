@@ -156,6 +156,7 @@ pub fn fetch_covers(
             gog: r.gog,
             url: None,
             name: Some(r.name),
+            year: r.year.parse().ok(),
         })
         .filter(|w| {
             let shown = crate::artwork::cover_for_ids(home, w.steam, w.gog, w.name.as_deref());
@@ -163,6 +164,59 @@ pub fn fetch_covers(
         })
         .collect();
     Ok(crate::artwork::fetch(home, &wants, get, sgdb))
+}
+
+/// What a profile's cover is looked up by.
+fn want_of(
+    cfg: &Path,
+    home: &Path,
+    folder: &str,
+    id: &str,
+) -> Result<crate::artwork::Want, String> {
+    let r = games(cfg, home)?
+        .into_iter()
+        .find(|r| r.folder == folder && r.id == id)
+        .ok_or("That profile isn't in the list any more. Refresh the list and try again.")?;
+    Ok(crate::artwork::Want {
+        steam: r.steam,
+        gog: r.gog,
+        url: None,
+        name: Some(r.name),
+        year: r.year.parse().ok(),
+    })
+}
+
+/// The grids SteamGridDB rates best for a profile, previews already saved.
+pub fn cover_candidates(
+    cfg: &Path,
+    home: &Path,
+    folder: &str,
+    id: &str,
+    get: crate::artwork::Get,
+    sgdb: (&str, crate::artwork::GetAuth),
+) -> Result<Vec<crate::artwork::Candidate>, String> {
+    let w = want_of(cfg, home, folder, id)?;
+    crate::artwork::candidates(home, &w, get, sgdb).ok_or_else(|| {
+        "SteamGridDB has no covers for this game, or couldn't be reached.".to_string()
+    })
+}
+
+/// Keeps the chosen grid as the profile's cover.
+pub fn pick_cover(
+    cfg: &Path,
+    home: &Path,
+    folder: &str,
+    id: &str,
+    url: &str,
+    get: crate::artwork::Get,
+) -> Result<(), String> {
+    crate::artwork::pick(home, &want_of(cfg, home, folder, id)?, url, get)
+}
+
+/// Goes back to the automatic cover.
+pub fn reset_cover(cfg: &Path, home: &Path, folder: &str, id: &str) -> Result<(), String> {
+    crate::artwork::reset(home, &want_of(cfg, home, folder, id)?);
+    Ok(())
 }
 
 pub fn game(cfg: &Path, home: &Path, folder: &str, id: &str) -> Result<Value, String> {
@@ -209,15 +263,29 @@ pub fn move_game(cfg: &Path, home: &Path, id: &str, from: &str, to: &str) -> Res
     store::promote(&open(cfg, home)?, id, from, to)
 }
 
+/// Deletes a profile's file.
+pub fn delete_game(cfg: &Path, home: &Path, folder: &str, id: &str) -> Result<(), String> {
+    store::remove(&open(cfg, home)?, folder, id)
+}
+
 /// The games folder's `data/schema.json`, for the forms to be built from.
 pub fn schema(cfg: &Path, home: &Path) -> Result<Value, String> {
     store::schema(&open(cfg, home)?)
 }
 
 /// What's wrong with this game, as `path/with/slashes: message`. Writes nothing.
-pub fn validate(cfg: &Path, home: &Path, game: &Value) -> Result<Vec<String>, String> {
+pub fn validate(
+    cfg: &Path,
+    home: &Path,
+    folder: &str,
+    game: &Value,
+) -> Result<Vec<String>, String> {
     let h = open(cfg, home)?;
-    Ok(crate::editor::validate::errors(&store::schema(&h)?, game))
+    Ok(crate::editor::validate::errors_for(
+        &store::schema(&h)?,
+        game,
+        folder == "drafts",
+    ))
 }
 
 /// An installed game a new profile can be started from.
@@ -608,10 +676,10 @@ mod tests {
         let (_t, cfg, home) = setup();
         set_editor(&cfg, &home, true, None).unwrap();
         prepare(&cfg, &home, &|_| Ok(download())).unwrap();
-        let errs = validate(&cfg, &home, &serde_json::json!({"name": "x"})).unwrap();
+        let errs = validate(&cfg, &home, "games", &serde_json::json!({"name": "x"})).unwrap();
         assert!(errs.iter().any(|e| e.starts_with("(root): ")), "{errs:?}");
         let ok = serde_json::json!({"name": "x", "stores": {"steam": {"id": 1}}, "eax": {"api": "directsound3d"}});
-        assert!(validate(&cfg, &home, &ok).unwrap().is_empty());
+        assert!(validate(&cfg, &home, "games", &ok).unwrap().is_empty());
         assert!(!files::own_dir(&home).join("data/games/x.json").exists());
     }
 
@@ -620,7 +688,7 @@ mod tests {
         let (_t, cfg, home) = setup();
         let msg = "Editor mode is off. Turn it on in Settings.";
         assert_eq!(
-            validate(&cfg, &home, &serde_json::json!({})).unwrap_err(),
+            validate(&cfg, &home, "games", &serde_json::json!({})).unwrap_err(),
             msg
         );
         assert_eq!(schema(&cfg, &home).unwrap_err(), msg);

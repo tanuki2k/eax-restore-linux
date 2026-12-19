@@ -2,7 +2,7 @@
   import Select from "../components/ui/Select.svelte";
   import RatingSelect from "../components/ui/RatingSelect.svelte";
   import { onMount } from "svelte";
-  import { checkCovers } from "../lib/coverCheck";
+  import { checkCovers, forgetCoverCheck } from "../lib/coverCheck";
   import { fetchCovers, listGames, onLibraryStale, setFavourite, type GameCard as Card } from "../lib/api";
   import type { IconName } from "../lib/icons";
   import { applyFilters, clickSort, sortGames, type SortKey, type View } from "../lib/filter";
@@ -114,7 +114,7 @@
   <PageHeader title={strings.nav.library}>
     {#snippet actions()}
       <SearchBox bind:value={kept.query} label={library.search} />
-      <IconButton icon="refresh" spin={refreshing} label={library.scan} onclick={() => void load()} />
+      <IconButton icon="refresh" spin={refreshing} label={library.scan} onclick={() => void load().then(() => { forgetCoverCheck("library"); return checkCovers("library", fetchCovers, load); })} />
       <IconButton icon="add" label={addToLibrary.button} onclick={onadd} />
     {/snippet}
   </PageHeader>
@@ -154,13 +154,13 @@
       {:else if kept.layout === "list"}
         <RowList as="div">
           {#each shown as game (game.key)}
-            <GameCard {game} layout={kept.layout} onstar={star} {onopen} />
+            <GameCard {game} layout={kept.layout} coverScope="library" onstar={star} {onopen} />
           {/each}
         </RowList>
       {:else}
         <div class="grid" use:wholeGrid={{ min: 190, gap: 18 }}>
           {#each shown as game (game.key)}
-            <GameCard {game} layout={kept.layout} onstar={star} {onopen} />
+            <GameCard {game} layout={kept.layout} coverScope="library" onstar={star} {onopen} />
           {/each}
         </div>
       {/if}

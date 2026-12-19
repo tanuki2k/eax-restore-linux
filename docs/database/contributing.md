@@ -4,7 +4,7 @@ Pull requests that add or correct a game are welcome. Each game is one file name
 
 ## Where a game file lives
 
-A game goes in `data/games/`, or in `data/drafts/` while it's incomplete or doubtful. A new game has no `compatibility`, which means Unknown.
+A game goes in `data/games/`, or in `data/drafts/` while it's incomplete or doubtful. A draft may leave out `stores`, or `exe` and `marker_files`; a game in `data/games/` needs one or the other. A new game has no `compatibility`, which means Unknown.
 
 Set `compatibility` only after you've played the game with the fix on a real install. The [database overview](database-overview.md#compatibility) explains how to choose between `verified` and `playable`. A `playable` game needs an `eax.problem` saying what sounds wrong, and the build stops without one.
 

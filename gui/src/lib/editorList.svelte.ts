@@ -1,4 +1,5 @@
-import { editorGames, editorStale, getEditor, prepareEditor, rebuildDatabase } from "./api";
+import { editorGames, editorStale, fetchEditorCovers, getEditor, prepareEditor, rebuildDatabase } from "./api";
+import { checkCovers, forgetCoverCheck } from "./coverCheck";
 import type { EditorGroup, EditorRow, EditorSort } from "./editor";
 
 /** What the Editor's front page and its profile pages share: the profiles and the state of the files behind them. */
@@ -10,6 +11,7 @@ export const ed = $state({
   stale: [] as string[],
   branch: null as string | null,
   rebuilding: false,
+  refreshing: false,
   rebuilt: false,
   adding: false,
   // Kept here so the search is still there after a trip to the Library.
@@ -45,6 +47,23 @@ export async function refreshRows() {
     ed.rows = await editorGames();
   } catch (e) {
     ed.error = String(e);
+  }
+}
+
+/** The refresh button: re-read the profile files, so new ones show without reopening the app. An open profile isn't touched. */
+export async function rescanList() {
+  ed.refreshing = true;
+  try {
+    ed.rows = await editorGames();
+    ed.stale = ed.tools ? await editorStale() : [];
+    ed.error = null;
+    // A new or renamed profile has no cover yet, so look again rather than wait for the app to reopen.
+    forgetCoverCheck("editor");
+    void checkCovers("editor", fetchEditorCovers, refreshRows);
+  } catch (e) {
+    ed.error = String(e);
+  } finally {
+    ed.refreshing = false;
   }
 }
 

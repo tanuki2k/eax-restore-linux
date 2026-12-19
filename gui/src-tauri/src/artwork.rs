@@ -50,12 +50,21 @@ pub fn poster_for(e: &Entry, home: &Path) -> Option<PathBuf> {
         steam_art_for(e, home),
         e.path.as_deref().and_then(|p| heroic_cover(home, p, false)),
         cached(home, &Want::of(e, home)),
+        pinned(home, &Want::of(e, home)),
     )
 }
 
 /// The order every cover follows: Steam's real art, then Heroic's poster, then
 /// a cover kept by `covers`, and last Steam's generated stand-in.
-fn best(steam: Option<PathBuf>, heroic: Option<PathBuf>, kept: Option<PathBuf>) -> Option<PathBuf> {
+fn best(
+    steam: Option<PathBuf>,
+    heroic: Option<PathBuf>,
+    kept: Option<PathBuf>,
+    pinned: bool,
+) -> Option<PathBuf> {
+    if pinned && kept.is_some() {
+        return kept;
+    }
     if let Some(art) = steam.as_ref().filter(|p| !is_stand_in(p)) {
         return Some(art.clone());
     }
@@ -75,11 +84,13 @@ pub fn cover_for_ids(
         gog,
         url: None,
         name: name.map(str::to_string),
+        year: None,
     };
     best(
         steam.and_then(|id| steam_cover(home, id)),
         None,
         cached(home, &want),
+        pinned(home, &want),
     )
 }
 
@@ -133,6 +144,9 @@ fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
 /// asked again daily, since Steam's art turns up late for new releases; one with
 /// only a name or a GOG id waits a week.
 const RETRY_STEAM: Duration = Duration::from_secs(24 * 3600);
+/// What a "found nothing" marker holds. A marker from before the lookup learned a new trick (more sizes, name
+/// matching) holds something else and is ignored, so those games get another go at once rather than after the wait.
+const LOOKUP: &[u8] = b"2";
 const RETRY_OTHER: Duration = Duration::from_secs(7 * 24 * 3600);
 
 /// The store ids a game's cover can be found by.
@@ -145,6 +159,8 @@ pub struct Want {
     pub url: Option<String>,
     /// The game's name, for a SteamGridDB search when there is no Steam id.
     pub name: Option<String>,
+    /// The release year, to tell apart games that share a name.
+    pub year: Option<u16>,
 }
 
 impl Want {
@@ -155,6 +171,11 @@ impl Want {
             gog: stores.and_then(|s| s.gog.as_ref()).map(|s| s.id),
             url: e.path.as_deref().and_then(|p| heroic_poster_url(home, p)),
             name: Some(e.name.clone()),
+            year: e
+                .game
+                .as_ref()
+                .and_then(|g| g.released.get(..4))
+                .and_then(|y| y.parse().ok()),
         }
     }
 
@@ -194,6 +215,12 @@ pub fn dir(home: &Path) -> PathBuf {
     home.join(".local/share/eax-restore-linux/covers")
 }
 
+/// A cover the player chose, which no later lookup replaces.
+pub fn pinned(home: &Path, w: &Want) -> bool {
+    w.stem()
+        .is_some_and(|s| dir(home).join(format!("{s}.pinned")).exists())
+}
+
 pub fn cached(home: &Path, w: &Want) -> Option<PathBuf> {
     let path = dir(home).join(format!("{}.jpg", w.stem()?));
     fs::metadata(&path)
@@ -213,12 +240,17 @@ pub fn needs_cover(home: &Path, shown: Option<&Path>, w: &Want, has_key: bool) -
 pub fn needs_download(home: &Path, w: &Want, has_key: bool) -> bool {
     let Some(stem) = w.stem() else { return false };
     let folder = dir(home);
+    if pinned(home, w) {
+        return false;
+    }
     if cached(home, w).is_some() && !(has_key && is_wide(home, w)) {
         return false;
     }
-    let tried = fs::metadata(folder.join(format!("{stem}.none")))
+    let marker = folder.join(format!("{stem}.none"));
+    let tried = fs::metadata(&marker)
         .and_then(|m| m.modified())
-        .ok();
+        .ok()
+        .filter(|_| fs::read(&marker).is_ok_and(|b| b == LOOKUP));
     tried.is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > w.retry_after())
 }
 
@@ -298,7 +330,9 @@ const SPACING: Duration = if cfg!(test) {
 };
 
 const SGDB: &str = "https://www.steamgriddb.com/api/v2";
-const SGDB_QUERY: &str = "?dimensions=600x900&types=static&limit=10";
+// Tall static jpg and png grids in the three portrait sizes SteamGridDB has, without the adult, joke or flashing ones.
+// Asking for the formats here, not skipping the rest afterwards, keeps a page of webp art from hiding the png and jpg.
+const SGDB_QUERY: &str = "?dimensions=600x900,660x930,342x482&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
 
 /// Percent-encodes a name for a URL path.
 fn encode(s: &str) -> String {
@@ -312,36 +346,92 @@ fn encode(s: &str) -> String {
         .collect()
 }
 
-/// The address of the best tall grid in a SteamGridDB list: a jpg over a png.
-fn best_grid(body: &[u8]) -> Option<String> {
-    let json: Value = serde_json::from_slice(body).ok()?;
-    let urls: Vec<&str> = json["data"]
-        .as_array()?
-        .iter()
-        .filter_map(|g| g["url"].as_str())
-        .collect();
-    let ends = |u: &str, exts: &[&str]| {
-        let u = u.to_ascii_lowercase();
-        exts.iter().any(|e| u.ends_with(e))
-    };
-    // Only jpg and png are kept as covers; the app can't show anything else.
-    urls.iter()
-        .find(|u| ends(u, &[".jpg", ".jpeg"]))
-        .or_else(|| urls.iter().find(|u| ends(u, &[".png"])))
-        .map(|u| u.to_string())
+/// One SteamGridDB grid: the full image, its small preview and its votes.
+struct Grid {
+    url: String,
+    thumb: Option<String>,
+    score: i64,
 }
 
-/// A tall cover from SteamGridDB: by Steam id when there is one, else by the
-/// game's name, taking only a result whose name is exactly ours and is the
-/// only one with that name. No answer at all sets `failed`, so the game isn't
-/// written off for a week over a bad key or a dropped connection.
-fn sgdb_cover(
-    w: &Want,
-    key: &str,
-    auth: GetAuth,
-    image: &dyn Fn(&str) -> Option<Vec<u8>>,
-    failed: &Cell<bool>,
-) -> Option<Vec<u8>> {
+/// A SteamGridDB list's jpg and png grids, best first: by the community's
+/// score (or upvotes less downvotes), and in the list's own order among equals.
+/// SteamGridDB doesn't say which platform art is from, so the votes are the
+/// only guide to a cover that suits the PC game.
+fn ranked_grids(body: &[u8]) -> Vec<Grid> {
+    let Ok(json) = serde_json::from_slice::<Value>(body) else {
+        return vec![];
+    };
+    let mut grids: Vec<Grid> = json["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|g| {
+            let url = g["url"].as_str()?;
+            // Only jpg and png are kept as covers; the app can't show anything else.
+            let lower = url.to_ascii_lowercase();
+            [".jpg", ".jpeg", ".png"]
+                .iter()
+                .any(|e| lower.ends_with(e))
+                .then_some(())?;
+            let score = g["score"]
+                .as_i64()
+                .or_else(|| Some(g["upvotes"].as_i64()? - g["downvotes"].as_i64().unwrap_or(0)))
+                .unwrap_or(0);
+            Some(Grid {
+                url: url.to_string(),
+                thumb: g["thumb"].as_str().map(str::to_string),
+                score,
+            })
+        })
+        .collect();
+    grids.sort_by_key(|g| std::cmp::Reverse(g.score));
+    grids
+}
+
+/// A title boiled down to what makes it the same game: letters and digits only, with
+/// "&" read as "and", marks like ™ ignored and a leading "the" dropped. SteamGridDB writes
+/// "Brothers in Arms: Road to Hill 30™" where a profile says "Brothers in Arms: Road to Hill 30".
+fn plain_title(t: &str) -> String {
+    let lower = t.to_lowercase().replace('&', " and ");
+    let words: Vec<String> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect();
+    let words = match words.split_first() {
+        Some((first, rest)) if first == "the" && !rest.is_empty() => rest,
+        _ => &words[..],
+    };
+    words.concat()
+}
+
+/// The one game among those sharing a name, or None when it can't be told which.
+/// A common title ("Alias") has several; the release year settles it when exactly
+/// one of them came out that year.
+fn pick_by_year(same_name: &[&Value], year: Option<u16>) -> Option<u64> {
+    if let [only] = same_name {
+        return only["id"].as_u64();
+    }
+    let year = i64::from(year?);
+    // SteamGridDB gives a release as seconds since 1970; 365.2425 days a year is close enough to name the year.
+    let released_in = |g: &&Value| {
+        g["release_date"]
+            .as_i64()
+            .is_some_and(|t| 1970 + t.div_euclid(31_556_952) == year)
+    };
+    let mut same_year = same_name.iter().copied().filter(released_in);
+    let (first, rest) = (same_year.next()?, same_year.next());
+    if rest.is_some() {
+        return None;
+    }
+    first["id"].as_u64()
+}
+
+/// A game's tall grids on SteamGridDB, best first: by Steam id when it has one and
+/// SteamGridDB knows it, otherwise by name, taking the one result whose title matches
+/// ours (the release year settles several). No answer at all sets `failed`, so the game
+/// isn't written off for a week over a bad key or a dropped connection.
+fn sgdb_grids(w: &Want, key: &str, auth: GetAuth, failed: &Cell<bool>) -> Option<Vec<Grid>> {
     let ask = |url: &str| match auth(url, key) {
         Ok(body) => Some(body),
         Err(Lost::Gone) => None,
@@ -350,29 +440,38 @@ fn sgdb_cover(
             None
         }
     };
-    let list_url = match (w.steam, w.name.as_deref()) {
-        (Some(id), _) => format!("{SGDB}/grids/steam/{id}{SGDB_QUERY}"),
-        (None, Some(name)) => {
-            let found = ask(&format!("{SGDB}/search/autocomplete/{}", encode(name)))?;
-            let json: Value = serde_json::from_slice(&found).ok()?;
-            let ids: Vec<u64> = json["data"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|g| {
-                    g["name"]
-                        .as_str()
-                        .is_some_and(|n| n.eq_ignore_ascii_case(name))
-                })
-                .filter_map(|g| g["id"].as_u64())
-                .collect();
-            let [id] = ids[..] else { return None };
-            format!("{SGDB}/grids/game/{id}{SGDB_QUERY}")
-        }
-        _ => return None,
-    };
-    let url = best_grid(&ask(&list_url)?)?;
-    image(&url).filter(|b| is_image(b))
+    let grids_at = |url: String| Some(ranked_grids(&ask(&url)?)).filter(|g| !g.is_empty());
+    // A Steam id SteamGridDB hasn't linked (a delisted app, say) answers "not found", and the name may still find it.
+    if let Some(grids) = w
+        .steam
+        .and_then(|id| grids_at(format!("{SGDB}/grids/steam/{id}{SGDB_QUERY}")))
+    {
+        return Some(grids);
+    }
+    let name = w.name.as_deref()?;
+    let found = ask(&format!("{SGDB}/search/autocomplete/{}", encode(name)))?;
+    let json: Value = serde_json::from_slice(&found).ok()?;
+    let ours = plain_title(name);
+    let same_name: Vec<&Value> = json["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|g| g["name"].as_str().is_some_and(|n| plain_title(n) == ours))
+        .collect();
+    let id = pick_by_year(&same_name, w.year)?;
+    grids_at(format!("{SGDB}/grids/game/{id}{SGDB_QUERY}"))
+}
+
+/// The best-scored tall cover from SteamGridDB.
+fn sgdb_cover(
+    w: &Want,
+    key: &str,
+    auth: GetAuth,
+    image: &dyn Fn(&str) -> Option<Vec<u8>>,
+    failed: &Cell<bool>,
+) -> Option<Vec<u8>> {
+    let best = sgdb_grids(w, key, auth, failed)?.into_iter().next()?;
+    image(&best.url).filter(|b| is_image(b))
 }
 
 /// The config curl reads on stdin, so the key never shows in the process
@@ -443,6 +542,99 @@ fn download(
     (header, failed.get())
 }
 
+/// A grid the player can choose from: where its preview is kept, the full
+/// image's address and its votes.
+pub struct Candidate {
+    pub thumb: PathBuf,
+    pub url: String,
+    pub score: i64,
+}
+
+/// How many grids the picker offers.
+const OFFERED: usize = 12;
+
+/// The best-scored tall grids SteamGridDB has for a game, best first, with
+/// their previews saved under `covers/candidates` (the window can't load a
+/// remote picture). `None` when SteamGridDB couldn't be asked or has no match.
+pub fn candidates(
+    home: &Path,
+    w: &Want,
+    get: Get,
+    sgdb: (&str, GetAuth),
+) -> Option<Vec<Candidate>> {
+    let (key, auth) = sgdb;
+    let failed = Cell::new(false);
+    let grids = sgdb_grids(w, key, auth, &failed)?;
+    let folder = dir(home).join("candidates");
+    fs::create_dir_all(&folder).ok()?;
+    let mut out = vec![];
+    for g in grids.into_iter().take(OFFERED) {
+        let preview = g.thumb.as_deref().unwrap_or(&g.url);
+        let ext = Path::new(preview)
+            .extension()
+            .and_then(|e| e.to_str())
+            .filter(|e| e.chars().all(|c| c.is_ascii_alphanumeric()) && e.len() <= 4)
+            .unwrap_or("jpg");
+        let hash: String = Sha256::digest(g.url.as_bytes())
+            .iter()
+            .take(8)
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let thumb = folder.join(format!("{hash}.{ext}"));
+        if !usable(&thumb) {
+            let Some(bytes) = get(preview).ok().filter(|b| is_image(b)) else {
+                continue;
+            };
+            if !write_whole(&thumb, &bytes) {
+                continue;
+            }
+        }
+        out.push(Candidate {
+            thumb,
+            url: g.url,
+            score: g.score,
+        });
+    }
+    Some(out)
+}
+
+/// Keeps the grid the player chose as the game's cover, marked so no later
+/// lookup replaces it. Only an address SteamGridDB itself offered is taken.
+pub fn pick(home: &Path, w: &Want, url: &str, get: Get) -> Result<(), String> {
+    let stem = w
+        .stem()
+        .ok_or("This game has nothing to keep a cover under.")?;
+    if !url.starts_with("https://cdn2.steamgriddb.com/")
+        && !url.starts_with("https://cdn.steamgriddb.com/")
+    {
+        return Err(
+            "That cover didn't come from SteamGridDB, so it wasn't used. Choose another one."
+                .to_string(),
+        );
+    }
+    let bytes = get(url)
+        .ok()
+        .filter(|b| is_image(b))
+        .ok_or("Couldn't download that cover. Check your connection and try again.")?;
+    let folder = dir(home);
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    if !write_whole(&folder.join(format!("{stem}.jpg")), &bytes) {
+        return Err("Couldn't save that cover to the profile. Try again.".to_string());
+    }
+    let _ = fs::remove_file(folder.join(format!("{stem}.none")));
+    let _ = fs::remove_file(folder.join(format!("{stem}.wide")));
+    fs::write(folder.join(format!("{stem}.pinned")), b"").map_err(|e| e.to_string())
+}
+
+/// Gives up a kept cover, chosen or not, so the next lookup picks again.
+pub fn reset(home: &Path, w: &Want) {
+    let Some(stem) = w.stem() else { return };
+    let folder = dir(home);
+    for ext in ["jpg", "pinned", "wide", "none"] {
+        let _ = fs::remove_file(folder.join(format!("{stem}.{ext}")));
+    }
+}
+
 /// Forgets every "found nothing" marker, so a newly saved key gets a fresh go
 /// at games that were given up on before it existed. Covers are kept.
 pub fn forget_misses(home: &Path) {
@@ -482,7 +674,7 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
         // A failed SteamGridDB request says nothing about the game, so it's tried again.
         _ if failed => false,
         _ => {
-            let _ = fs::write(folder.join(format!("{stem}.none")), b"");
+            let _ = fs::write(folder.join(format!("{stem}.none")), LOOKUP);
             false
         }
     }
@@ -636,7 +828,7 @@ mod tests {
     }
 
     const GRIDS_7: &str =
-        "https://www.steamgriddb.com/api/v2/grids/steam/7?dimensions=600x900&types=static&limit=10";
+        "https://www.steamgriddb.com/api/v2/grids/steam/7?dimensions=600x900,660x930,342x482&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
     const GRID_JPG: &str = "https://cdn.steamgriddb.com/grid/a.jpg";
     const GRID_PNG: &str = "https://cdn.steamgriddb.com/grid/b.png";
 
@@ -664,7 +856,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
         let grids: &[u8] =
-            br#"{"success":true,"data":[{"url":"https://cdn.steamgriddb.com/grid/b.png"},{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
+            br#"{"success":true,"data":[{"url":"https://cdn.steamgriddb.com/grid/b.png","score":1},{"url":"https://cdn.steamgriddb.com/grid/a.jpg","score":4}]}"#;
         let got = with_key(
             home.path(),
             &[want(Some(7), None)],
@@ -676,11 +868,106 @@ mod tests {
         );
         assert_eq!(got, 1);
         assert_eq!(*b.borrow(), [format!("{GRIDS_7} K")]);
-        // The jpg is chosen over the earlier png, and the header is never downloaded.
+        // The higher-scored jpg is chosen over the earlier png, and the header is never downloaded.
         assert_eq!(*a.borrow(), [STEAM_COVER, GRID_JPG]);
         let w = want(Some(7), None);
         assert!(!dir(home.path()).join("steam-7.wide").exists());
         assert!(cached(home.path(), &w).is_some());
+    }
+
+    #[test]
+    fn grids_are_ranked_by_score_whatever_their_format_or_order() {
+        let list: &[u8] = br#"{"data":[
+            {"url":"https://x/low.jpg","score":2},
+            {"url":"https://x/votes.png","upvotes":9,"downvotes":2},
+            {"url":"https://x/top.png","score":8},
+            {"url":"https://x/anim.webp","score":99},
+            {"url":"https://x/tie.jpg","score":8}]}"#;
+        let urls: Vec<_> = ranked_grids(list).into_iter().map(|g| g.url).collect();
+        // The webp is dropped, the png outranks jpgs on score, and a tie keeps list order.
+        assert_eq!(
+            urls,
+            [
+                "https://x/top.png",
+                "https://x/tie.jpg",
+                "https://x/votes.png",
+                "https://x/low.jpg"
+            ]
+        );
+        assert_eq!(
+            ranked_grids(list).first().map(|g| g.url.as_str()),
+            Some("https://x/top.png")
+        );
+        assert!(SGDB_QUERY.contains("nsfw=false&humor=false&epilepsy=false"));
+    }
+
+    #[test]
+    fn a_chosen_cover_is_kept_and_never_replaced_by_a_lookup() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        let asked = RefCell::new(vec![]);
+        pick(home.path(), &w, GRID_PNG, &net(&[(GRID_PNG, JPEG)], &asked)).unwrap();
+        assert!(pinned(home.path(), &w));
+        assert!(cached(home.path(), &w).is_some());
+        // Even with a key and a better-scored grid on offer, nothing is asked or saved.
+        let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
+        let grids: &[u8] =
+            br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg","score":99}]}"#;
+        let got = with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(GRID_JPG, JPEG)], &a),
+            &api(&[(GRIDS_7, grids)], &b),
+        );
+        assert_eq!(got, 0);
+        assert!(a.borrow().is_empty() && b.borrow().is_empty());
+        // Resetting hands it back to the lookup.
+        reset(home.path(), &w);
+        assert!(!pinned(home.path(), &w) && cached(home.path(), &w).is_none());
+    }
+
+    #[test]
+    fn only_a_steamgriddb_picture_can_be_chosen() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        let err = pick(
+            home.path(),
+            &want(Some(7), None),
+            "https://example.com/a.jpg",
+            &net(&[("https://example.com/a.jpg", JPEG)], &asked),
+        );
+        assert!(err.is_err() && asked.borrow().is_empty());
+    }
+
+    #[test]
+    fn the_picker_lists_the_best_scored_grids_with_their_previews() {
+        let home = tempfile::tempdir().unwrap();
+        let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
+        let grids: &[u8] = br#"{"data":[
+            {"url":"https://cdn.steamgriddb.com/grid/low.jpg","thumb":"https://cdn.steamgriddb.com/thumb/low.jpg","score":1},
+            {"url":"https://cdn.steamgriddb.com/grid/top.jpg","thumb":"https://cdn.steamgriddb.com/thumb/top.jpg","score":9}]}"#;
+        let got = candidates(
+            home.path(),
+            &want(Some(7), None),
+            &net(
+                &[
+                    ("https://cdn.steamgriddb.com/thumb/low.jpg", JPEG),
+                    ("https://cdn.steamgriddb.com/thumb/top.jpg", JPEG),
+                ],
+                &a,
+            ),
+            ("K", &api(&[(GRIDS_7, grids)], &b)),
+        )
+        .unwrap();
+        let urls: Vec<_> = got.iter().map(|c| c.url.as_str()).collect();
+        assert_eq!(
+            urls,
+            [
+                "https://cdn.steamgriddb.com/grid/top.jpg",
+                "https://cdn.steamgriddb.com/grid/low.jpg"
+            ]
+        );
+        assert!(got.iter().all(|c| usable(&c.thumb)));
     }
 
     #[test]
@@ -749,9 +1036,10 @@ mod tests {
             gog: None,
             url: None,
             name: Some("DS9".into()),
+            year: None,
         };
         let search = "https://www.steamgriddb.com/api/v2/search/autocomplete/DS9";
-        let grids = "https://www.steamgriddb.com/api/v2/grids/game/2?dimensions=600x900&types=static&limit=10";
+        let grids = "https://www.steamgriddb.com/api/v2/grids/game/2?dimensions=600x900,660x930,342x482&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
         let hits: &[u8] = br#"{"data":[{"id":2,"name":"DS9"}]}"#;
         let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
         let got = with_key(
@@ -772,11 +1060,12 @@ mod tests {
             gog: Some(5),
             url: None,
             name: Some("Deus Ex".into()),
+            year: None,
         };
         let search = "https://www.steamgriddb.com/api/v2/search/autocomplete/Deus%20Ex";
         let hits: &[u8] =
             br#"{"data":[{"id":1,"name":"Deus Ex: Human Revolution"},{"id":2,"name":"deus ex"}]}"#;
-        let grids2 = "https://www.steamgriddb.com/api/v2/grids/game/2?dimensions=600x900&types=static&limit=10";
+        let grids2 = "https://www.steamgriddb.com/api/v2/grids/game/2?dimensions=600x900,660x930,342x482&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
         let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
         let asked = RefCell::new(vec![]);
         let got = with_key(
@@ -801,6 +1090,82 @@ mod tests {
             &api(&[(search, miss)], &RefCell::new(vec![])),
         );
         assert_eq!(got, 0);
+    }
+
+    #[test]
+    fn titles_match_whatever_the_marks_and_punctuation() {
+        let same = |a: &str, b: &str| plain_title(a) == plain_title(b);
+        assert!(same(
+            "Brothers in Arms: Road to Hill 30",
+            "Brothers in Arms\u{2122}: Road to Hill 30"
+        ));
+        assert!(same("Hellgate: London", "HELLGATE: LONDON"));
+        assert!(same("Tom & Jerry", "Tom and Jerry"));
+        assert!(same(
+            "The Lord of the Rings: The Battle for Middle-earth",
+            "Lord of the Rings, The Battle for Middle\u{2011}earth"
+        ));
+        assert!(!same("Prey", "Prey 2"));
+        assert!(!same("The", ""));
+    }
+
+    #[test]
+    fn a_steam_id_steamgriddb_lacks_falls_back_to_the_name() {
+        let home = tempfile::tempdir().unwrap();
+        let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
+        let w = Want {
+            name: Some("Alias".into()),
+            year: Some(2004),
+            ..want(Some(7), None)
+        };
+        let search = "https://www.steamgriddb.com/api/v2/search/autocomplete/Alias";
+        let hits: &[u8] = br#"{"data":[{"id":5,"name":"Alias\u2122","release_date":1087200000},{"id":6,"name":"Alias","release_date":1578000000}]}"#;
+        let grids = format!("https://www.steamgriddb.com/api/v2/grids/game/5{SGDB_QUERY}");
+        let list: &[u8] =
+            br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg","score":3}]}"#;
+        // The steam endpoint isn't in the list, so it answers "not found".
+        let got = with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(GRID_JPG, JPEG)], &a),
+            &api(&[(search, hits), (grids.as_str(), list)], &b),
+        );
+        assert_eq!(got, 1);
+        assert!(cached(home.path(), &w).is_some());
+    }
+
+    #[test]
+    fn a_marker_from_an_older_lookup_is_ignored() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        fs::create_dir_all(dir(home.path())).unwrap();
+        let marker = dir(home.path()).join("steam-7.none");
+        put(&marker, LOOKUP);
+        assert!(!needs_download(home.path(), &w, true));
+        put(&marker, b"");
+        assert!(needs_download(home.path(), &w, true));
+    }
+
+    #[test]
+    fn a_common_name_is_settled_by_the_release_year() {
+        let hits = |body: &'static str| serde_json::from_str::<Value>(body).unwrap();
+        // 2004-06-14 and 2020-01-01 as seconds since 1970.
+        let list = hits(
+            r#"{"data":[{"id":1,"release_date":1578000000},{"id":2,"release_date":1087200000},{"id":3}]}"#,
+        );
+        let all: Vec<&Value> = list["data"].as_array().unwrap().iter().collect();
+        assert_eq!(pick_by_year(&all, Some(2004)), Some(2));
+        assert_eq!(pick_by_year(&all, Some(2020)), Some(1));
+        // No year on our side, no match that year, or two that year: nothing is guessed.
+        assert_eq!(pick_by_year(&all, None), None);
+        assert_eq!(pick_by_year(&all, Some(1999)), None);
+        let twins = hits(
+            r#"{"data":[{"id":1,"release_date":1087200000},{"id":2,"release_date":1090000000}]}"#,
+        );
+        let twins: Vec<&Value> = twins["data"].as_array().unwrap().iter().collect();
+        assert_eq!(pick_by_year(&twins, Some(2004)), None);
+        // A lone result needs no year.
+        assert_eq!(pick_by_year(&all[2..], None), Some(3));
     }
 
     #[test]
@@ -876,6 +1241,7 @@ mod tests {
             gog: Some(5),
             url: None,
             name: Some("Prey".into()),
+            year: None,
         };
         let search = "https://www.steamgriddb.com/api/v2/search/autocomplete/Prey";
         let hits: &[u8] = br#"{"data":[{"id":1,"name":"Prey"},{"id":2,"name":"Prey"}]}"#;
@@ -891,9 +1257,15 @@ mod tests {
     #[test]
     fn a_png_is_used_when_a_webp_comes_first() {
         let list: &[u8] = br#"{"data":[{"url":"https://x/a.webp"},{"url":"https://x/b.png"}]}"#;
-        assert_eq!(best_grid(list).as_deref(), Some("https://x/b.png"));
+        assert_eq!(
+            ranked_grids(list).first().map(|g| g.url.as_str()),
+            Some("https://x/b.png")
+        );
         let only_webp: &[u8] = br#"{"data":[{"url":"https://x/a.webp"}]}"#;
-        assert_eq!(best_grid(only_webp), None);
+        assert_eq!(
+            ranked_grids(only_webp).first().map(|g| g.url.as_str()),
+            None
+        );
     }
 
     #[test]
@@ -959,6 +1331,7 @@ mod tests {
             gog,
             url: None,
             name: None,
+            year: None,
         }
     }
 
@@ -1126,6 +1499,7 @@ mod tests {
             gog: None,
             url: Some("https://images.gog.com/p.jpg?namespace=gamesdb".into()),
             name: None,
+            year: None,
         };
         let got = fetch(
             home.path(),
@@ -1158,6 +1532,7 @@ mod tests {
             gog: None,
             url: Some("https://images.gog.com/p.jpg".into()),
             name: None,
+            year: None,
         };
         assert!(cached(home.path(), &w).is_none());
         assert!(needs_download(home.path(), &w, false));
@@ -1277,7 +1652,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let age = |w: &Want, days: u64| {
             let marker = dir(home.path()).join(format!("{}.none", w.stem().unwrap()));
-            put(&marker, b"");
+            put(&marker, LOOKUP);
             let then = SystemTime::now() - Duration::from_secs(days * 24 * 3600);
             fs::File::options()
                 .write(true)

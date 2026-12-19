@@ -229,7 +229,7 @@ pub fn save(home: &Home, folder: &str, id: &str, game: &Value) -> Result<Saved, 
     std::fs::write(&p, &json).map_err(|e| e.to_string())?;
     let written: Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
     let errors = match schema(home) {
-        Ok(s) => validate::errors(&s, &written),
+        Ok(s) => validate::errors_for(&s, &written, folder == "drafts"),
         Err(e) => vec![e],
     };
     Ok(Saved { errors, json })
@@ -259,6 +259,16 @@ pub fn new_stub(
     }
     let game = serde_json::json!({"name": name, "stores": stores, "eax": {"api": "directsound3d"}});
     save(home, "games", id, &game)
+}
+
+/// Deletes a game file. Nothing else refers to it by path, so it's the file alone;
+/// a tracked one can be got back from git.
+pub fn remove(home: &Home, folder: &str, id: &str) -> Result<(), String> {
+    let p = path(home, folder, id)?;
+    if !p.is_file() {
+        return Err(format!("There's no {id} profile."));
+    }
+    std::fs::remove_file(p).map_err(|e| e.to_string())
 }
 
 /// Moves a game file between `games` and `drafts`. `git mv` when git tracks
@@ -302,6 +312,17 @@ mod tests {
     use super::*;
     use serde_json::json;
     use std::path::Path;
+
+    #[test]
+    fn a_profile_can_be_deleted_once_and_only_by_a_valid_name() {
+        let (_t, home) = world();
+        assert!(remove(&home, "drafts", "beta").is_ok());
+        assert!(remove(&home, "drafts", "beta")
+            .unwrap_err()
+            .contains("no beta profile"));
+        assert!(remove(&home, "games", "../schema").is_err());
+        assert!(path(&home, "games", "alpha").unwrap().is_file());
+    }
 
     const BAD_ID: &str = "That isn't a valid file name. Use lowercase letters, numbers and dashes.";
 

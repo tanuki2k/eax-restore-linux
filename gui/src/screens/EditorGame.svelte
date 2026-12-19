@@ -23,6 +23,8 @@
   import Segmented from "../components/ui/Segmented.svelte";
   import JsonView from "../components/form/JsonView.svelte";
   import SidePanel from "../components/form/SidePanel.svelte";
+  import CoverPicker from "../components/form/CoverPicker.svelte";
+  import DeleteProfile from "../components/form/DeleteProfile.svelte";
   import type { Question } from "../lib/form/ctx";
   import { unsavedFields } from "../lib/form/marks";
   import EditorBanner from "../components/EditorBanner.svelte";
@@ -40,6 +42,8 @@
   let preview: EditorPreview | null = $state(null);
   let problems: string[] | null = $state(null);
   let saved = $state(false);
+  let choosingCover = $state(false);
+  let deleting = $state(false);
   let tools = $state(false);
 
   // The form edits this object in place; the JSON view edits `text`. Switching converts one into the other.
@@ -59,6 +63,10 @@
   $effect(() => {
     guard.dirty = dirty;
     return () => (guard.dirty = false);
+  });
+  $effect(() => {
+    guard.save = loaded ? write : null;
+    return () => (guard.save = null);
   });
   $effect(() => {
     guard.problems = liveProblems.length;
@@ -123,7 +131,7 @@
     timer = setTimeout(async () => {
       const mine = ++askedFor;
       try {
-        const found = await editorValidate(prune(game));
+        const found = await editorValidate(folder, prune(game));
         // A slower, older answer mustn't replace a newer one.
         if (mine === askedFor) liveProblems = found;
       } catch {
@@ -186,7 +194,7 @@
     }
   }
 
-  async function write() {
+  async function write(): Promise<boolean> {
     try {
       const r = await editorSave(folder, id, view === "form" ? prune(game) : JSON.parse(text));
       problems = r.errors;
@@ -200,9 +208,11 @@
       preview = null;
       error = null;
       void refreshRows();
+      return true;
     } catch (e) {
       error = String(e);
       preview = null;
+      return false;
     }
   }
 
@@ -257,6 +267,7 @@
           />
         {/if}
         {#if saved}<span class="saved" role="status">{t.saved}</span>{/if}
+        <Button kind="danger" disabled={!loaded} onclick={() => (deleting = true)}>{t.form.del.button}</Button>
         {#if folder === "games"}<Button disabled={!loaded || dirty} title={dirty ? t.submitSaveFirst : ""} onclick={onsubmit}>{t.submitProfile}</Button>{/if}
         <Button kind="primary" disabled={!loaded} onclick={ask}>{t.save}</Button>
       {/snippet}
@@ -278,6 +289,12 @@
   {/snippet}
 
   {#if !loaded && !error}<p class="mute pad">{t.loading}</p>{/if}
+  {#if deleting}
+    <DeleteProfile {folder} {id} name={card.name} onclose={() => (deleting = false)} ondeleted={async () => { deleting = false; await refreshRows(); onback(); }} />
+  {/if}
+  {#if choosingCover}
+    <CoverPicker {folder} {id} onclose={() => (choosingCover = false)} ondone={() => { choosingCover = false; void refreshRows(); }} />
+  {/if}
   {#if error}<p class="error pad" role="alert">{error}</p>{/if}
 
   {#if loaded}
@@ -298,7 +315,7 @@
           {@render written()}
         </div>
         <aside class="side">
-          <SidePanel view={sideView} onview={setSideView} onhide={() => hideSide(true)} {card} {stores} onstore={(k) => (previewStore = k)} {cover} json={fileText} file={`${id}.json`} bar={narrow} />
+          <SidePanel view={sideView} onview={setSideView} onhide={() => hideSide(true)} {card} {stores} onstore={(k) => (previewStore = k)} {cover} json={fileText} file={`${id}.json`} bar={narrow} onchangecover={() => (choosingCover = true)} />
         </aside>
       </div>
     {:else}

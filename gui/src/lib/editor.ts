@@ -104,7 +104,7 @@ export function buildTag(r: EditorRow): { kind: "changed" | "new"; fields: strin
 }
 
 export type EditorGroup = "all" | "verified" | "playable" | "unknown" | "unsupported" | "draft";
-export type EditorSort = "name" | "year" | "api" | "settings" | "unverified" | "rating" | "edited" | "created";
+export type EditorSort = "name" | "year" | "api" | "settings" | "unverified" | "rating" | "state" | "edited" | "created";
 
 const RATINGS = ["verified", "playable", "unknown", "unsupported"];
 
@@ -132,6 +132,7 @@ export function filterEditorRows(
 ): EditorRow[] {
   const shown = rows.filter((r) => {
     if (f.group !== "all" && groupOf(r) !== f.group) return false;
+    if (f.store === "digital" && r.steam == null && r.gog == null) return false;
     if (f.store === "retail" && (r.steam != null || r.gog != null)) return false;
     if (f.store === "steam" && r.steam == null) return false;
     if (f.store === "gog" && r.gog == null) return false;
@@ -148,6 +149,11 @@ function sortValue(r: EditorRow, key: EditorSort): string | number | null {
     case "rating": {
       const g = groupOf(r);
       return g === "draft" ? RATINGS.length : RATINGS.indexOf(g);
+    }
+    case "state": {
+      // Drafts first, then profiles that differ from the built database, then the rest.
+      const s = cardState(r);
+      return s ? ["draft", "changed", "notbuilt", "current"].indexOf(s) : 4;
     }
     case "year":
     case "api":

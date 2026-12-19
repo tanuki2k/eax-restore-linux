@@ -18,7 +18,7 @@
   } from "../lib/editor";
   import { checkCovers } from "../lib/coverCheck";
   import { fetchEditorCovers } from "../lib/api";
-  import { ed, loadEditorList, rebuild, refreshRows } from "../lib/editorList.svelte";
+  import { ed, loadEditorList, rebuild, refreshRows, rescanList } from "../lib/editorList.svelte";
   import { editorText as t, library, strings } from "../lib/strings";
   import { apiLabel } from "../lib/format";
   import Pill from "../components/ui/Pill.svelte";
@@ -107,6 +107,7 @@
     <PageHeader title={t.pageTitle}>
       {#snippet actions()}
         <SearchBox bind:value={ed.query} label={t.search} />
+        <IconButton icon="refresh" spin={ed.refreshing} label={t.refresh} onclick={() => void rescanList()} />
         <IconButton icon="add" label={t.add} onclick={() => (ed.adding = true)} />
       {/snippet}
     </PageHeader>
@@ -131,7 +132,7 @@
           {/each}
         {/snippet}
         {#snippet panel()}
-        <FilterField label="Store"><Select value={ed.store} label="Store" onchange={(v) => (ed.store = v)} choices={[{ id: "", text: t.anyStore }, ...Object.entries(t.stores).map(([id, text]) => ({ id, text }))]} /></FilterField>
+        <FilterField label="Store"><Select value={ed.store} label="Store" onchange={(v) => (ed.store = v)} choices={[{ id: "", text: t.anyStore }, { id: "digital", text: t.digitalStores }, ...Object.entries(t.stores).map(([id, text]) => ({ id, text }))]} /></FilterField>
         {#if ed.layout === "grid"}<FilterField label="Sort by"><Select value={ed.sort} label="Sort by" onchange={(v) => { ed.sort = v as typeof ed.sort; ed.descending = startsDescending(ed.sort); }} choices={Object.entries(t.sorts).map(([id, text]) => ({ id, text }))} /></FilterField>{/if}
         {/snippet}
         {#snippet controls()}
@@ -145,7 +146,7 @@
               {@const label = key === "name" ? library.columns.game : t.sorts[key]}
               <SortButton {cls} active={ed.sort === key} descending={ed.descending} label={t.sortBy(label)} onclick={() => ({ key: ed.sort, descending: ed.descending } = clickEditorSort({ key: ed.sort, descending: ed.descending }, key))}>{label}</SortButton>
             {/each}
-            <span>{t.columnTags}</span>
+            <SortButton active={ed.sort === "state"} descending={ed.descending} label={t.sortBy(t.columnTags)} onclick={() => ({ key: ed.sort, descending: ed.descending } = clickEditorSort({ key: ed.sort, descending: ed.descending }, "state"))}>{t.columnTags}</SortButton>
           </ListHead>
         </div>
       {/if}
@@ -162,7 +163,7 @@
       {:else}
         <div class="grid" use:wholeGrid={{ min: 190, gap: 18 }}>
           {#each shown as r (r.folder + "/" + r.id)}
-            <GameCard game={card(r)} layout="grid" draft={r.folder === "drafts"} onopen={open}>
+            <GameCard game={card(r)} layout="grid" draft={r.folder === "drafts"} coverScope="editor" onopen={open}>
               {#snippet tags()}{@render tagsFor(r)}{/snippet}
             </GameCard>
           {/each}

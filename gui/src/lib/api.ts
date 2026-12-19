@@ -365,6 +365,18 @@ export const installUpdate = (): Promise<void> => invoke("install_update");
 export const cancelUpdate = (): Promise<void> => invoke("cancel_update");
 export const restartApp = (): Promise<void> => invoke("restart_app");
 export const openReleasesPage = (): Promise<void> => invoke("open_releases_page");
+/** A cover SteamGridDB offers for a profile: the saved preview, the full picture's address and its community score. */
+export interface CoverChoice {
+  thumb: string;
+  url: string;
+  score: number;
+}
+/** The best-rated covers for a profile, best first. Rejects with a sentence for the player when it can't. */
+export const coverCandidates = (folder: string, id: string): Promise<CoverChoice[]> => invoke("cover_candidates", { folder, id });
+/** Keeps one of the offered covers for a profile. */
+export const pickCover = (folder: string, id: string, url: string): Promise<void> => invoke("pick_cover", { folder, id, url });
+/** Goes back to the automatic cover. */
+export const resetCover = (folder: string, id: string): Promise<void> => invoke("reset_cover", { folder, id });
 /** The same for the Editor's profiles. */
 export const fetchEditorCovers = (): Promise<number> => invoke("fetch_editor_covers");
 
@@ -455,6 +467,8 @@ export const editorNew = (id: string, name: string, store?: string, storeId?: nu
 export const installedTitles = (): Promise<import("./editor").InstalledTitle[]> => invoke("installed_titles");
 export const rebuildDatabase = (): Promise<string> => invoke("rebuild_database");
 export const editorStale = (): Promise<string[]> => invoke("editor_stale");
+/** Deletes a profile's file. */
+export const editorDelete = (folder: string, id: string): Promise<void> => invoke("editor_delete", { folder, id });
 export const editorMove = (id: string, from: string, to: string): Promise<void> =>
   invoke("editor_move", { id, from, to });
 
@@ -462,7 +476,7 @@ export const editorMove = (id: string, from: string, to: string): Promise<void> 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Schema = Record<string, any>;
 export const editorSchema = (): Promise<Schema> => invoke("editor_schema");
-export const editorValidate = (game: unknown): Promise<string[]> => invoke("editor_validate", { game });
+export const editorValidate = (folder: string, game: unknown): Promise<string[]> => invoke("editor_validate", { folder, game });
 
 // ---- Submit: sending profiles to the project
 

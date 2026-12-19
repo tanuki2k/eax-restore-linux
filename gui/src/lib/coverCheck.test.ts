@@ -32,3 +32,30 @@ describe("checkCovers", () => {
     expect(reload).toHaveBeenCalledTimes(4);
   });
 });
+
+describe("cover status", () => {
+  it("is loading during the lookup, then done, and idle when it fails", async () => {
+    const { coverStatus } = await import("./coverStatus.svelte");
+    let finish!: (n: number) => void;
+    const run = checkCovers("library", () => new Promise<number>((r) => (finish = r)), vi.fn());
+    expect(coverStatus.library).toBe("loading");
+    finish(0);
+    await run;
+    expect(coverStatus.library).toBe("done");
+    await checkCovers("editor", async () => Promise.reject("offline"), vi.fn());
+    expect(coverStatus.editor).toBe("idle");
+  });
+});
+
+describe("forgetCoverCheck", () => {
+  it("lets a refresh look for covers again", async () => {
+    const { forgetCoverCheck } = await import("./coverCheck");
+    const fetch = vi.fn(async () => 0);
+    await checkCovers("editor", fetch, vi.fn());
+    await checkCovers("editor", fetch, vi.fn());
+    expect(fetch).toHaveBeenCalledTimes(1);
+    forgetCoverCheck("editor");
+    await checkCovers("editor", fetch, vi.fn());
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});

@@ -23,6 +23,7 @@
     json,
     file,
     bar = false,
+    onchangecover,
   }: {
     view: "preview" | "file";
     onview: (v: "preview" | "file") => void;
@@ -35,6 +36,7 @@
     json: string;
     file: string;
     bar?: boolean;
+    onchangecover?: () => void;
   } = $props();
   const t = editorText.form.side;
   const storeOptions = $derived(stores.map((k) => ({ id: k, label: editorText.stores[k] })));
@@ -52,7 +54,7 @@
 {:else}
   <div class="preview">
     {#if bar && stores.length > 1}<div class="stores"><Segmented label={t.storeLabel} options={storeOptions} value={card.store ?? ""} onchange={(k) => onstore(k as StoreKey)} compact /></div>{/if}
-    <GameHero art={cover} name={card.name} via={card.via} rating={card.rating} chips={card.chips} facts={card.facts} compact />
+    <GameHero art={cover} name={card.name} via={card.via} rating={card.rating} chips={card.chips} facts={card.facts} compact {onchangecover} />
     {#if card.issue.problem}<KnownIssue problem={card.issue.problem} fix={card.issue.fix} />{/if}
     <AboutCard name={card.name} about={card.about} />
   </div>

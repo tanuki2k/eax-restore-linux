@@ -3,8 +3,25 @@
 
 use serde_json::Value;
 
+/// The words for a game that has neither a store ID nor an exe and marker files.
+const NO_WAY_TO_FIND: &str =
+    "The game needs a Steam or GOG ID, or an exe and marker_files so it can be found.";
+
 /// Every problem with `game`, as `where: message`, in the order of `where`.
 pub fn errors(schema: &Value, game: &Value) -> Vec<String> {
+    errors_for(schema, game, false)
+}
+
+/// The same, for a game that may be a draft. A draft may still lack the store IDs
+/// or exe and marker files a finished game needs, as CI and the build allow.
+pub fn errors_for(schema: &Value, game: &Value, draft: bool) -> Vec<String> {
+    let mut schema = schema.clone();
+    if draft {
+        if let Some(o) = schema.as_object_mut() {
+            o.remove("anyOf");
+        }
+    }
+    let schema = &schema;
     let mut out = vec![];
     match jsonschema::draft202012::new(schema) {
         Ok(v) => {
@@ -13,7 +30,20 @@ pub fn errors(schema: &Value, game: &Value) -> Vec<String> {
                 .map(|e| {
                     let at = e.instance_path().to_string();
                     let at = at.trim_start_matches('/').to_string();
-                    let msg: String = e.to_string().chars().take(200).collect();
+                    // The library's own words for these quote the whole game back.
+                    let msg: String = if matches!(
+                        e.kind(),
+                        jsonschema::error::ValidationErrorKind::AnyOf { .. }
+                            | jsonschema::error::ValidationErrorKind::OneOfNotValid { .. }
+                    ) {
+                        if at.is_empty() {
+                            NO_WAY_TO_FIND.to_string()
+                        } else {
+                            "This doesn't match any of the forms allowed here.".to_string()
+                        }
+                    } else {
+                        e.to_string().chars().take(200).collect()
+                    };
                     (at, msg)
                 })
                 .collect();
@@ -101,6 +131,15 @@ mod tests {
     fn a_missing_required_field_is_at_the_root() {
         let errs = errors(&schema(), &json!({"name": "x"}));
         assert!(errs.iter().any(|e| e.starts_with("(root): ")), "{errs:?}");
+    }
+
+    #[test]
+    fn no_store_and_no_exe_says_so_instead_of_quoting_the_game() {
+        let g = json!({"name": "x", "eax": {"api": "directsound3d"}});
+        let errs = errors(&schema(), &g);
+        assert_eq!(errs, [format!("(root): {NO_WAY_TO_FIND}")]);
+        // A draft is let off it.
+        assert!(errors_for(&schema(), &g, true).is_empty());
     }
 
     #[test]

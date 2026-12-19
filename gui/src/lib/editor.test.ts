@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardState, cardStores, buildTag, diffLines, tagTone, filterEditorRows, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
+import { cardState, cardStores, buildTag, diffLines, tagTone, filterEditorRows, sortEditorRows, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
   id,
@@ -97,6 +97,20 @@ describe("retail filter", () => {
     const ids = (store: string) => filterEditorRows(all, { group: "all", query: "", store }).map((r) => r.id);
     expect(ids("retail")).toEqual(["c"]);
     expect(ids("steam")).toEqual(["a"]);
+  });
+
+  it("keeps profiles sold on Steam or GOG for the digital filter", () => {
+    const all = [{ ...row("a", "A"), steam: 1 }, { ...row("b", "B"), gog: 2 }, row("c", "C")];
+    expect(filterEditorRows(all, { group: "all", query: "", store: "digital" }).map((r) => r.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("sorting by tags", () => {
+  it("puts drafts first, then the rest", () => {
+    const r = (id: string, folder: string) => ({ ...row(id, id), folder }) as EditorRow;
+    const sorted = sortEditorRows([r("a", "games"), r("b", "drafts"), r("c", "games")], "state");
+    expect(sorted.map((x) => x.id)).toEqual(["b", "a", "c"]);
+    expect(sortEditorRows([r("a", "games"), r("b", "drafts")], "state", true).map((x) => x.id)).toEqual(["a", "b"]);
   });
 });
 

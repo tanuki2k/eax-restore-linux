@@ -32,7 +32,10 @@ jobs:
       - name: Game files match the schema
         run: |
           shopt -s nullglob
-          check-jsonschema --schemafile data/schema.json data/games/*.json data/drafts/*.json
+          check-jsonschema --schemafile data/schema.json data/games/*.json
+          # A draft may still be missing the stores or exe/marker_files a finished game needs.
+          jq 'del(.anyOf)' data/schema.json > "$RUNNER_TEMP/draft-schema.json"
+          check-jsonschema --schemafile "$RUNNER_TEMP/draft-schema.json" data/drafts/*.json
 
       - name: Game files are formatted
         run: tools/format-game-database.sh --check

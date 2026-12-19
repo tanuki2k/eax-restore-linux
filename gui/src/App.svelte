@@ -21,7 +21,7 @@
   import EditorGame from "./screens/EditorGame.svelte";
   import Submit from "./screens/Submit.svelte";
   import Dialog from "./components/ui/Dialog.svelte";
-  import Confirm from "./components/Confirm.svelte";
+  import Button from "./components/ui/Button.svelte";
   import AddToLibrary from "./components/AddToLibrary.svelte";
   import { guard } from "./lib/guard.svelte";
   import { editorText } from "./lib/strings";
@@ -108,6 +108,19 @@
     else action();
   }
 
+  function leaveNow() {
+    guard.dirty = false;
+    const run = pending;
+    pending = null;
+    run?.();
+  }
+
+  /** Writes the profile first. If that fails the player stays, and the page shows why. */
+  async function saveThenLeave() {
+    if (await guard.save?.()) leaveNow();
+    else pending = null;
+  }
+
   function go(s: Screen) {
     if (guard.sending) return;
     guarded(() => {
@@ -148,19 +161,14 @@
 </script>
 
 {#if pending}
-  <Confirm
-    message={editorText.form.leaveAsk}
-    ok={editorText.form.leaveYes}
-    cancel={editorText.form.leaveStay}
-    danger
-    onok={() => {
-      guard.dirty = false;
-      const run = pending;
-      pending = null;
-      run?.();
-    }}
-    oncancel={() => (pending = null)}
-  />
+  <Dialog width={460} onclose={() => (pending = null)}>
+    <p>{editorText.form.leaveAsk}</p>
+    {#snippet actions()}
+      <Button onclick={() => (pending = null)}>{editorText.form.leaveStay}</Button>
+      <Button kind="danger" onclick={() => leaveNow()}>{editorText.form.leaveYes}</Button>
+      {#if guard.save}<Button kind="primary" onclick={() => void saveThenLeave()}>{editorText.form.leaveSave}</Button>{/if}
+    {/snippet}
+  </Dialog>
 {/if}
 
 <WelcomeDialog />

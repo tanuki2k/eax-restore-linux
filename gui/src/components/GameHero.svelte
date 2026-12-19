@@ -3,7 +3,8 @@
   import Rating from "./Rating.svelte";
   import type { Rating as RatingKind } from "../lib/api";
   import type { Fact } from "../lib/gamePage";
-  import { library } from "../lib/strings";
+  import { editorText, library } from "../lib/strings";
+  import Button from "./ui/Button.svelte";
 
   /**
    * The first card of a game's page, in the Library and in the Profile Editor: the cover with its badges, the name, and the
@@ -19,6 +20,7 @@
     message = "",
     star,
     compact = false,
+    onchangecover,
   }: {
     art: string | null;
     name: string;
@@ -30,6 +32,8 @@
     star?: { on: boolean; disabled: boolean; onclick: () => void };
     /** A smaller poster, for a narrow column beside a form. */
     compact?: boolean;
+    /** Adds a "Change cover" button under the cover (the profile editor's preview). */
+    onchangecover?: () => void;
   } = $props();
 </script>
 
@@ -60,6 +64,7 @@
         {/each}
       </dl>
     {/if}
+    {#if onchangecover}<Button onclick={onchangecover}>{editorText.form.cover.change}</Button>{/if}
   </div>
 </div>
 

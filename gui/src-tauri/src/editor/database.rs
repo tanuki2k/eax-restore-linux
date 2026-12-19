@@ -300,8 +300,9 @@ pub fn problems(f: &str, g: &Value) -> Result<Vec<String>, String> {
     let bad = |c: Option<&Value>| is(c, "playable") || is(c, "unsupported");
     if stores != Some(&Value::Object(Obj::new())) && stores.is_some() {
         // Has stores: each is checked below.
-    } else if problem_empty(g.get("exe"))
-        || alt(g.get("marker_files"), None).is_none_or(|m| m == &Value::Array(vec![]))
+    } else if !f.starts_with("data/drafts/")
+        && (problem_empty(g.get("exe"))
+            || alt(g.get("marker_files"), None).is_none_or(|m| m == &Value::Array(vec![])))
     {
         out.push(format!(
             "{f}: no stores, so it needs exe and marker_files to be found by"
@@ -737,6 +738,18 @@ mod tests {
             &[],
         );
         assert!(e.contains("no stores") && e.contains("it is unsupported"));
+    }
+
+    #[test]
+    fn a_draft_may_lack_stores_and_exe_but_a_game_may_not() {
+        if !have_jq() {
+            return;
+        }
+        let bare = r#"{"name":"B","eax":{"api":"openal"}}"#;
+        let t = work(&[], &[("b", bare)]);
+        assert!(same(t.path()).is_ok());
+        let t = work(&[("b", bare)], &[]);
+        assert!(same(t.path()).unwrap_err().contains("no stores"));
     }
 
     #[test]

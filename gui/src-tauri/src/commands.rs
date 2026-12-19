@@ -514,6 +514,69 @@ pub async fn fetch_editor_covers(state: State<'_, AppState>) -> Result<usize, St
     .await
 }
 
+/// A grid the cover picker offers: the saved preview, the full image's address and its votes.
+#[derive(serde::Serialize)]
+pub struct CoverChoice {
+    thumb: String,
+    url: String,
+    score: i64,
+}
+
+/// The best-rated covers SteamGridDB has for a profile. Needs a saved key.
+#[tauri::command]
+pub async fn cover_candidates(
+    state: State<'_, AppState>,
+    folder: String,
+    id: String,
+) -> Result<Vec<CoverChoice>, String> {
+    let (home, cfg) = (state.home.clone(), state.gui_config.clone());
+    let key =
+        crate::artkey::load(&cfg).ok_or("Add a SteamGridDB key in Settings to choose a cover.")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::editor_commands::cover_candidates(
+            &cfg,
+            &home,
+            &folder,
+            &id,
+            &crate::artwork::curl,
+            (&key, &crate::artwork::curl_auth),
+        )
+        .map(|v| {
+            v.into_iter()
+                .map(|c| CoverChoice {
+                    thumb: c.thumb.to_string_lossy().into_owned(),
+                    url: c.url,
+                    score: c.score,
+                })
+                .collect()
+        })
+    })
+    .await
+    .map_err(|e| format!("The cover search stopped unexpectedly ({e})."))?
+}
+
+/// Keeps one of the offered covers for a profile.
+#[tauri::command]
+pub async fn pick_cover(
+    state: State<'_, AppState>,
+    folder: String,
+    id: String,
+    url: String,
+) -> Result<(), String> {
+    let (home, cfg) = (state.home.clone(), state.gui_config.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::editor_commands::pick_cover(&cfg, &home, &folder, &id, &url, &crate::artwork::curl)
+    })
+    .await
+    .map_err(|e| format!("The cover download stopped unexpectedly ({e})."))?
+}
+
+/// Drops a profile's kept cover, so the next lookup picks the best-rated again.
+#[tauri::command]
+pub fn reset_cover(state: State<'_, AppState>, folder: String, id: String) -> Result<(), String> {
+    crate::editor_commands::reset_cover(&state.gui_config, &state.home, &folder, &id)
+}
+
 /// This app's build number, when it could be told.
 #[tauri::command]
 pub fn app_build() -> Option<String> {
@@ -941,14 +1004,20 @@ pub fn editor_schema(state: State<'_, AppState>) -> Result<serde_json::Value, St
 #[tauri::command]
 pub fn editor_validate(
     state: State<'_, AppState>,
+    folder: String,
     game: serde_json::Value,
 ) -> Result<Vec<String>, String> {
-    crate::editor_commands::validate(&state.gui_config, &state.home, &game)
+    crate::editor_commands::validate(&state.gui_config, &state.home, &folder, &game)
 }
 
 #[tauri::command]
 pub fn editor_stale(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     crate::editor_commands::stale(&state.gui_config, &state.home)
+}
+
+#[tauri::command]
+pub fn editor_delete(state: State<'_, AppState>, folder: String, id: String) -> Result<(), String> {
+    crate::editor_commands::delete_game(&state.gui_config, &state.home, &folder, &id)
 }
 
 #[tauri::command]

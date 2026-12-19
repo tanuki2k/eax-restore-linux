@@ -569,8 +569,16 @@ mod tests {
             0
         );
         let asked = asked.lock().unwrap();
-        assert_eq!(asked.len(), 1, "{asked:?}");
+        // Only the game with the wide header is asked about: by its Steam id, then, SteamGridDB not knowing that, by name.
+        assert_eq!(asked.len(), 2, "{asked:?}");
         assert!(asked[0].contains("/grids/steam/11?"), "{asked:?}");
+        assert!(asked[1].contains("/search/autocomplete/Wide"), "{asked:?}");
+        assert!(
+            asked
+                .iter()
+                .all(|u| !u.contains("22") && !u.contains("Tall")),
+            "{asked:?}"
+        );
     }
 
     /// Steam's own library_600x900.jpg for the test game.
