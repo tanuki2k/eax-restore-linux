@@ -101,7 +101,6 @@
 </Section>
 
 <style>
-  .error { color: var(--red); }
   .inline { display: flex; gap: 8px; padding-bottom: 9px; }
   .inline input { flex: 1 1 auto; min-width: 0; }
 </style>

@@ -48,5 +48,4 @@
 
 <style>
   .mute { margin-bottom: 8px; color: var(--mute); }
-  .error { color: var(--red); }
 </style>

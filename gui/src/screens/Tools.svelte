@@ -79,7 +79,6 @@
 
 <style>
   .page { padding: 24px 28px 40px; }
-  .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
 </style>

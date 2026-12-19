@@ -90,6 +90,5 @@
   .compact { gap: 18px; }
   .compact .cover { width: 120px; }
   p { margin: 0; }
-  .mute { color: var(--mute); }
   @container (max-width: 520px) { .hero { flex-direction: column; } .facts { grid-template-columns: minmax(0, 1fr); } }
 </style>

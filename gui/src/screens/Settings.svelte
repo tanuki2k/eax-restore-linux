@@ -192,7 +192,6 @@
   nav svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
   nav button.on svg { stroke: var(--brass); }
   .content { display: grid; gap: 22px; max-width: 720px; min-width: 0; }
-  .mute { color: var(--mute); }
   .error { margin-bottom: 14px; color: var(--red); }
   @container (max-width: 700px) {
     .layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }

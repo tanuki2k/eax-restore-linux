@@ -57,7 +57,6 @@
   b { font-weight: 500; }
   .switch { display: inline-flex; gap: 10px; align-items: center; margin-left: auto; }
   em { font-size: var(--fs-small); font-style: normal; }
-  .mute { color: var(--mute); }
   summary { width: max-content; color: var(--mute); cursor: pointer; }
   summary:hover { color: var(--text); }
   .file { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }

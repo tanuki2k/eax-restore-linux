@@ -55,8 +55,6 @@
 </Section>
 
 <style>
-  .mute { color: var(--mute); }
   p.mute:first-child { margin-bottom: 8px; }
   .size { font-variant-numeric: tabular-nums; }
-  .error { color: var(--red); }
 </style>

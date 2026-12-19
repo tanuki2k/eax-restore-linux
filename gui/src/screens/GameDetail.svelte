@@ -506,9 +506,7 @@
   .body { grid-area: body; }
   .rail { grid-area: rail; position: sticky; top: 0; }
   p { margin: 0; }
-  .mute { color: var(--mute); }
   .sub { margin: -8px 0 12px; font-size: var(--fs-small); }
-  .error { color: var(--red); }
   .pre { max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; }
 
   /* As tall while checking as a ready game's box, so the tabs below don't jump when the answer lands. */

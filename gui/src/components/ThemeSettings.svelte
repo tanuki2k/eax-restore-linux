@@ -48,7 +48,6 @@
 
 <style>
   h3 { margin: 16px 0 10px; color: var(--mute); font-size: var(--fs-small); font-weight: 500; }
-  .mute { color: var(--mute); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
   .theme { display: grid; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-card); background: none; color: var(--text); text-align: left; cursor: pointer; }
   .theme:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }

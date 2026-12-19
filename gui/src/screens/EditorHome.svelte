@@ -180,7 +180,6 @@
 <style>
   .pad { padding: 24px 28px; }
   .note { color: var(--mute); }
-  .error { color: var(--red); }
   .headrow { padding: 0 28px; }
   .page { flex: 1; padding: 4px 28px 28px; }
   .page.flush { padding-top: 0; }

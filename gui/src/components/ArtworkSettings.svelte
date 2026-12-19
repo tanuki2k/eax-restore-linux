@@ -71,6 +71,4 @@
   input { flex: 1 1 200px; min-width: 0; width: 240px; }
   form :global(button) { flex: none; }
   .note { margin-top: 10px; color: var(--mute); font-size: var(--fs-small); }
-  .mute { color: var(--mute); }
-  .error { color: var(--red); }
 </style>

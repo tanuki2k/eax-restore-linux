@@ -73,7 +73,6 @@
 <style>
   p { margin: 0; }
   .path { overflow-wrap: anywhere; font-family: var(--mono); font-size: var(--fs-small); }
-  .mute { color: var(--mute); }
   .size { margin-left: 1ch; color: var(--mute); }
   .warn { color: var(--warn); }
 </style>

@@ -64,7 +64,6 @@
 </BulkTable>
 
 <style>
-  .mute { color: var(--mute); }
   .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; margin: 10px 0 14px; padding: 0; list-style: none; color: var(--mute); font: var(--fs-small) var(--mono); }
   .extra { color: var(--brass); }
   .tips { display: grid; gap: 10px; margin: 0; padding: 0 0 0 18px; color: var(--mute); }

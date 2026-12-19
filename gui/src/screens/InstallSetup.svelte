@@ -147,7 +147,6 @@
 <style>
   .page { padding: 24px 28px 40px; }
   .game { margin: -8px 0 16px; }
-  .mute { color: var(--mute); }
   .error { margin: 10px 0; color: var(--red); }
   .gate { display: grid; gap: 10px; }
   .checks { display: grid; gap: 8px; padding: 0; list-style: none; }

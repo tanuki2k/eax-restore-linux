@@ -28,5 +28,4 @@
 <style>
   .text { white-space: pre-line; }
   .ask { font-weight: 600; }
-  .mute { color: var(--mute); }
 </style>

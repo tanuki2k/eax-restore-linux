@@ -480,7 +480,6 @@
 
 <style>
   .error { margin-bottom: 10px; color: var(--red); }
-  .mute { color: var(--mute); }
   .note { margin-top: 12px; }
   .game { min-width: 0; overflow-wrap: anywhere; }
   b { display: block; font-weight: 500; }

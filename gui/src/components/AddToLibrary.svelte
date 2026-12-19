@@ -131,7 +131,6 @@
   .ico { width: 28px; height: 28px; color: var(--brass); }
   .chev { width: 18px; height: 18px; color: var(--mute); }
   small, .mute { color: var(--mute); font-size: var(--fs-small); }
-  .error { color: var(--red); }
   form { display: flex; align-items: center; gap: 8px; }
   form input { flex: 1; min-width: 0; }
   form :global(button) { flex: none; }

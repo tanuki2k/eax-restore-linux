@@ -361,8 +361,6 @@
   .count { height: var(--h-ctl); padding: 0 12px; border: 1px solid var(--red-line); border-radius: var(--r-btn); background: var(--red-bg); color: var(--red); font-size: var(--fs-medium); cursor: pointer; white-space: nowrap; }
   .raw { padding: 18px 28px; }
   .pad { padding: 14px 28px; }
-  .mute { color: var(--mute); }
-  .error { color: var(--red); }
   .written { margin: 0 28px 24px; }
   .written h3 { margin-bottom: 6px; font-size: var(--fs-head); }
   .problems { padding-left: 18px; color: var(--red); }

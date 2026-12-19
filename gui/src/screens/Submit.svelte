@@ -204,5 +204,4 @@
   .msg { margin-right: auto; color: var(--mute); }
   .body { margin: 0 0 10px; color: var(--mute); }
   .acts { display: flex; gap: 10px; margin-top: 12px; }
-  .error { color: var(--red); }
 </style>

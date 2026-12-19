@@ -99,7 +99,5 @@
 
 <style>
   .page { display: grid; gap: 18px; max-width: 900px; padding: 24px 28px 40px; }
-  .mute { color: var(--mute); }
-  .error { color: var(--red); }
   .caution { margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--brass-line); border-radius: var(--r-input); background: var(--brass-bg); white-space: pre-line; }
 </style>

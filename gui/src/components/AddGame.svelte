@@ -84,7 +84,6 @@
 
 <style>
   form { display: grid; gap: 8px; }
-  .error { color: var(--red); }
   .from { display: grid; gap: 6px; }
   .head { font-weight: 500; }
   .mute { color: var(--mute); font-size: var(--fs-small); }

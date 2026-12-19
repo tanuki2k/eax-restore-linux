@@ -102,8 +102,6 @@
 
 <style>
   .page { display: grid; gap: 18px; max-width: 900px; padding: 24px 28px 40px; }
-  .mute { color: var(--mute); }
-  .error { color: var(--red); }
   .files { display: grid; gap: 6px; padding: 0; list-style: none; word-break: break-all; font-size: var(--fs-small); }
   code { font-family: var(--mono); }
 </style>

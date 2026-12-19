@@ -69,6 +69,10 @@ body {
   font: 14px/1.5 var(--font);
 }
 
+/* Text colours every screen reaches for. A screen adds its own margin or size beside them. */
+.mute { color: var(--mute); }
+.error { color: var(--red); }
+
 button {
   font: inherit;
   color: inherit;
