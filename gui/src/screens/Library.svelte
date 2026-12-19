@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { checkCovers } from "../lib/coverCheck";
   import { fetchCovers, listGames, onLibraryStale, setFavourite, type GameCard as Card } from "../lib/api";
+  import type { IconName } from "../lib/icons";
   import { applyFilters, clickSort, sortGames, type SortKey, type View } from "../lib/filter";
   import { addToLibrary, library, strings } from "../lib/strings";
   import { storeLabel } from "../lib/format";
@@ -44,6 +45,7 @@
   ]);
   const launchers = $derived([...new Set(games.map((g) => g.via).filter((l): l is string => !!l))].sort());
   const chipViews = Object.keys(library.views) as View[];
+  const VIEW_ICON: Record<View, IconName> = { all: "library", mine: "desktop", patched: "speaker", favourites: "star" };
 
   const columns: [SortKey, string, string][] = [
     ["name", library.columns.game, ""],
@@ -123,7 +125,7 @@
       <FilterBar active={[kept.rating, kept.store, kept.launcher].filter(Boolean).length} onreset={() => { kept.rating = ""; kept.store = ""; kept.launcher = ""; }}>
         {#snippet pills()}
           {#each chipViews as v}
-            <Chip on={kept.view === v} onclick={() => (kept.view = v)}>{library.views[v]} {applyFilters(games, filters(v)).length}</Chip>
+            <Chip on={kept.view === v} icon={VIEW_ICON[v]} onclick={() => (kept.view = v)}>{library.views[v]} {applyFilters(games, filters(v)).length}</Chip>
           {/each}
         {/snippet}
         {#snippet panel()}
