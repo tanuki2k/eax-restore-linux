@@ -118,6 +118,7 @@ describe("parseProblem", () => {
 
 describe("sectionOf and pathKey", () => {
   it("maps each path to the tab that holds it", () => {
+    expect(sectionOf(["marker_files"])).toBe("stores");
     expect(sectionOf(["name"])).toBe("general");
     expect(sectionOf(["eax", "api"])).toBe("eax");
     expect(sectionOf(["compatibility"])).toBe("eax");

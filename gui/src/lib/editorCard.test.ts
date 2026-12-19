@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { profileCard } from "./editorCard";
+import { profileCard, profileStores } from "./editorCard";
 
 const steam = { name: "Alpha", released: "2001-05", stores: { steam: { id: 10 } }, eax: { api: "directsound3d", versions: ["2.0", "3.0"] }, compatibility: "verified" };
 const by = (c: ReturnType<typeof profileCard>, id: string) => c.facts.find((f) => f.id === id);
@@ -12,6 +12,17 @@ describe("profileCard", () => {
     expect(by(c, "id")?.value).toBe("10");
     expect(by(c, "eax")?.value).toBe("2.0, 3.0");
     expect(by(c, "restore")?.value).toBe("DSOAL + OpenAL Soft");
+  });
+
+  it("previews the first store, or the one picked", () => {
+    const both = { name: "B", stores: { steam: { id: 10, compatibility: "verified" }, gog: { id: 99, compatibility: "playable", store_details: "GOG note" } }, eax: {} };
+    expect(profileStores(both)).toEqual(["steam", "gog"]);
+    expect(profileCard(both, "b", false)).toMatchObject({ store: "steam", via: "Steam", rating: "verified" });
+    const gog = profileCard(both, "b", false, "gog");
+    expect(gog).toMatchObject({ store: "gog", via: "GOG", rating: "playable" });
+    expect(gog.about.storeDetails).toBe("GOG note");
+    expect(by(gog, "id")?.value).toBe("99");
+    expect(profileCard({ name: "G", stores: { gog: {} } }, "g", false, "steam").store).toBe("gog");
   });
 
   it("takes a GOG-only game's store, id and own audio api", () => {

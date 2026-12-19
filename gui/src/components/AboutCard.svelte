@@ -10,14 +10,14 @@
     notes: string;
   }
 
-  /** The "About this entry" card: what the database says about a game. One piece for the Library's Overview tab and the Editor's preview. `via` names the store the text is for. */
-  let { name, via = "", about }: { name: string; via?: string; about: About } = $props();
+  /** The "About this entry" card: what the database says about a game. One piece for the Library's Overview tab and the Editor's preview. */
+  let { name, about }: { name: string; about: About } = $props();
   const empty = $derived(!(about.description || about.storeDetails || about.delisted || about.patches || about.notes));
 </script>
 
 <Card>
   <h3>{t.about}</h3>
-  {#if via}<p class="mute sub">{t.aboutFor(via)}</p>{/if}
+  <p class="mute sub">{t.aboutSource}</p>
   {#if empty}
     <p class="mute">{t.noNotes(name)}</p>
   {:else}

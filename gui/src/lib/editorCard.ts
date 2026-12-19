@@ -9,8 +9,15 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const RATINGS: Rating[] = ["verified", "playable", "unsupported"];
 const rate = (v: unknown): Rating | null => RATINGS.find((r) => r === v) ?? null;
 
+export type StoreKey = "steam" | "gog";
+
+/** The stores a profile has an entry for, in the order the preview opens on. */
+export const profileStores = (game: Obj): StoreKey[] => (["steam", "gog"] as const).filter((k) => obj(game.stores)[k] !== undefined);
+
 export interface ProfileCard {
   name: string;
+  /** The store the card is read from; none for a retail-only profile. */
+  store: StoreKey | null;
   rating: Rating;
   /** The first store's name, for the cover's badge; none for a retail-only profile. */
   via: string | null;
@@ -26,9 +33,10 @@ export interface ProfileCard {
  * What the Library's first card would say about this profile, read from the file as it's being edited. It goes through the
  * Library's own `facts`, so the labels and their order are the same.
  */
-export function profileCard(game: Obj, id: string, draft: boolean): ProfileCard {
+export function profileCard(game: Obj, id: string, draft: boolean, pick?: StoreKey | null): ProfileCard {
   const stores = obj(game.stores);
-  const key = (["steam", "gog"] as const).find((k) => stores[k] !== undefined) ?? null;
+  const have = profileStores(game);
+  const key = (pick && have.includes(pick) ? pick : have[0]) ?? null;
   const store = key ? obj(stores[key]) : {};
   const eax = obj(game.eax);
 
@@ -65,5 +73,5 @@ export function profileCard(game: Obj, id: string, draft: boolean): ProfileCard 
   };
   // A store's own problem text replaces the game's, as in the database.
   const issue = { problem: text(store.problem) || text(eax.problem), fix: text(eax.fix) };
-  return { name: text(game.name) || id, rating, via: key ? storeLabel(key) : null, chips, facts: facts({ rating }, detail), about, issue };
+  return { name: text(game.name) || id, store: key, rating, via: key ? storeLabel(key) : null, chips, facts: facts({ rating }, detail), about, issue };
 }

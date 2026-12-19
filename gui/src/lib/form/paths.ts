@@ -114,6 +114,7 @@ export function sectionOf(path: Path): Section {
     case "compatibility":
       return "eax";
     case "stores":
+    case "marker_files":
       return "stores";
     case "install":
       return String(path[1]).startsWith("alsoft") || path[2] === "expand_audio_limits" ? "openal" : "compat";

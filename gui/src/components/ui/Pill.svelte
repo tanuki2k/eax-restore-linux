@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { tone = "neutral", children }: { tone?: "neutral" | "good" | "warn" | "bad" | "none"; children: Snippet } = $props();
+  let { tone = "neutral", children }: { tone?: "neutral" | "good" | "warn" | "bad" | "blue" | "alert" | "none"; children: Snippet } = $props();
 </script>
 
 <span class="pill {tone}"><i></i>{@render children()}</span>
@@ -26,5 +26,9 @@
   .warn i { background: var(--brass); }
   .bad { color: var(--red); border-color: var(--red-line); background: var(--red-bg); }
   .bad i { background: var(--red); }
+  .blue { color: var(--blue); border-color: var(--blue-line); background: var(--blue-bg); }
+  .blue i { background: var(--blue); }
+  .alert { color: var(--warn); border-color: var(--warn-line); }
+  .alert i { background: var(--warn); }
   .none { color: var(--mute); }
 </style>

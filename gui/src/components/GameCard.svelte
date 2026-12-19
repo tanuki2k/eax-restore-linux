@@ -123,6 +123,6 @@
   .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .thumb { flex: none; width: 22px; height: 22px; overflow: hidden; border-radius: 4px; }
   .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
+  .tags { display: block; }
   @media (max-width: 1100px) { .wide { display: none; } }
 </style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTag, diffLines, tagTone, filterEditorRows, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
+import { cardState, cardStores, buildTag, diffLines, tagTone, filterEditorRows, isGameObject, slugify, unsavedEdits, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
   id,
@@ -103,5 +103,26 @@ describe("retail filter", () => {
 describe("tagTone", () => {
   it("colours changed blue, not built warn, drafts brass and the rest plain", () => {
     expect(["changed", "notbuilt", "draft", "unverified"].map((k) => tagTone(k as never))).toEqual(["blue", "warn", "brass", "mute"]);
+  });
+});
+
+describe("cardState", () => {
+  const row = (o: Partial<EditorRow>) => ({ folder: "games", build: { state: "current", fields: [] }, ...o }) as EditorRow;
+  it("puts a draft first, then changed, not built, in the database", () => {
+    expect(cardState(row({ folder: "drafts" }))).toBe("draft");
+    expect(cardState(row({ build: { state: "changed", fields: ["notes"] } }))).toBe("changed");
+    expect(cardState(row({ build: { state: "new", fields: [] } }))).toBe("notbuilt");
+    expect(cardState(row({}))).toBe("current");
+  });
+  it("says nothing when there are no game files to compare with", () => {
+    expect(cardState(row({ build: null }))).toBeNull();
+  });
+});
+
+describe("cardStores", () => {
+  it("lists the stores with an ID, and falls back to retail", () => {
+    expect(cardStores({ steam: 1, gog: 2 })).toEqual(["steam", "gog"]);
+    expect(cardStores({ steam: null, gog: 2 })).toEqual(["gog"]);
+    expect(cardStores({ steam: null, gog: null })).toEqual(["retail"]);
   });
 });

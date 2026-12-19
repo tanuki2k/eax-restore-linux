@@ -22,9 +22,10 @@ export const ALSOFT: { group: "reverb" | "general"; key: string }[] = [
 ];
 
 export const PLACED: Record<Section, string[]> = {
-  general: ["name", "description", "released", "exe", "marker_files", "notes", "sources"],
+  general: ["name", "description", "released", "exe", "notes", "sources"],
   eax: ["compatibility", "eax.problem", "eax.fix", "eax.api", "eax.versions", "eax.built_in", "eax.sound_system"],
-  stores: STORE_FIELDS.map((k) => `stores.${k}`),
+  // The Sideloaded tab holds the files that find a game no store sells.
+  stores: [...STORE_FIELDS.map((k) => `stores.${k}`), "marker_files"],
   // One array in the file, ticked on two tabs: `install.tweaks` is listed once, under the first.
   compat: ["install.tweaks"],
   openal: [...ALSOFT.map((a) => `install.alsoft_ini.${a.group}.${a.key}`), "install.alsoft_verified"],
@@ -36,6 +37,9 @@ export const PLACED: Record<Section, string[]> = {
 };
 
 export type Store = "steam" | "gog";
+
+/** The Stores tab's switch: a store, or the files that find a game no store sells. */
+export type StoreTab = Store | "sideloaded";
 
 const ONLY: Record<string, Store> = { beta_branch: "steam", companion_apps: "steam", rollback_builds: "gog" };
 

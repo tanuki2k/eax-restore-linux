@@ -300,7 +300,7 @@
             <div class="a-tabs"><Tabs {tabs} {active} onchange={(id) => (tab = id)} /></div>
             <div class="body">
               {#if active === "overview"}
-                <AboutCard name={game.name} via={shownStore ? storeLabel(shownStore) : ""} about={{ description: game.description, storeDetails: game.store_details, delisted, patches: game.patches, notes: game.notes }} />
+                <AboutCard name={game.name} about={{ description: game.description, storeDetails: game.store_details, delisted, patches: game.patches, notes: game.notes }} />
               {:else if active === "restore"}
                 {#if setupError && !setup}
                   <p class="error" role="alert">{setupError}</p>

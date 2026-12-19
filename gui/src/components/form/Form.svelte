@@ -12,7 +12,7 @@
   import type { FormCtx, Question } from "../../lib/form/ctx";
   import { parseProblem, pathKey, prune, sectionOf, type Path, type Section } from "../../lib/form/paths";
   const ICON: Record<Section, IconName> = { general: "general", eax: "speaker", stores: "store", compat: "shield", openal: "wave", game: "settings" };
-  import { SECTIONS, tabCount, type Store } from "../../lib/form/layout";
+  import { SECTIONS, tabCount, type StoreTab } from "../../lib/form/layout";
   import { unsavedFields } from "../../lib/form/marks";
   import { editorText } from "../../lib/strings";
   import "./form.css";
@@ -28,6 +28,7 @@
     move,
     onask,
     onchange,
+    onstore,
   }: {
     game: Record<string, unknown>;
     saved: Record<string, unknown>;
@@ -39,15 +40,22 @@
     top: number;
     move?: { label: string; disabled: boolean; why: string; run: () => void };
     onask: (q: Question) => void;
+    /** Called when the Stores tab moves to a store, so the preview beside the form can follow. */
+    onstore?: (k: "steam" | "gog") => void;
     onchange: () => void;
   } = $props();
 
   const t = editorText.form;
   let section: Section = $state("general");
-  let store: Store = $state("steam");
+  let store: StoreTab = $state("steam");
   // Open on a store the game has.
   // svelte-ignore state_referenced_locally
   if (!(game.stores as Record<string, unknown> | undefined)?.steam && (game.stores as Record<string, unknown> | undefined)?.gog) store = "gog";
+  // svelte-ignore state_referenced_locally
+  if (Object.keys((game.stores as object | undefined) ?? {}).length === 0 && (game.marker_files as unknown[] | undefined)?.length) store = "sideloaded";
+  $effect(() => {
+    if (store !== "sideloaded") onstore?.(store);
+  });
   // Settings are mounted the first time they're opened and then kept, with whatever is half typed in them.
   let seenGame = $state(false);
   $effect(() => {

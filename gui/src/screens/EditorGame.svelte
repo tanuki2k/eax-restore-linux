@@ -26,7 +26,7 @@
   import type { Question } from "../lib/form/ctx";
   import { unsavedFields } from "../lib/form/marks";
   import EditorBanner from "../components/EditorBanner.svelte";
-  import { profileCard } from "../lib/editorCard";
+  import { profileCard, profileStores, type StoreKey } from "../lib/editorCard";
   import { ed, refreshRows } from "../lib/editorList.svelte";
   import { editorText as t } from "../lib/strings";
 
@@ -99,7 +99,10 @@
   const unsavedCount = $derived(view === "form" && loaded ? unsavedFields(game, savedGame).length : 0);
   const move = $derived(tools ? { label: folder === "games" ? t.moveToDrafts : t.moveToDatabase, disabled: dirty, why: dirty ? t.moveUnsaved : "", run: () => void moveProfile() } : undefined);
   // The card follows the form as it is edited; its cover is the one the front page keeps.
-  const card = $derived(profileCard(game, id, folder === "drafts"));
+  // A profile with two stores previews one at a time; it opens on the first.
+  let previewStore: StoreKey | null = $state(null);
+  const stores = $derived(profileStores(game));
+  const card = $derived(profileCard(game, id, folder === "drafts", previewStore));
   const cover = $derived(ed.rows.find((r) => r.id === id)?.art ?? null);
   const title = $derived((view === "form" && typeof game.name === "string" && game.name) || id);
 
@@ -230,12 +233,10 @@
     <EditorBanner />
     <PageHeader wrap>
       {#snippet crumb()}<Button onclick={onback}>← {t.back}</Button>{/snippet}
-      {#if view === "json"}
-        <div class="name">
-          <h1>{title}</h1>
-          <p>{id}.json{#if folder === "drafts"} <em>{t.draft}</em>{/if}</p>
-        </div>
-      {/if}
+      <div class="name">
+        <h1>{title}</h1>
+        <p>{id}.json{#if folder === "drafts"} <em>{t.draft}</em>{/if}</p>
+      </div>
       {#snippet actions()}
         {#if dirty}
           <span class="unsaved">{unsavedCount > 0 ? t.form.unsavedCount(unsavedCount) : t.unsavedWord}</span>
@@ -293,11 +294,11 @@
       {/if}
       <div class="panes" class:hid={sideHidden && !narrow} class:narrow data-show={pane}>
         <div class="main">
-          <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} bind:showProblems top={0} {move} onask={(q) => (question = q)} onchange={edited} />
+          <Form {game} saved={savedGame} {schema} problems={liveProblems} {checking} bind:showProblems top={0} {move} onask={(q) => (question = q)} onchange={edited} onstore={(k) => (previewStore = k)} />
           {@render written()}
         </div>
         <aside class="side">
-          <SidePanel view={sideView} onview={setSideView} onhide={() => hideSide(true)} {card} {cover} json={fileText} file={`${id}.json`} bar={narrow} />
+          <SidePanel view={sideView} onview={setSideView} onhide={() => hideSide(true)} {card} {stores} onstore={(k) => (previewStore = k)} {cover} json={fileText} file={`${id}.json`} bar={narrow} />
         </aside>
       </div>
     {:else}

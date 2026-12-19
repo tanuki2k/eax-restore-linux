@@ -4,7 +4,7 @@ This page covers every field of a game file, in the order of the [example](contr
 
 ## At a glance
 
-Only three things are required: `name`, `stores` (each store with an `id`) and `eax` (with `api`). A [retail-only game](#retail-only-games) has no `stores` and needs `exe` and `marker_files` instead. If you add a `game_config`, it needs `files`, and each setting in it needs a `title`, a `reason` and `changes`.
+Only three things are required: `name`, `stores` (each store with an `id`) and `eax` (with `api`). A [sideloaded game](#sideloaded-games) has no `stores` and needs `exe` and `marker_files` instead. If you add a `game_config`, it needs `files`, and each setting in it needs a `title`, a `reason` and `changes`.
 
 | Section | Fields | What it holds |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ Files that tell this game apart from every other, as paths from the folder that 
 
 A game a launcher runs without a store ID is matched by its marker files first. A game with no `marker_files` is matched by its `exe`. When two games still fit, the title the launcher gives it decides, and if that doesn't, both are listed.
 
-### Retail-only games
+### Sideloaded games
 
 A game that was never sold on Steam or GOG has no `stores` block. Don't make up an ID: it could be another game's. Give it `exe` and `marker_files`. The scan finds it when a launcher (Heroic, Irori, Lutris, Bottles or Faugus) runs it. Like any game, it's listed only once it has a `compatibility`.
 

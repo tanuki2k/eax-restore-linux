@@ -10,11 +10,14 @@
   import { removeAt, setAt, type Path } from "../../lib/form/paths";
   import { keeps } from "../../lib/form/visible";
   import { isUnsaved } from "../../lib/form/unsaved";
-  import { ratingOf, storeFields, type Store } from "../../lib/form/layout";
+  import { ratingOf, storeFields, type Store, type StoreTab } from "../../lib/form/layout";
   import { property, resolveRef } from "../../lib/form/schema";
   import { editorText } from "../../lib/strings";
 
-  let { ctx, store = $bindable() }: { ctx: FormCtx; store: Store } = $props();
+  let { ctx, store: tab = $bindable() }: { ctx: FormCtx; store: StoreTab } = $props();
+  // Everything below that reads `store` is about a store; the Sideloaded tab shows none of it.
+  const store = $derived((tab === "sideloaded" ? "steam" : tab) as Store);
+  const sideloaded = $derived(tab === "sideloaded");
   const t = editorText.form;
   const stores = ["steam", "gog"] as const;
   const names = { steam: "Steam", gog: "GOG" };
@@ -32,7 +35,8 @@
   // A problem on a store's field switches to that store.
   $effect(() => {
     const r = ctx.reveal;
-    if (r?.[0] === "stores" && (r[1] === "steam" || r[1] === "gog")) store = r[1];
+    if (r?.[0] === "stores" && (r[1] === "steam" || r[1] === "gog")) tab = r[1];
+    if (r?.[0] === "marker_files") tab = "sideloaded";
   });
 
   // The store's own API or rating is asked for only once someone wants it to differ.
@@ -72,20 +76,33 @@
 <div data-path={JSON.stringify(["stores"])}>
   <div class="pick">
   <SubTabs
-    value={store}
-    onchange={(id) => (store = id as Store)}
-    options={stores.map((k) => ({
-      id: k,
-      label: names[k],
-      note: listed[k] ? undefined : t.notSold,
-      edited: isUnsaved(ctx.game, ctx.saved, ["stores", k]),
-      problem: Object.keys(ctx.errors).some((e) => e.startsWith(`["stores","${k}"`)),
-    }))}
+    value={tab}
+    onchange={(id) => (tab = id as StoreTab)}
+    options={[
+      ...stores.map((k) => ({
+        id: k as StoreTab,
+        label: names[k],
+        note: listed[k] ? undefined : t.notSold,
+        edited: isUnsaved(ctx.game, ctx.saved, ["stores", k]),
+        problem: Object.keys(ctx.errors).some((e) => e.startsWith(`["stores","${k}"`)),
+      })),
+      {
+        id: "sideloaded" as StoreTab,
+        label: editorText.stores.retail,
+        note: retail ? undefined : t.notSet,
+        edited: isUnsaved(ctx.game, ctx.saved, ["marker_files"]),
+        problem: Object.keys(ctx.errors).some((e) => e.startsWith('["marker_files"')),
+      },
+    ]}
   />
-  {#if block}<button type="button" class="plain danger" onclick={remove}>{t.removeStore(names[store])}</button>{/if}
+  {#if block && !sideloaded}<button type="button" class="plain danger" onclick={remove}>{t.removeStore(names[store])}</button>{/if}
   </div>
 
-  {#if !block}
+  {#if sideloaded}
+    <Section title={t.parts.sideloaded[0]} why={t.parts.sideloaded[1]}>
+      <SchemaField {ctx} schema={property(ctx.root, ctx.root, "marker_files")} name="marker_files" path={["marker_files"]} />
+    </Section>
+  {:else if !block}
     {#if Object.keys(listed).length === 0}<p class="note" role="status">{retail ? t.retail : t.needStore}</p>{/if}
     <div class="empty">
       <span>{t.noStore(names[store])}</span>

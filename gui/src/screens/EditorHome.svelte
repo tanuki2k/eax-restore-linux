@@ -4,13 +4,13 @@
   import type { GameCard as Card } from "../lib/api";
   import {
     buildTag,
+    cardState,
+    cardStores,
     clickEditorSort,
     editorChips,
-    editorTags,
     filterEditorRows,
     sortEditorRows,
     startsDescending,
-    tagTone,
     type EditorFolder,
     type EditorGroup,
     type EditorRow,
@@ -20,11 +20,12 @@
   import { fetchEditorCovers } from "../lib/api";
   import { ed, loadEditorList, rebuild, refreshRows } from "../lib/editorList.svelte";
   import { editorText as t, library, strings } from "../lib/strings";
+  import { apiLabel } from "../lib/format";
+  import Pill from "../components/ui/Pill.svelte";
   import EditorBanner from "../components/EditorBanner.svelte";
   import GameCard from "../components/GameCard.svelte";
   import EditorList from "../components/EditorList.svelte";
   import Rating from "../components/Rating.svelte";
-  import Badge from "../components/ui/Badge.svelte";
   import Button from "../components/ui/Button.svelte";
   import Chip from "../components/ui/Chip.svelte";
   import IconButton from "../components/ui/IconButton.svelte";
@@ -59,10 +60,9 @@
       favourite_key: null,
       api: null,
       name: r.name,
-      year: "",
-      // A profile covers every store, so a card names none. The store filter reads the row instead.
+      year: [r.year, r.api ? apiLabel(r.api) : ""].filter(Boolean).join(" · "),
       store: null,
-      via: null,
+      via: cardStores(r).map((k) => t.stores[k]).join(" · "),
       rating: (known.includes(r.compatibility) ? r.compatibility : "unknown") as Card["rating"],
       status: "not_on_pc",
       favourite: false,
@@ -88,9 +88,17 @@
 </script>
 
 {#snippet tagsFor(r: EditorRow)}
-  {#each editorTags(r) as tag}
-    <Badge tone={tagTone(tag.kind)} title={tag.kind === "changed" || tag.kind === "notbuilt" ? t.tagTitle(buildTag(r)?.fields ?? []) : undefined}>{tag.text}</Badge>
-  {/each}
+  {@const state = cardState(r)}
+  <div class="line">
+    {#if state}
+      <span title={state === "changed" || state === "notbuilt" ? t.tagTitle(buildTag(r)?.fields ?? []) : undefined}>
+        <Pill tone={{ draft: "warn", changed: "blue", notbuilt: "alert", current: "good" }[state] as "warn"}>{t.state[state]}</Pill>
+      </span>
+    {/if}
+    {#if r.unverified > 0}
+      <span class="flag" title={t.unverifiedTitle(r.unverified)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Zm0 7v5m0 3v.01" /></svg>{r.unverified}</span>
+    {/if}
+  </div>
 {/snippet}
 
 <ScrollPage>
@@ -208,6 +216,10 @@
   .changed { color: var(--brass); }
   .acts { display: flex; gap: 8px; }
   .acts :global(button) { height: var(--h-compact); padding: 0 12px; font-size: var(--fs-small); }
+  /* The line keeps its height with or without a pill, so every card is as tall as the next. */
+  .line { display: flex; gap: 8px; align-items: center; justify-content: space-between; min-height: 24px; }
+  .flag { display: inline-flex; gap: 5px; align-items: center; margin-left: auto; color: var(--warn); font-size: var(--fs-small); white-space: nowrap; }
+  .flag svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; }
   .chipicon { display: inline-flex; margin-right: 5px; }
   .draftmark { width: 13px; height: 13px; margin: 0 5px 0 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 3 3; }
 </style>

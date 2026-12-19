@@ -190,6 +190,23 @@ export function tagTone(kind: EditorTag["kind"]): "blue" | "warn" | "brass" | "m
   return kind === "changed" ? "blue" : kind === "notbuilt" ? "warn" : kind === "draft" ? "brass" : "mute";
 }
 
+export type CardState = "draft" | "changed" | "notbuilt" | "current";
+
+/** Where a profile stands against the built database; none when there are no game files to compare with. */
+export function cardState(r: EditorRow): CardState | null {
+  if (r.folder === "drafts") return "draft";
+  const b = buildTag(r);
+  return b ? (b.kind === "changed" ? "changed" : "notbuilt") : r.build ? "current" : null;
+}
+
+/** The stores a profile has an ID for, or "retail" when it has none. */
+export function cardStores(r: Pick<EditorRow, "steam" | "gog">): ("steam" | "gog" | "retail")[] {
+  const out: ("steam" | "gog")[] = [];
+  if (r.steam !== null) out.push("steam");
+  if (r.gog !== null) out.push("gog");
+  return out.length > 0 ? out : ["retail"];
+}
+
 export function editorTags(r: EditorRow): EditorTag[] {
   const tags: EditorTag[] = [];
   if (r.folder === "drafts") tags.push({ kind: "draft", text: "Draft" });
