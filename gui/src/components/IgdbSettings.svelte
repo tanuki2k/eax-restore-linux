@@ -51,7 +51,7 @@
 
 <Section title={t.heading}>
   <Card>
-    <p class="mute intro">{t.intro} <TextLink onclick={() => openUrl(t.guidePage)}>{t.guide}</TextLink>.</p>
+    <p class="mute intro">{t.intro} <TextLink onclick={() => openUrl(t.guidePage).catch((e) => (error = String(e)))}>{t.guide}</TextLink>.</p>
     {#if saved}
       <Row label={t.clientId} hint={t.saved(saved)}>
         <Button kind="danger" disabled={busy} onclick={forget}>{t.forget}</Button>

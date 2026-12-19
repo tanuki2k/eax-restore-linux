@@ -110,7 +110,7 @@
 {:else if chosen}
   {@const f = chosen}
   <Card>
-    <h3>{t.from(f.name)}{#if f.url}{" "}<TextLink onclick={() => openUrl(f.url!)}>{t.open}</TextLink>{/if}</h3>
+    <h3>{t.from(f.name)}{#if f.url}{" "}<TextLink onclick={() => openUrl(f.url!).catch((e) => (error = String(e)))}>{t.open}</TextLink>{/if}</h3>
     {#if note}<p class="mute" role="status">{note}</p>{/if}
     <table>
       <thead><tr><th></th><th>{t.now}</th><th>{t.suggested}</th></tr></thead>

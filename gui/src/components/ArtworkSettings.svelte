@@ -61,7 +61,7 @@
         {/if}
       </form>
     </Row>
-    <p class="note">{t.sends} <TextLink onclick={() => openUrl(t.keyPage)}>{t.getKey}</TextLink></p>
+    <p class="note">{t.sends} <TextLink onclick={() => openUrl(t.keyPage).catch((e) => (error = String(e)))}>{t.getKey}</TextLink></p>
   </Card>
   {#if note}<p class="mute" role="status">{note}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}

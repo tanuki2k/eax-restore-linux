@@ -1090,11 +1090,11 @@ pub fn submit_note_check(
     crate::submit::note_findings(&note, &state.home.to_string_lossy(), &account_name())
 }
 
-/// Opens a GitHub page in the player's browser.
+/// Opens one of the few pages the app links to (GitHub's, and where to get an IGDB or SteamGridDB key) in the player's browser.
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), String> {
-    if !crate::submit::github_url(&url) {
-        return Err("Only GitHub's own pages can be opened from here.".to_string());
+    if !crate::submit::openable_url(&url) {
+        return Err("That page can't be opened from here.".to_string());
     }
     crate::folder::open_target(std::ffi::OsStr::new(&url))
         .map_err(|()| "The page couldn't be opened.".to_string())
