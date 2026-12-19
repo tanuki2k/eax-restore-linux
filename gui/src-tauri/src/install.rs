@@ -149,7 +149,7 @@ fn setup(key: &str, p: &mut Panel) -> SetupDto {
         key: key.to_string(),
         name: p.name.clone(),
         installed: p.installed.is_some(),
-        sound_log: p.sound_log_job().map(|_| p.sound_log_want),
+        sound_log: p.has_sound_log_target().then_some(p.sound_log_want),
         changed: p.installed.is_some() && p.has_changes(),
         gate: p.gate_lines(),
         problem: p.problem.clone(),

@@ -620,7 +620,9 @@ impl Panel {
             .then(|| Job::SoundLog((!self.sound_log_on).then_some(LogLevel::Basic)))
     }
 
-    fn has_sound_log_target(&self) -> bool {
+    /// Whether the sound-log switch can be offered: the game has launcher
+    /// settings to hold the log, installed yet or not.
+    pub fn has_sound_log_target(&self) -> bool {
         self.facts.launcher.is_some()
     }
 
@@ -1430,10 +1432,11 @@ impl Panel {
         true
     }
 
-    /// Stages the sound-log switch. False when the game has no fix yet or no
-    /// launcher settings to hold the log; nothing is written until the changes are applied.
+    /// Stages the sound-log switch. False when the game has no launcher
+    /// settings to hold the log; nothing is written until the changes are applied
+    /// (or, before the first install, until the install runs).
     pub fn set_sound_log(&mut self, on: bool) -> bool {
-        if !self.has_sound_log_target() || self.installed.is_none() {
+        if !self.has_sound_log_target() {
             return false;
         }
         self.sound_log_want = on;
@@ -1479,6 +1482,10 @@ impl Panel {
     pub fn review_install(&self) -> Review {
         let plan = self.plan();
         let mut lines = plan.summary(&self.home);
+        let sound_log = self.sound_log_want && self.has_sound_log_target();
+        if sound_log {
+            lines.push(("Sound log".into(), "On".into()));
+        }
         // The page's own name for the setup, as its Speakers row shows it.
         for (label, value) in &mut lines {
             if label == "Speakers" {
@@ -1495,11 +1502,18 @@ impl Panel {
             heading,
             lines,
             caution: caution.is_some(),
-            jobs: vec![Job::Install {
-                plan: Box::new(plan),
-                revert: Vec::new(),
-                audio_done: self.audio_done(),
-            }],
+            jobs: {
+                let mut jobs = vec![Job::Install {
+                    plan: Box::new(plan),
+                    revert: Vec::new(),
+                    audio_done: self.audio_done(),
+                }];
+                // After the install, which puts DSOAL in place for the log to name.
+                if sound_log {
+                    jobs.push(Job::SoundLog(Some(LogLevel::Basic)));
+                }
+                jobs
+            },
         }
     }
 
@@ -2608,7 +2622,30 @@ mod tests {
     }
 
     #[test]
-    fn the_sound_log_switch_needs_a_launcher_and_an_install() {
+    fn a_first_install_can_turn_the_sound_log_on() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = ready(&tmp.path().join("home"));
+        use crate::engine::launcher::target::{Launcher, Target};
+        p.facts.launcher = Some(Target {
+            launcher: Launcher::Heroic,
+            file: tmp.path().join("1.json"),
+            id: "1".into(),
+        });
+        assert!(p.set_sound_log(true));
+        let r = p.review_install();
+        assert!(r
+            .lines
+            .contains(&("Sound log".to_string(), "On".to_string())));
+        assert!(matches!(
+            r.jobs.as_slice(),
+            [Job::Install { .. }, Job::SoundLog(Some(LogLevel::Basic))]
+        ));
+        p.set_sound_log(false);
+        assert_eq!(p.review_install().jobs.len(), 1);
+    }
+
+    #[test]
+    fn the_sound_log_switch_needs_a_launcher() {
         let tmp = tempfile::tempdir().unwrap();
         let mut p = installed(&tmp.path().join("home"));
         p.facts.launcher = None;
