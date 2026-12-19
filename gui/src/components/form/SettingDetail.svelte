@@ -87,6 +87,8 @@
     {#if unsaved}<button type="button" class="plain" title={t.undoHelp} onclick={undo}>{t.undo}</button>{/if}
     <button type="button" class="plain" aria-label={t.moveUp} title={t.moveUp} disabled={i === 0} onclick={() => onmove(-1)}>↑</button>
     <button type="button" class="plain" aria-label={t.moveDown} title={t.moveDown} disabled={i === count - 1} onclick={() => onmove(1)}>↓</button>
+    <button type="button" class="plain" onclick={ontransfer}>{kind === "audio_settings" ? t.moveToOptional : t.moveToAudio}</button>
+    <button type="button" class="plain danger" onclick={ondelete}>{t.deleteSetting}</button>
   </div>
   {#if cleared}<p class="note" role="status">{t.verifiedCleared}</p>{/if}
 
@@ -127,11 +129,6 @@
       </div>
     </Field>
   </div>
-
-  <div class="actions">
-    <button type="button" class="plain" onclick={ontransfer}>{kind === "audio_settings" ? t.moveToOptional : t.moveToAudio}</button>
-    <button type="button" class="plain danger" onclick={ondelete}>{t.deleteSetting}</button>
-  </div>
 </div>
 
 <style>
@@ -139,6 +136,6 @@
   .top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
   .space { flex: 1; }
   .block { display: grid; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+  .block:last-child { border-bottom: 0; }
   h4 { font-size: 14px; font-weight: 600; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 16px 0; }
 </style>

@@ -70,6 +70,7 @@
 </script>
 
 <div data-path={JSON.stringify(["stores"])}>
+  <div class="pick">
   <SubTabs
     value={store}
     onchange={(id) => (store = id as Store)}
@@ -81,6 +82,8 @@
       problem: Object.keys(ctx.errors).some((e) => e.startsWith(`["stores","${k}"`)),
     }))}
   />
+  {#if block}<button type="button" class="plain danger" onclick={remove}>{t.removeStore(names[store])}</button>{/if}
+  </div>
 
   {#if !block}
     {#if Object.keys(listed).length === 0}<p class="note" role="status">{retail ? t.retail : t.needStore}</p>{/if}
@@ -137,14 +140,15 @@
         </Fold>
       </Section>
 
-      <div class="foot"><button type="button" class="plain danger" onclick={remove}>{t.removeStore(names[store])}</button></div>
     {/key}
   {/if}
 </div>
 
 <style>
   .inherit { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
-  .foot { padding: 8px 0 24px; }
+  /* The remove button acts on the store picked beside it; its margin matches the switch's so the two line up. */
+  .pick { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center; justify-content: space-between; }
+  .pick > button { margin-top: 18px; }
   @container page (max-width: 640px) {
     .inherit { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
     .inherit .muted { grid-column: 1; grid-row: 2; }

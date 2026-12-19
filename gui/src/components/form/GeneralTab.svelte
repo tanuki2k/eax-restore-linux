@@ -14,6 +14,12 @@
   const field = (k: string) => property(ctx.root, ctx.root, k);
 </script>
 
+{#if move}
+  <div class="database">
+    <span>{p.database[1]}</span>
+    <Button disabled={move.disabled} title={move.why} onclick={move.run}>{move.label}</Button>
+  </div>
+{/if}
 <Section title={p.game[0]} why={p.game[1]}>
   <SchemaField {ctx} schema={field("name")} name="name" path={["name"]} />
   <SchemaField {ctx} schema={field("description")} name="description" path={["description"]} />
@@ -31,8 +37,7 @@
 <Section title={p.sources[0]} why={p.sources[1]}>
   <SchemaField {ctx} schema={field("sources")} name="sources" path={["sources"]} bare />
 </Section>
-{#if move}
-  <Section title={p.database[0]} why={p.database[1]}>
-    <div><Button disabled={move.disabled} title={move.why} onclick={move.run}>{move.label}</Button></div>
-  </Section>
-{/if}
+
+<style>
+  .database { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 18px 0; border-bottom: 1px solid var(--line); color: var(--mute); font-size: var(--fs-small); }
+</style>
