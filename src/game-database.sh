@@ -971,21 +971,24 @@ _scan_pick_game() {
 # Returns 1 when the player backs out. Takes the 0-based index of the pick.
 _scan_open_pick() {
     local idx="$1"
+    # Set before the profile and the rollback wait, so they give this row's
+    # launcher's steps, not another's.
+    SCANNED_LAUNCHER="${vias[$idx]}"
     show_game_details_block "${ids[$idx]}" "${stores[$idx]}" "${paths[$idx]}"
     block_if_eax_not_implemented "${ids[$idx]}" "${stores[$idx]}" "${meta_names[$idx]}"
     # User chose "pick a different game" at the EAX-impossible prompt — bail
     # back to get_game_directory's menu instead of asking to continue with it.
     [ -n "$RESTART_REQUESTED" ] && return 1
-    # On the update with a way back: wait here for the rollback, as the desktop app
-    # does, rather than at the prefix step.
-    block_if_not_rolled_back "${ids[$idx]}" "${stores[$idx]}" "${paths[$idx]}"
-    [ -n "$RESTART_REQUESTED" ] && return 1
-
     if [ "$(game_eax_gate "${ids[$idx]}" "${stores[$idx]}")" == "built_in" ]; then
         confirm_built_in_install "${meta_names[$idx]}" || return 1
     else
         confirm "Continue with this game?" || return 1
     fi
+    # On the update with a way back: wait here for the rollback, as the desktop app
+    # does, rather than at the prefix step. After the gate, so the player can
+    # turn the game down before being told it needs a rollback.
+    block_if_not_rolled_back "${ids[$idx]}" "${stores[$idx]}" "${paths[$idx]}"
+    [ -n "$RESTART_REQUESTED" ] && return 1
 
     GAME_NAME="${meta_names[$idx]}"
 
@@ -1391,7 +1394,9 @@ _gp_status_sections() {
     # The fix follows the problem, before the settings: the way back for a
     # build the stores sell without EAX, else any steps to take.
     if [ -n "$any_rollback" ] || [ -n "$all_unsupported" ]; then
-        _gp_fix_sections "Restore EAX" "Restore on"
+        # Not once the install is on the build that keeps EAX, as the app's
+        # Known issue goes away then.
+        [ -n "${ROLLBACK_CONFIRMED:-}" ] || _gp_fix_sections "Restore EAX" "Restore on"
     else
         _gp_fix_sections "Additional steps" "Additional steps for"
     fi
@@ -1488,22 +1493,6 @@ _gp_closing_sections() {
     fi
 }
 
-# The pages behind the entry's claims, each name a link with its address under it.
-_gp_sources() {
-    # Always the last section: the pages behind the entry's claims, each name
-    # a link with its address under it. A bare URL has no name, just the address.
-    local src_title src_url shown_sources=0
-    while IFS=$'\x1f' read -r src_title src_url; do
-        [ -n "$src_url" ] || continue
-        [ "$shown_sources" -eq 0 ] && print_subheading "Sources"
-        print_link "$src_title" "$src_url"
-        shown_sources=1
-    done < <(gdb_jq "$id" "$store" '
-        entry0 | .sources // [] | .[]
-        | if type == "string" then ["", .] else [.title, .url] end
-        | join("\u001f")')
-}
-
 print_game_profile_stores() {
     # Usage: print_game_profile_stores <location> <store>:<id> [<store>:<id> ...]
     # The GAME PROFILE screen's body, read straight from GAME_DATABASE_FILE;
@@ -1555,9 +1544,10 @@ print_game_profile_stores() {
         [ -n "${rollbacks[i]}" ] && any_rollback=1
         patches[i]=$(game_patch_records "${ids[i]}" "${stores[i]}")
         officials[i]=$(game_official_patch_records "${ids[i]}" "${stores[i]}")
-        # This store's own way back to EAX, else the game's. The profile isn't
-        # tied to one copy, so no launcher: the store's default steps.
-        fixes[i]=$(_eax_rollback_steps "${ids[i]}" "${stores[i]}" "")
+        # This store's own way back to EAX, else the game's. A profile shown
+        # on its own isn't tied to a copy, so it has no launcher and gives the
+        # store's default steps.
+        fixes[i]=$(_eax_rollback_steps "${ids[i]}" "${stores[i]}" "$(_eax_launcher_key)")
         version=$(_eax_rollback_version "${ids[i]}" "${stores[i]}")
         [ -z "$version" ] || fixes[i]="${version# }"$'\n'"${fixes[i]}"
         counts[i]="$(count_game_settings "${ids[i]}" "${stores[i]}")"
@@ -1570,7 +1560,6 @@ print_game_profile_stores() {
     _gp_status_sections
     _gp_settings_sections
     _gp_closing_sections
-    _gp_sources
     echo ""
 }
 
@@ -1653,10 +1642,11 @@ _print_eax_warning() {
 
 # Usage: _eax_launcher_key
 # The launcher the picked game runs from, as a database rollback_steps key,
-# from what detection has found so far; nothing when it hasn't run yet (the
-# scan's pick) or the launcher has no steps of its own.
+# from the scan's pick, else what detection has found; nothing when neither
+# has run or the launcher has no steps of its own.
 _eax_launcher_key() {
-    if [ -n "${IRORI_GAME_ID:-}" ]; then echo irori
+    if [ -n "${SCANNED_LAUNCHER:-}" ]; then echo "${SCANNED_LAUNCHER,,}"
+    elif [ -n "${IRORI_GAME_ID:-}" ]; then echo irori
     elif [ -n "${HEROIC_GAME_ID:-}" ]; then echo heroic
     elif [ -n "${WINE_LAUNCHER:-}" ]; then echo "${WINE_LAUNCHER,,}"
     fi
@@ -1665,13 +1655,15 @@ _eax_launcher_key() {
 # Usage: _eax_rollback_steps <id> <steam|gog> [launcher key]
 # This store's own rollback steps for the launcher (rollback_steps_by_launcher),
 # else the store's rollback_steps, else the game's eax.fix. jq's // keeps an
-# empty string, so the fallbacks test for one.
+# empty string, so the fallbacks test for one. Two or more steps come numbered,
+# as the app numbers them; blank lines are dropped.
 _eax_rollback_steps() {
     local l="${3//[^a-z]/}"
     gdb_jq "$1" "$2" \
         'entry0 | (.stores[$store].rollback_steps_by_launcher["'"$l"'"] // "") as $o
             | (.stores[$store].rollback_steps // "") as $r
-            | if $o != "" then $o elif $r != "" then $r else (.eax.fix // empty) end'
+            | if $o != "" then $o elif $r != "" then $r else (.eax.fix // empty) end' \
+        | awk 'NF { l[++n] = $0 } END { for (i = 1; i <= n; i++) print (n > 1 ? i ". " : "") l[i] }'
 }
 
 # Usage: _eax_rollback_version <id> <steam|gog>

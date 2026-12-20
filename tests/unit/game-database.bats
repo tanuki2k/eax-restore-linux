@@ -265,3 +265,33 @@ _rollback_db() {
     [[ "$output" == *"There's nothing for this script to restore in Split Game."*BLOCKED* ]]
     [[ "$output" != *"The Steam build has no EAX."* ]]
 }
+
+@test "the scan's picked launcher chooses the rollback steps before detection has run" {
+    _rollback_db
+    confirm() { return 1; }
+    jq '.games[0].stores.gog.rollback_steps = "Use Heroic."
+        | .games[0].stores.gog.rollback_steps_by_launcher = {"irori": "Pin it in Irori."}' \
+        "$GAME_DATABASE_FILE" > "$BATS_TEST_TMPDIR/map.json"
+    GAME_DATABASE_FILE="$BATS_TEST_TMPDIR/map.json"
+    local root="$BATS_TEST_TMPDIR/game"
+    mkdir -p "$root"
+    echo '{"buildId": "999"}' > "$root/goggame-100.info"
+    IRORI_GAME_ID="" HEROIC_GAME_ID="" WINE_LAUNCHER="" SCANNED_LAUNCHER=Irori
+    run block_if_not_rolled_back 100 gog "$root"
+    [[ "$output" == *"Pin it in Irori."* && "$output" != *"Use Heroic."* ]]
+}
+
+@test "the scan asks to continue before it waits for a rollback" {
+    _rollback_db
+    local root="$BATS_TEST_TMPDIR/game"
+    mkdir -p "$root"
+    echo '{"buildId": "999"}' > "$root/goggame-100.info"
+    ids=(100) stores=(gog) paths=("$root") vias=(Irori) meta_names=("Patched Game")
+    show_game_details_block() { :; }
+    block_if_eax_not_implemented() { :; }
+    RESTART_REQUESTED=""
+    confirm() { echo "ASKED: $*"; return 1; }
+    run _scan_open_pick 0
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"ASKED: Continue with this game?"* && "$output" != *"Check again?"* ]]
+}

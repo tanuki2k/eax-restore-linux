@@ -67,3 +67,20 @@ plain() { sed 's/\x1b\[[0-9;]*m//g' <<< "$1"; }
     [[ "$out" == *"Status:"*"Every sound plays in mono."*"Additional steps:"*"A community patch adds more."*"Restoring EAX with:"* ]]
     [[ "$out" != *"Restore EAX"* ]]
 }
+
+@test "profile: rollback steps are numbered, the version stays first, and a rolled-back copy hides them" {
+    GAME_DATABASE_FILE="$BATS_TEST_TMPDIR/steps.json"
+    echo '{"games":[{"id":"p","name":"Patched","sources":["https://example.com/page"],
+        "stores":{"steam":{"id":1,"compatibility":"verified","beta_branch":"old","rollback_version":"1.0b","rollback_steps":"Open Properties.\nPick Betas.\n"}},
+        "eax":{"api":"directsound3d","versions":["3.0"],"problem":"An update took it out."}},
+        {"id":"q","name":"One","stores":{"steam":{"id":2,"compatibility":"verified","beta_branch":"old","rollback_steps":"Pick the old branch."}},
+        "eax":{"api":"directsound3d","versions":["3.0"],"problem":"Gone."}}]}' > "$GAME_DATABASE_FILE"
+    out="$(plain "$(print_game_profile_stores "" steam:1)")"
+    [[ "$out" == *"The version to go back to is 1.0b."*"1. Open Properties."*"2. Pick Betas."* ]]
+    [[ "$out" != *"Sources"* ]]
+    out="$(plain "$(print_game_profile_stores "" steam:2)")"
+    grep -qx "  Pick the old branch." <<< "$out"
+    ROLLBACK_CONFIRMED=1
+    out="$(plain "$(print_game_profile_stores "" steam:1)")"
+    [[ "$out" != *"Restore EAX"* ]]
+}

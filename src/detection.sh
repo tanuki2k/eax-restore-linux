@@ -2288,7 +2288,20 @@ show_profile_if_unseen() {
 check_found_game() {
     local seen="$SCANNED_NOTES_SHOWN"
     show_profile_if_unseen "$1" "$2"
+    # A game on the update with a way back: the gate comes before the rollback
+    # wait, not after it.
+    local gate_asked=""
+    if [ -z "$seen" ] && [ -n "$SCANNED_NOTES_SHOWN" ] && [ "$SCRIPT_ACTION" == "i" ] && [ -n "$1" ] \
+        && ! wants_installed_list && ensure_game_database; then
+        local gate_store="steam"
+        [[ "$2" == gog || "$2" == non_store ]] && gate_store="$2"
+        if [ "$(game_eax_gate "$1" "$gate_store")" == "rollback" ]; then
+            confirm "Continue with this game?" || { RESTART_REQUESTED=1; return 0; }
+            gate_asked=1
+        fi
+    fi
     confirm_continue_if_eax_impossible "$@"
+    [ -z "$gate_asked" ] || return 0
     [ -z "$seen" ] && [ -n "$SCANNED_NOTES_SHOWN" ] || return 0
     # "Install anyway?" already asked it.
     [ -z "$RESTART_REQUESTED$BUILT_IN_CONFIRMED" ] || return 0
