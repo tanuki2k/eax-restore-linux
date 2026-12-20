@@ -5,10 +5,30 @@
   "released": "2000-11",
   "exe": "DS9.exe",
   "marker_files": ["DS9.u", "DS9.int"],
+  "compatibility": "playable",
   "stores": {
-    "non_store": {}
+    "non_store": {
+      "official_patches": [
+        {
+          "title": "US/EU Retail Patch",
+          "version": "112100",
+          "url": "https://community.pcgamingwiki.com/files/file/42-star-trek-ds9-the-fallen-useu-retail-patch/"
+        },
+        {
+          "title": "Mini Code Patch",
+          "version": "112100",
+          "url": "https://community.pcgamingwiki.com/files/file/41-star-trek-ds9-the-fallen-mini-code-patch/"
+        }
+      ]
+    }
   },
-  "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["1.0", "2.0"] },
+  "eax": {
+    "api": "directsound3d",
+    "sound_system": "miles",
+    "versions": ["1.0", "2.0"],
+    "problem": "The game installs only a basic audio driver for its Miles Sound System.",
+    "fix": "To restore EAX, copy Msseax2.m3d from its redist\\win32\\extras folder to redist\\win32, then pick the EAX 2 driver in the Audio options."
+  },
   "sources": [
     {
       "title": "PCGamingWiki",
@@ -22,6 +42,5 @@
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
     }
-  ],
-  "notes": "The game installs only a basic audio driver. For EAX, copy Msseax2.m3d from its redist\\win32\\extras folder to redist\\win32, then pick the EAX 2 driver in the Audio options (per TrekCore)."
+  ]
 }

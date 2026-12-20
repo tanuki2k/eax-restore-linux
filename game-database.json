@@ -6031,6 +6031,7 @@
         "DS9.u",
         "DS9.int"
       ],
+      "compatibility": "playable",
       "stores": {},
       "eax": {
         "api": "directsound3d",
@@ -6038,7 +6039,9 @@
         "versions": [
           "1.0",
           "2.0"
-        ]
+        ],
+        "problem": "The game installs only a basic audio driver for its Miles Sound System.",
+        "fix": "To restore EAX, copy Msseax2.m3d from its redist\\win32\\extras folder to redist\\win32, then pick the EAX 2 driver in the Audio options."
       },
       "sources": [
         {
@@ -6054,11 +6057,22 @@
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
-      "notes": "The game installs only a basic audio driver. For EAX, copy Msseax2.m3d from its redist\\win32\\extras folder to redist\\win32, then pick the EAX 2 driver in the Audio options (per TrekCore).",
       "non_store": {
-        "compatibility": "unknown"
-      },
-      "tested": false
+        "official_patches": [
+          {
+            "title": "US/EU Retail Patch",
+            "version": "112100",
+            "url": "https://community.pcgamingwiki.com/files/file/42-star-trek-ds9-the-fallen-useu-retail-patch/"
+          },
+          {
+            "title": "Mini Code Patch",
+            "version": "112100",
+            "url": "https://community.pcgamingwiki.com/files/file/41-star-trek-ds9-the-fallen-mini-code-patch/"
+          }
+        ],
+        "compatibility": "playable",
+        "problem": "The game installs only a basic audio driver for its Miles Sound System."
+      }
     },
     {
       "id": "star-trek-elite-force-ii",
