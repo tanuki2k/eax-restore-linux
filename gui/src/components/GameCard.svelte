@@ -3,7 +3,9 @@
   import type { Snippet } from "svelte";
   import type { GameCard } from "../lib/api";
   import { editorText, library } from "../lib/strings";
-  import { apiLabel } from "../lib/format";
+  import { apiLabel, eaxVersionsLabel } from "../lib/format";
+  import { statusLabel } from "../lib/api";
+  import Icon from "./ui/Icon.svelte";
   import Cover from "./Cover.svelte";
   import { coverStatus } from "../lib/coverStatus.svelte";
   import Rating from "./Rating.svelte";
@@ -44,7 +46,9 @@
   // The grid shows the store as a badge over the cover, so its meta line is the year alone.
   // Art of a game that isn't on this PC is drawn grey. The Editor shows every profile alike.
   const muted = $derived(draft || (!tags && game.status === "not_on_pc"));
-  const year = $derived(game.year ? String(game.year) : "");
+  // The Editor's cards already carry the API in their year text; the Library's grid says it itself.
+  const year = $derived(tags ? (game.year ? String(game.year) : "") : [game.year, game.api ? apiLabel(game.api) : ""].filter(Boolean).join(" · "));
+  const versions = $derived(eaxVersionsLabel(game.eax_versions));
 
 </script>
 
@@ -57,9 +61,21 @@
   <article class="card" class:attention title={hint}>
    <div class="face">
     <div class="art">
-      <button class="open" class:muted onclick={() => onopen(game)} aria-label={game.name}>
+      <button class="open" class:muted onclick={() => onopen(game)} aria-label={tags ? game.name : `${game.name}, ${statusLabel(game.status)}`}>
         <Cover art={game.art} name={game.name} status={artStatus} nameless />
       </button>
+      {#if !tags}
+        <!-- The state, centred in the lower third of the cover while the pointer or focus is on the card. -->
+        <span class="status {game.status}" aria-hidden="true">
+          <b>
+            {#if game.status === "enabled"}<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg>
+            {:else if game.status === "ready"}<Icon name="install" size={14} stroke={1.8} />
+            {:else if game.status === "cant_install"}<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8" /></svg>
+            {:else}<svg viewBox="0 0 24 24" class="dashed"><circle cx="12" cy="12" r="8" /></svg>{/if}
+            {statusLabel(game.status)}
+          </b>
+        </span>
+      {/if}
       <!-- The badge takes the pointer so its tooltip shows; a click still opens the game, and the button beneath stays the keyboard route. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <span class="rate" onclick={() => onopen(game)}>
@@ -69,7 +85,7 @@
     <div class="body">
       <div class="title" use:titleScroll title={game.name}><span>{game.name}</span><i class="more" aria-hidden="true">…</i></div>
       <div class="meta">{year}</div>
-      {#if tags}<div class="tags">{@render tags()}</div>{:else}<StatusBadge status={game.status} />{/if}
+      {#if tags}<div class="tags">{@render tags()}</div>{:else}<div class="eax" class:quiet={!versions}><Icon name="speaker" size={14} stroke={1.8} /><span>{versions || library.noVersions}</span></div>{/if}
     </div>
     {#if game.via}<span class="store">{game.via}</span>{/if}
     {#if !tags}<div class="over" class:fav={game.favourite}>{@render star()}</div>{/if}
@@ -154,6 +170,21 @@
   .thumb { flex: none; width: 22px; height: 22px; overflow: hidden; border-radius: 4px; }
   .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .tags { display: block; margin-top: auto; }
+  /* The third row of a Library card: the EAX versions, on the bottom edge like the Editor's badges. */
+  .eax { display: flex; gap: 7px; align-items: center; min-height: 22px; margin-top: auto; font-size: var(--fs-small); }
+  .eax :global(svg) { flex: none; color: var(--mute); }
+  .eax span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eax.quiet { color: var(--dim); }
+  /* The state pill: nothing at rest, so a cover stays clean; it shows with the card's hover frame. */
+  .status { position: absolute; right: 0; bottom: 20%; left: 0; display: none; justify-content: center; pointer-events: none; }
+  .card:hover .status, .card:focus-within .status { display: flex; }
+  .status b { --c: var(--mute); --cl: var(--line); display: inline-flex; gap: 7px; align-items: center; height: 32px; padding: 0 14px 0 11px; border: 1px solid var(--cl); border-radius: 99px; background: var(--overlay); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; box-shadow: 0 6px 16px -6px #000a; }
+  .status svg { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .status :global(svg) { color: var(--c); }
+  .status svg.dashed { stroke-dasharray: 3 3; }
+  .status.enabled b { --c: var(--teal); --cl: var(--teal-line); }
+  .status.ready b { --c: var(--brass); --cl: var(--brass-line); }
+  .status.cant_install b { --c: var(--red); --cl: var(--red-line); }
   /* Needs a rebuild: the loudest frame, thicker than the rest, and it keeps its colour under the pointer. */
   .card.attention { background: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
   .card.attention:hover { background: var(--warn); box-shadow: 0 0 0 1px var(--warn), 0 10px 22px -10px #000c; }

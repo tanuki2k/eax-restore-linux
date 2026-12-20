@@ -15,6 +15,7 @@ const g = (o: Partial<GameCard>): GameCard => ({
   art: null,
   icon: null,
   api: null,
+  eax_versions: [],
   ...o,
 });
 

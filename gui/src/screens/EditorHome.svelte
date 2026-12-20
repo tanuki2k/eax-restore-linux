@@ -74,6 +74,7 @@
       key: `${r.folder}/${r.id}`,
       favourite_key: null,
       api: null,
+      eax_versions: [],
       name: r.name,
       year: [r.year, r.api ? apiLabel(r.api) : ""].filter(Boolean).join(" · "),
       store: null,

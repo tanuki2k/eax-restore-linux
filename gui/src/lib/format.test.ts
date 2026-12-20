@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiLabel, formatBytes, formatReleased, storeLabel } from "./format";
+import { apiLabel, eaxVersionsLabel, formatBytes, formatReleased, storeLabel } from "./format";
 
 describe("formatReleased", () => {
   it("says a full date the way a person would", () => {
@@ -32,5 +32,18 @@ describe("formatBytes", () => {
     expect(formatBytes(3_400_000)).toBe("3.4 MB");
     expect(formatBytes(48_000_000)).toBe("48 MB");
     expect(formatBytes(2_100_000_000)).toBe("2.1 GB");
+  });
+});
+
+describe("eaxVersionsLabel", () => {
+  it("drops the .0 and lists the versions in order", () => {
+    expect(eaxVersionsLabel(["1.0", "2.0", "3.0"])).toBe("EAX 1, 2, 3");
+    expect(eaxVersionsLabel(["4.0", "5.0"])).toBe("EAX 4, 5");
+  });
+  it("keeps a version that isn't a whole number", () => {
+    expect(eaxVersionsLabel(["2.5"])).toBe("EAX 2.5");
+  });
+  it("is empty when the game lists none, so the card can say so", () => {
+    expect(eaxVersionsLabel([])).toBe("");
   });
 });

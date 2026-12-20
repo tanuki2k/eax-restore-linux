@@ -15,6 +15,7 @@ const card = (name: string, status: GameCard["status"], store: string | null = "
   art: null,
   icon: null,
   api: null,
+  eax_versions: [],
 });
 
 describe("gamesOnThisPc", () => {

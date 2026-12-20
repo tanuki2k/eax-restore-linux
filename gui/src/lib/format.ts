@@ -18,6 +18,12 @@ export const storeLabel = (store: string): string => detail.store[store] ?? stor
 const APIS: Record<string, string> = { directsound3d: "DirectSound3D", openal: "OpenAL" };
 export const apiLabel = (api: string): string => APIS[api] ?? api;
 
+/** The versions a game supports as a card says them: ["1.0", "2.0"] as "EAX 1, 2"; "" when none are listed. */
+export function eaxVersionsLabel(versions: string[]): string {
+  const nums = versions.map((v) => v.replace(/\.0$/, ""));
+  return nums.length > 0 ? `EAX ${nums.join(", ")}` : "";
+}
+
 /** A file's date for a list column: "7 Nov 2026" from seconds since 1970. */
 export function formatDay(seconds: number): string {
   const d = new Date(seconds * 1000);

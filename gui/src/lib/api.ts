@@ -14,6 +14,8 @@ export interface GameCard {
   store: string | null;
   via: string | null;
   api: string | null;
+  /** The EAX versions the game supports as the database lists them ("1.0", "2.0"); empty when it lists none. */
+  eax_versions: string[];
   rating: Rating;
   status: StatusKind;
   favourite: boolean;

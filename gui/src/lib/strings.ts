@@ -19,6 +19,8 @@ export const strings = {
 } as const;
 
 export const library = {
+  /** The third row of a grid card when the game lists no EAX versions. */
+  noVersions: "EAX version not listed",
   search: "Search games",
   views: { all: "All games", mine: "My library", patched: "Patched", favourites: "Favourites" },
   sort: { name: "Game", rating: "Rating", year: "Year", status: "Status", store: "Store", api: "API" },

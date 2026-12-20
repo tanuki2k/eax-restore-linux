@@ -50,6 +50,8 @@ pub struct GameCard {
     pub via: Option<String>,
     /// `directsound3d` or `openal`, for the list view's column.
     pub api: Option<String>,
+    /// The EAX versions the game supports, as the database has them ("1.0", "2.0"); empty when it lists none.
+    pub eax_versions: Vec<String>,
     pub rating: Rating,
     pub status: StatusKind,
     pub favourite: bool,
@@ -99,6 +101,11 @@ pub fn card(
         store,
         via: e.via.map(String::from),
         api: crate::detail::copy_api(e),
+        eax_versions: e
+            .game
+            .as_ref()
+            .map(|g| g.eax.versions.clone())
+            .unwrap_or_default(),
         rating,
         status: status_kind(e.status, rating),
         art: art.map(|p| p.to_string_lossy().into_owned()),
@@ -170,6 +177,18 @@ mod tests {
             card(&entry(MAX2, Status::Installed), &none(), None, None).status,
             StatusKind::Enabled
         );
+    }
+
+    #[test]
+    fn a_card_carries_the_eax_versions_the_database_lists() {
+        let with =
+            r#"{"id":"g","name":"G","eax":{"api":"directsound3d","versions":["2.0","3.0"]}}"#;
+        let c = card(&entry(with, Status::OnThisPc), &none(), None, None);
+        assert_eq!(c.eax_versions, ["2.0", "3.0"]);
+        // A game that lists none, and a manual game with no record, send an empty list.
+        assert!(card(&entry(DEUS, Status::OnThisPc), &none(), None, None)
+            .eax_versions
+            .is_empty());
     }
 
     #[test]
