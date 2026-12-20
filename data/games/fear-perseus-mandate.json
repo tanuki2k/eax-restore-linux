@@ -4,6 +4,7 @@
   "description": "F.E.A.R. Perseus Mandate is a singleplayer and multiplayer first-person shooter and horror expansion for F.E.A.R.",
   "released": "2007-11-06",
   "exe": "FEARXP2.exe",
+  "marker_files": ["FEAR_XP.Arch00", "FEARM_XP.arch00"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 21120 }

@@ -4,6 +4,7 @@
   "description": "S.T.A.L.K.E.R.: Clear Sky is a singleplayer and multiplayer open-world first-person shooter and survival horror game and the second in the S.T.A.L.K.E.R. series.",
   "released": "2008-08-22",
   "exe": "xrEngine.exe",
+  "marker_files": ["ColorPicker.dll", "dedicated_ah.cmd"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 20510 },

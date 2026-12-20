@@ -4,6 +4,7 @@
   "description": "Dungeon Siege II is a singleplayer and multiplayer third-person action role-playing game and the second in the Dungeon Siege series.",
   "released": "2005-08-16",
   "exe": "DungeonSiege2.exe",
+  "marker_files": ["Resources/Objects.ds2res", "Resources/Logic.ds2res"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 39200 },

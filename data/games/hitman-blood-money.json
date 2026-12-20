@@ -4,6 +4,7 @@
   "description": "Hitman: Blood Money is a singleplayer third-person stealth game and the fourth in the Hitman series.",
   "released": "2006-05-26",
   "exe": "HitmanBloodMoney.exe",
+  "marker_files": ["Scenes/HitmanBloodMoney.ZIP", "pc_eng.str"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 6860 },

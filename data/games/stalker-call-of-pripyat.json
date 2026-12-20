@@ -4,6 +4,7 @@
   "description": "S.T.A.L.K.E.R.: Call of Pripyat is a singleplayer and multiplayer open-world first-person shooter and survival horror game and the third in the S.T.A.L.K.E.R. series.",
   "released": "2009-10-02",
   "exe": "xrEngine.exe",
+  "marker_files": ["xrRender_R4.dll", "xrPhysics.dll"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 41700 },

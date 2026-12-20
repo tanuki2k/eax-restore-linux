@@ -4,6 +4,7 @@
   "description": "S.T.A.L.K.E.R.: Shadow of Chernobyl is a singleplayer and multiplayer open-world first-person shooter and survival horror game and the first in the S.T.A.L.K.E.R. series.",
   "released": "2007-03-20",
   "exe": "XR_3DA.exe",
+  "marker_files": ["xrLUA.dll", "xrGameSpy_old.dll"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 4500 },

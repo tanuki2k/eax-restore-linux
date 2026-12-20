@@ -4,6 +4,7 @@
   "description": "Hitman 2: Silent Assassin is a singleplayer third-person stealth game and the second in the Hitman series.",
   "released": "2002-10-01",
   "exe": "hitman2.exe",
+  "marker_files": ["Scenes/C0-1/C0-1__LOAD.ZIP", "Scenes/C0-1/C0-1__MAIN.WHD"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 6850 },

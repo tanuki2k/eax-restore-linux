@@ -4,6 +4,7 @@
   "description": "Thief: Deadly Shadows is a singleplayer first- and third-person stealth and immersive sim game and the third in the Thief series.",
   "released": "2004-05-25",
   "exe": "T3Main.exe",
+  "marker_files": ["T3Game.t3u", "T3Gamesys.t3u"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 6980 },

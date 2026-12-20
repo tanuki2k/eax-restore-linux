@@ -4,6 +4,7 @@
   "description": "Shogo: Mobile Armor Division is a singleplayer and multiplayer first-person shooter game.",
   "released": "1998-10-15",
   "exe": "Client.exe",
+  "marker_files": ["SHOGO.REZ", "SOUND.REZ"],
   "compatibility": "verified",
   "stores": {
     "gog": { "id": 1207658659 }

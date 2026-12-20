@@ -4,6 +4,7 @@
   "description": "DOOM 3 is a singleplayer and multiplayer first-person shooter and survival horror game and the third main game in the Doom series.",
   "released": "2004-08-03",
   "exe": "Doom3.exe",
+  "marker_files": ["base/pak000.pk4", "base/pak008.pk4"],
   "compatibility": "verified",
   "stores": {
     "steam": {

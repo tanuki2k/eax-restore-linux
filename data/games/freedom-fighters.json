@@ -4,6 +4,7 @@
   "description": "Freedom Fighters is a singleplayer and multiplayer third-person squad shooter game.",
   "released": "2003-09-25",
   "exe": "Freedom.Exe",
+  "marker_files": ["Scenes/FF-Intro.ZIP", "Scenes/FF-StartUp.ZIP"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 1347780 },

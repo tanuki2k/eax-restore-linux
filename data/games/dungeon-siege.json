@@ -4,6 +4,7 @@
   "description": "Dungeon Siege is a singleplayer and multiplayer third-person action role-playing game and the first in the Dungeon Siege series.",
   "released": "2002-04-05",
   "exe": "DungeonSiege.exe",
+  "marker_files": ["Resources/Objects.dsres", "Resources/Logic.dsres"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 39190 },

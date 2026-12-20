@@ -4,6 +4,7 @@
   "description": "Hitman: Contracts is a singleplayer third-person stealth game and the third in the Hitman series.",
   "released": "2004-04-20",
   "exe": "HitmanContracts.exe",
+  "marker_files": ["Scenes/C00-1/C00-1_MAIN.ZIP", "Movies/c01-1_fl.bik"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 247430 },

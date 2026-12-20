@@ -4,6 +4,7 @@
   "description": "Red Faction is a singleplayer and multiplayer first-person shooter game and the first in the Red Faction series.",
   "released": "2001-09-18",
   "exe": "RF.exe",
+  "marker_files": ["levels1.vpp", "tables.vpp"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 20530 },

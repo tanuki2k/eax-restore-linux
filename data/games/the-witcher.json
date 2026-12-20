@@ -4,6 +4,7 @@
   "description": "The Witcher is a singleplayer third-person action role-playing game and the first in The Witcher series.",
   "released": "2007-10-26",
   "exe": "witcher.exe",
+  "marker_files": ["hc.dll", "commonlibs.dll"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 20900 },

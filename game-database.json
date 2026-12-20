@@ -632,6 +632,10 @@
       "description": "BioShock is a singleplayer first-person shooter and immersive sim game and the first in the BioShock series.",
       "released": "2007-08-21",
       "exe": "Bioshock.exe",
+      "marker_files": [
+        "ShockGame.U",
+        "ShockAI.U"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -1522,6 +1526,10 @@
       "description": "Deus Ex is a singleplayer and multiplayer first-person action role-playing and immersive sim game and the first in the Deus Ex series.",
       "released": "2000-06-23",
       "exe": "DeusEx.exe",
+      "marker_files": [
+        "DeusEx.u",
+        "DeusExItems.u"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -1661,6 +1669,10 @@
       "description": "DOOM 3 is a singleplayer and multiplayer first-person shooter and survival horror game and the third main game in the Doom series.",
       "released": "2004-08-03",
       "exe": "Doom3.exe",
+      "marker_files": [
+        "base/pak000.pk4",
+        "base/pak008.pk4"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -1889,6 +1901,10 @@
       "description": "Dungeon Siege is a singleplayer and multiplayer third-person action role-playing game and the first in the Dungeon Siege series.",
       "released": "2002-04-05",
       "exe": "DungeonSiege.exe",
+      "marker_files": [
+        "Resources/Objects.dsres",
+        "Resources/Logic.dsres"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -1946,6 +1962,10 @@
       "description": "Dungeon Siege II is a singleplayer and multiplayer third-person action role-playing game and the second in the Dungeon Siege series.",
       "released": "2005-08-16",
       "exe": "DungeonSiege2.exe",
+      "marker_files": [
+        "Resources/Objects.ds2res",
+        "Resources/Logic.ds2res"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -2034,6 +2054,10 @@
       "description": "F.E.A.R. is a singleplayer and multiplayer first-person shooter and horror game and the first in the F.E.A.R. series.",
       "released": "2005-10-18",
       "exe": "FEAR.exe",
+      "marker_files": [
+        "FEAR.Arch00",
+        "FEARA.Arch00"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -2098,6 +2122,10 @@
       "description": "F.E.A.R. Extraction Point is a singleplayer first-person shooter and horror expansion for F.E.A.R.",
       "released": "2006-10-24",
       "exe": "FEARXP.exe",
+      "marker_files": [
+        "FEAR_XP.Arch00",
+        "FEARXP_Manual.pdf"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -2179,6 +2207,10 @@
       "description": "F.E.A.R. Perseus Mandate is a singleplayer and multiplayer first-person shooter and horror expansion for F.E.A.R.",
       "released": "2007-11-06",
       "exe": "FEARXP2.exe",
+      "marker_files": [
+        "FEAR_XP.Arch00",
+        "FEARM_XP.arch00"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -2618,6 +2650,10 @@
       "description": "Freedom Fighters is a singleplayer and multiplayer third-person squad shooter game.",
       "released": "2003-09-25",
       "exe": "Freedom.Exe",
+      "marker_files": [
+        "Scenes/FF-Intro.ZIP",
+        "Scenes/FF-StartUp.ZIP"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -3315,6 +3351,10 @@
       "description": "Hitman 2: Silent Assassin is a singleplayer third-person stealth game and the second in the Hitman series.",
       "released": "2002-10-01",
       "exe": "hitman2.exe",
+      "marker_files": [
+        "Scenes/C0-1/C0-1__LOAD.ZIP",
+        "Scenes/C0-1/C0-1__MAIN.WHD"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -3400,6 +3440,10 @@
       "description": "Hitman: Blood Money is a singleplayer third-person stealth game and the fourth in the Hitman series.",
       "released": "2006-05-26",
       "exe": "HitmanBloodMoney.exe",
+      "marker_files": [
+        "Scenes/HitmanBloodMoney.ZIP",
+        "pc_eng.str"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -3521,6 +3565,10 @@
       "description": "Hitman: Contracts is a singleplayer third-person stealth game and the third in the Hitman series.",
       "released": "2004-04-20",
       "exe": "HitmanContracts.exe",
+      "marker_files": [
+        "Scenes/C00-1/C00-1_MAIN.ZIP",
+        "Movies/c01-1_fl.bik"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -3942,6 +3990,10 @@
       "description": "Max Payne 2: The Fall of Max Payne is a singleplayer third-person shooter game and the second in the Max Payne series.",
       "released": "2003-10-15",
       "exe": "maxpayne2.exe",
+      "marker_files": [
+        "MP2_Data.ras",
+        "MP2_Levels_A.ras"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -5084,6 +5136,10 @@
       "description": "Red Faction is a singleplayer and multiplayer first-person shooter game and the first in the Red Faction series.",
       "released": "2001-09-18",
       "exe": "RF.exe",
+      "marker_files": [
+        "levels1.vpp",
+        "tables.vpp"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -5330,6 +5386,10 @@
       "description": "S.T.A.L.K.E.R.: Call of Pripyat is a singleplayer and multiplayer open-world first-person shooter and survival horror game and the third in the S.T.A.L.K.E.R. series.",
       "released": "2009-10-02",
       "exe": "xrEngine.exe",
+      "marker_files": [
+        "xrRender_R4.dll",
+        "xrPhysics.dll"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -5427,6 +5487,10 @@
       "description": "S.T.A.L.K.E.R.: Clear Sky is a singleplayer and multiplayer open-world first-person shooter and survival horror game and the second in the S.T.A.L.K.E.R. series.",
       "released": "2008-08-22",
       "exe": "xrEngine.exe",
+      "marker_files": [
+        "ColorPicker.dll",
+        "dedicated_ah.cmd"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -5529,6 +5593,10 @@
       "description": "S.T.A.L.K.E.R.: Shadow of Chernobyl is a singleplayer and multiplayer open-world first-person shooter and survival horror game and the first in the S.T.A.L.K.E.R. series.",
       "released": "2007-03-20",
       "exe": "XR_3DA.exe",
+      "marker_files": [
+        "xrLUA.dll",
+        "xrGameSpy_old.dll"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -5682,6 +5750,10 @@
       "description": "Shogo: Mobile Armor Division is a singleplayer and multiplayer first-person shooter game.",
       "released": "1998-10-15",
       "exe": "Client.exe",
+      "marker_files": [
+        "SHOGO.REZ",
+        "SOUND.REZ"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -6982,6 +7054,10 @@
       "description": "The Witcher is a singleplayer third-person action role-playing game and the first in The Witcher series.",
       "released": "2007-10-26",
       "exe": "witcher.exe",
+      "marker_files": [
+        "hc.dll",
+        "commonlibs.dll"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -7198,6 +7274,10 @@
       "description": "Thief: Deadly Shadows is a singleplayer first- and third-person stealth and immersive sim game and the third in the Thief series.",
       "released": "2004-05-25",
       "exe": "T3Main.exe",
+      "marker_files": [
+        "T3Game.t3u",
+        "T3Gamesys.t3u"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {

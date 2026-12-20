@@ -4,6 +4,7 @@
   "description": "F.E.A.R. Extraction Point is a singleplayer first-person shooter and horror expansion for F.E.A.R.",
   "released": "2006-10-24",
   "exe": "FEARXP.exe",
+  "marker_files": ["FEAR_XP.Arch00", "FEARXP_Manual.pdf"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 21110 }
