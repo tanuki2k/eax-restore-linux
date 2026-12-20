@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { editorText as t } from "./strings";
-import { cardState, cardStores, buildTag, diffLines, tagTone, filterEditorRows, sortEditorRows, isGameObject, problemsOf, slugify, unsavedEdits, type EditorRow } from "./editor";
+import { cardBadges, cardState, cardStores, buildTag, diffLines, tagTone, filterEditorRows, sortEditorRows, isGameObject, problemsOf, slugify, unsavedEdits, type EditorRow } from "./editor";
 
 const row = (id: string, name: string, folder: "games" | "drafts" = "games"): EditorRow => ({
   id,
@@ -12,6 +12,7 @@ const row = (id: string, name: string, folder: "games" | "drafts" = "games"): Ed
   has_config: false,
   settings: 0,
   unverified: 0,
+  badges: { audio: { total: 0, unverified: 0 }, optional: { total: 0, unverified: 0 }, patches: 0, rollback: false, finds: 0 },
   year: "",
   api: "",
   created: null,
@@ -160,5 +161,31 @@ describe("store filter choices", () => {
   it("names each store once", () => {
     const names = Object.values(t.stores);
     expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("cardBadges", () => {
+  const withBadges = (over: Partial<EditorRow["badges"]>, rating = "verified") =>
+    cardBadges({ ...row("x", "X"), compatibility: rating, badges: { ...row("x", "X").badges, ...over } });
+
+  it("always gives the same five slots in the same order", () => {
+    expect(withBadges({}).map((b) => b.key)).toEqual(["audio", "optional", "patches", "rollback", "finds"]);
+  });
+
+  it("shows how many are left to verify, or the total when all are verified", () => {
+    const [audio, optional] = withBadges({ audio: { total: 3, unverified: 1 }, optional: { total: 2, unverified: 0 } });
+    expect([audio.tone, audio.count]).toEqual(["check", 1]);
+    expect([optional.tone, optional.count]).toEqual(["ok", 2]);
+  });
+
+  it("leaves a gap where there is nothing, and skips settings for an unsupported game", () => {
+    expect(withBadges({}).map((b) => b.tone)).toEqual(["none", "none", "none", "none", "none"]);
+    expect(withBadges({}, "unsupported").slice(0, 2).map((b) => b.tone)).toEqual(["skip", "skip"]);
+  });
+
+  it("counts patches only past one, and names what finds the game", () => {
+    const [, , patches, rollback, finds] = withBadges({ patches: 2, rollback: true, finds: 2 });
+    expect([patches.count, rollback.tone, finds.tip]).toEqual([2, "info", "Found by its marker files"]);
+    expect(withBadges({ patches: 1 })[2].count).toBeNull();
   });
 });

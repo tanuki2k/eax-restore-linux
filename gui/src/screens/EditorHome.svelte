@@ -4,6 +4,7 @@
   import type { GameCard as Card } from "../lib/api";
   import {
     buildTag,
+    cardBadges,
     cardState,
     cardStores,
     clickEditorSort,
@@ -21,7 +22,7 @@
   import { ed, loadEditorList, rebuild, refreshRows, rescanList } from "../lib/editorList.svelte";
   import { editorText as t, library, strings } from "../lib/strings";
   import { apiLabel } from "../lib/format";
-  import Pill from "../components/ui/Pill.svelte";
+  import Icon from "../components/ui/Icon.svelte";
   import EditorBanner from "../components/EditorBanner.svelte";
   import GameCard from "../components/GameCard.svelte";
   import EditorList from "../components/EditorList.svelte";
@@ -52,6 +53,17 @@
     ["name", ""], ["year", "c-year"], ["api", "c-api"], ["settings", "c-settings"], ["unverified", "c-unverified"], ["rating", ""], ["edited", ""], ["created", "c-created"],
   ];
   const changed = $derived(ed.rows.filter((r) => buildTag(r) !== null).length);
+  // Rebuilding is the strong button while the database is out of date; Submit takes over once there is something to send and nothing left to rebuild.
+  const stale = $derived(ed.stale.length > 0);
+  const ready = $derived(changed > 0 && !stale);
+
+  /** A profile the built database is out of step with: edited since the build, or not in it yet. */
+  const needsRebuild = (r: EditorRow) => buildTag(r) !== null;
+  /** What hovering a card says about where it stands against the built database. */
+  const cardHint = (r: EditorRow): string | undefined => {
+    const state = cardState(r);
+    return state === "draft" ? t.state.draft : needsRebuild(r) ? t.tagTitle(buildTag(r)?.fields ?? []) : undefined;
+  };
 
   const chipLabel = (id: EditorGroup) => (id === "all" ? t.chips.all : id === "draft" ? t.chips.draft : strings.rating[id]);
 
@@ -90,17 +102,11 @@
   });
 </script>
 
-{#snippet tagsFor(r: EditorRow)}
-  {@const state = cardState(r)}
-  <div class="line">
-    {#if state}
-      <span title={state === "changed" || state === "notbuilt" ? t.tagTitle(buildTag(r)?.fields ?? []) : undefined}>
-        <Pill tone={{ draft: "warn", changed: "blue", notbuilt: "alert", current: "good" }[state] as "warn"}>{t.state[state]}</Pill>
-      </span>
-    {/if}
-    {#if r.unverified > 0}
-      <span class="flag" title={t.unverifiedTitle(r.unverified)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Zm0 7v5m0 3v.01" /></svg>{r.unverified}</span>
-    {/if}
+{#snippet badgesFor(r: EditorRow)}
+  <div class="badges">
+    {#each cardBadges(r) as b (b.key)}
+      <span class="badge {b.tone}" title={b.tip} aria-label={b.tip} role="img"><Icon name={b.icon} size={14} stroke={1.8} />{#if b.count !== null}<span class="n">{b.count > 9 ? "9+" : b.count}</span>{/if}</span>
+    {/each}
   </div>
 {/snippet}
 
@@ -162,7 +168,7 @@
             <Banner inline tone="good"><span>{t.rebuilt}</span><TextLink onclick={() => (ed.rebuilt = false)}>{t.bannerDismiss}</TextLink></Banner>
           {/if}
           {#if ed.stale.length > 0}
-            <Banner inline><span>{t.stale(ed.stale)}</span>{#if ed.tools}<Button disabled={ed.rebuilding} onclick={rebuild}>{ed.rebuilding ? t.rebuilding : t.rebuild}</Button>{/if}</Banner>
+            <Banner inline><span>{t.stale(ed.stale)}</span>{#if ed.tools}<Button kind="primary" disabled={ed.rebuilding} onclick={rebuild}>{ed.rebuilding ? t.rebuilding : t.rebuild}</Button>{/if}</Banner>
           {/if}
           {#if shown.length === 0}<Banner inline tone="blue">{t.none}</Banner>{/if}
         </div>
@@ -174,8 +180,8 @@
       {:else}
         <div class="grid" use:wholeGrid={{ min: 190, gap: 18 }}>
           {#each shown as r (r.folder + "/" + r.id)}
-            <GameCard game={card(r)} layout="grid" draft={r.folder === "drafts"} coverScope="editor" onopen={open}>
-              {#snippet tags()}{@render tagsFor(r)}{/snippet}
+            <GameCard game={card(r)} layout="grid" draft={r.folder === "drafts"} attention={needsRebuild(r)} coverScope="editor" hint={cardHint(r)} onopen={open}>
+              {#snippet tags()}{@render badgesFor(r)}{/snippet}
             </GameCard>
           {/each}
         </div>
@@ -192,8 +198,8 @@
           {#if ed.tools && changed > 0}<span class="sep">·</span><span class="changed">{t.changedSince(changed)}</span>{/if}
         </span>
         <span class="acts">
-          {#if ed.tools}<Button disabled={ed.rebuilding} onclick={rebuild}>{ed.rebuilding ? t.rebuilding : t.rebuild}</Button>{/if}
-          <Button kind="primary" onclick={onsubmit}>{t.submit}</Button>
+          {#if ed.tools}<Button kind={stale ? "primary" : "default"} disabled={ed.rebuilding} onclick={rebuild}>{ed.rebuilding ? t.rebuilding : t.rebuild}</Button>{/if}
+          <Button kind={ready ? "primary" : "default"} onclick={onsubmit}>{t.submit}</Button>
         </span>
       </footer>
     {/if}
@@ -242,10 +248,14 @@
   .changed { color: var(--brass); }
   .acts { display: flex; gap: 8px; }
   .acts :global(button) { height: var(--h-compact); padding: 0 12px; font-size: var(--fs-small); }
-  /* The line keeps its height with or without a pill, so every card is as tall as the next. */
-  .line { display: flex; gap: 8px; align-items: center; justify-content: space-between; min-height: 24px; }
-  .flag { display: inline-flex; gap: 5px; align-items: center; margin-left: auto; color: var(--warn); font-size: var(--fs-small); white-space: nowrap; }
-  .flag svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; }
+  /* Five slots of equal width, always in the same order, so a gap lines up down a column of cards. */
+  .badges { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .badge { display: inline-flex; gap: 3px; align-items: center; justify-content: center; height: 26px; border: 1px solid var(--line); border-radius: 6px; color: var(--dim); font: 500 var(--fs-tiny) / 1 var(--mono); }
+  .badge.none { border-style: dashed; opacity: 0.55; }
+  .badge.skip { border-style: dotted; opacity: 0.3; }
+  .badge.ok { color: var(--teal); border-color: var(--teal-line); background: var(--teal-bg); }
+  .badge.check { color: var(--brass); border-color: var(--brass-line); background: var(--brass-bg); }
+  .badge.info { color: var(--blue); border-color: var(--blue-line); background: var(--blue-bg); }
   .chipicon { display: inline-flex; margin-right: 5px; }
   .draftmark { width: 13px; height: 13px; margin: 0 5px 0 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 3 3; }
 </style>

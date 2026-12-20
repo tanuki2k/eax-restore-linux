@@ -11,6 +11,7 @@ const row = (id: string, name: string, over: Partial<EditorRow> = {}): EditorRow
   has_config: false,
   settings: 0,
   unverified: 0,
+  badges: { audio: { total: 0, unverified: 0 }, optional: { total: 0, unverified: 0 }, patches: 0, rollback: false, finds: 0 },
   year: "",
   api: "",
   created: null,

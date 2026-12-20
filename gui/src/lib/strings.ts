@@ -743,6 +743,24 @@ export const editorText = {
   columnTags: "Tags",
   /** The state pill on a grid card. */
   state: { draft: "Draft", changed: "Changed", notbuilt: "Not built", current: "In the database" },
+  /** The five badges on a grid card; each tip says what the badge covers and where it stands. */
+  badge: {
+    audio: {
+      none: "No audio settings yet",
+      skip: "Audio settings aren't needed for an unsupported game",
+      ok: (n: number) => `${n} audio ${n === 1 ? "setting" : "settings"}, all verified`,
+      check: (n: number, u: number) => `${n} audio ${n === 1 ? "setting" : "settings"}, ${u} to verify`,
+    },
+    optional: {
+      none: "No optional settings yet",
+      skip: "Optional settings aren't needed for an unsupported game",
+      ok: (n: number) => `${n} optional ${n === 1 ? "setting" : "settings"}, all verified`,
+      check: (n: number, u: number) => `${n} optional ${n === 1 ? "setting" : "settings"}, ${u} to verify`,
+    },
+    patches: { none: "No patches listed", some: (n: number) => `${n} ${n === 1 ? "patch" : "patches"} listed` },
+    rollback: { none: "No rollback set", some: "Rollback to a version with EAX is set" },
+    finds: { none: "No exe or marker files yet", exe: "Found by its exe", markers: "Found by its marker files" },
+  },
   unverifiedTitle: (n: number) => `${n} unverified ${n === 1 ? "setting" : "settings"}`,
   sortBy: (column: string) => `Sort by ${column}`,
   noValue: "–",
@@ -775,7 +793,7 @@ export const editorText = {
   moveUnsaved: "Write your changes to the file first, or they'll be lost.",
   draft: "Draft",
   tagTitle: (fields: string[]) =>
-    fields.length > 0 ? `Differs from the last build in ${fields.length > 1 ? `${fields.slice(0, -1).join(", ")} and ${fields[fields.length - 1]}` : fields[0]}.` : "Not in the last build yet.",
+    fields.length > 0 ? `Differs from the last build in ${fields.length > 1 ? `${fields.slice(0, -1).join(", ")} and ${fields[fields.length - 1]}` : fields[0]}` : "Not in the last build yet",
   rebuild: "Rebuild database",
   rebuilding: "Rebuilding…",
   rebuilt: "Rebuilt game-database.json.",

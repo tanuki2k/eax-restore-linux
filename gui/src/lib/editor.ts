@@ -1,5 +1,7 @@
 import { search } from "./search";
 import { stableJson } from "./form/paths";
+import { editorText } from "./strings";
+import type { IconName } from "./icons";
 // Small pure helpers for the editor's screens, so they can be tested without
 // a window.
 
@@ -9,6 +11,21 @@ export type EditorFolder = "games" | "drafts";
 export interface EditorBuild {
   state: "current" | "changed" | "new" | "draft";
   fields: string[];
+}
+
+export interface EditorTally {
+  total: number;
+  unverified: number;
+}
+
+/** What a card's five badges read, as the backend works it out from the file. */
+export interface EditorBadges {
+  audio: EditorTally;
+  optional: EditorTally;
+  patches: number;
+  rollback: boolean;
+  /** 0 nothing, 1 an exe, 2 marker files. */
+  finds: 0 | 1 | 2;
 }
 
 export interface EditorRow {
@@ -21,6 +38,7 @@ export interface EditorRow {
   has_config: boolean;
   settings: number;
   unverified: number;
+  badges: EditorBadges;
   /** The release year and audio API as the file has them; "" when it doesn't. */
   year: string;
   api: string;
@@ -203,6 +221,46 @@ export function cardState(r: EditorRow): CardState | null {
   if (r.folder === "drafts") return "draft";
   const b = buildTag(r);
   return b ? (b.kind === "changed" ? "changed" : "notbuilt") : r.build ? "current" : null;
+}
+
+export type BadgeTone = "ok" | "check" | "info" | "none" | "skip";
+
+export interface CardBadge {
+  key: "audio" | "optional" | "patches" | "rollback" | "finds";
+  icon: IconName;
+  tone: BadgeTone;
+  /** The number on the badge: what's left to verify when that's anything, else how many. */
+  count: number | null;
+  tip: string;
+}
+
+/** The five badges on a card, always in this order, so a gap lines up from card to card. */
+export function cardBadges(r: EditorRow): CardBadge[] {
+  const t = editorText.badge;
+  const b = r.badges;
+  // An unsupported game has no EAX to restore, so settings aren't a gap for it.
+  const skip = r.compatibility === "unsupported";
+  const settings = (key: "audio" | "optional", icon: IconName): CardBadge => {
+    const { total, unverified } = b[key];
+    if (skip) return { key, icon, tone: "skip", count: null, tip: t[key].skip };
+    if (total === 0) return { key, icon, tone: "none", count: null, tip: t[key].none };
+    return unverified > 0
+      ? { key, icon, tone: "check", count: unverified, tip: t[key].check(total, unverified) }
+      : { key, icon, tone: "ok", count: total, tip: t[key].ok(total) };
+  };
+  return [
+    settings("audio", "speaker"),
+    settings("optional", "general"),
+    b.patches > 0
+      ? { key: "patches", icon: "patch", tone: "info", count: b.patches > 1 ? b.patches : null, tip: t.patches.some(b.patches) }
+      : { key: "patches", icon: "patch", tone: "none", count: null, tip: t.patches.none },
+    b.rollback
+      ? { key: "rollback", icon: "undo", tone: "info", count: null, tip: t.rollback.some }
+      : { key: "rollback", icon: "undo", tone: "none", count: null, tip: t.rollback.none },
+    b.finds > 0
+      ? { key: "finds", icon: "file", tone: "info", count: null, tip: t.finds[b.finds === 2 ? "markers" : "exe"] }
+      : { key: "finds", icon: "file", tone: "none", count: null, tip: t.finds.none },
+  ];
 }
 
 /** The stores a profile has an ID for, or "non_store" when it has none. */

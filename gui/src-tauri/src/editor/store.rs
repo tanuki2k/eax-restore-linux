@@ -20,6 +20,8 @@ pub struct Row {
     pub has_config: bool,
     pub settings: usize,
     pub unverified: usize,
+    /// What the card's badges show, read from the same file.
+    pub badges: Badges,
     /// The release year and audio API, as the file has them; empty when it doesn't.
     pub year: String,
     pub api: String,
@@ -99,6 +101,73 @@ fn count_settings(g: &Value) -> (usize, usize) {
     (all.len(), unverified)
 }
 
+/// How many settings a list has, and how many of them still need checking.
+#[derive(Serialize, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Tally {
+    pub total: usize,
+    pub unverified: usize,
+}
+
+/// The five slots on a card: audio settings, optional settings, patches, rollback and how the game is found.
+#[derive(Serialize, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Badges {
+    pub audio: Tally,
+    pub optional: Tally,
+    /// Community patches (the game's list and each store's own) plus a non-store copy's official ones.
+    pub patches: usize,
+    /// Any store has a beta branch, builds or steps to get back to a version with EAX.
+    pub rollback: bool,
+    /// 0 nothing, 1 an exe, 2 marker files (which win over an exe when finding the game).
+    pub finds: u8,
+}
+
+fn badges(g: &Value) -> Badges {
+    let truthy =
+        |v: Option<&Value>| !matches!(v, None | Some(Value::Null) | Some(Value::Bool(false)));
+    let tally = |key: &str| {
+        let list = g
+            .get("game_config")
+            .and_then(|c| c.get(key))
+            .and_then(Value::as_array);
+        Tally {
+            total: list.map_or(0, Vec::len),
+            unverified: list.map_or(0, |l| {
+                l.iter().filter(|s| !truthy(s.get("verified"))).count()
+            }),
+        }
+    };
+    let mut audio = tally("audio_settings");
+    // The alsoft.ini values are verified as one, and belong with the audio settings.
+    let inst = g.get("install");
+    if truthy(inst.and_then(|i| i.get("alsoft_ini")))
+        && !truthy(inst.and_then(|i| i.get("alsoft_verified")))
+    {
+        audio.unverified += 1;
+    }
+    let len = |v: Option<&Value>| v.and_then(Value::as_array).map_or(0, Vec::len);
+    let stores = g.get("stores").and_then(Value::as_object);
+    let mut patches = len(g.get("patches"));
+    let mut rollback = false;
+    for (_, st) in stores.into_iter().flatten() {
+        patches += len(st.get("patches")) + len(st.get("official_patches"));
+        rollback |= truthy(st.get("beta_branch"))
+            || len(st.get("rollback_builds")) > 0
+            || len(st.get("rollback_steps")) > 0;
+    }
+    let finds = if len(g.get("marker_files")) > 0 {
+        2
+    } else {
+        u8::from(truthy(g.get("exe")))
+    };
+    Badges {
+        audio,
+        optional: tally("optional_settings"),
+        patches,
+        rollback,
+        finds,
+    }
+}
+
 fn row(folder: &str, id: &str, g: &Value) -> Row {
     let store_id = |s: &str| {
         g.get("stores")
@@ -122,6 +191,7 @@ fn row(folder: &str, id: &str, g: &Value) -> Row {
             .to_string(),
         steam: store_id("steam"),
         gog: store_id("gog"),
+        badges: badges(g),
         has_config: g
             .get("game_config")
             .is_some_and(|c| !c.is_null() && c != &Value::Object(Default::default())),
@@ -403,6 +473,30 @@ mod tests {
         assert_eq!((a.steam, a.gog, a.has_config), (Some(10), Some(20), true));
         // Three settings, one verified; the alsoft.ini values count as one more to check.
         assert_eq!((a.settings, a.unverified), (3, 3));
+    }
+
+    #[test]
+    fn badges_split_the_settings_and_read_patches_rollback_and_how_the_game_is_found() {
+        let g = serde_json::json!({
+            "exe": "a.exe",
+            "marker_files": ["A.dat"],
+            "patches": [{"title": "p"}],
+            "game_config": {
+                "audio_settings": [{"verified": true}, {}],
+                "optional_settings": [{"verified": true}]
+            },
+            "stores": {
+                "steam": {"id": 1, "patches": [{"title": "q"}], "beta_branch": "old"},
+                "non_store": {"official_patches": [{"title": "o"}]}
+            }
+        });
+        let b = badges(&g);
+        assert_eq!((b.audio.total, b.audio.unverified), (2, 1));
+        assert_eq!((b.optional.total, b.optional.unverified), (1, 0));
+        assert_eq!((b.patches, b.rollback, b.finds), (3, true, 2));
+        // No marker files: the exe is what finds the game. Nothing at all: a gap.
+        assert_eq!(badges(&serde_json::json!({"exe": "a.exe"})).finds, 1);
+        assert_eq!(badges(&serde_json::json!({})), Badges::default());
     }
 
     #[test]

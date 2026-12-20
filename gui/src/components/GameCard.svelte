@@ -17,6 +17,8 @@
     onopen,
     tags,
     draft = false,
+    attention = false,
+    hint,
     coverScope,
   }: {
     game: GameCard;
@@ -27,6 +29,10 @@
     tags?: Snippet;
     /** A draft has no rating yet, so a grid card draws the draft mark where the rating would go. */
     draft?: boolean;
+    /** The Editor's profile that needs a rebuild: drawn with a thicker frame in the warning colour. */
+    attention?: boolean;
+    /** A tooltip for the whole card. */
+    hint?: string;
     /** Which screen's artwork lookup to report on a card with no art. */
     coverScope?: "library" | "editor";
   } = $props();
@@ -37,7 +43,7 @@
 
   // The grid shows the store as a badge over the cover, so its meta line is the year alone.
   // Art of a game that isn't on this PC is drawn grey. The Editor shows every profile alike.
-  const muted = $derived(!tags && game.status === "not_on_pc");
+  const muted = $derived(draft || (!tags && game.status === "not_on_pc"));
   const year = $derived(game.year ? String(game.year) : "");
 
 </script>
@@ -48,7 +54,7 @@
 {/snippet}
 
 {#if layout === "grid"}
-  <article class="card">
+  <article class="card" class:attention title={hint}>
    <div class="face">
     <div class="art">
       <button class="open" class:muted onclick={() => onopen(game)} aria-label={game.name}>
@@ -102,15 +108,20 @@
     clip-path: inset(0 round calc(var(--r-card) - var(--edge))); }
   .face :global(.frame), .face :global(.fallback) { border-radius: 0; }
   @media (prefers-reduced-motion: no-preference) {
-    .card { transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease; }
+    /* The card doesn't animate: with a few hundred cards on the Editor's grid, fading the frame and shadow in made every hover drop frames
+       (measured in the running app: 49ms average per frame with it, 19ms without). */
     .row { transition: background-color 0.12s ease; }
     .muted { transition: filter 0.3s ease; }
   }
-  /* Resting the edge is 1px; hovered it is 2px. The extra pixel comes out of the margin, so the face inside keeps its size and place. */
-  .card:hover { --edge: 2px; margin: -1px; transform: translateY(-3px); background: var(--brass); box-shadow: 0 10px 22px -10px #000c; }
+  /* Resting the frame is 1px; hovered it reads as 2px. The extra pixel is a ring of the same colour drawn outside the card, which is paint only: the
+     card's padding, margin and clip never change, so a hover can't re-lay-out the grid or nudge a neighbour. There's no lift either: a transform
+     makes the browser promote the card to a layer of its own on every hover, and a layer that arrives before its picture is a blank cover for a frame. */
+  .card:hover { background: var(--brass); box-shadow: 0 0 0 1px var(--brass), 0 10px 22px -10px #000c; }
   .row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .open { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; cursor: pointer; }
-  .body { display: grid; gap: 9px; padding: 12px 13px 14px; }
+  /* A column that fills the card, so the Editor's badges sit on the bottom edge whether or not there's a year line above them. */
+  .face { display: flex; flex-direction: column; }
+  .body { display: flex; flex: 1; flex-direction: column; gap: 9px; padding: 12px 13px 14px; }
   .title { position: relative; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   /* The name is plain text at rest, so the ellipsis works as it always did. While a long one scrolls (lib/titleScroll.ts times it),
      the title is marked data-scroll: the name becomes a box that can move, and an ellipsis of its own stays over the right edge. */
@@ -118,7 +129,7 @@
   .title:global([data-scroll]) { text-overflow: clip; }
   .title:global([data-scroll]) span { display: inline-block; }
   .title:global([data-scroll]) .more { display: block; }
-  .meta { color: var(--mute); font-size: var(--fs-small); }
+  .meta { min-height: calc(var(--fs-small) * 1.5); color: var(--mute); font-size: var(--fs-small); }
   .art { position: relative; }
   .muted { filter: saturate(0); }
   .card:hover .muted, .row:hover .muted, .card:focus-within .muted { filter: saturate(1); }
@@ -139,6 +150,9 @@
   .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .thumb { flex: none; width: 22px; height: 22px; overflow: hidden; border-radius: 4px; }
   .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .tags { display: block; }
+  .tags { display: block; margin-top: auto; }
+  /* Needs a rebuild: the loudest frame, thicker than the rest, and it keeps its colour under the pointer. */
+  .card.attention { background: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
+  .card.attention:hover { background: var(--warn); box-shadow: 0 0 0 1px var(--warn), 0 10px 22px -10px #000c; }
   @media (max-width: 1100px) { .wide { display: none; } }
 </style>
