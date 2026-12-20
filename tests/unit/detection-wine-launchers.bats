@@ -93,6 +93,21 @@ faugus_game() {
         "Faugus|Play Space Quest V|$HOME/Games/Sq5/Play Space Quest V.exe|$HOME/Faugus/default|$tools/Proton-CachyOS Latest/files/bin/wine|$HOME/.local/share/faugus-launcher/games.json|play-space-quest-v")" ]
 }
 
+# Faugus's own GOG store records a game's path as its GOG ID; the install's
+# folder and exe are in gog/installed.json.
+@test "a game installed through Faugus's GOG store is found by its install folder" {
+    local tools="$HOME/.local/share/Steam/compatibilitytools.d" list="$HOME/.local/share/faugus-launcher"
+    mkdir -p "$HOME/Games/KotOR2" "$list" "$HOME/.config/faugus-launcher/gog"
+    : > "$HOME/Games/KotOR2/swkotor2.exe"
+    runner "$tools/Proton-CachyOS Latest/files/bin/wine"
+    printf '{"default-prefix": "%s/Faugus", "default-runner": "Proton-CachyOS Latest"}' "$HOME" > "$HOME/.config/faugus-launcher/config.json"
+    printf '[{"gameid":"kotor2","title":"KOTOR II","path":"1421404581","gog_app":"1421404581","prefix":"%s/Faugus/kotor2","runner":"Default"},
+             {"gameid":"gone","title":"Gone","path":"999","gog_app":"999","runner":"Default"}]' "$HOME" > "$list/games.json"
+    printf '{"1421404581":{"install_path":"%s/Games/KotOR2","executable":"swkotor2.exe"}}' "$HOME" > "$HOME/.config/faugus-launcher/gog/installed.json"
+    run wine_launcher_records
+    [ "${output//$'\x1f'/|}" == "Faugus|KOTOR II|$HOME/Games/KotOR2/swkotor2.exe|$HOME/Faugus/kotor2|$tools/Proton-CachyOS Latest/files/bin/wine|$list/games.json|kotor2" ]
+}
+
 @test "without sqlite3, Lutris games come from their YAML files alone" {
     lutris_game
     # An absolute exe path still works; the relative one needs pga.db's folder.

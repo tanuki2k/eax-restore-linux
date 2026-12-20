@@ -431,9 +431,13 @@ fn faugus(home: &Path, out: &mut Vec<LauncherGame>) {
             if runner == "Linux-Native" || runner.eq_ignore_ascii_case("steam") {
                 continue;
             }
-            let exe = PathBuf::from(text("path"));
+            let mut exe = PathBuf::from(text("path"));
             if !is_exe(&exe) {
-                continue;
+                // Faugus's own GOG store records the path as the GOG ID.
+                match faugus_gog_exe(&cfg, &text("gog_app")) {
+                    Some(e) if is_exe(&e) => exe = e,
+                    _ => continue,
+                }
             }
             let gameid = text("gameid");
             let mut title = text("title");
@@ -460,6 +464,19 @@ fn faugus(home: &Path, out: &mut Vec<LauncherGame>) {
             });
         }
     }
+}
+
+/// The exe of a game installed through Faugus's GOG store: its install folder
+/// and exe name, from `gog/installed.json` keyed by the GOG ID.
+fn faugus_gog_exe(cfg: &Path, gog_app: &str) -> Option<PathBuf> {
+    if gog_app.is_empty() {
+        return None;
+    }
+    let v: Value =
+        serde_json::from_str(&std::fs::read_to_string(cfg.join("gog/installed.json")).ok()?)
+            .ok()?;
+    let g = v.get(gog_app)?;
+    Some(Path::new(g.get("install_path")?.as_str()?).join(g.get("executable")?.as_str()?))
 }
 
 /// Faugus's default runner and prefix folder: config.json, or config.ini
@@ -1056,6 +1073,40 @@ mod tests {
         assert_eq!(bottles_runner_wine(root, "proton-x", "win32"), Some(dist));
         assert_eq!(bottles_runner_wine(root, "gone", "win64"), None);
         assert_eq!(bottles_runner_wine(root, "", "win64"), None);
+    }
+
+    /// Faugus's own GOG store records a game's path as its GOG ID; the exe is
+    /// in `gog/installed.json`. A game with no install record is skipped.
+    #[test]
+    fn a_faugus_gog_store_game_is_found_by_its_install_folder() {
+        let t = tempfile::tempdir().unwrap();
+        let home = t.path();
+        let app = home.join(".var/app/io.github.Faugus.faugus-launcher");
+        let game = home.join("Games/KotOR2");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::write(game.join("swkotor2.exe"), "MZ").unwrap();
+        std::fs::create_dir_all(app.join("data/faugus-launcher")).unwrap();
+        std::fs::create_dir_all(app.join("config/faugus-launcher/gog")).unwrap();
+        std::fs::write(
+            app.join("data/faugus-launcher/games.json"),
+            r#"[{"gameid":"kotor2","title":"KOTOR II","path":"1421404581","gog_app":"1421404581","runner":"Default"},
+                {"gameid":"gone","title":"Gone","path":"999","gog_app":"999","runner":"Default"}]"#,
+        )
+        .unwrap();
+        std::fs::write(
+            app.join("config/faugus-launcher/gog/installed.json"),
+            format!(
+                r#"{{"1421404581":{{"install_path":"{}","executable":"swkotor2.exe"}}}}"#,
+                game.display()
+            ),
+        )
+        .unwrap();
+        let mut out = Vec::new();
+        faugus(home, &mut out);
+        let found: Vec<_> = out.iter().filter(|g| g.title == "KOTOR II").collect();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].exe, game.join("swkotor2.exe"));
+        assert!(out.iter().all(|g| g.title != "Gone"));
     }
 
     #[test]

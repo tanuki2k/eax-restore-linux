@@ -1622,7 +1622,13 @@ _faugus_records() {
         [ -n "$default_runner" ] || default_runner="Proton-CachyOS Latest"
         [ -n "$default_prefix" ] || default_prefix="$HOME/Faugus"
         default_prefix="$(lutris_path "$default_prefix")"
-        while IFS=$'\x1f' read -r title exe prefix runner gameid; do
+        while IFS=$'\x1f' read -r title exe prefix runner gameid gog_app; do
+            # Faugus's own GOG store records the game's path as its GOG ID;
+            # the install's folder and exe are in its gog/installed.json.
+            if [[ "${exe,,}" != *.exe ]] && [ -n "$gog_app" ]; then
+                exe=$(jq -r --arg id "$gog_app" '.[$id] | objects | select(.install_path and .executable) | "\(.install_path)/\(.executable)"' \
+                    "$cfg/gog/installed.json" 2>/dev/null)
+            fi
             [[ "${exe,,}" == *.exe ]] && [ -f "$exe" ] || continue
             [ -n "$title" ] || title="$gameid"
             # No prefix of its own: Faugus runs it in default-prefix/default,
@@ -1633,7 +1639,7 @@ _faugus_records() {
             fi
             printf 'Faugus\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n' "$title" "$exe" "$prefix" "$(faugus_runner_wine "$runner" "$default_runner")" "$f" "$gameid"
         done < <(jq -r '.[]? | objects
-            | [.title, .path, .prefix, .runner, .gameid] | map(if type == "string" then gsub("^\\s+|\\s+$"; "") else "" end)
+            | [.title, .path, .prefix, .runner, .gameid, .gog_app] | map(if type == "string" then gsub("^\\s+|\\s+$"; "") else "" end)
             | select(.[3] != "Linux-Native" and (.[3] | ascii_downcase) != "steam") | join("\u001f")' "$f" 2>/dev/null)
     done
 }
