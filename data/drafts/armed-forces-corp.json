@@ -3,6 +3,9 @@
   "name": "Armed Forces Corp.",
   "description": "Armed Forces Corp. is a singleplayer first-person shooter game.",
   "released": "2009-02-27",
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
   "sources": [
     {

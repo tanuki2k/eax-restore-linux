@@ -1,6 +1,9 @@
 {
   "$schema": "../schema.json",
   "name": "Vietcong",
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["1.0", "3.0"] },
   "sources": [
     {

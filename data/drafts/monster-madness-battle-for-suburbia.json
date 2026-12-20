@@ -1,6 +1,9 @@
 {
   "$schema": "../schema.json",
   "name": "Monster Madness: Battle for Suburbia",
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0", "5.0"] },
   "sources": [
     {

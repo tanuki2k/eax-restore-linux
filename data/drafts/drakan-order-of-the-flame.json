@@ -1,6 +1,9 @@
 {
   "$schema": "../schema.json",
   "name": "Drakan: Order of the Flame",
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
   "sources": [
     {

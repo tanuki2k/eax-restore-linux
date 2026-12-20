@@ -1,6 +1,9 @@
 {
   "$schema": "../schema.json",
   "name": "Battlestrike: Shadow of Stalingrad",
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
   "sources": [
     {

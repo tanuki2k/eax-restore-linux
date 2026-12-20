@@ -1,6 +1,9 @@
 {
   "$schema": "../schema.json",
   "name": "Colin McRae: DiRT",
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["5.0"] },
   "sources": [
     {

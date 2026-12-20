@@ -1,6 +1,9 @@
 {
   "$schema": "../schema.json",
   "name": "FIFA 99",
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
   "sources": [
     {

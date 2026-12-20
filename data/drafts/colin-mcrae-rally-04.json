@@ -1,6 +1,9 @@
 {
   "$schema": "../schema.json",
   "name": "Colin McRae Rally 04",
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["4.0"] },
   "sources": [
     {

@@ -3,6 +3,9 @@
   "name": "Alias",
   "description": "Alias is a singleplayer third-person action and stealth game.",
   "released": "2004-06-14",
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
   "install": {
     "tweaks": ["eax_unified"]

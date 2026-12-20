@@ -1,6 +1,9 @@
 {
   "$schema": "../schema.json",
   "name": "F1 Grand Prix 3 2000 Season",
+  "stores": {
+    "non_store": {}
+  },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
   "sources": [
     {
