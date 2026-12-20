@@ -8,6 +8,7 @@
     blank,
     addLabel,
     reorder = false,
+    numbered = false,
     row,
     onchange,
   }: {
@@ -15,6 +16,8 @@
     blank: T;
     addLabel: string;
     reorder?: boolean;
+    /** A number before each row, for a list that is a sequence. */
+    numbered?: boolean;
     row: Snippet<[T, (next: T) => void, number]>;
     onchange: (items: T[]) => void;
   } = $props();
@@ -26,6 +29,7 @@
 <div class="list">
   {#each items as item, i}
     <div class="item">
+      {#if numbered}<span class="n" aria-hidden="true">{i + 1}.</span>{/if}
       <div class="body">{@render row(item, (next) => update(i, next), i)}</div>
       {#if reorder && items.length > 1}
         <button class="plain" type="button" title={t.moveUp} aria-label={t.moveUp} disabled={i === 0} onclick={() => onchange(moveItem(items, i, -1))}>↑</button>
@@ -40,6 +44,7 @@
 <style>
   .list { display: grid; gap: 6px; flex: 1; min-width: 0; }
   .item { display: flex; gap: 6px; align-items: flex-start; }
+  .n { flex: none; width: 2ch; padding-top: 7px; text-align: right; color: var(--mute); font-variant-numeric: tabular-nums; }
   .body { flex: 1; min-width: 0; display: flex; gap: 6px; }
   .body :global(input) { flex: 1; min-width: 0; }
   .body :global(.rs) { flex: none; width: 230px; }

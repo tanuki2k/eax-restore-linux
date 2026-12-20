@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { isUrl, joinLocation, patchFromRow, rowFromPatch, rowFromSource, sourceFromRow, splitLocation, fileName, idValue } from "./rows";
+import { stepsOf, textOfSteps, isUrl, joinLocation, patchFromRow, rowFromPatch, rowFromSource, sourceFromRow, splitLocation, fileName, idValue } from "./rows";
+
+describe("steps", () => {
+  it("shows each line of the string as a row, and drops blank lines", () => {
+    expect(stepsOf("Open Properties.\nPick Betas.\n")).toEqual(["Open Properties.", "Pick Betas."]);
+    expect(stepsOf("")).toEqual([]);
+  });
+
+  it("joins the filled rows with line breaks, and writes nothing when there are none", () => {
+    expect(textOfSteps([" Open Properties. ", "", "Pick Betas."])).toBe("Open Properties.\nPick Betas.");
+    expect(textOfSteps(["", "  "])).toBeUndefined();
+    expect(textOfSteps([])).toBeUndefined();
+  });
+});
 
 describe("locations", () => {
   it("splits at the first colon only, so a Windows-style path keeps its own", () => {

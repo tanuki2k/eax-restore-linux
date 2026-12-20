@@ -2,6 +2,13 @@
 // a titled one) into the separate boxes a form shows, and back.
 
 export type Location = { base: string; path: string };
+/** Rollback steps are one string with a line break between actions; the form shows a row for each. */
+export const stepsOf = (text: string): string[] =>
+  text.split("\n").map((s) => s.trim()).filter((s) => s !== "");
+
+/** The string for the rows that have something in them; nothing when none do, so the key is left out. */
+export const textOfSteps = (rows: string[]): string | undefined => stepsOf(rows.join("\n")).join("\n") || undefined;
+
 export type SourceRow = { title: string; url: string };
 
 /** "game_exe:settings.cfg" as base and path. Only the first colon splits, so a path may hold its own. */

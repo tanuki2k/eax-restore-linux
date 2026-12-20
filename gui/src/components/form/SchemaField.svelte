@@ -6,6 +6,7 @@
   import Field from "./Field.svelte";
   import Chips from "./Chips.svelte";
   import ListField from "./ListField.svelte";
+  import StepsField from "./StepsField.svelte";
   import Switch from "./Switch.svelte";
   import { markerPaths, type Schema } from "../../lib/api";
   import type { FormCtx } from "../../lib/form/ctx";
@@ -74,6 +75,8 @@
     ctx.change();
   };
 
+  // Rollback steps are one string in the file, a row an action here.
+  const isSteps = $derived(name === "rollback_steps" || path.includes("rollback_steps_by_launcher"));
   const options = $derived(((kind === "chips" ? resolveRef(ctx.root, s.items).enum : s.enum) ?? []) as string[]);
   const list = $derived(Array.isArray(value) ? (value as unknown[]) : []);
   const wasList = $derived.by(() => {
@@ -85,9 +88,9 @@
   // A value that isn't one of the known choices stays selectable, so opening a profile never silently changes it.
   const withCurrent = (known: string[]) => (typeof value === "string" && value && !known.includes(value) ? [...known, value] : known);
   const names = $derived((t.choices as Record<string, Record<string, string>>)[id] ?? {});
-  const route = $derived(name === "locations" ? "locations" : name === "sources" ? "sources" : name === "patches" ? "patches" : name === "official_patches" ? "official" : alsoft ? "choice" : kind);
+  const route = $derived(name === "locations" ? "locations" : name === "sources" ? "sources" : name === "patches" ? "patches" : name === "official_patches" ? "official" : isSteps ? "steps" : alsoft ? "choice" : kind);
 
-  const isList = $derived(route === "locations" || route === "sources" || route === "patches" || route === "official" || route === "list");
+  const isList = $derived(route === "steps" || route === "locations" || route === "sources" || route === "patches" || route === "official" || route === "list");
   const isControl = $derived(["choice", "enum", "integer", "text", "long"].includes(route));
   // In a list only the rows that differ light up; a control carries its own mark; the rest get the box.
   const mark = $derived(!unsaved ? "none" : ctx.boxed ? "box" : isList ? "none" : isControl ? "input" : "box");
@@ -189,6 +192,8 @@
     {#if name === "marker_files"}
       <div class="pick"><Button onclick={browseMarkers}>{t.browse}</Button>{#if pickError}<span class="bad" role="alert">{pickError}</span>{/if}</div>
     {/if}
+  {:else if route === "steps"}
+    <StepsField value={text} label={lab} onchange={set} />
   {:else if route === "choice"}
     <Select value={text} label={lab} onchange={set} choices={[{ id: "", text: t.alsoftDefault }, ...withCurrent(alsoft ?? []).map((o) => ({ id: o, text: o }))]} />
   {:else if kind === "enum" && name === "compatibility"}

@@ -144,15 +144,17 @@
               <SchemaField {ctx} schema={field(k)} name={k} path={at(k)} />
             {/each}
             {#if has("rollback_steps_by_launcher")}
+              <p class="muted lead">{t.stepsForHint}</p>
               {#each LAUNCHERS as l (l)}
-                <SchemaField
-                  {ctx}
-                  schema={property(ctx.root, field("rollback_steps_by_launcher"), l)}
-                  name={l}
-                  path={[...at("rollback_steps_by_launcher"), l]}
-                  label={t.stepsFor(launcherNames[l])}
-                  hint={t.stepsForHint}
-                />
+                <Optional shown={keeps(ctx, [...at("rollback_steps_by_launcher"), l])} link={t.addStepsFor(launcherNames[l])}>
+                  <SchemaField
+                    {ctx}
+                    schema={property(ctx.root, field("rollback_steps_by_launcher"), l)}
+                    name={l}
+                    path={[...at("rollback_steps_by_launcher"), l]}
+                    label={t.stepsFor(launcherNames[l])}
+                  />
+                </Optional>
               {/each}
             {/if}
           </Fold>
@@ -175,6 +177,7 @@
 <style>
   .inherit { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
   /* The remove button acts on the store picked beside it; its margin matches the switch's so the two line up. */
+  .lead { margin: 4px 0 0; font-size: var(--fs-small); }
   .pick { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center; justify-content: space-between; }
   .pick > button { margin-top: 18px; }
   @container page (max-width: 640px) {
