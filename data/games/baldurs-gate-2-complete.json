@@ -4,6 +4,7 @@
   "description": "Baldur's Gate 2 Complete is a singleplayer and multiplayer isometric role-playing game.",
   "released": "2000-09-21",
   "exe": "BGMain.exe",
+  "marker_files": ["data/CREAnim1.bif", "data/25NpcSo.bif"],
   "compatibility": "verified",
   "stores": {
     "gog": {

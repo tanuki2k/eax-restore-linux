@@ -4,6 +4,7 @@
   "description": "Star Trek: Elite Force II is a singleplayer and multiplayer first-person shooter game and the second in the Star Trek: Elite Force series.",
   "released": "2003-06-20",
   "exe": "EF2.exe",
+  "marker_files": ["base/locpak1.pk3", "base/pak32.pk3"],
   "compatibility": "verified",
   "stores": {
     "gog": { "id": 2125201406 }

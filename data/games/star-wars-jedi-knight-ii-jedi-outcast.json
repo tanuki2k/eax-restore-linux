@@ -4,6 +4,7 @@
   "description": "Star Wars Jedi Knight II: Jedi Outcast is a singleplayer and multiplayer first- and third-person shooter and action game and the third in the Star Wars: Jedi Knight series.",
   "released": "2002-03-28",
   "exe": "jk2sp.exe",
+  "marker_files": ["base/assets5.pk3"],
   "compatibility": "playable",
   "stores": {
     "steam": { "id": 6030 },

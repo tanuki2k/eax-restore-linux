@@ -4,6 +4,7 @@
   "description": "Neverwinter Nights Diamond is a singleplayer and multiplayer third-person role-playing game.",
   "released": "2002-06-18",
   "exe": "nwmain.exe",
+  "marker_files": ["data/xp3.bif", "data/xp2_textures.bif"],
   "compatibility": "verified",
   "stores": {
     "gog": {

@@ -4,6 +4,7 @@
   "description": "Unreal II: The Awakening is a singleplayer first-person shooter game and the second in the Unreal series.",
   "released": "2003-02-04",
   "exe": "Unreal2.exe",
+  "marker_files": ["U2.u", "U2AI.u"],
   "compatibility": "verified",
   "stores": {
     "steam": {

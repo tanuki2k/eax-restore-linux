@@ -4,6 +4,7 @@
   "description": "Unreal Gold is a singleplayer and multiplayer first-person shooter game, bundling Unreal, the first game in the Unreal series, with its Return to Na Pali expansion.",
   "released": "1998-05-22",
   "exe": "Unreal.exe",
+  "marker_files": ["UPak.u", "UnrealI.u"],
   "compatibility": "verified",
   "stores": {
     "steam": {

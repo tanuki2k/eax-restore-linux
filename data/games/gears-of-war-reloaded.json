@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "name": "Gears of War: Reloaded",
+  "description": "Gears of War: Reloaded is a singleplayer and multiplayer third-person shooter game in the Gears of War series, a remaster of 2007's Gears of War.",
+  "released": "2025-08-26",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 2523720 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the 2025 remaster, not the original Gears of War, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
+  "notes": "If you also own the original Gears of War, it's a separate purchase, 'Gears of War', and that one has EAX."
+}

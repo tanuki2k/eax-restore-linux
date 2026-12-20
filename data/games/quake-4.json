@@ -4,6 +4,7 @@
   "description": "Quake 4 is a singleplayer and multiplayer first-person shooter game and the fourth in the Quake series.",
   "released": "2005-10-18",
   "exe": "Quake4.exe",
+  "marker_files": ["q4base/pak001.pk4", "q4base/pak005.pk4"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 2210 },

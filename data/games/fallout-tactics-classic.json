@@ -4,6 +4,7 @@
   "description": "Fallout Tactics Classic is a singleplayer and multiplayer isometric tactical role-playing game and a spin-off in the Fallout series.",
   "released": "2001-03-15",
   "exe": "BOS.exe",
+  "marker_files": ["core/tiles_0.bos", "core/sound_0.bos"],
   "compatibility": "verified",
   "stores": {
     "gog": {

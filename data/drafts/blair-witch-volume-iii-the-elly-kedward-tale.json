@@ -1,6 +1,6 @@
 {
   "$schema": "../schema.json",
-  "name": "The Blair Witch Project",
+  "name": "Blair Witch Volume III: The Elly Kedward Tale",
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
   "sources": [
     {

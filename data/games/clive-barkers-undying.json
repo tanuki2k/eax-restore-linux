@@ -4,6 +4,7 @@
   "description": "Clive Barker's Undying is a singleplayer first-person shooter and survival horror game.",
   "released": "2001-02-22",
   "exe": "Undying.exe",
+  "marker_files": ["Aeons.u", "Cutscenes.u"],
   "compatibility": "verified",
   "stores": {
     "gog": { "id": 1207659191 }

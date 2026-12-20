@@ -4,6 +4,7 @@
   "description": "Star Wars: Republic Commando is a singleplayer and multiplayer first-person tactical shooter game in the Star Wars series.",
   "released": "2005-03-01",
   "exe": "SWRepublicCommando.exe",
+  "marker_files": ["CTGame.u", "CTInventory.u"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 6000 },

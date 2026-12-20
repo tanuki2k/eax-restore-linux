@@ -4,6 +4,7 @@
   "description": "The Wheel of Time is a singleplayer and multiplayer first-person shooter game.",
   "released": "1999-11-09",
   "exe": "WoT.exe",
+  "marker_files": ["Angreal.u", "WOT.u"],
   "compatibility": "playable",
   "stores": {
     "gog": { "id": 1584652180 }

@@ -1,0 +1,23 @@
+{
+  "$schema": "../schema.json",
+  "name": "Resident Evil 2 Remake",
+  "description": "Resident Evil 2 Remake is a singleplayer third-person survival horror game in the Resident Evil series, a remake of 1999's Resident Evil 2.",
+  "released": "2019-01-25",
+  "exe": "re2.exe",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 883710 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the 2019 remake, not the original Resident Evil 2, and it has no EAX."
+  },
+  "sources": [
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Resident_Evil_2_(2019)" },
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    }
+  ],
+  "notes": "If you also own the original Resident Evil 2, it's a separate GOG purchase, 'Resident Evil 2', and that one has EAX."
+}

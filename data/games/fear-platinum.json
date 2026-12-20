@@ -4,6 +4,7 @@
   "description": "F.E.A.R. Platinum is a singleplayer and multiplayer first-person shooter and horror game.",
   "released": "2005-10-18",
   "exe": "FEAR.exe",
+  "marker_files": ["FEAR.Arch00", "FEARXP/FEAR_XP.Arch00", "FEARXP2/FEAR_XP.Arch00"],
   "compatibility": "verified",
   "stores": {
     "gog": {

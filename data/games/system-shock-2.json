@@ -4,6 +4,7 @@
   "description": "System Shock 2 is a singleplayer and multiplayer first-person action role-playing, survival horror and immersive sim game and the second in the System Shock series.",
   "released": "1999-08-11",
   "exe": "SS2.exe",
+  "marker_files": ["Data/MANY.MIS", "Data/ENG1.MIS"],
   "compatibility": "verified",
   "stores": {
     "steam": {

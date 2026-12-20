@@ -4,6 +4,7 @@
   "description": "TRON 2.0 is a singleplayer and multiplayer first-person shooter game in the Tron series.",
   "released": "2003-08-26",
   "exe": "Lithtech.exe",
+  "marker_files": ["Game2.rez", "gamep5.rez"],
   "compatibility": "playable",
   "stores": {
     "steam": { "id": 327740 },

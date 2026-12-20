@@ -4,6 +4,7 @@
   "description": "Project Eden is a singleplayer and multiplayer third-person squad action-adventure game.",
   "released": "2001-10-12",
   "exe": "Eden.exe",
+  "marker_files": ["Sounds/L1_Plaza.EDS", "Movies/Eden_Int.mpg"],
   "compatibility": "verified",
   "stores": {
     "gog": { "id": 1207659235 }

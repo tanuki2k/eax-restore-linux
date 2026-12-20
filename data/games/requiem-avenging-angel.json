@@ -4,6 +4,7 @@
   "description": "Requiem: Avenging Angel is a singleplayer and multiplayer first-person shooter game.",
   "released": "1999-03-31",
   "exe": "Requiem.exe",
+  "marker_files": ["Models/AnimFile.bin", "Maps/levels.dat"],
   "compatibility": "verified",
   "stores": {
     "gog": { "id": 1449581489 }

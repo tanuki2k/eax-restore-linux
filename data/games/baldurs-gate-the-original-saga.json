@@ -4,6 +4,7 @@
   "description": "Baldur's Gate: The Original Saga is a singleplayer and multiplayer isometric role-playing game.",
   "released": "1998-12-21",
   "exe": "BGMain.exe",
+  "marker_files": ["movies/MOVIECD1.BIF", "data/AREA1300.BIF"],
   "compatibility": "verified",
   "stores": {
     "gog": {

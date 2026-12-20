@@ -4,6 +4,7 @@
   "description": "Star Wars: Knights of the Old Republic II - The Sith Lords is a singleplayer third-person role-playing game and the second in the Star Wars: Knights of the Old Republic series.",
   "released": "2005-02-08",
   "exe": "swkotor2.exe",
+  "marker_files": ["data/Dialogs.bif", "lips/602DAN_loc.mod"],
   "compatibility": "verified",
   "stores": {
     "steam": {

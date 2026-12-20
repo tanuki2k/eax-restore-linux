@@ -4,6 +4,7 @@
   "description": "Dungeons & Dragons: Dragonshard is a singleplayer and multiplayer real-time strategy and role-playing game.",
   "released": "2005-09-27",
   "exe": "Dragonshard.exe",
+  "marker_files": ["Archives/Levels.H2O", "Archives/SpeechFX.H2O"],
   "compatibility": "verified",
   "stores": {
     "gog": { "id": 1207658928 }

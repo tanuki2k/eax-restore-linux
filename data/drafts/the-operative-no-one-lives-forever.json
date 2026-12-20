@@ -1,6 +1,6 @@
 {
   "$schema": "../schema.json",
-  "name": "No One Lives Forever",
+  "name": "The Operative: No One Lives Forever",
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
   "sources": [
     {

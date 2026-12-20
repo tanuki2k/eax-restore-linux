@@ -419,6 +419,10 @@
       "description": "Baldur's Gate 2 Complete is a singleplayer and multiplayer isometric role-playing game.",
       "released": "2000-09-21",
       "exe": "BGMain.exe",
+      "marker_files": [
+        "data/CREAnim1.bif",
+        "data/25NpcSo.bif"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -541,6 +545,10 @@
       "description": "Baldur's Gate: The Original Saga is a singleplayer and multiplayer isometric role-playing game.",
       "released": "1998-12-21",
       "exe": "BGMain.exe",
+      "marker_files": [
+        "movies/MOVIECD1.BIF",
+        "data/AREA1300.BIF"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -1124,6 +1132,10 @@
       "description": "Clive Barker's Undying is a singleplayer first-person shooter and survival horror game.",
       "released": "2001-02-22",
       "exe": "Undying.exe",
+      "marker_files": [
+        "Aeons.u",
+        "Cutscenes.u"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -1432,6 +1444,10 @@
       "description": "Descent 3 is a singleplayer and multiplayer first-person shooter game and the third in the Descent series.",
       "released": "1999-06-17",
       "exe": "MAIN.EXE",
+      "marker_files": [
+        "d3.hog",
+        "EXTRA.HOG"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -1990,6 +2006,10 @@
       "description": "Dungeons & Dragons: Dragonshard is a singleplayer and multiplayer real-time strategy and role-playing game.",
       "released": "2005-09-27",
       "exe": "Dragonshard.exe",
+      "marker_files": [
+        "Archives/Levels.H2O",
+        "Archives/SpeechFX.H2O"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -2221,6 +2241,11 @@
       "description": "F.E.A.R. Platinum is a singleplayer and multiplayer first-person shooter and horror game.",
       "released": "2005-10-18",
       "exe": "FEAR.exe",
+      "marker_files": [
+        "FEAR.Arch00",
+        "FEARXP/FEAR_XP.Arch00",
+        "FEARXP2/FEAR_XP.Arch00"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -2346,6 +2371,10 @@
       "description": "Fallout Tactics Classic is a singleplayer and multiplayer isometric tactical role-playing game and a spin-off in the Fallout series.",
       "released": "2001-03-15",
       "exe": "BOS.exe",
+      "marker_files": [
+        "core/tiles_0.bos",
+        "core/sound_0.bos"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -2861,6 +2890,32 @@
         }
       ],
       "tested": false
+    },
+    {
+      "id": "gears-of-war-reloaded",
+      "name": "Gears of War: Reloaded",
+      "description": "Gears of War: Reloaded is a singleplayer and multiplayer third-person shooter game in the Gears of War series, a remaster of 2007's Gears of War.",
+      "released": "2025-08-26",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 2523720,
+          "compatibility": "unsupported",
+          "problem": "This is the 2025 remaster, not the original Gears of War, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the 2025 remaster, not the original Gears of War, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "notes": "If you also own the original Gears of War, it's a separate purchase, 'Gears of War', and that one has EAX."
     },
     {
       "id": "ghost-master",
@@ -3400,6 +3455,10 @@
       "description": "Hitman: Codename 47 is a singleplayer third-person stealth game and the first in the Hitman series.",
       "released": "2000-11-19",
       "exe": "Hitman.Exe",
+      "marker_files": [
+        "C1_HongKong/C1_4.zip",
+        "C4_ColombianRainForest/C4_1.zip"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -3607,6 +3666,10 @@
       "description": "Icewind Dale II is a singleplayer and multiplayer isometric role-playing game and the second in the Icewind Dale series.",
       "released": "2002-08-27",
       "exe": "IWD2.exe",
+      "marker_files": [
+        "Data/ANMchar.bif",
+        "Data/SNDsfx.bif"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -3990,6 +4053,10 @@
       "description": "Neverwinter Nights 2 is a singleplayer and multiplayer third-person role-playing game and the second in the Neverwinter Nights series.",
       "released": "2006-10-31",
       "exe": "nwn2main.exe",
+      "marker_files": [
+        "Data/NWN2_Materials.zip",
+        "Data/VO.zip"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -4177,6 +4244,10 @@
       "description": "Neverwinter Nights Diamond is a singleplayer and multiplayer third-person role-playing game.",
       "released": "2002-06-18",
       "exe": "nwmain.exe",
+      "marker_files": [
+        "data/xp3.bif",
+        "data/xp2_textures.bif"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -4700,6 +4771,10 @@
       "description": "Project Eden is a singleplayer and multiplayer third-person squad action-adventure game.",
       "released": "2001-10-12",
       "exe": "Eden.exe",
+      "marker_files": [
+        "Sounds/L1_Plaza.EDS",
+        "Movies/Eden_Int.mpg"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -4852,6 +4927,10 @@
       "description": "Quake 4 is a singleplayer and multiplayer first-person shooter game and the fourth in the Quake series.",
       "released": "2005-10-18",
       "exe": "Quake4.exe",
+      "marker_files": [
+        "q4base/pak001.pk4",
+        "q4base/pak005.pk4"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -5076,6 +5155,10 @@
       "description": "Requiem: Avenging Angel is a singleplayer and multiplayer first-person shooter game.",
       "released": "1999-03-31",
       "exe": "Requiem.exe",
+      "marker_files": [
+        "Models/AnimFile.bin",
+        "Maps/levels.dat"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -5145,6 +5228,37 @@
         }
       ],
       "tested": false
+    },
+    {
+      "id": "resident-evil-2-remake",
+      "name": "Resident Evil 2 Remake",
+      "description": "Resident Evil 2 Remake is a singleplayer third-person survival horror game in the Resident Evil series, a remake of 1999's Resident Evil 2.",
+      "released": "2019-01-25",
+      "exe": "re2.exe",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 883710,
+          "compatibility": "unsupported",
+          "problem": "This is the 2019 remake, not the original Resident Evil 2, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the 2019 remake, not the original Resident Evil 2, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Resident_Evil_2_(2019)"
+        },
+        {
+          "title": "Vogons Wiki: List of games with EAX support",
+          "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+        }
+      ],
+      "notes": "If you also own the original Resident Evil 2, it's a separate GOG purchase, 'Resident Evil 2', and that one has EAX."
     },
     {
       "id": "rollercoaster-tycoon-3-complete-edition",
@@ -5682,6 +5796,10 @@
       "description": "Soldier of Fortune II: Double Helix is a singleplayer and multiplayer first-person shooter game and the second in the Soldier of Fortune series.",
       "released": "2002-05-21",
       "exe": "SoF2.exe",
+      "marker_files": [
+        "base/musicandsound.pk3",
+        "base/therest.pk3"
+      ],
       "compatibility": "playable",
       "stores": {
         "gog": {
@@ -5736,6 +5854,10 @@
       "description": "Soldier of Fortune: Platinum Edition is a singleplayer and multiplayer first-person shooter, an edition of the first game in the Soldier of Fortune series.",
       "released": "2000-03-27",
       "exe": "SoF.exe",
+      "marker_files": [
+        "base/pak0.pak",
+        "base/gs.pak"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -5857,6 +5979,10 @@
       "description": "Star Trek: Elite Force II is a singleplayer and multiplayer first-person shooter game and the second in the Star Trek: Elite Force series.",
       "released": "2003-06-20",
       "exe": "EF2.exe",
+      "marker_files": [
+        "base/locpak1.pk3",
+        "base/pak32.pk3"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -5987,6 +6113,9 @@
       "description": "Star Wars Jedi Knight II: Jedi Outcast is a singleplayer and multiplayer first- and third-person shooter and action game and the third in the Star Wars: Jedi Knight series.",
       "released": "2002-03-28",
       "exe": "jk2sp.exe",
+      "marker_files": [
+        "base/assets5.pk3"
+      ],
       "compatibility": "playable",
       "stores": {
         "steam": {
@@ -6057,6 +6186,9 @@
       "description": "Star Wars Jedi Knight: Jedi Academy is a singleplayer and multiplayer first- and third-person shooter and action game and the fourth in the Star Wars: Jedi Knight series.",
       "released": "2003-09-16",
       "exe": "jasp.exe",
+      "marker_files": [
+        "base/assets3.pk3"
+      ],
       "compatibility": "playable",
       "stores": {
         "steam": {
@@ -6166,6 +6298,10 @@
       "description": "Star Wars: Knights of the Old Republic is a singleplayer third-person role-playing game and the first in the Star Wars: Knights of the Old Republic series.",
       "released": "2003-11-19",
       "exe": "swkotor.exe",
+      "marker_files": [
+        "data/party.bif",
+        "data/player.bif"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -6242,6 +6378,10 @@
       "description": "Star Wars: Knights of the Old Republic II - The Sith Lords is a singleplayer third-person role-playing game and the second in the Star Wars: Knights of the Old Republic series.",
       "released": "2005-02-08",
       "exe": "swkotor2.exe",
+      "marker_files": [
+        "data/Dialogs.bif",
+        "lips/602DAN_loc.mod"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -6322,6 +6462,10 @@
       "description": "Star Wars: Republic Commando is a singleplayer and multiplayer first-person tactical shooter game in the Star Wars series.",
       "released": "2005-03-01",
       "exe": "SWRepublicCommando.exe",
+      "marker_files": [
+        "CTGame.u",
+        "CTInventory.u"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -6463,6 +6607,10 @@
       "description": "SWAT 4 is a singleplayer and multiplayer first-person tactical shooter game and the fourth in the SWAT series.",
       "released": "2005-04-05",
       "exe": "Swat4.exe",
+      "marker_files": [
+        "SwatGame.u",
+        "SwatAICommon.u"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -6538,6 +6686,10 @@
       "description": "System Shock 2 is a singleplayer and multiplayer first-person action role-playing, survival horror and immersive sim game and the second in the System Shock series.",
       "released": "1999-08-11",
       "exe": "SS2.exe",
+      "marker_files": [
+        "Data/MANY.MIS",
+        "Data/ENG1.MIS"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -6641,6 +6793,7 @@
       "name": "The Chronicles of Riddick: Assault on Dark Athena",
       "description": "The Chronicles of Riddick: Assault on Dark Athena is a singleplayer and multiplayer first-person stealth action game.",
       "released": "2009-06-16",
+      "exe": "DarkAthena.exe",
       "stores": {
         "steam": {
           "id": 9860,
@@ -6720,6 +6873,10 @@
       "description": "The Wheel of Time is a singleplayer and multiplayer first-person shooter game.",
       "released": "1999-11-09",
       "exe": "WoT.exe",
+      "marker_files": [
+        "Angreal.u",
+        "WOT.u"
+      ],
       "compatibility": "playable",
       "stores": {
         "gog": {
@@ -7427,6 +7584,10 @@
       "description": "Tom Clancy's Splinter Cell is a singleplayer third-person stealth action game and the first in the Tom Clancy's Splinter Cell series.",
       "released": "2003-02-18",
       "exe": "splintercell.exe",
+      "marker_files": [
+        "Echelon.u",
+        "EchelonPattern.u"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -7692,6 +7853,10 @@
       "description": "TRON 2.0 is a singleplayer and multiplayer first-person shooter game in the Tron series.",
       "released": "2003-08-26",
       "exe": "Lithtech.exe",
+      "marker_files": [
+        "Game2.rez",
+        "gamep5.rez"
+      ],
       "compatibility": "playable",
       "stores": {
         "steam": {
@@ -7833,6 +7998,10 @@
       "description": "Unreal Gold is a singleplayer and multiplayer first-person shooter game, bundling Unreal, the first game in the Unreal series, with its Return to Na Pali expansion.",
       "released": "1998-05-22",
       "exe": "Unreal.exe",
+      "marker_files": [
+        "UPak.u",
+        "UnrealI.u"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -8012,6 +8181,10 @@
       "description": "Unreal II: The Awakening is a singleplayer first-person shooter game and the second in the Unreal series.",
       "released": "2003-02-04",
       "exe": "Unreal2.exe",
+      "marker_files": [
+        "U2.u",
+        "U2AI.u"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {

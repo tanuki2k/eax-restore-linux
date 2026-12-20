@@ -4,6 +4,7 @@
   "description": "Neverwinter Nights 2 is a singleplayer and multiplayer third-person role-playing game and the second in the Neverwinter Nights series.",
   "released": "2006-10-31",
   "exe": "nwn2main.exe",
+  "marker_files": ["Data/NWN2_Materials.zip", "Data/VO.zip"],
   "compatibility": "verified",
   "stores": {
     "gog": {

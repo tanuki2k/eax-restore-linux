@@ -4,6 +4,7 @@
   "description": "Tom Clancy's Splinter Cell is a singleplayer third-person stealth action game and the first in the Tom Clancy's Splinter Cell series.",
   "released": "2003-02-18",
   "exe": "splintercell.exe",
+  "marker_files": ["Echelon.u", "EchelonPattern.u"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 13560 },
