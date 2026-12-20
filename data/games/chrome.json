@@ -3,6 +3,8 @@
   "name": "Chrome",
   "description": "Chrome is a singleplayer and multiplayer first-person shooter game and the first in the Chrome series.",
   "released": "2003-06-13",
+  "exe": "Chrome.exe",
+  "marker_files": ["ChromeSingle.exe", "ChromEd Tutorial.pdf"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 46420, "delisted": true, "id_source": "steamdb_historical" }

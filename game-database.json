@@ -1067,6 +1067,11 @@
       "name": "Chrome",
       "description": "Chrome is a singleplayer and multiplayer first-person shooter game and the first in the Chrome series.",
       "released": "2003-06-13",
+      "exe": "Chrome.exe",
+      "marker_files": [
+        "ChromeSingle.exe",
+        "ChromEd Tutorial.pdf"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -1101,6 +1106,11 @@
       "name": "Chrome: SpecForce",
       "description": "Chrome: SpecForce is a singleplayer and multiplayer first-person shooter game and the second in the Chrome series.",
       "released": "2005-06-02",
+      "exe": "SpecForce.exe",
+      "marker_files": [
+        "protect.bin",
+        "protect.msg"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -5984,6 +5994,11 @@
       "name": "Star Trek: Bridge Commander",
       "description": "Star Trek: Bridge Commander is a singleplayer and multiplayer space combat simulation game in the Star Trek series.",
       "released": "2002-02-28",
+      "exe": "stbc.exe",
+      "marker_files": [
+        "texture.dat",
+        "masterserver.txt"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
