@@ -774,6 +774,8 @@ impl Panel {
         match self.facts.store {
             Some(Store::Steam) if !branch.is_empty() => vec![
                 format!("Right-click {name} in Steam and open Properties."),
+                // Steam won't switch branches while the game runs on the Linux runtime.
+                "Under Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\" and pick a Proton version.".into(),
                 format!("Under Betas, pick the '{branch}' branch and let Steam download it."),
             ],
             Some(Store::Steam) => vec![
@@ -781,10 +783,13 @@ impl Panel {
                 "Under Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\".".into(),
                 "Pick a Proton version and let Steam download it.".into(),
             ],
-            Some(Store::Gog) => vec![
-                format!("Uninstall {name} in Heroic."),
+            Some(Store::Gog) => {
+                let launcher = if self.facts.launcher_key() == Some("irori") { "Irori" } else { "Heroic" };
+                vec![
+                format!("Uninstall {name} in {launcher}."),
                 "Install it again with Windows as the platform.".into(),
-            ],
+                ]
+            }
             Some(Store::NonStore) | None => {
                 vec![format!("Switch {name} to the Windows version in its launcher.")]
             }
@@ -2504,15 +2509,16 @@ mod tests {
         let mut p = Panel::open("Test Game", &game, Some(g), &home);
         assert_eq!(p.gate, Some(Gate::LinuxBuild));
         let lines = p.gate_lines().unwrap();
-        assert_eq!(lines.len(), 4);
+        assert_eq!(lines.len(), 5);
+        // Steam only switches branches once a Proton version is forced.
+        assert!(lines[2].contains("Compatibility"), "{}", lines[2]);
         assert!(
-            lines[2].contains("Betas") && lines[2].contains("'legacypc'"),
+            lines[3].contains("Betas") && lines[3].contains("'legacypc'"),
             "{}",
-            lines[2]
+            lines[3]
         );
-        assert!(!lines.iter().any(|l| l.contains("Compatibility")));
         assert_eq!(
-            lines[3],
+            lines[4],
             "Launch Test Game once, close it, and check again."
         );
 
@@ -2525,6 +2531,18 @@ mod tests {
         // On GOG, Heroic reinstalls it as Windows.
         p.facts.store = Some(Store::Gog);
         assert!(p.gate_lines().unwrap()[1].contains("Heroic"));
+        p.facts.irori = Some(crate::engine::irori::IroriGame {
+            prefix: None,
+            source: None,
+            gog_app: "100".into(),
+            id: "100".into(),
+            title: "Test Game".into(),
+            root: home.join(".config/irori"),
+            library: crate::engine::irori::Library::Gog,
+            pinned: false,
+        });
+        assert!(p.gate_lines().unwrap()[1].contains("Irori"));
+        p.facts.irori = None;
 
         // Installed anyway: the page stays, so uninstall is still reachable.
         touch(

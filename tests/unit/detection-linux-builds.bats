@@ -37,12 +37,11 @@ elf() { mkdir -p "$(dirname "$1")"; printf '\x7fELF\x02\x01\x01' > "$1"; chmod +
     [[ "$output" != *"install root anyway"* ]]
 }
 
-@test "a Steam Linux build with a beta branch names the branch instead" {
+@test "a Steam Linux build with a beta branch forces Proton, then names the branch" {
     elf "$ROOT/KOTOR2"
     confirm() { [[ "$1" == Find* ]]; }
     run resolve_exe_folder "$ROOT" "legacypc" "" steam
-    [[ "$output" == *"'legacypc' beta branch"* ]]
-    [[ "$output" != *"Force the use"* ]]
+    [[ "$output" == *"Force the use"*"'legacypc' beta branch"* ]]
 }
 
 @test "a Heroic Linux build says to reinstall with Windows" {

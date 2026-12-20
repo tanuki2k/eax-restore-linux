@@ -293,7 +293,7 @@
           {#if openError}<p class="error" role="alert">{openError}</p>{/if}
 
           {#if game}
-            {@const problem = box?.saysProblem || status?.on_rollback_build ? "" : game.problem}
+            {@const problem = box?.saysProblem || status?.on_rollback_build || box?.tone === "blocked" || box?.tone === "warn" ? "" : game.problem}
             {@const fix = box?.extra ? "" : game.fix}
             {#if problem}
               <KnownIssue {problem} {fix} />

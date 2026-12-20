@@ -1871,8 +1871,11 @@ print_linux_build_note() {
         print_note "To get the Windows version, uninstall ${GAME_NAME:-the game} in Heroic and install it again" \
             "with Windows chosen as the platform."
     elif [ -n "$2" ]; then
-        print_note "To get the Windows version, opt into the '$2' beta branch (right-click the" \
-            "game in Steam -> Properties -> Betas) and let Steam download it."
+        # Steam won't switch branches while the game runs on the Linux runtime.
+        print_note "To get the Windows version, first right-click the game in Steam -> Properties ->" \
+            "Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\" and" \
+            "choose a Proton version. Then opt into the '$2' beta branch (Properties -> Betas) and" \
+            "let Steam download it."
     else
         print_note "To get the Windows version, right-click the game in Steam -> Properties ->" \
             "Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\"," \
