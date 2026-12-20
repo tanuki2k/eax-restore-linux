@@ -24,6 +24,7 @@
   import { apiLabel } from "../lib/format";
   import Icon from "../components/ui/Icon.svelte";
   import EditorBanner from "../components/EditorBanner.svelte";
+  import EditorFooter from "../components/EditorFooter.svelte";
   import GameCard from "../components/GameCard.svelte";
   import EditorList from "../components/EditorList.svelte";
   import Rating from "../components/Rating.svelte";
@@ -191,20 +192,7 @@
     </div></div>
   {/if}
 
-  {#snippet footer()}
-    {#if ed.phase !== "preparing" && ed.phase !== "failed"}
-      <footer>
-        <span class="info">
-          {#if ed.branch}{t.branch} <strong>{ed.branch}</strong>{/if}
-          {#if ed.tools && changed > 0}<span class="sep">·</span><span class="changed">{t.changedSince(changed)}</span>{/if}
-        </span>
-        <span class="acts">
-          {#if ed.tools}<Button kind={stale ? "primary" : "default"} disabled={ed.rebuilding} onclick={rebuild}>{ed.rebuilding ? t.rebuilding : t.rebuild}</Button>{/if}
-          <Button kind={ready ? "primary" : "default"} onclick={onsubmit}>{t.submit}</Button>
-        </span>
-      </footer>
-    {/if}
-  {/snippet}
+  {#snippet footer()}<EditorFooter {onsubmit} />{/snippet}
 </ScrollPage>
 
 {#if ed.alert}
@@ -229,25 +217,19 @@
   .cards { display: grid; gap: 10px; margin-bottom: 14px; }
   .contain { flex: 1; container: list / inline-size; }
   /* The list's columns, for its header and its rows. A narrower window gives up columns, least needed first, so the name keeps room.
-     The sort menu still reaches them. */
+     The sort menu still reaches them. Each limit is what that row needs: its columns, 12px between them and 14px of padding each side
+     (all nine need 1046px, the seven 768px), plus a little spare. */
   .scope { --cols: minmax(150px, 1fr) 56px 108px 76px 96px 104px 96px 96px 140px; }
-  @container list (max-width: 1000px) {
+  @container list (max-width: 1060px) {
     .scope { --cols: minmax(150px, 1fr) 56px 76px 96px 104px 96px 90px; }
     .scope :global(.c-api), .scope :global(.c-created) { display: none; }
   }
-  @container list (max-width: 760px) {
+  @container list (max-width: 780px) {
     .scope { --cols: minmax(140px, 1fr) 104px 96px 80px; }
     .scope :global(.c-year), .scope :global(.c-settings), .scope :global(.c-unverified) { display: none; }
   }
   /* The columns are then set to whole pixels by `wholeGrid`; this is how they look until it runs. */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
-  /* Sits below the scrolling part, so the scrollbar ends above it. */
-  footer { display: flex; gap: 12px; align-items: center; justify-content: space-between; box-sizing: border-box; height: var(--foot-h); padding: 0 28px; border-top: 1px solid var(--line); background: var(--bg); color: var(--mute); font-size: var(--fs-small); }
-  footer :global(button) { height: 42px; padding: 0 20px; font-size: var(--fs-head); }
-  .info strong { color: var(--text); font-weight: 500; }
-  .sep { margin: 0 8px; }
-  .changed { color: var(--brass); }
-  .acts { display: flex; gap: 8px; }
   .acts :global(button) { height: var(--h-compact); padding: 0 12px; font-size: var(--fs-small); }
   /* Five slots of equal width, always in the same order, so a gap lines up down a column of cards. */
   .badges { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }

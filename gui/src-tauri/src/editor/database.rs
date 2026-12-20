@@ -68,7 +68,7 @@ fn set_in(e: &mut Obj, outer: &str, key: &str, v: Value) -> Result<(), String> {
         *slot = Value::Object(Obj::new());
     }
     slot.as_object_mut()
-        .ok_or_else(|| format!("{outer} isn't an object"))?
+        .ok_or_else(|| format!("{outer} needs to be a group of fields"))?
         .insert(key.to_string(), v);
     Ok(())
 }
@@ -145,7 +145,7 @@ fn legacy_fields(e: &mut Obj) -> Result<(), String> {
             for setting in config
                 .get_mut(list)
                 .and_then(Value::as_array_mut)
-                .ok_or_else(|| format!("{list} isn't a list"))?
+                .ok_or_else(|| format!("{list} needs to be a list"))?
             {
                 if setting.get("verified") == Some(&Value::Bool(true)) {
                     setting
@@ -201,7 +201,7 @@ fn resolve_patches(store: &mut Obj, game: Option<&Value>) {
 /// legacy fields.
 pub fn built_entry(id: &str, game: &Value) -> Result<Value, String> {
     let Value::Object(file) = game else {
-        return Err("not shaped like a game file".into());
+        return Err("This doesn't look like a game file.".into());
     };
     let mut g = file.clone();
     g.shift_remove("$schema");
@@ -217,7 +217,7 @@ pub fn built_entry(id: &str, game: &Value) -> Result<Value, String> {
         _ => Value::Object(Obj::new()),
     };
     let Value::Object(stores) = stores else {
-        return Err("stores isn't an object".into());
+        return Err("Stores needs to be a group of fields.".into());
     };
     let game_problem = g.get("eax").and_then(|x| x.get("problem"));
     let mut built = Obj::new();
@@ -225,7 +225,7 @@ pub fn built_entry(id: &str, game: &Value) -> Result<Value, String> {
         let mut s = match store {
             Value::Object(o) => o,
             Value::Null => Obj::new(),
-            _ => return Err(format!("the {name} store isn't an object")),
+            _ => return Err(format!("The {name} store needs to be a group of fields.")),
         };
         let compat = store_compatibility(&Value::Object(s.clone()), &g);
         s.insert("compatibility".into(), compat);

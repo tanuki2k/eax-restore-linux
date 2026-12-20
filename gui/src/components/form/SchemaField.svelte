@@ -85,9 +85,9 @@
   // A value that isn't one of the known choices stays selectable, so opening a profile never silently changes it.
   const withCurrent = (known: string[]) => (typeof value === "string" && value && !known.includes(value) ? [...known, value] : known);
   const names = $derived((t.choices as Record<string, Record<string, string>>)[id] ?? {});
-  const route = $derived(name === "locations" ? "locations" : name === "sources" ? "sources" : name === "patches" ? "patches" : alsoft ? "choice" : kind);
+  const route = $derived(name === "locations" ? "locations" : name === "sources" ? "sources" : name === "patches" ? "patches" : name === "official_patches" ? "official" : alsoft ? "choice" : kind);
 
-  const isList = $derived(route === "locations" || route === "sources" || route === "patches" || route === "list");
+  const isList = $derived(route === "locations" || route === "sources" || route === "patches" || route === "official" || route === "list");
   const isControl = $derived(["choice", "enum", "integer", "text", "long"].includes(route));
   // In a list only the rows that differ light up; a control carries its own mark; the rest get the box.
   const mark = $derived(!unsaved ? "none" : ctx.boxed ? "box" : isList ? "none" : isControl ? "input" : "box");
@@ -158,6 +158,26 @@
         </div>
       {/snippet}
     </ListField>
+  {:else if route === "official"}
+    <ListField items={list} blank={{ title: "", version: "", url: "" }} addLabel={t.addOfficialPatch} reorder onchange={(next) => set(next)}>
+      {#snippet row(item, update, i)}
+        {@const r = { title: "", version: "", url: "", ...(item as Record<string, string>) }}
+        <div class="patch official">
+          <input type="text" class:changed={rowClass(i)} maxlength="80" aria-label={t.patchTitle} placeholder={t.patchTitle} value={r.title} oninput={(e) => update({ ...r, title: e.currentTarget.value })} />
+          <input type="text" class:changed={rowClass(i)} maxlength="40" aria-label={t.patchVersion} placeholder={t.patchVersion} value={r.version} oninput={(e) => update({ ...r, version: e.currentTarget.value })} />
+          <input
+            type="text"
+            class:changed={rowClass(i)}
+            class:bad={r.url !== "" && !isUrl(r.url)}
+            title={r.url !== "" && !isUrl(r.url) ? t.badUrl : ""}
+            aria-label={t.patchUrl}
+            placeholder={t.sourceUrl}
+            value={r.url}
+            oninput={(e) => update({ ...r, url: e.currentTarget.value })}
+          />
+        </div>
+      {/snippet}
+    </ListField>
   {:else if route === "list"}
     <ListField items={list} blank={""} addLabel={t.addItem} reorder onchange={(next) => set(next)}>
       {#snippet row(item, update, i)}
@@ -200,8 +220,9 @@
   /* A patch is a name and an address side by side, with what it does under both. */
   .patch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 6px; width: 100%; }
   .patch textarea { grid-column: 1 / -1; }
+  .patch.official { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.6fr) minmax(0, 1.5fr); }
   .patch input.bad { border-color: var(--red); }
   @container page (max-width: 640px) {
-    .patch { grid-template-columns: minmax(0, 1fr); }
+    .patch, .patch.official { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

@@ -3,8 +3,74 @@
 
 use serde_json::Value;
 
-/// The words for a game that has neither a store ID nor an exe and marker files.
-const NO_WAY_TO_FIND: &str = "The game needs a Steam or GOG ID, or an exe and marker_files.";
+/// The words for a game that has no store block at all.
+fn no_way_to_find(game: &Value) -> String {
+    let name = game
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|n| !n.is_empty())
+        .unwrap_or("This profile");
+    format!("{name} needs a Steam or GOG ID, or, if it's a copy from neither store, an exe and marker files.")
+}
+
+/// What the schema library said, in words a profile editor can show next to the field.
+fn plain(kind: &jsonschema::error::ValidationErrorKind, said: String) -> String {
+    use jsonschema::error::{TypeKind, ValidationErrorKind as K};
+    match kind {
+        K::Required { .. } => "This field is required.".into(),
+        K::Enum { options } => {
+            let list: Vec<String> = options
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default();
+            format!("Pick one of: {}.", list.join(", "))
+        }
+        K::Constant { expected_value } => format!("This has to be {expected_value}."),
+        K::Type { kind } => {
+            let what = |t: &str| match t {
+                "string" => "text",
+                "integer" | "number" => "a number",
+                "boolean" => "on or off",
+                "array" => "a list",
+                "object" => "a group of fields",
+                _ => "something else",
+            };
+            let want = match kind {
+                TypeKind::Single(t) => what(&t.to_string()).to_string(),
+                TypeKind::Multiple(set) => set
+                    .into_iter()
+                    .map(|t| what(&t.to_string()))
+                    .collect::<Vec<_>>()
+                    .join(" or "),
+            };
+            format!("This needs to be {want}.")
+        }
+        K::MinLength { limit: 1 } | K::MinItems { limit: 1 } | K::MinProperties { limit: 1 } => {
+            "This can't be empty.".into()
+        }
+        K::MinLength { limit } => format!("This needs at least {limit} characters."),
+        K::MaxLength { limit } => format!("This is over the {limit}-character limit."),
+        K::MinItems { limit } => format!("Add at least {limit} items."),
+        K::MaxItems { limit } => format!("Keep this to {limit} items or fewer."),
+        K::Pattern { .. } | K::Format { .. } => "This isn't in the right format.".into(),
+        K::UniqueItems => "Each item can only be listed once.".into(),
+        K::AdditionalProperties { unexpected } => {
+            format!(
+                "A profile doesn't use these fields, so remove them: {}.",
+                unexpected
+                    .iter()
+                    .map(|u| format!("'{u}'"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        }
+        _ => said,
+    }
+}
 
 /// Every problem with `game`, as `where: message`, in the order of `where`.
 pub fn errors(schema: &Value, game: &Value) -> Vec<String> {
@@ -28,7 +94,13 @@ pub fn errors_for(schema: &Value, game: &Value, draft: bool) -> Vec<String> {
                 .iter_errors(game)
                 .map(|e| {
                     let at = e.instance_path().to_string();
-                    let at = at.trim_start_matches('/').to_string();
+                    let mut at = at.trim_start_matches('/').to_string();
+                    // A missing field is reported at the field, so it can be jumped to.
+                    if let jsonschema::error::ValidationErrorKind::Required { property } = e.kind() {
+                        if let Some(p) = property.as_str() {
+                            at = if at.is_empty() { p.to_string() } else { format!("{at}/{p}") };
+                        }
+                    }
                     // The library's own words for these quote the whole game back.
                     let msg: String = if matches!(
                         e.kind(),
@@ -36,12 +108,12 @@ pub fn errors_for(schema: &Value, game: &Value, draft: bool) -> Vec<String> {
                             | jsonschema::error::ValidationErrorKind::OneOfNotValid { .. }
                     ) {
                         if at.is_empty() {
-                            NO_WAY_TO_FIND.to_string()
+                            no_way_to_find(game)
                         } else {
                             "This doesn't match any of the forms allowed here.".to_string()
                         }
                     } else {
-                        e.to_string().chars().take(200).collect()
+                        plain(e.kind(), e.to_string().chars().take(200).collect())
                     };
                     (at, msg)
                 })
@@ -56,7 +128,7 @@ pub fn errors_for(schema: &Value, game: &Value, draft: bool) -> Vec<String> {
                 format!("{at}: {msg}")
             }));
         }
-        Err(_) => out.push("(schema): The game files couldn't be read, so update them in Settings, then try again.".to_string()),
+        Err(_) => out.push("(schema): The downloaded game files couldn't be read, so update them in Settings, then try again.".to_string()),
     }
     out.extend(undefined_files(game));
     out
@@ -83,7 +155,7 @@ fn undefined_files(game: &Value) -> Vec<String> {
                 .filter(|n| !files.is_some_and(|f| f.contains_key(*n)))
             {
                 out.push(format!(
-                    "game_config.{kind}[{i}].changes: '{name}' is not defined in game_config.files"
+                    "game_config.{kind}[{i}].changes: This changes {name}, which isn't in the game's config file list. Add it there first."
                 ));
             }
         }
@@ -128,15 +200,24 @@ mod tests {
 
     #[test]
     fn a_missing_required_field_is_at_the_root() {
-        let errs = errors(&schema(), &json!({"name": "x"}));
-        assert!(errs.iter().any(|e| e.starts_with("(root): ")), "{errs:?}");
+        let errs = errors(
+            &schema(),
+            &json!({"name": "x", "stores": {"gog": {"id": 1}}}),
+        );
+        assert!(
+            errs.contains(&"eax: This field is required.".to_string()),
+            "{errs:?}"
+        );
     }
 
     #[test]
     fn no_store_and_no_exe_says_so_instead_of_quoting_the_game() {
         let g = json!({"name": "x", "eax": {"api": "directsound3d"}});
         let errs = errors(&schema(), &g);
-        assert_eq!(errs, [format!("(root): {NO_WAY_TO_FIND}")]);
+        assert_eq!(
+            errs,
+            ["(root): x needs a Steam or GOG ID, or, if it's a copy from neither store, an exe and marker files."]
+        );
         // A draft is let off it.
         assert!(errors_for(&schema(), &g, true).is_empty());
     }
@@ -148,8 +229,32 @@ mod tests {
             "audio_settings": [{"title": "T", "reason": "R", "changes": {"b.ini": {}}}]}});
         let errs = errors(&schema(), &g);
         assert!(
-            errs.contains(&"game_config.audio_settings[0].changes: 'b.ini' is not defined in game_config.files".to_string()),
+            errs.contains(&"game_config.audio_settings[0].changes: This changes b.ini, which isn't in the game's config file list. Add it there first.".to_string()),
             "{errs:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod plain_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_wrong_choice_lists_the_right_ones_instead_of_quoting_json() {
+        let schema: Value = serde_json::from_slice(
+            &std::fs::read(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/schema.json"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let g = json!({"name": "x", "compatibility": "bogus", "stores": {"gog": {"id": 1}}, "eax": {"api": "directsound3d"}});
+        let errs = errors(&schema, &g);
+        let e = errs
+            .iter()
+            .find(|e| e.starts_with("compatibility: "))
+            .unwrap();
+        assert!(e.starts_with("compatibility: Pick one of: "), "{e}");
     }
 }

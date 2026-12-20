@@ -2,6 +2,8 @@
 // problem the backend reports finds its field. A path is a list of keys, not
 // a dotted string, so a config file called `options.ini` can't be misread.
 
+import { human } from "./labels";
+
 export type Path = (string | number)[];
 
 type Obj = Record<string, unknown>;
@@ -28,12 +30,20 @@ function pruneChanges(v: unknown): unknown {
   return out;
 }
 
+/** An empty store block is dropped, unless it is the only one: `{ non_store: {} }` is how a profile says it has a copy but no store. */
+function pruneStores(v: unknown): unknown {
+  if (!isObj(v)) return v;
+  const kept = pruneValue(v) as Obj;
+  if (Object.keys(kept).length > 0) return kept;
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => isObj(x)).map(([k]) => [k, {}]));
+}
+
 function pruneValue(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(pruneValue).filter((x) => !isEmpty(x));
   if (isObj(v)) {
     const out: Obj = {};
     for (const [k, x] of Object.entries(v)) {
-      const p = k === "changes" ? pruneChanges(x) : pruneValue(x);
+      const p = k === "changes" ? pruneChanges(x) : k === "stores" ? pruneStores(x) : pruneValue(x);
       // A setting's `changes` stays even when empty: the file always has it, so leaving it out would read as a change.
       if (!isEmpty(p) || (k === "changes" && isObj(p))) out[k] = p;
     }
@@ -103,6 +113,16 @@ export function parseProblem(text: string): { path: Path; message: string } {
   const required = message.match(/^["'](.+)["'] is a required property$/);
   if (required) path = [...path, required[1]];
   return { path, message };
+}
+
+/** A problem as the player reads it: the field's name, then what's wrong. A problem with the whole profile has no field to name. */
+export function problemLine(text: string): string {
+  const { path, message } = parseProblem(text);
+  const keys = path.filter((k): k is string => typeof k === "string");
+  const last = path[path.length - 1];
+  if (keys.length === 0) return message;
+  const label = human(keys[keys.length - 1]);
+  return `${typeof last === "number" ? `${label}, item ${last + 1}` : label}: ${message}`;
 }
 
 export type Section = "general" | "eax" | "stores" | "patches" | "compat" | "openal" | "game";

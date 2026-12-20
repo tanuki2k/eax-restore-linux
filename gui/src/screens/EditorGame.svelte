@@ -12,7 +12,7 @@
     type Schema,
   } from "../lib/api";
   import { diffLines, isGameObject, problemsOf, unsavedEdits, type EditorProblem } from "../lib/editor";
-  import { prune } from "../lib/form/paths";
+  import { problemLine, prune } from "../lib/form/paths";
   import { guard } from "../lib/guard.svelte";
   import Confirm from "../components/Confirm.svelte";
   import Form from "../components/form/Form.svelte";
@@ -29,6 +29,7 @@
   import ErrorDialog from "../components/form/ErrorDialog.svelte";
   import type { Question } from "../lib/form/ctx";
   import { unsavedFields } from "../lib/form/marks";
+  import EditorFooter from "../components/EditorFooter.svelte";
   import EditorBanner from "../components/EditorBanner.svelte";
   import { profileCard, profileStores, type StoreKey } from "../lib/editorCard";
   import { ed, refreshRows } from "../lib/editorList.svelte";
@@ -91,8 +92,10 @@
     localStorage.setItem(SIDE_HIDDEN, on ? "1" : "0");
   }
   // Too narrow for two columns, one shows at a time, picked from a bar above them.
-  let pageW = $state(0);
-  const narrow = $derived(pageW > 0 && pageW <= 1000);
+  // Measured as if the full 232px sidebar were always there: the page itself jumps 164px wider when the sidebar turns into a rail
+  // (App.svelte, at 1100px), which would flip a 1000px page limit from one column to two and back as the window grows.
+  let windowW = $state(0);
+  const narrow = $derived(windowW > 0 && windowW - 232 <= 1000);
   let pane: "edit" | "preview" | "file" = $state("edit");
   function pick(p: "edit" | "preview" | "file") {
     pane = p;
@@ -201,7 +204,7 @@
     try {
       const r = await editorSave(folder, id, view === "form" ? prune(game) : JSON.parse(text));
       // Saved either way (a draft may be unfinished); what is still wrong comes up as a pop-up.
-      if (r.errors.length > 0) alert = { title: t.alert.savedWithProblems(r.errors.length), problems: r.errors.map((e) => ({ id: "", folder: "", text: e.replace(/^\(root\): /, "") })) };
+      if (r.errors.length > 0) alert = { title: t.alert.savedWithProblems(r.errors.length), problems: r.errors.map((e) => ({ id: "", folder: "", text: problemLine(e) })) };
       text = r.json;
       // The form keeps its own object, so cards stay open and blank rows stay put; it compares equal to what was written.
       savedGame = JSON.parse(r.json);
@@ -242,6 +245,8 @@
   });
 </script>
 
+<svelte:window bind:innerWidth={windowW} />
+
 <ScrollPage>
   {#snippet header()}
     <EditorBanner />
@@ -278,7 +283,7 @@
     </PageHeader>
   {/snippet}
 
-  <div class="screen" bind:clientWidth={pageW}>
+  <div class="screen">
 
   {#if !loaded && !error}<p class="mute pad">{t.loading}</p>{/if}
   {#if deleting}
@@ -326,6 +331,7 @@
     {/if}
   {/if}
   </div>
+  {#snippet footer()}<EditorFooter {onsubmit} unsaved={dirty} />{/snippet}
 </ScrollPage>
 
 {#if question}

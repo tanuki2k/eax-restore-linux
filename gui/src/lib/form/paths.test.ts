@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getAt, isEmpty, parseProblem, pathKey, prune, removeAt, sectionOf, setAt } from "./paths";
+import { getAt, problemLine, isEmpty, parseProblem, pathKey, prune, removeAt, sectionOf, setAt } from "./paths";
 
 describe("prune", () => {
   it("drops empty values, but keeps false in booleans and nulls and empty strings in changes", () => {
@@ -148,5 +148,21 @@ describe("review fixes", () => {
     expect(parseProblem("game_config/files/My Settings.ini/format: bad").path).toEqual([
       "game_config", "files", "My Settings.ini", "format",
     ]);
+  });
+});
+
+describe("a profile with only an empty store block", () => {
+  it("keeps the block, because it is the only thing saying the game has that copy", () => {
+    expect(prune({ name: "a", stores: { non_store: {} }, marker_files: ["a"] })).toEqual({ name: "a", stores: { non_store: {} }, marker_files: ["a"] });
+  });
+});
+
+describe("problemLine", () => {
+  it("leaves out the root, which isn't a field", () => {
+    expect(problemLine("(root): Halo needs an ID.")).toBe("Halo needs an ID.");
+  });
+  it("names the field, and the item in a list", () => {
+    expect(problemLine("eax/api: Pick one.")).toBe("Audio API: Pick one.");
+    expect(problemLine("marker_files/1: Can't be empty.")).toBe("Marker files, item 2: Can't be empty.");
   });
 });

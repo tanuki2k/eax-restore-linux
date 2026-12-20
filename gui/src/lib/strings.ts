@@ -813,7 +813,7 @@ export const editorText = {
     close: "Close",
   },
   stale: (ids: string[]) =>
-    `game-database.json still lists ${ids.length === 1 ? "1 game" : `${ids.length} games`} with no file (${ids.join(", ")}), so the next rebuild will drop ${ids.length === 1 ? "it" : "them"}.`,
+    `The game database lists ${ids.length === 1 ? "1 game" : `${ids.length} games`} with no file (${ids.join(", ")}), so the next rebuild will drop ${ids.length === 1 ? "it" : "them"}.`,
   moveToDrafts: "Move to drafts",
   moveToDatabase: "Move to database",
   form: {
@@ -1052,7 +1052,9 @@ export const editorText = {
     addLocation: "Add a place to look",
     addSource: "Add a source",
     addPatch: "Add a patch",
+    addOfficialPatch: "Add an official patch",
     patchTitle: "Name",
+    patchVersion: "Version",
     patchUrl: "Address",
     patchDescription: "What it does (optional)",
     addItem: "Add",

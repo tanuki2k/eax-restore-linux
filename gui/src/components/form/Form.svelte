@@ -11,7 +11,7 @@
   import type { IconName } from "../../lib/icons";
   import type { Schema } from "../../lib/api";
   import type { FormCtx, Question } from "../../lib/form/ctx";
-  import { parseProblem, pathKey, prune, sectionOf, type Path, type Section } from "../../lib/form/paths";
+  import { parseProblem, pathKey, problemLine, prune, sectionOf, type Path, type Section } from "../../lib/form/paths";
   const ICON: Record<Section, IconName> = { general: "general", eax: "speaker", stores: "store", patches: "patch", compat: "shield", openal: "wave", game: "settings" };
   import { SECTIONS, tabCount, type StoreTab } from "../../lib/form/layout";
   import { unsavedFields } from "../../lib/form/marks";
@@ -134,7 +134,7 @@
         {checking ? t.checking : t.problemsNone}
       {:else}
         <strong>{t.problemsCount(problems.length)}</strong>
-        <ul>{#each problems as p}<li><button type="button" onclick={() => jump(p)}>{p}</button></li>{/each}</ul>
+        <ul>{#each problems as p}<li><button type="button" onclick={() => jump(p)}>{problemLine(p)}</button></li>{/each}</ul>
       {/if}
     </div>
   {/if}
@@ -166,7 +166,7 @@
   .problems { margin: 14px 28px 0; padding: 14px 16px; border: 1px solid var(--red-line); border-radius: var(--r-card); background: var(--red-bg); font-size: var(--fs-medium); }
   .problems.none { color: var(--mute); }
   .problems ul { display: grid; gap: 6px; margin-top: 8px; padding: 0; list-style: none; }
-  .problems button { padding: 0; border: 0; background: none; color: var(--red); font: var(--fs-code)/1.4 var(--mono); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+  .problems button { padding: 0; border: 0; background: none; color: var(--red); font: inherit; line-height: 1.4; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
   :global(.flash) { animation: flash 1.4s ease-out; }
   @keyframes flash { from { background: color-mix(in srgb, var(--red) 28%, transparent); } to { background: transparent; } }
   @container page (max-width: 640px) {
