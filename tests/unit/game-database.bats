@@ -202,7 +202,9 @@ _rollback_db() {
     # Detection hasn't found a launcher (the scan's pick): the store's own text.
     IRORI_GAME_ID="" HEROIC_GAME_ID="" WINE_LAUNCHER=""
     run block_if_not_rolled_back 100 gog "$root"
-    [[ "$output" == *"Roll Patched Game back to version 1.0b · 2019-05-29."*"Use your launcher."* ]]
+    local flat
+    flat=$(sed 's/\x1b\[[0-9;]*m//g' <<< "$output" | tr '\n' ' ' | tr -s ' ')
+    [[ "$flat" == *"an update removed it. The version to go back to is 1.0b · 2019-05-29."*"Use your launcher."* ]]
     [[ "$output" != *"Pin it in Irori."* ]]
 
     IRORI_GAME_ID=100

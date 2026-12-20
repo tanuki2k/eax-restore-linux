@@ -254,13 +254,9 @@ pub fn detail(e: &Entry) -> GameDetail {
         // The page isn't tied to one copy, so no launcher: the store's default steps.
         fix: match g.rollback_version(shown) {
             "" => g.fix(shown, None).to_string(),
-            v => format!(
-                "Roll {} back to version {v}. {}",
-                g.name,
-                g.fix(shown, None)
-            )
-            .trim_end()
-            .to_string(),
+            v => format!("The version to go back to is {v}.\n{}", g.fix(shown, None))
+                .trim_end()
+                .to_string(),
         },
         rollback: g.has_rollback(shown),
         built_in: g.eax.built_in,

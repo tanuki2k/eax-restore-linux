@@ -2541,6 +2541,33 @@ mod tests {
         assert_eq!(p.gate, None);
     }
 
+    /// The page numbers every line after the first, so the database's steps
+    /// come one action a line and the version goes in the opening sentence.
+    #[test]
+    fn rollback_steps_come_a_line_each_with_the_version_up_front() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let game = steam_game(&home);
+        let g = crate::db::Database::parse(
+            r#"{"games":[{"id":"t","name":"Test Game","stores":{"steam":{"id":424242,"beta_branch":"legacypc",
+              "rollback_version":"1.0b · 2019-05-29","rollback_steps":"Open Properties.\nPick Betas.\n"}},
+              "eax":{"status":"removed_by_patch","fix_in_place":true}}]}"#,
+        )
+        .unwrap()
+        .games
+        .remove(0);
+        let p = Panel::open("Test Game", &game, Some(g), &home);
+        assert_eq!(
+            p.gate_lines().unwrap(),
+            [
+                "The current build of Test Game has no EAX, because an update removed it. The version to go back to is 1.0b · 2019-05-29.",
+                "Open Properties.",
+                "Pick Betas.",
+                "Then check again.",
+            ]
+        );
+    }
+
     #[test]
     fn a_patched_out_game_waits_for_its_eax_beta_branch() {
         let tmp = tempfile::tempdir().unwrap();

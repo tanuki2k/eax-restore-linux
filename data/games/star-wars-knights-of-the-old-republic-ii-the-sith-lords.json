@@ -17,10 +17,10 @@
       "id": 1421404581,
       "rollback_builds": ["52315880824487880", "50045579929191972"],
       "rollback_version": "1.0b · 2019-05-29",
-      "rollback_steps": "Heroic and Irori can keep a game on an older version from its settings. Faugus and Lutris can't, so install this game through Heroic or Irori instead.",
+      "rollback_steps": "Faugus and Lutris can't switch a game to an older version, so install it through Heroic or Irori instead.\nIn Heroic or Irori, open the game's settings and keep it on 1.0b · 2019-05-29.",
       "rollback_steps_by_launcher": {
-        "heroic": "In Heroic, open Modify Installation, then on the Game Version tab tick \"Keep the game at specific version\" and choose Version 1.0b (2019).",
-        "irori": "In Irori, open Manage install, then Modify installation. Under More options, tick \"Stay on a specific version\", choose 1.0b · 2019-05-29 and save. Three versions are called 1.0b, so check the date."
+        "heroic": "In Heroic, open Modify Installation.\nOn the Game Version tab, tick \"Keep the game at specific version\".\nChoose Version 1.0b (2019).",
+        "irori": "In Irori, open Manage install, then Modify installation.\nUnder More options, tick \"Stay on a specific version\".\nChoose 1.0b · 2019-05-29. Three versions are called 1.0b, so check the date.\nSave your changes."
       },
       "store_details": "GOG's default install is Aspyr's May 2022 update, which has no EAX. The original is the older Version 1.0b from 2019."
     }

@@ -1533,7 +1533,7 @@ print_game_profile_stores() {
 
     # Game-level fields: the same for every store entry, so read from the
     # first.
-    local name eax_versions built_in eax_unified notes
+    local name eax_versions built_in eax_unified notes version
     local released sound_system directmusic
     IFS=$'\x1f' read -r name released eax_versions built_in eax_unified notes sound_system directmusic \
         < <(gdb_fields "$id" "$store" \
@@ -1557,7 +1557,9 @@ print_game_profile_stores() {
         officials[i]=$(game_official_patch_records "${ids[i]}" "${stores[i]}")
         # This store's own way back to EAX, else the game's. The profile isn't
         # tied to one copy, so no launcher: the store's default steps.
-        fixes[i]=$(_eax_rollback_text "${ids[i]}" "${stores[i]}" "$name" "" | paste -sd ' ')
+        fixes[i]=$(_eax_rollback_steps "${ids[i]}" "${stores[i]}" "")
+        version=$(_eax_rollback_version "${ids[i]}" "${stores[i]}")
+        [ -z "$version" ] || fixes[i]="${version# }"$'\n'"${fixes[i]}"
         counts[i]="$(count_game_settings "${ids[i]}" "${stores[i]}")"
     done
 
@@ -1643,12 +1645,10 @@ _print_eax_warning() {
     local -a lines
     mapfile -t lines < <(wrap_text $(( ${WRAP_COLUMNS:-76} - 9 )) "" "$1")
     print_warning "${lines[@]}"
-    local paragraph
-    while IFS= read -r paragraph; do
-        [ -n "$paragraph" ] || continue
+    if [ -n "${2:-}" ]; then
         echo ""
-        print_wrapped "$paragraph"
-    done <<< "${2:-}"
+        print_wrapped "$2"
+    fi
 }
 
 # Usage: _eax_launcher_key
@@ -1674,15 +1674,14 @@ _eax_rollback_steps() {
             | if $o != "" then $o elif $r != "" then $r else (.eax.fix // empty) end'
 }
 
-# Usage: _eax_rollback_text <id> <steam|gog> <name> [launcher key]
-# The way back, a paragraph per line: the version to go to when the database
-# names one, then the steps. The engine's rollback_lines. The launcher
-# defaults to the one detection found; pass "" for none.
-_eax_rollback_text() {
+# Usage: _eax_rollback_version <id> <steam|gog>
+# The version the database says to go back to, as a sentence to follow another
+# (with its leading space); nothing when it names none. The engine's
+# rollback_version_sentence.
+_eax_rollback_version() {
     local version
     version=$(gdb_field "$1" "$2" '.stores[$store].rollback_version // empty')
-    [ -n "$version" ] && printf 'Roll %s back to version %s.\n' "${3:-this game}" "$version"
-    _eax_rollback_steps "$1" "$2" "${4-$(_eax_launcher_key)}"
+    [ -z "$version" ] || printf ' The version to go back to is %s.' "$version"
 }
 
 # Usage: _eax_irori_unpinned <steam|gog>
@@ -1713,7 +1712,7 @@ _eax_wait_for_rollback() {
     local state
     state=$(_eax_build_state "$1" "$2" "$3" "$4" "$5")
     while [ "$state" == "off" ]; do
-        _print_eax_warning "The current build of ${6:-this game} has no EAX, because an update removed it." "$7"
+        _print_eax_warning "The current build of ${6:-this game} has no EAX, because an update removed it.$(_eax_rollback_version "$1" "$2")" "$7"
         if ! confirm "Check again?"; then
             prompt_restart_or_quit 1
             return 1
@@ -1749,7 +1748,7 @@ block_if_not_rolled_back() {
     fi
     _eax_wait_for_rollback "$1" "$store" "$beta_branch" "$rollback_builds" "$where" \
         "$(gdb_field "$1" "$store" .name)" \
-        "$(_eax_rollback_text "$1" "$store" "$(gdb_field "$1" "$store" .name)")"
+        "$(_eax_rollback_steps "$1" "$store" "$(_eax_launcher_key)")"
     [ $? -eq 0 ] && ROLLBACK_CONFIRMED=1
     return 0
 }
@@ -1831,7 +1830,7 @@ confirm_continue_if_eax_impossible() {
     # The way back for this store, as the profile's Restore section gives it.
     local name fix
     name=$(gdb_field "$1" "$store" .name)
-    fix=$(_eax_rollback_text "$1" "$store" "$name")
+    fix=$(_eax_rollback_steps "$1" "$store" "$(_eax_launcher_key)")
     _eax_wait_for_rollback "$1" "$store" "$beta_branch" "$rollback_builds" "$acf_file" "$name" "$fix"
     case $? in
         0) print_status "${name:-This game} is on the build that keeps EAX." ""
@@ -1841,7 +1840,7 @@ confirm_continue_if_eax_impossible() {
     esac
 
     # The store can't tell which build this is.
-    _print_eax_warning "An update removed EAX from the current build of ${name:-this game}, but you can get it back." "$fix"
+    _print_eax_warning "An update removed EAX from the current build of ${name:-this game}, but you can get it back.$(_eax_rollback_version "$1" "$store")" "$fix"
 
     if ! confirm "Continue installing anyway?" N; then
         prompt_restart_or_quit 0
