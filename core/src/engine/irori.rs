@@ -63,6 +63,9 @@ pub struct Record {
     pub is_dlc: bool,
     /// The file a sideloaded record launches; empty for the stores' own games.
     pub executable: PathBuf,
+    /// GOG's "Stay on a specific version": Irori leaves the build alone
+    /// instead of updating it.
+    pub pinned: bool,
 }
 
 /// Irori's config folders present: a relocated `IRORI_HOME` first (Irori gives
@@ -169,6 +172,7 @@ pub fn records(lib: Library, file: &Path) -> Vec<Record> {
         install_path: PathBuf::from(text(g, "install_path")),
         app_name: text(g, "appName"),
         is_dlc: flag(g, "is_dlc"),
+        pinned: flag(g, "pinnedVersion"),
         ..Default::default()
     };
     match lib {
@@ -223,6 +227,7 @@ pub fn records(lib: Library, file: &Path) -> Vec<Record> {
                     // Irori never marks a game it was given as DLC.
                     is_dlc: false,
                     executable: PathBuf::from(executable),
+                    pinned: false,
                 }
             })
             .collect(),
@@ -290,6 +295,8 @@ pub struct IroriGame {
     /// The store the game came from, which names the folder Irori keeps its
     /// settings under.
     pub library: Library,
+    /// The install is held on its build (see [`Record::pinned`]).
+    pub pinned: bool,
 }
 
 /// A string Irori's settings and records hold, read the way jq's `// ""` reads
@@ -498,6 +505,7 @@ pub fn game(game_dir: &Path, home: &Path) -> Option<IroriGame> {
             source,
             root,
             library,
+            pinned: record.pinned,
         });
     }
     found
@@ -577,6 +585,7 @@ mod tests {
                     prefix_name: String::new(),
                     store_prefix: String::new(),
                     is_dlc: true,
+                    pinned: false,
                     executable: PathBuf::new(),
                 },
                 Record {

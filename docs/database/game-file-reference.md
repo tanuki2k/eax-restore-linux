@@ -134,11 +134,23 @@ GOG only. The build IDs that keep EAX, as the `buildId` in the game folder's `go
 
 Like `beta_branch` on Steam, it tells the install that the current build has no EAX, and lets it see that the player has already rolled back. When the install's `goggame-<id>.info` has no `buildId`, the install can't tell, so it warns and asks.
 
+### `stores.*.rollback_version`
+
+GOG only. The version to go back to, written as the launcher's version list shows it. When several builds share a name, add the date: Star Wars: Knights of the Old Republic II has three builds called 1.0b, so its entry is `1.0b · 2019-05-29`, copied from Irori's list. The install says "Roll <game> back to version …" ahead of the steps on every launcher, so a player on Faugus or Lutris still learns which version they need.
+
+It is display text. The install checks the build against `rollback_builds`, never this field. Irori's `installed.json` has no date, so the date comes from you.
+
 ### `stores.*.rollback_steps`
 
 This store's own steps to roll back to a build where EAX works. The profile, the install's warning and the desktop app show it in place of [`eax.fix`](#eaxfix) for this store. Set it when the way back differs between stores.
 
-Star Wars: Knights of the Old Republic II is an example. Steam brings EAX back with its `legacypc` beta branch, while GOG keeps the original build as an older version you pick in Heroic. Each store's block has its own `rollback_steps`, and the profile shows them under "Restore on Steam" and "Restore on GOG". The `gog` block's `rollback_builds` lists the original builds, so an install already on one of them skips the warning.
+### `stores.*.rollback_steps_by_launcher`
+
+Steps for a launcher whose way back differs from `rollback_steps`: a text each for `heroic`, `irori`, `faugus`, `lutris` and `bottles`. A launcher without an entry shows `rollback_steps`. The released script and app only read `rollback_steps`, so that text has to make sense on its own.
+
+Irori holds a game on a build when its "Stay on a specific version" box is ticked, which it records as `pinnedVersion` in its `installed.json`. The install reads that flag and warns when a game is on a `rollback_builds` build without it, because Irori's next update would take EAX out again. Faugus and Lutris can't keep a game on an older version, so for them the text can only say which version is needed and where to get it.
+
+Star Wars: Knights of the Old Republic II is an example. Steam brings EAX back with its `legacypc` beta branch, while GOG keeps the original build as an older version you pick in Heroic or Irori, each with its own `rollback_steps_by_launcher` entry. Each store's block has its own `rollback_steps`, and the profile shows them under "Restore on Steam" and "Restore on GOG". The `gog` block's `rollback_builds` lists the original builds, so an install already on one of them skips the warning.
 
 ### `stores.*.extra_exe_folders`
 

@@ -102,10 +102,19 @@ pub struct Store {
     /// install on one has already rolled back.
     #[serde(default)]
     pub rollback_builds: Vec<String>,
+    /// The version to roll back to, as the launcher's version list shows it
+    /// (with the date when builds share a name). Display text only: an
+    /// install is checked against `rollback_builds`.
+    #[serde(default)]
+    pub rollback_version: String,
     /// This store's own steps to roll back to a build with EAX, in place of
     /// `eax.fix`.
     #[serde(default)]
     pub rollback_steps: String,
+    /// Steps for a launcher whose way back differs, keyed by launcher
+    /// (`heroic`, `irori`, `faugus`, `lutris`, `bottles`).
+    #[serde(default)]
+    pub rollback_steps_by_launcher: std::collections::BTreeMap<String, String>,
     /// `verified`, `playable`, `unsupported` or `unknown`, as the build works
     /// it out for this store.
     pub compatibility: Option<String>,
@@ -114,6 +123,13 @@ pub struct Store {
 }
 
 impl Store {
+    /// The steps for this launcher, else the store's own; empty when none.
+    pub fn steps_for(&self, launcher: Option<&str>) -> &str {
+        launcher
+            .and_then(|l| self.rollback_steps_by_launcher.get(l))
+            .map_or(self.rollback_steps.as_str(), String::as_str)
+    }
+
     /// The store can roll back to a build that keeps EAX, so the current
     /// one has none: an install waits until the game is on that build.
     pub fn has_rollback(&self) -> bool {
@@ -186,11 +202,17 @@ impl Game {
 
     /// How to get back to a build with EAX on this store: its own `fix`, else
     /// the game's. No store known takes the game's.
-    pub fn fix(&self, store: Option<&str>) -> &str {
+    pub fn fix(&self, store: Option<&str>, launcher: Option<&str>) -> &str {
         self.store(store)
-            .map(|s| s.rollback_steps.as_str())
+            .map(|s| s.steps_for(launcher))
             .filter(|f| !f.is_empty())
             .unwrap_or(&self.eax.fix)
+    }
+
+    /// The version this store rolls back to, as the launcher shows it.
+    pub fn rollback_version(&self, store: Option<&str>) -> &str {
+        self.store(store)
+            .map_or("", |s| s.rollback_version.as_str())
     }
 
     /// The stores the game is sold on, Steam's first, with their keys.
@@ -543,12 +565,40 @@ mod tests {
         )
         .unwrap();
         let g = &db.games[0];
-        assert_eq!(g.fix(Some("steam")), "Switch to the legacypc branch.");
+        assert_eq!(g.fix(Some("steam"), None), "Switch to the legacypc branch.");
         assert_eq!(
-            g.fix(Some("gog")),
+            g.fix(Some("gog"), None),
             "Use a retail copy.",
             "an empty fix falls back"
         );
-        assert_eq!(g.fix(None), "Use a retail copy.");
+        assert_eq!(g.fix(None, None), "Use a retail copy.");
+    }
+
+    /// A store's steps can differ by launcher; one without its own text takes
+    /// `default`, and a plain string serves every launcher.
+    #[test]
+    fn rollback_steps_can_differ_by_launcher() {
+        let db = Database::parse(
+            r#"{"games":[{"id":"k","name":"K",
+                 "stores":{"gog":{"id":2,"rollback_version":"1.0b · 2019-05-29",
+                   "rollback_steps":"Use your launcher's version list.",
+                   "rollback_steps_by_launcher":{"irori":"Pin it in Irori."}},
+                   "steam":{"id":1,"rollback_steps":"Use the branch."}},
+                 "eax":{"fix":"Use a retail copy."}}]}"#,
+        )
+        .unwrap();
+        let g = &db.games[0];
+        assert_eq!(g.fix(Some("gog"), Some("irori")), "Pin it in Irori.");
+        assert_eq!(
+            g.fix(Some("gog"), Some("lutris")),
+            "Use your launcher's version list."
+        );
+        assert_eq!(
+            g.fix(Some("gog"), None),
+            "Use your launcher's version list."
+        );
+        assert_eq!(g.fix(Some("steam"), Some("irori")), "Use the branch.");
+        assert_eq!(g.rollback_version(Some("gog")), "1.0b · 2019-05-29");
+        assert_eq!(g.rollback_version(Some("steam")), "");
     }
 }

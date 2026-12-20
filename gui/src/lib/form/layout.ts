@@ -9,7 +9,7 @@ export const SECTIONS: Section[] = ["general", "eax", "stores", "patches", "comp
 const STORE_FIELDS = [
   "id", "delisted", "store_details",
   "api", "compatibility", "problem",
-  "beta_branch", "rollback_steps", "rollback_builds",
+  "beta_branch", "rollback_version", "rollback_steps", "rollback_steps_by_launcher", "rollback_builds",
   "extra_exe_folders", "companion_apps", "id_source", "official_patches",
 ];
 
@@ -43,9 +43,12 @@ export type Store = "steam" | "gog" | "non_store";
 /** The Stores tab's switch. */
 export type StoreTab = Store;
 
-const ONLY: Record<string, Store> = { beta_branch: "steam", companion_apps: "steam", rollback_builds: "gog", official_patches: "non_store" };
+const ONLY: Record<string, Store> = { beta_branch: "steam", companion_apps: "steam", rollback_builds: "gog", rollback_version: "gog", rollback_steps_by_launcher: "gog", official_patches: "non_store" };
 /** What a copy with no store has no use for: an ID, a delisting, and anything about rolling back. */
-const STORE_ONLY = ["id", "delisted", "id_source", "rollback_steps", "beta_branch", "rollback_builds", "companion_apps"];
+const STORE_ONLY = ["id", "delisted", "id_source", "rollback_steps", "rollback_steps_by_launcher", "rollback_version", "beta_branch", "rollback_builds", "companion_apps"];
+
+/** The launchers whose rollback steps can differ, as the database keys them. */
+export const LAUNCHERS = ["heroic", "irori", "faugus", "lutris", "bottles"] as const;
 
 export const storeFields = (store: Store): string[] =>
   STORE_FIELDS.filter((f) => (!ONLY[f] || ONLY[f] === store) && !(store === "non_store" && STORE_ONLY.includes(f)));

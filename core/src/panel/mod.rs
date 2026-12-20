@@ -503,6 +503,18 @@ impl Panel {
                 EaxCaution::NotRolledBack => (Check::Fail, "update removed it: roll the game back"),
             };
             out.push(line(level, "EAX", text.into()));
+        } else if self
+            .game
+            .as_ref()
+            .is_some_and(|g| f.irori_rollback_unpinned(g))
+        {
+            // On the right build, but Irori's next update would undo it.
+            out.push(line(
+                Check::Warn,
+                "EAX",
+                "right version, but Irori isn't keeping it there: tick Stay on a specific version"
+                    .into(),
+            ));
         }
 
         out.push(match (f.linux_build, f.arch) {
@@ -2035,6 +2047,7 @@ mod tests {
             title: "Test Game".into(),
             root: home.join(".config/irori"),
             library: crate::engine::irori::Library::Gog,
+            pinned: false,
         });
         p.facts.launcher = Some(
             crate::engine::launcher::target::Target::irori(
@@ -2067,6 +2080,7 @@ mod tests {
             title: "Test Game".into(),
             root: home.join(".config/irori"),
             library: crate::engine::irori::Library::Gog,
+            pinned: false,
         });
 
         let prefix = p

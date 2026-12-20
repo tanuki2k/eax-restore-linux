@@ -185,6 +185,63 @@ _rollback_db() {
     [[ "$plain" == *"removed it."$'\n\n'"  In Heroic, open Modify Installation"* ]]
 }
 
+# Rollback steps can differ by launcher; the version
+# to go back to is its own paragraph ahead of the steps.
+@test "the rollback steps follow the launcher, and name the version to go back to" {
+    _rollback_db
+    confirm() { return 1; }
+    jq '.games[0].stores.gog.rollback_version = "1.0b · 2019-05-29"
+        | .games[0].stores.gog.rollback_steps = "Use your launcher."
+        | .games[0].stores.gog.rollback_steps_by_launcher = {"irori": "Pin it in Irori."}' \
+        "$GAME_DATABASE_FILE" > "$BATS_TEST_TMPDIR/map.json"
+    GAME_DATABASE_FILE="$BATS_TEST_TMPDIR/map.json"
+    local root="$BATS_TEST_TMPDIR/game"
+    mkdir -p "$root"
+    echo '{"buildId": "999"}' > "$root/goggame-100.info"
+
+    # Detection hasn't found a launcher (the scan's pick): the store's own text.
+    IRORI_GAME_ID="" HEROIC_GAME_ID="" WINE_LAUNCHER=""
+    run block_if_not_rolled_back 100 gog "$root"
+    [[ "$output" == *"Roll Patched Game back to version 1.0b · 2019-05-29."*"Use your launcher."* ]]
+    [[ "$output" != *"Pin it in Irori."* ]]
+
+    IRORI_GAME_ID=100
+    run block_if_not_rolled_back 100 gog "$root"
+    [[ "$output" == *"Pin it in Irori."* && "$output" != *"Use your launcher."* ]]
+
+    # A launcher with no entry of its own takes the store's text.
+    IRORI_GAME_ID="" WINE_LAUNCHER=Lutris
+    run block_if_not_rolled_back 100 gog "$root"
+    [[ "$output" == *"Use your launcher."* ]]
+}
+
+# On the right build, Irori's next update would undo it unless the game is
+# held there ("Stay on a specific version").
+@test "an Irori game on the rollback build but not pinned gets a warning" {
+    _rollback_db
+    confirm() { return 0; }
+    local root="$BATS_TEST_TMPDIR/game" cfg="$BATS_TEST_TMPDIR/irori"
+    mkdir -p "$root" "$cfg/stores/gog"
+    echo '{"buildId": "111"}' > "$root/goggame-100.info"
+    IRORI_GAME_ID=100 IRORI_ROOT="$cfg"
+
+    echo '{"installed":[{"appName":"100","pinnedVersion":false}]}' > "$cfg/stores/gog/installed.json"
+    run confirm_continue_if_eax_impossible 100 gog "$root"
+    [[ "$output" == *"Patched Game is on the build that keeps EAX."* ]]
+    local flat
+    flat=$(sed 's/\x1b\[[0-9;]*m//g' <<< "$output" | tr '\n' ' ' | tr -s ' ')
+    [[ "$flat" == *"Irori isn't keeping it there, so its next update will take EAX out again."*'tick "Stay on a specific version".'* ]]
+
+    echo '{"installed":[{"appName":"100","pinnedVersion":true}]}' > "$cfg/stores/gog/installed.json"
+    run confirm_continue_if_eax_impossible 100 gog "$root"
+    [[ "$output" == *"is on the build that keeps EAX."* && "$output" != *"Irori isn't"* ]]
+
+    # Another launcher: nothing to say.
+    IRORI_GAME_ID=""
+    run confirm_continue_if_eax_impossible 100 gog "$root"
+    [[ "$output" != *"Irori isn't"* ]]
+}
+
 # An unsupported copy stops the install. Without the profile on screen just
 # before, the error says why with the store's own problem text, and a copy
 # the game's other store sells still installs.

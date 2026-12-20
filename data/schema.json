@@ -241,9 +241,25 @@
           "items": { "type": "string", "pattern": "^[0-9]+$" },
           "default": []
         },
-        "rollback_steps": {
-          "description": "This store's own steps to roll back to a build with EAX, shown in place of eax.fix for this store. Set it when a store's way back differs.",
+        "rollback_version": {
+          "description": "GOG only: the version to roll back to, written as the launcher's version list shows it, with the date when several builds share a name (for example \"1.0b · 2019-05-29\"). Shown to the player on every launcher. The install is checked against rollback_builds, never this text.",
           "type": "string"
+        },
+        "rollback_steps": {
+          "description": "This store's own steps to roll back to a build with EAX, shown in place of eax.fix for this store. Set it when a store's way back differs. It is the text for every launcher without its own in rollback_steps_by_launcher.",
+          "type": "string"
+        },
+        "rollback_steps_by_launcher": {
+          "description": "Rollback steps for a launcher whose way back differs from rollback_steps: a text per launcher. Released scripts only read rollback_steps, so it must make sense on its own.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "heroic": { "type": "string" },
+            "irori": { "type": "string" },
+            "faugus": { "type": "string" },
+            "lutris": { "type": "string" },
+            "bottles": { "type": "string" }
+          }
         },
         "extra_exe_folders": {
           "description": "Other folders that have an exe of their own, started from the same title (for example GOG's F.E.A.R. Platinum expansions in FEARXP and FEARXP2). They get the same files as the main exe folder.\nA folder is inside the game's exe folder, or inside the install folder when it starts with game_root: (for example game_root:bin_Crossplay, next to bin). List every exe folder when the builds sit side by side, since either can be the main one.",

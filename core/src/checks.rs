@@ -28,14 +28,30 @@ pub fn protontricks() -> Vec<String> {
 
 const PROTONTRICKS_FLATPAK: &str = "com.github.Matoking.protontricks";
 
+/// The way back to a build with EAX, a paragraph per line: the version to go
+/// to (when the database names it), then the store's steps for this launcher.
+pub fn rollback_lines(facts: &Facts, game: &Game, name: &str) -> Vec<String> {
+    let store = facts.store.map(Store::key);
+    let mut lines = Vec::new();
+    let version = game.rollback_version(store);
+    if !version.is_empty() {
+        lines.push(format!("Roll {name} back to version {version}."));
+    }
+    let steps = game.fix(store, facts.launcher_key());
+    if !steps.is_empty() {
+        lines.push(steps.to_string());
+    }
+    lines
+}
+
 /// What the script says before its "Install anyway? (y/N)" for a game whose
 /// EAX already works, or that a patch took EAX out of.
 pub fn eax_caution_text(facts: &Facts, game: &Game, name: &str) -> Option<String> {
     Some(match facts.eax_caution(game)? {
         prepare::EaxCaution::BuiltIn => format!("{name} already has working EAX reverb through its own OpenAL Soft, so installing is optional: it swaps in a newer OpenAL Soft and adds speaker and headphone settings."),
         prepare::EaxCaution::RemovedByPatch | prepare::EaxCaution::NotRolledBack => {
-            let fix = match game.fix(facts.store.map(Store::key)) {
-                "" => String::new(),
+            let fix = match rollback_lines(facts, game, name).join(" ") {
+                f if f.is_empty() => String::new(),
                 f => format!(" {f}"),
             };
             format!("An update removed EAX from the current build of {name}, but you can get it back.{fix}")
@@ -58,10 +74,7 @@ pub fn not_rolled_back_lines(
     let mut lines = vec![format!(
         "The current build of {name} has no EAX, because an update removed it."
     )];
-    let steps = game.fix(facts.store.map(Store::key));
-    if !steps.is_empty() {
-        lines.push(steps.to_string());
-    }
+    lines.extend(rollback_lines(facts, game, name));
     lines.push(format!("Then {again}."));
     Some(lines)
 }

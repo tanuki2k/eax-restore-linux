@@ -251,7 +251,17 @@ pub fn detail(e: &Entry) -> GameDetail {
             .filter(|p| !p.url.is_empty())
             .collect(),
         problem: g.problem(shown).to_string(),
-        fix: g.fix(shown).to_string(),
+        // The page isn't tied to one copy, so no launcher: the store's default steps.
+        fix: match g.rollback_version(shown) {
+            "" => g.fix(shown, None).to_string(),
+            v => format!(
+                "Roll {} back to version {v}. {}",
+                g.name,
+                g.fix(shown, None)
+            )
+            .trim_end()
+            .to_string(),
+        },
         rollback: g.has_rollback(shown),
         built_in: g.eax.built_in,
         audio_settings: settings(g, &g.game_config.audio_settings, kind),

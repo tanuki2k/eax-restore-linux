@@ -422,6 +422,32 @@ impl Facts {
         })
     }
 
+    /// The launcher the game runs from, as a database `rollback_steps` key.
+    /// Steam's games take the store's own steps, so it has none.
+    pub fn launcher_key(&self) -> Option<&'static str> {
+        if self.irori.is_some() {
+            return Some("irori");
+        }
+        if self.heroic.is_some() {
+            return Some("heroic");
+        }
+        match self.wine_launcher.as_ref()?.launcher {
+            "Lutris" => Some("lutris"),
+            "Faugus" => Some("faugus"),
+            "Bottles" => Some("bottles"),
+            _ => None,
+        }
+    }
+
+    /// Irori holds a GOG game on the rollback build only when it's pinned
+    /// ("Stay on a specific version"); otherwise its next update undoes the
+    /// rollback. True for an unpinned Irori game on that build.
+    pub fn irori_rollback_unpinned(&self, game: &Game) -> bool {
+        self.store == Some(Store::Gog)
+            && self.irori.as_ref().is_some_and(|i| !i.pinned)
+            && on_rollback_build(game, self.store, &self.beta_branch, &self.gog_build) == Some(true)
+    }
+
     /// What `confirm_continue_if_eax_impossible` asks about for this game.
     /// (`none_to_restore` games don't get this far.)
     pub fn eax_caution(&self, game: &Game) -> Option<EaxCaution> {
@@ -804,6 +830,49 @@ mod tests {
             (true, "Store", "GOG, through Lutris".to_string())
         );
         assert!(!store(&f).0);
+    }
+
+    /// An Irori GOG game on a rollback build is only safe when Irori pins it;
+    /// the check reads the build from the install folder, as for any launcher.
+    #[test]
+    fn an_unpinned_irori_game_on_the_rollback_build_is_flagged() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let game = home.join("Games/Irori/Test Game");
+        put(&game.join("game.exe"), "MZ");
+        let g = crate::db::Database::parse(
+            r#"{"games":[{"id":"t","name":"Test Game",
+                "stores":{"gog":{"id":100,"rollback_builds":["111"],
+                  "rollback_steps":"Use your launcher.",
+                  "rollback_steps_by_launcher":{"irori":"Pin it in Irori."}}},
+                "eax":{"status":"removed_by_patch","fix_in_place":true}}]}"#,
+        )
+        .unwrap()
+        .games
+        .remove(0);
+        let check = |pinned: bool, build: &str| {
+            put(
+                &home.join(".config/irori/stores/gog/installed.json"),
+                &serde_json::json!({"installed": [
+                    {"appName": "100", "install_path": game, "pinnedVersion": pinned}
+                ]})
+                .to_string(),
+            );
+            put(
+                &game.join("goggame-100.info"),
+                &format!("{{\"buildId\": \"{build}\"}}"),
+            );
+            let f = gather(&game, Some(&g), home, &[]);
+            assert_eq!(f.launcher_key(), Some("irori"));
+            assert_eq!(g.fix(Some("gog"), f.launcher_key()), "Pin it in Irori.");
+            f.irori_rollback_unpinned(&g)
+        };
+        assert!(check(false, "111"), "right build, not pinned");
+        assert!(!check(true, "111"), "right build, pinned");
+        assert!(
+            !check(false, "999"),
+            "wrong build: the rollback gate speaks instead"
+        );
     }
 
     #[test]

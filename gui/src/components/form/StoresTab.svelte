@@ -10,7 +10,7 @@
   import { removeAt, setAt, type Path } from "../../lib/form/paths";
   import { keeps } from "../../lib/form/visible";
   import { isUnsaved } from "../../lib/form/unsaved";
-  import { ratingOf, storeFields, type Store, type StoreTab } from "../../lib/form/layout";
+  import { LAUNCHERS, ratingOf, storeFields, type Store, type StoreTab } from "../../lib/form/layout";
   import { property, resolveRef } from "../../lib/form/schema";
   import { editorText } from "../../lib/strings";
 
@@ -20,6 +20,7 @@
   const t = editorText.form;
   const stores = ["steam", "gog", "non_store"] as const;
   const names = { steam: "Steam", gog: "GOG", non_store: "Non-store copy" };
+  const launcherNames = { heroic: "Heroic", irori: "Irori", faugus: "Faugus", lutris: "Lutris", bottles: "Bottles" };
 
   const listed = $derived((ctx.game.stores ?? {}) as Record<string, Record<string, unknown> | undefined>);
   const block = $derived(listed[store]);
@@ -137,11 +138,23 @@
         </Section>
       {:else}
         <Section title={t.parts.rollback[0]} why={t.parts.rollback[1]}>
-          {@const set = seen("beta_branch", "rollback_steps", "rollback_builds")}
+          {@const set = seen("beta_branch", "rollback_version", "rollback_steps", "rollback_steps_by_launcher", "rollback_builds")}
           <Fold summary={set ? t.foldSet : t.foldNothing} force={set}>
-            {#each ["beta_branch", "rollback_steps", "rollback_builds"].filter(has) as k (k)}
+            {#each ["beta_branch", "rollback_version", "rollback_steps", "rollback_builds"].filter(has) as k (k)}
               <SchemaField {ctx} schema={field(k)} name={k} path={at(k)} />
             {/each}
+            {#if has("rollback_steps_by_launcher")}
+              {#each LAUNCHERS as l (l)}
+                <SchemaField
+                  {ctx}
+                  schema={property(ctx.root, field("rollback_steps_by_launcher"), l)}
+                  name={l}
+                  path={[...at("rollback_steps_by_launcher"), l]}
+                  label={t.stepsFor(launcherNames[l])}
+                  hint={t.stepsForHint}
+                />
+              {/each}
+            {/if}
           </Fold>
         </Section>
       {/if}

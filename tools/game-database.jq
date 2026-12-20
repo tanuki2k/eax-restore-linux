@@ -22,7 +22,7 @@ def normalize_store:
     | if $none then .patches = [] else . end
     | if .delisted == false then del(.delisted) else . end
     | if .id_source == "storefront_verified" then del(.id_source) else . end
-    | order_keys(["id", "delisted", "id_source", "compatibility", "problem", "api", "beta_branch", "rollback_builds", "rollback_steps", "extra_exe_folders", "companion_apps", "store_details", "patches", "official_patches"]);
+    | order_keys(["id", "delisted", "id_source", "compatibility", "problem", "api", "beta_branch", "rollback_builds", "rollback_version", "rollback_steps", "rollback_steps_by_launcher", "extra_exe_folders", "companion_apps", "store_details", "patches", "official_patches"]);
 
 def normalize_eax:
     drop_empty

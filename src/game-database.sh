@@ -1555,10 +1555,9 @@ print_game_profile_stores() {
         [ -n "${rollbacks[i]}" ] && any_rollback=1
         patches[i]=$(game_patch_records "${ids[i]}" "${stores[i]}")
         officials[i]=$(game_official_patch_records "${ids[i]}" "${stores[i]}")
-        # This store's own way back to EAX, else the game's. jq's // keeps an
-        # empty string, so the fallback tests for one.
-        fixes[i]=$(gdb_jq "${ids[i]}" "${stores[i]}" \
-            'entry0 | (.stores[$store].rollback_steps // "") as $f | if $f != "" then $f else (.eax.fix // empty) end')
+        # This store's own way back to EAX, else the game's. The profile isn't
+        # tied to one copy, so no launcher: the store's default steps.
+        fixes[i]=$(_eax_rollback_text "${ids[i]}" "${stores[i]}" "$name" "" | paste -sd ' ')
         counts[i]="$(count_game_settings "${ids[i]}" "${stores[i]}")"
     done
 
@@ -1644,18 +1643,65 @@ _print_eax_warning() {
     local -a lines
     mapfile -t lines < <(wrap_text $(( ${WRAP_COLUMNS:-76} - 9 )) "" "$1")
     print_warning "${lines[@]}"
-    if [ -n "${2:-}" ]; then
+    local paragraph
+    while IFS= read -r paragraph; do
+        [ -n "$paragraph" ] || continue
         echo ""
-        print_wrapped "$2"
+        print_wrapped "$paragraph"
+    done <<< "${2:-}"
+}
+
+# Usage: _eax_launcher_key
+# The launcher the picked game runs from, as a database rollback_steps key,
+# from what detection has found so far; nothing when it hasn't run yet (the
+# scan's pick) or the launcher has no steps of its own.
+_eax_launcher_key() {
+    if [ -n "${IRORI_GAME_ID:-}" ]; then echo irori
+    elif [ -n "${HEROIC_GAME_ID:-}" ]; then echo heroic
+    elif [ -n "${WINE_LAUNCHER:-}" ]; then echo "${WINE_LAUNCHER,,}"
     fi
 }
 
-# Usage: _eax_rollback_steps <id> <steam|gog>
-# This store's own rollback steps, else the game's eax.fix. jq's // keeps an
-# empty string, so the fallback tests for one.
+# Usage: _eax_rollback_steps <id> <steam|gog> [launcher key]
+# This store's own rollback steps for the launcher (rollback_steps_by_launcher),
+# else the store's rollback_steps, else the game's eax.fix. jq's // keeps an
+# empty string, so the fallbacks test for one.
 _eax_rollback_steps() {
+    local l="${3//[^a-z]/}"
     gdb_jq "$1" "$2" \
-        'entry0 | (.stores[$store].rollback_steps // "") as $f | if $f != "" then $f else (.eax.fix // empty) end'
+        'entry0 | (.stores[$store].rollback_steps_by_launcher["'"$l"'"] // "") as $o
+            | (.stores[$store].rollback_steps // "") as $r
+            | if $o != "" then $o elif $r != "" then $r else (.eax.fix // empty) end'
+}
+
+# Usage: _eax_rollback_text <id> <steam|gog> <name> [launcher key]
+# The way back, a paragraph per line: the version to go to when the database
+# names one, then the steps. The engine's rollback_lines. The launcher
+# defaults to the one detection found; pass "" for none.
+_eax_rollback_text() {
+    local version
+    version=$(gdb_field "$1" "$2" '.stores[$store].rollback_version // empty')
+    [ -n "$version" ] && printf 'Roll %s back to version %s.\n' "${3:-this game}" "$version"
+    _eax_rollback_steps "$1" "$2" "${4-$(_eax_launcher_key)}"
+}
+
+# Usage: _eax_irori_unpinned <steam|gog>
+# Succeeds for a GOG game Irori has installed that isn't held on its build
+# ("Stay on a specific version"), so its next update would undo the rollback.
+_eax_irori_unpinned() {
+    [ "$1" == "gog" ] && [ -n "${IRORI_GAME_ID:-}" ] && [ -n "${IRORI_ROOT:-}" ] || return 1
+    [ "$(jq -r --arg id "$IRORI_GAME_ID" \
+        '[.installed[]? | select(.appName == $id)][0].pinnedVersion // false' \
+        "$IRORI_ROOT/stores/gog/installed.json" 2>/dev/null)" == "false" ]
+}
+
+# Usage: _warn_if_irori_unpinned <steam|gog> <name>
+# After a game is found on its rollback build, says so when Irori isn't
+# holding it there.
+_warn_if_irori_unpinned() {
+    _eax_irori_unpinned "$1" || return 0
+    _print_eax_warning "${2:-This game} is on the right version, but Irori isn't keeping it there, so its next update will take EAX out again." \
+        'In Irori, open Manage install, then Modify installation, and tick "Stay on a specific version".'
 }
 
 # Usage: _eax_wait_for_rollback <id> <store> <beta_branch> <rollback_builds> <acf_file|install_root> <name> <steps>
@@ -1702,7 +1748,8 @@ block_if_not_rolled_back() {
         return
     fi
     _eax_wait_for_rollback "$1" "$store" "$beta_branch" "$rollback_builds" "$where" \
-        "$(gdb_field "$1" "$store" .name)" "$(_eax_rollback_steps "$1" "$store")"
+        "$(gdb_field "$1" "$store" .name)" \
+        "$(_eax_rollback_text "$1" "$store" "$(gdb_field "$1" "$store" .name)")"
     [ $? -eq 0 ] && ROLLBACK_CONFIRMED=1
     return 0
 }
@@ -1778,15 +1825,18 @@ confirm_continue_if_eax_impossible() {
     # Picked from the scan and already found on the rolled-back build.
     if [ -n "${ROLLBACK_CONFIRMED:-}" ]; then
         print_status "$(gdb_field "$1" "$store" .name) is on the build that keeps EAX." ""
+        _warn_if_irori_unpinned "$store" "$(gdb_field "$1" "$store" .name)"
         return
     fi
     # The way back for this store, as the profile's Restore section gives it.
     local name fix
     name=$(gdb_field "$1" "$store" .name)
-    fix=$(_eax_rollback_steps "$1" "$store")
+    fix=$(_eax_rollback_text "$1" "$store" "$name")
     _eax_wait_for_rollback "$1" "$store" "$beta_branch" "$rollback_builds" "$acf_file" "$name" "$fix"
     case $? in
-        0) print_status "${name:-This game} is on the build that keeps EAX." ""; return ;;
+        0) print_status "${name:-This game} is on the build that keeps EAX." ""
+           _warn_if_irori_unpinned "$store" "$name"
+           return ;;
         1) return ;;
     esac
 

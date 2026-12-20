@@ -29,6 +29,9 @@ describe("placement", () => {
     expect(storeFields("steam")).not.toContain("rollback_builds");
     expect(storeFields("steam")).toContain("beta_branch");
     expect(storeFields("gog")).toContain("rollback_builds");
+    expect(storeFields("gog")).toContain("rollback_version");
+    expect(storeFields("gog")).toContain("rollback_steps_by_launcher");
+    expect(storeFields("steam")).not.toContain("rollback_version");
     expect(storeFields("gog")).not.toContain("beta_branch");
     expect(storeFields("gog")).not.toContain("companion_apps");
     expect(storeFields("gog")).not.toContain("official_patches");
@@ -36,7 +39,7 @@ describe("placement", () => {
 
   it("offers a non-store copy no ID and no rollback, but its official patches", () => {
     const f = storeFields("non_store");
-    for (const k of ["id", "delisted", "id_source", "rollback_steps", "beta_branch", "rollback_builds", "companion_apps"]) expect(f).not.toContain(k);
+    for (const k of ["id", "delisted", "id_source", "rollback_steps", "rollback_steps_by_launcher", "rollback_version", "beta_branch", "rollback_builds", "companion_apps"]) expect(f).not.toContain(k);
     for (const k of ["official_patches", "patches", "compatibility", "api", "problem", "store_details", "extra_exe_folders"].filter((k) => k !== "patches")) expect(f).toContain(k);
   });
 });
