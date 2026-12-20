@@ -101,7 +101,7 @@
      clipped to the matching inner curve (outer radius minus the edge). Nothing sits on the outer curve but the frame's own
      colour, so the corners are as thick and as bright as the straight sides over any cover, dark or pale, and a hover only has to
      change the frame's colour: no second line, no layout change. */
-  .card { --edge: 1px; padding: var(--edge); border-radius: var(--r-card); background: var(--line); }
+  .card { --edge: 1px; position: relative; padding: var(--edge); border-radius: var(--r-card); background: var(--line); }
   /* height: 100% so a card stretched by a taller neighbour in its row grows its face, not a strip of frame colour under it. */
   .face { position: relative; height: 100%; box-sizing: border-box; overflow: hidden; border-radius: calc(var(--r-card) - var(--edge)); background: var(--panel);
     /* The cover's colour filter puts it on a layer of its own, which WebKit can draw past a rounded overflow; the clip path doesn't care. */
@@ -114,9 +114,12 @@
     .muted { transition: filter 0.3s ease; }
   }
   /* Resting the frame is 1px; hovered it reads as 2px. The extra pixel is a ring of the same colour drawn outside the card, which is paint only: the
-     card's padding, margin and clip never change, so a hover can't re-lay-out the grid or nudge a neighbour. There's no lift either: a transform
-     makes the browser promote the card to a layer of its own on every hover, and a layer that arrives before its picture is a blank cover for a frame. */
-  .card:hover { background: var(--brass); box-shadow: 0 0 0 1px var(--brass), 0 10px 22px -10px #000c; }
+     card's padding, margin and clip never change, so a hover can't re-lay-out the grid or nudge a neighbour. The small rise is `top` on a relatively
+     positioned card, not a transform: a transform makes the browser promote the card to a layer of its own on every hover, and a layer that arrives
+     before its picture is a blank cover for a frame. A relative offset moves nothing else in the grid. */
+  /* The card rises 2px, which would leave the strip under its bottom edge unhovered and make the hover flicker there, so an invisible strip holds it. */
+  .card::after { content: ""; position: absolute; right: 0; bottom: -3px; left: 0; height: 3px; }
+  .card:hover { top: -2px; background: var(--brass); box-shadow: 0 0 0 1px var(--brass), 0 10px 22px -10px #000c; }
   .row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .open { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; cursor: pointer; }
   /* A column that fills the card, so the Editor's badges sit on the bottom edge whether or not there's a year line above them. */
