@@ -2,7 +2,7 @@
 
 Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says when to read it.
 
-- **What it is:** a Tauri 2 window (`gui/`) with a Svelte 5 front end. A grid or list library of games. Design: `docs/superpowers/specs/2026-12-05-gui-design.md`.
+- **What it is:** a Tauri 2 window (`gui/`) with a Svelte 5 front end. A grid or list library of games.
 - **Layout:** `gui/src-tauri/` is the Rust side (its own Cargo package and `Cargo.lock`,
   not part of a workspace, so `core/` builds and tests on its own).
   `gui/src/` is the Svelte side: `lib/` (strings, api, filter, tokens), `components/`,
@@ -79,8 +79,8 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `changes::remove_log_files`, after an inline confirm). **Update and Verify were left out on purpose**: the engine has
   neither (they were only in the mockup); Apply already reinstalls where it needs to.
 - **Update builds** (`Tool::UpdateBuilds` in `bulk.rs`, `updateBuildsTable`, and the status box on the game page): swaps only the DSOAL and OpenAL Soft DLLs of an installed game for the newest builds, with no reinstall (`Job::UpdateBuilds`, `install::update_builds`, `manifest::set_versions` rewriting just the two `# DSOAL:` / `# OpenAL Soft:` lines). "Newest" is `build_choice::newest` from the window's build lists (`App` calls `load_builds` at start) or the saved lookup; `update_wanted` compares against the recorded versions, and a game with none recorded is always offered it. The game page gets `StatusDto.update` and a button that queues the same job through `queue_update_builds` and runs it with no review. (The game page's sound log switch is different: it stages `Panel::sound_log_want`, shows as a "Sound log" line in `changes()` with a `Job::SoundLog`, and `SetupDto.changed` greys out Change settings until something differs.) The script has no counterpart (it never records versions), so nothing is ported to `src/`.
-- **Editor mode** (`src-tauri/src/editor/`, `editor_commands.rs`; design in
-  `docs/superpowers/specs/2026-12-06-gui-editor-core-design.md`): `format.rs` is a port of the
+- **Editor mode** (`src-tauri/src/editor/`, `editor_commands.rs`):
+  `format.rs` is a port of the
   formatter in `tools/game-database.jq` and is tested byte for byte against every game file and
   against `jq` itself, so change them together. `files.rs` owns the games folder: the app's own
   copy under `~/.local/share/eax-restore-linux/editor/` (downloaded once, `baseline.json` records
@@ -101,8 +101,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   as precise as the wiki is), a `description` built from the infobox's modes, first perspective, genres and series, and the Steam and GOG
   ids; the EAX flag and notes are shown, never saved (the wiki's text is CC BY-NC-SA, so only facts are taken). The pop-up never ticks a
   description over one the profile already has (hand-written lines like Quake 4's "fourth in the Quake series" are better than the pattern).
-- **Editor forms** (`src/components/form/`, `src/lib/form/`; design
-  `docs/superpowers/specs/2026-12-08-gui-editor-profile-redesign-design.md`): the logic is pure
+- **Editor forms** (`src/components/form/`, `src/lib/form/`): the logic is pure
   TypeScript with tests — `layout.ts` (which tab and section holds each field; its test walks
   `data/schema.json`, so a new schema field fails until it's placed), `paths.ts` (a path is an array
   of keys, never a dotted string; `prune` drops empty values except inside a setting's `changes`;
@@ -133,8 +132,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   rail (`--rail-w` on `.shell`), so a page is never under about 890px wide.
 - **Icons:** every icon is a path in `lib/icons.ts`, drawn by `ui/Icon` (24px grid, 1.7 stroke, `currentColor`). Don't paste an `<svg>`;
   add the path there. `Tabs`, `form/SubTabs` and `Segmented` take an optional `icon` per tab, and an active tab's icon turns brass.
-- **Shared UI parts** (`src/components/ui/`, tokens in `src/lib/tokens.css`; plan
-  `docs/superpowers/plans/2026-12-06-gui-ui-pass.md`): `Button`, `Pill`, `Chip`, `Toggle`, `Segmented`,
+- **Shared UI parts** (`src/components/ui/`, tokens in `src/lib/tokens.css`): `Button`, `Pill`, `Chip`, `Toggle`, `Segmented`,
   `Tabs`, `Stepper`, `PageHeader` (62px by default via `--head-h`), `ScrollPage`, `Card`, `Row`, `Field`. **Every screen is a `ScrollPage`**: the header (and a footer) sit outside the scrolling part, so the scrollbar runs between them, and `main` itself never scrolls. Sticky things inside (a filter bar, a tab bar) pin at `top: 0` of that part, not under the header; `ScrollPage` publishes its visible height as `--scroll-h` for a sticky panel that needs it (the form's side file panel). The file panel's bottom dock is `EditorGame`'s footer slot, so `EditorGame` owns the dock choice and the file text and passes them down to `Form`. The
   mockup CSS in `~/Pictures/scratchpad/` is the spec. A screen uses these; it doesn't define its own
   buttons, cards or header bars. In Editor mode the Editor page is `screens/EditorHome.svelte`: the Library's `GameCard`s
@@ -142,7 +140,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `lib/editor.ts` (`editorChips`, `filterEditorRows`, `sortEditorRows`, `editorTags`) and the kept state in
   `ed` (`lib/editorList.svelte.ts`). `EditorRow.art` follows the Library's cover order through `art::cover_for_ids` (Steam's real art, a kept cover, Steam's stand-in), and `editor_commands::fetch_covers` downloads the missing ones. `lib/coverCheck.ts` runs each screen's check once per run, the same for both.
   A profile's page has a Back button, and the unsaved and problems counts sit beside Save.
-- **Covers** (`artwork.rs`; plan `docs/superpowers/plans/2026-12-06-gui-steamgriddb.md`): a game's
+- **Covers** (`artwork.rs`): a game's
   cover is Heroic's poster, then Steam's tall cover, then GOG's, then SteamGridDB's, and last Steam's wide
   header. SteamGridDB is opt-in: the player's own key is in the desktop wallet via the `keyring` crate (`artkey.rs`; `gui.json` just says so, and holds it only when no wallet runs), is only passed to curl
   on stdin, and never goes to the window (`get_art_key` returns a bool). It looks up by Steam id, and by
@@ -157,14 +155,12 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Update banner** (`update.rs`, `components/UpdateBanner.svelte`): compares `EAX_GUI_BUILD`, set at compile time by the
   nightly build, with `eax-restore-linux-gui-x86_64.build` on the nightly release. A build with no number never checks, so
   one built from source stays quiet. The page address is fixed in Rust.
-- **Welcome dialog** (`components/WelcomeDialog.svelte`, `lib/welcome.ts`, `lib/notes.ts`, `update::identity`; design
-  `docs/superpowers/specs/2026-12-09-gui-welcome-dialog-design.md`): shows when the build's key isn't the one in `localStorage`
+- **Welcome dialog** (`components/WelcomeDialog.svelte`, `lib/welcome.ts`, `lib/notes.ts`, `update::identity`): shows when the build's key isn't the one in `localStorage`
   (`eax-welcome-seen`), so on first launch and after every update. The key comes from `app_identity`: `build:<n>` for a numbered
   nightly, else `v:<version>` (Tauri's version, so bump `tauri.conf.json` for a release). Only a version can name notes: a Vite glob
   bundles `.github/release-notes/gui-v<version>.md` (`vite.config.ts` lets the dev server read outside `gui/`), and no file means no
   Changelog card. `notes.ts` draws paragraphs, bullets, bold and GitHub links only; never use `{@html}` for notes.
-- **Submit** (`src-tauri/src/submit/`, `screens/Submit.svelte`, `components/submit/`, `lib/submit.ts`; spec
-  `docs/superpowers/specs/2026-12-06-gui-submit-design.md`, plan `docs/superpowers/plans/2026-12-06-gui-submit.md`): the
+- **Submit** (`src-tauri/src/submit/`, `screens/Submit.svelte`, `components/submit/`, `lib/submit.ts`): the
   port of the old Python editor's submit. `gh.rs` is the GitHub CLI behind an injected `Run` (tests never reach GitHub), `send.rs` makes one
   pull request (fork, branch, game file, database entry, pull request; the entry is built with upstream's own
   `tools/game-database.jq` fetched at send time, so an app older than the project still builds what upstream's CI expects, which is why Submit still needs `jq`), `privacy.rs` is the personal-data check,
@@ -179,4 +175,4 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `install::launcher_games` (`library::hand_added`, icons read out of each `.exe` by `art::exe_icon`);
   both choices end in `install::open_folder`, session key `folder:<canonical path>` (`open_install`
   reopens one). The panel's own no-prefix gate stops a folder without a Wine prefix.
-  There is no Uninstall everything tool: the script doesn't have one. See the plan files in `docs/superpowers/plans/`.
+  There is no Uninstall everything tool: the script doesn't have one.

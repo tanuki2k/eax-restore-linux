@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Builds the single game-database.json the script downloads from the per-game
-# files in data/games/. data/drafts/ is never built, and data/owned.json (the
-# maintainer's list of games they own) never ships. Never hand-edit game-database.json — edit the game's <id>.json and
+# files in data/games/. data/drafts/ is never built. Never hand-edit game-database.json — edit the game's <id>.json and
 # re-run this.
 #
 # Each game gets an "id" (its file name without .json); the "$schema" editor
@@ -85,16 +84,6 @@ done
 if [ -n "$errors" ]; then
     printf '%s\n' "$errors" >&2
     exit 1
-fi
-
-# The maintainer's owned list only warns: a renamed or removed game shouldn't
-# stop a build.
-if [ -f data/owned.json ]; then
-    stale="$(jq -r '.[]' data/owned.json | while read -r id; do [ -f "data/games/$id.json" ] || [ -f "data/drafts/$id.json" ] || echo "$id"; done)"
-    if [ -n "$stale" ]; then
-        echo "Warning: data/owned.json lists games with no file (renamed or removed?):" >&2
-        printf '  %s\n' $stale >&2
-    fi
 fi
 
 entries=""

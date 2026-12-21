@@ -454,17 +454,10 @@ fn stem(p: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// What a build made: the database file's text, and warnings that don't stop it.
-#[derive(Debug)]
-pub struct Built {
-    pub text: String,
-    pub warnings: String,
-}
-
 /// Builds `game-database.json` from `data/games/`, refusing what the script
-/// refuses. `data/drafts/` is checked but never built, and `data/owned.json`
-/// never ships.
-pub fn build(root: &Path) -> Result<Built, String> {
+/// refuses. `data/drafts/` is checked but never built.
+/// Returns the database file's text.
+pub fn build(root: &Path) -> Result<String, String> {
     let rel = |p: &Path| {
         p.strip_prefix(root)
             .unwrap_or(p)
@@ -516,33 +509,6 @@ pub fn build(root: &Path) -> Result<Built, String> {
         return Err(errors.join("\n"));
     }
 
-    // The maintainer's owned list only warns: a renamed or removed game
-    // shouldn't stop a build.
-    let mut warnings = String::new();
-    if let Some(Value::Array(owned)) = std::fs::read(root.join("data/owned.json"))
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-    {
-        let stale: Vec<&str> = owned
-            .iter()
-            .filter_map(Value::as_str)
-            .filter(|id| {
-                !root.join(format!("data/games/{id}.json")).is_file()
-                    && !root.join(format!("data/drafts/{id}.json")).is_file()
-            })
-            .collect();
-        if !stale.is_empty() {
-            warnings = format!(
-                "Warning: data/owned.json lists games with no file (renamed or removed?):\n{}",
-                stale
-                    .iter()
-                    .map(|id| format!("  {id}"))
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            );
-        }
-    }
-
     let mut entries = Vec::new();
     for (f, game) in &parsed {
         entries.push(
@@ -554,22 +520,18 @@ pub fn build(root: &Path) -> Result<Built, String> {
     db.insert("schema_version".into(), 3.into());
     db.insert("_readme".into(), README.into());
     db.insert("games".into(), Value::Array(entries));
-    Ok(Built {
-        text: format!("{}\n", pretty(&Value::Object(db))),
-        warnings,
-    })
+    Ok(format!("{}\n", pretty(&Value::Object(db))))
 }
 
-/// Builds and writes `game-database.json` whole or not at all; the warnings
-/// come back as the text.
-pub fn rebuild(root: &Path) -> Result<String, String> {
-    let built = build(root)?;
+/// Builds and writes `game-database.json` whole or not at all.
+pub fn rebuild(root: &Path) -> Result<(), String> {
+    let text = build(root)?;
     let file = root.join("game-database.json");
     let part = root.join("game-database.json.part");
-    std::fs::write(&part, built.text)
+    std::fs::write(&part, text)
         .and_then(|()| std::fs::rename(&part, &file))
         .map_err(|e| format!("game-database.json couldn't be written ({e})."))?;
-    Ok(built.warnings)
+    Ok(())
 }
 
 /// One thing wrong, in words for the person editing: which profile (so the window can open it) and what to do about it.
@@ -887,13 +849,13 @@ mod tests {
     }
 
     /// The Rust build and the script agree to the byte, or refuse in the same words.
-    fn same(root: &Path) -> Result<Built, String> {
+    fn same(root: &Path) -> Result<String, String> {
         let theirs = script(root);
         let ours = build(root);
         match (&ours, theirs) {
             (Ok(b), Ok((text, said))) => {
-                assert_eq!(b.text, text);
-                assert_eq!(b.warnings.trim(), said);
+                assert_eq!(*b, text);
+                assert_eq!(said, "");
             }
             (Err(e), Err(said)) => assert_eq!(e.trim(), said),
             (o, t) => panic!(
@@ -923,11 +885,6 @@ mod tests {
                 .unwrap();
             }
         }
-        std::fs::copy(
-            repo().join("data/owned.json"),
-            t.path().join("data/owned.json"),
-        )
-        .unwrap();
         same(t.path()).ok();
     }
 
@@ -954,11 +911,8 @@ mod tests {
             ],
             &[("draft", r#"{"name":"Draft","stores":{"steam":{"id":9}},"eax":{"api":"openal"}}"#)],
         );
-        put(t.path(), "data/owned.json", r#"["rolled", "gone"]"#);
         let built = same(t.path()).unwrap();
-        assert!(built.warnings.contains("gone"));
-        assert!(!built.text.contains("owned"));
-        assert!(!built.text.contains("\"Draft\""));
+        assert!(!built.contains("\"Draft\""));
     }
 
     #[test]
@@ -1094,16 +1048,14 @@ mod tests {
     }
 
     #[test]
-    fn a_rebuild_writes_the_file_whole_and_returns_the_warnings() {
+    fn a_rebuild_writes_the_file_whole() {
         let t = work(&[], &[]);
         put(
             t.path(),
             "data/games/a.json",
             r#"{"name":"A","stores":{"steam":{"id":1}},"eax":{"api":"openal"}}"#,
         );
-        put(t.path(), "data/owned.json", r#"["gone"]"#);
-        let said = rebuild(t.path()).unwrap();
-        assert!(said.contains("gone"));
+        rebuild(t.path()).unwrap();
         let text = std::fs::read_to_string(t.path().join("game-database.json")).unwrap();
         assert!(text.starts_with("{\n  \"schema_version\": 3,") && text.ends_with("}\n"));
         assert!(!t.path().join("game-database.json.part").exists());

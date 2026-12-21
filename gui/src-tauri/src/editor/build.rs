@@ -140,7 +140,7 @@ pub fn stale(home: &Home) -> Vec<String> {
 }
 
 /// Rebuilds `game-database.json`; the error is what the build refused over.
-pub fn rebuild(home: &Home) -> Result<String, String> {
+pub fn rebuild(home: &Home) -> Result<(), String> {
     database::rebuild(home.root())
 }
 
@@ -283,10 +283,9 @@ mod tests {
     }
 
     #[test]
-    fn rebuild_returns_the_owned_list_warning_and_writes_the_file() {
+    fn rebuild_writes_the_file() {
         let (t, home) = clone_with(&[("alpha", &game("Alpha"))], &[]);
-        std::fs::write(t.path().join("data/owned.json"), r#"["gone"]"#).unwrap();
-        assert!(rebuild(&home).unwrap().contains("gone"));
+        rebuild(&home).unwrap();
         assert!(t.path().join("game-database.json").is_file());
     }
 }

@@ -476,7 +476,7 @@ export const editorNew = (id: string, name: string, store?: string, storeId?: nu
   invoke("editor_new", { id, name, store, storeId });
 export const installedTitles = (): Promise<import("./editor").InstalledTitle[]> => invoke("installed_titles");
 /** Resolves with the build's warnings. Refuses with a list of {@link import("./editor").EditorProblem}. */
-export const rebuildDatabase = (): Promise<string> => invoke("rebuild_database");
+export const rebuildDatabase = (): Promise<void> => invoke("rebuild_database");
 export const editorStale = (): Promise<string[]> => invoke("editor_stale");
 /** Deletes a profile's file. */
 export const editorDelete = (folder: string, id: string): Promise<void> => invoke("editor_delete", { folder, id });

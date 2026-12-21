@@ -1018,7 +1018,7 @@ pub fn editor_new(
 #[tauri::command]
 pub async fn rebuild_database(
     state: State<'_, AppState>,
-) -> Result<String, Vec<crate::editor::database::Problem>> {
+) -> Result<(), Vec<crate::editor::database::Problem>> {
     let (cfg, home) = (state.gui_config.clone(), state.home.clone());
     tauri::async_runtime::spawn_blocking(move || {
         crate::editor_commands::rebuild_explained(&cfg, &home)

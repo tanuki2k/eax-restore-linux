@@ -21,8 +21,7 @@ unknown, per store if a store block overrides it) is resolved per store by the b
 (`stores.<s>.compatibility`, `stores.<s>.problem`); the build also writes the fields
 older released scripts read (`tested`, `eax.status`, `eax.fix_in_place`, settings'
 `tested`, `install.alsoft_tested`) via `legacy_fields` in `tools/game-database.jq`.
-`data/owned.json` is the maintainer's list of games they own (`tools/owned.sh`); it
-never ships. See `README.md` and `docs/` for the full feature list
+See `README.md` and `docs/` for the full feature list
 and user-facing docs, and `docs/database/contributing.md` (workflow) and
 `docs/database/game-file-reference.md` (the fields).
 

@@ -245,7 +245,7 @@ pub fn save(
 
 /// Rebuilds `game-database.json`; why it refused, when it did.
 #[cfg(test)]
-pub fn rebuild(cfg: &Path, home: &Path) -> Result<String, String> {
+pub fn rebuild(cfg: &Path, home: &Path) -> Result<(), String> {
     build::rebuild(&open(cfg, home)?)
 }
 
@@ -253,7 +253,7 @@ pub fn rebuild(cfg: &Path, home: &Path) -> Result<String, String> {
 pub fn rebuild_explained(
     cfg: &Path,
     home: &Path,
-) -> Result<String, Vec<crate::editor::database::Problem>> {
+) -> Result<(), Vec<crate::editor::database::Problem>> {
     use crate::editor::database::{explain, Problem};
     let h = open(cfg, home).map_err(|e| vec![Problem::plain(e)])?;
     build::rebuild(&h).map_err(|e| explain(h.root(), &e))

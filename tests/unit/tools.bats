@@ -130,16 +130,6 @@ _db_workdir() {
     [ "$(q built '[.tested, .eax.status, .stores.steam.compatibility, .install.alsoft_tested, [.game_config.audio_settings[].tested]]')" == '[false,"built_in","unknown",true,[true,null]]' ]
 }
 
-@test "build-game-database: the owned list never ships, and a game missing from it only warns" {
-    local w; w="$(_db_workdir)"
-    echo '{"name":"Mine","stores":{"steam":{"id":1}},"eax":{"api":"openal"}}' > "$w/data/games/mine.json"
-    echo '["mine", "gone"]' > "$w/data/owned.json"
-    run "$w/tools/build-game-database.sh"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"data/owned.json lists games with no file"*"gone"* ]]
-    ! grep -q owned "$w/game-database.json"
-}
-
 @test "build.sh: a src file missing from COMPONENTS stops the build" {
     local w="$BATS_TEST_TMPDIR/b"; mkdir -p "$w"
     cp -r "$REPO_ROOT/src" "$REPO_ROOT/build.sh" "$w/"
