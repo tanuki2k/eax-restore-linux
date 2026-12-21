@@ -22,13 +22,13 @@ Open an issue and describe what you were trying to do. If it only matters for on
 1. Fork the repo, branch from `dev` and open your pull request against `dev`. `dev` is where everything is developed. `main` is the stable branch the releases come from, and it only gets fixes and game data that have been through `dev` first.
 2. Keep each PR to one fix or feature. Unrelated changes bundled together are hard to review.
 3. Test on a real game install when you can. The script has a lot of branches that depend on the environment (Steam, Heroic or Irori, 32 or 64-bit, Proton or native Wine), and a syntax check won't catch them.
-4. Run `./build.sh && bash -n dist/eax-restore-linux.sh && tests/run.sh`, after installing `bats` (and GNU `parallel`, which runs them several at a time). CI also runs shellcheck and the profiler's Python tests. If you touched `data/`, `tools/` or `game-database.json`, it runs the game database checks as well. A bug fix should come with a test.
+4. Run `./build.sh && bash -n dist/eax-restore-linux.sh && tests/run.sh`, after installing `bats` (and GNU `parallel`, which runs them several at a time). CI also runs shellcheck. If you touched `data/`, `tools/` or `game-database.json`, it runs the game database checks as well. A bug fix should come with a test.
 5. Say in the PR description what you tested.
 6. Keep the script to its core job, setting up a game. The app has taken over browsing profiles, so the script's own profile browser was removed (and `fzf` with it). A new way to browse or compare profiles belongs in the app, under `gui/`.
 
 ## Adding or fixing a game
 
-Game profiles are the JSON files under `data/games/` and `data/drafts/`. [Contributing a game](docs/database/contributing.md) covers the workflow, and the [game file reference](docs/database/game-file-reference.md) describes every field. You can also use the profile editor, `tools/profiler/eax-profiler`. It runs in your browser (see [its README](tools/profiler/README.md)).
+Game profiles are the JSON files under `data/games/` and `data/drafts/`. [Contributing a game](docs/database/contributing.md) covers the workflow, and the [game file reference](docs/database/game-file-reference.md) describes every field. You can also use the [profile editor](docs/database/profile-editor.md) in the desktop app.
 
 A new entry starts with no `compatibility`, which means Unknown. Before rating one, check each store ID against the store's own page. The editor marks IDs it found on your install as `local_install_verified`, but that only means they were seen locally.
 

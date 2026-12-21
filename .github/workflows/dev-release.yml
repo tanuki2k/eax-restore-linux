@@ -83,10 +83,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y bats parallel shellcheck jq unzip file python3-jsonschema
 
       - name: Shellcheck
-        run: shellcheck --severity=error dist/eax-restore-linux.sh build.sh tools/*.sh tools/profiler/*.sh tools/profiler/eax-profiler
+        run: shellcheck --severity=error dist/eax-restore-linux.sh build.sh tools/*.sh
 
       - name: Tests
-        run: tests/run.sh && (cd tools/profiler && python3 -m unittest discover -s tests)
+        run: tests/run.sh
 
       - name: Validate the game database
         run: jq empty game-database.json && tools/build-game-database.sh --check && tools/format-game-database.sh --check

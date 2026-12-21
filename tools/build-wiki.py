@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Builds the wiki's files from docs/ and the profile editor's README.
+"""Builds the wiki's files from docs/.
 
 GitHub wikis ignore folders: a page is addressed by its file name alone, so
 docs/script/how-it-works.md has to become how-it-works.md, and every link to it
 has to lose its folder and its .md. The repo keeps its folders (they are what
 makes the docs readable there), and this does the flattening for the wiki only.
 
-Usage: build-wiki.py DOCS_DIR EDITOR_README OUT_DIR
+Usage: build-wiki.py DOCS_DIR OUT_DIR
 """
 import re
 import shutil
@@ -22,12 +22,11 @@ def flatten_links(text):
     return LINK.sub(lambda m: m.group(1) + m.group(2) + (m.group(3) or "") + m.group(4), text)
 
 
-def main(docs, editor_readme, out):
-    docs, editor_readme, out = Path(docs), Path(editor_readme), Path(out)
+def main(docs, out):
+    docs, out = Path(docs), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     written = {}
     pages = [(p, p.name) for p in sorted(docs.rglob("*.md")) if "images" not in p.relative_to(docs).parts]
-    pages.append((editor_readme, "profile-editor.md"))
     for path, name in pages:
         if name in written:
             sys.exit(f"build-wiki.py: {path} and {written[name]} would both become the wiki page {name}")
@@ -38,6 +37,6 @@ def main(docs, editor_readme, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 3:
         sys.exit(__doc__)
     main(*sys.argv[1:])

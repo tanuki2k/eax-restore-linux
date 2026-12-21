@@ -68,7 +68,7 @@ esac
 : "${EAX_RESTORE_UNKNOWN_GAMES:=${EAX_RESTORE_UNTESTED:-}}"
 : "${EAX_RESTORE_UNVERIFIED_SETTINGS:=${EAX_RESTORE_UNTESTED_SETTINGS:-}}"
 
-# Unattended runs (the profiler tool): a file of answers, one line per prompt,
+# Unattended runs: a file of answers, one line per prompt,
 # replaces the terminal. Everything already reads piped stdin, so no prompt
 # needs to know.
 if [ -n "${EAX_RESTORE_ANSWERS_FILE:-}" ]; then

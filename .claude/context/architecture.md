@@ -67,8 +67,7 @@ launcher).
   also fails if a game's file name is in more than one folder.
   To find what a new game setting should change, compare the game's config files
   (and the prefix's registry files) before and after switching its sound options
-  on. `tools/profiler/` (see its README; start it with `tools/profiler/eax-profiler`) is a local web editor
-  for the game files; to check a setting works, run the game with Tools → DSOAL logging on and read `dsoal.log`.
+  on. the GUI's editor (see `.claude/context/gui.md`) edits the game files; to check a setting works, run the game with Tools → DSOAL logging on and read `dsoal.log`.
 - **Run the script:** `./dist/eax-restore-linux.sh` (interactive; requires `curl`, `unzip`,
   `file`, `jq`, `grep`, `awk`, plus `protontricks` for Steam games or `winetricks` for Heroic/GOG
   games — the script's own pre-flight check offers to install missing ones).
@@ -80,14 +79,13 @@ launcher).
   the repo links between pages by folder path. The wiki is generated from it by
   `.github/workflows/wiki-sync.yml` on every push to `main` that touches `docs/`, using
   `tools/build-wiki.py`: GitHub wikis ignore folders, so it flattens every page to its file
-  name, rewrites the links to match, and adds the profile editor's README as `profile-editor`.
+  name and rewrites the links to match.
   Page file names must stay unique across the folders. To see what it makes, run
-  `tools/build-wiki.py docs tools/profiler/README.md /tmp/wiki`.
+  `tools/build-wiki.py docs /tmp/wiki`.
 - **Tests:** `./build.sh && tests/run.sh` (needs `bats`; with GNU `parallel` it runs
   them with `--jobs $(nproc)`, about 10 s instead of a minute;
   `.github/workflows/test.yml` runs them plus `bash -n`, `shellcheck --severity=error`
-  over `dist/`, `build.sh` and `tools/`, and the profiler's Python tests,
-  `cd tools/profiler && python3 -m unittest discover -s tests`). `tests/unit/` sources
+  over `dist/`, `build.sh` and `tools/`). `tests/unit/` sources
   `src/*.sh` directly, one file per src file it tests (`<src>.bats`, or `<src>-<topic>.bats`
   where one src file has several, e.g. `game-config-keys.bats`); put a new test in the file
   for the function's src file. `tests/helpers.bash` has `load_src`, `use_temp_home` and

@@ -46,10 +46,7 @@ jobs:
         run: bash -n dist/eax-restore-linux.sh
 
       - name: Shellcheck
-        run: shellcheck --severity=error dist/eax-restore-linux.sh build.sh tools/*.sh tools/profiler/*.sh tools/profiler/eax-profiler
+        run: shellcheck --severity=error dist/eax-restore-linux.sh build.sh tools/*.sh
 
       - name: Tests
         run: tests/run.sh
-
-      - name: Profiler tests
-        run: cd tools/profiler && python3 -m unittest discover -s tests

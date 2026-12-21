@@ -25,10 +25,9 @@ edit the eleven config formats (`ini`, `ini_braces`, `set_commands`, `key_value`
 ## Commands
 
 - Build: `./build.sh` · syntax: `bash -n dist/eax-restore-linux.sh` ·
-  lint: `shellcheck --severity=error dist/eax-restore-linux.sh build.sh tools/*.sh tools/profiler/*.sh tools/profiler/eax-profiler`
+  lint: `shellcheck --severity=error dist/eax-restore-linux.sh build.sh tools/*.sh`
 - Tests: `./build.sh && tests/run.sh` (parallel when GNU `parallel` is
-  installed); profiler:
-  `cd tools/profiler && python3 -m unittest discover -s tests`.
+  installed).
   **Add a test with each bug fix.**
 - Rust: in `core/` (the engine the GUI is built on), `cargo fmt --check &&
   cargo clippy --locked --all-targets -- -D warnings && cargo test --locked`
@@ -38,7 +37,7 @@ edit the eleven config formats (`ini`, `ini_braces`, `set_commands`, `key_value`
 - GUI (`gui/`): `cd gui && npm ci && npm run check && npm test && npm run build`, then
   `cd src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
   && cargo test --locked`; run with `cargo tauri dev`.
-- Wiki preview: `tools/build-wiki.py docs tools/profiler/README.md /tmp/wiki`.
+- Wiki preview: `tools/build-wiki.py docs /tmp/wiki`.
 
 ## Branches
 

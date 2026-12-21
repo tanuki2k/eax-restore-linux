@@ -164,8 +164,8 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   bundles `.github/release-notes/gui-v<version>.md` (`vite.config.ts` lets the dev server read outside `gui/`), and no file means no
   Changelog card. `notes.ts` draws paragraphs, bullets, bold and GitHub links only; never use `{@html}` for notes.
 - **Submit** (`src-tauri/src/submit/`, `screens/Submit.svelte`, `components/submit/`, `lib/submit.ts`; spec
-  `docs/superpowers/specs/2026-12-06-gui-submit-design.md`, plan `docs/superpowers/plans/2026-12-06-gui-submit.md`): a port of
-  `tools/profiler/submit.py`. `gh.rs` is the GitHub CLI behind an injected `Run` (tests never reach GitHub), `send.rs` makes one
+  `docs/superpowers/specs/2026-12-06-gui-submit-design.md`, plan `docs/superpowers/plans/2026-12-06-gui-submit.md`): the
+  port of the old Python editor's submit. `gh.rs` is the GitHub CLI behind an injected `Run` (tests never reach GitHub), `send.rs` makes one
   pull request (fork, branch, game file, database entry, pull request; the entry is built with upstream's own
   `tools/game-database.jq` fetched at send time, so an app older than the project still builds what upstream's CI expects, which is why Submit still needs `jq`), `privacy.rs` is the personal-data check,
   `prepare.rs` finds the changed profiles (own copy: hash against `baseline.json`; clone: build state) and checks each, `browser.rs`

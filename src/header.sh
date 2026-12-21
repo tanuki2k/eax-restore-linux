@@ -126,7 +126,7 @@
 #
 # * EAX_RESTORE_ANSWERS_FILE=/path/to/answers.txt  Answers every prompt from the
 #   file (one line per prompt, lines starting with # ignored) instead of the
-#   terminal, so a run can go unattended. Used by tools/profiler.
+#   terminal, so a run can go unattended.
 #
 # * EAX_RESTORE_ACTION=install|uninstall|game-settings|speakers|vcrun|dsoal-log|eax-unified|directmusic
 #   Runs that one action without showing the main menu, for a program with its
