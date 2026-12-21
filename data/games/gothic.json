@@ -5,13 +5,15 @@
   "released": "2001-03-15",
   "exe": "GOTHIC.EXE",
   "stores": {
-    "steam": { "id": 65540 }
+    "steam": { "id": 65540 },
+    "gog": { "id": 1207658682 }
   },
   "eax": { "api": "directsound3d", "versions": ["2.0"] },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
-    }
+    },
+    { "title": "PCGamingWiki: Gothic", "url": "https://www.pcgamingwiki.com/wiki/Gothic" }
   ]
 }

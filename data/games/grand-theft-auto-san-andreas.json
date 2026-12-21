@@ -26,6 +26,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Grand Theft Auto: San Andreas",
+      "url": "https://www.pcgamingwiki.com/wiki/Grand_Theft_Auto:_San_Andreas"
     }
   ],
   "notes": "EAX is used very sparingly here, so even a correct setup is subtle. The clearest place to check is the enclosed warehouse in the 'Robbing Uncle Sam' mission, ideally compared against toggling the audio override off."

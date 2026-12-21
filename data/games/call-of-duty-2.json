@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "name": "Call of Duty 2",
+  "description": "Call of Duty 2 is a singleplayer and multiplayer first-person shooter game and the second in the Call of Duty series.",
+  "released": "2006-10-13",
+  "stores": {
+    "steam": { "id": 2630 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Call of Duty 2",
+      "url": "https://www.pcgamingwiki.com/wiki/Call_of_Duty_2"
+    }
+  ]
+}

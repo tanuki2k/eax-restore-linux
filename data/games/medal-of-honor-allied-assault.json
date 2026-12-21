@@ -15,6 +15,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Medal of Honor: Allied Assault",
+      "url": "https://www.pcgamingwiki.com/wiki/Medal_of_Honor:_Allied_Assault"
     }
   ],
   "notes": "Medal of Honor: Allied Assault GOG release ships only the software Miles provider, so EAX can't be turned on without adding the missing provider files."

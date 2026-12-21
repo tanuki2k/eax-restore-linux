@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "name": "Prince of Persia",
+  "description": "Prince of Persia is a singleplayer third-person action-adventure game, a 2008 reboot of the Prince of Persia series.",
+  "released": "2008-12-10",
+  "stores": {
+    "steam": { "id": 19980 },
+    "gog": { "id": 1207659109 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Prince of Persia (2008)",
+      "url": "https://www.pcgamingwiki.com/wiki/Prince_of_Persia_(2008)"
+    }
+  ]
+}

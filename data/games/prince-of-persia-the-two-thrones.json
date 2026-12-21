@@ -4,7 +4,8 @@
   "description": "Prince of Persia: The Two Thrones is a singleplayer third-person action-adventure and platform game and the third in the Sands of Time trilogy of the Prince of Persia series.",
   "released": "2005-12-01",
   "stores": {
-    "steam": { "id": 13530 }
+    "steam": { "id": 13530 },
+    "gog": { "id": 1207659091 }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
   "install": {
@@ -14,6 +15,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Prince of Persia: The Two Thrones",
+      "url": "https://www.pcgamingwiki.com/wiki/Prince_of_Persia:_The_Two_Thrones"
     }
   ]
 }

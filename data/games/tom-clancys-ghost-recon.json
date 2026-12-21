@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "name": "Tom Clancy's Ghost Recon",
+  "description": "Tom Clancy's Ghost Recon is a singleplayer and multiplayer first-person tactical shooter game and the first in the Ghost Recon series.",
+  "released": "2001-11-13",
+  "stores": {
+    "steam": { "id": 15300 },
+    "gog": { "id": 1207658751 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Tom Clancy's Ghost Recon",
+      "url": "https://www.pcgamingwiki.com/wiki/Tom_Clancy's_Ghost_Recon"
+    }
+  ]
+}

@@ -6,6 +6,7 @@
   "exe": "MessiahGlide3x.exe",
   "compatibility": "verified",
   "stores": {
+    "steam": { "id": 577980 },
     "gog": { "id": 7 }
   },
   "eax": { "api": "directsound3d", "versions": ["2.0"] },
@@ -23,6 +24,7 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
-    }
+    },
+    { "title": "PCGamingWiki: Messiah", "url": "https://www.pcgamingwiki.com/wiki/Messiah" }
   ]
 }

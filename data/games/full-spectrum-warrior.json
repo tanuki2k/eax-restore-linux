@@ -4,13 +4,18 @@
   "description": "Full Spectrum Warrior is a singleplayer and multiplayer third-person real-time tactics game and the first in the Full Spectrum Warrior series.",
   "released": "2004-09-21",
   "stores": {
-    "steam": { "id": 4520 }
+    "steam": { "id": 4520 },
+    "gog": { "id": 1207660633 }
   },
   "eax": { "api": "directsound3d", "versions": ["3.0", "4.0"] },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Full Spectrum Warrior",
+      "url": "https://www.pcgamingwiki.com/wiki/Full_Spectrum_Warrior"
     }
   ]
 }

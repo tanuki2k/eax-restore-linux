@@ -27,7 +27,8 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
-    }
+    },
+    { "title": "PCGamingWiki: Arx Fatalis", "url": "https://www.pcgamingwiki.com/wiki/Arx_Fatalis" }
   ],
   "notes": "On Linux, the Arx Libertatis engine reimplementation (arx-libertatis.org) is a strong alternative: it runs natively without Wine or Proton, reuses your Arx Fatalis data files and plays the game's environmental reverb out of the box. Use it or EAX, not both."
 }

@@ -4,6 +4,7 @@
   "description": "Ultima 9: Ascension is a singleplayer third-person role-playing game and the ninth in the Ultima series.",
   "released": "1999-11-23",
   "stores": {
+    "steam": { "id": 3067560 },
     "gog": { "id": 1207659093 }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
@@ -11,6 +12,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Ultima IX: Ascension",
+      "url": "https://www.pcgamingwiki.com/wiki/Ultima_IX:_Ascension"
     }
   ]
 }

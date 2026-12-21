@@ -1,0 +1,18 @@
+{
+  "$schema": "../schema.json",
+  "name": "Summoner",
+  "description": "Summoner is a singleplayer third-person action role-playing game.",
+  "released": "2001-03-19",
+  "stores": {
+    "steam": { "id": 275570 },
+    "gog": { "id": 1207660823 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    { "title": "PCGamingWiki: Summoner", "url": "https://www.pcgamingwiki.com/wiki/Summoner" }
+  ]
+}

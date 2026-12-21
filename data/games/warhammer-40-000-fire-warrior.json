@@ -4,6 +4,7 @@
   "description": "Warhammer 40,000: Fire Warrior is a singleplayer and multiplayer first-person shooter game in the Warhammer 40,000 series.",
   "released": "2003-09-24",
   "stores": {
+    "steam": { "id": 4280930 },
     "gog": { "id": 1394528466 }
   },
   "eax": { "api": "directsound3d", "versions": ["3.0"] },
@@ -11,6 +12,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Warhammer 40,000: Fire Warrior",
+      "url": "https://www.pcgamingwiki.com/wiki/Warhammer_40,000:_Fire_Warrior"
     }
   ]
 }

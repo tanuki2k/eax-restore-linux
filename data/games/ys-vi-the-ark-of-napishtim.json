@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "name": "Ys VI: The Ark of Napishtim",
+  "description": "Ys VI: The Ark of Napishtim is a singleplayer action role-playing game and the sixth in the Ys series.",
+  "released": "2015-04-28",
+  "stores": {
+    "steam": { "id": 312540 },
+    "gog": { "id": 1429178878 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Ys VI: The Ark of Napishtim",
+      "url": "https://www.pcgamingwiki.com/wiki/Ys_VI:_The_Ark_of_Napishtim"
+    }
+  ]
+}

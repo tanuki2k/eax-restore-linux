@@ -4,6 +4,7 @@
   "description": "Chaser is a singleplayer and multiplayer first-person shooter game.",
   "released": "2003-06-20",
   "stores": {
+    "steam": { "id": 39670 },
     "gog": { "id": 1207658894 }
   },
   "eax": { "api": "directsound3d", "versions": ["3.0"] },
@@ -11,6 +12,7 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
-    }
+    },
+    { "title": "PCGamingWiki: Chaser", "url": "https://www.pcgamingwiki.com/wiki/Chaser" }
   ]
 }

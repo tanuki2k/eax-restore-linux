@@ -4,6 +4,7 @@
   "description": "Incoming Forces is a singleplayer and multiplayer vehicle combat shooter game and the second in the Incoming series.",
   "released": "2002-03-08",
   "stores": {
+    "steam": { "id": 283390 },
     "gog": { "id": 1207663873 }
   },
   "eax": { "api": "directsound3d", "versions": ["2.0", "3.0"] },
@@ -11,6 +12,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Incoming Forces",
+      "url": "https://www.pcgamingwiki.com/wiki/Incoming_Forces"
     }
   ]
 }

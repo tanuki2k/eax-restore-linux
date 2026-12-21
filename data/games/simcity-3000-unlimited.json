@@ -4,6 +4,7 @@
   "description": "SimCity 3000: Unlimited is a singleplayer city-building game, an expanded edition of the third in the SimCity series.",
   "released": "1999-02-01",
   "stores": {
+    "steam": { "id": 2741560 },
     "gog": { "id": 2086050016 }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
@@ -11,6 +12,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: SimCity 3000",
+      "url": "https://www.pcgamingwiki.com/wiki/SimCity_3000"
     }
   ]
 }

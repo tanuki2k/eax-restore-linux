@@ -4,13 +4,18 @@
   "description": "Full Spectrum Warrior: Ten Hammers is a singleplayer and multiplayer third-person real-time tactics game and the second in the Full Spectrum Warrior series.",
   "released": "2006-03-27",
   "stores": {
-    "steam": { "id": 4530 }
+    "steam": { "id": 4530 },
+    "gog": { "id": 1207660643 }
   },
   "eax": { "api": "directsound3d", "versions": ["5.0"] },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Full Spectrum Warrior: Ten Hammers",
+      "url": "https://www.pcgamingwiki.com/wiki/Full_Spectrum_Warrior:_Ten_Hammers"
     }
   ]
 }

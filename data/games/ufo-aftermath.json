@@ -4,6 +4,7 @@
   "description": "UFO: Aftermath is a singleplayer real-time tactics and strategy game and the first in the UFO series.",
   "released": "2003-10-03",
   "stores": {
+    "steam": { "id": 292160 },
     "gog": { "id": 1207658815 }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
@@ -11,6 +12,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: UFO: Aftermath",
+      "url": "https://www.pcgamingwiki.com/wiki/UFO:_Aftermath"
     }
   ]
 }

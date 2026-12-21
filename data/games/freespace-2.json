@@ -4,6 +4,7 @@
   "description": "Freespace 2 is a singleplayer and multiplayer space combat simulation game and the second in the FreeSpace series.",
   "released": "1999-09-30",
   "stores": {
+    "steam": { "id": 273620 },
     "gog": { "id": 5 }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
@@ -11,6 +12,7 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
-    }
+    },
+    { "title": "PCGamingWiki: FreeSpace 2", "url": "https://www.pcgamingwiki.com/wiki/FreeSpace_2" }
   ]
 }

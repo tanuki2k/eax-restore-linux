@@ -53,7 +53,8 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
-    }
+    },
+    { "title": "PCGamingWiki: SWAT 4", "url": "https://www.pcgamingwiki.com/wiki/SWAT_4" }
   ],
   "notes": "With EAX on, the radio chatter at the start of an instant action mission is silent, but the Latest OpenAL Soft build fixes it."
 }

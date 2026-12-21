@@ -4,6 +4,7 @@
   "description": "Populous: The Beginning is a singleplayer and multiplayer real-time strategy and god game and the third in the Populous series.",
   "released": "1998-11-17",
   "stores": {
+    "steam": { "id": 2616430 },
     "gog": { "id": 1207659027 }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
@@ -11,6 +12,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Populous: The Beginning",
+      "url": "https://www.pcgamingwiki.com/wiki/Populous:_The_Beginning"
     }
   ]
 }

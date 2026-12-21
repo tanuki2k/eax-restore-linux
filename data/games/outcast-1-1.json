@@ -16,7 +16,8 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
-    }
+    },
+    { "title": "PCGamingWiki: Outcast 1.1", "url": "https://www.pcgamingwiki.com/wiki/Outcast_1.1" }
   ],
   "notes": "The original 1999 Outcast supports EAX, and GOG includes it as a separate download among the extras."
 }

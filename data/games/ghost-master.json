@@ -4,13 +4,18 @@
   "description": "Ghost Master is a singleplayer puzzle and strategy game.",
   "released": "2003-05-23",
   "stores": {
-    "steam": { "id": 6200 }
+    "steam": { "id": 6200 },
+    "gog": { "id": 1207658687 }
   },
   "eax": { "api": "directsound3d", "versions": ["3.0"] },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Ghost Master",
+      "url": "https://www.pcgamingwiki.com/wiki/Ghost_Master"
     }
   ]
 }

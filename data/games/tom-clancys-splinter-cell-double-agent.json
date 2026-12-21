@@ -15,6 +15,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Tom Clancy's Splinter Cell: Double Agent",
+      "url": "https://www.pcgamingwiki.com/wiki/Tom_Clancy's_Splinter_Cell:_Double_Agent"
     }
   ],
   "notes": "Double Agent installs single-player and multiplayer as two separate builds — the multiplayer build (SCDA-Online) no longer works, so set up the single-player build in SCDA-Offline."

@@ -9,5 +9,11 @@
     "gog": { "id": 1207659070 }
   },
   "eax": { "api": "directsound3d" },
-  "sources": [{ "title": "Steam", "url": "https://store.steampowered.com/app/9860/" }]
+  "sources": [
+    { "title": "Steam", "url": "https://store.steampowered.com/app/9860/" },
+    {
+      "title": "PCGamingWiki: The Chronicles of Riddick: Assault on Dark Athena",
+      "url": "https://www.pcgamingwiki.com/wiki/The_Chronicles_of_Riddick:_Assault_on_Dark_Athena"
+    }
+  ]
 }

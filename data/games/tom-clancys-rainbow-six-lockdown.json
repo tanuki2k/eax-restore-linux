@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "name": "Tom Clancy's Rainbow Six: Lockdown",
+  "description": "Tom Clancy's Rainbow Six: Lockdown is a singleplayer and multiplayer first-person tactical shooter game in the Rainbow Six series.",
+  "released": "2008-05-13",
+  "stores": {
+    "steam": { "id": 15000 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Tom Clancy's Rainbow Six: Lockdown",
+      "url": "https://www.pcgamingwiki.com/wiki/Tom_Clancy's_Rainbow_Six:_Lockdown"
+    }
+  ]
+}

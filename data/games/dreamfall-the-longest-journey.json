@@ -6,7 +6,8 @@
   "exe": "dreamfall.exe",
   "compatibility": "verified",
   "stores": {
-    "steam": { "id": 6300 }
+    "steam": { "id": 6300 },
+    "gog": { "id": 1207659045 }
   },
   "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["3.0", "4.0"] },
   "game_config": {
@@ -23,6 +24,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Dreamfall: The Longest Journey",
+      "url": "https://www.pcgamingwiki.com/wiki/Dreamfall:_The_Longest_Journey"
     }
   ]
 }

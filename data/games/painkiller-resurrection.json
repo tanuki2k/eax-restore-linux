@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "name": "Painkiller: Resurrection",
+  "description": "Painkiller: Resurrection is a singleplayer and multiplayer first-person shooter game in the Painkiller series.",
+  "released": "2009-10-27",
+  "stores": {
+    "steam": { "id": 39560 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Painkiller: Resurrection",
+      "url": "https://www.pcgamingwiki.com/wiki/Painkiller:_Resurrection"
+    }
+  ]
+}

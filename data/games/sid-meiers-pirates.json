@@ -4,13 +4,18 @@
   "description": "Sid Meier's Pirates! is a singleplayer action-adventure and strategy game, a remake of the 1987 Pirates!.",
   "released": "2004-11-22",
   "stores": {
-    "steam": { "id": 3920 }
+    "steam": { "id": 3920 },
+    "gog": { "id": 1445250653 }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Sid Meier's Pirates! (2004)",
+      "url": "https://www.pcgamingwiki.com/wiki/Sid_Meier's_Pirates!_(2004)"
     }
   ]
 }

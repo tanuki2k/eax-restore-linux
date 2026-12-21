@@ -7,6 +7,7 @@
   "marker_files": ["Archives/Levels.H2O", "Archives/SpeechFX.H2O"],
   "compatibility": "verified",
   "stores": {
+    "steam": { "id": 3843540 },
     "gog": { "id": 1207658928 }
   },
   "eax": { "api": "directsound3d" },
@@ -14,6 +15,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Dungeons & Dragons: Dragonshard",
+      "url": "https://www.pcgamingwiki.com/wiki/Dungeons_%26_Dragons:_Dragonshard"
     }
   ],
   "notes": "Turn on 'Creative EAX' in the game's Audio Settings (per the Vogons Wiki)."

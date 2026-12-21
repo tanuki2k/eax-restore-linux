@@ -4,6 +4,7 @@
   "description": "Race Driver: GRID is a singleplayer and multiplayer racing game and the first in the Grid series.",
   "released": "2008-05-30",
   "stores": {
+    "steam": { "id": 12750 },
     "gog": {
       "id": 1207659233,
       "delisted": true,
@@ -15,6 +16,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Race Driver: Grid",
+      "url": "https://www.pcgamingwiki.com/wiki/Race_Driver:_Grid"
     }
   ]
 }

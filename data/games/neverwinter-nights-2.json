@@ -7,6 +7,7 @@
   "marker_files": ["Data/NWN2_Materials.zip", "Data/VO.zip"],
   "compatibility": "verified",
   "stores": {
+    "steam": { "id": 2760 },
     "gog": {
       "id": 1207659162,
       "store_details": "This is the original 2006 Neverwinter Nights 2 with its Mask of the Betrayer and Storm of Zehir expansions and the Mysteries of Westgate adventure pack. It's an ideal candidate for restoring EAX sound."
@@ -83,6 +84,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Neverwinter Nights 2",
+      "url": "https://www.pcgamingwiki.com/wiki/Neverwinter_Nights_2"
     }
   ]
 }

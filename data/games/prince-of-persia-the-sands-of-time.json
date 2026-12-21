@@ -4,7 +4,8 @@
   "description": "Prince of Persia: The Sands of Time is a singleplayer third-person action-adventure and platform game and the first in the Sands of Time trilogy of the Prince of Persia series.",
   "released": "2003-12-02",
   "stores": {
-    "steam": { "id": 13600 }
+    "steam": { "id": 13600 },
+    "gog": { "id": 1207658747 }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
   "install": {
@@ -14,6 +15,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Prince of Persia: The Sands of Time",
+      "url": "https://www.pcgamingwiki.com/wiki/Prince_of_Persia:_The_Sands_of_Time"
     }
   ]
 }

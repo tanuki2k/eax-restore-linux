@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "name": "Rayman Raving Rabbids",
+  "description": "Rayman Raving Rabbids is a singleplayer and multiplayer party game of minigames.",
+  "released": "2007-03-27",
+  "stores": {
+    "steam": { "id": 15080 },
+    "gog": { "id": 1453737805 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Rayman Raving Rabbids",
+      "url": "https://www.pcgamingwiki.com/wiki/Rayman_Raving_Rabbids"
+    }
+  ]
+}

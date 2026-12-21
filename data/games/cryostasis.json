@@ -1,0 +1,27 @@
+{
+  "$schema": "../schema.json",
+  "name": "Cryostasis",
+  "description": "Cryostasis is a singleplayer first-person adventure game.",
+  "released": "2008-12-05",
+  "exe": "Cryostasis.exe",
+  "stores": {
+    "steam": {
+      "id": 7850,
+      "delisted": true,
+      "store_details": "Delisted in July 2013 (per Delisted Games)."
+    },
+    "gog": { "id": 1207659011 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["5.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "Delisted Games: Cryostasis: Sleep of Reason",
+      "url": "https://delistedgames.com/cryostasis-sleep-of-reason"
+    },
+    { "title": "PCGamingWiki: Cryostasis", "url": "https://www.pcgamingwiki.com/wiki/Cryostasis" }
+  ]
+}

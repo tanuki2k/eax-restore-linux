@@ -1,0 +1,18 @@
+{
+  "$schema": "../schema.json",
+  "name": "Ys: Origin",
+  "description": "Ys: Origin is a singleplayer action role-playing game in the Ys series.",
+  "released": "2012-05-31",
+  "stores": {
+    "steam": { "id": 207350 },
+    "gog": { "id": 1422357892 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    { "title": "PCGamingWiki: Ys Origin", "url": "https://www.pcgamingwiki.com/wiki/Ys_Origin" }
+  ]
+}

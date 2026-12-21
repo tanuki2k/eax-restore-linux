@@ -1,0 +1,18 @@
+{
+  "$schema": "../schema.json",
+  "name": "Evolva",
+  "description": "Evolva is a singleplayer first-person squad-based shooter game.",
+  "released": "2000-06-01",
+  "stores": {
+    "steam": { "id": 771430 },
+    "gog": { "id": 1207658648 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    { "title": "PCGamingWiki: Evolva", "url": "https://www.pcgamingwiki.com/wiki/Evolva" }
+  ]
+}

@@ -5,13 +5,18 @@
   "released": "2005-03-08",
   "exe": "ffvt3r.exe",
   "stores": {
-    "steam": { "id": 8890 }
+    "steam": { "id": 8890 },
+    "gog": { "id": 1207658870 }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Freedom Force vs. The 3rd Reich",
+      "url": "https://www.pcgamingwiki.com/wiki/Freedom_Force_vs._The_3rd_Reich"
     }
   ]
 }

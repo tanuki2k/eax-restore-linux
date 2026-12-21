@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "name": "Civilization IV: Colonization",
+  "description": "Civilization IV: Colonization is a singleplayer and multiplayer turn-based strategy game set in the colonisation of the New World.",
+  "released": "2008-09-23",
+  "stores": {
+    "steam": { "id": 16810 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Sid Meier's Civilization IV: Colonization",
+      "url": "https://www.pcgamingwiki.com/wiki/Sid_Meier's_Civilization_IV:_Colonization"
+    }
+  ]
+}

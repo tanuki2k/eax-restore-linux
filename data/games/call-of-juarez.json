@@ -5,7 +5,8 @@
   "released": "2006-09-15",
   "exe": "CoJ.exe",
   "stores": {
-    "steam": { "id": 3020 }
+    "steam": { "id": 3020 },
+    "gog": { "id": 1909524379 }
   },
   "eax": { "api": "openal", "versions": ["1.0", "2.0", "3.0"] },
   "install": {
@@ -15,6 +16,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Call of Juarez",
+      "url": "https://www.pcgamingwiki.com/wiki/Call_of_Juarez"
     }
   ]
 }
