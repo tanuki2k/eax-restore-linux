@@ -10,8 +10,10 @@ use crate::artwork::usable;
 use eax_restore::library::heroic_roots;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Any picture Heroic saved for the game in this folder, banner included.
 pub fn heroic_picture(home: &Path, game_folder: &Path) -> Option<PathBuf> {
@@ -58,8 +60,26 @@ fn inside(game_folder: &Path, install: &Path) -> bool {
     !install.as_os_str().is_empty() && game_folder.starts_with(install)
 }
 
-fn read_json(path: &Path) -> Option<Value> {
-    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
+type Parsed = (std::time::SystemTime, Option<Arc<Value>>);
+
+/// Heroic's library files are megabytes and a scan asks about every game, so each is
+/// parsed once and kept until its modified time changes.
+fn read_json(path: &Path) -> Option<Arc<Value>> {
+    static KEPT: OnceLock<Mutex<HashMap<PathBuf, Parsed>>> = OnceLock::new();
+    let modified = fs::metadata(path).and_then(|m| m.modified()).ok()?;
+    let mut kept = KEPT
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, json)) = kept.get(path).filter(|(at, _)| *at == modified) {
+        return json.clone();
+    }
+    let json = fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .map(Arc::new);
+    kept.insert(path.to_path_buf(), (modified, json.clone()));
+    json
 }
 
 /// A store game's library entry, found by the folder it's installed in:
@@ -193,6 +213,24 @@ mod tests {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect()
+    }
+
+    #[test]
+    fn a_library_file_is_parsed_once_and_again_when_it_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("library.json");
+        fs::write(&file, r#"{"n":1}"#).unwrap();
+        let (a, b) = (read_json(&file).unwrap(), read_json(&file).unwrap());
+        assert!(Arc::ptr_eq(&a, &b));
+        fs::write(&file, r#"{"n":2}"#).unwrap();
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(later)
+            .unwrap();
+        assert_eq!(read_json(&file).unwrap()["n"], 2);
     }
 
     #[test]

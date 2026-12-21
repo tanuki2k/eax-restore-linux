@@ -224,20 +224,20 @@
   }
 
   onMount(async () => {
+    // The schema and settings don't depend on the profile, so they load beside it.
+    const schemaAsked = editorSchema().catch(() => null);
+    const toolsAsked = getEditor();
     try {
       const loadedGame = await editorGame(folder, id);
       text = JSON.stringify(loadedGame, null, 2);
       game = loadedGame as Record<string, unknown>;
       savedGame = JSON.parse(text);
       savedText = text;
-      try {
-        schema = await editorSchema();
-        edited();
-      } catch {
-        // Without the schema there's no form, but the JSON view still works.
-        view = "json";
-      }
-      tools = (await getEditor()).tools;
+      schema = await schemaAsked;
+      // Without the schema there's no form, but the JSON view still works.
+      if (schema) edited();
+      else view = "json";
+      tools = (await toolsAsked).tools;
       loaded = true;
     } catch (e) {
       alert = { title: t.alert.openTitle, problems: problemsOf(e) };

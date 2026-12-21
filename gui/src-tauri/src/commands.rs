@@ -18,6 +18,34 @@ pub async fn list_games(state: State<'_, AppState>) -> Result<LibraryDto, String
         .map_err(|e| format!("The game list stopped unexpectedly ({e})."))?
 }
 
+/// Asks GitHub for a newer game database. Scans only read the saved copy, so
+/// this is where it arrives; the list reloads (`library-stale`) if it changed.
+#[tauri::command]
+pub async fn refresh_database(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<bool, String> {
+    use tauri::Emitter;
+    let (home, database, scan) = (
+        state.home.clone(),
+        state.database.clone(),
+        state.scan.clone(),
+    );
+    let changed = tauri::async_runtime::spawn_blocking(move || {
+        let changed = state::refresh_database(&home, database.as_deref())?;
+        if changed {
+            scan.forget();
+        }
+        Ok::<_, String>(changed)
+    })
+    .await
+    .map_err(|e| format!("The database check stopped unexpectedly ({e})."))??;
+    if changed {
+        let _ = app.emit("library-stale", ());
+    }
+    Ok(changed)
+}
+
 #[tauri::command]
 pub fn set_favourite(
     state: State<'_, AppState>,
@@ -957,38 +985,54 @@ pub async fn update_game_files(
     .map_err(|e| format!("The download stopped unexpectedly ({e})."))?
 }
 
-#[tauri::command]
-pub fn editor_games(state: State<'_, AppState>) -> Result<Vec<crate::editor::store::Row>, String> {
-    crate::editor_commands::games(&state.gui_config, &state.home)
+/// Plain commands run on the window's own thread, which freezes it while a
+/// profile loads or a check runs, so the editor's go through here.
+async fn off_thread<T: Send + 'static>(
+    job: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(job)
+        .await
+        .map_err(|e| format!("The editor stopped unexpectedly ({e})."))?
 }
 
 #[tauri::command]
-pub fn editor_game(
+pub async fn editor_games(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::editor::store::Row>, String> {
+    let (cfg, home) = (state.gui_config.clone(), state.home.clone());
+    off_thread(move || crate::editor_commands::games(&cfg, &home)).await
+}
+
+#[tauri::command]
+pub async fn editor_game(
     state: State<'_, AppState>,
     folder: String,
     id: String,
 ) -> Result<serde_json::Value, String> {
-    crate::editor_commands::game(&state.gui_config, &state.home, &folder, &id)
+    let (cfg, home) = (state.gui_config.clone(), state.home.clone());
+    off_thread(move || crate::editor_commands::game(&cfg, &home, &folder, &id)).await
 }
 
 #[tauri::command]
-pub fn editor_preview(
+pub async fn editor_preview(
     state: State<'_, AppState>,
     folder: String,
     id: String,
     game: serde_json::Value,
 ) -> Result<crate::editor::store::Preview, String> {
-    crate::editor_commands::preview(&state.gui_config, &state.home, &folder, &id, &game)
+    let (cfg, home) = (state.gui_config.clone(), state.home.clone());
+    off_thread(move || crate::editor_commands::preview(&cfg, &home, &folder, &id, &game)).await
 }
 
 #[tauri::command]
-pub fn editor_save(
+pub async fn editor_save(
     state: State<'_, AppState>,
     folder: String,
     id: String,
     game: serde_json::Value,
 ) -> Result<crate::editor::store::Saved, String> {
-    crate::editor_commands::save(&state.gui_config, &state.home, &folder, &id, &game)
+    let (cfg, home) = (state.gui_config.clone(), state.home.clone());
+    off_thread(move || crate::editor_commands::save(&cfg, &home, &folder, &id, &game)).await
 }
 
 /// What's installed, for starting a profile from it.
@@ -1038,18 +1082,20 @@ pub fn marker_paths(picked: Vec<String>, exe: String) -> Result<Vec<String>, Str
 }
 
 #[tauri::command]
-pub fn editor_schema(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
-    crate::editor_commands::schema(&state.gui_config, &state.home)
+pub async fn editor_schema(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
+    let (cfg, home) = (state.gui_config.clone(), state.home.clone());
+    off_thread(move || crate::editor_commands::schema(&cfg, &home)).await
 }
 
 /// The problems with a game as it is now, without saving it.
 #[tauri::command]
-pub fn editor_validate(
+pub async fn editor_validate(
     state: State<'_, AppState>,
     folder: String,
     game: serde_json::Value,
 ) -> Result<Vec<String>, String> {
-    crate::editor_commands::validate(&state.gui_config, &state.home, &folder, &game)
+    let (cfg, home) = (state.gui_config.clone(), state.home.clone());
+    off_thread(move || crate::editor_commands::validate(&cfg, &home, &folder, &game)).await
 }
 
 #[tauri::command]

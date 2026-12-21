@@ -32,7 +32,7 @@
 
 {#if art && !failed}
   <div class="frame" class:wide class:fade class:ready style:--src={`url("${src}")`} style:height style:aspect-ratio={height ? "auto" : undefined}>
-    <img {src} alt={name} loading="lazy" decoding="sync" onload={measure} onerror={() => (failed = true)} />
+    <img {src} alt={name} loading="lazy" decoding="async" onload={measure} onerror={() => (failed = true)} />
   </div>
 {:else}
   <div class="fallback" class:loading={status === "loading"} style="--h:{hue(name)}" style:height style:aspect-ratio={height ? "auto" : undefined}>

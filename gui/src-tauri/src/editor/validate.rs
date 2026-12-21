@@ -86,10 +86,9 @@ pub fn errors_for(schema: &Value, game: &Value, draft: bool) -> Vec<String> {
             o.remove("anyOf");
         }
     }
-    let schema = &schema;
     let mut out = vec![];
-    match jsonschema::draft202012::new(schema) {
-        Ok(v) => {
+    match compiled(&schema) {
+        Some(v) => {
             let mut found: Vec<(String, String)> = v
                 .iter_errors(game)
                 .map(|e| {
@@ -128,10 +127,30 @@ pub fn errors_for(schema: &Value, game: &Value, draft: bool) -> Vec<String> {
                 format!("{at}: {msg}")
             }));
         }
-        Err(_) => out.push("(schema): The downloaded game files couldn't be read, so update them in Settings, then try again.".to_string()),
+        None => out.push("(schema): The downloaded game files couldn't be read, so update them in Settings, then try again.".to_string()),
     }
     out.extend(undefined_files(game));
     out
+}
+
+/// Compiling the schema is most of a check's cost and the form asks after every
+/// edit, so the last few are kept by their text. `None` is a schema that won't compile.
+fn compiled(schema: &Value) -> Option<std::sync::Arc<jsonschema::Validator>> {
+    use std::sync::{Arc, Mutex, OnceLock};
+    type Kept = Vec<(String, Arc<jsonschema::Validator>)>;
+    static KEPT: OnceLock<Mutex<Kept>> = OnceLock::new();
+    let key = schema.to_string();
+    let mut kept = KEPT
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, v)) = kept.iter().find(|(k, _)| *k == key) {
+        return Some(v.clone());
+    }
+    let v = Arc::new(jsonschema::draft202012::new(schema).ok()?);
+    // shortcut: two entries (the game and draft schemas), so no eviction; a third kind needs a bound.
+    kept.push((key, v.clone()));
+    Some(v)
 }
 
 /// A setting's `changes` may only name files in `game_config.files`. (The
