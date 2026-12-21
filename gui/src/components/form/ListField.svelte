@@ -46,7 +46,7 @@
   .item { display: flex; gap: 6px; align-items: flex-start; }
   .n { flex: none; width: 2ch; padding-top: 7px; text-align: right; color: var(--mute); font-variant-numeric: tabular-nums; }
   .body { flex: 1; min-width: 0; display: flex; gap: 6px; }
-  .body :global(input) { flex: 1; min-width: 0; }
+  .body :global(input), .body :global(textarea) { flex: 1; min-width: 0; }
   .body :global(.rs) { flex: none; width: 230px; }
   .body :global(input.bad) { border-color: var(--red); }
   @container page (max-width: 640px) {
