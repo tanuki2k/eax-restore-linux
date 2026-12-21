@@ -118,7 +118,14 @@ export const detail = {
   about: "About this entry",
   aboutSource: "From the compatibility database",
   description: "Description",
-  rail: { title: "Your install", sub: "What Restore EAX will use", restore: "Restore EAX", loading: "Looking at what the install will use…" },
+  rail: {
+    title: "Your install",
+    sub: "What Restore EAX will use",
+    restore: "Restore EAX",
+    loading: "Looking at what the install will use…",
+    away: (name: string) => `${name} isn't on this PC, so there's nothing to restore yet.`,
+    unsupported: (name: string) => `EAX can't be restored in ${name}.`,
+  },
   settingsOn: (n: number) => `${n} on`,
   checks: {
     title: "Checks",

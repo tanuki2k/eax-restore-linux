@@ -84,7 +84,7 @@
   let deletingPrefix = $state(false);
   let prefixDeleted = $state(false);
 
-  // A game that isn't on this PC, or has no EAX to restore, has no install to choose for.
+  // A game that isn't on this PC, or has no EAX to restore, has no install to choose for; its panel says so instead.
   // svelte-ignore state_referenced_locally
   const session = card.status !== "not_on_pc" && card.rating !== "unsupported" && !card.key.startsWith("folder:");
 
@@ -243,7 +243,7 @@
     {#if error}
       <p class="mute" role="alert">{error}</p>
     {:else}
-      <div class="cols" class:solo={!session}>
+      <div class="cols">
           <!-- The poster and title come from the card at once; the rest fills in when the details arrive. -->
           <div class="a-hero">
             <GameHero
@@ -457,12 +457,14 @@
             </div>
           {/if}
 
-        {#if session}
-          <aside class="rail">
+        <aside class="rail">
             <Card>
               <h3>{t.rail.title}</h3>
               <p class="mute sub">{t.rail.sub}</p>
-              {#if setupError && !setup}
+              {#if !session}
+                <p class="mute">{card.status === "not_on_pc" ? t.rail.away(card.name) : t.rail.unsupported(card.name)}</p>
+                <div class="go idle"><Button kind="primary" disabled>{t.rail.restore}</Button></div>
+              {:else if setupError && !setup}
                 <p class="error" role="alert">{setupError}</p>
               {:else if !setup}
                 <p class="mute">{t.rail.loading}</p>
@@ -493,7 +495,6 @@
               {/if}
             </Card>
           </aside>
-        {/if}
       </div>
     {/if}
   </div>
@@ -520,13 +521,13 @@
     display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px 16px; align-items: start;
     grid-template-areas: "hero rail" "status rail" "tabs rail" "body rail"; grid-template-rows: auto auto auto 1fr;
   }
-  .cols.solo { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "status" "tabs" "body"; grid-template-rows: none; max-width: 980px; }
   .a-hero { grid-area: hero; min-width: 0; }
   .a-status { grid-area: status; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
   .a-status:empty { display: none; }
   .a-tabs { grid-area: tabs; min-width: 0; }
   .body { grid-area: body; }
-  .rail { grid-area: rail; position: sticky; top: 0; }
+  /* Pins where it already rests (the page's 24px top padding), so it keeps off the header's edge and never moves when scrolling starts. */
+  .rail { grid-area: rail; position: sticky; top: 24px; }
   p { margin: 0; }
   .sub { margin: -8px 0 12px; font-size: var(--fs-small); }
   .pre { max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; }
@@ -591,13 +592,13 @@
   .chev { color: var(--mute); }
   .go { display: grid; gap: 8px; }
   .go :global(button) { width: 100%; justify-content: center; }
+  .go.idle { margin-top: 12px; }
   .fine { margin-top: 10px; font-size: var(--fs-small); text-align: center; }
   :global(.focus) { outline: 2px solid var(--brass); outline-offset: 2px; }
 
   /* Too narrow for two columns: the install card drops to the bottom, under the tabs' content. */
   @container (max-width: 900px) {
     .cols { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "status" "tabs" "body" "rail"; grid-template-rows: none; }
-    .cols.solo { grid-template-areas: "hero" "status" "tabs" "body"; }
     .rail { position: static; }
     .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
     .rows li:nth-child(2) .railrow { border-top: 0; }
