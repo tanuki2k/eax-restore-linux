@@ -1,0 +1,250 @@
+{
+  "$schema": "../schema.json",
+  "name": "Spacewar",
+  "description": "Spacewar is a singleplayer and multiplayer top-down space combat game that Valve ships with the Steamworks SDK, kept here only for testing.",
+  "released": "2004-02-29",
+  "exe": "Spacewar.exe",
+  "marker_files": ["Data/Spacewar.pak", "Maps/Test01.map"],
+  "compatibility": "playable",
+  "stores": {
+    "steam": {
+      "id": 480,
+      "delisted": true,
+      "id_source": "local_install_verified",
+      "compatibility": "verified",
+      "problem": "Some menus in the Steam copy of Spacewar have no music until the game has been restarted once.",
+      "api": "openal",
+      "beta_branch": "spacewar_legacy",
+      "rollback_steps": "Right-click Spacewar in Steam and open Properties. Under Betas, pick the spacewar_legacy branch and let Steam download it.",
+      "extra_exe_folders": ["Bin", "game_root:Expansion"],
+      "companion_apps": [9000002, 9000003],
+      "store_details": "Spacewar is the free sample app Valve gives developers to test Steam features. Most of this entry is made up.",
+      "patches": [
+        {
+          "title": "Steam widescreen fix",
+          "description": "Adds widescreen support to the Steam copy of Spacewar.",
+          "url": "https://example.com/spacewar/steam-widescreen"
+        }
+      ]
+    },
+    "gog": {
+      "id": 1900000001,
+      "delisted": true,
+      "compatibility": "playable",
+      "problem": "The GOG copy of Spacewar plays its footsteps a little too quietly with EAX on.",
+      "api": "directsound3d",
+      "rollback_builds": ["10000001", "10000002"],
+      "rollback_version": "1.0b · 2019-05-29",
+      "rollback_steps": "Open Spacewar in your launcher, find its Manage installation or Settings menu, and install version 1.0b again.",
+      "rollback_steps_by_launcher": {
+        "heroic": "In Heroic, open Spacewar, then Settings, Game info and Manage Installation, and pick version 1.0b.",
+        "irori": "In Irori, open Spacewar, then Manage, Versions, and pick version 1.0b.",
+        "faugus": "In Faugus, remove Spacewar and add the 1.0b installer from GOG again.",
+        "lutris": "In Lutris, remove Spacewar and install the 1.0b offline installer from GOG.",
+        "bottles": "In Bottles, run the 1.0b offline installer from GOG in the same bottle."
+      },
+      "extra_exe_folders": ["Bin", "game_root:Expansion"],
+      "store_details": "GOG sells Spacewar together with its two expansions, Spacewar: Night Shift and Spacewar: Last Light.",
+      "patches": [
+        {
+          "title": "GOG footstep volume fix",
+          "description": "Raises the footstep volume in the GOG copy of Spacewar.",
+          "url": "https://example.com/spacewar/gog-footsteps"
+        }
+      ]
+    },
+    "non_store": {
+      "compatibility": "unsupported",
+      "problem": "This disc copy of Spacewar is a version that never had EAX.",
+      "api": "openal",
+      "extra_exe_folders": ["Bin"],
+      "store_details": "This is the 2004 retail disc of Spacewar, version 1.0, in a folder with SpacewarTest.exe next to Data and Maps.",
+      "patches": [
+        {
+          "title": "Disc copy community patch",
+          "description": "A community patch for the disc copy of Spacewar.",
+          "url": "https://example.com/spacewar/disc-patch"
+        }
+      ],
+      "official_patches": [
+        {
+          "title": "Patch 1.1",
+          "version": "1.1.0.0",
+          "url": "https://example.com/spacewar/patch-1-1"
+        }
+      ]
+    }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "sound_system": "miles",
+    "versions": ["1.0", "2.0", "3.0", "4.0", "5.0"],
+    "built_in": true,
+    "problem": "With EAX on, the underwater levels in Spacewar play their reverb a little too loudly.",
+    "fix": "Use the 1.0b build of Spacewar, which has the underwater reverb at the right level."
+  },
+  "install": {
+    "tweaks": [
+      "eax_unified",
+      "expand_audio_limits",
+      "com_registry_routing",
+      "limit_cpu_threads",
+      "directmusic"
+    ],
+    "alsoft_ini": {
+      "reverb": { "boost": "6" },
+      "general": {
+        "sources": "256",
+        "frequency": "48000",
+        "default-reverb": "GenericHall",
+        "resampler": "Cubic"
+      }
+    },
+    "alsoft_verified": true
+  },
+  "game_config": {
+    "files": {
+      "SpacewarAudio.ini": {
+        "format": "ini",
+        "locations": ["game_exe:SpacewarAudio.ini", "prefix_documents:Spacewar/SpacewarAudio.ini"],
+        "all_locations": true,
+        "if_missing": "create",
+        "crash_marker": "SpacewarAudio.lock"
+      },
+      "SpacewarPrefs.gas": {
+        "format": "ini_braces",
+        "locations": ["prefix_appdata:Spacewar/SpacewarPrefs.gas"],
+        "if_missing": "skip"
+      },
+      "SpacewarAutoexec.cfg": {
+        "format": "set_commands",
+        "locations": [
+          "game_root:Base/SpacewarAutoexec.cfg",
+          "prefix_localappdata:Spacewar/SpacewarAutoexec.cfg"
+        ]
+      },
+      "SpacewarUser.ltx": {
+        "format": "key_value",
+        "locations": ["prefix_public_documents:Spacewar/SpacewarUser.ltx"]
+      },
+      "SpacewarKeys.txt": { "format": "braced_pairs", "locations": ["game_exe:SpacewarKeys.txt"] },
+      "SpacewarQuoted.txt": {
+        "format": "quoted_pairs",
+        "locations": ["game_exe:SpacewarQuoted.txt"]
+      },
+      "SpacewarSound.cfg": {
+        "format": "xml_attributes",
+        "locations": ["game_exe:SpacewarSound.cfg"]
+      },
+      "SpacewarSave.dat": { "format": "binary_offset", "locations": ["game_exe:SpacewarSave.dat"] },
+      "SpacewarText.dat": { "format": "binary_text", "locations": ["game_exe:SpacewarText.dat"] },
+      "SpacewarProfile.gdb": {
+        "format": "binary_switches",
+        "locations": ["prefix_documents:Spacewar/SpacewarProfile.gdb"]
+      },
+      "system.reg": { "format": "registry", "locations": ["prefix:system.reg"] }
+    },
+    "audio_settings": [
+      {
+        "title": "Enable EAX",
+        "reason": "Automatically enables EAX in Spacewar's configuration. The game has no in-game option for this.",
+        "changes": {
+          "SpacewarAudio.ini": { "Audio": { "UseEAX": "1", "EAXVersion": "3" } },
+          "SpacewarSound.cfg": { "Sound": { "UseEAX": "1" } },
+          "system.reg": { "Software\\Wow6432Node\\Valve\\Spacewar": { "UseEAX": "1" } }
+        },
+        "verified": true
+      },
+      {
+        "title": "Enable stereo sound",
+        "reason": "Sets Spacewar's mixer to stereo sound.",
+        "only_if": { "stores": ["steam"], "speakers": "stereo" },
+        "changes": {
+          "SpacewarUser.ltx": {
+            "snd_mode": "2",
+            "snd_eax": true,
+            "snd_old_mixer": false,
+            "snd_debug": null
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Enable headphones",
+        "reason": "Sets Spacewar's mixer to headphones.",
+        "only_if": { "speakers": "headphones" },
+        "changes": { "SpacewarAutoexec.cfg": { "s_speakers": "headphones" } },
+        "verified": true
+      },
+      {
+        "title": "Enable Pro Logic surround sound",
+        "reason": "Sets Spacewar's mixer to Pro Logic surround sound.",
+        "only_if": { "speakers": "matrix" },
+        "changes": { "SpacewarKeys.txt": { "SpeakerMode": "ProLogic" } },
+        "follow_up": "Don't forget to set your AV receiver or Soundbar to Dolby Pro Logic.",
+        "verified": true
+      },
+      {
+        "title": "Enable 4.0 surround sound",
+        "reason": "Sets Spacewar's mixer to 4.0 surround sound.",
+        "only_if": { "speakers": "quad" },
+        "changes": { "SpacewarQuoted.txt": { "speakers": "4" } },
+        "verified": true
+      },
+      {
+        "title": "Enable 5.1 surround sound",
+        "reason": "Sets Spacewar's mixer to 5.1 surround sound.",
+        "only_if": { "stores": ["gog"], "speakers": "surround51" },
+        "changes": { "SpacewarSave.dat": { "0x10": "6", "32": "1" } }
+      },
+      {
+        "title": "Enable 7.1 surround sound",
+        "reason": "Sets Spacewar's mixer to 7.1 surround sound.",
+        "only_if": { "speakers": ["surround71", "surround61"] },
+        "changes": { "SpacewarProfile.gdb": { "Surround71": "1" } },
+        "verified": true
+      }
+    ],
+    "optional_settings": [
+      {
+        "title": "Fix low-res textures",
+        "reason": "Spacewar can't detect how much memory modern graphics cards have, so it loads its lowest-resolution textures.",
+        "changes": { "SpacewarPrefs.gas": { "texture": { "quality": "high" } } },
+        "verified": true
+      },
+      {
+        "title": "Raise sound quality",
+        "reason": "Spacewar mixes its sound at a low quality unless its profile says otherwise.",
+        "changes": { "SpacewarText.dat": { "0000803f": "HighQuality", "0000803f+46": "1" } }
+      },
+      {
+        "title": "Remove intro videos",
+        "reason": "Spacewar plays three intro videos every time it starts, and the GOG copy has no option to skip them.",
+        "only_if": { "stores": ["gog"] },
+        "changes": { "SpacewarAutoexec.cfg": { "com_skipintro": "1" } },
+        "verified": true
+      },
+      {
+        "title": "Fix blurry text",
+        "reason": "Spacewar limits how sharply it draws its smaller text, so menu and HUD text looks blurry at high resolutions.",
+        "only_if": { "stores": ["steam", "gog"] },
+        "changes": { "SpacewarSound.cfg": { "Text": { "Sharpness": "2" } } },
+        "follow_up": "Set the game's text size to Large in its video options.",
+        "verified": false
+      }
+    ]
+  },
+  "patches": [
+    {
+      "title": "Spacewar community patch",
+      "description": "Fixes many of Spacewar's bugs and adds widescreen support.",
+      "url": "https://example.com/spacewar/community-patch"
+    },
+    { "title": "Spacewar high-resolution textures", "url": "https://example.com/spacewar/textures" }
+  ],
+  "sources": [
+    "https://example.com/spacewar/wiki",
+    { "title": "Spacewar on the example wiki", "url": "https://example.com/spacewar/eax" }
+  ],
+  "notes": "This is a test profile built on Steam's Spacewar sample app. It sets every field the database has, so the editor, the build and the game page can be tried against one complete game. Most of its values are made up."
+}

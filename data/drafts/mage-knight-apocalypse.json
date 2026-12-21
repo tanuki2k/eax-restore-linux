@@ -1,6 +1,8 @@
 {
   "$schema": "../schema.json",
   "name": "Mage Knight: Apocalypse",
+  "description": "Mage Knight: Apocalypse is a singleplayer and multiplayer bird's-eye view arpg game.",
+  "released": "2006-09-25",
   "stores": {
     "non_store": {}
   },
@@ -9,6 +11,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Mage_Knight%3A_Apocalypse"
     }
   ]
 }
