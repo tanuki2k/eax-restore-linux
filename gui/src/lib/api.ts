@@ -34,8 +34,6 @@ export const ratingLabel = (r: Rating): string => strings.rating[r];
 export const statusLabel = (s: StatusKind): string => strings.status[s];
 
 export const listGames = (): Promise<Library> => invoke("list_games");
-/** Asks for a newer game database; true when it changed (the list then reloads on its own). */
-export const refreshDatabase = (): Promise<boolean> => invoke("refresh_database");
 export const setFavourite = (favouriteKey: string, on: boolean): Promise<void> =>
   invoke("set_favourite", { favouriteKey, on });
 export const getPrefs = (): Promise<Record<string, unknown>> => invoke("get_prefs");

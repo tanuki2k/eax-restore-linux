@@ -132,13 +132,6 @@ pub fn reload(own_file: Option<&Path>, home: &Path) -> Result<(Database, DbSourc
     reload_database(own_file, &curl_database, home)
 }
 
-/// The saved database with no download, so a scan never waits on the network.
-/// With no saved copy at all (a first run) it downloads, as [`reload`] does.
-pub fn load_saved(own_file: Option<&Path>, home: &Path) -> Result<(Database, DbSource)> {
-    let offline = |_: &str| -> Result<Vec<u8>> { bail!("not downloading") };
-    reload_database(own_file, &offline, home).or_else(|_| reload(own_file, home))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,19 +256,5 @@ mod tests {
             fs::write(&file, junk).unwrap();
             assert!(reload_database(Some(&file), &never, d.path()).is_err());
         }
-    }
-
-    #[test]
-    fn a_saved_load_reads_the_copy_without_asking_for_a_newer_one() {
-        let home = tempfile::tempdir().unwrap();
-        let cache = database_cache(home.path());
-        fs::create_dir_all(cache.parent().unwrap()).unwrap();
-        fs::write(&cache, DB_OLD).unwrap();
-        // A download would answer `Downloaded` (or fail offline); this one never tries.
-        let (db, from) = load_saved(None, home.path()).unwrap();
-        assert_eq!(
-            (db.games[0].id.as_str(), from),
-            ("old", DbSource::SavedCopy)
-        );
     }
 }

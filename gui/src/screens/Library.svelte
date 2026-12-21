@@ -3,7 +3,7 @@
   import RatingSelect from "../components/ui/RatingSelect.svelte";
   import { onMount } from "svelte";
   import { checkCovers, forgetCoverCheck } from "../lib/coverCheck";
-  import { fetchCovers, listGames, onLibraryStale, refreshDatabase, setFavourite, type GameCard as Card } from "../lib/api";
+  import { fetchCovers, listGames, onLibraryStale, setFavourite, type GameCard as Card } from "../lib/api";
   import type { IconName } from "../lib/icons";
   import { applyFilters, clickSort, sortGames, type SortKey, type View } from "../lib/filter";
   import { addToLibrary, library, strings } from "../lib/strings";
@@ -113,7 +113,7 @@
   <PageHeader title={strings.nav.library}>
     {#snippet actions()}
       <SearchBox bind:value={kept.query} label={library.search} />
-      <IconButton icon="refresh" spin={refreshing} label={library.scan} onclick={() => void refreshDatabase().catch(() => false).then(load).then(() => { forgetCoverCheck("library"); return checkCovers("library", fetchCovers, load); })} />
+      <IconButton icon="refresh" spin={refreshing} label={library.scan} onclick={() => void load().then(() => { forgetCoverCheck("library"); return checkCovers("library", fetchCovers, load); })} />
       <IconButton icon="add" label={addToLibrary.button} onclick={onadd} />
     {/snippet}
   </PageHeader>

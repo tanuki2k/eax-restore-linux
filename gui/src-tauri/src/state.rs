@@ -165,32 +165,12 @@ pub(crate) fn entries(home: &Path, own_db: Option<&Path>) -> Result<Vec<games::E
     entries_skipping(home, own_db, &BTreeSet::new())
 }
 
-/// Asks for a newer database; true when what's saved changed. Scans read the
-/// saved copy and never download, so this is the one place the network is used.
-pub fn refresh_database(home: &Path, own_db: Option<&Path>) -> Result<bool, String> {
-    refresh_with(&fetch::curl_database, home, own_db)
-}
-
-fn refresh_with(
-    download: &dyn Fn(&str) -> anyhow::Result<Vec<u8>>,
-    home: &Path,
-    own_db: Option<&Path>,
-) -> Result<bool, String> {
-    if own_db.is_some() {
-        return Ok(false);
-    }
-    let cache = fetch::database_cache(home);
-    let before = fs::read(&cache).ok();
-    fetch::reload_database(None, download, home).map_err(|e| format!("{e:#}"))?;
-    Ok(fs::read(&cache).ok() != before)
-}
-
 fn entries_skipping(
     home: &Path,
     own_db: Option<&Path>,
     skipped: &BTreeSet<String>,
 ) -> Result<Vec<games::Entry>, String> {
-    let (db, _) = fetch::load_saved(own_db, home).map_err(|e| {
+    let (db, _) = fetch::reload(own_db, home).map_err(|e| {
         let why = format!("{e:#}");
         if why.contains("game database") {
             why
@@ -398,22 +378,6 @@ mod tests {
     use eax_restore::prefs::{Prefs, ViewPref};
     use std::fs;
     use std::path::{Path, PathBuf};
-
-    #[test]
-    fn a_refresh_says_whether_the_saved_database_changed() {
-        let home = tempfile::tempdir().unwrap();
-        let serve = |body: &'static str| move |_: &str| Ok(body.as_bytes().to_vec());
-        let (a, b) = (
-            r#"{"games":[{"id":"a","name":"A"}]}"#,
-            r#"{"games":[{"id":"b","name":"B"}]}"#,
-        );
-        assert!(refresh_with(&serve(a), home.path(), None).unwrap());
-        assert!(!refresh_with(&serve(a), home.path(), None).unwrap());
-        assert!(refresh_with(&serve(b), home.path(), None).unwrap());
-        // A named file is the player's own; nothing is fetched.
-        let never = |_: &str| -> anyhow::Result<Vec<u8>> { panic!("downloaded") };
-        assert!(!refresh_with(&never, home.path(), Some(Path::new("x.json"))).unwrap());
-    }
 
     #[test]
     fn a_source_switched_off_is_kept_and_other_settings_survive() {

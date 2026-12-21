@@ -59,7 +59,6 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_games,
-            commands::refresh_database,
             commands::set_favourite,
             commands::get_prefs,
             commands::get_sources,
