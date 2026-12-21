@@ -612,14 +612,14 @@ fn explain_line(name: &str, msg: &str) -> String {
     }
     if msg.starts_with("no stores") {
         return format!(
-            "{name} needs a Steam or GOG ID, or a non-store copy with an exe and marker_files."
+            "{name} needs a Steam or GOG ID, or a sideloaded copy with an exe and marker_files."
         );
     }
     if msg.starts_with("non_store needs exe") {
-        return format!("{name} lists a non-store copy, so it needs an exe to find the game by.");
+        return format!("{name} lists a sideloaded copy, so it needs an exe to find the game by.");
     }
     if msg.starts_with("no steam or gog block") {
-        return format!("{name} has no Steam or GOG ID, so its non-store copy needs marker_files to be found by.");
+        return format!("{name} has no Steam or GOG ID, so its sideloaded copy needs marker_files for the scan to find it.");
     }
     if msg.starts_with("it is ") && msg.contains("saying what's wrong") {
         let c = file("it is ", ", so");

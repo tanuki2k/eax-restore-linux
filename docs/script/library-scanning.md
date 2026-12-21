@@ -58,7 +58,7 @@ A folder you type in has no scan row to say which launcher runs it. If only one 
 
 ## Retail and CD copies
 
-The scanner can't see a game that no launcher knows about, because there's no library to read. A retail copy of Half-Life from a disc, running in a Wine prefix you set up yourself, is an example. Adding it to Steam, Heroic, Lutris, Bottles, Faugus or Irori is enough for the scan to find it, as long as the database can tell which game it is, by its files or the name of its `.exe`. It's then listed as a non-store copy, and uses the rating of the game's non-store profile if it has one. Otherwise the install still handles it. Point the script at the folder with the game's `.exe` and give it the prefix path when it asks.
+The scanner can't see a game that no launcher knows about, because there's no library to read. A retail copy of Half-Life from a disc, running in a Wine prefix you set up yourself, is an example. Adding it to Steam, Heroic, Lutris, Bottles, Faugus or Irori is enough for the scan to find it, provided the database can recognise the game by its files or the name of its `.exe`. It's then listed as a sideloaded copy, and uses the rating of the game's sideloaded profile if it has one. Otherwise the install still handles it. Point the script at the folder with the game's `.exe` and give it the prefix path when it asks.
 
 ## Adding or fixing a game
 

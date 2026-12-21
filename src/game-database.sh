@@ -1514,7 +1514,7 @@ print_game_profile_stores() {
         stores+=("${entry%%:*}"); ids+=("${entry#*:}")
         case "${entry%%:*}" in
             gog) labels+=("GOG") ;;
-            non_store) labels+=("Non-store copy") ;;
+            non_store) labels+=("Sideloaded") ;;
             *) labels+=("Steam") ;;
         esac
     done

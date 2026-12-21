@@ -19,7 +19,7 @@
   const nonStore = $derived(tab === "non_store");
   const t = editorText.form;
   const stores = ["steam", "gog", "non_store"] as const;
-  const names = { steam: "Steam", gog: "GOG", non_store: "Non-store copy" };
+  const names = editorText.stores;
   const launcherNames = { heroic: "Heroic", irori: "Irori", faugus: "Faugus", lutris: "Lutris", bottles: "Bottles" };
 
   const listed = $derived((ctx.game.stores ?? {}) as Record<string, Record<string, unknown> | undefined>);

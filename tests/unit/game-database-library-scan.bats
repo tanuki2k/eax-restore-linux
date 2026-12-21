@@ -117,7 +117,7 @@ JSON
     echo "$output"
     [ "$status" -eq 0 ]
     [[ "$output" == *"Verified"* ]]
-    [[ "$output" == *"Non-store copy"* && "$output" != *"GOG"* ]]
+    [[ "$output" == *"Sideloaded"* && "$output" != *"GOG"* ]]
     load_src game-config
     SCANNED_DB_ID=ds9 SCANNED_DB_STORE=non_store LAUNCHER_TYPE=2 HEROIC_APP_NAME=""
     current_profile

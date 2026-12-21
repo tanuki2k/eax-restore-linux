@@ -24,7 +24,7 @@ export const ALSOFT: { group: "reverb" | "general"; key: string }[] = [
 export const PLACED: Record<Section, string[]> = {
   general: ["name", "description", "released", "exe", "notes", "sources"],
   eax: ["compatibility", "eax.problem", "eax.fix", "eax.api", "eax.versions", "eax.built_in", "eax.sound_system"],
-  // The Non-store copy tab holds the files that find a copy no store sold.
+  // The Sideloaded tab holds the files that find a copy no store sold.
   stores: [...STORE_FIELDS.map((k) => `stores.${k}`), "marker_files"],
   // The game's own list, and the store lists that replace it for one store.
   patches: ["patches", "stores.patches"],

@@ -12,7 +12,7 @@
   let { ctx }: { ctx: FormCtx } = $props();
   const t = editorText.form;
   const stores = ["steam", "gog", "non_store"] as const;
-  const names = { steam: "Steam", gog: "GOG", non_store: "Non-store copy" };
+  const names = editorText.stores;
 
   const field = (k: string) => property(ctx.root, ctx.root, k);
   const storeField = $derived(property(ctx.root, resolveRef(ctx.root, property(ctx.root, ctx.root, "stores", "steam")), "patches"));

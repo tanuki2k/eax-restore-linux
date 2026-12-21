@@ -9,7 +9,7 @@ Only three things are required: `name`, `stores` and `eax` (with `api`). Steam a
 | Section | Fields | What it holds |
 | --- | --- | --- |
 | [Basics](#basics) | `name`, `description`, `released`, `exe`, `marker_files`, `compatibility` | Who the game is, how to find it, and how well EAX works |
-| [`stores`](#stores) | `id`, `delisted`, `compatibility`, `problem`, `api`, `rollback_steps`, `store_details`, `patches`, `official_patches`, ... | What's specific to the Steam, GOG or non-store copy |
+| [`stores`](#stores) | `id`, `delisted`, `compatibility`, `problem`, `api`, `rollback_steps`, `store_details`, `patches`, `official_patches`, ... | What's specific to the Steam, GOG or sideloaded copy |
 | [`eax`](#eax) | `api`, `sound_system`, `versions`, `built_in`, `problem`, `fix` | How the game does 3D audio |
 | [`install`](#install) | `tweaks`, `alsoft_ini`, `alsoft_verified` | What the install does differently |
 | [`game_config`](#game_config) | `files`, `audio_settings`, `optional_settings` | Edits to the game's own config files |
@@ -58,7 +58,7 @@ The scanner uses it to pick the folder to work in. That handles layouts that nam
 
 Files that tell this game apart from every other, as paths from the folder that holds the `.exe`, like `["DS9.u", "Maps/M01.unr"]`. All of them must be there, in any capitalisation. Pick files only this game has, not engine files such as `Core.dll`, and check them on a real install.
 
-A copy a launcher runs without a store ID is matched by its marker files first. A game with no `marker_files` is matched by its `exe`, unless its only block is `non_store`, which needs `marker_files`. Either way the copy counts as a [non-store copy](#storesnon_store) when the game has that block. When two games still fit, the title the launcher gives it decides, and if that doesn't, both are listed.
+A copy a launcher runs without a store ID is matched by its marker files first. A game with no `marker_files` is matched by its `exe`, unless its only block is `non_store`, which needs `marker_files`. Either way the copy counts as a [sideloaded copy](#storesnon_store) when the game has that block. When two games still fit, the title the launcher gives it decides, and if that doesn't, both are listed.
 
 ### `compatibility`
 
@@ -389,7 +389,7 @@ Optional. Set it to `true` once the setting is checked on a real install, and it
 
 ## `patches`
 
-Community patches and mods worth knowing about, shown under "Suggested community patches:" with a link to each. They apply to every copy that has no list of its own, including a non-store copy. A store or non-store block whose build needs different patches sets its own [`stores.*.patches`](#storespatches) instead, and an empty one hides this list for that block.
+Community patches and mods worth knowing about, shown under "Suggested community patches:" with a link to each. They apply to every copy that has no list of its own, including a sideloaded copy. A store or sideloaded block whose build needs different patches sets its own [`stores.*.patches`](#storespatches) instead, and an empty one hides this list for that block.
 
 Each patch is `{ "title": "TFix", "description": "Bundles the NewDark engine with a range of modern-system fixes.", "url": "https://www.moddb.com/mods/tfix" }`. The `title` and `url` are required. The `description` is optional, one or two sentences on what it does for the player, with no line breaks.
 
