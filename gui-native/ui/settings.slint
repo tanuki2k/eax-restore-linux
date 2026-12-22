@@ -1,0 +1,628 @@
+// A look-alike of screens/Settings.svelte and the setting components it holds.
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row } from "common.slint";
+
+export struct SettingRow {
+    title: string,
+    hint: string,
+    hint-longest: string,
+    widest: string,
+    options: [string],
+    selected: int,
+    index: int,    // which settings field this row is
+}
+export struct SourceRow { label: string, on: bool }
+export struct Swatch {
+    id: int,
+    name: string,
+    bg: color,
+    panel: color,
+    accent: color,
+    text: color,
+    on-accent: color,
+    system: bool,
+    light-bg: color,
+    light-accent: color,
+    light-on: color,
+    selected: bool,
+}
+export struct SwatchRow { items: [Swatch] }
+export struct CacheRow { label: string, size: string }
+
+component SwatchView inherits Rectangle {
+    in property <Swatch> s;
+    callback clicked();
+    width: 150px;
+    height: 112px;
+    border-radius: 10px;
+    border-width: s.selected ? 2px : 1px;
+    border-color: s.selected ? Theme.brass : Theme.line;
+    background: ta.has-hover ? #ffffff0a : transparent;
+    ta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Rectangle {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: 64px;
+        border-radius: 6px;
+        background: s.system ? @linear-gradient(115deg, s.bg 0%, s.bg 50%, s.light-bg 50%, s.light-bg 100%) : s.bg;
+        if !s.system: Rectangle {
+            x: 8px;
+            y: 8px;
+            width: parent.width * 0.6 - 8px;
+            height: parent.height - 16px;
+            border-radius: 4px;
+            background: s.panel;
+            Rectangle {
+                x: 8px;
+                y: parent.height / 2 - 6px;
+                width: parent.width - 16px;
+                height: 4px;
+                border-radius: 2px;
+                background: s.text;
+                opacity: 0.7;
+            }
+            Rectangle {
+                x: 8px;
+                y: parent.height / 2 + 2px;
+                width: (parent.width - 16px) * 0.55;
+                height: 4px;
+                border-radius: 2px;
+                background: s.text;
+                opacity: 0.7;
+            }
+        }
+        Rectangle {
+            x: s.system ? 10px : parent.width - 38px;
+            y: parent.height - 28px;
+            width: 28px;
+            height: 20px;
+            border-radius: 4px;
+            background: s.accent;
+            Text {
+                text: "Aa";
+                color: s.on-accent;
+                font-size: 12.5px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        if s.system: Rectangle {
+            x: parent.width - 38px;
+            y: parent.height - 28px;
+            width: 28px;
+            height: 20px;
+            border-radius: 4px;
+            background: s.light-accent;
+            Text {
+                text: "Aa";
+                color: s.light-on;
+                font-size: 12.5px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    Text {
+        x: 8px;
+        y: 82px;
+        width: parent.width - 16px;
+        text: s.name;
+        color: Theme.text;
+        font-size: 13px;
+        font-weight: 500;
+        overflow: elide;
+    }
+}
+
+component SideNav inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> on;
+    callback clicked();
+    height: 40px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: on ? Theme.line-strong : transparent;
+    background: on ? Theme.panel : transparent;
+    ta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        spacing: 10px;
+        Ico {
+            d: root.icon;
+            size: 18px;
+            color: on ? Theme.brass : Theme.mute;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: root.label;
+            color: on || ta.has-hover ? Theme.text : Theme.mute;
+            font-weight: 500;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component SettingsCard inherits Card {
+    in property <[SettingRow]> rows;
+    callback picked(int, int);
+    for r[i] in root.rows: Row {
+        first: i == 0;
+        label: r.title;
+        hint: r.hint;
+        hint-longest: r.hint-longest;
+        if r.options.length <= 4: Segmented {
+            options: r.options;
+            selected: r.selected;
+            picked(o) => {
+                root.picked(r.index, o);
+            }
+        }
+        if r.options.length > 4: Select {
+            widest: r.widest;
+            options: r.options;
+            selected: r.selected;
+            picked(o) => {
+                root.picked(r.index, o);
+            }
+        }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    in property <[SettingRow]> library-rows;
+    in property <[SettingRow]> build-rows;
+    in property <[SettingRow]> install-rows;
+    in property <[SourceRow]> sources;
+    in property <[SwatchRow]> dark-themes;
+    in property <[SwatchRow]> light-themes;
+    in property <string> cache-path;
+    in property <[CacheRow]> cache-items;
+    in property <string> cache-total;
+    in property <string> version;
+    callback picked(int, int);
+    callback source-toggled(int);
+    callback theme-picked(int);
+    callback reset();
+
+    in-out property <int> section: 0;
+    property <bool> asking: false;
+    property <bool> editor-on: false;
+    property <bool> use-clone: false;
+    property <string> art-note: "";
+    property <bool> key-saved: false;
+
+    VerticalLayout {
+        // Page header.
+        Rectangle {
+            height: 62px;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+            Text {
+                x: 28px;
+                height: parent.height;
+                text: "Settings";
+                color: Theme.text;
+                font-size: 20px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            HorizontalLayout {
+                padding-right: 28px;
+                spacing: 10px;
+                alignment: end;
+                if root.asking: Text {
+                    text: "Reset all settings to their defaults?";
+                    color: Theme.mute;
+                    vertical-alignment: center;
+                }
+                if root.asking: Btn {
+                    text: "Reset";
+                    kind: 2;
+                    y: (parent.height - self.height) / 2;
+                    clicked => {
+                        root.asking = false;
+                        root.reset();
+                    }
+                }
+                if root.asking: Btn {
+                    text: "Cancel";
+                    y: (parent.height - self.height) / 2;
+                    clicked => {
+                        root.asking = false;
+                    }
+                }
+                if !root.asking: Btn {
+                    text: "Reset to defaults";
+                    y: (parent.height - self.height) / 2;
+                    clicked => {
+                        root.asking = true;
+                    }
+                }
+            }
+        }
+
+        ScrollView {
+            HorizontalLayout {
+                padding-left: 28px;
+                padding-right: 28px;
+                padding-top: 24px;
+                padding-bottom: 40px;
+                spacing: 28px;
+                alignment: start;
+
+                VerticalLayout {
+                    width: 200px;
+                    spacing: 4px;
+                    alignment: start;
+                    SideNav {
+                        label: "Library";
+                        icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
+                        on: root.section == 0;
+                        clicked => {
+                            root.section = 0;
+                        }
+                    }
+                    SideNav {
+                        label: "Installs";
+                        icon: "M12 3v12M7 10l5 5 5-5M4 20h16";
+                        on: root.section == 1;
+                        clicked => {
+                            root.section = 1;
+                        }
+                    }
+                    SideNav {
+                        label: "Appearance";
+                        icon: "M12 3a9 9 0 100 18c1.4 0 2-1 2-2 0-1.5-1-1.6-1-3 0-1 1-2 2.5-2H18a3 3 0 003-3c0-4.4-4-8-9-8zM7.5 11a.5.5 0 100 1 .5.5 0 000-1zM10 7a.5.5 0 100 1 .5.5 0 000-1zM15 7a.5.5 0 100 1 .5.5 0 000-1z";
+                        on: root.section == 2;
+                        clicked => {
+                            root.section = 2;
+                        }
+                    }
+                    SideNav {
+                        label: "Cache";
+                        icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6";
+                        on: root.section == 3;
+                        clicked => {
+                            root.section = 3;
+                        }
+                    }
+                    SideNav {
+                        label: "Advanced";
+                        icon: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4h4v6h-4zM7 14h4v6H7z";
+                        on: root.section == 4;
+                        clicked => {
+                            root.section = 4;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    width: 720px;
+                    spacing: 22px;
+                    alignment: start;
+
+                    // Library
+                    if root.section == 0: Section {
+                        title: "Library";
+                        SettingsCard {
+                            rows: root.library-rows;
+                            picked(r, o) => {
+                                root.picked(r, o);
+                            }
+                        }
+                    }
+                    if root.section == 0: Section {
+                        title: "Library sources";
+                        Card {
+                            Text {
+                                text: "Choose where the Library looks for games. A game that already has EAX installed stays listed either way.";
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                            Rectangle {
+                                height: 8px;
+                            }
+                            for s[i] in root.sources: Row {
+                                first: i == 0;
+                                label: s.label;
+                                Toggle {
+                                    checked: s.on;
+                                    toggled => {
+                                        root.source-toggled(i);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if root.section == 0: Section {
+                        title: "Artwork";
+                        Card {
+                            Row {
+                                first: true;
+                                label: "SteamGridDB key";
+                                hint: "Finds tall covers for games that only have a wide banner.";
+                                key := TextField {
+                                    width: 240px;
+                                    password: true;
+                                    placeholder: root.key-saved ? "••••••••••••••••" : "Paste your key";
+                                }
+                                Btn {
+                                    text: root.key-saved && key.text == "" ? "Remove key" : "Save key";
+                                    kind: root.key-saved && key.text == "" ? 2 : 1;
+                                    disabled: !root.key-saved && key.text == "";
+                                    clicked => {
+                                        if (root.key-saved && key.text == "") {
+                                            root.key-saved = false;
+                                            root.art-note = "Key removed.";
+                                        } else {
+                                            root.key-saved = true;
+                                            key.text = "";
+                                            root.art-note = "Key saved (kept in this window only).";
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                height: 10px;
+                            }
+                            Text {
+                                text: "With a key saved, a game that has no tall cover is looked up on SteamGridDB by its Steam ID, or by its name if it has no Steam ID.";
+                                color: Theme.mute;
+                                font-size: 12.5px;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if root.art-note != "": Text {
+                            text: root.art-note;
+                            color: Theme.mute;
+                            font-size: 14px;
+                        }
+                    }
+
+                    // Installs
+                    if root.section == 1: Text {
+                        text: "These are your defaults for new installs. A game that already has EAX set up keeps its current settings.";
+                        color: Theme.mute;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                    if root.section == 1: Section {
+                        title: "Builds";
+                        SettingsCard {
+                            rows: root.build-rows;
+                            picked(r, o) => {
+                                root.picked(r, o);
+                            }
+                        }
+                    }
+                    if root.section == 1: Section {
+                        title: "Installs";
+                        SettingsCard {
+                            rows: root.install-rows;
+                            picked(r, o) => {
+                                root.picked(r, o);
+                            }
+                        }
+                    }
+
+                    // Appearance
+                    if root.section == 2: Section {
+                        title: "Appearance";
+                        Card {
+                            Text {
+                                text: "Pick the colours the app uses. A theme applies straight away and is kept on this computer.";
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                            Rectangle {
+                                height: 8px;
+                            }
+                            Text {
+                                text: "Dark";
+                                color: Theme.mute;
+                                font-size: 12.5px;
+                                font-weight: 500;
+                            }
+                            for row in root.dark-themes: HorizontalLayout {
+                                spacing: 12px;
+                                padding-top: 6px;
+                                padding-bottom: 6px;
+                                alignment: start;
+                                for sw in row.items: SwatchView {
+                                    s: sw;
+                                    clicked => {
+                                        root.theme-picked(sw.id);
+                                    }
+                                }
+                            }
+                            Text {
+                                text: "Light";
+                                color: Theme.mute;
+                                font-size: 12.5px;
+                                font-weight: 500;
+                            }
+                            for row in root.light-themes: HorizontalLayout {
+                                spacing: 12px;
+                                padding-top: 6px;
+                                padding-bottom: 6px;
+                                alignment: start;
+                                for sw in row.items: SwatchView {
+                                    s: sw;
+                                    clicked => {
+                                        root.theme-picked(sw.id);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Cache
+                    if root.section == 3: Section {
+                        title: "Cache";
+                        Card {
+                            Text {
+                                text: "The app keeps what it downloads so it doesn't fetch it twice. Your settings, your profile edits and the games' own files aren't touched.";
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                            Rectangle {
+                                height: 8px;
+                            }
+                            Row {
+                                first: true;
+                                label: "Cache folder";
+                                hint: root.cache-path;
+                                Btn {
+                                    text: "Open folder";
+                                }
+                            }
+                            for c in root.cache-items: Row {
+                                label: c.label;
+                                Text {
+                                    text: c.size;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            Row {
+                                label: "Total";
+                                Text {
+                                    text: root.cache-total;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    vertical-alignment: center;
+                                }
+                                Btn {
+                                    text: "Clear cache";
+                                    kind: 2;
+                                }
+                            }
+                        }
+                    }
+
+                    // Advanced
+                    if root.section == 4: Section {
+                        title: "Files";
+                        Card {
+                            Text {
+                                text: "Where the app keeps things, for when you need to look or send a log with a bug report.";
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                            Rectangle {
+                                height: 8px;
+                            }
+                            Row {
+                                first: true;
+                                label: "Install logs";
+                                Btn {
+                                    text: "Open folder";
+                                }
+                            }
+                            Row {
+                                label: "Settings folder";
+                                Btn {
+                                    text: "Open folder";
+                                }
+                            }
+                        }
+                    }
+                    if root.section == 4: Section {
+                        title: "About";
+                        Card {
+                            Row {
+                                first: true;
+                                label: "Version";
+                                Text {
+                                    text: root.version;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            Row {
+                                label: "Welcome screen";
+                                hint: "Shows the first-run notice and what's new in this version.";
+                                Btn {
+                                    text: "Show it again";
+                                }
+                            }
+                            Row {
+                                label: "Releases";
+                                hint: "Download or read about newer builds.";
+                                Btn {
+                                    text: "Open the releases page";
+                                }
+                            }
+                        }
+                    }
+                    if root.section == 4: Section {
+                        title: "Profile editor";
+                        Card {
+                            Row {
+                                first: true;
+                                label: "Editor mode";
+                                hint: "Turns on the Profile editor page, a development tool for editing the compatibility database and contributing your changes to the project.";
+                                Toggle {
+                                    checked: root.editor-on;
+                                    toggled => {
+                                        root.editor-on = !root.editor-on;
+                                    }
+                                }
+                            }
+                            if root.editor-on: Row {
+                                label: "Use a local repository";
+                                hint: "Edit the profiles in your local eax-restore-linux repository instead of the ones the app downloads.";
+                                Toggle {
+                                    checked: root.use-clone;
+                                    toggled => {
+                                        root.use-clone = !root.use-clone;
+                                    }
+                                }
+                            }
+                            if root.editor-on && root.use-clone: HorizontalLayout {
+                                spacing: 8px;
+                                padding-bottom: 9px;
+                                TextField {
+                                    horizontal-stretch: 1;
+                                    placeholder: "Choose the folder of your local repository";
+                                }
+                                Btn {
+                                    text: "Browse…";
+                                }
+                            }
+                            if root.editor-on && !root.use-clone: Row {
+                                label: "Update profiles";
+                                hint: "Downloads newer profiles. Any profile you've changed is left as it is.";
+                                Btn {
+                                    text: "Update profiles";
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

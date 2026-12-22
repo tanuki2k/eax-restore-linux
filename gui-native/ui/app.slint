@@ -1,0 +1,1110 @@
+// A look-alike of the web app's Library screen (gui/src/screens/Library.svelte and the
+// components it uses). Colours are tokens.css's dark theme; the tints that file builds with
+// color-mix() are worked out here as plain hex.
+import { ListView } from "std-widgets.slint";
+import "fonts/IBMPlexSans-Regular.ttf";
+import "fonts/IBMPlexSans-Medium.ttf";
+import "fonts/IBMPlexSans-SemiBold.ttf";
+
+import { Theme, Ico } from "common.slint";
+import { SettingsPage, SettingRow, SourceRow, Swatch, SwatchRow, CacheRow } from "settings.slint";
+export { Theme } from "common.slint";
+export { SettingRow, SourceRow, Swatch, SwatchRow, CacheRow } from "settings.slint";
+
+// One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
+// 3 none yet, 4 not needed) and the number on it.
+export struct Badge {
+    d: string,
+    tone: int,
+    count: string,
+}
+
+export struct Card {
+    // The Profile editor draws the same card with badges where the install state goes.
+    editor: bool,
+    draft: bool,
+    badges: [Badge],
+    name: string,
+    meta: string,
+    eax: string,
+    eax-quiet: bool,
+    via: string,
+    rating: int,   // 0 verified, 1 playable, 2 unsupported, 3 unknown
+    status: int,   // 0 enabled, 1 ready, 2 can't install, 3 not on this PC
+    favourite: bool,
+    cover: image,
+    has-cover: bool,
+    grad-a: color,
+    grad-b: color,
+}
+export struct CardRow { items: [Card] }
+
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> active;
+    in property <bool> rail;
+    callback clicked();
+    height: 46px;
+    border-radius: 8px;
+    background: active ? Theme.panel2 : transparent;
+    ta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: rail ? 0px : 10px;
+        padding-right: rail ? 0px : 10px;
+        spacing: 12px;
+        alignment: rail ? center : start;
+        Ico {
+            d: root.icon;
+            size: 26px;
+            color: active ? Theme.brass : Theme.mute;
+            y: (parent.height - self.height) / 2;
+        }
+        if !rail: Text {
+            text: root.label;
+            color: active ? Theme.text : Theme.mute;
+            font-weight: 500;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Chip inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> on;
+    // A chip's own icon colour (the editor's rating chips), else brass when on and mute when not.
+    in property <color> tint: #00000000;
+    callback clicked();
+    height: 32px;
+    width: row.preferred-width;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: on ? Theme.line-strong : Theme.line;
+    background: on ? Theme.panel2 : transparent;
+    ta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    row := HorizontalLayout {
+        padding-left: 13px;
+        padding-right: 13px;
+        spacing: 7px;
+        Ico {
+            d: root.icon;
+            size: 18px;
+            color: root.tint.alpha > 0 ? root.tint : on ? Theme.brass : Theme.mute;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: root.label;
+            color: on || ta.has-hover ? Theme.text : Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <length> size: 18px;
+    in property <float> weight: 2;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: ta.has-hover ? Theme.panel2 : Theme.panel;
+    ta := TouchArea { }
+    Ico {
+        d: root.icon;
+        size: root.size;
+        weight: root.weight;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
+component SearchBox inherits Rectangle {
+    in property <string> placeholder;
+    callback edited(string);
+    width: 300px;
+    height: 34px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: ti.has-focus ? Theme.brass : Theme.line;
+    background: Theme.panel;
+    ti := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        vertical-alignment: center;
+        font-size: 14px;
+        color: Theme.text;
+        selection-background-color: #c8a24a59;
+        edited => {
+            root.edited(self.text);
+        }
+    }
+    if ti.text == "": Text {
+        x: 10px;
+        height: parent.height;
+        text: root.placeholder;
+        color: Theme.dim;
+        font-size: 14px;
+        vertical-alignment: center;
+    }
+}
+
+component ToggleButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> on;
+    in property <bool> first;
+    callback clicked();
+    width: 40px;
+    height: 34px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: on ? Theme.panel2 : Theme.panel;
+    border-top-left-radius: first ? 8px : 0px;
+    border-bottom-left-radius: first ? 8px : 0px;
+    border-top-right-radius: first ? 0px : 8px;
+    border-bottom-right-radius: first ? 0px : 8px;
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Ico {
+        d: root.icon;
+        size: 16px;
+        color: on ? Theme.text : Theme.mute;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
+// The card: a frame of line colour around a face, which turns brass, thickens by a pixel
+// and rises on hover. The hover area is the fixed outer box, so the card moving under the
+// pointer can't make it flicker.
+component CardView inherits Rectangle {
+    in property <Card> card;
+    in property <length> cw;
+    // For the layers page: draw the card as if hovered, or with a layer left out.
+    in property <bool> forced-hover: false;
+    in property <bool> show-frame: true;
+    in property <bool> show-face: true;
+    in property <bool> show-cover: true;
+    in property <bool> show-ring: true;
+    property <bool> hot: ta.has-hover || root.forced-hover;
+    property <length> aw: cw - 4px;
+    property <length> ah: aw * 1.5;
+    property <color> accent: card.status == 0 ? Theme.teal : card.status == 1 ? Theme.brass : card.status == 2 ? Theme.red : Theme.mute;
+    property <color> accent-line: card.status == 0 ? Theme.teal-line : card.status == 1 ? Theme.brass-line : card.status == 2 ? Theme.red-line : Theme.line;
+    property <string> status-text: card.status == 0 ? "Enabled" : card.status == 1 ? "Ready to install" : card.status == 2 ? "Can't install" : "Not on this PC";
+    width: cw;
+    height: ah + 110px;
+
+    frame := Rectangle {
+        y: root.hot ? -4px : 0px;
+        width: parent.width;
+        height: parent.height;
+        border-radius: 10px;
+        background: !root.show-frame ? transparent : root.hot ? Theme.brass : Theme.line;
+        animate y { duration: 140ms; easing: ease-out; }
+        animate background { duration: 140ms; }
+
+        face := Rectangle {
+            x: 2px;
+            y: 2px;
+            width: parent.width - 4px;
+            height: parent.height - 4px;
+            border-radius: 8px;
+            background: root.show-face ? Theme.panel : transparent;
+            clip: true;
+
+            if card.has-cover && root.show-cover: Image {
+                source: card.cover;
+                image-fit: cover;
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: root.ah;
+            }
+            if !card.has-cover && root.show-cover: Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: root.ah;
+                background: @linear-gradient(160deg, card.grad-a, card.grad-b);
+            }
+
+            if card.via != "": Rectangle {
+                x: 10px;
+                y: 10px;
+                height: 28px;
+                width: via-text.preferred-width + 20px;
+                border-radius: 8px;
+                background: Theme.overlay;
+                via-text := Text {
+                    text: card.via;
+                    color: Theme.text;
+                    font-size: 12.5px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            if !card.editor: Rectangle {
+                x: parent.width - 38px;
+                y: 10px;
+                width: 28px;
+                height: 28px;
+                border-radius: 8px;
+                background: Theme.overlay;
+                opacity: root.hot || card.favourite ? 1 : 0;
+                animate opacity { duration: 160ms; }
+                Text {
+                    text: card.favourite ? "★" : "☆";
+                    color: card.favourite ? Theme.brass : Theme.mute;
+                    font-size: 15px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            // The state pill, only while the card is hovered, centred low on the cover.
+            if root.hot && !card.editor: Rectangle {
+                y: root.ah * 0.8 - 32px;
+                width: parent.width;
+                height: 32px;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 32px;
+                        border-radius: 16px;
+                        border-width: 1px;
+                        border-color: root.accent-line;
+                        background: Theme.overlay;
+                        HorizontalLayout {
+                            padding-left: 11px;
+                            padding-right: 14px;
+                            spacing: 7px;
+                            Ico {
+                                d: card.status == 0 ? "M5 12l5 5 9-10" : card.status == 1 ? "M12 3v12M7 10l5 5 5-5M4 20h16" : card.status == 2 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8" : "M12 4a8 8 0 100 16 8 8 0 000-16z";
+                                size: 14px;
+                                weight: 1.8;
+                                color: root.accent;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            Text {
+                                text: root.status-text;
+                                color: Theme.text;
+                                font-size: 12.5px;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // The rating badge, bottom right of the cover.
+            Rectangle {
+                x: parent.width - 42px;
+                y: root.ah - 42px;
+                width: 32px;
+                height: 32px;
+                border-radius: 8px;
+                background: Theme.overlay;
+                Ico {
+                    d: card.draft ? Theme.draft-ring : card.rating == 0 ? "M5 12l5 5 9-10" : card.rating == 1 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v5" : card.rating == 2 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8" : "M8.5 8.5a3.5 3.5 0 117 0c0 2.5-3.5 2.7-3.5 5.5M12 17.4v1.6";
+                    size: 18px;
+                    weight: 2;
+                    color: card.draft ? Theme.mute : card.rating == 0 ? Theme.teal : card.rating == 1 ? Theme.yellow : card.rating == 2 ? Theme.red : Theme.mute;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+            }
+
+            Text {
+                x: 13px;
+                y: root.ah + 12px;
+                width: parent.width - 26px;
+                height: 21px;
+                text: card.name;
+                color: Theme.text;
+                font-size: 14px;
+                font-weight: 500;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            Text {
+                x: 13px;
+                y: root.ah + 42px;
+                width: parent.width - 26px;
+                height: 19px;
+                text: card.meta;
+                color: Theme.mute;
+                font-size: 12.5px;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            // The Profile editor's five badges, equal slots on the bottom edge so a gap lines up down a column.
+            if card.editor: HorizontalLayout {
+                x: 13px;
+                y: parent.height - 14px - 26px;
+                width: parent.width - 26px;
+                height: 26px;
+                spacing: 4px;
+                for b in card.badges: Rectangle {
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: b.tone == 0 ? Theme.teal-line : b.tone == 1 ? Theme.brass-line : b.tone == 2 ? Theme.blue-line : Theme.line;
+                    background: b.tone == 0 ? Theme.teal-bg : b.tone == 1 ? Theme.brass-bg : b.tone == 2 ? Theme.blue-bg : transparent;
+                    opacity: b.tone == 3 ? 0.55 : b.tone == 4 ? 0.3 : 1;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 3px;
+                        Ico {
+                            d: b.d;
+                            size: 14px;
+                            weight: 1.8;
+                            color: b.tone == 0 ? Theme.teal : b.tone == 1 ? Theme.brass : b.tone == 2 ? Theme.blue : Theme.dim;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        if b.count != "": Text {
+                            text: b.count;
+                            color: b.tone == 0 ? Theme.teal : b.tone == 1 ? Theme.brass : Theme.blue;
+                            font-size: 11px;
+                            font-weight: 500;
+                            font-family: "monospace";
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+            if !card.editor: Ico {
+                d: "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11";
+                x: 13px;
+                y: root.ah + 77px;
+                size: 14px;
+                weight: 1.8;
+                color: Theme.mute;
+            }
+            if !card.editor: Text {
+                x: 34px;
+                y: root.ah + 70px;
+                width: parent.width - 47px;
+                height: 22px;
+                text: card.eax;
+                color: card.eax-quiet ? Theme.dim : Theme.mute;
+                font-size: 12.5px;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+        }
+
+        // The extra pixel of the hovered frame, drawn over the face's edge so nothing inside moves. Its outer edge sits 1px
+        // inside the frame, on solid colour, so its soft edge can't mix with the face's own soft edge, which it covers.
+        Rectangle {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            border-radius: 9px;
+            border-width: 2px;
+            border-color: Theme.brass;
+            opacity: root.show-ring && root.hot ? 1 : 0;
+            animate opacity { duration: 140ms; }
+        }
+    }
+
+    ta := TouchArea { }
+}
+
+// One card of the layers page: the real card with only the layers named drawn, hovered by the mouse like any other.
+component LayerCell inherits Rectangle {
+    in property <Card> card;
+    in property <length> cw: 120px;
+    in property <bool> frame: true;
+    in property <bool> face: true;
+    in property <bool> cover: true;
+    in property <bool> ring: true;
+    width: cw + 18px;
+    height: (cw - 4px) * 1.5 + 110px + 14px;
+    CardView {
+        x: 0px;
+        y: 10px;
+        card: root.card;
+        cw: root.cw;
+        show-frame: root.frame;
+        show-face: root.face;
+        show-cover: root.cover;
+        show-ring: root.ring;
+    }
+}
+
+// The editor's rating chips, `from` up to (not including) `to`, so a narrow window can show them
+// as two rows the way the web filter bar's wrapping pills do.
+component EdChips inherits HorizontalLayout {
+    in property <int> from: 0;
+    in property <int> to: 6;
+    in property <int> group;
+    in property <int> n-all;
+    in property <int> n-verified;
+    in property <int> n-playable;
+    in property <int> n-unknown;
+    in property <int> n-unsupported;
+    in property <int> n-draft;
+    callback picked(int);
+    spacing: 8px;
+    if from <= 0 && 0 < to: Chip {
+        label: "All profiles " + root.n-all;
+        icon: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5";
+        on: root.group == 0;
+        clicked => { root.picked(0); }
+    }
+    if from <= 1 && 1 < to: Chip {
+        label: "Verified " + root.n-verified;
+        icon: "M5 12l5 5 9-10";
+        tint: Theme.teal;
+        on: root.group == 1;
+        clicked => { root.picked(1); }
+    }
+    if from <= 2 && 2 < to: Chip {
+        label: "Playable " + root.n-playable;
+        icon: "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v5";
+        tint: Theme.yellow;
+        on: root.group == 2;
+        clicked => { root.picked(2); }
+    }
+    if from <= 3 && 3 < to: Chip {
+        label: "Unknown " + root.n-unknown;
+        icon: "M8.5 8.5a3.5 3.5 0 117 0c0 2.5-3.5 2.7-3.5 5.5M12 17.4v1.6";
+        tint: Theme.mute;
+        on: root.group == 3;
+        clicked => { root.picked(3); }
+    }
+    if from <= 4 && 4 < to: Chip {
+        label: "Unsupported " + root.n-unsupported;
+        icon: "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8";
+        tint: Theme.red;
+        on: root.group == 4;
+        clicked => { root.picked(4); }
+    }
+    if from <= 5 && 5 < to && root.n-draft > 0: Chip {
+        label: "Draft " + root.n-draft;
+        icon: Theme.draft-ring;
+        tint: Theme.mute;
+        on: root.group == 5;
+        clicked => { root.picked(5); }
+    }
+}
+
+export component App inherits Window {
+    title: "EAXhumed";
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    // As tauri.conf.json: the web window can't go below 960 by 600.
+    min-width: 960px;
+    min-height: 600px;
+    background: Theme.bg;
+    default-font-family: "IBM Plex Sans";
+    default-font-size: 14px;
+
+    in property <[CardRow]> rows;
+    in property <int> n-all;
+    in property <int> n-mine;
+    in property <int> n-patched;
+    in property <int> n-fav;
+    in-out property <int> view: 0;
+    in-out property <int> screen: 0;
+    in-out property <int> settings-section: 0;
+    in property <[SettingRow]> library-rows;
+    in property <[SettingRow]> build-rows;
+    in property <[SettingRow]> install-rows;
+    in property <[SourceRow]> sources;
+    in property <[SwatchRow]> dark-themes;
+    in property <[SwatchRow]> light-themes;
+    in property <string> cache-path;
+    in property <[CacheRow]> cache-items;
+    in property <string> cache-total;
+    in property <string> version;
+    callback setting-picked(int, int);
+    callback source-toggled(int);
+    callback theme-picked(int);
+    callback settings-reset();
+    in-out property <length> grid-w: 900px;
+    property <bool> rail: root.width < 1100px;
+    // The page beside the sidebar, less its 28px margins and the Filters and view buttons (about 190px).
+    property <bool> ed-wrap: ed-measure.preferred-width > root.width - (root.rail ? 72px : 232px) - 56px - 190px;
+    // Whole-pixel columns, as lib/grid.ts works them out: at least 190px each with 18px between.
+    out property <int> columns: max(1, Math.floor((grid-w + 18px) / 208px));
+    out property <length> card-w: Math.floor((grid-w - (columns - 1) * 18px) / columns / 1px) * 1px;
+
+    // The Profile editor's grid.
+    in property <[CardRow]> ed-rows;
+    in property <int> n-ed-all;
+    in property <int> n-ed-verified;
+    in property <int> n-ed-playable;
+    in property <int> n-ed-unknown;
+    in property <int> n-ed-unsupported;
+    in property <int> n-ed-draft;
+    in property <string> ed-note;
+    in property <[CardRow]> layer-rows;
+    in property <[string]> layer-captions;
+    in-out property <int> ed-group: 0;
+    in-out property <bool> ed-banner-hidden: false;
+    callback ed-filter-changed(string);
+    callback ed-group-changed(int);
+
+    callback filter-changed(string);
+    callback columns-changed(int);
+    callback view-changed(int);
+    changed columns => {
+        root.columns-changed(self.columns);
+    }
+
+    // Never drawn: how wide the editor's chips want to be on one row decides whether they wrap.
+    ed-measure := EdChips {
+        x: 0px;
+        y: 0px;
+        visible: false;
+        from: 0;
+        to: 6;
+        n-all: root.n-ed-all;
+        n-verified: root.n-ed-verified;
+        n-playable: root.n-ed-playable;
+        n-unknown: root.n-ed-unknown;
+        n-unsupported: root.n-ed-unsupported;
+        n-draft: root.n-ed-draft;
+    }
+
+    HorizontalLayout {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        // Sidebar: 232px, or an icon rail in a narrow window.
+        Rectangle {
+            width: root.rail ? 72px : 232px;
+            background: Theme.sidebar;
+            VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                padding-top: 22px;
+                padding-bottom: 22px;
+                padding-left: root.rail ? 10px : 14px;
+                padding-right: root.rail ? 10px : 14px;
+                spacing: 4px;
+
+                HorizontalLayout {
+                    height: 48px;
+                    padding-left: root.rail ? 0px : 10px;
+                    spacing: 10px;
+                    alignment: root.rail ? center : start;
+                    Rectangle {
+                        y: 0px;
+                        width: 26px;
+                        height: 26px;
+                        border-radius: 8px;
+                        background: @conic-gradient(#866f38 0deg, #7e6936 20deg, #c8a24a 200deg, #866f38 360deg);
+                        Rectangle {
+                            x: 8px;
+                            y: 8px;
+                            width: 10px;
+                            height: 10px;
+                            border-radius: 5px;
+                            background: Theme.sidebar;
+                        }
+                    }
+                    if !root.rail: Text {
+                        y: 0px;
+                        height: 26px;
+                        text: "EAXhumed";
+                        color: Theme.text;
+                        font-size: 15px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+                NavItem {
+                    label: "Library";
+                    icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
+                    active: root.screen == 0;
+                    rail: root.rail;
+                    clicked => {
+                        root.screen = 0;
+                    }
+                }
+                NavItem {
+                    label: "Profile editor";
+                    icon: "M12 21H6V3h8l4 4v3M14 3v4h4M12.5 20.5l.8-3 6.2-6.2 2.2 2.2-6.2 6.2z";
+                    active: root.screen == 2;
+                    rail: root.rail;
+                    clicked => {
+                        root.screen = 2;
+                    }
+                }
+                NavItem {
+                    label: "Tools";
+                    icon: "M3 8h18v12H3zM9 8V5h6v3M3 13h18M11 12v3h2v-3";
+                    rail: root.rail;
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                }
+                NavItem {
+                    active: root.screen == 1;
+                    clicked => {
+                        root.screen = 1;
+                    }
+                    label: "Settings";
+                    icon: "M10.3 2.5h3.4l.5 2.7 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.8.5v3.4l-2.8.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.8h-3.4l-.5-2.8-1.7-.7-2.3 1.6-2.4-2.4 1.6-2.3-.7-1.7-2.7-.5v-3.4l2.7-.5.7-1.7-1.6-2.3 2.4-2.4 2.3 1.6 1.7-.7zM12 8.8a3.2 3.2 0 100 6.4 3.2 3.2 0 000-6.4z";
+                    rail: root.rail;
+                }
+                if !root.rail: Rectangle {
+                    height: 35px;
+                    Rectangle {
+                        height: 1px;
+                        y: 0px;
+                        background: Theme.line;
+                    }
+                    Text {
+                        x: 10px;
+                        y: 12px;
+                        text: "Build 0.1.0";
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                    }
+                }
+            }
+            Rectangle {
+                x: parent.width - 1px;
+                width: 1px;
+                background: Theme.line;
+            }
+        }
+
+        if root.screen == 0: VerticalLayout {
+            // Page header.
+            Rectangle {
+                height: 62px;
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+                Text {
+                    x: 28px;
+                    height: parent.height;
+                    text: "Library";
+                    color: Theme.text;
+                    font-size: 20px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                HorizontalLayout {
+                    padding-right: 28px;
+                    spacing: 10px;
+                    alignment: end;
+                    SearchBox {
+                        placeholder: "Search games";
+                        y: (parent.height - self.height) / 2;
+                        edited(t) => {
+                            root.filter-changed(t);
+                        }
+                    }
+                    IconButton {
+                        icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
+                        y: (parent.height - self.height) / 2;
+                    }
+                    IconButton {
+                        icon: "M12 5v14M5 12h14";
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+            }
+
+            // Filter bar: the view chips, then Filters and the grid/list switch.
+            Rectangle {
+                height: 66px;
+                HorizontalLayout {
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    padding-top: 16px;
+                    padding-bottom: 16px;
+                    spacing: 8px;
+                    Chip {
+                        label: "All games " + root.n-all;
+                        icon: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5";
+                        on: root.view == 0;
+                        clicked => {
+                            root.view = 0;
+                            root.view-changed(0);
+                        }
+                    }
+                    Chip {
+                        label: "My library " + root.n-mine;
+                        icon: "M3 5h18v11H3zM8 20h8M12 16v4";
+                        on: root.view == 1;
+                        clicked => {
+                            root.view = 1;
+                            root.view-changed(1);
+                        }
+                    }
+                    Chip {
+                        label: "Patched " + root.n-patched;
+                        icon: "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11";
+                        on: root.view == 2;
+                        clicked => {
+                            root.view = 2;
+                            root.view-changed(2);
+                        }
+                    }
+                    Chip {
+                        label: "Favourites " + root.n-fav;
+                        icon: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z";
+                        on: root.view == 3;
+                        clicked => {
+                            root.view = 3;
+                            root.view-changed(3);
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    Rectangle {
+                        height: 34px;
+                        width: filters-row.preferred-width;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        filters-row := HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 8px;
+                            Ico {
+                                d: "M3 5h18l-7 8v6l-4-2v-4z";
+                                size: 15px;
+                                weight: 1.8;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            Text {
+                                text: "Filters";
+                                color: Theme.text;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        height: 34px;
+                        ToggleButton {
+                            icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
+                            on: true;
+                            first: true;
+                        }
+                        ToggleButton {
+                            icon: "M4 6h16M4 12h16M4 18h16";
+                        }
+                    }
+                }
+            }
+
+            // The grid, in rows of whole-pixel columns.
+            Rectangle {
+                changed width => {
+                    root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
+                }
+                init => {
+                    root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
+                }
+                // Full width, so the scrollbar sits at the window's edge as the web page's does; the 28px margin is on the rows.
+                ListView {
+                    x: 0px;
+                    y: 4px;
+                    width: parent.width;
+                    height: parent.height - 4px;
+                    for row in root.rows: HorizontalLayout {
+                        spacing: 18px;
+                        padding-left: 28px;
+                        padding-right: 28px;
+                        padding-top: 6px;
+                        padding-bottom: 12px;
+                        alignment: start;
+                        for card in row.items: CardView {
+                            card: card;
+                            cw: root.card-w;
+                        }
+                    }
+                }
+            }
+        }
+        if root.screen == 2: VerticalLayout {
+            // The tip strip: Banner tone="blue" over the page header, dismissed for good.
+            if !root.ed-banner-hidden: Rectangle {
+                height: 46px;
+                background: Theme.blue-bg;
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.blue-line;
+                }
+                HorizontalLayout {
+                    padding-left: 28px;
+                    padding-right: 20px;
+                    spacing: 8px;
+                    Text {
+                        text: "Profile editor";
+                        color: Theme.blue;
+                        font-size: 14px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: "Changes here edit game profiles. Your installed games aren't touched.";
+                        color: Theme.text;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        width: 30px;
+                        border-radius: 8px;
+                        background: dismiss.has-hover ? Theme.panel2 : transparent;
+                        Text {
+                            text: "✕";
+                            color: dismiss.has-hover ? Theme.text : Theme.mute;
+                            font-size: 13px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        dismiss := TouchArea {
+                            clicked => {
+                                root.ed-banner-hidden = true;
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                height: 62px;
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+                Text {
+                    x: 28px;
+                    height: parent.height;
+                    text: "Profile editor";
+                    color: Theme.text;
+                    font-size: 20px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                HorizontalLayout {
+                    padding-right: 28px;
+                    spacing: 10px;
+                    alignment: end;
+                    SearchBox {
+                        placeholder: "Search profiles";
+                        y: (parent.height - self.height) / 2;
+                        edited(t) => {
+                            root.ed-filter-changed(t);
+                        }
+                    }
+                    IconButton {
+                        icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
+                        y: (parent.height - self.height) / 2;
+                    }
+                    IconButton {
+                        icon: "M12 5v14M5 12h14";
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+            }
+            Rectangle {
+                height: root.ed-wrap ? 106px : 66px;
+                HorizontalLayout {
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    padding-top: 16px;
+                    padding-bottom: 16px;
+                    spacing: 8px;
+                    VerticalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        if !root.ed-wrap: EdChips {
+                            from: 0; to: 6;
+                            group: root.ed-group;
+                            n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
+                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft;
+                            picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
+                        }
+                        if root.ed-wrap: EdChips {
+                            from: 0; to: 4;
+                            group: root.ed-group;
+                            n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
+                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft;
+                            picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
+                        }
+                        if root.ed-wrap: EdChips {
+                            from: 4; to: 6;
+                            group: root.ed-group;
+                            n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
+                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft;
+                            picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    Rectangle {
+                        height: 34px;
+                        width: ed-filters-row.preferred-width;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        ed-filters-row := HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 8px;
+                            Ico {
+                                d: "M3 5h18l-7 8v6l-4-2v-4z";
+                                size: 15px;
+                                weight: 1.8;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            Text {
+                                text: "Filters";
+                                color: Theme.text;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        height: 34px;
+                        ToggleButton {
+                            icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
+                            on: true;
+                            first: true;
+                        }
+                        ToggleButton {
+                            icon: "M4 6h16M4 12h16M4 18h10";
+                        }
+                    }
+                }
+            }
+            if root.ed-note != "": HorizontalLayout {
+                padding: 28px;
+                Text {
+                    text: root.ed-note;
+                    color: Theme.mute;
+                    wrap: word-wrap;
+                }
+            }
+            Rectangle {
+                changed width => {
+                    root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
+                }
+                init => {
+                    root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
+                }
+                // Full width, so the scrollbar sits at the window's edge as the web page's does; the 28px margin is on the rows.
+                ListView {
+                    x: 0px;
+                    y: 4px;
+                    width: parent.width;
+                    height: parent.height - 4px;
+                    for row in root.ed-rows: HorizontalLayout {
+                        spacing: 18px;
+                        padding-left: 28px;
+                        padding-right: 28px;
+                        padding-top: 6px;
+                        padding-bottom: 12px;
+                        alignment: start;
+                        for card in row.items: CardView {
+                            card: card;
+                            cw: root.card-w;
+                        }
+                    }
+                }
+            }
+        }
+        if root.screen == 3: VerticalLayout {
+            padding: 24px;
+            spacing: 6px;
+            // Column captions, over the cards, past the label column.
+            HorizontalLayout {
+                height: 34px;
+                padding-left: 170px;
+                for name in ["frame only", "face only", "face + cover", "frame + face + cover", "ring only", "everything"]: Text {
+                    width: 138px;
+                    text: name;
+                    color: Theme.mute;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                }
+            }
+            ListView {
+                for row[i] in root.layer-rows: HorizontalLayout {
+                    height: (120px - 4px) * 1.5 + 110px + 14px;
+                    Text {
+                        width: 170px;
+                        text: root.layer-captions[i];
+                        color: Theme.text;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
+                    for c[col] in row.items: LayerCell {
+                        card: c;
+                        frame: col == 0 || col == 3 || col == 5;
+                        face: col == 1 || col == 2 || col == 3 || col == 5;
+                        cover: col == 2 || col == 3 || col == 5;
+                        ring: col == 4 || col == 5;
+                    }
+                }
+            }
+        }
+        if root.screen == 1: SettingsPage {
+            section <=> root.settings-section;
+            library-rows: root.library-rows;
+            build-rows: root.build-rows;
+            install-rows: root.install-rows;
+            sources: root.sources;
+            dark-themes: root.dark-themes;
+            light-themes: root.light-themes;
+            cache-path: root.cache-path;
+            cache-items: root.cache-items;
+            cache-total: root.cache-total;
+            version: root.version;
+            picked(r, o) => {
+                root.setting-picked(r, o);
+            }
+            source-toggled(i) => {
+                root.source-toggled(i);
+            }
+            theme-picked(i) => {
+                root.theme-picked(i);
+            }
+            reset => {
+                root.settings-reset();
+            }
+        }
+    }
+}

@@ -1,0 +1,351 @@
+// Tokens and the small controls both screens use. Every colour is an in-out property, so a
+// theme is applied by Rust setting them (see apply_theme in main.rs), as themes.css does
+// by swapping the variables.
+export global Theme {
+    in-out property <color> bg: #0f1317;
+    in-out property <color> sidebar: #0b0f12;
+    in-out property <color> panel: #161c22;
+    in-out property <color> panel2: #1b232b;
+    in-out property <color> line: #25303a;
+    in-out property <color> line-strong: #35393e;
+    in-out property <color> text: #e4e9ed;
+    in-out property <color> mute: #8b98a5;
+    in-out property <color> dim: #66707a;
+    in-out property <color> brass: #c8a24a;
+    in-out property <color> brass-line: #55492a;
+    in-out property <color> teal: #3fb8a6;
+    in-out property <color> teal-line: #21524d;
+    in-out property <color> red: #e0705a;
+    in-out property <color> red-line: #5e3630;
+    in-out property <color> warn: #d9825b;
+    in-out property <color> yellow: #e8bc3a;
+    in-out property <color> overlay: #0b0f12cc;
+    in-out property <color> on-accent: #1a1405;
+    // The Profile editor's badges: the blue accent and the faint fills tokens.css mixes from them.
+    in-out property <color> blue: #6fa8ff;
+    in-out property <color> blue-line: #2f4767;
+    in-out property <color> blue-bg: #121b26;
+    in-out property <color> teal-bg: #12201f;
+    in-out property <color> brass-bg: #1d1f1d;
+    // The draft mark: a circle drawn as eight dashes, because a Path can't dash its stroke.
+    out property <string> draft-ring: "M20.00 12.00A8 8 0 0 1 19.39 15.06M17.66 17.66A8 8 0 0 1 15.06 19.39M12.00 20.00A8 8 0 0 1 8.94 19.39M6.34 17.66A8 8 0 0 1 4.61 15.06M4.00 12.00A8 8 0 0 1 4.61 8.94M6.34 6.34A8 8 0 0 1 8.94 4.61M12.00 4.00A8 8 0 0 1 15.06 4.61M17.66 6.34A8 8 0 0 1 19.39 8.94";
+}
+
+// An outline icon on a 24 by 24 grid, as components/ui/Icon.svelte draws it.
+export component Ico inherits Path {
+    in property <string> d;
+    in property <length> size: 16px;
+    in property <float> weight: 1.7;
+    in property <brush> color: Theme.text;
+    width: size;
+    height: size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: d;
+    fill: transparent;
+    stroke: color;
+    stroke-width: weight * size / 24;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+// components/ui/Button.svelte: kind 0 default, 1 primary, 2 danger.
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <int> kind: 0;
+    in property <bool> disabled;
+    callback clicked();
+    height: 34px;
+    width: label.preferred-width + 28px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: kind == 1 ? Theme.brass : Theme.line;
+    background: kind == 1 ? Theme.brass : ta.has-hover && !disabled ? Theme.panel2 : Theme.panel;
+    opacity: disabled ? 0.5 : 1;
+    ta := TouchArea {
+        enabled: !root.disabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+    label := Text {
+        text: root.text;
+        color: kind == 1 ? Theme.on-accent : kind == 2 ? Theme.warn : Theme.text;
+        font-size: 13px;
+        font-weight: kind == 1 ? 600 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// components/ui/Toggle.svelte
+export component Toggle inherits Rectangle {
+    in property <bool> checked;
+    callback toggled();
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: checked ? Theme.teal : Theme.line-strong;
+    animate background { duration: 120ms; }
+    TouchArea {
+        clicked => {
+            root.toggled();
+        }
+    }
+    Rectangle {
+        x: root.checked ? 19px : 3px;
+        y: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: root.checked ? Theme.on-accent : Theme.mute;
+        animate x { duration: 120ms; }
+    }
+}
+
+// components/ui/Segmented.svelte
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    callback picked(int);
+    height: 32px;
+    width: row.preferred-width;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    clip: true;
+    row := HorizontalLayout {
+        for o[i] in root.options: Rectangle {
+            width: t.preferred-width + 28px;
+            background: i == root.selected ? Theme.brass : transparent;
+            if i > 0: Rectangle {
+                x: 0px;
+                width: 1px;
+                background: Theme.line;
+            }
+            TouchArea {
+                clicked => {
+                    root.picked(i);
+                }
+            }
+            t := Text {
+                text: o;
+                color: i == root.selected ? Theme.on-accent : Theme.mute;
+                font-size: 13px;
+                font-weight: i == root.selected ? 600 : 400;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// components/ui/Select.svelte: a dropdown drawn in the theme's colours.
+export component Select inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    in property <string> widest;
+    callback picked(int);
+    height: 34px;
+    width: max(180px, measure.preferred-width + 40px);
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.line-strong : Theme.line;
+    background: Theme.panel;
+    ta := TouchArea {
+        clicked => {
+            popup.show();
+        }
+    }
+    measure := Text {
+        text: root.widest;
+        font-size: 14px;
+        opacity: 0;
+    }
+    Text {
+        x: 10px;
+        width: parent.width - 40px;
+        height: parent.height;
+        text: root.options[root.selected];
+        color: Theme.text;
+        font-size: 14px;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    Path {
+        x: parent.width - 21px;
+        y: (parent.height - 6px) / 2;
+        width: 10px;
+        height: 6px;
+        viewbox-width: 10;
+        viewbox-height: 6;
+        commands: "M1 1l4 4 4-4";
+        stroke: #8a96a3;
+        stroke-width: 1.5px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
+    }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: root.width;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.panel;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            VerticalLayout {
+                padding: 4px;
+                for o[i] in root.options: Rectangle {
+                    height: 32px;
+                    border-radius: 6px;
+                    background: item.has-hover ? Theme.panel2 : transparent;
+                    item := TouchArea {
+                        clicked => {
+                            root.picked(i);
+                            popup.close();
+                        }
+                    }
+                    Text {
+                        x: 10px;
+                        text: o;
+                        color: i == root.selected ? Theme.brass : Theme.text;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A text box: the focus ring is the border turning brass, as tokens.css does it.
+export component TextField inherits Rectangle {
+    in property <string> placeholder;
+    in property <bool> password;
+    in-out property <string> text <=> ti.text;
+    callback edited(string);
+    callback accepted(string);
+    height: 34px;
+    min-width: 160px;
+    border-radius: 8px;
+    border-width: ti.has-focus ? 2px : 1px;
+    border-color: ti.has-focus ? Theme.brass : Theme.line;
+    background: Theme.panel;
+    ti := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        vertical-alignment: center;
+        font-size: 14px;
+        color: Theme.text;
+        input-type: root.password ? InputType.password : InputType.text;
+        selection-background-color: #c8a24a59;
+        edited => {
+            root.edited(self.text);
+        }
+        accepted => {
+            root.accepted(self.text);
+        }
+    }
+    if ti.text == "": Text {
+        x: 10px;
+        height: parent.height;
+        text: root.placeholder;
+        color: Theme.dim;
+        font-size: 14px;
+        vertical-alignment: center;
+    }
+}
+
+// components/ui/Card.svelte: a panel with 18px 20px of padding around its rows.
+export component Card inherits Rectangle {
+    height: inner.preferred-height;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    inner := VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 18px;
+        padding-bottom: 18px;
+        @children
+    }
+}
+
+// components/ui/Section.svelte: a heading over its content.
+export component Section inherits VerticalLayout {
+    in property <string> title;
+    spacing: 10px;
+    Text {
+        text: root.title;
+        color: Theme.text;
+        font-size: 15px;
+        font-weight: 600;
+    }
+    @children
+}
+
+// components/ui/Row.svelte: a label and its hint on the left, the control on the right.
+// `hint-longest` holds the room for the longest hint so the row doesn't change height as the choice changes.
+export component Row inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in property <string> hint-longest;
+    in property <bool> first;
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding-top: 9px;
+        padding-bottom: 9px;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: root.label;
+                    color: root.hint != "" ? Theme.text : Theme.mute;
+                    font-weight: root.hint != "" ? 500 : 400;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.hint != "": Rectangle {
+                    // The invisible longest hint sits in a layout, so it gets the column's width and wraps
+                    // as it will; the shown hint is laid over it.
+                    VerticalLayout {
+                        Text {
+                            text: root.hint-longest != "" ? root.hint-longest : root.hint;
+                            opacity: 0;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                        }
+                    }
+                    Text {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        text: root.hint;
+                        color: Theme.mute;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                alignment: end;
+                spacing: 10px;
+                @children
+            }
+        }
+    }
+    if !root.first: Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.line;
+    }
+}

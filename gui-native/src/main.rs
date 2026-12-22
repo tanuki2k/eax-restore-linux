@@ -1,0 +1,985 @@
+//! Throwaway spike: the Library screen in Slint, fed by the real `core/` scan.
+//! Read-only: it never writes to a game folder, the prefs file or the database.
+//!
+//!   cargo run --release              the window
+//!   cargo run --release -- --bench   scan + decode every cover, print timings, exit
+//!   SLINT_DEBUG_PERFORMANCE=refresh_lazy,console cargo run --release   frame timings in the terminal
+
+use eax_restore::db::{Compat, Database};
+use eax_restore::games::{self, Status};
+use eax_restore::library::{installed_games_file, tilde, SOURCES};
+use eax_restore::prefs::Prefs;
+use eax_restore::prefs_fields::{Field, FIELDS};
+use slint::{
+    Color, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode, VecModel,
+};
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+mod editor;
+mod themes;
+use themes::{T, THEMES};
+
+slint::include_modules!();
+
+/// The game database, so the binary runs on a machine that doesn't have the repository.
+const EMBEDDED_DB: &str = include_str!("../../game-database.json");
+const SYSTEM: usize = 1000;
+
+const THUMB: (u32, u32) = (285, 428);
+
+#[derive(Clone)]
+struct Meta {
+    name: String,
+    meta: String,
+    eax: String,
+    eax_quiet: bool,
+    via: String,
+    rating: i32,
+    status: i32,
+    steam: Option<u64>,
+    hue: f32,
+}
+
+struct Item {
+    meta: Meta,
+    cover: Option<SharedPixelBuffer<Rgba8Pixel>>,
+}
+
+#[derive(Default)]
+struct State {
+    items: Vec<Item>,
+    filter: String,
+    view: i32,
+    columns: usize,
+    dirty: bool,
+}
+
+/// One Profile editor card: the profile and its cover, shared between copies when `EAX_NATIVE_ED_COPIES` repeats the list.
+struct EdItem {
+    profile: std::rc::Rc<editor::Profile>,
+    cover: Option<SharedPixelBuffer<Rgba8Pixel>>,
+    hue: f32,
+}
+
+#[derive(Default)]
+struct EdState {
+    items: Vec<EdItem>,
+    filter: String,
+    group: i32,
+    dirty: bool,
+}
+
+thread_local! {
+    static ED: RefCell<EdState> = RefCell::new(EdState::default());
+    static STATE: RefCell<State> = RefCell::new(State { columns: 4, ..State::default() });
+    // The settings screen's state lives in this window only: nothing is read from or written to the real prefs file.
+    static PREFS: RefCell<Prefs> = RefCell::new(Prefs::default());
+    static SOURCE_ON: RefCell<Vec<bool>> = RefCell::new(vec![true; SOURCES.len()]);
+    static THEME: Cell<usize> = const { Cell::new(0) };
+}
+
+fn home() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").expect("HOME is set"))
+}
+
+/// Cover.svelte's `hue()`: the same name always gets the same gradient.
+fn hue(name: &str) -> f32 {
+    let mut h: u32 = 0;
+    for c in name.encode_utf16() {
+        h = (h * 31 + u32::from(c)) % 360;
+    }
+    h as f32
+}
+
+fn hsl(h: f32, s: f32, l: f32) -> Color {
+    let a = s * l.min(1.0 - l);
+    let f = |n: f32| {
+        let k = (n + h / 30.0) % 12.0;
+        l - a * (k - 3.0).min(9.0 - k).clamp(-1.0, 1.0)
+    };
+    let b = |v: f32| (v * 255.0).round() as u8;
+    Color::from_rgb_u8(b(f(0.0)), b(f(8.0)), b(f(4.0)))
+}
+
+fn scan(home: &Path) -> Vec<Meta> {
+    let db = match std::env::var_os("EAX_NATIVE_DB") {
+        Some(p) => Database::load(Path::new(&p)).expect("the game database loads"),
+        None => Database::parse(EMBEDDED_DB).expect("the bundled game database parses"),
+    };
+    let mut metas: Vec<Meta> = games::build(&db, home, &installed_games_file(home))
+        .into_iter()
+        .map(|e| {
+            let rating = match games::entry_compat(&e) {
+                Compat::Verified => 0,
+                Compat::Playable => 1,
+                Compat::Unsupported => 2,
+                _ => 3,
+            };
+            let status = match e.status {
+                Status::Installed | Status::Manual => 0,
+                Status::OnThisPc if rating == 2 => 2,
+                Status::OnThisPc => 1,
+                Status::NotOnThisPc => 3,
+            };
+            let g = e.game.as_ref();
+            let year: String = g
+                .map(|g| g.released.chars().take(4).collect())
+                .unwrap_or_default();
+            let api = match g.map(|g| g.eax.api.as_str()) {
+                Some("directsound3d") => "DirectSound3D",
+                Some("openal") => "OpenAL",
+                Some(other) => other,
+                None => "",
+            };
+            let versions: Vec<String> = g
+                .map(|g| {
+                    g.eax
+                        .versions
+                        .iter()
+                        .map(|v| v.trim_end_matches(".0").to_string())
+                        .collect()
+                })
+                .unwrap_or_default();
+            Meta {
+                meta: [year.as_str(), api]
+                    .iter()
+                    .filter(|s| !s.is_empty())
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(" · "),
+                eax_quiet: versions.is_empty(),
+                eax: if versions.is_empty() {
+                    "EAX version not listed".into()
+                } else {
+                    format!("EAX {}", versions.join(", "))
+                },
+                via: e.via.unwrap_or_default().to_string(),
+                steam: g
+                    .and_then(|g| g.stores.steam.as_ref())
+                    .map(|s| s.id)
+                    .filter(|id| *id != 0),
+                hue: hue(&e.name),
+                rating,
+                status,
+                name: e.name,
+            }
+        })
+        .collect();
+    metas.sort_by_key(|m| m.name.to_lowercase());
+    metas
+}
+
+/// Steam keeps a game's art in `librarycache/<id>/`, newer clients one folder deeper.
+fn cover_path(home: &Path, id: u64) -> Option<PathBuf> {
+    for base in [".steam/steam", ".local/share/Steam"] {
+        let dir = home
+            .join(base)
+            .join("appcache/librarycache")
+            .join(id.to_string());
+        let flat = dir.join("library_600x900.jpg");
+        if flat.is_file() {
+            return Some(flat);
+        }
+        for sub in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let p = sub.path().join("library_600x900.jpg");
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+/// Resized once, and greyed here for a game that isn't on this PC (as the web card's
+/// `muted` does), so the window never applies a filter per card.
+fn decode(home: &Path, m: &Meta) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let path = cover_path(home, m.steam?)?;
+    let mut img = image::open(path).ok()?.thumbnail(THUMB.0, THUMB.1);
+    if m.status == 3 {
+        img = img.grayscale();
+    }
+    let rgba = img.to_rgba8();
+    Some(SharedPixelBuffer::clone_from_slice(
+        rgba.as_raw(),
+        rgba.width(),
+        rgba.height(),
+    ))
+}
+
+/// The cards a view lists, as lib/filter.ts's `applyFilters` picks them (no favourites yet).
+fn in_view(view: i32, status: i32) -> bool {
+    match view {
+        1 => status != 3,
+        2 => status == 0,
+        3 => false,
+        _ => true,
+    }
+}
+
+fn regroup(app: &App) {
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let needle = s.filter.to_lowercase();
+        let count = |v: i32| s.items.iter().filter(|i| in_view(v, i.meta.status)).count() as i32;
+        app.set_n_all(count(0));
+        app.set_n_mine(count(1));
+        app.set_n_patched(count(2));
+        app.set_n_fav(count(3));
+        let shown: Vec<Card> = s
+            .items
+            .iter()
+            .filter(|i| {
+                in_view(s.view, i.meta.status)
+                    && (needle.is_empty() || i.meta.name.to_lowercase().contains(&needle))
+            })
+            .map(|i| Card {
+                name: SharedString::from(i.meta.name.as_str()),
+                meta: SharedString::from(i.meta.meta.as_str()),
+                eax: SharedString::from(i.meta.eax.as_str()),
+                eax_quiet: i.meta.eax_quiet,
+                via: SharedString::from(i.meta.via.as_str()),
+                rating: i.meta.rating,
+                status: i.meta.status,
+                favourite: false,
+                has_cover: i.cover.is_some(),
+                cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
+                grad_a: hsl(i.meta.hue, 0.30, 0.22),
+                grad_b: hsl(i.meta.hue, 0.35, 0.09),
+                ..Default::default()
+            })
+            .collect();
+        let rows: Vec<CardRow> = shown
+            .chunks(s.columns.max(1))
+            .map(|c| CardRow {
+                items: ModelRc::new(VecModel::from(c.to_vec())),
+            })
+            .collect();
+        app.set_rows(ModelRc::new(VecModel::from(rows)));
+        s.dirty = false;
+    });
+}
+
+/// Decodes every cover on all cores, handing each to `done(index, buffer)` as it's ready.
+fn decode_all(
+    home: &Path,
+    metas: &[Meta],
+    done: impl Fn(usize, SharedPixelBuffer<Rgba8Pixel>) + Sync,
+) -> usize {
+    let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let count = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|sc| {
+        for w in 0..workers {
+            let (done, count) = (&done, &count);
+            sc.spawn(move || {
+                for i in (w..metas.len()).step_by(workers) {
+                    if let Some(buf) = decode(home, &metas[i]) {
+                        count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        done(i, buf);
+                    }
+                }
+            });
+        }
+    });
+    count.into_inner()
+}
+
+/// The Profile editor's cards for the chip and search in force, in rows of `columns`.
+fn regroup_ed(app: &App) {
+    let columns = STATE.with(|s| s.borrow().columns.max(1));
+    ED.with(|e| {
+        let mut e = e.borrow_mut();
+        let in_group = |g: i32, p: &editor::Profile| g == 0 || p.group == g;
+        let count = |g: i32| e.items.iter().filter(|i| in_group(g, &i.profile)).count() as i32;
+        app.set_n_ed_all(count(0));
+        app.set_n_ed_verified(count(1));
+        app.set_n_ed_playable(count(2));
+        app.set_n_ed_unknown(count(3));
+        app.set_n_ed_unsupported(count(4));
+        app.set_n_ed_draft(count(5));
+        let needle = e.filter.to_lowercase();
+        let shown: Vec<Card> = e
+            .items
+            .iter()
+            .filter(|i| {
+                in_group(e.group, &i.profile)
+                    && (needle.is_empty() || i.profile.name.to_lowercase().contains(&needle))
+            })
+            .map(|i| {
+                let p = &i.profile;
+                Card {
+                    editor: true,
+                    draft: p.draft,
+                    badges: ModelRc::new(VecModel::from(
+                        p.badges
+                            .iter()
+                            .map(|b| Badge {
+                                d: b.d.into(),
+                                tone: b.tone,
+                                count: b.count.as_str().into(),
+                            })
+                            .collect::<Vec<_>>(),
+                    )),
+                    name: SharedString::from(p.name.as_str()),
+                    meta: SharedString::from(p.meta.as_str()),
+                    via: SharedString::from(p.via.as_str()),
+                    rating: p.rating,
+                    has_cover: i.cover.is_some(),
+                    cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
+                    grad_a: hsl(i.hue, 0.30, 0.22),
+                    grad_b: hsl(i.hue, 0.35, 0.09),
+                    ..Default::default()
+                }
+            })
+            .collect();
+        let rows: Vec<CardRow> = shown
+            .chunks(columns)
+            .map(|c| CardRow {
+                items: ModelRc::new(VecModel::from(c.to_vec())),
+            })
+            .collect();
+        app.set_ed_rows(ModelRc::new(VecModel::from(rows)));
+        e.dirty = false;
+    });
+}
+
+/// The editor's cover, resized once and greyed for a draft (the web card's `muted`).
+fn ed_thumb(path: &Path, grey: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let mut img = image::open(path).ok()?.thumbnail(THUMB.0, THUMB.1);
+    if grey {
+        img = img.grayscale();
+    }
+    let rgba = img.to_rgba8();
+    Some(SharedPixelBuffer::clone_from_slice(
+        rgba.as_raw(),
+        rgba.width(),
+        rgba.height(),
+    ))
+}
+
+// ---- Settings screen -------------------------------------------------------------------
+
+/// strings.ts's `settings.short`: the segmented choices' short names. Dropdowns say only "Latest".
+fn short(field: Field, label: &str, segmented: bool) -> String {
+    if label.starts_with("Latest") {
+        return "Latest".into();
+    }
+    if !segmented {
+        return label.into();
+    }
+    match (field, label) {
+        (Field::Override, "Launcher settings") => "Launcher",
+        (Field::Override, "The prefix's registry") => "Registry",
+        (Field::Override, "I'll set it myself") => "I'll set it",
+        (Field::Vcrun, "Install it if it's missing") => "Install if missing",
+        _ => label,
+    }
+    .into()
+}
+
+/// The six rows come from core/'s own definitions, so their titles, options and help are the real ones.
+fn setting_models(app: &App) {
+    let [lib, builds, installs] = PREFS.with(|p| {
+        let p = p.borrow();
+        let mut out: [Vec<SettingRow>; 3] = Default::default();
+        for (i, f) in FIELDS.iter().enumerate() {
+            let opts = f.options(&p, None);
+            let segmented = opts.len() <= 4;
+            let sel = f.get(&p, None);
+            let longest = opts
+                .iter()
+                .map(|o| o.help.as_str())
+                .max_by_key(|h| h.chars().count())
+                .unwrap_or("");
+            let row = SettingRow {
+                title: f.title().into(),
+                hint: opts
+                    .get(sel)
+                    .map(|o| o.help.clone())
+                    .unwrap_or_default()
+                    .into(),
+                hint_longest: longest.into(),
+                widest: opts
+                    .iter()
+                    .map(|o| short(*f, &o.label, segmented))
+                    .max_by_key(|l| l.chars().count())
+                    .unwrap_or_default()
+                    .into(),
+                options: ModelRc::new(VecModel::from(
+                    opts.iter()
+                        .map(|o| SharedString::from(short(*f, &o.label, segmented)))
+                        .collect::<Vec<_>>(),
+                )),
+                selected: sel as i32,
+                index: i as i32,
+            };
+            let group = match f {
+                Field::View => 0,
+                Field::DsoalBuild | Field::OpenalBuild => 1,
+                _ => 2,
+            };
+            out[group].push(row);
+        }
+        out
+    });
+    app.set_library_rows(ModelRc::new(VecModel::from(lib)));
+    app.set_build_rows(ModelRc::new(VecModel::from(builds)));
+    app.set_install_rows(ModelRc::new(VecModel::from(installs)));
+}
+
+fn source_model(app: &App) {
+    let on = SOURCE_ON.with(|s| s.borrow().clone());
+    let rows: Vec<SourceRow> = SOURCES
+        .iter()
+        .zip(on)
+        .map(|((_, label), on)| SourceRow {
+            label: (*label).into(),
+            on,
+        })
+        .collect();
+    app.set_sources(ModelRc::new(VecModel::from(rows)));
+}
+
+fn rgb(h: &str) -> [f32; 3] {
+    let v =
+        |i: usize| f32::from(u8::from_str_radix(h.get(i..i + 2).unwrap_or("00"), 16).unwrap_or(0));
+    [v(1), v(3), v(5)]
+}
+
+fn color(h: &str) -> Color {
+    let c = rgb(h);
+    Color::from_rgb_u8(c[0] as u8, c[1] as u8, c[2] as u8)
+}
+
+/// CSS `color-mix(in srgb, a t%, b)`, which tokens.css uses for its tints.
+fn mix(a: &str, b: &str, t: f32) -> Color {
+    let (a, b) = (rgb(a), rgb(b));
+    let m = |i: usize| (a[i] * t + b[i] * (1.0 - t)).round() as u8;
+    Color::from_rgb_u8(m(0), m(1), m(2))
+}
+
+fn apply_theme(app: &App, t: &T) {
+    let g = app.global::<Theme>();
+    g.set_bg(color(t.bg));
+    g.set_sidebar(color(t.sidebar));
+    g.set_panel(color(t.panel));
+    g.set_panel2(color(t.panel2));
+    g.set_line(color(t.line));
+    g.set_text(color(t.text));
+    g.set_mute(color(t.mute));
+    g.set_brass(color(t.brass));
+    g.set_teal(color(t.teal));
+    g.set_red(color(t.red));
+    g.set_warn(color(t.warn));
+    g.set_on_accent(color(t.on_accent));
+    g.set_line_strong(mix(t.text, t.bg, 0.18));
+    g.set_dim(mix(t.mute, t.bg, 0.70));
+    g.set_brass_line(mix(t.brass, t.bg, 0.38));
+    g.set_teal_line(mix(t.teal, t.bg, 0.38));
+    g.set_red_line(mix(t.red, t.bg, 0.38));
+    g.set_blue(color(t.blue));
+    g.set_blue_line(mix(t.blue, t.bg, 0.38));
+    g.set_blue_bg(mix(t.blue, t.bg, 0.08));
+    g.set_teal_bg(mix(t.teal, t.bg, 0.10));
+    g.set_brass_bg(mix(t.brass, t.bg, 0.10));
+    let s = rgb(t.sidebar);
+    g.set_overlay(Color::from_argb_u8(
+        0xcc, s[0] as u8, s[1] as u8, s[2] as u8,
+    ));
+}
+
+fn swatch_models(app: &App) {
+    let cur = THEME.with(Cell::get);
+    let mk = |id: usize| {
+        let t = &THEMES[id];
+        Swatch {
+            id: id as i32,
+            name: t.name.into(),
+            bg: color(t.bg),
+            panel: color(t.panel),
+            accent: color(t.brass),
+            text: color(t.text),
+            on_accent: color(t.on_accent),
+            system: false,
+            light_bg: color(t.bg),
+            light_accent: color(t.brass),
+            light_on: color(t.on_accent),
+            selected: cur == id,
+        }
+    };
+    let sorted = |dark: bool| {
+        let mut ids: Vec<usize> = (0..THEMES.len())
+            .filter(|i| THEMES[*i].dark == dark)
+            .collect();
+        ids.sort_by_key(|i| THEMES[*i].name);
+        ids
+    };
+    let mut dark: Vec<Swatch> = sorted(true).into_iter().map(mk).collect();
+    let (d, l) = (
+        &THEMES[0],
+        THEMES
+            .iter()
+            .find(|t| t.id == "profiler-light")
+            .unwrap_or(&THEMES[0]),
+    );
+    dark.push(Swatch {
+        id: SYSTEM as i32,
+        name: "Match my system".into(),
+        bg: color(d.bg),
+        panel: color(d.panel),
+        accent: color(d.brass),
+        text: color(d.text),
+        on_accent: color(d.on_accent),
+        system: true,
+        light_bg: color(l.bg),
+        light_accent: color(l.brass),
+        light_on: color(l.on_accent),
+        selected: cur == SYSTEM,
+    });
+    let light: Vec<Swatch> = sorted(false).into_iter().map(mk).collect();
+    let rows = |v: Vec<Swatch>| -> ModelRc<SwatchRow> {
+        ModelRc::new(VecModel::from(
+            v.chunks(4)
+                .map(|c| SwatchRow {
+                    items: ModelRc::new(VecModel::from(c.to_vec())),
+                })
+                .collect::<Vec<_>>(),
+        ))
+    };
+    app.set_dark_themes(rows(dark));
+    app.set_light_themes(rows(light));
+}
+
+fn dir_size(p: &Path) -> u64 {
+    match std::fs::symlink_metadata(p) {
+        Ok(m) if m.is_dir() => std::fs::read_dir(p)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| dir_size(&e.path()))
+            .sum(),
+        Ok(m) => m.len(),
+        Err(_) => 0,
+    }
+}
+
+fn bytes(n: u64) -> String {
+    let (mut v, mut i) = (n as f64, 0);
+    while v >= 1024.0 && i < 3 {
+        v /= 1024.0;
+        i += 1;
+    }
+    if i == 0 {
+        format!("{n} B")
+    } else {
+        format!("{v:.1} {}", ["B", "KB", "MB", "GB"][i])
+    }
+}
+
+/// Read-only: lists what is in the cache folder and how big it is.
+fn cache_models(app: &App, home: &Path) {
+    let dir = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".cache"))
+        .join("eax-restore-linux");
+    let mut items: Vec<(String, u64)> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| {
+            (
+                e.file_name().to_string_lossy().into_owned(),
+                dir_size(&e.path()),
+            )
+        })
+        .collect();
+    items.sort();
+    app.set_cache_path(SharedString::from(tilde(&dir, home)));
+    app.set_cache_total(SharedString::from(bytes(items.iter().map(|i| i.1).sum())));
+    let rows: Vec<CacheRow> = items
+        .into_iter()
+        .map(|(l, n)| CacheRow {
+            label: l.into(),
+            size: bytes(n).into(),
+        })
+        .collect();
+    app.set_cache_items(ModelRc::new(VecModel::from(rows)));
+}
+
+fn wire_settings(app: &App, home: &Path) {
+    setting_models(app);
+    source_model(app);
+    swatch_models(app);
+    cache_models(app, home);
+    app.set_version("EAXhumed 0.1.0 (native spike)".into());
+
+    let weak = app.as_weak();
+    app.on_setting_picked(move |field, opt| {
+        PREFS.with(|p| FIELDS[field as usize].set(&mut p.borrow_mut(), opt as usize, None));
+        if let Some(a) = weak.upgrade() {
+            setting_models(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_settings_reset(move || {
+        PREFS.with(|p| *p.borrow_mut() = Prefs::default());
+        if let Some(a) = weak.upgrade() {
+            setting_models(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_source_toggled(move |i| {
+        SOURCE_ON.with(|s| {
+            if let Some(v) = s.borrow_mut().get_mut(i as usize) {
+                *v = !*v;
+            }
+        });
+        if let Some(a) = weak.upgrade() {
+            source_model(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_theme_picked(move |id| {
+        let id = id as usize;
+        THEME.with(|t| t.set(id));
+        if let Some(a) = weak.upgrade() {
+            apply_theme(
+                &a,
+                if id == SYSTEM {
+                    &THEMES[0]
+                } else {
+                    &THEMES[id]
+                },
+            );
+            swatch_models(&a);
+        }
+    });
+}
+
+/// How bright the four corners of a cover are, 0 to 255: the part of the art the card's edge sits against.
+fn corner_luma(buf: &SharedPixelBuffer<Rgba8Pixel>) -> f32 {
+    let (w, h) = (buf.width() as usize, buf.height() as usize);
+    let px = buf.as_slice();
+    let (mut sum, mut n) = (0.0f32, 0.0f32);
+    for (x0, y0) in [(0, 0), (w - 24, 0), (0, h - 24), (w - 24, h - 24)] {
+        for y in y0..y0 + 24 {
+            for x in x0..x0 + 24 {
+                let p = px[y * w + x];
+                sum += 0.2126 * f32::from(p.r) + 0.7152 * f32::from(p.g) + 0.0722 * f32::from(p.b);
+                n += 1.0;
+            }
+        }
+    }
+    sum / n
+}
+
+/// EAX_NATIVE_THEME=<theme id> starts the window in that theme (for looking at one, not saved anywhere).
+fn theme_from_env(app: &App) {
+    if let Ok(id) = std::env::var("EAX_NATIVE_THEME") {
+        match THEMES.iter().find(|t| t.id == id) {
+            Some(t) => apply_theme(app, t),
+            None => eprintln!("no theme called {id}"),
+        }
+    }
+}
+
+fn bench() {
+    let home = home();
+    let t = Instant::now();
+    let metas = scan(&home);
+    println!("scan: {} games in {:?}", metas.len(), t.elapsed());
+    let t = Instant::now();
+    let n = decode_all(&home, &metas, |_, _| {});
+    println!("covers: {n} decoded in {:?}", t.elapsed());
+}
+
+/// `--layers out.png`: the card's layers on one page, saved from the window's own pixels.
+/// `--layers` alone leaves the page open to look at (and hover) instead.
+fn layers(out: Option<&str>) {
+    let home = home();
+    let app = App::new().expect("a window opens");
+    theme_from_env(&app);
+    app.set_screen(3);
+    // Covers ranked by how bright their corners are, where the card's edge meets them.
+    let data = editor::data_dir(&home);
+    let profiles = editor::load(&data);
+    let mut found: Vec<(f32, &editor::Profile, SharedPixelBuffer<Rgba8Pixel>)> = Vec::new();
+    for p in profiles.iter().filter(|p| !p.draft) {
+        let Some(path) = editor::cover(&home, p, |id| cover_path(&home, id)) else {
+            continue;
+        };
+        let Some(buf) = ed_thumb(&path, false) else {
+            continue;
+        };
+        found.push((corner_luma(&buf), p, buf));
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let card = |(luma, p, buf): &(f32, &editor::Profile, SharedPixelBuffer<Rgba8Pixel>)| {
+        eprintln!("{:5.1}  {}", luma, p.name);
+        Card {
+            editor: true,
+            name: SharedString::from(p.name.as_str()),
+            meta: SharedString::from(p.meta.as_str()),
+            via: SharedString::from(p.via.as_str()),
+            rating: p.rating,
+            badges: ModelRc::new(VecModel::from(
+                p.badges
+                    .iter()
+                    .map(|b| Badge {
+                        d: b.d.into(),
+                        tone: b.tone,
+                        count: b.count.as_str().into(),
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+            has_cover: true,
+            cover: Image::from_rgba8(buf.clone()),
+            ..Default::default()
+        }
+    };
+    // Eight covers spread evenly across the range, leaving out the solid black and solid white ones, each as six copies of one card for the six columns.
+    let mid: Vec<&(f32, &editor::Profile, SharedPixelBuffer<Rgba8Pixel>)> =
+        found.iter().filter(|f| f.0 > 12.0 && f.0 < 240.0).collect();
+    // The cover nearest each target brightness, so a library full of dark art still shows the light end.
+    let mut picks: Vec<&(f32, &editor::Profile, SharedPixelBuffer<Rgba8Pixel>)> = Vec::new();
+    for target in [15.0f32, 45.0, 75.0, 105.0, 135.0, 165.0, 195.0, 225.0] {
+        let best = mid
+            .iter()
+            .filter(|f| !picks.iter().any(|p| std::ptr::eq(*p, **f)))
+            .min_by(|a, b| (a.0 - target).abs().total_cmp(&(b.0 - target).abs()));
+        if let Some(f) = best {
+            picks.push(*f);
+        }
+    }
+    picks.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let rows: Vec<CardRow> = picks
+        .iter()
+        .map(|f| CardRow {
+            items: ModelRc::new(VecModel::from(vec![card(f); 6])),
+        })
+        .collect();
+    let captions: Vec<SharedString> = picks
+        .iter()
+        .map(|f| SharedString::from(format!("{}\ncorner brightness {:.0}", f.1.name, f.0)))
+        .collect();
+    app.set_layer_rows(ModelRc::new(VecModel::from(rows)));
+    app.set_layer_captions(ModelRc::new(VecModel::from(captions)));
+    let Some(out) = out else {
+        return app.run().expect("the window runs");
+    };
+    app.show().expect("the window shows");
+    let weak = app.as_weak();
+    let out = out.to_string();
+    let timer = Timer::default();
+    timer.start(
+        TimerMode::SingleShot,
+        Duration::from_millis(1500),
+        move || {
+            if let Some(a) = weak.upgrade() {
+                let snap = a.window().take_snapshot().expect("a snapshot");
+                image::RgbaImage::from_raw(snap.width(), snap.height(), snap.as_bytes().to_vec())
+                    .expect("the pixels fit")
+                    .save(&out)
+                    .expect("the PNG saves");
+                eprintln!("saved {} ({}x{})", out, snap.width(), snap.height());
+            }
+            let _ = slint::quit_event_loop();
+        },
+    );
+    slint::run_event_loop().expect("the loop runs");
+}
+
+fn main() {
+    if std::env::args().any(|a| a == "--bench") {
+        return bench();
+    }
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--layers") {
+        return layers(args.get(i + 1).map(String::as_str));
+    }
+    let app = App::new().expect("a window opens");
+    wire_settings(&app, &home());
+    theme_from_env(&app);
+    // For screenshots: EAX_NATIVE_SHOT=<screen>:<settings section> opens straight onto it.
+    if let Ok(v) = std::env::var("EAX_NATIVE_SHOT") {
+        let mut n = v.split(':').map(|x| x.parse::<i32>().unwrap_or(0));
+        app.set_screen(n.next().unwrap_or(0));
+        app.set_settings_section(n.next().unwrap_or(0));
+    }
+
+    let weak = app.as_weak();
+    app.on_filter_changed(move |t| {
+        STATE.with(|s| s.borrow_mut().filter = t.to_string());
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_view_changed(move |v| {
+        STATE.with(|s| s.borrow_mut().view = v);
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_columns_changed(move |n| {
+        STATE.with(|s| s.borrow_mut().columns = n.max(1) as usize);
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+            regroup_ed(&a);
+        }
+    });
+
+    let weak = app.as_weak();
+    app.on_ed_filter_changed(move |t| {
+        ED.with(|e| e.borrow_mut().filter = t.to_string());
+        if let Some(a) = weak.upgrade() {
+            regroup_ed(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_group_changed(move |g| {
+        ED.with(|e| e.borrow_mut().group = g);
+        if let Some(a) = weak.upgrade() {
+            regroup_ed(&a);
+        }
+    });
+
+    // The editor's profiles, read and decoded off the window's thread like the Library's.
+    // EAX_NATIVE_ED_COPIES=5 repeats the list, to see how scrolling holds up with a few thousand cards.
+    let weak = app.as_weak();
+    std::thread::spawn(move || {
+        let home = home();
+        let data = editor::data_dir(&home);
+        let t = Instant::now();
+        let loaded = editor::load(&data);
+        let copies = std::env::var("EAX_NATIVE_ED_COPIES")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(1)
+            .max(1);
+        eprintln!(
+            "editor: {} profiles from {} in {:?} (x{copies})",
+            loaded.len(),
+            data.display(),
+            t.elapsed()
+        );
+        let note = if loaded.is_empty() {
+            format!(
+                "No profiles found in {}. Set EAX_NATIVE_DATA to the repository's data folder.",
+                data.display()
+            )
+        } else {
+            String::new()
+        };
+        // Cover paths first, then every distinct file decoded once, in parallel.
+        let paths: Vec<Option<PathBuf>> = loaded
+            .iter()
+            .map(|p| editor::cover(&home, p, |id| cover_path(&home, id)))
+            .collect();
+        let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let bufs: Vec<std::sync::Mutex<Option<SharedPixelBuffer<Rgba8Pixel>>>> =
+            loaded.iter().map(|_| std::sync::Mutex::new(None)).collect();
+        std::thread::scope(|sc| {
+            for w in 0..workers {
+                let (loaded, paths, bufs) = (&loaded, &paths, &bufs);
+                sc.spawn(move || {
+                    for i in (w..loaded.len()).step_by(workers) {
+                        if let Some(p) = &paths[i] {
+                            *bufs[i].lock().unwrap() = ed_thumb(p, loaded[i].draft);
+                        }
+                    }
+                });
+            }
+        });
+        let covers: Vec<Option<SharedPixelBuffer<Rgba8Pixel>>> =
+            bufs.into_iter().map(|m| m.into_inner().unwrap()).collect();
+        eprintln!(
+            "editor: {} covers ready at {:?}",
+            covers.iter().flatten().count(),
+            t.elapsed()
+        );
+        let plain: Vec<(editor::Profile, Option<SharedPixelBuffer<Rgba8Pixel>>)> =
+            loaded.into_iter().zip(covers).collect();
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            a.set_ed_note(note.into());
+            ED.with(|e| {
+                let mut e = e.borrow_mut();
+                for _ in 0..copies {
+                    for (p, c) in &plain {
+                        let profile = std::rc::Rc::new(editor::Profile {
+                            name: p.name.clone(),
+                            meta: p.meta.clone(),
+                            via: p.via.clone(),
+                            rating: p.rating,
+                            group: p.group,
+                            draft: p.draft,
+                            steam: p.steam,
+                            gog: p.gog,
+                            badges: p
+                                .badges
+                                .iter()
+                                .map(|b| editor::Badge {
+                                    d: b.d,
+                                    tone: b.tone,
+                                    count: b.count.clone(),
+                                })
+                                .collect(),
+                        });
+                        e.items.push(EdItem {
+                            hue: hue(&p.name),
+                            profile,
+                            cover: c.clone(),
+                        });
+                    }
+                }
+                e.dirty = true;
+            });
+            regroup_ed(&a);
+        });
+    });
+
+    // Scan and decode off the window's thread; each cover arrives as it's ready and
+    // a timer regroups at most ten times a second while they do.
+    let weak = app.as_weak();
+    std::thread::spawn(move || {
+        let home = home();
+        let t = Instant::now();
+        let metas = scan(&home);
+        eprintln!("scan: {} games in {:?}", metas.len(), t.elapsed());
+        let first = metas.clone();
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            STATE.with(|s| {
+                let mut s = s.borrow_mut();
+                s.items = first
+                    .into_iter()
+                    .map(|meta| Item { meta, cover: None })
+                    .collect();
+            });
+            regroup(&a);
+        });
+        let n = decode_all(&home, &metas, |i, buf| {
+            let _ = weak.upgrade_in_event_loop(move |_| {
+                STATE.with(|s| {
+                    let mut s = s.borrow_mut();
+                    s.items[i].cover = Some(buf);
+                    s.dirty = true;
+                });
+            });
+        });
+        eprintln!("covers: {n} done at {:?}", t.elapsed());
+    });
+
+    let weak = app.as_weak();
+    let timer = Timer::default();
+    timer.start(TimerMode::Repeated, Duration::from_millis(100), move || {
+        if STATE.with(|s| s.borrow().dirty) {
+            if let Some(a) = weak.upgrade() {
+                regroup(&a);
+            }
+        }
+    });
+
+    app.run().expect("the window runs");
+}
