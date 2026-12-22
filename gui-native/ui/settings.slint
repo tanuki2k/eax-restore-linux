@@ -127,6 +127,9 @@ component SideNav inherits Rectangle {
     in property <bool> on;
     callback clicked();
     height: 40px;
+    // As wide as its own label, which only matters in the strip a narrow window turns the list into:
+    // a list down the side stretches it anyway.
+    preferred-width: lay.preferred-width + 24px;
     border-radius: 10px;
     border-width: 1px;
     border-color: on ? Theme.line-strong : transparent;
@@ -136,7 +139,7 @@ component SideNav inherits Rectangle {
             root.clicked();
         }
     }
-    HorizontalLayout {
+    lay := HorizontalLayout {
         padding-left: 12px;
         spacing: 10px;
         Ico {
@@ -181,6 +184,43 @@ component SettingsCard inherits Card {
     }
 }
 
+// The five sections: a list down the side, or a strip along the top in a narrow window.
+component SettingsNav inherits Rectangle {
+    in property <bool> horizontal;
+    in-out property <int> section;
+    property <[{label: string, icon: string}]> items: [
+        { label: "Library", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" },
+        { label: "Installs", icon: "M12 3v12M7 10l5 5 5-5M4 20h16" },
+        { label: "Appearance", icon: "M12 3a9 9 0 100 18c1.4 0 2-1 2-2 0-1.5-1-1.6-1-3 0-1 1-2 2.5-2H18a3 3 0 003-3c0-4.4-4-8-9-8zM7.5 11a.5.5 0 100 1 .5.5 0 000-1zM10 7a.5.5 0 100 1 .5.5 0 000-1zM15 7a.5.5 0 100 1 .5.5 0 000-1z" },
+        { label: "Cache", icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" },
+        { label: "Advanced", icon: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4h4v6h-4zM7 14h4v6H7z" },
+    ];
+    if !root.horizontal: VerticalLayout {
+        spacing: 4px;
+        alignment: start;
+        for n[i] in root.items: SideNav {
+            label: n.label;
+            icon: n.icon;
+            on: root.section == i;
+            clicked => {
+                root.section = i;
+            }
+        }
+    }
+    if root.horizontal: HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        for n[i] in root.items: SideNav {
+            label: n.label;
+            icon: n.icon;
+            on: root.section == i;
+            clicked => {
+                root.section = i;
+            }
+        }
+    }
+}
+
 export component SettingsPage inherits Rectangle {
     in property <[SettingRow]> library-rows;
     in property <[SettingRow]> build-rows;
@@ -203,6 +243,9 @@ export component SettingsPage inherits Rectangle {
     property <bool> use-clone: false;
     property <string> art-note: "";
     property <bool> key-saved: false;
+    // The width of the page, from the window (the page's own width follows its content).
+    in property <length> page-width: 900px;
+    property <bool> narrow: root.page-width < 700px;
 
     VerticalLayout {
         // Page header.
@@ -257,65 +300,45 @@ export component SettingsPage inherits Rectangle {
             }
         }
 
-        ScrollView {
-            HorizontalLayout {
-                padding-left: 28px;
-                padding-right: 28px;
-                padding-top: 24px;
-                padding-bottom: 40px;
-                spacing: 28px;
-                alignment: start;
-
-                VerticalLayout {
-                    width: 200px;
-                    spacing: 4px;
-                    alignment: start;
-                    SideNav {
-                        label: "Library";
-                        icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
-                        on: root.section == 0;
-                        clicked => {
-                            root.section = 0;
-                        }
-                    }
-                    SideNav {
-                        label: "Installs";
-                        icon: "M12 3v12M7 10l5 5 5-5M4 20h16";
-                        on: root.section == 1;
-                        clicked => {
-                            root.section = 1;
-                        }
-                    }
-                    SideNav {
-                        label: "Appearance";
-                        icon: "M12 3a9 9 0 100 18c1.4 0 2-1 2-2 0-1.5-1-1.6-1-3 0-1 1-2 2.5-2H18a3 3 0 003-3c0-4.4-4-8-9-8zM7.5 11a.5.5 0 100 1 .5.5 0 000-1zM10 7a.5.5 0 100 1 .5.5 0 000-1zM15 7a.5.5 0 100 1 .5.5 0 000-1z";
-                        on: root.section == 2;
-                        clicked => {
-                            root.section = 2;
-                        }
-                    }
-                    SideNav {
-                        label: "Cache";
-                        icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6";
-                        on: root.section == 3;
-                        clicked => {
-                            root.section = 3;
-                        }
-                    }
-                    SideNav {
-                        label: "Advanced";
-                        icon: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4h4v6h-4zM7 14h4v6H7z";
-                        on: root.section == 4;
-                        clicked => {
-                            root.section = 4;
-                        }
+        // Narrower than this, the section list becomes a strip along the top (the web page's 700px).
+        VerticalLayout {
+            if root.narrow: Rectangle {
+                height: 58px;
+                HorizontalLayout {
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    padding-top: 18px;
+                    SettingsNav {
+                        horizontal: true;
+                        section <=> root.section;
                     }
                 }
+            }
+            HorizontalLayout {
+                // Outside the scroll area, so the list stays where it is while the page moves.
+                if !root.narrow: Rectangle {
+                    width: 256px;
+                    SettingsNav {
+                        x: 28px;
+                        y: 24px;
+                        width: 200px;
+                        section <=> root.section;
+                    }
+                }
+                ScrollView {
+                    HorizontalLayout {
+                        padding-left: root.narrow ? 28px : 0px;
+                        padding-right: 28px;
+                        padding-top: root.narrow ? 14px : 24px;
+                        padding-bottom: 40px;
+                        alignment: start;
 
-                VerticalLayout {
-                    width: 720px;
-                    spacing: 22px;
-                    alignment: start;
+                        VerticalLayout {
+                            // As wide as the page leaves room for, up to the 720px the web page uses.
+                            horizontal-stretch: 1;
+                            max-width: 720px;
+                            spacing: 22px;
+                            alignment: start;
 
                     // Library
                     if root.section == 0: Section {
@@ -625,6 +648,8 @@ export component SettingsPage inherits Rectangle {
                                     text: "Update profiles";
                                 }
                             }
+                        }
+                    }
                         }
                     }
                 }

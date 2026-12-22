@@ -1233,6 +1233,7 @@ export component App inherits Window {
             }
         }
         if root.screen == 1: SettingsPage {
+            page-width: root.width - (root.rail ? 72px : 232px);
             section <=> root.settings-section;
             library-rows: root.library-rows;
             build-rows: root.build-rows;

@@ -1021,6 +1021,52 @@ fn view_index(v: eax_restore::prefs::ViewPref) -> i32 {
     }
 }
 
+/// The native window's own settings, beside `gui.json`. The theme lives here, not in `gui.json`, which the
+/// web window and the script read; a stray key there is kept but isn't theirs to know about.
+fn native_file(home: &Path) -> PathBuf {
+    prefs_file(home).with_file_name("gui-native.json")
+}
+
+/// What `THEME` holds, as it is written to the file.
+fn theme_key(index: usize) -> &'static str {
+    if index == SYSTEM {
+        "system"
+    } else {
+        THEMES[index].id
+    }
+}
+
+/// The saved theme, as an index into `THEMES` (or `SYSTEM`); `None` when nothing valid is saved.
+fn saved_theme(file: &Path) -> Option<usize> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    match value.get("theme")?.as_str()? {
+        "system" => Some(SYSTEM),
+        id => THEMES.iter().position(|t| t.id == id),
+    }
+}
+
+/// Saves the theme and keeps whatever else the file holds. Written to a new file and renamed over the
+/// old one, so a crash can't leave half a file.
+fn save_theme(file: &Path, index: usize) {
+    let mut map = std::fs::read_to_string(file)
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&t).ok())
+        .unwrap_or_default();
+    map.insert("theme".into(), theme_key(index).into());
+    let write = || -> std::io::Result<()> {
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = file.with_extension("json.tmp");
+        std::fs::write(&tmp, serde_json::to_string_pretty(&map)?)?;
+        std::fs::rename(&tmp, file)
+    };
+    if let Err(why) = write() {
+        eprintln!("The theme couldn't be saved: {why}");
+    }
+}
+
 fn wire_settings(app: &App, home: &Path) {
     let file = prefs_file(home);
     let saved = Prefs::load_from(&file);
@@ -1032,6 +1078,11 @@ fn wire_settings(app: &App, home: &Path) {
     SOURCE_ON.with(|s| *s.borrow_mut() = sources_on(&file));
     setting_models(app);
     source_model(app);
+    // The theme chosen last time.
+    if let Some(i) = saved_theme(&native_file(home)) {
+        THEME.with(|t| t.set(i));
+        apply_theme(app, if i == SYSTEM { &THEMES[0] } else { &THEMES[i] });
+    }
     swatch_models(app);
     cache_models(app, home);
     // The release's number, or the commit count marked "(local)", as the web window shows it.
@@ -1074,10 +1125,12 @@ fn wire_settings(app: &App, home: &Path) {
         // The list on screen was scanned with the old choice.
         load_library(weak.clone());
     });
+    let theme_file = native_file(home);
     let weak = app.as_weak();
     app.on_theme_picked(move |id| {
         let id = id as usize;
         THEME.with(|t| t.set(id));
+        save_theme(&theme_file, id);
         if let Some(a) = weak.upgrade() {
             apply_theme(
                 &a,
@@ -1732,5 +1785,23 @@ mod tests {
             starred.iter().all(|p| !opened.contains(p)),
             "a click on the star also opened the page"
         );
+    }
+
+    #[test]
+    fn the_chosen_theme_is_saved_and_comes_back_and_other_settings_stay() {
+        let file = scratch("theme").with_file_name("gui-native.json");
+        assert_eq!(saved_theme(&file), None);
+        std::fs::write(&file, r#"{"other":1}"#).unwrap();
+        let pick = THEMES.len() - 1;
+        save_theme(&file, pick);
+        assert_eq!(saved_theme(&file), Some(pick));
+        assert!(std::fs::read_to_string(&file)
+            .unwrap()
+            .contains("\"other\""));
+        save_theme(&file, SYSTEM);
+        assert_eq!(saved_theme(&file), Some(SYSTEM));
+        // A theme that no longer exists is ignored, not an error.
+        std::fs::write(&file, r#"{"theme":"gone"}"#).unwrap();
+        assert_eq!(saved_theme(&file), None);
     }
 }
