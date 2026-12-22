@@ -890,6 +890,8 @@ struct Open {
     check: Option<Result<backend::status::StatusDto, String>>,
     /// The checks have taken long enough to say so.
     slow: bool,
+    /// The install page has taken so long that the rail says so (a quick answer would only flash it).
+    long: bool,
     /// There's an install to choose for: the game is here and has EAX to restore.
     session: bool,
     /// The install page as the backend last described it; `None` while it opens.
@@ -900,6 +902,7 @@ thread_local! {
     /// The game whose page is open and what the database says about it, once that has arrived.
     static GAME: RefCell<Open> = RefCell::new(Open::default());
     static SLOW: Timer = Timer::default();
+    static LONG: Timer = Timer::default();
     static HOVER: Timer = Timer::default();
 }
 
@@ -1008,6 +1011,26 @@ fn open_game(weak: slint::Weak<App>, key: String) {
                     g.slow = g.key == k;
                 });
                 waiting(&a);
+            },
+        )
+    });
+    // The rail says it is still looking only after a full second: its answer usually takes about 150ms, and
+    // text that shows for that long reads as an error.
+    let (w, k) = (weak.clone(), key.clone());
+    LONG.with(|t| {
+        t.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(1000),
+            move || {
+                let Some(a) = w.upgrade() else { return };
+                let pending = GAME.with(|g| {
+                    let mut g = g.borrow_mut();
+                    g.long = g.key == k;
+                    g.long && g.session && g.setup.is_none()
+                });
+                if pending {
+                    show_box(&a);
+                }
             },
         )
     });
@@ -1146,7 +1169,7 @@ fn show_setup(a: &App, g: &Open, name: &str) {
         (None, true) => String::new(),
         _ => message.clone(),
     };
-    a.set_g_rail_loading(loading && g.slow);
+    a.set_g_rail_loading(loading && g.long);
     a.set_g_rail_message(rail_message.into());
     a.set_g_setup_state(state);
     a.set_g_setup_message(message.into());
