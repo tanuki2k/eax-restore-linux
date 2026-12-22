@@ -189,36 +189,37 @@ component SearchBox inherits Rectangle {
         font-size: 14px;
         vertical-alignment: center;
     }
-    // The clear button the web view draws in a search field: a backspace-shaped tag, pointed on the
-    // left, with a lighter cross. Drawn in a 366 x 212 box and scaled.
+    // The clear button the web view draws in a search field: a backspace-shaped tag in the text
+    // colour with the cross cut out to the field's own background, so it follows the theme.
+    // Drawn in a 366 x 262 box and scaled.
     if root.text != "": Rectangle {
-        x: parent.width - 32px;
+        x: parent.width - 30px;
         y: (parent.height - self.height) / 2 - 1px;
-        width: 20px;
-        height: 20px * 212 / 366;
+        width: 15px;
+        height: 15px * 262 / 366;
         Path {
             width: parent.width;
             height: parent.height;
             viewbox-width: 366;
-            viewbox-height: 212;
-            commands: "M 96 0 L 348 0 Q 366 0 366 18 L 366 194 Q 366 212 348 212 L 90 212 Q 82 212 76 205 L 6 118 Q 0 106 6 94 L 76 7 Q 82 0 90 0 Z";
-            fill: clear-ta.has-hover ? Theme.text : Theme.mute;
+            viewbox-height: 262;
+            commands: "M 96 0 L 348 0 Q 366 0 366 18 L 366 244 Q 366 262 348 262 L 90 262 Q 82 262 76 254 L 6 146 Q 0 131 6 116 L 76 9 Q 82 0 90 0 Z";
+            fill: clear-ta.has-hover ? Theme.text : Theme.text.with-alpha(0.75);
         }
         Path {
             width: parent.width;
             height: parent.height;
             viewbox-width: 366;
-            viewbox-height: 212;
-            commands: "M 148 46 L 260 166 M 260 46 L 148 166";
+            viewbox-height: 262;
+            commands: "M 140 67 L 268 195 M 268 67 L 140 195";
             fill: transparent;
-            stroke: clear-ta.has-hover ? Theme.mute : Theme.text;
-            stroke-width: 1.3px;
+            stroke: Theme.panel;
+            stroke-width: 1.4px;
             stroke-line-cap: round;
         }
         clear-ta := TouchArea {
-            x: -4px;
+            x: -5px;
             y: -6px;
-            width: parent.width + 8px;
+            width: parent.width + 10px;
             height: parent.height + 12px;
             mouse-cursor: pointer;
             clicked => {
