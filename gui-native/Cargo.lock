@@ -1806,6 +1806,7 @@ version = "0.0.0"
 dependencies = [
  "eax-restore-core",
  "eax-restore-gui-backend",
+ "i-slint-backend-testing",
  "image",
  "serde_json",
  "slint",

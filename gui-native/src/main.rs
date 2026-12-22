@@ -1243,4 +1243,60 @@ mod tests {
             [0, 1, 2, 3]
         );
     }
+
+    /// The star sits under the card's own hover area, which once took its clicks. Sweeps real pointer
+    /// clicks over the whole first card: the star's callback must fire, and only from a small corner.
+    #[test]
+    fn a_click_on_the_star_reaches_it_and_a_click_elsewhere_on_the_card_does_not() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let card = Card {
+            name: "Test".into(),
+            fav_key: "test".into(),
+            ..Default::default()
+        };
+        let row = CardRow {
+            items: ModelRc::new(VecModel::from(vec![card])),
+        };
+        app.set_rows(ModelRc::new(VecModel::from(vec![row])));
+        let hits = std::rc::Rc::new(RefCell::new(Vec::<(f32, f32)>::new()));
+        let at = std::rc::Rc::new(Cell::new((0.0f32, 0.0f32)));
+        let (h, a) = (hits.clone(), at.clone());
+        app.on_star_clicked(move |key| {
+            assert_eq!(key.as_str(), "test");
+            h.borrow_mut().push(a.get());
+        });
+        for y in (70..420).step_by(4) {
+            for x in (240..560).step_by(4) {
+                let pos = slint::LogicalPosition::new(x as f32, y as f32);
+                at.set((x as f32, y as f32));
+                let w = app.window();
+                w.dispatch_event(WindowEvent::PointerMoved { position: pos });
+                w.dispatch_event(WindowEvent::PointerPressed {
+                    position: pos,
+                    button: PointerEventButton::Left,
+                });
+                w.dispatch_event(WindowEvent::PointerReleased {
+                    position: pos,
+                    button: PointerEventButton::Left,
+                });
+            }
+        }
+        let hits = hits.borrow();
+        assert!(!hits.is_empty(), "no click reached the star");
+        let (x0, x1) = (
+            hits.iter().map(|p| p.0).fold(f32::MAX, f32::min),
+            hits.iter().map(|p| p.0).fold(f32::MIN, f32::max),
+        );
+        let (y0, y1) = (
+            hits.iter().map(|p| p.1).fold(f32::MAX, f32::min),
+            hits.iter().map(|p| p.1).fold(f32::MIN, f32::max),
+        );
+        assert!(
+            x1 - x0 < 36.0 && y1 - y0 < 36.0,
+            "the star's click area spreads over {x0}..{x1} by {y0}..{y1}"
+        );
+    }
 }
