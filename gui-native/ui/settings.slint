@@ -1,6 +1,6 @@
 // A look-alike of screens/Settings.svelte and the setting components it holds.
 import { ScrollView, AboutSlint } from "std-widgets.slint";
-import { Theme, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row } from "common.slint";
+import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row } from "common.slint";
 
 export struct SettingRow {
     title: string,
@@ -26,7 +26,6 @@ export struct Swatch {
     light-on: color,
     selected: bool,
 }
-export struct SwatchRow { items: [Swatch] }
 export struct CacheRow { label: string, size: string }
 
 component SwatchView inherits Rectangle {
@@ -158,6 +157,22 @@ component SideNav inherits Rectangle {
     }
 }
 
+// The swatches in as many columns as fit the width, so a narrow window gets fewer per row.
+component SwatchGrid inherits Rectangle {
+    in property <[Swatch]> swatches;
+    callback picked(int);
+    property <int> cols: max(1, Math.floor((self.width + 12px) / 162px));
+    height: Math.ceil(root.swatches.length / root.cols) * 124px;
+    for sw[i] in root.swatches: SwatchView {
+        x: Math.mod(i, root.cols) * 162px;
+        y: Math.floor(i / root.cols) * 124px + 6px;
+        s: sw;
+        clicked => {
+            root.picked(sw.id);
+        }
+    }
+}
+
 component SettingsCard inherits Card {
     in property <[SettingRow]> rows;
     callback picked(int, int);
@@ -226,8 +241,8 @@ export component SettingsPage inherits Rectangle {
     in property <[SettingRow]> build-rows;
     in property <[SettingRow]> install-rows;
     in property <[SourceRow]> sources;
-    in property <[SwatchRow]> dark-themes;
-    in property <[SwatchRow]> light-themes;
+    in property <[Swatch]> dark-themes;
+    in property <[Swatch]> light-themes;
     in property <string> cache-path;
     in property <[CacheRow]> cache-items;
     in property <string> cache-total;
@@ -246,6 +261,14 @@ export component SettingsPage inherits Rectangle {
     // The width of the page, from the window (the page's own width follows its content).
     in property <length> page-width: 900px;
     property <bool> narrow: root.page-width < 700px;
+    // The width of a card's rows: the page less the section list, the margins and the card's padding.
+    property <length> row-w: min(720px, root.narrow ? root.page-width - 56px : root.page-width - 284px) - 40px;
+    init => {
+        Responsive.row-width = root.row-w;
+    }
+    changed row-w => {
+        Responsive.row-width = root.row-w;
+    }
 
     VerticalLayout {
         // Page header.
@@ -464,16 +487,10 @@ export component SettingsPage inherits Rectangle {
                                 font-size: 12.5px;
                                 font-weight: 500;
                             }
-                            for row in root.dark-themes: HorizontalLayout {
-                                spacing: 12px;
-                                padding-top: 6px;
-                                padding-bottom: 6px;
-                                alignment: start;
-                                for sw in row.items: SwatchView {
-                                    s: sw;
-                                    clicked => {
-                                        root.theme-picked(sw.id);
-                                    }
+                            SwatchGrid {
+                                swatches: root.dark-themes;
+                                picked(id) => {
+                                    root.theme-picked(id);
                                 }
                             }
                             Text {
@@ -482,16 +499,10 @@ export component SettingsPage inherits Rectangle {
                                 font-size: 12.5px;
                                 font-weight: 500;
                             }
-                            for row in root.light-themes: HorizontalLayout {
-                                spacing: 12px;
-                                padding-top: 6px;
-                                padding-bottom: 6px;
-                                alignment: start;
-                                for sw in row.items: SwatchView {
-                                    s: sw;
-                                    clicked => {
-                                        root.theme-picked(sw.id);
-                                    }
+                            SwatchGrid {
+                                swatches: root.light-themes;
+                                picked(id) => {
+                                    root.theme-picked(id);
                                 }
                             }
                         }

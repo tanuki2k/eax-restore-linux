@@ -648,17 +648,8 @@ fn swatch_models(app: &App) {
         selected: cur == SYSTEM,
     });
     let light: Vec<Swatch> = sorted(false).into_iter().map(mk).collect();
-    let rows = |v: Vec<Swatch>| -> ModelRc<SwatchRow> {
-        ModelRc::new(VecModel::from(
-            v.chunks(4)
-                .map(|c| SwatchRow {
-                    items: ModelRc::new(VecModel::from(c.to_vec())),
-                })
-                .collect::<Vec<_>>(),
-        ))
-    };
-    app.set_dark_themes(rows(dark));
-    app.set_light_themes(rows(light));
+    app.set_dark_themes(ModelRc::new(VecModel::from(dark)));
+    app.set_light_themes(ModelRc::new(VecModel::from(light)));
 }
 
 fn dir_size(p: &Path) -> u64 {

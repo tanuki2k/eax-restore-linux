@@ -300,16 +300,24 @@ export component Section inherits VerticalLayout {
 
 // components/ui/Row.svelte: a label and its hint on the left, the control on the right.
 // `hint-longest` holds the room for the longest hint so the row doesn't change height as the choice changes.
+// How wide a settings row is, worked out from the window (a row's own width depends on what it holds, so
+// it can't be the thing that decides how to lay it out).
+export global Responsive {
+    in-out property <length> row-width: 1000px;
+}
+
 export component Row inherits Rectangle {
     in property <string> label;
     in property <string> hint;
     in property <string> hint-longest;
     in property <bool> first;
+    // A toggle or a short value always fits beside its label; only wider controls drop underneath.
+    property <bool> stacked: Responsive.row-width < 640px && ctl.preferred-width > 120px;
     height: lay.preferred-height;
     lay := VerticalLayout {
         padding-top: 9px;
         padding-bottom: 9px;
-        HorizontalLayout {
+        top := HorizontalLayout {
             spacing: 16px;
             VerticalLayout {
                 horizontal-stretch: 1;
@@ -343,13 +351,26 @@ export component Row inherits Rectangle {
                     }
                 }
             }
-            HorizontalLayout {
+            // Room for the control: a gap at the right of the text, or none when it goes underneath.
+            Rectangle {
                 horizontal-stretch: 0;
-                alignment: end;
-                spacing: 10px;
-                @children
+                width: root.stacked ? 0px : ctl.preferred-width;
+                min-height: root.stacked ? 0px : ctl.preferred-height;
             }
         }
+        Rectangle {
+            height: root.stacked ? ctl.preferred-height + 8px : 0px;
+        }
+    }
+    // Beside the text, or under it once the row is too narrow for both (the web row wraps too).
+    // Laid over the room kept for it above, so the text wraps at the width it really has.
+    ctl := HorizontalLayout {
+        width: min(self.preferred-width, root.width);
+        height: self.preferred-height;
+        x: root.stacked ? 0px : root.width - self.width;
+        y: root.stacked ? 9px + top.height + 8px : (root.height - self.height) / 2;
+        spacing: 10px;
+        @children
     }
     if !root.first: Rectangle {
         y: 0px;
