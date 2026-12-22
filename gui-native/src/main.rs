@@ -110,6 +110,16 @@ fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 static SESSIONS: std::sync::LazyLock<backend::install::Sessions> =
     std::sync::LazyLock::new(Default::default);
 
+/// The install pages a hover opened ahead of the click, so the rail has its rows when the page opens. Only one
+/// game's is kept at a time; it goes, with its session, when another is hovered or the page closes.
+static SETUPS: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<String, Result<backend::install::SetupDto, String>>>,
+> = std::sync::LazyLock::new(Default::default);
+/// Which game's session a hover opened last, and which are being opened right now.
+static PREFETCHED: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+static OPENING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(Default::default);
+
 /// The last scan, kept so a game's page reads what the Library was built from instead of scanning again.
 static SCAN: std::sync::LazyLock<backend::state::Scan> = std::sync::LazyLock::new(Default::default);
 
@@ -917,6 +927,7 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     let session = meta.rating != 2 && meta.status != 3 && !key.starts_with("folder:");
     let before = GAME.with(|g| g.borrow().key.clone());
     backend::install::close_install(&SESSIONS, &before);
+    lock(&SETUPS).remove(&before);
     GAME.with(|g| {
         *g.borrow_mut() = Open {
             key: key.clone(),
@@ -955,48 +966,98 @@ fn open_game(weak: slint::Weak<App>, key: String) {
         .map(|e| backend::detail::detail(&e));
     show_detail(&a, &key, detail);
     a.set_screen(4);
-    if session {
-        let (w, k, prefs) = (
-            weak.clone(),
-            key.clone(),
-            PREFS.with(|p| p.borrow().clone()),
-        );
+    // A hover may have opened the install page already, or be opening it now (its answer then lands here).
+    let ahead = if session {
+        lock(&SETUPS).get(&key).cloned()
+    } else {
+        None
+    };
+    if let Some(r) = &ahead {
+        GAME.with(|g| g.borrow_mut().setup = Some(r.clone()));
+        show_box(&a);
+    }
+    let prefs = PREFS.with(|p| p.borrow().clone());
+    if session && ahead.is_none() && !lock(&OPENING).contains(&key) {
+        let (w, k, p) = (weak.clone(), key.clone(), prefs.clone());
         run_setup(w, key.clone(), move || {
             let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
-            backend::install::open_install(&home(), db.as_deref(), prefs, None, &SESSIONS, &k)
+            backend::install::open_install(&home(), db.as_deref(), p, None, &SESSIONS, &k)
         });
     }
-    // The checks usually answer within a frame or two. Until they do, the box's room is kept but nothing is
-    // drawn, so a quick answer doesn't flash "Checking…"; a slow one (a game on a slow drive) says so.
-    if !needs
-        || known
+    // The checks and the install page usually answer within a frame or two. Until they do, their room is kept
+    // but nothing is drawn, so a quick answer doesn't flash "Checking…"; a slow one (a game on a slow drive)
+    // says so.
+    let waiting = move |a: &App| {
+        let (checking, opening) = GAME.with(|g| {
+            let g = g.borrow();
+            (g.check.is_none() && needs, g.session && g.setup.is_none())
+        });
+        if checking || opening {
+            show_box(a);
+        }
+    };
+    let (w, k) = (weak.clone(), key.clone());
+    SLOW.with(|t| {
+        t.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(150),
+            move || {
+                let Some(a) = w.upgrade() else { return };
+                GAME.with(|g| {
+                    let mut g = g.borrow_mut();
+                    g.slow = g.key == k;
+                });
+                waiting(&a);
+            },
+        )
+    });
+    // An answer a hover read a moment ago is as good as fresh; an older one is read again, quietly.
+    if needs
+        && !known
             .as_ref()
             .is_some_and(|(at, _)| at.elapsed() < Duration::from_secs(3))
     {
+        std::thread::spawn(move || fetch_check(weak, key, prefs, false));
+    }
+}
+
+/// Opens a game's install session ahead of the click, and keeps its answer, for one game at a time.
+fn prefetch_setup(weak: slint::Weak<App>, key: String) {
+    let wanted = STATE.with(|s| {
+        s.borrow()
+            .items
+            .iter()
+            .find(|i| i.meta.key == key)
+            .is_some_and(|i| {
+                i.meta.rating != 2 && i.meta.status != 3 && !key.starts_with("folder:")
+            })
+    });
+    if !wanted || lock(&SETUPS).contains_key(&key) || !lock(&OPENING).insert(key.clone()) {
         return;
     }
-    let prefs = PREFS.with(|p| p.borrow().clone());
-    if known.is_none() {
-        let (w, k) = (weak.clone(), key.clone());
-        SLOW.with(|t| {
-            t.start(
-                TimerMode::SingleShot,
-                Duration::from_millis(150),
-                move || {
-                    let Some(a) = w.upgrade() else { return };
-                    let still = GAME.with(|g| {
-                        let mut g = g.borrow_mut();
-                        g.slow = g.key == k;
-                        g.slow && g.check.is_none()
-                    });
-                    if still {
-                        show_box(&a);
-                    }
-                },
-            )
-        });
+    // Only the game being looked at keeps a session open: the one hovered before it is let go.
+    let open_now = GAME.with(|g| g.borrow().key.clone());
+    let before = std::mem::replace(&mut *lock(&PREFETCHED), key.clone());
+    if before != key && before != open_now && !before.is_empty() {
+        backend::install::close_install(&SESSIONS, &before);
+        lock(&SETUPS).remove(&before);
     }
-    std::thread::spawn(move || fetch_check(weak, key, prefs, false));
+    let prefs = PREFS.with(|p| p.borrow().clone());
+    std::thread::spawn(move || {
+        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let setup =
+            backend::install::open_install(&home(), db.as_deref(), prefs, None, &SESSIONS, &key);
+        lock(&SETUPS).insert(key.clone(), setup.clone());
+        lock(&OPENING).remove(&key);
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            // The player may have clicked the card while it opened: the page takes the answer.
+            if GAME.with(|g| g.borrow().key != key || g.borrow().setup.is_some()) {
+                return;
+            }
+            GAME.with(|g| g.borrow_mut().setup = Some(setup));
+            show_box(&a);
+        });
+    });
 }
 
 /// Reads what this PC says about the game (the engine's checks), remembers it, and shows it in the status box
@@ -1034,6 +1095,7 @@ fn prefetch(weak: slint::Weak<App>, key: String) {
             .find(|i| i.meta.key == key)
             .is_some_and(|i| status_box::needs_check(i.meta.rating, i.meta.status))
     });
+    prefetch_setup(weak.clone(), key.clone());
     if wanted && !lock(&CHECKS).contains_key(&key) {
         let prefs = PREFS.with(|p| p.borrow().clone());
         std::thread::spawn(move || fetch_check(weak, key, prefs, false));
@@ -1075,6 +1137,15 @@ fn show_setup(a: &App, g: &Open, name: &str) {
         (Some(Err(why)), _) => (3, why.clone()),
         (Some(Ok(_)), _) => (2, String::new()),
     };
+    // The rail says nothing while the page opens, unless that is taking a while.
+    let rail_message = match (&g.setup, g.session) {
+        (Some(Ok(s)), true) if s.gate.is_some() => {
+            "Install isn't available until this is sorted out.".to_string()
+        }
+        (None, true) if !g.slow => String::new(),
+        _ => message.clone(),
+    };
+    a.set_g_rail_message(rail_message.into());
     a.set_g_setup_state(state);
     a.set_g_setup_message(message.into());
     let ready = g.setup.as_ref().and_then(|s| s.as_ref().ok());
@@ -1111,14 +1182,13 @@ fn show_setup(a: &App, g: &Open, name: &str) {
             .collect::<Vec<_>>(),
     )));
     a.set_g_rail_lines(ModelRc::new(VecModel::from(
-        ready
-            .map(game_page::rail_lines)
-            .unwrap_or_default()
+        game_page::rail_or_usual(ready)
             .into_iter()
             .map(|r| RailLine {
                 title: r.title.into(),
                 value: r.value.into(),
                 changed: r.changed,
+                enabled: r.enabled,
             })
             .collect::<Vec<_>>(),
     )));
@@ -1793,6 +1863,7 @@ fn main() {
         // Letting go of the page also lets go of its install session.
         let key = GAME.with(|g| std::mem::take(&mut g.borrow_mut().key));
         backend::install::close_install(&SESSIONS, &key);
+        lock(&SETUPS).remove(&key);
     });
     app.on_g_patch_clicked(|i| open_link(true, i as usize));
     app.on_g_source_clicked(|i| open_link(false, i as usize));

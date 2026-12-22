@@ -128,6 +128,43 @@ pub struct RailLine {
     pub title: String,
     pub value: String,
     pub changed: bool,
+    /// A real choice, which opens the Restore EAX tab; a placeholder stands where there's nothing to choose yet.
+    pub enabled: bool,
+}
+
+/// The rows a game's install usually has, in the order the setup lists them. They stand in, greyed, whenever
+/// the real ones aren't there: while the install page opens, and for a game with no install to choose for.
+const USUAL_ROWS: [&str; 10] = [
+    "Audio engine",
+    "DSOAL build",
+    "OpenAL Soft build",
+    "Architecture",
+    "VC++ runtime",
+    "DirectMusic",
+    "Speakers",
+    "COM routing",
+    "Max sources",
+    "DLL override",
+];
+
+/// The rail's rows: the install's own once it has them, otherwise the usual ones greyed out.
+pub fn rail_or_usual(s: Option<&SetupDto>) -> Vec<RailLine> {
+    let real = s
+        .filter(|s| s.gate.is_none())
+        .map(rail_lines)
+        .unwrap_or_default();
+    if !real.is_empty() {
+        return real;
+    }
+    USUAL_ROWS
+        .iter()
+        .map(|t| RailLine {
+            title: (*t).into(),
+            value: "–".into(),
+            changed: false,
+            enabled: false,
+        })
+        .collect()
 }
 
 /// One row for each choice the install will use. (The web rail ends with a count of the game settings and the
@@ -144,6 +181,7 @@ pub fn rail_lines(s: &SetupDto) -> Vec<RailLine> {
                 .map(|o| o.label.clone())
                 .unwrap_or_default(),
             changed: r.chosen != r.original,
+            enabled: true,
         })
         .collect()
 }
@@ -340,9 +378,26 @@ mod tests {
             RailLine {
                 title: "Speakers".into(),
                 value: "A".into(),
-                changed: false
+                changed: false,
+                enabled: true
             }
         );
         assert_eq!((rail[1].value.as_str(), rail[1].changed), ("Longer", true));
+    }
+
+    #[test]
+    fn the_rail_always_lists_rows_greying_the_usual_ones_when_there_are_no_real_ones() {
+        // Nothing opened yet, or nothing to install: the usual rows, greyed.
+        let usual = rail_or_usual(None);
+        assert_eq!(usual.len(), 10);
+        assert!(usual.iter().all(|r| !r.enabled && r.value == "–"));
+        assert_eq!(usual[0].title, "Audio engine");
+        let mut gated = setup(vec![("Speakers", 0, 0, false)]);
+        gated.gate = Some(vec!["Run it once.".into()]);
+        assert_eq!(rail_or_usual(Some(&gated)).len(), 10);
+        // Real rows replace them.
+        let real = rail_or_usual(Some(&setup(vec![("Speakers", 0, 0, false)])));
+        assert_eq!(real.len(), 1);
+        assert!(real[0].enabled);
     }
 }

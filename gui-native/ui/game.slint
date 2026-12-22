@@ -53,6 +53,8 @@ export struct RailLine {
     title: string,
     value: string,
     changed: bool,
+    // A real choice; a placeholder is greyed and doesn't open anything.
+    enabled: bool,
 }
 
 export struct GameTab {
@@ -481,9 +483,8 @@ component StatusBox inherits Rectangle {
 
 // The install card beside the page: what the install will use, and the button that starts it.
 component Rail inherits Card {
-    in property <int> state;
     in property <string> message;
-    in property <[string]> gate;
+    in property <bool> error;
     in property <[RailLine]> lines;
     in property <string> action;
     callback line-clicked();
@@ -500,22 +501,17 @@ component Rail inherits Card {
             color: Theme.mute;
             font-size: 13px;
         }
+        if root.message != "": Text {
+            text: root.message;
+            color: root.error ? Theme.red : Theme.mute;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
         Rectangle {
             height: 8px;
         }
-        if root.state != 2: Text {
-            text: root.message;
-            color: root.state == 3 ? Theme.red : Theme.mute;
-            font-size: 14px;
-            wrap: word-wrap;
-        }
-        if root.state == 2 && root.gate.length > 0: Text {
-            text: "Install isn't available until this is sorted out.";
-            color: Theme.mute;
-            font-size: 14px;
-            wrap: word-wrap;
-        }
-        if root.state == 2 && root.gate.length == 0: VerticalLayout {
+        // Always the whole list: greyed placeholders stand in until there are real choices.
+        VerticalLayout {
             for l[i] in root.lines: VerticalLayout {
                 if i > 0: Rectangle {
                     height: 1px;
@@ -523,8 +519,10 @@ component Rail inherits Card {
                 }
                 Rectangle {
                     height: 40px;
+                    opacity: l.enabled ? 1 : 0.45;
                     ta := TouchArea {
-                        mouse-cursor: pointer;
+                        enabled: l.enabled;
+                        mouse-cursor: l.enabled ? pointer : default;
                         clicked => {
                             root.line-clicked();
                         }
@@ -548,7 +546,7 @@ component Rail inherits Card {
                             overflow: elide;
                         }
                         Text {
-                            text: "›";
+                            text: l.enabled ? "›" : "";
                             color: ta.has-hover ? Theme.text : Theme.mute;
                             font-size: 14px;
                             vertical-alignment: center;
@@ -627,6 +625,8 @@ export component GamePage inherits Rectangle {
     in property <[ChoiceSection]> sections;
     in property <[RailLine]> rail-lines;
     in property <string> rail-action;
+    // What the rail says above its rows, when something is worth saying.
+    in property <string> rail-message;
     // The page's width, from the window: wide enough, the rail sits beside it; otherwise under the tabs.
     in property <length> page-width: 1000px;
     property <bool> wide: root.page-width > 900px;
@@ -1020,9 +1020,8 @@ export component GamePage inherits Rectangle {
                         }
                     }
                     if !root.wide: Rail {
-                        state: root.setup-state;
-                        message: root.setup-message;
-                        gate: root.setup-gate;
+                        message: root.rail-message;
+                        error: root.setup-state == 3;
                         lines: root.rail-lines;
                         action: root.rail-action;
                         line-clicked => {
@@ -1039,9 +1038,8 @@ export component GamePage inherits Rectangle {
                 x: 0px;
                 y: 24px;
                 width: 320px;
-                state: root.setup-state;
-                message: root.setup-message;
-                gate: root.setup-gate;
+                message: root.rail-message;
+                error: root.setup-state == 3;
                 lines: root.rail-lines;
                 action: root.rail-action;
                 line-clicked => {
