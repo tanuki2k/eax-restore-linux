@@ -3,7 +3,7 @@ name = "gui-native"
 version = "0.0.0"
 edition = "2021"
 publish = false
-description = "Throwaway spike: the Library grid and a form, in Slint, on the real core/"
+description = "The native Slint front end: Library, Profile editor and Settings so far, on the real core/"
 
 # Its own workspace root, so cargo never merges it with core/ or gui/src-tauri.
 [workspace]

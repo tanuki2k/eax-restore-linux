@@ -1,9 +1,17 @@
-//! Throwaway spike: the Library screen in Slint, fed by the real `core/` scan.
+//! The native front end, in Slint, on the real `core/`: the Library, Profile editor and Settings screens so far.
 //! Read-only: it never writes to a game folder, the prefs file or the database.
 //!
 //!   cargo run --release              the window
 //!   cargo run --release -- --bench   scan + decode every cover, print timings, exit
 //!   SLINT_DEBUG_PERFORMANCE=refresh_lazy,console cargo run --release   frame timings in the terminal
+//!
+//! Switches for looking at it (none of them save anything):
+//!   EAX_NATIVE_SHOT=<screen>:<settings section>   open straight onto a screen (0 Library, 1 Settings, 2 Profile editor)
+//!   EAX_NATIVE_THEME=<theme id>                   start in that theme
+//!   EAX_NATIVE_SNAP=out.png                       save the window's pixels after two seconds and quit
+//!   EAX_NATIVE_DATA=<folder>                      the repository's data folder, for the Profile editor
+//!   EAX_NATIVE_ED_COPIES=<n>                      repeat the editor's profiles n times, to test scrolling
+//!   --layers [out.png]                            the card split into its layers (saved if a path is given)
 
 use eax_restore::db::{Compat, Database};
 use eax_restore::games::{self, Status};
@@ -612,7 +620,7 @@ fn wire_settings(app: &App, home: &Path) {
     source_model(app);
     swatch_models(app);
     cache_models(app, home);
-    app.set_version("EAXhumed 0.1.0 (native spike)".into());
+    app.set_version("EAXhumed 0.1.0 (native preview)".into());
 
     let weak = app.as_weak();
     app.on_setting_picked(move |field, opt| {
@@ -980,6 +988,22 @@ fn main() {
             }
         }
     });
+
+    // EAX_NATIVE_SNAP=out.png saves the window's pixels after two seconds and quits, for checking a screen without a screenshot tool.
+    let snap_timer = Timer::default();
+    if let Ok(out) = std::env::var("EAX_NATIVE_SNAP") {
+        let weak = app.as_weak();
+        snap_timer.start(TimerMode::SingleShot, Duration::from_secs(2), move || {
+            if let Some(a) = weak.upgrade() {
+                let snap = a.window().take_snapshot().expect("a snapshot");
+                image::RgbaImage::from_raw(snap.width(), snap.height(), snap.as_bytes().to_vec())
+                    .expect("the pixels fit")
+                    .save(&out)
+                    .expect("the PNG saves");
+            }
+            let _ = slint::quit_event_loop();
+        });
+    }
 
     app.run().expect("the window runs");
 }

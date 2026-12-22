@@ -1,5 +1,5 @@
 // A look-alike of screens/Settings.svelte and the setting components it holds.
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView, AboutSlint } from "std-widgets.slint";
 import { Theme, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row } from "common.slint";
 
 export struct SettingRow {
@@ -575,6 +575,12 @@ export component SettingsPage inherits Rectangle {
                                     text: "Open the releases page";
                                 }
                             }
+                        }
+                        // Slint's own attribution, which its Royalty-free licence asks for in an About screen.
+                        HorizontalLayout {
+                            alignment: start;
+                            padding-top: 14px;
+                            AboutSlint { }
                         }
                     }
                     if root.section == 4: Section {
