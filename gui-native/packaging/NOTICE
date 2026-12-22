@@ -1,0 +1,14 @@
+EAXhumed (native preview)
+
+The project's own code is MIT; see LICENSE.
+
+This app uses the Slint UI toolkit (https://slint.dev) under the Slint
+Royalty-free licence for desktop, mobile and web applications. The licence
+text is in Slint-Royalty-free-2.0.md beside this file, and the app's About
+screen shows Slint's attribution as that licence asks.
+
+The IBM Plex Sans font is Copyright IBM Corp. and used under the SIL Open
+Font License 1.1; see IBM-Plex-OFL.txt.
+
+The other Rust libraries it is built from keep their own licences (mostly
+MIT, Apache-2.0, BSD and Zlib). A full list is still to be generated.

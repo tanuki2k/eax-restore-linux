@@ -1,0 +1,83 @@
+name: GUI native
+
+# The Slint front end (gui-native/). Unlike gui.yml this also runs on dev, because Dev Build doesn't
+# check it yet. Its AppImage is only a workflow artifact to download and try: nightlies and
+# releases still ship the web GUI until the port reaches parity.
+on:
+  push:
+    paths:
+      - "gui-native/**"
+      - "gui-backend/**"
+      - "core/**"
+      - ".github/workflows/gui-native.yml"
+  pull_request:
+    paths:
+      - "gui-native/**"
+      - "gui-backend/**"
+      - "core/**"
+      - ".github/workflows/gui-native.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gui-native:
+    # 22.04, so the AppImage runs on older glibc too (the web GUI's build does the same).
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: gui-native
+    steps:
+      - uses: actions/checkout@v4
+
+      # Slint draws with OpenGL it loads at run time; fontconfig and xkbcommon are linked.
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libgl1-mesa-dev
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            gui-native/target
+          key: gui-native-${{ runner.os }}-${{ hashFiles('gui-native/Cargo.lock', 'core/Cargo.lock') }}
+          restore-keys: gui-native-${{ runner.os }}-
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      # Both tools are pinned by hash: a changed download fails the check instead of running.
+      - name: Fetch the AppImage tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+          cd "$RUNNER_TEMP/tools"
+          curl -fsSL -o linuxdeploy https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o linuxdeploy-plugin-appimage https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage
+          echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy" | sha256sum -c -
+          echo "992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3  linuxdeploy-plugin-appimage" | sha256sum -c -
+          chmod +x linuxdeploy linuxdeploy-plugin-appimage
+
+      - name: Build the AppImage
+        run: TOOLS="$RUNNER_TEMP/tools" packaging/build-appimage.sh target/release/gui-native "$RUNNER_TEMP/appimage"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EAXhumed-native-x86_64.AppImage
+          path: ${{ runner.temp }}/appimage/EAXhumed-native-x86_64.AppImage
+          retention-days: 14

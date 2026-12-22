@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=EAXhumed (native preview)
+Comment=Restore EAX 3D audio in classic Windows games on Linux
+Exec=eaxhumed-native
+Icon=eaxhumed-native
+Categories=Utility;
+Terminal=false
