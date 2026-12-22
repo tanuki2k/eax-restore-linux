@@ -857,7 +857,14 @@ mod tests {
                 assert_eq!(*b, text);
                 assert_eq!(said, "");
             }
-            (Err(e), Err(said)) => assert_eq!(e.trim(), said),
+            // jq's own "parse error: ..." line varies by jq version and isn't the script's wording.
+            (Err(e), Err(said)) => assert_eq!(
+                e.trim(),
+                said.lines()
+                    .filter(|l| !l.starts_with("parse error"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            ),
             (o, t) => panic!(
                 "the build and the script disagree: {:?} against {:?}",
                 o.as_ref().map(|_| "built"),
