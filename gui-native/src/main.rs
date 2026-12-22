@@ -106,6 +106,10 @@ fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// The install pages that are open, one per game, as the backend keeps them.
+static SESSIONS: std::sync::LazyLock<backend::install::Sessions> =
+    std::sync::LazyLock::new(Default::default);
+
 /// The last scan, kept so a game's page reads what the Library was built from instead of scanning again.
 static SCAN: std::sync::LazyLock<backend::state::Scan> = std::sync::LazyLock::new(Default::default);
 
@@ -876,6 +880,10 @@ struct Open {
     check: Option<Result<backend::status::StatusDto, String>>,
     /// The checks have taken long enough to say so.
     slow: bool,
+    /// There's an install to choose for: the game is here and has EAX to restore.
+    session: bool,
+    /// The install page as the backend last described it; `None` while it opens.
+    setup: Option<Result<backend::install::SetupDto, String>>,
 }
 
 thread_local! {
@@ -906,11 +914,15 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     }) else {
         return;
     };
+    let session = meta.rating != 2 && meta.status != 3 && !key.starts_with("folder:");
+    let before = GAME.with(|g| g.borrow().key.clone());
+    backend::install::close_install(&SESSIONS, &before);
     GAME.with(|g| {
         *g.borrow_mut() = Open {
             key: key.clone(),
             rating: meta.rating,
             status: meta.status,
+            session,
             ..Open::default()
         }
     });
@@ -943,6 +955,17 @@ fn open_game(weak: slint::Weak<App>, key: String) {
         .map(|e| backend::detail::detail(&e));
     show_detail(&a, &key, detail);
     a.set_screen(4);
+    if session {
+        let (w, k, prefs) = (
+            weak.clone(),
+            key.clone(),
+            PREFS.with(|p| p.borrow().clone()),
+        );
+        run_setup(w, key.clone(), move || {
+            let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+            backend::install::open_install(&home(), db.as_deref(), prefs, None, &SESSIONS, &k)
+        });
+    }
     // The checks usually answer within a frame or two. Until they do, the box's room is kept but nothing is
     // drawn, so a quick answer doesn't flash "Checking…"; a slow one (a game on a slow drive) says so.
     if !needs
@@ -1017,6 +1040,90 @@ fn prefetch(weak: slint::Weak<App>, key: String) {
     }
 }
 
+/// Runs something on the install page off the UI thread, and shows the page as it comes back.
+fn run_setup(
+    weak: slint::Weak<App>,
+    key: String,
+    job: impl FnOnce() -> Result<backend::install::SetupDto, String> + Send + 'static,
+) {
+    std::thread::spawn(move || {
+        let setup = job();
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            if GAME.with(|g| g.borrow().key != key) {
+                return;
+            }
+            GAME.with(|g| g.borrow_mut().setup = Some(setup));
+            show_box(&a);
+        });
+    });
+}
+
+/// The install side of the page: the rail, and the Restore EAX tab's choices.
+fn show_setup(a: &App, g: &Open, name: &str) {
+    let strs = |v: Vec<String>| {
+        ModelRc::new(VecModel::from(
+            v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+        ))
+    };
+    let (state, message): (i32, String) = match (&g.setup, g.session) {
+        (_, false) if g.status == 3 => (
+            0,
+            format!("{name} isn't on this PC, so there's nothing to restore yet."),
+        ),
+        (_, false) => (0, format!("EAX can't be restored in {name}.")),
+        (None, _) => (1, "Looking at what the install will use…".into()),
+        (Some(Err(why)), _) => (3, why.clone()),
+        (Some(Ok(_)), _) => (2, String::new()),
+    };
+    a.set_g_setup_state(state);
+    a.set_g_setup_message(message.into());
+    let ready = g.setup.as_ref().and_then(|s| s.as_ref().ok());
+    a.set_g_setup_gate(strs(ready.and_then(|s| s.gate.clone()).unwrap_or_default()));
+    a.set_g_rail_action(
+        if ready.is_some_and(|s| s.installed) {
+            "Apply changes"
+        } else {
+            "Restore EAX"
+        }
+        .into(),
+    );
+    a.set_g_sections(ModelRc::new(VecModel::from(
+        ready
+            .map(game_page::choice_sections)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(title, rows)| ChoiceSection {
+                title: title.into(),
+                rows: ModelRc::new(VecModel::from(
+                    rows.into_iter()
+                        .map(|c| ChoiceRow {
+                            kind: c.kind.into(),
+                            title: c.title.into(),
+                            hint: c.hint.into(),
+                            hint_longest: c.hint_longest.into(),
+                            widest: c.widest.into(),
+                            options: strs(c.options),
+                            selected: c.selected as i32,
+                        })
+                        .collect::<Vec<_>>(),
+                )),
+            })
+            .collect::<Vec<_>>(),
+    )));
+    a.set_g_rail_lines(ModelRc::new(VecModel::from(
+        ready
+            .map(game_page::rail_lines)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| RailLine {
+                title: r.title.into(),
+                value: r.value.into(),
+                changed: r.changed,
+            })
+            .collect::<Vec<_>>(),
+    )));
+}
+
 /// The status box, from whatever has been read so far.
 fn show_box(a: &App) {
     GAME.with(|g| {
@@ -1048,7 +1155,12 @@ fn show_box(a: &App) {
         a.set_g_box_recheck(b.recheck);
         // What the checks add to the page: the tabs that need them, their rows and the link to them.
         let ok = checked.and_then(|c| c.as_ref().ok());
-        let tabs = game_page::tab_list(d.sources.len(), ok.map(|s| s.checks.len()), g.status != 3);
+        let tabs = game_page::tab_list(
+            g.session,
+            d.sources.len(),
+            ok.map(|s| s.checks.len()),
+            g.status != 3,
+        );
         let now = a.get_g_active();
         if !tabs.iter().any(|t| t.0 == now.as_str()) {
             a.set_g_active("overview".into());
@@ -1078,6 +1190,7 @@ fn show_box(a: &App) {
             Some(s) if b.tone != status_box::Tone::None => game_page::checks_link(s).into(),
             _ => "".into(),
         });
+        show_setup(a, &g, &d.name);
         a.set_g_folder(ok.map(|s| s.folder.as_str()).unwrap_or_default().into());
         a.set_g_prefix(
             ok.and_then(|s| s.prefix.as_deref())
@@ -1620,17 +1733,29 @@ fn main() {
     });
     let weak = app.as_weak();
     app.on_g_recheck(move || {
-        let key = GAME.with(|g| {
+        let (key, session, opened) = GAME.with(|g| {
             let mut g = g.borrow_mut();
             g.check = None;
             // The player asked, so the box says it is looking.
             g.slow = true;
-            g.key.clone()
+            (g.key.clone(), g.session, matches!(g.setup, Some(Ok(_))))
         });
         let Some(a) = weak.upgrade() else { return };
         show_box(&a);
         let (weak, prefs) = (weak.clone(), PREFS.with(|p| p.borrow().clone()));
         lock(&CHECKS).remove(&key);
+        // The install page reads the game again too: what the player fixed may change its choices.
+        if session {
+            let (w, k, p) = (weak.clone(), key.clone(), prefs.clone());
+            run_setup(w, key.clone(), move || {
+                if opened {
+                    backend::install::check_again(&SESSIONS, &k)
+                } else {
+                    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+                    backend::install::open_install(&home(), db.as_deref(), p, None, &SESSIONS, &k)
+                }
+            });
+        }
         std::thread::spawn(move || fetch_check(weak, key, prefs, true));
     });
     let weak = app.as_weak();
@@ -1655,6 +1780,19 @@ fn main() {
                 let _ = weak.upgrade_in_event_loop(move |a| a.set_g_open_error(why.into()));
             }
         });
+    });
+    let weak = app.as_weak();
+    app.on_g_choice(move |kind, index| {
+        let key = GAME.with(|g| g.borrow().key.clone());
+        let k = key.clone();
+        run_setup(weak.clone(), key, move || {
+            backend::install::set_choice(&SESSIONS, &k, kind.as_str(), index as usize)
+        });
+    });
+    app.on_g_close(|| {
+        // Letting go of the page also lets go of its install session.
+        let key = GAME.with(|g| std::mem::take(&mut g.borrow_mut().key));
+        backend::install::close_install(&SESSIONS, &key);
     });
     app.on_g_patch_clicked(|i| open_link(true, i as usize));
     app.on_g_source_clicked(|i| open_link(false, i as usize));

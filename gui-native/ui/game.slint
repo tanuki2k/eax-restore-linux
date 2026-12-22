@@ -1,7 +1,7 @@
 // A look-alike of screens/GameDetail.svelte, GameHero.svelte and AboutCard.svelte. So far: the
 // header, the hero with its facts, the tab row, and the Overview and Sources tabs.
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Ico, Card, IconButton, Btn } from "common.slint";
+import { Theme, Ico, Card, IconButton, Btn, Row, Select } from "common.slint";
 
 // One line of the hero's facts: its label, its value, a quieter note after the value, and the
 // rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
@@ -32,6 +32,27 @@ export struct CheckRow {
     label: string,
     value: string,
     link: int,
+}
+
+// One choice on the Restore EAX tab, and a card of them.
+export struct ChoiceRow {
+    kind: string,
+    title: string,
+    hint: string,
+    hint-longest: string,
+    widest: string,
+    options: [string],
+    selected: int,
+}
+export struct ChoiceSection {
+    title: string,
+    rows: [ChoiceRow],
+}
+// One row of the rail: a choice, what the install will use for it, and whether that differs from what is in.
+export struct RailLine {
+    title: string,
+    value: string,
+    changed: bool,
 }
 
 export struct GameTab {
@@ -458,6 +479,107 @@ component StatusBox inherits Rectangle {
     }
 }
 
+// The install card beside the page: what the install will use, and the button that starts it.
+component Rail inherits Card {
+    in property <int> state;
+    in property <string> message;
+    in property <[string]> gate;
+    in property <[RailLine]> lines;
+    in property <string> action;
+    callback line-clicked();
+    VerticalLayout {
+        spacing: 4px;
+        Text {
+            text: "Your install";
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        Text {
+            text: "What Restore EAX will use";
+            color: Theme.mute;
+            font-size: 13px;
+        }
+        Rectangle {
+            height: 8px;
+        }
+        if root.state != 2: Text {
+            text: root.message;
+            color: root.state == 3 ? Theme.red : Theme.mute;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+        if root.state == 2 && root.gate.length > 0: Text {
+            text: "Install isn't available until this is sorted out.";
+            color: Theme.mute;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+        if root.state == 2 && root.gate.length == 0: VerticalLayout {
+            for l[i] in root.lines: VerticalLayout {
+                if i > 0: Rectangle {
+                    height: 1px;
+                    background: Theme.line;
+                }
+                Rectangle {
+                    height: 40px;
+                    ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.line-clicked();
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text {
+                            text: l.title;
+                            color: Theme.text;
+                            font-size: 14px;
+                            font-weight: 500;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: l.value;
+                            color: l.changed ? Theme.brass : Theme.mute;
+                            font-size: 13px;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: "›";
+                            color: ta.has-hover ? Theme.text : Theme.mute;
+                            font-size: 14px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: 10px;
+        }
+        // Starting the install comes with the review and the run; until then the button only shows it exists.
+        Rectangle {
+            height: 34px;
+            Btn {
+                text: root.action;
+                kind: 1;
+                disabled: true;
+                width: parent.width;
+            }
+        }
+        Text {
+            text: "Nothing changes until you review it.";
+            color: Theme.mute;
+            font-size: 13px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}
+
 export component GamePage inherits Rectangle {
     in property <string> name;
     in property <string> via;
@@ -498,6 +620,17 @@ export component GamePage inherits Rectangle {
     in property <string> folder;
     in property <string> prefix;
     in property <string> open-error;
+    // The install: 0 nothing to choose for, 1 opening, 2 open, 3 couldn't open.
+    in property <int> setup-state;
+    in property <string> setup-message;
+    in property <[string]> setup-gate;
+    in property <[ChoiceSection]> sections;
+    in property <[RailLine]> rail-lines;
+    in property <string> rail-action;
+    // The page's width, from the window: wide enough, the rail sits beside it; otherwise under the tabs.
+    in property <length> page-width: 1000px;
+    property <bool> wide: root.page-width > 900px;
+    callback choice-picked(string, int);
     callback open-folder(int);
     callback close();
     callback recheck();
@@ -538,10 +671,11 @@ export component GamePage inherits Rectangle {
             }
         }
 
+        HorizontalLayout {
         ScrollView {
             HorizontalLayout {
                 padding-left: 28px;
-                padding-right: 28px;
+                padding-right: root.wide ? 16px : 28px;
                 padding-top: 24px;
                 padding-bottom: 40px;
                 VerticalLayout {
@@ -698,6 +832,56 @@ export component GamePage inherits Rectangle {
                             }
                         }
                     }
+                    if root.tabs.length > 0 && root.active == "restore": VerticalLayout {
+                        spacing: 14px;
+                        if root.setup-state != 2: Text {
+                            text: root.setup-message;
+                            color: root.setup-state == 3 ? Theme.red : Theme.mute;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                        if root.setup-state == 2 && root.setup-gate.length > 0: Card {
+                            VerticalLayout {
+                                spacing: 6px;
+                                for line in root.setup-gate: Text {
+                                    text: line;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        if root.setup-state == 2 && root.setup-gate.length == 0: VerticalLayout {
+                            spacing: 14px;
+                            for sec in root.sections: Card {
+                                VerticalLayout {
+                                    Text {
+                                        text: sec.title;
+                                        color: Theme.text;
+                                        font-size: 15px;
+                                        font-weight: 600;
+                                    }
+                                    Rectangle {
+                                        height: 6px;
+                                    }
+                                    for r[i] in sec.rows: Row {
+                                        first: i == 0;
+                                        label: r.title;
+                                        hint: r.hint;
+                                        hint-longest: r.hint-longest;
+                                        Select {
+                                            widest: r.widest;
+                                            options: r.options;
+                                            selected: r.selected;
+                                            picked(o) => {
+                                                root.choice-picked(r.kind, o);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if root.tabs.length > 0 && root.active == "checks": Card {
                         VerticalLayout {
                             spacing: 4px;
@@ -835,8 +1019,36 @@ export component GamePage inherits Rectangle {
                             }
                         }
                     }
+                    if !root.wide: Rail {
+                        state: root.setup-state;
+                        message: root.setup-message;
+                        gate: root.setup-gate;
+                        lines: root.rail-lines;
+                        action: root.rail-action;
+                        line-clicked => {
+                            root.active = "restore";
+                        }
+                    }
                 }
             }
+        }
+        // Outside the scrolling part, so it stays where it is while the page moves.
+        if root.wide: Rectangle {
+            width: 320px + 28px;
+            Rail {
+                x: 0px;
+                y: 24px;
+                width: 320px;
+                state: root.setup-state;
+                message: root.setup-message;
+                gate: root.setup-gate;
+                lines: root.rail-lines;
+                action: root.rail-action;
+                line-clicked => {
+                    root.active = "restore";
+                }
+            }
+        }
         }
     }
 }

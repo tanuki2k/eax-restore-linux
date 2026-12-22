@@ -1,6 +1,7 @@
 //! The Game page's lists, worked out from what has been read: the tabs, the Checks tab's rows and the link
 //! to it. Ports of `GameDetail.svelte`'s `tabs` and `gamePage.ts`'s `checksLink`.
 
+use crate::backend::install::SetupDto;
 use crate::backend::status::StatusDto;
 
 /// One line of the Checks tab. `level` is 0 ok, 1 warn, 2 fail, 3 not checked; `link` is 1 when the value
@@ -68,14 +69,97 @@ pub fn checks_link(s: &StatusDto) -> String {
     )
 }
 
+/// One choice on the Restore EAX tab: a row with a dropdown. `hint` is the chosen option's own help and
+/// `hint_longest` the longest of them, so the row keeps its height whichever is chosen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choice {
+    pub kind: String,
+    pub title: String,
+    pub hint: String,
+    pub hint_longest: String,
+    pub widest: String,
+    pub options: Vec<String>,
+    pub selected: usize,
+}
+
+/// The tab's cards: each section's title and its choices.
+pub fn choice_sections(s: &SetupDto) -> Vec<(String, Vec<Choice>)> {
+    s.sections
+        .iter()
+        .map(|sec| {
+            let rows = sec
+                .rows
+                .iter()
+                .map(|r| {
+                    let helps = || r.options.iter().map(|o| o.help.as_str());
+                    Choice {
+                        kind: r.kind.clone(),
+                        title: if r.detected {
+                            format!("{} · Detected", r.title)
+                        } else {
+                            r.title.clone()
+                        },
+                        hint: r
+                            .options
+                            .get(r.chosen)
+                            .map(|o| o.help.clone())
+                            .unwrap_or_default(),
+                        hint_longest: helps().max_by_key(|h| h.len()).unwrap_or("").to_string(),
+                        widest: r
+                            .options
+                            .iter()
+                            .map(|o| o.label.as_str())
+                            .max_by_key(|l| l.len())
+                            .unwrap_or("")
+                            .to_string(),
+                        options: r.options.iter().map(|o| o.label.clone()).collect(),
+                        selected: r.chosen,
+                    }
+                })
+                .collect();
+            (sec.title.clone(), rows)
+        })
+        .collect()
+}
+
+/// One row of the rail: what the install will use for a choice, and whether that differs from what's in now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RailLine {
+    pub title: String,
+    pub value: String,
+    pub changed: bool,
+}
+
+/// One row for each choice the install will use. (The web rail ends with a count of the game settings and the
+/// optional ones turned on; those come with their tabs.)
+pub fn rail_lines(s: &SetupDto) -> Vec<RailLine> {
+    s.sections
+        .iter()
+        .flat_map(|sec| &sec.rows)
+        .map(|r| RailLine {
+            title: r.title.clone(),
+            value: r
+                .options
+                .get(r.chosen)
+                .map(|o| o.label.clone())
+                .unwrap_or_default(),
+            changed: r.chosen != r.original,
+        })
+        .collect()
+}
+
 /// The tabs a game gets so far, in the web page's order: `(id, label, count)`, count 0 for none.
-/// `checks` is how many checks have been read (`None` before they have); `on_pc` is whether the game is here.
+/// `session` is whether there's an install to choose for. `checks` is how many checks have been read (`None` before they have); `on_pc` is whether the game is here.
 pub fn tab_list(
+    session: bool,
     sources: usize,
     checks: Option<usize>,
     on_pc: bool,
 ) -> Vec<(&'static str, &'static str, usize)> {
     let mut tabs = vec![("overview", "Overview", 0)];
+    if session {
+        tabs.push(("restore", "Restore EAX", 0));
+    }
     if sources > 0 {
         tabs.push(("sources", "Sources", sources));
     }
@@ -176,12 +260,89 @@ mod tests {
         fn ids(t: Vec<(&'static str, &'static str, usize)>) -> Vec<&'static str> {
             t.into_iter().map(|x| x.0).collect()
         }
-        assert_eq!(ids(tab_list(0, None, true)), ["overview", "files"]);
+        assert_eq!(ids(tab_list(false, 0, None, true)), ["overview", "files"]);
         assert_eq!(
-            ids(tab_list(2, Some(5), true)),
-            ["overview", "sources", "checks", "files"]
+            ids(tab_list(true, 2, Some(5), true)),
+            ["overview", "restore", "sources", "checks", "files"]
         );
-        assert_eq!(ids(tab_list(1, None, false)), ["overview", "sources"]);
-        assert_eq!(tab_list(2, Some(5), true)[2], ("checks", "Checks", 5));
+        assert_eq!(
+            ids(tab_list(false, 1, None, false)),
+            ["overview", "sources"]
+        );
+        assert_eq!(
+            tab_list(false, 2, Some(5), true)[2],
+            ("checks", "Checks", 5)
+        );
+    }
+
+    fn setup(rows: Vec<(&str, usize, usize, bool)>) -> SetupDto {
+        use crate::backend::install::{OptionDto, RowDto, SectionDto};
+        SetupDto {
+            key: "k".into(),
+            name: "G".into(),
+            installed: false,
+            gate: None,
+            problem: None,
+            stopped: false,
+            verdict: String::new(),
+            checks: vec![],
+            sections: vec![SectionDto {
+                title: "Engine".into(),
+                rows: rows
+                    .into_iter()
+                    .map(|(title, chosen, original, detected)| RowDto {
+                        kind: title.to_lowercase(),
+                        title: title.into(),
+                        options: vec![
+                            OptionDto {
+                                label: "A".into(),
+                                help: "short".into(),
+                            },
+                            OptionDto {
+                                label: "Longer".into(),
+                                help: "the longest help".into(),
+                            },
+                        ],
+                        chosen,
+                        original,
+                        detected,
+                    })
+                    .collect(),
+            }],
+            settings: vec![],
+            sound_log: None,
+            sound_log_levels: false,
+            sound_log_level: "basic",
+            changed: false,
+        }
+    }
+
+    #[test]
+    fn a_choice_carries_its_help_and_room_for_the_longest() {
+        let s = setup(vec![("Speakers", 0, 0, true), ("Build", 1, 0, false)]);
+        let sections = choice_sections(&s);
+        assert_eq!(sections.len(), 1);
+        let rows = &sections[0].1;
+        assert_eq!(rows[0].title, "Speakers · Detected");
+        assert_eq!(
+            (rows[0].hint.as_str(), rows[0].hint_longest.as_str()),
+            ("short", "the longest help")
+        );
+        assert_eq!((rows[0].widest.as_str(), rows[1].selected), ("Longer", 1));
+    }
+
+    #[test]
+    fn the_rail_shows_each_choice_and_marks_what_changed() {
+        let s = setup(vec![("Speakers", 0, 0, false), ("Build", 1, 0, false)]);
+        let rail = rail_lines(&s);
+        assert_eq!(
+            rail[0],
+            RailLine {
+                title: "Speakers".into(),
+                value: "A".into(),
+                changed: false
+            }
+        );
+        assert_eq!((rail[1].value.as_str(), rail[1].changed), ("Longer", true));
     }
 }
