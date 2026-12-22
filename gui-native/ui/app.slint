@@ -238,6 +238,7 @@ component CardView inherits Rectangle {
     in property <bool> show-ring: true;
     callback star-clicked(string);
     callback card-clicked(string);
+    callback card-hovered(string);
     // The star's own TouchArea covers the card's, so the card counts as hovered while the pointer is on it.
     property <bool> star-over: false;
     property <bool> hot: ta.has-hover || star-over || root.forced-hover;
@@ -253,6 +254,11 @@ component CardView inherits Rectangle {
     // card still sees the pointer through the plain rectangles drawn over it.
     ta := TouchArea {
         mouse-cursor: root.card.editor ? default : pointer;
+        changed has-hover => {
+            if self.has-hover && !root.card.editor {
+                root.card-hovered(root.card.key);
+            }
+        }
         clicked => {
             if !root.card.editor {
                 root.card-clicked(root.card.key);
@@ -629,6 +635,7 @@ export component App inherits Window {
     callback view-changed(int);
     callback star-clicked(string);
     callback card-clicked(string);
+    callback card-hovered(string);
     callback refresh-clicked();
     // The Game page (screen 4).
     in-out property <bool> g-box-shown;
@@ -968,6 +975,9 @@ export component App inherits Window {
                             }
                             card-clicked(key) => {
                                 root.card-clicked(key);
+                            }
+                            card-hovered(key) => {
+                                root.card-hovered(key);
                             }
                         }
                     }

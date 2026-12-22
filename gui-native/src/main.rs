@@ -91,6 +91,20 @@ thread_local! {
     static THEME: Cell<usize> = const { Cell::new(0) };
 }
 
+/// What the engine said about each game lately, and when, so a page can open with its answer already in. A
+/// card's hover fetches it ahead of the click; opening a game re-reads it if the answer is more than a few
+/// seconds old. Emptied whenever the library is read again.
+type Checked = (Instant, Result<backend::status::StatusDto, String>);
+static CHECKS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, Checked>>> =
+    std::sync::LazyLock::new(Default::default);
+/// The games whose checks are being read now, so a hover and a click don't read one twice.
+static READING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(Default::default);
+
+fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// The last scan, kept so a game's page reads what the Library was built from instead of scanning again.
 static SCAN: std::sync::LazyLock<backend::state::Scan> = std::sync::LazyLock::new(Default::default);
 
@@ -124,6 +138,7 @@ fn scan(home: &Path) -> Vec<Meta> {
     let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
     let prefs = eax_restore::prefs::path()
         .unwrap_or_else(|| home.join(".config/eax-restore-linux/gui.json"));
+    lock(&CHECKS).clear();
     let library = match SCAN.library(home, db.as_deref(), &prefs) {
         Ok(l) => l,
         Err(why) => {
@@ -866,6 +881,7 @@ thread_local! {
     /// The game whose page is open and what the database says about it, once that has arrived.
     static GAME: RefCell<Open> = RefCell::new(Open::default());
     static SLOW: Timer = Timer::default();
+    static HOVER: Timer = Timer::default();
 }
 
 fn store_name(store: &str) -> &str {
@@ -907,6 +923,16 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     a.set_g_grad_a(hsl(meta.hue, 0.30, 0.22));
     a.set_g_grad_b(hsl(meta.hue, 0.35, 0.09));
     a.set_g_active("overview".into());
+    let needs = status_box::needs_check(meta.rating, meta.status);
+    // An answer from a hover, or an earlier visit, is shown at once; it is read again below if it is old.
+    let known = if needs {
+        lock(&CHECKS).get(&key).cloned()
+    } else {
+        None
+    };
+    if let Some((_, c)) = &known {
+        GAME.with(|g| g.borrow_mut().check = Some(c.clone()));
+    }
     // The database's side is a lookup in what the scan already holds (microseconds), so it is read here and
     // the page opens complete. Only the engine's checks, which look at the disk, are waited for.
     let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
@@ -917,30 +943,44 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     a.set_screen(4);
     // The checks usually answer within a frame or two. Until they do, the box's room is kept but nothing is
     // drawn, so a quick answer doesn't flash "Checking…"; a slow one (a game on a slow drive) says so.
+    if !needs
+        || known
+            .as_ref()
+            .is_some_and(|(at, _)| at.elapsed() < Duration::from_secs(3))
+    {
+        return;
+    }
     let prefs = PREFS.with(|p| p.borrow().clone());
-    let (w, k) = (weak.clone(), key.clone());
-    SLOW.with(|t| {
-        t.start(
-            TimerMode::SingleShot,
-            Duration::from_millis(150),
-            move || {
-                let Some(a) = w.upgrade() else { return };
-                let still = GAME.with(|g| {
-                    let mut g = g.borrow_mut();
-                    g.slow = g.key == k;
-                    g.slow && g.check.is_none()
-                });
-                if still {
-                    show_box(&a);
-                }
-            },
-        )
-    });
-    std::thread::spawn(move || run_check(weak, key, prefs, false));
+    if known.is_none() {
+        let (w, k) = (weak.clone(), key.clone());
+        SLOW.with(|t| {
+            t.start(
+                TimerMode::SingleShot,
+                Duration::from_millis(150),
+                move || {
+                    let Some(a) = w.upgrade() else { return };
+                    let still = GAME.with(|g| {
+                        let mut g = g.borrow_mut();
+                        g.slow = g.key == k;
+                        g.slow && g.check.is_none()
+                    });
+                    if still {
+                        show_box(&a);
+                    }
+                },
+            )
+        });
+    }
+    std::thread::spawn(move || fetch_check(weak, key, prefs, false));
 }
 
-/// Reads what this PC says about the game (the engine's checks) and shows it in the status box.
-fn run_check(weak: slint::Weak<App>, key: String, prefs: Prefs, again: bool) {
+/// Reads what this PC says about the game (the engine's checks), remembers it, and shows it in the status box
+/// if that game's page is the one open when it arrives. Runs off the UI thread.
+fn fetch_check(weak: slint::Weak<App>, key: String, prefs: Prefs, again: bool) {
+    // A hover or a click is already reading this one; its answer goes to whichever page is open.
+    if !lock(&READING).insert(key.clone()) {
+        return;
+    }
     let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
     // "Check again" may follow a game being moved or reinstalled.
     if again {
@@ -949,6 +989,8 @@ fn run_check(weak: slint::Weak<App>, key: String, prefs: Prefs, again: bool) {
     let check = SCAN
         .entry(&home(), db.as_deref(), &key)
         .and_then(|e| backend::status::of(&e, &home(), prefs, None));
+    lock(&CHECKS).insert(key.clone(), (Instant::now(), check.clone()));
+    lock(&READING).remove(&key);
     let _ = weak.upgrade_in_event_loop(move |a| {
         if GAME.with(|g| g.borrow().key != key) {
             return;
@@ -956,6 +998,21 @@ fn run_check(weak: slint::Weak<App>, key: String, prefs: Prefs, again: bool) {
         GAME.with(|g| g.borrow_mut().check = Some(check));
         show_box(&a);
     });
+}
+
+/// Starts reading a game's checks before its page is asked for, if they'd be used and aren't known yet.
+fn prefetch(weak: slint::Weak<App>, key: String) {
+    let wanted = STATE.with(|s| {
+        s.borrow()
+            .items
+            .iter()
+            .find(|i| i.meta.key == key)
+            .is_some_and(|i| status_box::needs_check(i.meta.rating, i.meta.status))
+    });
+    if wanted && !lock(&CHECKS).contains_key(&key) {
+        let prefs = PREFS.with(|p| p.borrow().clone());
+        std::thread::spawn(move || fetch_check(weak, key, prefs, false));
+    }
 }
 
 /// The status box, from whatever has been read so far.
@@ -972,8 +1029,9 @@ fn show_box(a: &App) {
             checked.and_then(|c| c.as_ref().err()).map(String::as_str),
         );
         a.set_g_box_shown(true);
-        a.set_g_box_busy(checked.is_none());
-        a.set_g_box_blank(checked.is_none() && !g.slow);
+        let waiting = checked.is_none() && status_box::needs_check(g.rating, g.status);
+        a.set_g_box_busy(waiting);
+        a.set_g_box_blank(waiting && !g.slow);
         a.set_g_box_tone(b.tone as i32);
         a.set_g_box_mark(b.mark.into());
         a.set_g_box_title(b.title.into());
@@ -1521,6 +1579,18 @@ fn main() {
 
     let weak = app.as_weak();
     app.on_card_clicked(move |key| open_game(weak.clone(), key.to_string()));
+    // A pointer resting on a card for a moment starts reading its checks, so the page has them on arrival.
+    let weak = app.as_weak();
+    app.on_card_hovered(move |key| {
+        let (weak, key) = (weak.clone(), key.to_string());
+        HOVER.with(|t| {
+            t.start(
+                TimerMode::SingleShot,
+                Duration::from_millis(120),
+                move || prefetch(weak.clone(), key.clone()),
+            )
+        });
+    });
     let weak = app.as_weak();
     app.on_g_recheck(move || {
         let key = GAME.with(|g| {
@@ -1533,7 +1603,8 @@ fn main() {
         let Some(a) = weak.upgrade() else { return };
         show_box(&a);
         let (weak, prefs) = (weak.clone(), PREFS.with(|p| p.borrow().clone()));
-        std::thread::spawn(move || run_check(weak, key, prefs, true));
+        lock(&CHECKS).remove(&key);
+        std::thread::spawn(move || fetch_check(weak, key, prefs, true));
     });
     app.on_g_patch_clicked(|i| open_link(true, i as usize));
     app.on_g_source_clicked(|i| open_link(false, i as usize));

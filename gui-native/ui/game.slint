@@ -412,12 +412,15 @@ component StatusBox inherits Rectangle {
                 wrap: word-wrap;
             }
         }
-        if root.recheck: Btn {
-            text: "Check again";
-            disabled: root.busy;
-            y: 0px;
-            clicked => {
-                root.check-again();
+        // Centred on the text beside it, at the right, as the web box's actions are.
+        if root.recheck: VerticalLayout {
+            alignment: center;
+            Btn {
+                text: "Check again";
+                disabled: root.busy;
+                clicked => {
+                    root.check-again();
+                }
             }
         }
     }

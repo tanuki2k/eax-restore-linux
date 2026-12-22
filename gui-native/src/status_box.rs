@@ -48,6 +48,12 @@ const ENABLED: i32 = 0;
 const NOT_ON_PC: i32 = 3;
 const PLAYABLE: i32 = 1;
 
+/// Whether the box needs the engine's checks to say anything. A game with no EAX to restore, or one that
+/// isn't on this PC, is answered from the card alone, so reading its folder would be wasted.
+pub fn needs_check(rating: i32, card_status: i32) -> bool {
+    !(rating == UNSUPPORTED && card_status != ENABLED) && card_status != NOT_ON_PC
+}
+
 pub fn sentence(c: &Concern, game: &str) -> String {
     match c {
         Concern::Config { file, settings } => format!(
@@ -276,6 +282,22 @@ mod tests {
             folder: String::new(),
             prefix: None,
             identified: None,
+        }
+    }
+
+    #[test]
+    fn only_a_game_the_box_needs_the_engine_for_is_checked() {
+        assert!(needs_check(0, 1), "a ready game");
+        assert!(
+            needs_check(UNSUPPORTED, ENABLED),
+            "an unsupported game with EAX already in"
+        );
+        assert!(!needs_check(UNSUPPORTED, 2), "no EAX to restore");
+        assert!(!needs_check(0, NOT_ON_PC), "not on this PC");
+        // What the box decides without a check is what it says without one.
+        for (rating, st) in [(UNSUPPORTED, 2), (0, NOT_ON_PC)] {
+            let b = status_box(rating, st, &game(), None, None);
+            assert_ne!(b.mark, "…");
         }
     }
 
