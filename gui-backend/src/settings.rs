@@ -22,7 +22,7 @@ pub struct SettingDto {
     pub selected: usize,
 }
 
-fn id(f: Field) -> &'static str {
+pub fn id(f: Field) -> &'static str {
     match f {
         Field::View => "view",
         Field::DsoalBuild => "dsoal_build",

@@ -1,5 +1,5 @@
 //! The native front end, in Slint, on the real `core/`: the Library, Profile editor and Settings screens so far.
-//! Read-only: it never writes to a game folder, the prefs file or the database.
+//! It writes only the prefs file (Settings changes, as the web window does); never a game folder or the database.
 //!
 //!   cargo run --release              the window
 //!   cargo run --release -- --bench   scan + decode every cover, print timings, exit
@@ -80,7 +80,7 @@ struct EdState {
 thread_local! {
     static ED: RefCell<EdState> = RefCell::new(EdState::default());
     static STATE: RefCell<State> = RefCell::new(State { columns: 4, ..State::default() });
-    // The settings screen's state lives in this window only: nothing is read from or written to the real prefs file.
+    // What the settings screen shows: the prefs file as last read, which every change below writes back.
     static PREFS: RefCell<Prefs> = RefCell::new(Prefs::default());
     static SOURCE_ON: RefCell<Vec<bool>> = RefCell::new(vec![true; SOURCES.len()]);
     static THEME: Cell<usize> = const { Cell::new(0) };
@@ -613,7 +613,53 @@ fn cache_models(app: &App, home: &Path) {
     app.set_cache_items(ModelRc::new(VecModel::from(rows)));
 }
 
+/// The prefs file the web window uses too (`gui.json`).
+fn prefs_file(home: &Path) -> PathBuf {
+    eax_restore::prefs::path().unwrap_or_else(|| home.join(".config/eax-restore-linux/gui.json"))
+}
+
+/// Saves option `opt` of settings row `field` and returns the prefs as they are on disk now.
+/// Only that row's field is written, so favourites and anything else in the file stay put.
+fn pick(file: &Path, field: usize, opt: usize) -> Prefs {
+    let current = Prefs::load_from(file);
+    let name = backend::settings::id(FIELDS[field]);
+    match backend::settings::choose(&current, name, opt, None)
+        .and_then(|patch| backend::state::apply_patch(file, &patch))
+    {
+        Ok(()) => Prefs::load_from(file),
+        Err(why) => {
+            eprintln!("{why}");
+            current
+        }
+    }
+}
+
+fn reset_prefs(file: &Path) -> Prefs {
+    if let Err(why) = backend::state::apply_patch(file, &backend::settings::reset_patch()) {
+        eprintln!("{why}");
+    }
+    Prefs::load_from(file)
+}
+
+/// Which of `SOURCES` are on, in order.
+fn sources_on(file: &Path) -> Vec<bool> {
+    backend::state::sources(file).iter().map(|r| r.on).collect()
+}
+
+fn toggle_source(file: &Path, index: usize) -> Vec<bool> {
+    let on = sources_on(file);
+    if let Some((key, _)) = SOURCES.get(index) {
+        if let Err(why) = backend::state::set_source(file, key, !on[index]) {
+            eprintln!("{why}");
+        }
+    }
+    sources_on(file)
+}
+
 fn wire_settings(app: &App, home: &Path) {
+    let file = prefs_file(home);
+    PREFS.with(|p| *p.borrow_mut() = Prefs::load_from(&file));
+    SOURCE_ON.with(|s| *s.borrow_mut() = sources_on(&file));
     setting_models(app);
     source_model(app);
     swatch_models(app);
@@ -621,26 +667,25 @@ fn wire_settings(app: &App, home: &Path) {
     app.set_version("EAXhumed 0.1.0 (native preview)".into());
 
     let weak = app.as_weak();
+    let f = file.clone();
     app.on_setting_picked(move |field, opt| {
-        PREFS.with(|p| FIELDS[field as usize].set(&mut p.borrow_mut(), opt as usize, None));
+        PREFS.with(|p| *p.borrow_mut() = pick(&f, field as usize, opt as usize));
         if let Some(a) = weak.upgrade() {
             setting_models(&a);
         }
     });
     let weak = app.as_weak();
+    let f = file.clone();
     app.on_settings_reset(move || {
-        PREFS.with(|p| *p.borrow_mut() = Prefs::default());
+        PREFS.with(|p| *p.borrow_mut() = reset_prefs(&f));
         if let Some(a) = weak.upgrade() {
             setting_models(&a);
         }
     });
     let weak = app.as_weak();
+    let f = file.clone();
     app.on_source_toggled(move |i| {
-        SOURCE_ON.with(|s| {
-            if let Some(v) = s.borrow_mut().get_mut(i as usize) {
-                *v = !*v;
-            }
-        });
+        SOURCE_ON.with(|s| *s.borrow_mut() = toggle_source(&f, i as usize));
         if let Some(a) = weak.upgrade() {
             source_model(&a);
         }
@@ -1004,4 +1049,44 @@ fn main() {
     }
 
     app.run().expect("the window runs");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("eaxhumed-native-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("gui.json")
+    }
+
+    #[test]
+    fn a_pick_is_saved_and_reset_puts_it_back_but_keeps_favourites() {
+        let file = scratch("pick");
+        std::fs::write(&file, r#"{"favorites":["half-life"]}"#).unwrap();
+        let row = FIELDS
+            .iter()
+            .position(|f| matches!(f, Field::Speakers))
+            .unwrap();
+        let before = Prefs::load_from(&file);
+        let after = pick(&file, row, 1);
+        assert_ne!(after.speakers, before.speakers);
+        assert_eq!(Prefs::load_from(&file).speakers, after.speakers);
+        assert!(after.favorites.contains("half-life"));
+        let back = reset_prefs(&file);
+        assert_eq!(back.speakers, Prefs::default().speakers);
+        assert!(back.favorites.contains("half-life"));
+    }
+
+    #[test]
+    fn a_source_toggle_is_saved() {
+        let file = scratch("source");
+        assert!(sources_on(&file).iter().all(|on| *on));
+        assert!(!toggle_source(&file, 0)[0]);
+        assert!(!sources_on(&file)[0]);
+        assert!(toggle_source(&file, 0)[0]);
+    }
 }
