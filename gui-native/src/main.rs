@@ -90,6 +90,9 @@ thread_local! {
     static THEME: Cell<usize> = const { Cell::new(0) };
 }
 
+/// The last scan, kept so a game's page reads what the Library was built from instead of scanning again.
+static SCAN: std::sync::LazyLock<backend::state::Scan> = std::sync::LazyLock::new(Default::default);
+
 fn home() -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").expect("HOME is set"))
 }
@@ -120,7 +123,7 @@ fn scan(home: &Path) -> Vec<Meta> {
     let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
     let prefs = eax_restore::prefs::path()
         .unwrap_or_else(|| home.join(".config/eax-restore-linux/gui.json"));
-    let library = match backend::state::Scan::default().library(home, db.as_deref(), &prefs) {
+    let library = match SCAN.library(home, db.as_deref(), &prefs) {
         Ok(l) => l,
         Err(why) => {
             eprintln!("{why}");
@@ -251,6 +254,7 @@ fn regroup(app: &App) {
                     && (needle.is_empty() || i.meta.name.to_lowercase().contains(&needle))
             })
             .map(|i| Card {
+                key: SharedString::from(i.meta.key.as_str()),
                 name: SharedString::from(i.meta.name.as_str()),
                 meta: SharedString::from(i.meta.meta.as_str()),
                 eax: SharedString::from(i.meta.eax.as_str()),
@@ -756,6 +760,256 @@ fn toggle_source(file: &Path, index: usize) -> Vec<bool> {
     sources_on(file)
 }
 
+// ---- Game page ---------------------------------------------------------------------------
+
+const MONTHS: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+/// lib/format.ts's `formatReleased`: "2001-11-07" as "7 November 2001"; anything else as it is.
+fn format_released(released: &str) -> String {
+    let parts: Vec<&str> = released.split('-').collect();
+    if let [y, m, d] = parts[..] {
+        let digits = |t: &str, n: usize| t.len() == n && t.bytes().all(|b| b.is_ascii_digit());
+        if digits(y, 4) && digits(m, 2) && digits(d, 2) {
+            if let (Ok(m), Ok(d)) = (m.parse::<usize>(), d.parse::<u32>()) {
+                if let Some(name) = m.checked_sub(1).and_then(|i| MONTHS.get(i)) {
+                    return format!("{d} {name} {y}");
+                }
+            }
+        }
+    }
+    released.to_string()
+}
+
+/// gamePage.ts's `facts`: what the hero lists under the name, from the copy's rating and the database.
+fn game_facts(rating: i32, d: &backend::detail::GameDetail) -> Vec<GameFact> {
+    let fact = |label: &str, value: String, note: &str, tone: i32| GameFact {
+        label: label.into(),
+        value: value.into(),
+        note: note.into(),
+        tone,
+    };
+    let rating_name =
+        ["Verified", "Playable", "Unsupported", "Unknown"][rating.clamp(0, 3) as usize];
+    let mut list = vec![fact("Compatibility", rating_name.into(), "", rating)];
+    if !d.released.is_empty() {
+        list.push(fact("Released", format_released(&d.released), "", -1));
+    }
+    if d.store.is_some() && !d.store_id.is_empty() {
+        list.push(fact("ID", d.store_id.clone(), "", -1));
+    }
+    let versions = if d.eax_versions.is_empty() {
+        "None".to_string()
+    } else {
+        d.eax_versions.join(", ")
+    };
+    // What state the build is in, after the EAX versions: checked in this order.
+    let note = if rating == 2 {
+        "not in this build"
+    } else if d.rollback {
+        "restorable"
+    } else if d.built_in {
+        "already built in"
+    } else {
+        ""
+    };
+    list.push(fact("EAX", versions, note, -1));
+    if let Some(api) = &d.eax_api {
+        let api = match api.as_str() {
+            "directsound3d" => "DirectSound3D",
+            "openal" => "OpenAL",
+            other => other,
+        };
+        let system = match d.sound_system.as_deref() {
+            Some("miles") => " (Miles)".to_string(),
+            Some(other) => format!(" ({other})"),
+            None => String::new(),
+        };
+        list.push(fact("Audio", format!("{api}{system}"), "", -1));
+    }
+    if let Some(with) = &d.restore_with {
+        list.push(fact("Restore with", with.clone(), "", -1));
+    }
+    list
+}
+
+/// The facts two to a row, as the hero lays them out.
+fn fact_rows(facts: Vec<GameFact>) -> Vec<GameFactRow> {
+    facts
+        .chunks(2)
+        .map(|c| GameFactRow {
+            a: c[0].clone(),
+            b: c.get(1).cloned().unwrap_or_default(),
+            has_b: c.len() > 1,
+        })
+        .collect()
+}
+
+thread_local! {
+    /// The game whose page is open and what the database says about it, once that has arrived.
+    static GAME: RefCell<(String, Option<backend::detail::GameDetail>)> = const { RefCell::new((String::new(), None)) };
+}
+
+fn store_name(store: &str) -> &str {
+    match store {
+        "steam" => "Steam",
+        "gog" => "GOG",
+        "non_store" => "Sideloaded",
+        other => other,
+    }
+}
+
+/// Opens a game's page at once from what the card knows, then fills in the rest when the details are read.
+fn open_game(weak: slint::Weak<App>, key: String) {
+    let Some(a) = weak.upgrade() else { return };
+    let Some((meta, cover)) = STATE.with(|s| {
+        s.borrow()
+            .items
+            .iter()
+            .find(|i| i.meta.key == key)
+            .map(|i| (i.meta.clone(), i.cover.clone()))
+    }) else {
+        return;
+    };
+    GAME.with(|g| *g.borrow_mut() = (key.clone(), None));
+    a.set_g_name(meta.name.as_str().into());
+    a.set_g_via(meta.via.as_str().into());
+    a.set_g_rating(meta.rating);
+    a.set_g_fav_key(meta.fav_key.as_str().into());
+    a.set_g_star_on(meta.favourite);
+    a.set_g_has_cover(cover.is_some());
+    a.set_g_cover(cover.map(Image::from_rgba8).unwrap_or_default());
+    a.set_g_grad_a(hsl(meta.hue, 0.30, 0.22));
+    a.set_g_grad_b(hsl(meta.hue, 0.35, 0.09));
+    a.set_g_chips(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
+    a.set_g_fact_rows(ModelRc::new(VecModel::from(Vec::<GameFactRow>::new())));
+    a.set_g_message("Loading the game…".into());
+    a.set_g_tabs(ModelRc::new(VecModel::from(Vec::<GameTab>::new())));
+    a.set_g_active("overview".into());
+    a.set_screen(4);
+    std::thread::spawn(move || {
+        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let detail = SCAN
+            .entry(&home(), db.as_deref(), &key)
+            .map(|e| backend::detail::detail(&e));
+        let _ = weak.upgrade_in_event_loop(move |a| show_detail(&a, &key, detail));
+    });
+}
+
+fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, String>) {
+    // The player may have opened another game, or closed the page, while this was read.
+    if GAME.with(|g| g.borrow().0 != key) {
+        return;
+    }
+    let d = match detail {
+        Ok(d) => d,
+        Err(why) => {
+            a.set_g_message(why.into());
+            return;
+        }
+    };
+    let rating = a.get_g_rating();
+    a.set_g_name(d.name.as_str().into());
+    a.set_g_chips(ModelRc::new(VecModel::from(if d.delisted {
+        vec![SharedString::from("Delisted")]
+    } else {
+        Vec::new()
+    })));
+    a.set_g_message(if d.in_database {
+        "".into()
+    } else {
+        "This game isn't in the database, so there's nothing more to show about it yet.".into()
+    });
+    let facts = if d.in_database {
+        game_facts(rating, &d)
+    } else {
+        Vec::new()
+    };
+    a.set_g_fact_rows(ModelRc::new(VecModel::from(fact_rows(facts))));
+    a.set_g_description(d.description.as_str().into());
+    a.set_g_store_details(d.store_details.as_str().into());
+    a.set_g_delisted(
+        match (&d.store, d.delisted) {
+            (Some(store), true) => format!(
+                "Delisted from {}, but existing owners keep access.",
+                store_name(store)
+            ),
+            _ => String::new(),
+        }
+        .into(),
+    );
+    a.set_g_notes(d.notes.as_str().into());
+    a.set_g_no_notes(format!("No notes for {} yet.", d.name).into());
+    a.set_g_has_official(d.patches.iter().any(|p| p.official));
+    a.set_g_has_community(d.patches.iter().any(|p| !p.official));
+    a.set_g_patches(ModelRc::new(VecModel::from(
+        d.patches
+            .iter()
+            .map(|p| GamePatch {
+                title: p.title.as_str().into(),
+                description: p.description.as_str().into(),
+                version: p.version.as_str().into(),
+                official: p.official,
+            })
+            .collect::<Vec<_>>(),
+    )));
+    a.set_g_sources(ModelRc::new(VecModel::from(
+        d.sources
+            .iter()
+            .map(|s| GameLink {
+                title: s.title.as_str().into(),
+            })
+            .collect::<Vec<_>>(),
+    )));
+    let mut tabs = vec![GameTab {
+        id: "overview".into(),
+        label: "Overview".into(),
+        count: 0,
+    }];
+    if !d.sources.is_empty() {
+        tabs.push(GameTab {
+            id: "sources".into(),
+            label: "Sources".into(),
+            count: d.sources.len() as i32,
+        });
+    }
+    a.set_g_tabs(ModelRc::new(VecModel::from(tabs)));
+    GAME.with(|g| g.borrow_mut().1 = Some(d));
+}
+
+/// Opens address number `index` of the open game's patches or sources in the player's browser.
+fn open_link(patch: bool, index: usize) {
+    GAME.with(|g| {
+        let g = g.borrow();
+        let Some(d) = &g.1 else { return };
+        let url = if patch {
+            backend::detail::patch_url(d, index)
+        } else {
+            backend::detail::source_url(d, index)
+        };
+        match url {
+            Ok(url) => {
+                if let Err(why) = backend::folder::open_target(std::ffi::OsStr::new(url)) {
+                    eprintln!("The page couldn't be opened: {why}");
+                }
+            }
+            Err(why) => eprintln!("{why}"),
+        }
+    });
+}
+
 /// The Library chip a saved View setting starts on.
 fn view_index(v: eax_restore::prefs::ViewPref) -> i32 {
     use eax_restore::prefs::ViewPref::*;
@@ -1126,6 +1380,10 @@ fn main() {
     load_library(app.as_weak());
 
     let weak = app.as_weak();
+    app.on_card_clicked(move |key| open_game(weak.clone(), key.to_string()));
+    app.on_g_patch_clicked(|i| open_link(true, i as usize));
+    app.on_g_source_clicked(|i| open_link(false, i as usize));
+    let weak = app.as_weak();
     app.on_refresh_clicked(move || load_library(weak.clone()));
     let weak = app.as_weak();
     app.on_star_clicked(move |key| {
@@ -1138,6 +1396,10 @@ fn main() {
         if let Err(why) = backend::state::toggle_favourite(&file, key.as_str(), on) {
             eprintln!("{why}");
             STATE.with(|s| flip_favourite(&mut s.borrow_mut().items, key.as_str()));
+        }
+        // The page's own star follows when the open game is the one flipped.
+        if a.get_g_fav_key().as_str() == key.as_str() {
+            a.set_g_star_on(on);
         }
         regroup(&a);
     });
@@ -1351,6 +1613,124 @@ mod tests {
         assert!(
             told.borrow().iter().any(|q| q.is_empty()),
             "the grid wasn't told the search was cleared"
+        );
+    }
+
+    #[test]
+    fn release_dates_read_as_the_web_page_writes_them() {
+        assert_eq!(format_released("2001-11-07"), "7 November 2001");
+        assert_eq!(format_released("1999-01-31"), "31 January 1999");
+        // Anything that isn't a whole date is shown as it came.
+        assert_eq!(format_released("2001"), "2001");
+        assert_eq!(format_released("2001-13-07"), "2001-13-07");
+        assert_eq!(format_released("soon"), "soon");
+    }
+
+    #[test]
+    fn the_hero_lists_the_facts_the_web_page_does_two_to_a_row() {
+        let d = backend::detail::GameDetail {
+            name: "Test".into(),
+            in_database: true,
+            released: "2001-11-07".into(),
+            eax_versions: vec!["1.0".into(), "2.0".into()],
+            eax_api: Some("directsound3d".into()),
+            sound_system: Some("miles".into()),
+            restore_with: Some("DSOAL".into()),
+            store: Some("steam".into()),
+            store_id: "70".into(),
+            rollback: true,
+            ..Default::default()
+        };
+        let facts = game_facts(1, &d);
+        let shown: Vec<(String, String, String)> = facts
+            .iter()
+            .map(|f| (f.label.to_string(), f.value.to_string(), f.note.to_string()))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("Compatibility", "Playable", ""),
+                ("Released", "7 November 2001", ""),
+                ("ID", "70", ""),
+                ("EAX", "1.0, 2.0", "restorable"),
+                ("Audio", "DirectSound3D (Miles)", ""),
+                ("Restore with", "DSOAL", ""),
+            ]
+            .map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string()))
+        );
+        assert_eq!(facts[0].tone, 1);
+        // An unsupported copy says so after the versions, and a game with none lists "None".
+        let bare = backend::detail::GameDetail {
+            in_database: true,
+            ..Default::default()
+        };
+        let facts = game_facts(2, &bare);
+        assert_eq!(
+            (facts[1].value.as_str(), facts[1].note.as_str()),
+            ("None", "not in this build")
+        );
+        let rows = fact_rows(game_facts(1, &d));
+        assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|r| r.has_b));
+        // An odd fact out fills a row of its own.
+        let odd = fact_rows(vec![GameFact::default(); 3]);
+        assert_eq!(odd.len(), 2);
+        assert!(odd[0].has_b && !odd[1].has_b);
+    }
+
+    /// A click on a card opens its page; one on its star only stars it.
+    #[test]
+    fn a_click_on_a_card_opens_its_page_but_a_click_on_its_star_does_not() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let card = Card {
+            key: "k".into(),
+            name: "Test".into(),
+            fav_key: "test".into(),
+            ..Default::default()
+        };
+        let row = CardRow {
+            items: ModelRc::new(VecModel::from(vec![card])),
+        };
+        app.set_rows(ModelRc::new(VecModel::from(vec![row])));
+        let opened = std::rc::Rc::new(RefCell::new(Vec::<(i32, i32)>::new()));
+        let starred = std::rc::Rc::new(RefCell::new(Vec::<(i32, i32)>::new()));
+        let at = std::rc::Rc::new(Cell::new((0, 0)));
+        let (o, a) = (opened.clone(), at.clone());
+        app.on_card_clicked(move |key| {
+            assert_eq!(key.as_str(), "k");
+            o.borrow_mut().push(a.get());
+        });
+        let (st, a) = (starred.clone(), at.clone());
+        app.on_star_clicked(move |_| st.borrow_mut().push(a.get()));
+        for y in (70..420).step_by(4) {
+            for x in (240..560).step_by(4) {
+                at.set((x, y));
+                let pos = slint::LogicalPosition::new(x as f32, y as f32);
+                let w = app.window();
+                w.dispatch_event(WindowEvent::PointerMoved { position: pos });
+                w.dispatch_event(WindowEvent::PointerPressed {
+                    position: pos,
+                    button: PointerEventButton::Left,
+                });
+                w.dispatch_event(WindowEvent::PointerReleased {
+                    position: pos,
+                    button: PointerEventButton::Left,
+                });
+            }
+        }
+        let (opened, starred) = (opened.borrow(), starred.borrow());
+        assert!(
+            opened.len() > 100,
+            "a click on the card body didn't open it"
+        );
+        assert!(!starred.is_empty(), "the star stopped answering");
+        // Nothing the star answered also opened the page.
+        assert!(
+            starred.iter().all(|p| !opened.contains(p)),
+            "a click on the star also opened the page"
         );
     }
 }

@@ -6,9 +6,11 @@ import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
-import { Theme, Ico } from "common.slint";
+import { Theme, Ico, IconButton } from "common.slint";
+import { GamePage, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, SwatchRow, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
+export { GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { SettingRow, SourceRow, Swatch, SwatchRow, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -20,6 +22,7 @@ export struct Badge {
 }
 
 export struct Card {
+    key: string,       // unique per copy of a game, so a click can say which
     // The Profile editor draws the same card with badges where the install state goes.
     editor: bool,
     draft: bool,
@@ -109,43 +112,6 @@ component Chip inherits Rectangle {
             font-size: 13px;
             vertical-alignment: center;
         }
-    }
-}
-
-component IconButton inherits Rectangle {
-    in property <string> icon;
-    in property <length> size: 18px;
-    in property <float> weight: 2;
-    // Turns the icon once every 0.9s while something loads (the web button's `spin`).
-    in property <bool> spin: false;
-    callback clicked();
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    border-width: 1px;
-    border-color: Theme.line;
-    background: ta.has-hover ? Theme.panel2 : Theme.panel;
-    ta := TouchArea {
-        clicked => {
-            root.clicked();
-        }
-    }
-    if !root.spin: Ico {
-        d: root.icon;
-        size: root.size;
-        weight: root.weight;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-    }
-    // A Path can't rotate, so while it turns the refresh arrow is drawn as an image of the same shape.
-    if root.spin: Image {
-        source: @image-url("icons/refresh.svg");
-        colorize: Theme.text;
-        width: root.size;
-        height: root.size;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        transform-rotation: Math.mod(animation-tick() / 900ms, 1) * 360deg;
     }
 }
 
@@ -271,6 +237,7 @@ component CardView inherits Rectangle {
     in property <bool> show-cover: true;
     in property <bool> show-ring: true;
     callback star-clicked(string);
+    callback card-clicked(string);
     // The star's own TouchArea covers the card's, so the card counts as hovered while the pointer is on it.
     property <bool> star-over: false;
     property <bool> hot: ta.has-hover || star-over || root.forced-hover;
@@ -284,7 +251,14 @@ component CardView inherits Rectangle {
 
     // First, so it is the lowest layer: the star's own TouchArea above it gets the click, and the
     // card still sees the pointer through the plain rectangles drawn over it.
-    ta := TouchArea { }
+    ta := TouchArea {
+        mouse-cursor: root.card.editor ? default : pointer;
+        clicked => {
+            if !root.card.editor {
+                root.card-clicked(root.card.key);
+            }
+        }
+    }
 
     frame := Rectangle {
         y: root.hot ? -4px : 0px;
@@ -654,7 +628,34 @@ export component App inherits Window {
     callback columns-changed(int);
     callback view-changed(int);
     callback star-clicked(string);
+    callback card-clicked(string);
     callback refresh-clicked();
+    // The Game page (screen 4).
+    in-out property <string> g-name;
+    in-out property <string> g-via;
+    in-out property <int> g-rating;
+    in-out property <string> g-fav-key;
+    in-out property <bool> g-star-on;
+    in-out property <image> g-cover;
+    in-out property <bool> g-has-cover;
+    in-out property <color> g-grad-a;
+    in-out property <color> g-grad-b;
+    in-out property <[string]> g-chips;
+    in-out property <[GameFactRow]> g-fact-rows;
+    in-out property <string> g-message;
+    in-out property <[GameTab]> g-tabs;
+    in-out property <string> g-active;
+    in-out property <string> g-description;
+    in-out property <string> g-store-details;
+    in-out property <string> g-delisted;
+    in-out property <string> g-notes;
+    in-out property <string> g-no-notes;
+    in-out property <[GamePatch]> g-patches;
+    in-out property <bool> g-has-official;
+    in-out property <bool> g-has-community;
+    in-out property <[GameLink]> g-sources;
+    callback g-patch-clicked(int);
+    callback g-source-clicked(int);
     // The two search boxes' text, kept here so it survives a visit to another screen.
     in-out property <string> query;
     in-out property <string> ed-query;
@@ -954,6 +955,9 @@ export component App inherits Window {
                             star-clicked(key) => {
                                 root.star-clicked(key);
                             }
+                            card-clicked(key) => {
+                                root.card-clicked(key);
+                            }
                         }
                     }
                 }
@@ -1189,6 +1193,43 @@ export component App inherits Window {
                         ring: col == 4 || col == 5;
                     }
                 }
+            }
+        }
+        if root.screen == 4: GamePage {
+            name: root.g-name;
+            via: root.g-via;
+            rating: root.g-rating;
+            star-on: root.g-star-on;
+            star-enabled: root.g-fav-key != "";
+            cover: root.g-cover;
+            has-cover: root.g-has-cover;
+            grad-a: root.g-grad-a;
+            grad-b: root.g-grad-b;
+            chips: root.g-chips;
+            fact-rows: root.g-fact-rows;
+            message: root.g-message;
+            tabs: root.g-tabs;
+            active <=> root.g-active;
+            description: root.g-description;
+            store-details: root.g-store-details;
+            delisted: root.g-delisted;
+            notes: root.g-notes;
+            no-notes: root.g-no-notes;
+            patches: root.g-patches;
+            has-official: root.g-has-official;
+            has-community: root.g-has-community;
+            sources: root.g-sources;
+            close => {
+                root.screen = 0;
+            }
+            star-clicked => {
+                root.star-clicked(root.g-fav-key);
+            }
+            patch-clicked(i) => {
+                root.g-patch-clicked(i);
+            }
+            source-clicked(i) => {
+                root.g-source-clicked(i);
             }
         }
         if root.screen == 1: SettingsPage {

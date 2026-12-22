@@ -1,0 +1,540 @@
+// A look-alike of screens/GameDetail.svelte, GameHero.svelte and AboutCard.svelte. So far: the
+// header, the hero with its facts, the tab row, and the Overview and Sources tabs.
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Ico, Card, IconButton } from "common.slint";
+
+// One line of the hero's facts: its label, its value, a quieter note after the value, and the
+// rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
+export struct GameFact {
+    label: string,
+    value: string,
+    note: string,
+    tone: int,
+}
+// The facts come two to a row.
+export struct GameFactRow {
+    a: GameFact,
+    b: GameFact,
+    has-b: bool,
+}
+export struct GamePatch {
+    title: string,
+    description: string,
+    version: string,
+    official: bool,
+}
+export struct GameLink {
+    title: string,
+}
+export struct GameTab {
+    id: string,
+    label: string,
+    count: int,
+}
+
+// components/ui/Tabs.svelte: text tabs with a brass underline under the one you're on.
+component TabBar inherits Rectangle {
+    in property <[GameTab]> tabs;
+    in property <string> active;
+    callback picked(string);
+    height: 41px;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        spacing: 22px;
+        alignment: start;
+        for t in root.tabs: tab := Rectangle {
+            width: row.preferred-width;
+            property <bool> on: t.id == root.active;
+            Rectangle {
+                y: parent.height - 2px;
+                height: 2px;
+                background: tab.on ? Theme.brass : transparent;
+            }
+            row := HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Text {
+                    text: t.label;
+                    color: tab.on ? Theme.text : Theme.mute;
+                    font-size: 14px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+                if t.count > 0: Text {
+                    text: t.count;
+                    color: Theme.dim;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.picked(t.id);
+                }
+            }
+        }
+    }
+}
+
+component FactView inherits HorizontalLayout {
+    in property <GameFact> fact;
+    spacing: 4px;
+    alignment: start;
+    Text {
+        text: root.fact.value;
+        color: root.fact.tone == 0 ? Theme.teal : root.fact.tone == 1 ? Theme.brass : root.fact.tone == 2 ? Theme.warn : root.fact.tone == 3 ? Theme.mute : Theme.text;
+        font-size: 14px;
+        font-weight: 500;
+        wrap: word-wrap;
+    }
+    if root.fact.note != "": Text {
+        text: "(" + root.fact.note + ")";
+        color: Theme.mute;
+        font-size: 14px;
+    }
+}
+
+// The first card of a game's page: the cover with its badges, the name, and the facts.
+component Hero inherits Rectangle {
+    in property <string> name;
+    in property <string> via;
+    in property <int> rating;
+    in property <bool> star-on;
+    in property <bool> star-enabled;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <color> grad-a;
+    in property <color> grad-b;
+    in property <[string]> chips;
+    in property <[GameFactRow]> fact-rows;
+    in property <string> message;
+    callback star-clicked();
+    height: max(cover-col.preferred-height, info.preferred-height) + 32px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    cover-hover := TouchArea { }
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 22px;
+        cover-col := VerticalLayout {
+            alignment: start;
+            Rectangle {
+                width: 160px;
+                height: 240px;
+                border-radius: 10px;
+                clip: true;
+                background: root.grad-a;
+                Rectangle {
+                    background: @linear-gradient(160deg, root.grad-a, root.grad-b);
+                }
+                if root.has-cover: Image {
+                    source: root.cover;
+                    width: parent.width;
+                    height: parent.height;
+                    image-fit: ImageFit.cover;
+                }
+                if root.via != "": Rectangle {
+                    x: 10px;
+                    y: 10px;
+                    height: 28px;
+                    width: via-text.preferred-width + 20px;
+                    border-radius: 8px;
+                    background: Theme.overlay;
+                    via-text := Text {
+                        text: root.via;
+                        color: Theme.text;
+                        font-size: 12.5px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle {
+                    x: parent.width - 42px;
+                    y: parent.height - 42px;
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 8px;
+                    background: Theme.overlay;
+                    Ico {
+                        d: root.rating == 0 ? "M5 12l5 5 9-10" : root.rating == 1 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v5" : root.rating == 2 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8" : "M8.5 8.5a3.5 3.5 0 117 0c0 2.5-3.5 2.7-3.5 5.5M12 17.4v1.6";
+                        size: 18px;
+                        weight: 2;
+                        color: root.rating == 0 ? Theme.teal : root.rating == 1 ? Theme.yellow : root.rating == 2 ? Theme.red : Theme.mute;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+                Rectangle {
+                    x: parent.width - 38px;
+                    y: 10px;
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 8px;
+                    background: Theme.overlay;
+                    opacity: root.star-on || cover-hover.has-hover || star-ta.has-hover ? (root.star-enabled || root.star-on ? 1 : 0.3) : 0;
+                    animate opacity { duration: 160ms; }
+                    Text {
+                        text: root.star-on ? "★" : "☆";
+                        color: root.star-on ? Theme.brass : Theme.mute;
+                        font-size: 15px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    star-ta := TouchArea {
+                        enabled: root.star-enabled;
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.star-clicked();
+                        }
+                    }
+                }
+            }
+        }
+        info := VerticalLayout {
+            spacing: 12px;
+            horizontal-stretch: 1;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Text {
+                    text: root.name;
+                    color: Theme.text;
+                    font-size: 22px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+                for c in root.chips: Rectangle {
+                    y: 4px;
+                    height: 24px;
+                    width: chip-text.preferred-width + 20px;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: Theme.red-line;
+                    chip-text := Text {
+                        text: c;
+                        color: Theme.warn;
+                        font-size: 12.5px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            if root.message != "": Text {
+                text: root.message;
+                color: Theme.mute;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            if root.message == "": VerticalLayout {
+                spacing: 12px;
+                for row in root.fact-rows: Rectangle {
+                    height: max(cell-a.preferred-height, cell-b.preferred-height);
+                    cell-a := VerticalLayout {
+                        x: 0px;
+                        width: parent.width / 2 - 12px;
+                        Text {
+                            text: row.a.label;
+                            color: Theme.mute;
+                            font-size: 12.5px;
+                        }
+                        FactView {
+                            fact: row.a;
+                        }
+                    }
+                    cell-b := VerticalLayout {
+                        x: parent.width / 2 + 12px;
+                        width: parent.width / 2 - 12px;
+                        if row.has-b: Text {
+                            text: row.b.label;
+                            color: Theme.mute;
+                            font-size: 12.5px;
+                        }
+                        if row.has-b: FactView {
+                            fact: row.b;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component LinkText inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    height: t.preferred-height;
+    t := Text {
+        x: 0px;
+        width: parent.width;
+        horizontal-alignment: left;
+        text: root.text;
+        color: ta.has-hover ? Theme.text : Theme.blue;
+        font-size: 14px;
+        wrap: word-wrap;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// One label-and-value line of the About card, with a rule above it unless it is the first.
+component Kv inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> first;
+    if !root.first: Rectangle {
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-top: root.first ? 0px : 12px;
+        padding-bottom: 12px;
+        spacing: 28px;
+        Text {
+            width: 150px;
+            text: root.label;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 500;
+            vertical-alignment: top;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            @children
+        }
+    }
+}
+
+export component GamePage inherits Rectangle {
+    in property <string> name;
+    in property <string> via;
+    in property <int> rating;
+    in property <bool> star-on;
+    in property <bool> star-enabled;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <color> grad-a;
+    in property <color> grad-b;
+    in property <[string]> chips;
+    in property <[GameFactRow]> fact-rows;
+    in property <string> message;
+    in property <[GameTab]> tabs;
+    in-out property <string> active;
+    // The About card.
+    in property <string> description;
+    in property <string> store-details;
+    in property <string> delisted;
+    in property <string> notes;
+    in property <string> no-notes;
+    in property <[GamePatch]> patches;
+    in property <bool> has-official;
+    in property <bool> has-community;
+    in property <[GameLink]> sources;
+    callback close();
+    callback star-clicked();
+    callback patch-clicked(int);
+    callback source-clicked(int);
+
+    property <bool> about-empty: root.description == "" && root.store-details == "" && root.delisted == "" && root.notes == "" && !root.has-official && !root.has-community;
+
+    VerticalLayout {
+        // Page header.
+        Rectangle {
+            height: 62px;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+            Text {
+                x: 28px;
+                height: parent.height;
+                text: "Game profile";
+                color: Theme.text;
+                font-size: 20px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            HorizontalLayout {
+                padding-right: 28px;
+                alignment: end;
+                IconButton {
+                    icon: "M6 6l12 12M18 6L6 18";
+                    y: (parent.height - self.height) / 2;
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+        }
+
+        ScrollView {
+            HorizontalLayout {
+                padding-left: 28px;
+                padding-right: 28px;
+                padding-top: 24px;
+                padding-bottom: 40px;
+                VerticalLayout {
+                    spacing: 14px;
+                    alignment: start;
+                    Hero {
+                        name: root.name;
+                        via: root.via;
+                        rating: root.rating;
+                        star-on: root.star-on;
+                        star-enabled: root.star-enabled;
+                        cover: root.cover;
+                        has-cover: root.has-cover;
+                        grad-a: root.grad-a;
+                        grad-b: root.grad-b;
+                        chips: root.chips;
+                        fact-rows: root.fact-rows;
+                        message: root.message;
+                        star-clicked => {
+                            root.star-clicked();
+                        }
+                    }
+                    if root.tabs.length > 0: TabBar {
+                        tabs: root.tabs;
+                        active: root.active;
+                        picked(id) => {
+                            root.active = id;
+                        }
+                    }
+                    if root.tabs.length > 0 && root.active == "overview": Card {
+                        VerticalLayout {
+                            spacing: 4px;
+                            Text {
+                                text: "About this entry";
+                                color: Theme.text;
+                                font-size: 15px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: "From the compatibility database";
+                                color: Theme.mute;
+                                font-size: 13px;
+                            }
+                            Rectangle {
+                                height: 12px;
+                            }
+                            if root.about-empty: Text {
+                                text: root.no-notes;
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                            if root.description != "": Kv {
+                                first: true;
+                                label: "Description";
+                                Text {
+                                    text: root.description;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            if root.store-details != "" || root.delisted != "": Kv {
+                                first: root.description == "";
+                                label: "Store details";
+                                if root.store-details != "": Text {
+                                    text: root.store-details;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                                if root.delisted != "": Text {
+                                    text: root.delisted;
+                                    color: root.store-details != "" ? Theme.mute : Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            if root.has-official: Kv {
+                                first: root.description == "" && root.store-details == "" && root.delisted == "";
+                                label: "Official patches";
+                                for p[i] in root.patches: VerticalLayout {
+                                    if p.official: VerticalLayout {
+                                        spacing: 2px;
+                                        LinkText {
+                                            text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
+                                            clicked => {
+                                                root.patch-clicked(i);
+                                            }
+                                        }
+                                        if p.description != "": Text {
+                                            text: p.description;
+                                            color: Theme.text;
+                                            font-size: 14px;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                            }
+                            if root.has-community: Kv {
+                                first: root.description == "" && root.store-details == "" && root.delisted == "" && !root.has-official;
+                                label: "Community patches";
+                                for p[i] in root.patches: VerticalLayout {
+                                    if !p.official: VerticalLayout {
+                                        spacing: 2px;
+                                        LinkText {
+                                            text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
+                                            clicked => {
+                                                root.patch-clicked(i);
+                                            }
+                                        }
+                                        if p.description != "": Text {
+                                            text: p.description;
+                                            color: Theme.text;
+                                            font-size: 14px;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                            }
+                            if root.notes != "": Kv {
+                                first: root.description == "" && root.store-details == "" && root.delisted == "" && !root.has-official && !root.has-community;
+                                label: "Notes";
+                                Text {
+                                    text: root.notes;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                    if root.tabs.length > 0 && root.active == "sources": Card {
+                        VerticalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Sources";
+                                color: Theme.text;
+                                font-size: 15px;
+                                font-weight: 600;
+                            }
+                            for s[i] in root.sources: LinkText {
+                                text: s.title;
+                                clicked => {
+                                    root.source-clicked(i);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

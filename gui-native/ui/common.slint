@@ -357,3 +357,40 @@ export component Row inherits Rectangle {
         background: Theme.line;
     }
 }
+
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <length> size: 18px;
+    in property <float> weight: 2;
+    // Turns the icon once every 0.9s while something loads (the web button's `spin`).
+    in property <bool> spin: false;
+    callback clicked();
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: ta.has-hover ? Theme.panel2 : Theme.panel;
+    ta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    if !root.spin: Ico {
+        d: root.icon;
+        size: root.size;
+        weight: root.weight;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    // A Path can't rotate, so while it turns the refresh arrow is drawn as an image of the same shape.
+    if root.spin: Image {
+        source: @image-url("icons/refresh.svg");
+        colorize: Theme.text;
+        width: root.size;
+        height: root.size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        transform-rotation: Math.mod(animation-tick() / 900ms, 1) * 360deg;
+    }
+}

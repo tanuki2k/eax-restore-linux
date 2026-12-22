@@ -13,7 +13,7 @@ but nothing is wired to the real backend yet; **todo** not started.
 | Settings | data wired (Library, Installs) | The six setting rows and the library sources read and write the real `gui.json` through `gui-backend`, and Reset keeps favourites. Build lists show the saved choice only (no GitHub lookup). Appearance theme isn't saved. Cache sizes are read, but Clear isn't wired; the Files buttons, the SteamGridDB key, Editor mode and Welcome screen do nothing. |
 | Search box (shared) | done | Clear (✕) button and Esc, as a browser's search field has; the text is kept on the window, so it survives a visit to another screen, as the web's does. |
 | Card (shared) | done for look | 2px frame, 3px on hover, rises 4px. The hover ring starts 1px inside the frame so its soft edge sits on solid colour. The web hover drop shadow isn't drawn yet. |
-| Game page | todo | |
+| Game page | partly | Click a card to open it; the close button goes back. Header, hero (cover, store chip, rating, star that follows the Library's, Delisted chip, facts two to a row) and the Overview and Sources tabs match the web page and read `gui-backend`'s `detail`. Differences: the About card's label column is a fixed 150px (the web's fits its content), and the hero doesn't switch to one column in a narrow window. Still missing: the status box, the Restore EAX / Game settings / Optional / Checks / Files tabs, the install rail (Restore EAX, Update builds, Uninstall), the known-issue card and the prefix dialog. |
 | Install setup, review, run, uninstall | todo | Run progress will use `gui-backend`'s `runner::pump`, which is already toolkit-free. |
 | Tools (DirectMusic, VC++, EAX Unified, sound log) | todo | |
 | Profile editor form, Submit | todo | Needed before the web GUI is retired. |
