@@ -116,6 +116,8 @@ component IconButton inherits Rectangle {
     in property <string> icon;
     in property <length> size: 18px;
     in property <float> weight: 2;
+    // Turns the icon once every 0.9s while something loads (the web button's `spin`).
+    in property <bool> spin: false;
     callback clicked();
     width: 34px;
     height: 34px;
@@ -128,17 +130,29 @@ component IconButton inherits Rectangle {
             root.clicked();
         }
     }
-    Ico {
+    if !root.spin: Ico {
         d: root.icon;
         size: root.size;
         weight: root.weight;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
     }
+    // A Path can't rotate, so while it turns the refresh arrow is drawn as an image of the same shape.
+    if root.spin: Image {
+        source: @image-url("icons/refresh.svg");
+        colorize: Theme.text;
+        width: root.size;
+        height: root.size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        transform-rotation: Math.mod(animation-tick() / 900ms, 1) * 360deg;
+    }
 }
 
 component SearchBox inherits Rectangle {
     in property <string> placeholder;
+    // Held by the window, not here, so it is still there after another screen has been open.
+    in-out property <string> text;
     callback edited(string);
     width: 300px;
     height: 34px;
@@ -148,23 +162,56 @@ component SearchBox inherits Rectangle {
     background: Theme.panel;
     ti := TextInput {
         x: 10px;
-        width: parent.width - 20px;
+        width: parent.width - (root.text != "" ? 42px : 20px);
         height: parent.height;
         vertical-alignment: center;
         font-size: 14px;
         color: Theme.text;
         selection-background-color: #c8a24a59;
+        text <=> root.text;
         edited => {
             root.edited(self.text);
         }
+        key-pressed(e) => {
+            if e.text == Key.Escape && root.text != "" {
+                root.text = "";
+                root.edited("");
+                return accept;
+            }
+            return reject;
+        }
     }
-    if ti.text == "": Text {
+    if root.text == "": Text {
         x: 10px;
         height: parent.height;
         text: root.placeholder;
         color: Theme.dim;
         font-size: 14px;
         vertical-alignment: center;
+    }
+    // The clear button a browser draws inside a search field.
+    if root.text != "": Rectangle {
+        x: parent.width - 30px;
+        y: (parent.height - 22px) / 2 - 1px;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: clear-ta.has-hover ? Theme.panel2 : transparent;
+        Ico {
+            d: "M6 6l12 12M18 6L6 18";
+            size: 12px;
+            weight: 2;
+            color: clear-ta.has-hover ? Theme.text : Theme.mute;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+        clear-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.text = "";
+                root.edited("");
+            }
+        }
     }
 }
 
@@ -593,6 +640,10 @@ export component App inherits Window {
     callback view-changed(int);
     callback star-clicked(string);
     callback refresh-clicked();
+    // The two search boxes' text, kept here so it survives a visit to another screen.
+    in-out property <string> query;
+    in-out property <string> ed-query;
+    in-out property <bool> refreshing;
     changed columns => {
         root.columns-changed(self.columns);
     }
@@ -753,6 +804,7 @@ export component App inherits Window {
                     spacing: 10px;
                     alignment: end;
                     SearchBox {
+                        text <=> root.query;
                         placeholder: "Search games";
                         y: (parent.height - self.height) / 2;
                         edited(t) => {
@@ -762,6 +814,7 @@ export component App inherits Window {
                     IconButton {
                         icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
                         y: (parent.height - self.height) / 2;
+                        spin: root.refreshing;
                         clicked => {
                             root.refresh-clicked();
                         }
@@ -960,6 +1013,7 @@ export component App inherits Window {
                     spacing: 10px;
                     alignment: end;
                     SearchBox {
+                        text <=> root.ed-query;
                         placeholder: "Search profiles";
                         y: (parent.height - self.height) / 2;
                         edited(t) => {

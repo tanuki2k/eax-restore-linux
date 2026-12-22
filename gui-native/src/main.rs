@@ -328,6 +328,9 @@ static LOAD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0)
 fn load_library(weak: slint::Weak<App>) {
     use std::sync::atomic::Ordering::SeqCst;
     let mine = LOAD.fetch_add(1, SeqCst) + 1;
+    if let Some(a) = weak.upgrade() {
+        a.set_refreshing(true);
+    }
     let kept: std::collections::HashMap<String, (Option<PathBuf>, SharedPixelBuffer<Rgba8Pixel>)> =
         STATE.with(|s| {
             s.borrow()
@@ -376,6 +379,15 @@ fn load_library(weak: slint::Weak<App>) {
             });
         });
         eprintln!("covers: {n} new at {:?}", t.elapsed());
+        // Long enough for the refresh icon to make one full turn, even when nothing needed doing.
+        if let Some(left) = Duration::from_millis(900).checked_sub(t.elapsed()) {
+            std::thread::sleep(left);
+        }
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            if LOAD.load(SeqCst) == mine {
+                a.set_refreshing(false);
+            }
+        });
     });
 }
 
@@ -1297,6 +1309,48 @@ mod tests {
         assert!(
             x1 - x0 < 36.0 && y1 - y0 < 36.0,
             "the star's click area spreads over {x0}..{x1} by {y0}..{y1}"
+        );
+    }
+
+    /// Sweeps real clicks over the Library's search box: the clear button must empty the text and
+    /// report it, so the grid stops filtering. The text lives on the window, so it is also still
+    /// there after another screen has been open.
+    #[test]
+    fn the_clear_button_empties_the_search_and_the_text_survives_a_screen_change() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        app.set_query("half".into());
+        app.set_screen(1);
+        app.set_screen(0);
+        assert_eq!(app.get_query().as_str(), "half");
+        let told = std::rc::Rc::new(RefCell::new(Vec::<String>::new()));
+        let t = told.clone();
+        app.on_filter_changed(move |q| t.borrow_mut().push(q.to_string()));
+        for y in (12..50).step_by(3) {
+            for x in (1100..1170).step_by(3) {
+                let pos = slint::LogicalPosition::new(x as f32, y as f32);
+                let w = app.window();
+                w.dispatch_event(WindowEvent::PointerMoved { position: pos });
+                w.dispatch_event(WindowEvent::PointerPressed {
+                    position: pos,
+                    button: PointerEventButton::Left,
+                });
+                w.dispatch_event(WindowEvent::PointerReleased {
+                    position: pos,
+                    button: PointerEventButton::Left,
+                });
+            }
+        }
+        assert_eq!(
+            app.get_query().as_str(),
+            "",
+            "the clear button didn't empty the search"
+        );
+        assert!(
+            told.borrow().iter().any(|q| q.is_empty()),
+            "the grid wasn't told the search was cleared"
         );
     }
 }
