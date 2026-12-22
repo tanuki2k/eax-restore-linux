@@ -537,6 +537,8 @@ export component App inherits Window {
     in property <[CacheRow]> cache-items;
     in property <string> cache-total;
     in property <string> version;
+    // The build number, as the web sidebar shows it; empty when it can't be told.
+    in property <string> build;
     callback setting-picked(int, int);
     callback source-toggled(int);
     callback theme-picked(int);
@@ -679,12 +681,22 @@ export component App inherits Window {
                         y: 0px;
                         background: Theme.line;
                     }
-                    Text {
+                    if root.build != "": HorizontalLayout {
                         x: 10px;
                         y: 12px;
-                        text: "Build 0.1.0";
-                        color: Theme.mute;
-                        font-size: 12.5px;
+                        spacing: 4px;
+                        alignment: start;
+                        Text {
+                            text: "Build";
+                            color: Theme.mute;
+                            font-size: 12.5px;
+                        }
+                        Text {
+                            text: root.build;
+                            color: Theme.text;
+                            font-size: 12.5px;
+                            font-weight: 500;
+                        }
                     }
                 }
             }

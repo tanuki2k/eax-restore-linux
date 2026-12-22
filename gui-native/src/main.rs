@@ -664,7 +664,19 @@ fn wire_settings(app: &App, home: &Path) {
     source_model(app);
     swatch_models(app);
     cache_models(app, home);
-    app.set_version("EAXhumed 0.1.0 (native preview)".into());
+    // The release's number, or the commit count marked "(local)", as the web window shows it.
+    let build = backend::update::shown_build(
+        backend::update::local_build(),
+        option_env!("EAX_GUI_COMMITS"),
+    );
+    app.set_build(build.clone().unwrap_or_default().into());
+    app.set_version(
+        build
+            .map_or("EAXhumed (native preview)".into(), |b| {
+                format!("EAXhumed {b} (native preview)")
+            })
+            .into(),
+    );
 
     let weak = app.as_weak();
     let f = file.clone();
