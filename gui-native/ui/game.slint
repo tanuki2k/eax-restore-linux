@@ -551,13 +551,6 @@ component Rail inherits Card {
                 }
             }
         }
-        // Under the rows, so the rows don't move when it appears.
-        if root.message != "": Text {
-            text: root.message;
-            color: root.error ? Theme.red : Theme.mute;
-            font-size: 14px;
-            wrap: word-wrap;
-        }
         Rectangle {
             height: 10px;
         }
@@ -571,9 +564,11 @@ component Rail inherits Card {
                 width: parent.width;
             }
         }
+        // Under the button, in the place of the usual line, so neither the rows nor the button move when a
+        // message arrives; only the card's bottom edge does.
         Text {
-            text: "Nothing changes until you review it.";
-            color: Theme.mute;
+            text: root.message != "" ? root.message : "Nothing changes until you review it.";
+            color: root.error ? Theme.red : Theme.mute;
             font-size: 13px;
             horizontal-alignment: center;
             wrap: word-wrap;
