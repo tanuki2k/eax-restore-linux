@@ -26,6 +26,14 @@ export struct GamePatch {
 export struct GameLink {
     title: string,
 }
+// One line of the Checks tab: 0 ok, 1 warn, 2 fail, 3 not checked; `link` 1 opens the game's folder, 2 its prefix.
+export struct CheckRow {
+    level: int,
+    label: string,
+    value: string,
+    link: int,
+}
+
 export struct GameTab {
     id: string,
     label: string,
@@ -330,7 +338,10 @@ component StatusBox inherits Rectangle {
     in property <bool> busy;
     // Keeps its room but draws nothing, while the answer is on its way.
     in property <bool> blank;
+    // The line that opens the Checks tab; empty when there is none to open.
+    in property <string> link;
     callback check-again();
+    callback link-clicked();
     property <color> c: root.tone == 1 ? Theme.teal : root.tone == 2 ? Theme.brass : root.tone == 3 ? Theme.warn : root.tone == 4 ? Theme.red : Theme.mute;
     height: max(70px, lay.preferred-height + 24px);
     opacity: root.blank ? 0 : 1;
@@ -412,14 +423,35 @@ component StatusBox inherits Rectangle {
                 wrap: word-wrap;
             }
         }
-        // Centred on the text beside it, at the right, as the web box's actions are.
-        if root.recheck: VerticalLayout {
+        // Centred on the text beside it, at the right, as the web box's actions are: the checks link, then the button.
+        VerticalLayout {
             alignment: center;
-            Btn {
-                text: "Check again";
-                disabled: root.busy;
-                clicked => {
-                    root.check-again();
+            HorizontalLayout {
+                spacing: 12px;
+                if root.link != "": VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: lt.preferred-width;
+                        height: lt.preferred-height;
+                        lt := Text {
+                            text: root.link + " ›";
+                            color: lta.has-hover ? Theme.text : Theme.blue;
+                            font-size: 13px;
+                        }
+                        lta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.link-clicked();
+                            }
+                        }
+                    }
+                }
+                if root.recheck: Btn {
+                    text: "Check again";
+                    disabled: root.busy;
+                    clicked => {
+                        root.check-again();
+                    }
                 }
             }
         }
@@ -461,6 +493,12 @@ export component GamePage inherits Rectangle {
     in property <bool> box-recheck;
     in property <bool> box-busy;
     in property <bool> box-blank;
+    in property <string> box-link;
+    in property <[CheckRow]> checks;
+    in property <string> folder;
+    in property <string> prefix;
+    in property <string> open-error;
+    callback open-folder(int);
     callback close();
     callback recheck();
     callback star-clicked();
@@ -536,9 +574,19 @@ export component GamePage inherits Rectangle {
                         recheck: root.box-recheck;
                         busy: root.box-busy;
                         blank: root.box-blank;
+                        link: root.box-link;
+                        link-clicked => {
+                            root.active = "checks";
+                        }
                         check-again => {
                             root.recheck();
                         }
+                    }
+                    if root.open-error != "": Text {
+                        text: root.open-error;
+                        color: Theme.red;
+                        font-size: 14px;
+                        wrap: word-wrap;
                     }
                     if root.tabs.length > 0: TabBar {
                         tabs: root.tabs;
@@ -644,6 +692,126 @@ export component GamePage inherits Rectangle {
                                 Text {
                                     text: root.notes;
                                     color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                    if root.tabs.length > 0 && root.active == "checks": Card {
+                        VerticalLayout {
+                            spacing: 4px;
+                            Text {
+                                text: "Checks";
+                                color: Theme.text;
+                                font-size: 15px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: "Read from this PC at the last check";
+                                color: Theme.mute;
+                                font-size: 13px;
+                            }
+                            Rectangle {
+                                height: 10px;
+                            }
+                            for c[i] in root.checks: VerticalLayout {
+                                if i > 0: Rectangle {
+                                    height: 1px;
+                                    background: Theme.line;
+                                }
+                                HorizontalLayout {
+                                    padding-top: i > 0 ? 11px : 0px;
+                                    padding-bottom: 11px;
+                                    spacing: 8px;
+                                    Text {
+                                        width: 22px;
+                                        text: c.level == 0 ? "✓" : c.level == 1 ? "!" : c.level == 2 ? "✕" : "–";
+                                        color: c.level == 0 ? Theme.teal : c.level == 1 ? Theme.brass : c.level == 2 ? Theme.red : Theme.mute;
+                                        font-size: 14px;
+                                        font-weight: 700;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: top;
+                                    }
+                                    Text {
+                                        width: 120px;
+                                        text: c.label;
+                                        color: Theme.mute;
+                                        font-size: 14px;
+                                        vertical-alignment: top;
+                                    }
+                                    if c.link == 0: Text {
+                                        horizontal-stretch: 1;
+                                        text: c.value;
+                                        color: Theme.text;
+                                        font-size: 14px;
+                                        wrap: word-wrap;
+                                        vertical-alignment: top;
+                                    }
+                                    if c.link != 0: VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        alignment: start;
+                                        LinkText {
+                                            text: c.value;
+                                            clicked => {
+                                                root.open-folder(c.link);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                height: 2px;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                Btn {
+                                    text: "Check again";
+                                    disabled: root.box-busy;
+                                    clicked => {
+                                        root.recheck();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if root.tabs.length > 0 && root.active == "files": Card {
+                        VerticalLayout {
+                            spacing: 14px;
+                            VerticalLayout {
+                                spacing: 4px;
+                                Text {
+                                    text: "Game folder";
+                                    color: Theme.mute;
+                                    font-size: 14px;
+                                }
+                                LinkText {
+                                    text: root.folder;
+                                    clicked => {
+                                        root.open-folder(1);
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.line;
+                            }
+                            VerticalLayout {
+                                spacing: 4px;
+                                Text {
+                                    text: "Wine prefix";
+                                    color: Theme.mute;
+                                    font-size: 14px;
+                                }
+                                if root.prefix != "": LinkText {
+                                    text: root.prefix;
+                                    clicked => {
+                                        root.open-folder(2);
+                                    }
+                                }
+                                if root.prefix == "": Text {
+                                    text: root.box-shown ? "Not created yet, so launch the game once and close it." : "";
+                                    color: Theme.mute;
                                     font-size: 14px;
                                     wrap: word-wrap;
                                 }

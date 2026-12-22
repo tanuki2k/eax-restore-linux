@@ -7,10 +7,10 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton } from "common.slint";
-import { GamePage, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { GamePage, CheckRow, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
-export { GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+export { CheckRow, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -648,6 +648,11 @@ export component App inherits Window {
     in-out property <bool> g-box-recheck;
     in-out property <bool> g-box-busy;
     in-out property <bool> g-box-blank;
+    in-out property <string> g-box-link;
+    in-out property <[CheckRow]> g-checks;
+    in-out property <string> g-folder;
+    in-out property <string> g-prefix;
+    in-out property <string> g-open-error;
     in-out property <string> g-name;
     in-out property <string> g-via;
     in-out property <int> g-rating;
@@ -673,6 +678,7 @@ export component App inherits Window {
     in-out property <[GameLink]> g-sources;
     callback g-patch-clicked(int);
     callback g-recheck();
+    callback g-open-folder(int);
     callback g-source-clicked(int);
     // The two search boxes' text, kept here so it survives a visit to another screen.
     in-out property <string> query;
@@ -1250,6 +1256,14 @@ export component App inherits Window {
             box-recheck: root.g-box-recheck;
             box-busy: root.g-box-busy;
             box-blank: root.g-box-blank;
+            box-link: root.g-box-link;
+            checks: root.g-checks;
+            folder: root.g-folder;
+            prefix: root.g-prefix;
+            open-error: root.g-open-error;
+            open-folder(which) => {
+                root.g-open-folder(which);
+            }
             recheck => {
                 root.g-recheck();
             }

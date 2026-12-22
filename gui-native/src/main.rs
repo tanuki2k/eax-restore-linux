@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod editor;
+mod game_page;
 mod status_box;
 mod themes;
 use themes::{T, THEMES};
@@ -923,6 +924,7 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     a.set_g_grad_a(hsl(meta.hue, 0.30, 0.22));
     a.set_g_grad_b(hsl(meta.hue, 0.35, 0.09));
     a.set_g_active("overview".into());
+    a.set_g_open_error("".into());
     let needs = status_box::needs_check(meta.rating, meta.status);
     // An answer from a hover, or an earlier visit, is shown at once; it is read again below if it is old.
     let known = if needs {
@@ -1044,6 +1046,44 @@ fn show_box(a: &App) {
         a.set_g_box_steps(list(b.steps));
         a.set_g_box_extra(b.extra.into());
         a.set_g_box_recheck(b.recheck);
+        // What the checks add to the page: the tabs that need them, their rows and the link to them.
+        let ok = checked.and_then(|c| c.as_ref().ok());
+        let tabs = game_page::tab_list(d.sources.len(), ok.map(|s| s.checks.len()), g.status != 3);
+        let now = a.get_g_active();
+        if !tabs.iter().any(|t| t.0 == now.as_str()) {
+            a.set_g_active("overview".into());
+        }
+        a.set_g_tabs(ModelRc::new(VecModel::from(
+            tabs.into_iter()
+                .map(|(id, label, count)| GameTab {
+                    id: id.into(),
+                    label: label.into(),
+                    count: count as i32,
+                })
+                .collect::<Vec<_>>(),
+        )));
+        a.set_g_checks(ModelRc::new(VecModel::from(
+            ok.map(game_page::check_lines)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|c| CheckRow {
+                    level: c.level,
+                    label: c.label.into(),
+                    value: c.value.into(),
+                    link: c.link,
+                })
+                .collect::<Vec<_>>(),
+        )));
+        a.set_g_box_link(match ok {
+            Some(s) if b.tone != status_box::Tone::None => game_page::checks_link(s).into(),
+            _ => "".into(),
+        });
+        a.set_g_folder(ok.map(|s| s.folder.as_str()).unwrap_or_default().into());
+        a.set_g_prefix(
+            ok.and_then(|s| s.prefix.as_deref())
+                .unwrap_or_default()
+                .into(),
+        );
     });
 }
 
@@ -1117,19 +1157,6 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
             })
             .collect::<Vec<_>>(),
     )));
-    let mut tabs = vec![GameTab {
-        id: "overview".into(),
-        label: "Overview".into(),
-        count: 0,
-    }];
-    if !d.sources.is_empty() {
-        tabs.push(GameTab {
-            id: "sources".into(),
-            label: "Sources".into(),
-            count: d.sources.len() as i32,
-        });
-    }
-    a.set_g_tabs(ModelRc::new(VecModel::from(tabs)));
     GAME.with(|g| g.borrow_mut().detail = Some(d));
     show_box(a);
 }
@@ -1605,6 +1632,29 @@ fn main() {
         let (weak, prefs) = (weak.clone(), PREFS.with(|p| p.borrow().clone()));
         lock(&CHECKS).remove(&key);
         std::thread::spawn(move || fetch_check(weak, key, prefs, true));
+    });
+    let weak = app.as_weak();
+    app.on_g_open_folder(move |which| {
+        let key = GAME.with(|g| g.borrow().key.clone());
+        let weak = weak.clone();
+        if let Some(a) = weak.upgrade() {
+            a.set_g_open_error("".into());
+        }
+        std::thread::spawn(move || {
+            let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+            let path = if which == game_page::OPEN_PREFIX {
+                backend::status::prefix_of(&home(), db.as_deref(), &key)
+            } else {
+                backend::folder::folder_of(&home(), db.as_deref(), &key)
+            };
+            let opened = path.and_then(|p| {
+                backend::folder::open_target(p.as_os_str())
+                    .map_err(|e| format!("The folder couldn't be opened ({e})."))
+            });
+            if let Err(why) = opened {
+                let _ = weak.upgrade_in_event_loop(move |a| a.set_g_open_error(why.into()));
+            }
+        });
     });
     app.on_g_patch_clicked(|i| open_link(true, i as usize));
     app.on_g_source_clicked(|i| open_link(false, i as usize));
