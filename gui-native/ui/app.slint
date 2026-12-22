@@ -640,6 +640,7 @@ export component App inherits Window {
     in-out property <string> g-box-extra;
     in-out property <bool> g-box-recheck;
     in-out property <bool> g-box-busy;
+    in-out property <bool> g-box-blank;
     in-out property <string> g-name;
     in-out property <string> g-via;
     in-out property <int> g-rating;
@@ -1238,6 +1239,7 @@ export component App inherits Window {
             box-extra: root.g-box-extra;
             box-recheck: root.g-box-recheck;
             box-busy: root.g-box-busy;
+            box-blank: root.g-box-blank;
             recheck => {
                 root.g-recheck();
             }

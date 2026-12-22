@@ -328,9 +328,12 @@ component StatusBox inherits Rectangle {
     in property <string> extra;
     in property <bool> recheck;
     in property <bool> busy;
+    // Keeps its room but draws nothing, while the answer is on its way.
+    in property <bool> blank;
     callback check-again();
     property <color> c: root.tone == 1 ? Theme.teal : root.tone == 2 ? Theme.brass : root.tone == 3 ? Theme.warn : root.tone == 4 ? Theme.red : Theme.mute;
     height: max(70px, lay.preferred-height + 24px);
+    opacity: root.blank ? 0 : 1;
     border-radius: 10px;
     border-width: 1px;
     border-color: root.tone == 0 ? Theme.line-strong : root.c.with-alpha(0.4);
@@ -454,6 +457,7 @@ export component GamePage inherits Rectangle {
     in property <string> box-extra;
     in property <bool> box-recheck;
     in property <bool> box-busy;
+    in property <bool> box-blank;
     callback close();
     callback recheck();
     callback star-clicked();
@@ -528,6 +532,7 @@ export component GamePage inherits Rectangle {
                         extra: root.box-extra;
                         recheck: root.box-recheck;
                         busy: root.box-busy;
+                        blank: root.box-blank;
                         check-again => {
                             root.recheck();
                         }

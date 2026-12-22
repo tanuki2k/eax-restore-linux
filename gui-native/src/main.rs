@@ -858,11 +858,14 @@ struct Open {
     detail: Option<backend::detail::GameDetail>,
     /// The engine's checks, or why they couldn't run; `None` while they're running.
     check: Option<Result<backend::status::StatusDto, String>>,
+    /// The checks have taken long enough to say so.
+    slow: bool,
 }
 
 thread_local! {
     /// The game whose page is open and what the database says about it, once that has arrived.
     static GAME: RefCell<Open> = RefCell::new(Open::default());
+    static SLOW: Timer = Timer::default();
 }
 
 fn store_name(store: &str) -> &str {
@@ -894,7 +897,6 @@ fn open_game(weak: slint::Weak<App>, key: String) {
             ..Open::default()
         }
     });
-    a.set_g_box_shown(false);
     a.set_g_name(meta.name.as_str().into());
     a.set_g_via(meta.via.as_str().into());
     a.set_g_rating(meta.rating);
@@ -904,22 +906,37 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     a.set_g_cover(cover.map(Image::from_rgba8).unwrap_or_default());
     a.set_g_grad_a(hsl(meta.hue, 0.30, 0.22));
     a.set_g_grad_b(hsl(meta.hue, 0.35, 0.09));
-    a.set_g_chips(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
-    a.set_g_fact_rows(ModelRc::new(VecModel::from(Vec::<GameFactRow>::new())));
-    a.set_g_message("Loading the game…".into());
-    a.set_g_tabs(ModelRc::new(VecModel::from(Vec::<GameTab>::new())));
     a.set_g_active("overview".into());
+    // The database's side is a lookup in what the scan already holds (microseconds), so it is read here and
+    // the page opens complete. Only the engine's checks, which look at the disk, are waited for.
+    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+    let detail = SCAN
+        .entry(&home(), db.as_deref(), &key)
+        .map(|e| backend::detail::detail(&e));
+    show_detail(&a, &key, detail);
     a.set_screen(4);
+    // The checks usually answer within a frame or two. Until they do, the box's room is kept but nothing is
+    // drawn, so a quick answer doesn't flash "Checking…"; a slow one (a game on a slow drive) says so.
     let prefs = PREFS.with(|p| p.borrow().clone());
-    std::thread::spawn(move || {
-        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
-        let detail = SCAN
-            .entry(&home(), db.as_deref(), &key)
-            .map(|e| backend::detail::detail(&e));
-        let k = key.clone();
-        let _ = weak.upgrade_in_event_loop(move |a| show_detail(&a, &k, detail));
-        run_check(weak, key, prefs, false);
+    let (w, k) = (weak.clone(), key.clone());
+    SLOW.with(|t| {
+        t.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(150),
+            move || {
+                let Some(a) = w.upgrade() else { return };
+                let still = GAME.with(|g| {
+                    let mut g = g.borrow_mut();
+                    g.slow = g.key == k;
+                    g.slow && g.check.is_none()
+                });
+                if still {
+                    show_box(&a);
+                }
+            },
+        )
     });
+    std::thread::spawn(move || run_check(weak, key, prefs, false));
 }
 
 /// Reads what this PC says about the game (the engine's checks) and shows it in the status box.
@@ -956,6 +973,7 @@ fn show_box(a: &App) {
         );
         a.set_g_box_shown(true);
         a.set_g_box_busy(checked.is_none());
+        a.set_g_box_blank(checked.is_none() && !g.slow);
         a.set_g_box_tone(b.tone as i32);
         a.set_g_box_mark(b.mark.into());
         a.set_g_box_title(b.title.into());
@@ -979,6 +997,11 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
     let d = match detail {
         Ok(d) => d,
         Err(why) => {
+            // Nothing of the game before this one may stay under the new name.
+            a.set_g_box_shown(false);
+            a.set_g_chips(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
+            a.set_g_fact_rows(ModelRc::new(VecModel::from(Vec::<GameFactRow>::new())));
+            a.set_g_tabs(ModelRc::new(VecModel::from(Vec::<GameTab>::new())));
             a.set_g_message(why.into());
             return;
         }
@@ -1503,6 +1526,8 @@ fn main() {
         let key = GAME.with(|g| {
             let mut g = g.borrow_mut();
             g.check = None;
+            // The player asked, so the box says it is looking.
+            g.slow = true;
             g.key.clone()
         });
         let Some(a) = weak.upgrade() else { return };
