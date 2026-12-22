@@ -31,7 +31,6 @@ export struct CacheRow { label: string, size: string }
 component SwatchView inherits Rectangle {
     in property <Swatch> s;
     callback clicked();
-    width: 150px;
     height: 112px;
     border-radius: 10px;
     border-width: s.selected ? 2px : 1px;
@@ -157,15 +156,18 @@ component SideNav inherits Rectangle {
     }
 }
 
-// The swatches in as many columns as fit the width, so a narrow window gets fewer per row.
+// The web grid: `repeat(auto-fill, minmax(140px, 1fr))` with a 12px gap, so the swatches share the width.
 component SwatchGrid inherits Rectangle {
     in property <[Swatch]> swatches;
     callback picked(int);
-    property <int> cols: max(1, Math.floor((self.width + 12px) / 162px));
+    property <int> cols: max(1, Math.floor((self.width + 12px) / 152px));
+    property <length> cell: (self.width - (root.cols - 1) * 12px) / root.cols;
+    preferred-width: 720px;
     height: Math.ceil(root.swatches.length / root.cols) * 124px;
     for sw[i] in root.swatches: SwatchView {
-        x: Math.mod(i, root.cols) * 162px;
+        x: Math.mod(i, root.cols) * (root.cell + 12px);
         y: Math.floor(i / root.cols) * 124px + 6px;
+        width: root.cell;
         s: sw;
         clicked => {
             root.picked(sw.id);

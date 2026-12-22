@@ -311,8 +311,9 @@ export component Row inherits Rectangle {
     in property <string> hint;
     in property <string> hint-longest;
     in property <bool> first;
-    // A toggle or a short value always fits beside its label; only wider controls drop underneath.
-    property <bool> stacked: Responsive.row-width < 640px && ctl.preferred-width > 120px;
+    // The web label wants 280px (flex: 1 1 280px) beside a 16px gap; a control that doesn't fit with it wraps
+    // underneath, still at the right.
+    property <bool> stacked: ctl.preferred-width + 296px > Responsive.row-width;
     height: lay.preferred-height;
     lay := VerticalLayout {
         padding-top: 9px;
@@ -367,7 +368,7 @@ export component Row inherits Rectangle {
     ctl := HorizontalLayout {
         width: min(self.preferred-width, root.width);
         height: self.preferred-height;
-        x: root.stacked ? 0px : root.width - self.width;
+        x: root.width - self.width;
         y: root.stacked ? 9px + top.height + 8px : (root.height - self.height) / 2;
         spacing: 10px;
         @children
