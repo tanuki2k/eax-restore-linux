@@ -132,39 +132,51 @@ pub struct RailLine {
     pub enabled: bool,
 }
 
-/// The rows a game's install usually has, in the order the setup lists them. They stand in, greyed, whenever
-/// the real ones aren't there: while the install page opens, and for a game with no install to choose for.
-const USUAL_ROWS: [&str; 10] = [
+/// Every row the engine can offer for an install, in the order the setup lists them. The rail shows all of them
+/// for every game, so its size never depends on the game; the ones a game doesn't use are greyed out.
+const ALL_ROWS: [&str; 13] = [
     "Audio engine",
     "DSOAL build",
     "OpenAL Soft build",
     "Architecture",
+    "Profile's sound values",
     "VC++ runtime",
+    "EAX Unified",
     "DirectMusic",
     "Speakers",
     "COM routing",
     "Max sources",
+    "CPU thread limit",
     "DLL override",
 ];
 
-/// The rail's rows: the install's own once it has them, otherwise the usual ones greyed out.
-pub fn rail_or_usual(s: Option<&SetupDto>) -> Vec<RailLine> {
+/// The rail's rows: every possible one, with this game's choice where it has one and "N/A", greyed, where it
+/// doesn't. `loading` is the install page still opening, when nothing is known yet and each shows a dash.
+pub fn rail_rows(s: Option<&SetupDto>, loading: bool) -> Vec<RailLine> {
     let real = s
         .filter(|s| s.gate.is_none())
         .map(rail_lines)
         .unwrap_or_default();
-    if !real.is_empty() {
-        return real;
-    }
-    USUAL_ROWS
+    let mut rows: Vec<RailLine> = ALL_ROWS
         .iter()
-        .map(|t| RailLine {
-            title: (*t).into(),
-            value: "–".into(),
-            changed: false,
-            enabled: false,
+        .map(|t| {
+            real.iter()
+                .find(|r| r.title == *t)
+                .cloned()
+                .unwrap_or_else(|| RailLine {
+                    title: (*t).into(),
+                    value: if loading { "–" } else { "N/A" }.into(),
+                    changed: false,
+                    enabled: false,
+                })
         })
-        .collect()
+        .collect();
+    // A row this list doesn't know about still shows, after the rest.
+    rows.extend(
+        real.into_iter()
+            .filter(|r| !ALL_ROWS.contains(&r.title.as_str())),
+    );
+    rows
 }
 
 /// One row for each choice the install will use. (The web rail ends with a count of the game settings and the
@@ -386,18 +398,29 @@ mod tests {
     }
 
     #[test]
-    fn the_rail_always_lists_rows_greying_the_usual_ones_when_there_are_no_real_ones() {
-        // Nothing opened yet, or nothing to install: the usual rows, greyed.
-        let usual = rail_or_usual(None);
-        assert_eq!(usual.len(), 10);
-        assert!(usual.iter().all(|r| !r.enabled && r.value == "–"));
-        assert_eq!(usual[0].title, "Audio engine");
+    fn the_rail_always_lists_every_row_greying_those_a_game_doesnt_use() {
+        // Opening: every row, with a dash.
+        let loading = rail_rows(None, true);
+        assert_eq!(loading.len(), 13);
+        assert!(loading.iter().all(|r| !r.enabled && r.value == "–"));
+        // Nothing to choose, or gated: every row, N/A.
+        let none = rail_rows(None, false);
+        assert!(none.iter().all(|r| !r.enabled && r.value == "N/A"));
         let mut gated = setup(vec![("Speakers", 0, 0, false)]);
         gated.gate = Some(vec!["Run it once.".into()]);
-        assert_eq!(rail_or_usual(Some(&gated)).len(), 10);
-        // Real rows replace them.
-        let real = rail_or_usual(Some(&setup(vec![("Speakers", 0, 0, false)])));
-        assert_eq!(real.len(), 1);
-        assert!(real[0].enabled);
+        assert!(rail_rows(Some(&gated), false).iter().all(|r| !r.enabled));
+        // A game with a few choices: the same 13 rows, those it has live and in place, the rest N/A.
+        let some = rail_rows(Some(&setup(vec![("Speakers", 1, 0, false)])), false);
+        assert_eq!(some.len(), 13);
+        let speakers = some.iter().position(|r| r.title == "Speakers").unwrap();
+        assert_eq!(speakers, 8);
+        assert!(
+            some[speakers].enabled && some[speakers].changed && some[speakers].value == "Longer"
+        );
+        assert_eq!(some.iter().filter(|r| r.enabled).count(), 1);
+        assert_eq!(some[0].value, "N/A");
+        // A row the list doesn't know is kept, after the others.
+        let odd = rail_rows(Some(&setup(vec![("Brand new", 0, 0, false)])), false);
+        assert_eq!((odd.len(), odd[13].title.as_str()), (14, "Brand new"));
     }
 }

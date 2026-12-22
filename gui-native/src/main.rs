@@ -1207,7 +1207,7 @@ fn show_setup(a: &App, g: &Open, name: &str) {
             .collect::<Vec<_>>(),
     )));
     a.set_g_rail_lines(ModelRc::new(VecModel::from(
-        game_page::rail_or_usual(ready)
+        game_page::rail_rows(ready, loading)
             .into_iter()
             .map(|r| RailLine {
                 title: r.title.into(),
