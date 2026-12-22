@@ -117,7 +117,9 @@ export component Segmented inherits Rectangle {
     clip: true;
     row := HorizontalLayout {
         for o[i] in root.options: Rectangle {
-            width: t.preferred-width + 28px;
+            // Sized from the semibold text for every option, so choosing one never changes the
+            // control's width (it is right-aligned, so the other labels would shift with it).
+            width: measure.preferred-width + 28px;
             background: i == root.selected ? Theme.brass : transparent;
             if i > 0: Rectangle {
                 x: 0px;
@@ -129,7 +131,13 @@ export component Segmented inherits Rectangle {
                     root.picked(i);
                 }
             }
-            t := Text {
+            measure := Text {
+                text: o;
+                font-size: 13px;
+                font-weight: 600;
+                opacity: 0;
+            }
+            Text {
                 text: o;
                 color: i == root.selected ? Theme.on-accent : Theme.mute;
                 font-size: 13px;
