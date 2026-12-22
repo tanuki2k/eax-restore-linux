@@ -660,6 +660,7 @@ export component App inherits Window {
     in-out property <[RailLine]> g-rail-lines;
     in-out property <string> g-rail-action;
     in-out property <string> g-rail-message;
+    in-out property <bool> g-rail-loading;
     in-out property <string> g-name;
     in-out property <string> g-via;
     in-out property <int> g-rating;
@@ -1278,6 +1279,7 @@ export component App inherits Window {
             rail-lines: root.g-rail-lines;
             rail-action: root.g-rail-action;
             rail-message: root.g-rail-message;
+            rail-loading: root.g-rail-loading;
             choice-picked(kind, i) => {
                 root.g-choice(kind, i);
             }

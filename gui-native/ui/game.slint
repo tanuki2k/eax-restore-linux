@@ -485,6 +485,8 @@ component StatusBox inherits Rectangle {
 component Rail inherits Card {
     in property <string> message;
     in property <bool> error;
+    // The install page is taking a while to open; said in place of the subtitle, which is the same height.
+    in property <bool> loading;
     in property <[RailLine]> lines;
     in property <string> action;
     callback line-clicked();
@@ -497,15 +499,9 @@ component Rail inherits Card {
             font-weight: 600;
         }
         Text {
-            text: "What Restore EAX will use";
+            text: root.loading ? "Looking at what the install will use…" : "What Restore EAX will use";
             color: Theme.mute;
             font-size: 13px;
-        }
-        if root.message != "": Text {
-            text: root.message;
-            color: root.error ? Theme.red : Theme.mute;
-            font-size: 14px;
-            wrap: word-wrap;
         }
         Rectangle {
             height: 8px;
@@ -554,6 +550,13 @@ component Rail inherits Card {
                     }
                 }
             }
+        }
+        // Under the rows, so the rows don't move when it appears.
+        if root.message != "": Text {
+            text: root.message;
+            color: root.error ? Theme.red : Theme.mute;
+            font-size: 14px;
+            wrap: word-wrap;
         }
         Rectangle {
             height: 10px;
@@ -627,6 +630,7 @@ export component GamePage inherits Rectangle {
     in property <string> rail-action;
     // What the rail says above its rows, when something is worth saying.
     in property <string> rail-message;
+    in property <bool> rail-loading;
     // The page's width, from the window: wide enough, the rail sits beside it; otherwise under the tabs.
     in property <length> page-width: 1000px;
     property <bool> wide: root.page-width > 900px;
@@ -1022,6 +1026,7 @@ export component GamePage inherits Rectangle {
                     if !root.wide: Rail {
                         message: root.rail-message;
                         error: root.setup-state == 3;
+                        loading: root.rail-loading;
                         lines: root.rail-lines;
                         action: root.rail-action;
                         line-clicked => {
@@ -1040,6 +1045,7 @@ export component GamePage inherits Rectangle {
                 width: 320px;
                 message: root.rail-message;
                 error: root.setup-state == 3;
+                loading: root.rail-loading;
                 lines: root.rail-lines;
                 action: root.rail-action;
                 line-clicked => {

@@ -1137,14 +1137,16 @@ fn show_setup(a: &App, g: &Open, name: &str) {
         (Some(Err(why)), _) => (3, why.clone()),
         (Some(Ok(_)), _) => (2, String::new()),
     };
-    // The rail says nothing while the page opens, unless that is taking a while.
+    // While the page opens the rail says nothing, unless that is taking a while; then the subtitle says so.
+    let loading = g.session && g.setup.is_none();
     let rail_message = match (&g.setup, g.session) {
         (Some(Ok(s)), true) if s.gate.is_some() => {
             "Install isn't available until this is sorted out.".to_string()
         }
-        (None, true) if !g.slow => String::new(),
+        (None, true) => String::new(),
         _ => message.clone(),
     };
+    a.set_g_rail_loading(loading && g.slow);
     a.set_g_rail_message(rail_message.into());
     a.set_g_setup_state(state);
     a.set_g_setup_message(message.into());
