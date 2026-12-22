@@ -1,0 +1,27 @@
+# Native GUI against the web GUI
+
+The web GUI in `gui/` is the reference. Each screen is rebuilt here to look and behave the same.
+Anything done differently on purpose goes in the last column, so no difference is silent.
+
+Status: **done** matches the web screen and runs on real data; **look only** matches how it looks
+but nothing is wired to the real backend yet; **todo** not started.
+
+| Screen | Status | Gaps and deliberate differences |
+|---|---|---|
+| Library grid | look only | Scans with `core/` and shows covers from Steam's cache. Filters panel, list view, favourites, refresh, add, sort and the update banner do nothing. Covers from other launchers and downloaded covers are missing. |
+| Profile editor grid | look only | Reads `data/games` and `data/drafts`; the five badges follow `store.rs` and `editor.ts`. The orange "needs a rebuild" frame, Filters panel, list view, add and refresh are missing. A draft's cover stays grey on hover (the web card turns it to colour). The "none" and "not needed" badges use a faded solid border because Slint can't dash a border. |
+| Settings | look only | Five sections in memory only: nothing is read from or written to the real prefs file. Library sources, cache sizes and the Files buttons aren't wired. |
+| Card (shared) | done for look | 2px frame, 3px on hover, rises 4px. The hover ring starts 1px inside the frame so its soft edge sits on solid colour. The web hover drop shadow isn't drawn yet. |
+| Game page | todo | |
+| Install setup, review, run, uninstall | todo | Run progress will use `gui-backend`'s `runner::pump`, which is already toolkit-free. |
+| Tools (DirectMusic, VC++, EAX Unified, sound log) | todo | |
+| Profile editor form, Submit | todo | Needed before the web GUI is retired. |
+
+## Known differences that apply everywhere
+
+- **Scrollbars** use Slint's built-in Fluent one, which can't take the theme colours. A themed one is a custom component, still to build.
+- **Keyboard**: the custom controls don't take Tab focus or Enter and Space yet, and nothing has been tested with a screen reader.
+- **Rich text**: a `Text` can't mix bold, links and plain text in one wrapped paragraph. The Welcome dialog's release notes will need their formatting flattened.
+- **Text selection**: labels aren't selectable, so paths and the run log need a read-only text input where copying matters.
+- **Minimum window size** is the web window's, 960 by 600.
+- **Pixel alignment**: the cover height is the card width times 1.5, which isn't a whole number for an odd width. Not rounded yet.

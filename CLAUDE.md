@@ -37,6 +37,9 @@ edit the eleven config formats (`ini`, `ini_braces`, `set_commands`, `key_value`
 - GUI (`gui/`): `cd gui && npm ci && npm run check && npm test && npm run build`, then
   `cd src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
   && cargo test --locked`; run with `cargo tauri dev`.
+- Backend (`gui-backend/`, what the window does besides drawing) and the native GUI (`gui-native/`, Slint):
+  the same three Rust gates in each directory (`cargo fmt --check && cargo clippy --locked --all-targets
+  -- -D warnings && cargo test --locked`).
 - Wiki preview: `tools/build-wiki.py docs /tmp/wiki`.
 
 ## Branches

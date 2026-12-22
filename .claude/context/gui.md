@@ -7,6 +7,12 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   not part of a workspace, so `core/` builds and tests on its own).
   `gui/src/` is the Svelte side: `lib/` (strings, api, filter, tokens), `components/`,
   `screens/`.
+- **The backend crate:** `gui-backend/` (repo root, lib `eax_restore_gui_backend`) holds every Rust
+  module below except `commands.rs`, `lib.rs` and `webview.rs`, which stay in `gui/src-tauri` with the
+  Tauri commands and the web view setup. Anything the window does besides drawing goes there, so a second
+  front end can use it. `gui-native/` is that second front end, in Slint (`gui-native/PARITY.md` lists
+  what is rebuilt and what differs). Their gates are the same three Rust ones as `core/`, run in each
+  directory; the repo's tests that find the repo from a crate's folder use `CARGO_MANIFEST_DIR/..`.
 - **The engine is shared:** `gui/src-tauri` depends on the `eax-restore-core` crate in
   `core/` by path. The GUI never reimplements the engine, and it never runs the Bash
   script. A change to engine behaviour goes in bash and Rust as CLAUDE.md says, and the
@@ -79,7 +85,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `changes::remove_log_files`, after an inline confirm). **Update and Verify were left out on purpose**: the engine has
   neither (they were only in the mockup); Apply already reinstalls where it needs to.
 - **Update builds** (`Tool::UpdateBuilds` in `bulk.rs`, `updateBuildsTable`, and the status box on the game page): swaps only the DSOAL and OpenAL Soft DLLs of an installed game for the newest builds, with no reinstall (`Job::UpdateBuilds`, `install::update_builds`, `manifest::set_versions` rewriting just the two `# DSOAL:` / `# OpenAL Soft:` lines). "Newest" is `build_choice::newest` from the window's build lists (`App` calls `load_builds` at start) or the saved lookup; `update_wanted` compares against the recorded versions, and a game with none recorded is always offered it. The game page gets `StatusDto.update` and a button that queues the same job through `queue_update_builds` and runs it with no review. (The game page's sound log switch is different: it stages `Panel::sound_log_want`, shows as a "Sound log" line in `changes()` with a `Job::SoundLog`, and `SetupDto.changed` greys out Change settings until something differs.) The script has no counterpart (it never records versions), so nothing is ported to `src/`.
-- **Editor mode** (`src-tauri/src/editor/`, `editor_commands.rs`):
+- **Editor mode** (`gui-backend/src/editor/`, `editor_commands.rs`):
   `format.rs` is a port of the
   formatter in `tools/game-database.jq` and is tested byte for byte against every game file and
   against `jq` itself, so change them together. `files.rs` owns the games folder: the app's own
@@ -92,10 +98,10 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   the port and compare the bytes, so change them together. `build.rs` compares each game file with the
   built database and writes the rebuild through `database.rs`. Commands are plain
   functions in `editor_commands.rs` that `commands.rs` wraps. Editor mode is off by default.
-- **IGDB (backend only):** `src-tauri/src/editor/igdb.rs`, the `igdb_*` commands and the IGDB slot in `artkey.rs` are kept and tested, but nothing in
+- **IGDB (backend only):** `gui-backend/src/editor/igdb.rs`, the `igdb_*` commands and the IGDB slot in `artkey.rs` are kept and tested, but nothing in
   the UI uses them: it added almost nothing a finished profile lacked and needs a Twitch application per contributor. `git show 110abbf` has
   the Settings group and the Fill panel. The Fill action uses PCGamingWiki instead.
-- **Fill from PCGamingWiki** (`src-tauri/src/editor/pcgw.rs`, `components/form/PcgwFill.svelte`, `lib/form/pcgw.ts`): no key. A page's wikitext is
+- **Fill from PCGamingWiki** (`gui-backend/src/editor/pcgw.rs`, `components/form/PcgwFill.svelte`, `lib/form/pcgw.ts`): no key. A page's wikitext is
   public (`action=parse`); the wiki refuses arbitrary Cargo queries, so the infobox and Audio box are read straight from the markup. The page
   title comes from the profile's own PCGamingWiki source link (`pageTitle`), else the game's name. It offers `released` (earliest Windows row,
   as precise as the wiki is), a `description` built from the infobox's modes, first perspective, genres and series, and the Steam and GOG
@@ -160,7 +166,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   nightly, else `v:<version>` (Tauri's version, so bump `tauri.conf.json` for a release). Only a version can name notes: a Vite glob
   bundles `.github/release-notes/gui-v<version>.md` (`vite.config.ts` lets the dev server read outside `gui/`), and no file means no
   Changelog card. `notes.ts` draws paragraphs, bullets, bold and GitHub links only; never use `{@html}` for notes.
-- **Submit** (`src-tauri/src/submit/`, `screens/Submit.svelte`, `components/submit/`, `lib/submit.ts`): the
+- **Submit** (`gui-backend/src/submit/`, `screens/Submit.svelte`, `components/submit/`, `lib/submit.ts`): the
   port of the old Python editor's submit. `gh.rs` is the GitHub CLI behind an injected `Run` (tests never reach GitHub), `send.rs` makes one
   pull request (fork, branch, game file, database entry, pull request; the entry is built with upstream's own
   `tools/game-database.jq` fetched at send time, so an app older than the project still builds what upstream's CI expects, which is why Submit still needs `jq`), `privacy.rs` is the personal-data check,
