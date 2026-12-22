@@ -1,7 +1,7 @@
 // A look-alike of screens/GameDetail.svelte, GameHero.svelte and AboutCard.svelte. So far: the
 // header, the hero with its facts, the tab row, and the Overview and Sources tabs.
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Ico, Card, IconButton } from "common.slint";
+import { Theme, Ico, Card, IconButton, Btn } from "common.slint";
 
 // One line of the hero's facts: its label, its value, a quieter note after the value, and the
 // rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
@@ -317,6 +317,109 @@ component Kv inherits VerticalLayout {
     }
 }
 
+// The look of GameDetail.svelte's `.status`: a mark, what the game's state is and what to do about it, and
+// "Check again" when another look could change the answer. Tone: 0 none, 1 ready, 2 catch, 3 warn, 4 blocked.
+component StatusBox inherits Rectangle {
+    in property <int> tone;
+    in property <string> mark;
+    in property <string> title;
+    in property <[string]> lines;
+    in property <[string]> steps;
+    in property <string> extra;
+    in property <bool> recheck;
+    in property <bool> busy;
+    callback check-again();
+    property <color> c: root.tone == 1 ? Theme.teal : root.tone == 2 ? Theme.brass : root.tone == 3 ? Theme.warn : root.tone == 4 ? Theme.red : Theme.mute;
+    height: max(70px, lay.preferred-height + 24px);
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: root.tone == 0 ? Theme.line-strong : root.c.with-alpha(0.4);
+    background: root.tone == 0 ? Theme.panel : root.tone == 1 ? Theme.teal-bg : root.tone == 2 ? Theme.brass-bg : root.c.with-alpha(0.09);
+    lay := HorizontalLayout {
+        x: 0px;
+        y: 12px;
+        height: self.preferred-height;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            y: 0px;
+            border-radius: 12px;
+            border-width: 2px;
+            border-color: root.c;
+            Text {
+                text: root.mark;
+                color: root.c;
+                font-size: 12.5px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            alignment: start;
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 16px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            for line in root.lines: Text {
+                text: line;
+                color: Theme.mute;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            if root.steps.length > 0: VerticalLayout {
+                spacing: 8px;
+                padding-top: 6px;
+                for step[i] in root.steps: HorizontalLayout {
+                    spacing: 4px;
+                    Text {
+                        width: 22px;
+                        text: (i + 1) + ".";
+                        color: root.c;
+                        font-size: 14px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: step;
+                        color: Theme.text;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            if root.extra != "": Text {
+                text: "Additional steps";
+                color: Theme.mute;
+                font-size: 14px;
+                font-weight: 600;
+            }
+            if root.extra != "": Text {
+                text: root.extra;
+                color: Theme.mute;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+        if root.recheck: Btn {
+            text: "Check again";
+            disabled: root.busy;
+            y: 0px;
+            clicked => {
+                root.check-again();
+            }
+        }
+    }
+}
+
 export component GamePage inherits Rectangle {
     in property <string> name;
     in property <string> via;
@@ -342,7 +445,17 @@ export component GamePage inherits Rectangle {
     in property <bool> has-official;
     in property <bool> has-community;
     in property <[GameLink]> sources;
+    in property <bool> box-shown;
+    in property <int> box-tone;
+    in property <string> box-mark;
+    in property <string> box-title;
+    in property <[string]> box-lines;
+    in property <[string]> box-steps;
+    in property <string> box-extra;
+    in property <bool> box-recheck;
+    in property <bool> box-busy;
     callback close();
+    callback recheck();
     callback star-clicked();
     callback patch-clicked(int);
     callback source-clicked(int);
@@ -404,6 +517,19 @@ export component GamePage inherits Rectangle {
                         message: root.message;
                         star-clicked => {
                             root.star-clicked();
+                        }
+                    }
+                    if root.box-shown: StatusBox {
+                        tone: root.box-tone;
+                        mark: root.box-mark;
+                        title: root.box-title;
+                        lines: root.box-lines;
+                        steps: root.box-steps;
+                        extra: root.box-extra;
+                        recheck: root.box-recheck;
+                        busy: root.box-busy;
+                        check-again => {
+                            root.recheck();
                         }
                     }
                     if root.tabs.length > 0: TabBar {

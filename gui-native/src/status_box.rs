@@ -1,0 +1,413 @@
+//! What the Game page's status box says: a port of `gui/src/lib/gamePage.ts`'s `statusBox`. The facts come from
+//! the engine's checks and the database; only the headlines are written here, in the web window's words.
+
+use crate::backend::detail::GameDetail;
+use crate::backend::status::{Concern, StatusDto};
+
+/// The box's colour, as the page draws it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tone {
+    None,
+    Ready,
+    Catch,
+    Warn,
+    Blocked,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Box {
+    pub tone: Tone,
+    pub mark: &'static str,
+    pub title: String,
+    pub text: Vec<String>,
+    /// Shown as a numbered list, one per line.
+    pub steps: Vec<String>,
+    /// The database's own extra steps, under a heading.
+    pub extra: String,
+    pub recheck: bool,
+    /// The box already says what's wrong, so the notes leave it out.
+    pub says_problem: bool,
+}
+
+fn make(tone: Tone, mark: &'static str, title: impl Into<String>) -> Box {
+    Box {
+        tone,
+        mark,
+        title: title.into(),
+        text: Vec::new(),
+        steps: Vec::new(),
+        extra: String::new(),
+        recheck: false,
+        says_problem: false,
+    }
+}
+
+/// The card's rating and status as the Library holds them (see `Meta`).
+const UNSUPPORTED: i32 = 2;
+const ENABLED: i32 = 0;
+const NOT_ON_PC: i32 = 3;
+const PLAYABLE: i32 = 1;
+
+pub fn sentence(c: &Concern, game: &str) -> String {
+    match c {
+        Concern::Config { file, settings } => format!(
+            "{game} hasn't created {file} yet, so {} will be skipped.",
+            settings
+                .iter()
+                .map(|s| format!("“{s}”"))
+                .collect::<Vec<_>>()
+                .join(" and ")
+        ),
+        Concern::Eax { text } => text.clone(),
+        Concern::Companion { name } => format!(
+            "{name} doesn't have a Wine prefix yet, so it won't be set up until you've launched it once."
+        ),
+        Concern::Api { found, used } => format!(
+            "The game's files point to {found}, but the game database says {used}, so the install will use {used}."
+        ),
+        Concern::NoExe { exe } if exe.is_empty() => {
+            "No .exe file was found in the game's folder.".into()
+        }
+        Concern::NoExe { exe } => format!("{exe} wasn't found in the game's folder."),
+        Concern::NoWine => format!("Couldn't find a version of Wine to set up {game} with."),
+        Concern::NoProtontricks => format!(
+            "protontricks isn't installed, and {game} needs it to make changes in its Proton prefix. Install protontricks, then check again."
+        ),
+        Concern::SharedPrefix => {
+            "Other games use this Wine prefix too, so they'll get the same audio files.".into()
+        }
+        Concern::Ntfs => {
+            "The game is on an NTFS drive, which Linux handles less well than its own drives."
+                .into()
+        }
+        Concern::NoLauncher => {
+            "This game wasn't found in Steam, or on GOG through Heroic, Irori, Lutris, Bottles or Faugus."
+                .into()
+        }
+        Concern::Other { label, value } => format!("{label}: {value}"),
+    }
+}
+
+fn count_word(n: usize) -> String {
+    match n {
+        1 => "one setting".into(),
+        2 => "two settings".into(),
+        n => format!("{n} settings"),
+    }
+}
+
+/// `rating` and `card_status` are the card's (`Meta`); `status` is `None` until the check has run.
+pub fn status_box(
+    rating: i32,
+    card_status: i32,
+    game: &GameDetail,
+    status: Option<&StatusDto>,
+    error: Option<&str>,
+) -> Box {
+    let name = game.name.as_str();
+    let problem: Vec<String> = if game.problem.is_empty() {
+        Vec::new()
+    } else {
+        vec![game.problem.clone()]
+    };
+    let installed = match status {
+        Some(s) => s.enabled || !s.installed.is_empty(),
+        None => card_status == ENABLED,
+    };
+
+    if !installed && rating == UNSUPPORTED {
+        let mut b = make(Tone::None, "–", "No EAX to restore");
+        b.text = if problem.is_empty() {
+            vec![format!("{name} has no EAX, so there's nothing to install.")]
+        } else {
+            problem
+        };
+        b.extra = game.fix.clone();
+        b.says_problem = true;
+        return b;
+    }
+    if card_status == NOT_ON_PC {
+        let mut b = make(Tone::None, "–", "Not on this PC");
+        b.text = vec![format!(
+            "Install {name} in Steam, or on GOG through Heroic, Irori, Lutris, Bottles or Faugus, to set up EAX here."
+        )];
+        return b;
+    }
+    if let Some(why) = error {
+        let mut b = make(Tone::Blocked, "✕", "Couldn't check this game");
+        b.text = vec![why.to_string()];
+        b.recheck = true;
+        return b;
+    }
+    let Some(status) = status else {
+        return make(Tone::None, "…", format!("Checking {name}…"));
+    };
+    if installed {
+        let mut b = make(Tone::Ready, "✓", "EAX is set up");
+        if !status.installed.is_empty() {
+            let n = status.installed.len();
+            b.text = vec![format!(
+                "{} {} installed.",
+                status.installed.join(" and "),
+                if n > 1 { "are" } else { "is" }
+            )];
+        }
+        b.extra = game.fix.clone();
+        return b;
+    }
+
+    // Everything past here is about installing, and can be checked again.
+    let stopped = |title: String| {
+        let mut b = make(Tone::Blocked, "✕", title);
+        b.recheck = true;
+        b
+    };
+    if let Some(gate) = status.gate {
+        let mut lines = status.gate_lines.iter().cloned();
+        let first = lines.next();
+        let rest: Vec<String> = lines.collect();
+        let title = match gate {
+            "no_prefix" => format!("Run {name} once before installing"),
+            "linux_build" => "Switch to the Windows version before installing".into(),
+            _ => format!("Roll {name} back before installing"),
+        };
+        let mut b = stopped(title);
+        // A single follow-on sentence reads as text; a list of one isn't a list.
+        if rest.len() > 1 {
+            b.text = first.into_iter().collect();
+            b.steps = rest;
+        } else {
+            b.text = status.gate_lines.clone();
+        }
+        b.says_problem = gate == "not_rolled_back";
+        return b;
+    }
+    if status.blocked {
+        let mut b = stopped(format!("{name} isn't ready to install"));
+        b.text = match &status.problem {
+            Some(p) => vec![p.clone()],
+            None => status.failures.iter().map(|c| sentence(c, name)).collect(),
+        };
+        return b;
+    }
+
+    let extra = if !game.fix.is_empty() && !game.rollback {
+        game.fix.clone()
+    } else {
+        String::new()
+    };
+    let ready = |tone, mark, title: String| {
+        let mut b = make(tone, mark, title);
+        b.recheck = true;
+        b
+    };
+    if !status.warnings.is_empty() {
+        let waiting: usize = status
+            .warnings
+            .iter()
+            .map(|c| match c {
+                Concern::Config { settings, .. } => settings.len(),
+                _ => 0,
+            })
+            .sum();
+        // When missing files are all that's wrong, the headline can say what that costs.
+        let only_files = status
+            .warnings
+            .iter()
+            .all(|c| matches!(c, Concern::Config { .. }));
+        let mut text: Vec<String> = status.warnings.iter().map(|c| sentence(c, name)).collect();
+        if waiting > 0 {
+            text.push("Launch the game at least once, close it, then check again.".into());
+        }
+        let title = if only_files {
+            format!(
+                "You can install, but {} will be skipped",
+                count_word(waiting)
+            )
+        } else {
+            "You can install, but check this first".into()
+        };
+        let mut b = ready(Tone::Warn, "!", title);
+        b.text = text;
+        b.extra = extra;
+        return b;
+    }
+    if rating == PLAYABLE {
+        let mut b = ready(Tone::Catch, "!", "Ready to install, with a catch".into());
+        b.text = problem;
+        b.extra = extra;
+        b.says_problem = true;
+        return b;
+    }
+    let mut b = ready(Tone::Ready, "✓", "Ready to install".into());
+    b.text = vec!["Everything the install needs was found.".into()];
+    if !extra.is_empty() {
+        b.text.extend(problem);
+    }
+    b.says_problem = !extra.is_empty();
+    b.extra = extra;
+    b
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn game() -> GameDetail {
+        GameDetail {
+            name: "Test".into(),
+            ..Default::default()
+        }
+    }
+
+    fn status() -> StatusDto {
+        StatusDto {
+            gate: None,
+            gate_lines: vec![],
+            on_rollback_build: false,
+            problem: None,
+            blocked: false,
+            checks: vec![],
+            warnings: vec![],
+            failures: vec![],
+            enabled: false,
+            installed: vec![],
+            update: None,
+            folder: String::new(),
+            prefix: None,
+            identified: None,
+        }
+    }
+
+    #[test]
+    fn a_game_with_no_eax_says_so_before_anything_is_checked() {
+        let mut g = game();
+        g.problem = "It has none.".into();
+        let b = status_box(UNSUPPORTED, 2, &g, None, None);
+        assert_eq!(
+            (b.tone, b.title.as_str()),
+            (Tone::None, "No EAX to restore")
+        );
+        assert_eq!(b.text, ["It has none."]);
+        assert!(b.says_problem);
+        // Without a note, the box makes one up the way the web page does.
+        let b = status_box(UNSUPPORTED, 2, &game(), None, None);
+        assert_eq!(b.text, ["Test has no EAX, so there's nothing to install."]);
+    }
+
+    #[test]
+    fn a_game_off_this_pc_and_a_wait_for_the_check() {
+        let b = status_box(0, NOT_ON_PC, &game(), None, None);
+        assert_eq!(b.title, "Not on this PC");
+        let b = status_box(0, 1, &game(), None, None);
+        assert_eq!(
+            (b.tone, b.mark, b.title.as_str()),
+            (Tone::None, "…", "Checking Test…")
+        );
+        let b = status_box(0, 1, &game(), None, Some("It broke."));
+        assert_eq!(
+            (b.tone, b.recheck, b.text),
+            (Tone::Blocked, true, vec!["It broke.".to_string()])
+        );
+    }
+
+    #[test]
+    fn an_installed_game_lists_what_is_in() {
+        let mut s = status();
+        s.installed = vec!["DSOAL r1".into(), "OpenAL Soft 1.2".into()];
+        let b = status_box(0, ENABLED, &game(), Some(&s), None);
+        assert_eq!((b.tone, b.title.as_str()), (Tone::Ready, "EAX is set up"));
+        assert_eq!(b.text, ["DSOAL r1 and OpenAL Soft 1.2 are installed."]);
+        s.installed = vec!["OpenAL Soft 1.2".into()];
+        assert_eq!(
+            status_box(0, ENABLED, &game(), Some(&s), None).text,
+            ["OpenAL Soft 1.2 is installed."]
+        );
+    }
+
+    #[test]
+    fn a_gate_stops_the_install_and_a_long_list_becomes_steps() {
+        let mut s = status();
+        s.gate = Some("no_prefix");
+        s.gate_lines = vec!["Do this:".into(), "one".into(), "two".into()];
+        let b = status_box(0, 1, &game(), Some(&s), None);
+        assert_eq!(b.title, "Run Test once before installing");
+        assert_eq!(
+            (b.text, b.steps),
+            (
+                vec!["Do this:".to_string()],
+                vec!["one".to_string(), "two".to_string()]
+            )
+        );
+        // One follow-on line stays text.
+        s.gate_lines = vec!["Do this:".into(), "one".into()];
+        let b = status_box(0, 1, &game(), Some(&s), None);
+        assert!(b.steps.is_empty());
+        assert_eq!(b.text.len(), 2);
+        s.gate = Some("not_rolled_back");
+        assert!(status_box(0, 1, &game(), Some(&s), None).says_problem);
+    }
+
+    #[test]
+    fn warnings_name_the_settings_that_will_be_skipped() {
+        let mut s = status();
+        s.warnings = vec![Concern::Config {
+            file: "a.ini".into(),
+            settings: vec!["Speakers".into(), "EAX".into()],
+        }];
+        let b = status_box(0, 1, &game(), Some(&s), None);
+        assert_eq!(b.title, "You can install, but two settings will be skipped");
+        assert_eq!(b.tone, Tone::Warn);
+        assert_eq!(
+            b.text.last().unwrap(),
+            "Launch the game at least once, close it, then check again."
+        );
+        // Another kind of warning gets the general headline and no launch line.
+        s.warnings = vec![Concern::Ntfs];
+        let b = status_box(0, 1, &game(), Some(&s), None);
+        assert_eq!(b.title, "You can install, but check this first");
+        assert_eq!(b.text.len(), 1);
+    }
+
+    #[test]
+    fn a_playable_game_has_a_catch_and_a_clean_one_is_ready() {
+        let mut g = game();
+        g.problem = "A catch.".into();
+        g.fix = "Do a thing.".into();
+        let b = status_box(PLAYABLE, 1, &g, Some(&status()), None);
+        assert_eq!(
+            (b.title.as_str(), b.text, b.extra.as_str()),
+            (
+                "Ready to install, with a catch",
+                vec!["A catch.".to_string()],
+                "Do a thing."
+            )
+        );
+        let b = status_box(0, 1, &game(), Some(&status()), None);
+        assert_eq!(
+            (b.tone, b.title.as_str()),
+            (Tone::Ready, "Ready to install")
+        );
+        assert!(!b.says_problem);
+        // A rollback is the fix, so its steps aren't repeated as extra ones.
+        g.rollback = true;
+        assert!(status_box(PLAYABLE, 1, &g, Some(&status()), None)
+            .extra
+            .is_empty());
+    }
+
+    #[test]
+    fn a_blocked_install_gives_the_problem_or_each_failure() {
+        let mut s = status();
+        s.blocked = true;
+        s.failures = vec![Concern::NoLauncher];
+        let b = status_box(0, 1, &game(), Some(&s), None);
+        assert_eq!(b.title, "Test isn't ready to install");
+        assert!(b.text[0].starts_with("This game wasn't found in Steam"));
+        s.problem = Some("Folder missing.".into());
+        assert_eq!(
+            status_box(0, 1, &game(), Some(&s), None).text,
+            ["Folder missing."]
+        );
+    }
+}

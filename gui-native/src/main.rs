@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod editor;
+mod status_box;
 mod themes;
 use themes::{T, THEMES};
 
@@ -848,9 +849,20 @@ fn fact_rows(facts: Vec<GameFact>) -> Vec<GameFactRow> {
         .collect()
 }
 
+/// The game whose page is open: what the card said, and what has been read since.
+#[derive(Default)]
+struct Open {
+    key: String,
+    rating: i32,
+    status: i32,
+    detail: Option<backend::detail::GameDetail>,
+    /// The engine's checks, or why they couldn't run; `None` while they're running.
+    check: Option<Result<backend::status::StatusDto, String>>,
+}
+
 thread_local! {
     /// The game whose page is open and what the database says about it, once that has arrived.
-    static GAME: RefCell<(String, Option<backend::detail::GameDetail>)> = const { RefCell::new((String::new(), None)) };
+    static GAME: RefCell<Open> = RefCell::new(Open::default());
 }
 
 fn store_name(store: &str) -> &str {
@@ -874,7 +886,15 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     }) else {
         return;
     };
-    GAME.with(|g| *g.borrow_mut() = (key.clone(), None));
+    GAME.with(|g| {
+        *g.borrow_mut() = Open {
+            key: key.clone(),
+            rating: meta.rating,
+            status: meta.status,
+            ..Open::default()
+        }
+    });
+    a.set_g_box_shown(false);
     a.set_g_name(meta.name.as_str().into());
     a.set_g_via(meta.via.as_str().into());
     a.set_g_rating(meta.rating);
@@ -890,18 +910,70 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     a.set_g_tabs(ModelRc::new(VecModel::from(Vec::<GameTab>::new())));
     a.set_g_active("overview".into());
     a.set_screen(4);
+    let prefs = PREFS.with(|p| p.borrow().clone());
     std::thread::spawn(move || {
         let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
         let detail = SCAN
             .entry(&home(), db.as_deref(), &key)
             .map(|e| backend::detail::detail(&e));
-        let _ = weak.upgrade_in_event_loop(move |a| show_detail(&a, &key, detail));
+        let k = key.clone();
+        let _ = weak.upgrade_in_event_loop(move |a| show_detail(&a, &k, detail));
+        run_check(weak, key, prefs, false);
+    });
+}
+
+/// Reads what this PC says about the game (the engine's checks) and shows it in the status box.
+fn run_check(weak: slint::Weak<App>, key: String, prefs: Prefs, again: bool) {
+    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+    // "Check again" may follow a game being moved or reinstalled.
+    if again {
+        SCAN.forget();
+    }
+    let check = SCAN
+        .entry(&home(), db.as_deref(), &key)
+        .and_then(|e| backend::status::of(&e, &home(), prefs, None));
+    let _ = weak.upgrade_in_event_loop(move |a| {
+        if GAME.with(|g| g.borrow().key != key) {
+            return;
+        }
+        GAME.with(|g| g.borrow_mut().check = Some(check));
+        show_box(&a);
+    });
+}
+
+/// The status box, from whatever has been read so far.
+fn show_box(a: &App) {
+    GAME.with(|g| {
+        let g = g.borrow();
+        let Some(d) = &g.detail else { return };
+        let checked = g.check.as_ref();
+        let b = status_box::status_box(
+            g.rating,
+            g.status,
+            d,
+            checked.and_then(|c| c.as_ref().ok()),
+            checked.and_then(|c| c.as_ref().err()).map(String::as_str),
+        );
+        a.set_g_box_shown(true);
+        a.set_g_box_busy(checked.is_none());
+        a.set_g_box_tone(b.tone as i32);
+        a.set_g_box_mark(b.mark.into());
+        a.set_g_box_title(b.title.into());
+        let list = |v: Vec<String>| {
+            ModelRc::new(VecModel::from(
+                v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+            ))
+        };
+        a.set_g_box_lines(list(b.text));
+        a.set_g_box_steps(list(b.steps));
+        a.set_g_box_extra(b.extra.into());
+        a.set_g_box_recheck(b.recheck);
     });
 }
 
 fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, String>) {
     // The player may have opened another game, or closed the page, while this was read.
-    if GAME.with(|g| g.borrow().0 != key) {
+    if GAME.with(|g| g.borrow().key != key) {
         return;
     }
     let d = match detail {
@@ -977,14 +1049,15 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
         });
     }
     a.set_g_tabs(ModelRc::new(VecModel::from(tabs)));
-    GAME.with(|g| g.borrow_mut().1 = Some(d));
+    GAME.with(|g| g.borrow_mut().detail = Some(d));
+    show_box(a);
 }
 
 /// Opens address number `index` of the open game's patches or sources in the player's browser.
 fn open_link(patch: bool, index: usize) {
     GAME.with(|g| {
         let g = g.borrow();
-        let Some(d) = &g.1 else { return };
+        let Some(d) = &g.detail else { return };
         let url = if patch {
             backend::detail::patch_url(d, index)
         } else {
@@ -1425,6 +1498,18 @@ fn main() {
 
     let weak = app.as_weak();
     app.on_card_clicked(move |key| open_game(weak.clone(), key.to_string()));
+    let weak = app.as_weak();
+    app.on_g_recheck(move || {
+        let key = GAME.with(|g| {
+            let mut g = g.borrow_mut();
+            g.check = None;
+            g.key.clone()
+        });
+        let Some(a) = weak.upgrade() else { return };
+        show_box(&a);
+        let (weak, prefs) = (weak.clone(), PREFS.with(|p| p.borrow().clone()));
+        std::thread::spawn(move || run_check(weak, key, prefs, true));
+    });
     app.on_g_patch_clicked(|i| open_link(true, i as usize));
     app.on_g_source_clicked(|i| open_link(false, i as usize));
     let weak = app.as_weak();

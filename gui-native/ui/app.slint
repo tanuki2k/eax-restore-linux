@@ -631,6 +631,15 @@ export component App inherits Window {
     callback card-clicked(string);
     callback refresh-clicked();
     // The Game page (screen 4).
+    in-out property <bool> g-box-shown;
+    in-out property <int> g-box-tone;
+    in-out property <string> g-box-mark;
+    in-out property <string> g-box-title;
+    in-out property <[string]> g-box-lines;
+    in-out property <[string]> g-box-steps;
+    in-out property <string> g-box-extra;
+    in-out property <bool> g-box-recheck;
+    in-out property <bool> g-box-busy;
     in-out property <string> g-name;
     in-out property <string> g-via;
     in-out property <int> g-rating;
@@ -655,6 +664,7 @@ export component App inherits Window {
     in-out property <bool> g-has-community;
     in-out property <[GameLink]> g-sources;
     callback g-patch-clicked(int);
+    callback g-recheck();
     callback g-source-clicked(int);
     // The two search boxes' text, kept here so it survives a visit to another screen.
     in-out property <string> query;
@@ -1219,6 +1229,18 @@ export component App inherits Window {
             has-official: root.g-has-official;
             has-community: root.g-has-community;
             sources: root.g-sources;
+            box-shown: root.g-box-shown;
+            box-tone: root.g-box-tone;
+            box-mark: root.g-box-mark;
+            box-title: root.g-box-title;
+            box-lines: root.g-box-lines;
+            box-steps: root.g-box-steps;
+            box-extra: root.g-box-extra;
+            box-recheck: root.g-box-recheck;
+            box-busy: root.g-box-busy;
+            recheck => {
+                root.g-recheck();
+            }
             close => {
                 root.screen = 0;
             }
