@@ -189,25 +189,37 @@ component SearchBox inherits Rectangle {
         font-size: 14px;
         vertical-alignment: center;
     }
-    // The clear button a browser draws inside a search field: a grey disc with a cross cut out of it.
+    // The clear button the web view draws in a search field: a backspace-shaped tag, pointed on the
+    // left, with a lighter cross. Drawn in a 366 x 212 box and scaled.
     if root.text != "": Rectangle {
-        x: parent.width - 28px;
-        y: (parent.height - 16px) / 2 - 1px;
-        width: 16px;
-        height: 16px;
-        border-radius: 8px;
-        background: clear-ta.has-hover ? Theme.text : Theme.mute;
-        Ico {
-            d: "M7 7l10 10M17 7L7 17";
-            size: 16px;
-            weight: 2.6;
-            color: Theme.panel;
+        x: parent.width - 32px;
+        y: (parent.height - self.height) / 2 - 1px;
+        width: 20px;
+        height: 20px * 212 / 366;
+        Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: 366;
+            viewbox-height: 212;
+            commands: "M 96 0 L 348 0 Q 366 0 366 18 L 366 194 Q 366 212 348 212 L 90 212 Q 82 212 76 205 L 6 118 Q 0 106 6 94 L 76 7 Q 82 0 90 0 Z";
+            fill: clear-ta.has-hover ? Theme.text : Theme.mute;
+        }
+        Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: 366;
+            viewbox-height: 212;
+            commands: "M 148 46 L 260 166 M 260 46 L 148 166";
+            fill: transparent;
+            stroke: clear-ta.has-hover ? Theme.mute : Theme.text;
+            stroke-width: 1.3px;
+            stroke-line-cap: round;
         }
         clear-ta := TouchArea {
             x: -4px;
-            y: -4px;
+            y: -6px;
             width: parent.width + 8px;
-            height: parent.height + 8px;
+            height: parent.height + 12px;
             mouse-cursor: pointer;
             clicked => {
                 root.text = "";
