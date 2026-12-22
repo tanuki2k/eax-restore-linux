@@ -1,32 +1,11 @@
-mod artkey;
-mod artwork;
-mod bulk;
-mod cache;
 mod commands;
-mod detail;
-mod editor;
-mod editor_commands;
-mod folder;
-mod heroic;
-mod icons;
-mod install;
-mod model;
-mod music;
-mod prefix_reset;
-mod review;
-mod runner;
-mod settings;
-mod state;
-mod status;
-mod submit;
-#[cfg(test)]
-mod testing;
-mod update;
 mod webview;
+
+use eax_restore_gui_backend as backend;
 
 pub fn run() {
     webview::prepare();
-    let app_state = state::AppState::from_env().expect("HOME is not set");
+    let app_state = backend::state::AppState::from_env().expect("HOME is not set");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         // Keeps the window's size, position and maximised state between runs.
@@ -36,7 +15,7 @@ pub fn run() {
         // storage can sit in ~/.var/app with other apps' data, not ~/.local/share.
         .setup(|app| {
             use tauri::Manager;
-            let home = app.state::<state::AppState>().home.clone();
+            let home = app.state::<backend::state::AppState>().home.clone();
             let id = &app.config().identifier;
             let config = app.config().app.windows[0].clone();
             tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
@@ -50,8 +29,8 @@ pub fn run() {
         .on_window_event(|window, event| {
             use tauri::{Emitter, Manager};
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                let state = window.state::<state::AppState>();
-                if runner::run_in_progress(&state.run) {
+                let state = window.state::<backend::state::AppState>();
+                if backend::runner::run_in_progress(&state.run) {
                     api.prevent_close();
                     let _ = window.emit("close-blocked", ());
                 }

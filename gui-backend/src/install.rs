@@ -429,7 +429,7 @@ pub fn open_folder(
 }
 
 /// Runs `f` on the open session for `key`.
-pub(crate) fn with_session<T>(
+pub fn with_session<T>(
     sessions: &Sessions,
     key: &str,
     f: impl FnOnce(&mut Session) -> Result<T, String>,

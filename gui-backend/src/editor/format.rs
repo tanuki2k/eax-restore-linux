@@ -331,7 +331,7 @@ mod tests {
     use std::process::Command;
 
     fn data() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../data")
     }
 
     /// Every game file in the repo, as (path, text).

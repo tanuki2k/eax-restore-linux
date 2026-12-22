@@ -3,4 +3,6 @@ __pycache__/
 core/target/
 gui/node_modules/
 gui/src-tauri/target/
+gui-backend/target/
+gui-native/target/
 gui/src-tauri/gen/

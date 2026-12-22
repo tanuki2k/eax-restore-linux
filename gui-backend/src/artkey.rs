@@ -57,7 +57,7 @@ impl Vault for Wallet {
     }
 }
 
-pub(crate) fn read(file: &Path) -> serde_json::Value {
+pub fn read(file: &Path) -> serde_json::Value {
     std::fs::read(file)
         .ok()
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
@@ -65,7 +65,7 @@ pub(crate) fn read(file: &Path) -> serde_json::Value {
         .unwrap_or_else(|| serde_json::json!({}))
 }
 
-pub(crate) fn write(file: &Path, all: &serde_json::Value) -> Result<(), String> {
+pub fn write(file: &Path, all: &serde_json::Value) -> Result<(), String> {
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }

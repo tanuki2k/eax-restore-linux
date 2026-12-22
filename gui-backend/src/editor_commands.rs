@@ -75,7 +75,7 @@ pub fn set_editor(
 }
 
 /// The folder to work in, when Editor mode is on and its files are there.
-pub(crate) fn open(cfg: &Path, home: &Path) -> Result<Home, String> {
+pub fn open(cfg: &Path, home: &Path) -> Result<Home, String> {
     let c = config::load(cfg);
     if !c.enabled {
         return Err("Editor mode is off. Turn it on in Settings.".to_string());
@@ -427,7 +427,7 @@ mod tests {
 
     fn download() -> Vec<u8> {
         let schema = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/schema.json"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/schema.json"),
         )
         .unwrap();
         tgz(&[
@@ -667,7 +667,7 @@ mod tests {
     fn a_clone_shows_build_state_and_can_rebuild_and_move() {
         let (t, cfg, home) = setup();
         let clone = t.path().join("clone");
-        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         std::fs::create_dir_all(clone.join("data/games")).unwrap();
         std::fs::copy(
             repo.join("data/schema.json"),

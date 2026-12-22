@@ -5,13 +5,15 @@ on:
     branches-ignore: [dev]
     paths:
       - "gui/**"
-      # The GUI links the shared crate by path, so a change there can break it.
+      # The GUI links the shared crates by path, so a change there can break it.
       - "core/**"
+      - "gui-backend/**"
       - ".github/workflows/gui.yml"
   pull_request:
     paths:
       - "gui/**"
       - "core/**"
+      - "gui-backend/**"
       - ".github/workflows/gui.yml"
 
 permissions:
@@ -45,7 +47,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             gui/src-tauri/target
-          key: gui-${{ runner.os }}-${{ hashFiles('gui/src-tauri/Cargo.lock', 'core/Cargo.lock') }}
+            gui-backend/target
+          key: gui-${{ runner.os }}-${{ hashFiles('gui/src-tauri/Cargo.lock', 'gui-backend/Cargo.lock', 'core/Cargo.lock') }}
           restore-keys: gui-${{ runner.os }}-
 
       # The frontend goes first: the Rust build embeds gui/dist.
@@ -67,4 +70,17 @@ jobs:
 
       - name: Tests
         working-directory: gui/src-tauri
+        run: cargo test --locked
+
+      # The window's own work lives in gui-backend, where most of the tests are.
+      - name: Backend format
+        working-directory: gui-backend
+        run: cargo fmt --check
+
+      - name: Backend clippy
+        working-directory: gui-backend
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Backend tests
+        working-directory: gui-backend
         run: cargo test --locked

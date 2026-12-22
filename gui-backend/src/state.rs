@@ -161,7 +161,7 @@ pub struct PrefsPatch {
 }
 
 /// The database and this PC's games, as `core` builds them.
-pub(crate) fn entries(home: &Path, own_db: Option<&Path>) -> Result<Vec<games::Entry>, String> {
+pub fn entries(home: &Path, own_db: Option<&Path>) -> Result<Vec<games::Entry>, String> {
     entries_skipping(home, own_db, &BTreeSet::new())
 }
 

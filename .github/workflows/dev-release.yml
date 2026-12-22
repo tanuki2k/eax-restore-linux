@@ -188,7 +188,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             gui/src-tauri/target
-          key: gui-dev-${{ runner.os }}-2204-${{ hashFiles('gui/src-tauri/Cargo.lock', 'core/Cargo.lock') }}
+          key: gui-dev-${{ runner.os }}-2204-${{ hashFiles('gui/src-tauri/Cargo.lock', 'gui-backend/Cargo.lock', 'core/Cargo.lock') }}
           restore-keys: gui-dev-${{ runner.os }}-2204-
 
       # The frontend goes first: the Rust build embeds gui/dist.

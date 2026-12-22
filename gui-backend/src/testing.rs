@@ -74,7 +74,7 @@ pub fn world_with(db_text: &str) -> World {
     fs::create_dir_all(steam.join("compatdata/424242/pfx/drive_c/windows/syswow64")).unwrap();
     let game = steam.join("common/Test Game");
     fs::create_dir_all(&game).unwrap();
-    let exe = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/pe32.exe");
+    let exe = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/pe32.exe");
     fs::copy(exe, game.join("game.exe")).unwrap();
     let db = tmp.path().join("db.json");
     touch(&db, db_text);

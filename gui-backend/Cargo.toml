@@ -1,0 +1,32 @@
+[package]
+name = "eax-restore-gui-backend"
+version = "1.0.0"
+edition = "2021"
+description = "What the GUI does besides drawing: library scan, install sessions, covers, the profile editor and submit. Shared by every front end."
+license = "MIT"
+publish = false
+
+[lib]
+name = "eax_restore_gui_backend"
+
+[dependencies]
+# The engine, kept in its own crate apart from any window.
+eax-restore-core = { path = "../core" }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+flate2 = "1"
+tar = "0.4"
+jsonschema = { version = "0.64.1", default-features = false }
+similar = "2"
+keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
+base64 = "0.23"
+
+[dev-dependencies]
+tempfile = "3"
+
+# Dependencies run optimised even in debug builds: unoptimised, the regex
+# crate takes minutes to search a modern game's binaries.
+[profile.dev.package."*"]
+opt-level = 3

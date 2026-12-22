@@ -50,7 +50,7 @@ pub struct UninstallDto {
 
 /// A failed check stops a fresh install only: a game that has the fix keeps
 /// its way to change it.
-pub(crate) fn stopped(p: &Panel) -> bool {
+pub fn stopped(p: &Panel) -> bool {
     p.gate.is_some() || p.problem.is_some() || (p.installed.is_none() && p.blocked())
 }
 

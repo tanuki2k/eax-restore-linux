@@ -33,7 +33,7 @@ pub fn open(path: &Path) -> Result<(), String> {
 }
 
 /// Asks the desktop to open a path or an address.
-pub fn open_target(target: &std::ffi::OsStr) -> Result<(), ()> {
+pub fn open_target(target: &std::ffi::OsStr) -> std::io::Result<()> {
     eax_restore::host_env::command("xdg-open")
         .arg(target)
         .stdin(Stdio::null())
@@ -41,7 +41,6 @@ pub fn open_target(target: &std::ffi::OsStr) -> Result<(), ()> {
         .stderr(Stdio::null())
         .spawn()
         .map(|_| ())
-        .map_err(|_| ())
 }
 
 #[cfg(test)]

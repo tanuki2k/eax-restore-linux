@@ -419,7 +419,7 @@ mod tests {
         std::fs::create_dir_all(data.join("games")).unwrap();
         std::fs::create_dir_all(data.join("drafts")).unwrap();
         std::fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/schema.json"),
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/schema.json"),
             data.join("schema.json"),
         )
         .unwrap();

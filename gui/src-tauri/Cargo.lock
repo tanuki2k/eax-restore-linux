@@ -969,6 +969,21 @@ dependencies = [
 name = "eax-restore-gui"
 version = "1.0.0"
 dependencies = [
+ "eax-restore-core",
+ "eax-restore-gui-backend",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-window-state",
+ "tempfile",
+]
+
+[[package]]
+name = "eax-restore-gui-backend"
+version = "1.0.0"
+dependencies = [
  "anyhow",
  "base64 0.23.1",
  "eax-restore-core",
@@ -980,11 +995,6 @@ dependencies = [
  "sha2 0.10.9",
  "similar",
  "tar",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-window-state",
- "tempfile",
 ]
 
 [[package]]

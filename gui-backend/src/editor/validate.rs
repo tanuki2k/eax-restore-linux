@@ -170,13 +170,13 @@ mod tests {
     use std::path::Path;
 
     fn schema() -> Value {
-        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/schema.json");
+        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/schema.json");
         serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap()
     }
 
     #[test]
     fn every_real_game_validates() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/games");
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/games");
         let schema = schema();
         let mut n = 0;
         for e in std::fs::read_dir(dir).unwrap().flatten() {
@@ -244,7 +244,7 @@ mod plain_tests {
     fn a_wrong_choice_lists_the_right_ones_instead_of_quoting_json() {
         let schema: Value = serde_json::from_slice(
             &std::fs::read(
-                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/schema.json"),
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/schema.json"),
             )
             .unwrap(),
         )

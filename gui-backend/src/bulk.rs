@@ -85,7 +85,7 @@ pub struct BulkGame {
 pub type Newest = (Option<String>, Option<String>);
 
 /// "DSOAL r650 · OpenAL Soft 1.24.1", or what's known of it.
-pub(crate) fn builds_text(dsoal: Option<&str>, openal: Option<&str>, with_dsoal: bool) -> String {
+pub fn builds_text(dsoal: Option<&str>, openal: Option<&str>, with_dsoal: bool) -> String {
     let part = |name: &str, v: Option<&str>| v.map(|v| format!("{name} {v}"));
     let list: Vec<String> = [
         with_dsoal.then(|| part("DSOAL", dsoal)).flatten(),

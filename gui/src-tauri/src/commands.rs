@@ -1,8 +1,9 @@
 //! The calls the window can make. Each one is a thin wrapper over a function
 //! in `state`, which is where the tests are.
 
-use crate::state::{self, AppState, LibraryDto, PrefsPatch};
+use backend::state::{self, AppState, LibraryDto, PrefsPatch};
 use eax_restore::prefs::Prefs;
+use eax_restore_gui_backend as backend;
 use tauri::State;
 
 /// Scanning the libraries and reading the database take a moment, so this
@@ -33,9 +34,9 @@ pub fn get_prefs(state: State<'_, AppState>) -> Result<Prefs, String> {
 }
 
 #[tauri::command]
-pub async fn cache_info(state: State<'_, AppState>) -> Result<crate::cache::Info, String> {
+pub async fn cache_info(state: State<'_, AppState>) -> Result<backend::cache::Info, String> {
     let home = state.home.clone();
-    tauri::async_runtime::spawn_blocking(move || crate::cache::info(&home))
+    tauri::async_runtime::spawn_blocking(move || backend::cache::info(&home))
         .await
         .map_err(|e| format!("The cache couldn't be read ({e})."))
 }
@@ -43,11 +44,11 @@ pub async fn cache_info(state: State<'_, AppState>) -> Result<crate::cache::Info
 /// Empties the app's cache and returns the bytes freed. Not while an install is running, which may be using it.
 #[tauri::command]
 pub async fn clear_cache(state: State<'_, AppState>) -> Result<u64, String> {
-    if crate::runner::run_in_progress(&state.run) {
+    if backend::runner::run_in_progress(&state.run) {
         return Err("Wait for the install to finish before clearing the cache.".into());
     }
     let home = state.home.clone();
-    let freed = tauri::async_runtime::spawn_blocking(move || crate::cache::clear(&home))
+    let freed = tauri::async_runtime::spawn_blocking(move || backend::cache::clear(&home))
         .await
         .map_err(|e| format!("The cache couldn't be cleared ({e})."))??;
     // The kept list was drawn with covers that are gone.
@@ -59,7 +60,7 @@ pub async fn clear_cache(state: State<'_, AppState>) -> Result<u64, String> {
 #[tauri::command]
 pub fn open_place(state: State<'_, AppState>, place: String) -> Result<(), String> {
     let path = match place.as_str() {
-        "cache" => crate::cache::folder(&state.home),
+        "cache" => backend::cache::folder(&state.home),
         "logs" => eax_restore::runlog::dir(&state.home),
         "settings" => state
             .prefs_file()?
@@ -71,7 +72,7 @@ pub fn open_place(state: State<'_, AppState>, place: String) -> Result<(), Strin
     if !path.is_dir() {
         return Err("Nothing has been saved there yet.".into());
     }
-    crate::folder::open(&path)
+    backend::folder::open(&path)
 }
 
 #[tauri::command]
@@ -96,13 +97,13 @@ pub fn save_prefs(state: State<'_, AppState>, patch: PrefsPatch) -> Result<(), S
 pub async fn get_game(
     state: State<'_, AppState>,
     key: String,
-) -> Result<crate::detail::GameDetail, String> {
+) -> Result<backend::detail::GameDetail, String> {
     let home = state.home.clone();
     let database = state.database.clone();
     let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let entry = scan.entry(&home, database.as_deref(), &key)?;
-        Ok(crate::detail::detail(&entry))
+        Ok(backend::detail::detail(&entry))
     })
     .await
     .map_err(|e| format!("The game page stopped unexpectedly ({e})."))?
@@ -113,7 +114,7 @@ pub async fn game_status(
     state: State<'_, AppState>,
     key: String,
     again: bool,
-) -> Result<crate::status::StatusDto, String> {
+) -> Result<backend::status::StatusDto, String> {
     let (home, database, prefs) = (
         state.home.clone(),
         state.database.clone(),
@@ -128,7 +129,7 @@ pub async fn game_status(
             scan.forget();
         }
         let entry = scan.entry(&home, database.as_deref(), &key)?;
-        crate::status::of(&entry, &home, prefs, newest.as_ref())
+        backend::status::of(&entry, &home, prefs, newest.as_ref())
     })
     .await
     .map_err(|e| format!("The check stopped unexpectedly ({e})."))?
@@ -145,10 +146,10 @@ pub async fn open_source(
     let (home, database) = (state.home.clone(), state.database.clone());
     let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let game = crate::detail::detail(&scan.entry(&home, database.as_deref(), &key)?);
-        let url = crate::detail::source_url(&game, index)?;
-        crate::folder::open_target(std::ffi::OsStr::new(url))
-            .map_err(|()| "The page couldn't be opened.".to_string())
+        let game = backend::detail::detail(&scan.entry(&home, database.as_deref(), &key)?);
+        let url = backend::detail::source_url(&game, index)?;
+        backend::folder::open_target(std::ffi::OsStr::new(url))
+            .map_err(|_| "The page couldn't be opened.".to_string())
     })
     .await
     .map_err(|e| format!("The page couldn't be opened ({e})."))?
@@ -164,10 +165,10 @@ pub async fn open_patch(
     let (home, database) = (state.home.clone(), state.database.clone());
     let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let game = crate::detail::detail(&scan.entry(&home, database.as_deref(), &key)?);
-        let url = crate::detail::patch_url(&game, index)?;
-        crate::folder::open_target(std::ffi::OsStr::new(url))
-            .map_err(|()| "The page couldn't be opened.".to_string())
+        let game = backend::detail::detail(&scan.entry(&home, database.as_deref(), &key)?);
+        let url = backend::detail::patch_url(&game, index)?;
+        backend::folder::open_target(std::ffi::OsStr::new(url))
+            .map_err(|_| "The page couldn't be opened.".to_string())
     })
     .await
     .map_err(|e| format!("The page couldn't be opened ({e})."))?
@@ -176,10 +177,10 @@ pub async fn open_patch(
 #[tauri::command]
 pub fn get_settings(
     state: State<'_, AppState>,
-) -> Result<Vec<crate::settings::SettingDto>, String> {
+) -> Result<Vec<backend::settings::SettingDto>, String> {
     let prefs = Prefs::load_from(state.prefs_file()?);
     let info = state.builds.lock().map_err(|_| "Settings are busy.")?;
-    Ok(crate::settings::settings(&prefs, info.as_ref()))
+    Ok(backend::settings::settings(&prefs, info.as_ref()))
 }
 
 /// Looks the build lists up (a few GitHub requests, or the saved lookup),
@@ -205,13 +206,13 @@ pub fn choose_setting(
     let file = state.prefs_file()?;
     let prefs = Prefs::load_from(file);
     let info = state.builds.lock().map_err(|_| "Settings are busy.")?;
-    let patch = crate::settings::choose(&prefs, &field, index, info.as_ref())?;
+    let patch = backend::settings::choose(&prefs, &field, index, info.as_ref())?;
     state::apply_patch(file, &patch)
 }
 
 #[tauri::command]
 pub fn reset_settings(state: State<'_, AppState>) -> Result<(), String> {
-    state::apply_patch(state.prefs_file()?, &crate::settings::reset_patch())
+    state::apply_patch(state.prefs_file()?, &backend::settings::reset_patch())
 }
 
 fn prefs_for(state: &AppState) -> Result<Prefs, String> {
@@ -224,7 +225,7 @@ pub async fn open_folder_game(
     state: State<'_, AppState>,
     path: String,
     launcher: Option<String>,
-) -> Result<crate::install::OpenedFolder, String> {
+) -> Result<backend::install::OpenedFolder, String> {
     let (home, database, prefs) = (
         state.home.clone(),
         state.database.clone(),
@@ -237,7 +238,7 @@ pub async fn open_folder_game(
         .clone();
     let sessions = state.sessions.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::install::open_folder(
+        backend::install::open_folder(
             &home,
             database.as_deref(),
             prefs,
@@ -255,14 +256,14 @@ pub async fn open_folder_game(
 #[tauri::command]
 pub async fn launcher_games(
     state: State<'_, AppState>,
-) -> Result<Vec<crate::install::LauncherGameDto>, String> {
+) -> Result<Vec<backend::install::LauncherGameDto>, String> {
     let (home, database, prefs_file) = (
         state.home.clone(),
         state.database.clone(),
         state.prefs_file()?.to_path_buf(),
     );
     tauri::async_runtime::spawn_blocking(move || {
-        crate::install::launcher_games(&home, database.as_deref(), &prefs_file)
+        backend::install::launcher_games(&home, database.as_deref(), &prefs_file)
     })
     .await
     .map_err(|e| format!("Reading your launchers stopped unexpectedly ({e})."))?
@@ -274,7 +275,7 @@ pub async fn launcher_games(
 pub async fn open_install(
     state: State<'_, AppState>,
     key: String,
-) -> Result<crate::install::SetupDto, String> {
+) -> Result<backend::install::SetupDto, String> {
     let (home, database, prefs) = (
         state.home.clone(),
         state.database.clone(),
@@ -287,7 +288,7 @@ pub async fn open_install(
         .clone();
     let sessions = state.sessions.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::install::open_install(
+        backend::install::open_install(
             &home,
             database.as_deref(),
             prefs,
@@ -304,8 +305,8 @@ pub async fn open_install(
 pub fn get_setup(
     state: State<'_, AppState>,
     key: String,
-) -> Result<crate::install::SetupDto, String> {
-    crate::install::current_setup(&state.sessions, &key)
+) -> Result<backend::install::SetupDto, String> {
+    backend::install::current_setup(&state.sessions, &key)
 }
 
 #[tauri::command]
@@ -314,8 +315,8 @@ pub fn set_choice(
     key: String,
     row: String,
     index: usize,
-) -> Result<crate::install::SetupDto, String> {
-    crate::install::set_choice(&state.sessions, &key, &row, index)
+) -> Result<backend::install::SetupDto, String> {
+    backend::install::set_choice(&state.sessions, &key, &row, index)
 }
 
 #[tauri::command]
@@ -323,8 +324,8 @@ pub fn set_sound_log(
     state: State<'_, AppState>,
     key: String,
     on: bool,
-) -> Result<crate::install::SetupDto, String> {
-    crate::install::set_sound_log(&state.sessions, &key, on)
+) -> Result<backend::install::SetupDto, String> {
+    backend::install::set_sound_log(&state.sessions, &key, on)
 }
 
 #[tauri::command]
@@ -332,8 +333,8 @@ pub fn set_sound_log_level(
     state: State<'_, AppState>,
     key: String,
     level: String,
-) -> Result<crate::install::SetupDto, String> {
-    crate::install::set_sound_log_level(&state.sessions, &key, &level)
+) -> Result<backend::install::SetupDto, String> {
+    backend::install::set_sound_log_level(&state.sessions, &key, &level)
 }
 
 #[tauri::command]
@@ -342,48 +343,48 @@ pub fn set_tick(
     key: String,
     title: String,
     on: bool,
-) -> Result<crate::install::SetupDto, String> {
-    crate::install::set_tick(&state.sessions, &key, &title, on)
+) -> Result<backend::install::SetupDto, String> {
+    backend::install::set_tick(&state.sessions, &key, &title, on)
 }
 
 #[tauri::command]
 pub async fn check_again(
     state: State<'_, AppState>,
     key: String,
-) -> Result<crate::install::SetupDto, String> {
+) -> Result<backend::install::SetupDto, String> {
     let sessions = state.sessions.clone();
-    tauri::async_runtime::spawn_blocking(move || crate::install::check_again(&sessions, &key))
+    tauri::async_runtime::spawn_blocking(move || backend::install::check_again(&sessions, &key))
         .await
         .map_err(|e| format!("The check stopped unexpectedly ({e})."))?
 }
 
 #[tauri::command]
 pub fn close_install(state: State<'_, AppState>, key: String) {
-    crate::install::close_install(&state.sessions, &key);
+    backend::install::close_install(&state.sessions, &key);
 }
 
 #[tauri::command]
 pub fn review_install(
     state: State<'_, AppState>,
     key: String,
-) -> Result<crate::review::ReviewDto, String> {
-    crate::review::review_install(&state.sessions, &key)
+) -> Result<backend::review::ReviewDto, String> {
+    backend::review::review_install(&state.sessions, &key)
 }
 
 #[tauri::command]
 pub fn review_apply(
     state: State<'_, AppState>,
     key: String,
-) -> Result<crate::review::ReviewDto, String> {
-    crate::review::review_apply(&state.sessions, &key)
+) -> Result<backend::review::ReviewDto, String> {
+    backend::review::review_apply(&state.sessions, &key)
 }
 
 #[tauri::command]
 pub fn review_uninstall(
     state: State<'_, AppState>,
     key: String,
-) -> Result<crate::review::UninstallDto, String> {
-    crate::review::review_uninstall(&state.sessions, &key, &state.home)
+) -> Result<backend::review::UninstallDto, String> {
+    backend::review::review_uninstall(&state.sessions, &key, &state.home)
 }
 
 #[tauri::command]
@@ -392,8 +393,8 @@ pub fn set_uninstall_option(
     key: String,
     option: String,
     on: bool,
-) -> Result<crate::review::UninstallDto, String> {
-    crate::review::set_uninstall_option(&state.sessions, &key, &option, on, &state.home)
+) -> Result<backend::review::UninstallDto, String> {
+    backend::review::set_uninstall_option(&state.sessions, &key, &option, on, &state.home)
 }
 
 /// Starts what the player just reviewed. Progress arrives as `run-update`
@@ -407,7 +408,7 @@ pub fn start_run(
     use tauri::Emitter;
     let (progress, done) = (app.clone(), app);
     let scan = state.scan.clone();
-    crate::runner::start_run(
+    backend::runner::start_run(
         &state.sessions,
         &state.run,
         &key,
@@ -423,7 +424,7 @@ pub fn start_run(
 
 #[tauri::command]
 pub fn answer_question(state: State<'_, AppState>, answer: String) -> Result<(), String> {
-    crate::runner::answer_question(&state.run, &answer)
+    backend::runner::answer_question(&state.run, &answer)
 }
 
 /// A batch of runs keeps the launchers it closes shut until `release_launchers`.
@@ -439,13 +440,13 @@ pub fn release_launchers() {
 
 /// The latest snapshot of a run that's going or has just finished.
 #[tauri::command]
-pub fn run_snapshot(state: State<'_, AppState>) -> Option<crate::runner::RunSnapshot> {
-    crate::runner::current(&state.run)
+pub fn run_snapshot(state: State<'_, AppState>) -> Option<backend::runner::RunSnapshot> {
+    backend::runner::current(&state.run)
 }
 
 #[tauri::command]
 pub fn dismiss_run(state: State<'_, AppState>) {
-    crate::runner::dismiss(&state.run);
+    backend::runner::dismiss(&state.run);
 }
 
 /// What deleting this game's Wine prefix would do, or why it can't be done.
@@ -453,7 +454,7 @@ pub fn dismiss_run(state: State<'_, AppState>) {
 pub async fn prefix_plan(
     state: State<'_, AppState>,
     key: String,
-) -> Result<crate::prefix_reset::PrefixPlan, String> {
+) -> Result<backend::prefix_reset::PrefixPlan, String> {
     let (scan, home, database) = (
         state.scan.clone(),
         state.home.clone(),
@@ -462,7 +463,7 @@ pub async fn prefix_plan(
     tauri::async_runtime::spawn_blocking(move || {
         let entry = scan.entry(&home, database.as_deref(), &key)?;
         let all = scan.all(&home, database.as_deref())?;
-        Ok(crate::prefix_reset::plan(&home, &entry, &all))
+        Ok(backend::prefix_reset::plan(&home, &entry, &all))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -471,7 +472,7 @@ pub async fn prefix_plan(
 #[tauri::command]
 pub async fn delete_prefix(state: State<'_, AppState>, key: String) -> Result<(), String> {
     // An install or removal under way is writing into a prefix.
-    if crate::runner::run_in_progress(&state.run) {
+    if backend::runner::run_in_progress(&state.run) {
         return Err(
             "An install or removal is still running. Wait for it to finish, then try again."
                 .to_string(),
@@ -484,7 +485,7 @@ pub async fn delete_prefix(state: State<'_, AppState>, key: String) -> Result<()
     );
     tauri::async_runtime::spawn_blocking(move || {
         let entry = scan.entry(&home, database.as_deref(), &key)?;
-        crate::prefix_reset::delete(&home, &entry)
+        backend::prefix_reset::delete(&home, &entry)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -500,13 +501,13 @@ pub fn quit_now(app: tauri::AppHandle) {
 async fn download_covers<F>(state: &AppState, job: F) -> Result<usize, String>
 where
     F: FnOnce(
-            crate::artwork::Get,
-            Option<(&str, crate::artwork::GetAuth)>,
+            backend::artwork::Get,
+            Option<(&str, backend::artwork::GetAuth)>,
         ) -> Result<usize, String>
         + Send
         + 'static,
 {
-    let key = crate::artkey::load(&state.gui_config);
+    let key = backend::artkey::load(&state.gui_config);
     tauri::async_runtime::spawn_blocking(move || {
         // One download job at a time: a second would repeat the first's downloads and could overwrite its covers.
         static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -515,8 +516,8 @@ where
         };
         let auth = key
             .as_deref()
-            .map(|k| (k, &crate::artwork::curl_auth as crate::artwork::GetAuth));
-        job(&crate::artwork::curl, auth)
+            .map(|k| (k, &backend::artwork::curl_auth as backend::artwork::GetAuth));
+        job(&backend::artwork::curl, auth)
     })
     .await
     .map_err(|e| format!("The cover download stopped unexpectedly ({e})."))?
@@ -537,7 +538,7 @@ pub async fn fetch_covers(state: State<'_, AppState>) -> Result<usize, String> {
 pub async fn fetch_editor_covers(state: State<'_, AppState>) -> Result<usize, String> {
     let (home, cfg) = (state.home.clone(), state.gui_config.clone());
     download_covers(&state, move |get, auth| {
-        crate::editor_commands::fetch_covers(&cfg, &home, get, auth)
+        backend::editor_commands::fetch_covers(&cfg, &home, get, auth)
     })
     .await
 }
@@ -558,16 +559,16 @@ pub async fn cover_candidates(
     id: String,
 ) -> Result<Vec<CoverChoice>, String> {
     let (home, cfg) = (state.home.clone(), state.gui_config.clone());
-    let key =
-        crate::artkey::load(&cfg).ok_or("Add a SteamGridDB key in Settings to choose a cover.")?;
+    let key = backend::artkey::load(&cfg)
+        .ok_or("Add a SteamGridDB key in Settings to choose a cover.")?;
     tauri::async_runtime::spawn_blocking(move || {
-        crate::editor_commands::cover_candidates(
+        backend::editor_commands::cover_candidates(
             &cfg,
             &home,
             &folder,
             &id,
-            &crate::artwork::curl,
-            (&key, &crate::artwork::curl_auth),
+            &backend::artwork::curl,
+            (&key, &backend::artwork::curl_auth),
         )
         .map(|v| {
             v.into_iter()
@@ -593,7 +594,14 @@ pub async fn pick_cover(
 ) -> Result<(), String> {
     let (home, cfg) = (state.home.clone(), state.gui_config.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        crate::editor_commands::pick_cover(&cfg, &home, &folder, &id, &url, &crate::artwork::curl)
+        backend::editor_commands::pick_cover(
+            &cfg,
+            &home,
+            &folder,
+            &id,
+            &url,
+            &backend::artwork::curl,
+        )
     })
     .await
     .map_err(|e| format!("The cover download stopped unexpectedly ({e})."))?
@@ -602,43 +610,46 @@ pub async fn pick_cover(
 /// Drops a profile's kept cover, so the next lookup picks the best-rated again.
 #[tauri::command]
 pub fn reset_cover(state: State<'_, AppState>, folder: String, id: String) -> Result<(), String> {
-    crate::editor_commands::reset_cover(&state.gui_config, &state.home, &folder, &id)
+    backend::editor_commands::reset_cover(&state.gui_config, &state.home, &folder, &id)
 }
 
 /// This app's build number, when it could be told.
 #[tauri::command]
 pub fn app_build() -> Option<String> {
-    crate::update::shown_build(crate::update::local_build(), option_env!("EAX_GUI_COMMITS"))
+    backend::update::shown_build(
+        backend::update::local_build(),
+        option_env!("EAX_GUI_COMMITS"),
+    )
 }
 
 /// How the welcome dialog tells this build from the last one it was shown for.
 #[tauri::command]
-pub fn app_identity(app: tauri::AppHandle) -> crate::update::Identity {
-    crate::update::identity(
-        crate::update::local_build(),
+pub fn app_identity(app: tauri::AppHandle) -> backend::update::Identity {
+    backend::update::identity(
+        backend::update::local_build(),
         &app.package_info().version.to_string(),
     )
 }
 
 /// The newer build the player can be offered, or none: no newer build, a build with no channel, offline or switched off.
-fn find_update(app: &tauri::AppHandle) -> Option<crate::update::Offer> {
+fn find_update(app: &tauri::AppHandle) -> Option<backend::update::Offer> {
     let skip = std::env::var("EAX_RESTORE_SKIP_UPDATE_CHECK").ok();
-    let channel = crate::update::channel(
-        crate::update::local_build(),
-        crate::update::stable_build(),
+    let channel = backend::update::channel(
+        backend::update::local_build(),
+        backend::update::stable_build(),
         &app.package_info().version.to_string(),
     );
-    let mut offer = crate::update::check(
+    let mut offer = backend::update::check(
         channel,
-        crate::update::skipped(skip.as_deref()),
-        &crate::update::curl_text,
+        backend::update::skipped(skip.as_deref()),
+        &backend::update::curl_text,
     )?;
-    offer.can_install = crate::update::self_target().is_some();
+    offer.can_install = backend::update::self_target().is_some();
     Some(offer)
 }
 
 #[tauri::command]
-pub async fn check_update(app: tauri::AppHandle) -> Result<Option<crate::update::Offer>, String> {
+pub async fn check_update(app: tauri::AppHandle) -> Result<Option<backend::update::Offer>, String> {
     tauri::async_runtime::spawn_blocking(move || find_update(&app))
         .await
         .map_err(|e| format!("The update check stopped unexpectedly ({e})."))
@@ -658,15 +669,15 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let offer = find_update(&app).ok_or("There's no newer version to install.")?;
         let target =
-            crate::update::self_target().ok_or("This copy of the app can't update itself.")?;
+            backend::update::self_target().ok_or("This copy of the app can't update itself.")?;
         CANCEL.store(false, std::sync::atomic::Ordering::Relaxed);
-        let total = crate::update::content_length(&format!("{}/{}", offer.base, target.asset));
-        crate::update::install(
+        let total = backend::update::content_length(&format!("{}/{}", offer.base, target.asset));
+        backend::update::install(
             &offer.base,
             &target,
-            &crate::update::curl_text,
+            &backend::update::curl_text,
             &|url, to| {
-                crate::update::curl_file(url, to, &CANCEL, &|done| {
+                backend::update::curl_file(url, to, &CANCEL, &|done| {
                     let _ = app.emit("update-progress", (done, total));
                 })
             },
@@ -702,30 +713,30 @@ pub fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
 /// Opens the project's releases page. The address is fixed here; the window can't choose one.
 #[tauri::command]
 pub fn open_releases_page() -> Result<(), String> {
-    crate::folder::open_target(std::ffi::OsStr::new(crate::update::releases_page()))
+    backend::folder::open_target(std::ffi::OsStr::new(backend::update::releases_page()))
         .map_err(|_| "Couldn't open the releases page. Is a web browser installed?".to_string())
 }
 
 /// Whether a SteamGridDB key is saved. The key itself never goes to the window.
 #[tauri::command]
 pub fn get_art_key(state: State<'_, AppState>) -> bool {
-    crate::artkey::load(&state.gui_config).is_some()
+    backend::artkey::load(&state.gui_config).is_some()
 }
 
 /// Saves the key, or removes it when blank. Returns whether one is set now.
 #[tauri::command]
 pub fn set_art_key(state: State<'_, AppState>, key: String) -> Result<bool, String> {
-    crate::artkey::save(&state.gui_config, &key)?;
+    backend::artkey::save(&state.gui_config, &key)?;
     if !key.trim().is_empty() {
-        crate::artwork::forget_misses(&state.home);
+        backend::artwork::forget_misses(&state.home);
     }
-    Ok(crate::artkey::load(&state.gui_config).is_some())
+    Ok(backend::artkey::load(&state.gui_config).is_some())
 }
 
 /// What Settings shows for IGDB: the saved client ID (never the secret), or none.
 #[tauri::command]
 pub fn igdb_status(state: State<'_, AppState>) -> Option<String> {
-    crate::editor::igdb::saved(&state.gui_config).map(|c| c.client_id)
+    backend::editor::igdb::saved(&state.gui_config).map(|c| c.client_id)
 }
 
 /// Saves a Twitch application once Twitch has accepted it.
@@ -735,7 +746,7 @@ pub async fn igdb_save(
     client_id: String,
     secret: String,
 ) -> Result<String, String> {
-    let creds = crate::editor::igdb::Creds {
+    let creds = backend::editor::igdb::Creds {
         client_id: client_id.trim().to_string(),
         secret: secret.trim().to_string(),
     };
@@ -744,8 +755,8 @@ pub async fn igdb_save(
     }
     let file = state.gui_config.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::editor::igdb::verify(&creds)?;
-        crate::editor::igdb::save(&file, &creds)?;
+        backend::editor::igdb::verify(&creds)?;
+        backend::editor::igdb::save(&file, &creds)?;
         Ok(creds.client_id)
     })
     .await
@@ -754,15 +765,18 @@ pub async fn igdb_save(
 
 #[tauri::command]
 pub fn igdb_forget(state: State<'_, AppState>) -> Result<(), String> {
-    crate::editor::igdb::forget(&state.gui_config)
+    backend::editor::igdb::forget(&state.gui_config)
 }
 
 /// What PCGamingWiki says about a game, to offer as suggestions for its profile. `title` is the wiki page, taken from the profile's
 /// own PCGamingWiki source link; `name` is the profile's name, which the description starts with.
 #[tauri::command]
-pub async fn pcgw_find(name: String, title: String) -> Result<crate::editor::pcgw::Facts, String> {
+pub async fn pcgw_find(
+    name: String,
+    title: String,
+) -> Result<backend::editor::pcgw::Facts, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        crate::editor::pcgw::find(&name, &title).map_err(String::from)
+        backend::editor::pcgw::find(&name, &title).map_err(String::from)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -775,11 +789,11 @@ pub async fn igdb_find(
     name: String,
     steam: Option<u64>,
     gog: Option<u64>,
-) -> Result<Vec<crate::editor::igdb::Facts>, String> {
-    let creds = crate::editor::igdb::saved(&state.gui_config)
+) -> Result<Vec<backend::editor::igdb::Facts>, String> {
+    let creds = backend::editor::igdb::saved(&state.gui_config)
         .ok_or("Save a Twitch application for IGDB in Settings first.")?;
     tauri::async_runtime::spawn_blocking(move || {
-        crate::editor::igdb::find(&creds, &name, steam, gog).map_err(String::from)
+        backend::editor::igdb::find(&creds, &name, steam, gog).map_err(String::from)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -787,22 +801,22 @@ pub async fn igdb_find(
 
 #[tauri::command]
 pub fn queue_update_builds(state: State<'_, AppState>, key: String) -> Result<(), String> {
-    crate::review::queue_update_builds(&state.sessions, &key)
+    backend::review::queue_update_builds(&state.sessions, &key)
 }
 
 #[tauri::command]
 pub fn queue_sound_log(state: State<'_, AppState>, key: String) -> Result<(), String> {
-    crate::review::queue_sound_log(&state.sessions, &key)
+    backend::review::queue_sound_log(&state.sessions, &key)
 }
 
 #[tauri::command]
 pub async fn directmusic_survey(
     state: State<'_, AppState>,
-) -> Result<crate::music::MusicDto, String> {
+) -> Result<backend::music::MusicDto, String> {
     let (home, database) = (state.home.clone(), state.database.clone());
     let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        Ok(crate::music::survey_in(
+        Ok(backend::music::survey_in(
             &scan.all(&home, database.as_deref())?,
             &home,
         ))
@@ -815,13 +829,13 @@ pub async fn directmusic_survey(
 pub fn queue_directmusic(state: State<'_, AppState>, key: String) -> Result<(), String> {
     let prefs = Prefs::load_from(state.prefs_file()?);
     let entries = state.scan.all(&state.home, state.database.as_deref())?;
-    crate::music::queue_in(&entries, &state.home, prefs, &state.sessions, &key)
+    backend::music::queue_in(&entries, &state.home, prefs, &state.sessions, &key)
 }
 
 /// The newest builds an update would install, from the window's build lists,
 /// or the last saved lookup when they haven't arrived. An error when neither
 /// is known, since "up to date" would then be a guess.
-pub fn newest_builds(state: &AppState) -> Result<crate::bulk::Newest, String> {
+pub fn newest_builds(state: &AppState) -> Result<backend::bulk::Newest, String> {
     let held = state
         .builds
         .lock()
@@ -840,10 +854,10 @@ pub fn newest_builds(state: &AppState) -> Result<crate::bulk::Newest, String> {
 #[tauri::command]
 pub async fn bulk_survey(
     state: State<'_, AppState>,
-    tool: crate::bulk::Tool,
-) -> Result<Vec<crate::bulk::BulkGame>, String> {
+    tool: backend::bulk::Tool,
+) -> Result<Vec<backend::bulk::BulkGame>, String> {
     let (home, database) = (state.home.clone(), state.database.clone());
-    let newest = if tool == crate::bulk::Tool::UpdateBuilds {
+    let newest = if tool == backend::bulk::Tool::UpdateBuilds {
         Some(newest_builds(&state)?)
     } else {
         None
@@ -851,7 +865,7 @@ pub async fn bulk_survey(
     let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let entries = scan.all(&home, database.as_deref())?;
-        Ok(crate::bulk::survey_in(
+        Ok(backend::bulk::survey_in(
             tool,
             &entries,
             &home,
@@ -865,15 +879,15 @@ pub async fn bulk_survey(
 #[tauri::command]
 pub fn queue_bulk(
     state: State<'_, AppState>,
-    tool: crate::bulk::Tool,
-    action: crate::bulk::Action,
-    level: Option<crate::bulk::Level>,
+    tool: backend::bulk::Tool,
+    action: backend::bulk::Action,
+    level: Option<backend::bulk::Level>,
     key: String,
 ) -> Result<(), String> {
     let prefs = Prefs::load_from(state.prefs_file()?);
     let entries = state.scan.all(&state.home, state.database.as_deref())?;
-    crate::bulk::queue_in(
-        crate::bulk::Request {
+    backend::bulk::queue_in(
+        backend::bulk::Request {
             tool,
             action,
             level,
@@ -890,12 +904,12 @@ pub fn queue_bulk(
 pub async fn delete_logs(
     state: State<'_, AppState>,
     keys: Vec<String>,
-) -> Result<crate::bulk::LogsDeleted, String> {
+) -> Result<backend::bulk::LogsDeleted, String> {
     let (home, database) = (state.home.clone(), state.database.clone());
     let scan = state.scan.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let entries = scan.all(&home, database.as_deref())?;
-        Ok(crate::bulk::delete_logs_in(&entries, &home, &keys))
+        Ok(backend::bulk::delete_logs_in(&entries, &home, &keys))
     })
     .await
     .map_err(|e| format!("Deleting the logs stopped unexpectedly ({e})."))?
@@ -910,19 +924,19 @@ pub async fn open_folder(
     let (home, database) = (state.home.clone(), state.database.clone());
     tauri::async_runtime::spawn_blocking(move || {
         let path = if prefix == Some(true) {
-            crate::status::prefix_of(&home, database.as_deref(), &key)?
+            backend::status::prefix_of(&home, database.as_deref(), &key)?
         } else {
-            crate::folder::folder_of(&home, database.as_deref(), &key)?
+            backend::folder::folder_of(&home, database.as_deref(), &key)?
         };
-        crate::folder::open(&path)
+        backend::folder::open(&path)
     })
     .await
     .map_err(|e| format!("The folder couldn't be opened ({e})."))?
 }
 
 #[tauri::command]
-pub fn get_editor(state: State<'_, AppState>) -> crate::editor_commands::EditorDto {
-    crate::editor_commands::get_editor(&state.gui_config, &state.home)
+pub fn get_editor(state: State<'_, AppState>) -> backend::editor_commands::EditorDto {
+    backend::editor_commands::get_editor(&state.gui_config, &state.home)
 }
 
 #[tauri::command]
@@ -930,8 +944,8 @@ pub fn set_editor(
     state: State<'_, AppState>,
     enabled: bool,
     clone: Option<String>,
-) -> Result<crate::editor_commands::EditorDto, String> {
-    crate::editor_commands::set_editor(&state.gui_config, &state.home, enabled, clone)
+) -> Result<backend::editor_commands::EditorDto, String> {
+    backend::editor_commands::set_editor(&state.gui_config, &state.home, enabled, clone)
 }
 
 /// The first open downloads the game files, which takes a moment.
@@ -939,7 +953,7 @@ pub fn set_editor(
 pub async fn prepare_editor(state: State<'_, AppState>) -> Result<bool, String> {
     let (cfg, home) = (state.gui_config.clone(), state.home.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        crate::editor_commands::prepare(&cfg, &home, &crate::editor::files::curl)
+        backend::editor_commands::prepare(&cfg, &home, &backend::editor::files::curl)
     })
     .await
     .map_err(|e| format!("The download stopped unexpectedly ({e})."))?
@@ -948,18 +962,20 @@ pub async fn prepare_editor(state: State<'_, AppState>) -> Result<bool, String> 
 #[tauri::command]
 pub async fn update_game_files(
     state: State<'_, AppState>,
-) -> Result<crate::editor::files::FetchReport, String> {
+) -> Result<backend::editor::files::FetchReport, String> {
     let (cfg, home) = (state.gui_config.clone(), state.home.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        crate::editor_commands::update_files(&cfg, &home, &crate::editor::files::curl)
+        backend::editor_commands::update_files(&cfg, &home, &backend::editor::files::curl)
     })
     .await
     .map_err(|e| format!("The download stopped unexpectedly ({e})."))?
 }
 
 #[tauri::command]
-pub fn editor_games(state: State<'_, AppState>) -> Result<Vec<crate::editor::store::Row>, String> {
-    crate::editor_commands::games(&state.gui_config, &state.home)
+pub fn editor_games(
+    state: State<'_, AppState>,
+) -> Result<Vec<backend::editor::store::Row>, String> {
+    backend::editor_commands::games(&state.gui_config, &state.home)
 }
 
 #[tauri::command]
@@ -968,7 +984,7 @@ pub fn editor_game(
     folder: String,
     id: String,
 ) -> Result<serde_json::Value, String> {
-    crate::editor_commands::game(&state.gui_config, &state.home, &folder, &id)
+    backend::editor_commands::game(&state.gui_config, &state.home, &folder, &id)
 }
 
 #[tauri::command]
@@ -977,8 +993,8 @@ pub fn editor_preview(
     folder: String,
     id: String,
     game: serde_json::Value,
-) -> Result<crate::editor::store::Preview, String> {
-    crate::editor_commands::preview(&state.gui_config, &state.home, &folder, &id, &game)
+) -> Result<backend::editor::store::Preview, String> {
+    backend::editor_commands::preview(&state.gui_config, &state.home, &folder, &id, &game)
 }
 
 #[tauri::command]
@@ -987,17 +1003,17 @@ pub fn editor_save(
     folder: String,
     id: String,
     game: serde_json::Value,
-) -> Result<crate::editor::store::Saved, String> {
-    crate::editor_commands::save(&state.gui_config, &state.home, &folder, &id, &game)
+) -> Result<backend::editor::store::Saved, String> {
+    backend::editor_commands::save(&state.gui_config, &state.home, &folder, &id, &game)
 }
 
 /// What's installed, for starting a profile from it.
 #[tauri::command]
 pub async fn installed_titles(
     state: State<'_, AppState>,
-) -> Result<Vec<crate::editor_commands::Installed>, String> {
+) -> Result<Vec<backend::editor_commands::Installed>, String> {
     let home = state.home.clone();
-    tauri::async_runtime::spawn_blocking(move || crate::editor_commands::installed(&home))
+    tauri::async_runtime::spawn_blocking(move || backend::editor_commands::installed(&home))
         .await
         .map_err(|e| e.to_string())
 }
@@ -1009,23 +1025,23 @@ pub fn editor_new(
     name: String,
     store: Option<String>,
     store_id: Option<u64>,
-) -> Result<crate::editor::store::Saved, String> {
+) -> Result<backend::editor::store::Saved, String> {
     let store = store.zip(store_id);
-    crate::editor_commands::new_game(&state.gui_config, &state.home, &id, &name, store)
+    backend::editor_commands::new_game(&state.gui_config, &state.home, &id, &name, store)
 }
 
 /// Rebuilds `game-database.json` from the game files: a moment's work.
 #[tauri::command]
 pub async fn rebuild_database(
     state: State<'_, AppState>,
-) -> Result<(), Vec<crate::editor::database::Problem>> {
+) -> Result<(), Vec<backend::editor::database::Problem>> {
     let (cfg, home) = (state.gui_config.clone(), state.home.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        crate::editor_commands::rebuild_explained(&cfg, &home)
+        backend::editor_commands::rebuild_explained(&cfg, &home)
     })
     .await
     .map_err(|e| {
-        vec![crate::editor::database::Problem::plain(format!(
+        vec![backend::editor::database::Problem::plain(format!(
             "The rebuild stopped unexpectedly ({e})."
         ))]
     })?
@@ -1034,12 +1050,12 @@ pub async fn rebuild_database(
 /// Marker file paths for files picked in the file chooser, measured from the folder that holds the exe.
 #[tauri::command]
 pub fn marker_paths(picked: Vec<String>, exe: String) -> Result<Vec<String>, String> {
-    crate::editor_commands::marker_paths(&picked, &exe)
+    backend::editor_commands::marker_paths(&picked, &exe)
 }
 
 #[tauri::command]
 pub fn editor_schema(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
-    crate::editor_commands::schema(&state.gui_config, &state.home)
+    backend::editor_commands::schema(&state.gui_config, &state.home)
 }
 
 /// The problems with a game as it is now, without saving it.
@@ -1049,17 +1065,17 @@ pub fn editor_validate(
     folder: String,
     game: serde_json::Value,
 ) -> Result<Vec<String>, String> {
-    crate::editor_commands::validate(&state.gui_config, &state.home, &folder, &game)
+    backend::editor_commands::validate(&state.gui_config, &state.home, &folder, &game)
 }
 
 #[tauri::command]
 pub fn editor_stale(state: State<'_, AppState>) -> Result<Vec<String>, String> {
-    crate::editor_commands::stale(&state.gui_config, &state.home)
+    backend::editor_commands::stale(&state.gui_config, &state.home)
 }
 
 #[tauri::command]
 pub fn editor_delete(state: State<'_, AppState>, folder: String, id: String) -> Result<(), String> {
-    crate::editor_commands::delete_game(&state.gui_config, &state.home, &folder, &id)
+    backend::editor_commands::delete_game(&state.gui_config, &state.home, &folder, &id)
 }
 
 #[tauri::command]
@@ -1069,7 +1085,7 @@ pub fn editor_move(
     from: String,
     to: String,
 ) -> Result<(), String> {
-    crate::editor_commands::move_game(&state.gui_config, &state.home, &id, &from, &to)
+    backend::editor_commands::move_game(&state.gui_config, &state.home, &id, &from, &to)
 }
 
 // ---- Submit: sending profiles to the project
@@ -1082,12 +1098,12 @@ fn account_name() -> String {
 
 /// What sending needs and whether each piece is there.
 #[tauri::command]
-pub async fn submit_needs() -> Result<crate::submit::prepare::Needs, String> {
+pub async fn submit_needs() -> Result<backend::submit::prepare::Needs, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        crate::submit::prepare::needs(
-            &crate::submit::gh::real,
-            crate::submit::send::jq_on_path(),
-            &crate::submit::send::target(),
+        backend::submit::prepare::needs(
+            &backend::submit::gh::real,
+            backend::submit::send::jq_on_path(),
+            &backend::submit::send::target(),
         )
     })
     .await
@@ -1097,14 +1113,14 @@ pub async fn submit_needs() -> Result<crate::submit::prepare::Needs, String> {
 /// The profiles that differ from what the project has.
 #[tauri::command]
 pub async fn submit_changed(state: State<'_, AppState>) -> Result<Vec<String>, String> {
-    let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
-    let sent = crate::submit::sent::load(&crate::submit::sent::file(&state.gui_config));
+    let home = backend::editor_commands::open(&state.gui_config, &state.home)?;
+    let sent = backend::submit::sent::load(&backend::submit::sent::file(&state.gui_config));
     tauri::async_runtime::spawn_blocking(move || {
         // A clone has no record of what the project has, so it's compared with a fresh download of it.
-        let upstream = matches!(home, crate::editor::files::Home::Clone(_))
-            .then(|| crate::editor::files::upstream_hashes(&crate::editor::files::curl).ok())
+        let upstream = matches!(home, backend::editor::files::Home::Clone(_))
+            .then(|| backend::editor::files::upstream_hashes(&backend::editor::files::curl).ok())
             .flatten();
-        crate::submit::prepare::changed(&home, &sent, upstream.as_ref())
+        backend::submit::prepare::changed(&home, &sent, upstream.as_ref())
     })
     .await
     .map_err(|e| e.to_string())
@@ -1115,15 +1131,15 @@ pub async fn submit_changed(state: State<'_, AppState>) -> Result<Vec<String>, S
 pub fn submit_check(
     state: State<'_, AppState>,
     id: String,
-) -> Result<crate::submit::prepare::Check, String> {
-    let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
-    crate::submit::prepare::check(&home, &id, &state.home.to_string_lossy(), &account_name())
+) -> Result<backend::submit::prepare::Check, String> {
+    let home = backend::editor_commands::open(&state.gui_config, &state.home)?;
+    backend::submit::prepare::check(&home, &id, &state.home.to_string_lossy(), &account_name())
 }
 
 #[derive(serde::Serialize, Clone)]
 struct SubmitUpdate {
     id: String,
-    phase: crate::submit::send::Phase,
+    phase: backend::submit::send::Phase,
 }
 
 /// Sends one saved profile as a pull request and returns its address. Each
@@ -1139,17 +1155,17 @@ pub async fn submit_send(
     ok_private: bool,
 ) -> Result<String, String> {
     use tauri::Emitter;
-    let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
+    let home = backend::editor_commands::open(&state.gui_config, &state.home)?;
     let user_home = state.home.to_string_lossy().into_owned();
-    let sent_file = crate::submit::sent::file(&state.gui_config);
+    let sent_file = backend::submit::sent::file(&state.gui_config);
     tauri::async_runtime::spawn_blocking(move || {
-        let _busy = crate::submit::lock_in(&crate::submit::SENDING)?;
+        let _busy = backend::submit::lock_in(&backend::submit::SENDING)?;
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs())
             .to_string();
         let user = account_name();
-        let req = crate::submit::Request {
+        let req = backend::submit::Request {
             id: &id,
             note: &note,
             checked_install,
@@ -1161,11 +1177,11 @@ pub async fn submit_send(
             sent_file: Some(&sent_file),
         };
         let who = id.clone();
-        crate::submit::run_send(
+        backend::submit::run_send(
             &home,
             &req,
-            &crate::submit::gh::real,
-            &crate::submit::real_jq,
+            &backend::submit::gh::real,
+            &backend::submit::real_jq,
             &|| std::thread::sleep(std::time::Duration::from_millis(1500)),
             &mut |phase| {
                 let _ = app.emit(
@@ -1188,16 +1204,16 @@ pub async fn submit_browser(
     state: State<'_, AppState>,
     id: String,
     ok_private: bool,
-) -> Result<crate::submit::browser::Page, String> {
-    let home = crate::editor_commands::open(&state.gui_config, &state.home)?;
+) -> Result<backend::submit::browser::Page, String> {
+    let home = backend::editor_commands::open(&state.gui_config, &state.home)?;
     let user_home = state.home.to_string_lossy().into_owned();
     tauri::async_runtime::spawn_blocking(move || {
-        let exists = crate::submit::browser::project_has(
-            &crate::editor::files::curl,
-            &crate::submit::send::target(),
+        let exists = backend::submit::browser::project_has(
+            &backend::editor::files::curl,
+            &backend::submit::send::target(),
             &id,
         );
-        crate::submit::browser_page(&home, &id, ok_private, &user_home, &account_name(), exists)
+        backend::submit::browser_page(&home, &id, ok_private, &user_home, &account_name(), exists)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1208,16 +1224,16 @@ pub async fn submit_browser(
 pub fn submit_note_check(
     state: State<'_, AppState>,
     note: String,
-) -> Vec<crate::submit::privacy::Finding> {
-    crate::submit::note_findings(&note, &state.home.to_string_lossy(), &account_name())
+) -> Vec<backend::submit::privacy::Finding> {
+    backend::submit::note_findings(&note, &state.home.to_string_lossy(), &account_name())
 }
 
 /// Opens one of the few pages the app links to (GitHub's, and where to get an IGDB or SteamGridDB key) in the player's browser.
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), String> {
-    if !crate::submit::openable_url(&url) {
+    if !backend::submit::openable_url(&url) {
         return Err("That page can't be opened from here.".to_string());
     }
-    crate::folder::open_target(std::ffi::OsStr::new(&url))
-        .map_err(|()| "The page couldn't be opened.".to_string())
+    backend::folder::open_target(std::ffi::OsStr::new(&url))
+        .map_err(|_| "The page couldn't be opened.".to_string())
 }

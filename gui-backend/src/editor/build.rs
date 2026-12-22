@@ -158,7 +158,7 @@ mod tests {
         games: &[(&str, &Value)],
         drafts: &[(&str, &Value)],
     ) -> (tempfile::TempDir, Home) {
-        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let tmp = tempfile::tempdir().unwrap();
         let r = tmp.path().to_path_buf();
         std::fs::create_dir_all(r.join("data/games")).unwrap();

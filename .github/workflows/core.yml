@@ -8,6 +8,7 @@ on:
       - "core/**"
       # core's own test checks how the window starts programs too.
       - "gui/src-tauri/src/**"
+      - "gui-backend/src/**"
       - "src/**"
       # core/tests/config_oracle.rs replays the editors' bats cases, and
       # uninstall_oracle.rs builds the script and runs it in the fake world.
@@ -22,6 +23,7 @@ on:
       - "core/**"
       # core's own test checks how the window starts programs too.
       - "gui/src-tauri/src/**"
+      - "gui-backend/src/**"
       - "src/**"
       # core/tests/config_oracle.rs replays the editors' bats cases, and
       # uninstall_oracle.rs builds the script and runs it in the fake world.
