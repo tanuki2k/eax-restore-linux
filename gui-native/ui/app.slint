@@ -32,6 +32,7 @@ export struct Card {
     rating: int,   // 0 verified, 1 playable, 2 unsupported, 3 unknown
     status: int,   // 0 enabled, 1 ready, 2 can't install, 3 not on this PC
     favourite: bool,
+    fav-key: string,   // what it's starred under; empty when it can't be starred
     cover: image,
     has-cover: bool,
     grad-a: color,
@@ -115,13 +116,18 @@ component IconButton inherits Rectangle {
     in property <string> icon;
     in property <length> size: 18px;
     in property <float> weight: 2;
+    callback clicked();
     width: 34px;
     height: 34px;
     border-radius: 8px;
     border-width: 1px;
     border-color: Theme.line;
     background: ta.has-hover ? Theme.panel2 : Theme.panel;
-    ta := TouchArea { }
+    ta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
     Ico {
         d: root.icon;
         size: root.size;
@@ -202,7 +208,10 @@ component CardView inherits Rectangle {
     in property <bool> show-face: true;
     in property <bool> show-cover: true;
     in property <bool> show-ring: true;
-    property <bool> hot: ta.has-hover || root.forced-hover;
+    callback star-clicked(string);
+    // The star's own TouchArea covers the card's, so the card counts as hovered while the pointer is on it.
+    property <bool> star-over: false;
+    property <bool> hot: ta.has-hover || star-over || root.forced-hover;
     property <length> aw: cw - 4px;
     property <length> ah: aw * 1.5;
     property <color> accent: card.status == 0 ? Theme.teal : card.status == 1 ? Theme.brass : card.status == 2 ? Theme.red : Theme.mute;
@@ -276,6 +285,16 @@ component CardView inherits Rectangle {
                     font-size: 15px;
                     horizontal-alignment: center;
                     vertical-alignment: center;
+                }
+                TouchArea {
+                    enabled: card.fav-key != "";
+                    mouse-cursor: pointer;
+                    changed has-hover => {
+                        root.star-over = self.has-hover;
+                    }
+                    clicked => {
+                        root.star-clicked(card.fav-key);
+                    }
                 }
             }
 
@@ -570,6 +589,8 @@ export component App inherits Window {
     callback filter-changed(string);
     callback columns-changed(int);
     callback view-changed(int);
+    callback star-clicked(string);
+    callback refresh-clicked();
     changed columns => {
         root.columns-changed(self.columns);
     }
@@ -739,6 +760,9 @@ export component App inherits Window {
                     IconButton {
                         icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
                         y: (parent.height - self.height) / 2;
+                        clicked => {
+                            root.refresh-clicked();
+                        }
                     }
                     IconButton {
                         icon: "M12 5v14M5 12h14";
@@ -857,6 +881,9 @@ export component App inherits Window {
                         for card in row.items: CardView {
                             card: card;
                             cw: root.card-w;
+                            star-clicked(key) => {
+                                root.star-clicked(key);
+                            }
                         }
                     }
                 }

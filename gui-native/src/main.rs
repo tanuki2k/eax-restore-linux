@@ -36,6 +36,10 @@ const THUMB: (u32, u32) = (285, 428);
 
 #[derive(Clone)]
 struct Meta {
+    /// Unique per copy of a game (`GameCard::key`), so a reload can tell which cover belongs to which.
+    key: String,
+    /// What the game is starred under; empty when it can't be (shared by both copies of a game in two stores).
+    fav_key: String,
     name: String,
     meta: String,
     eax: String,
@@ -139,6 +143,8 @@ fn scan(home: &Path) -> Vec<Meta> {
                 .map(|v| v.trim_end_matches(".0"))
                 .collect();
             Meta {
+                key: g.key,
+                fav_key: g.favourite_key.unwrap_or_default(),
                 meta: [g.year.as_str(), api]
                     .iter()
                     .filter(|s| !s.is_empty())
@@ -253,6 +259,7 @@ fn regroup(app: &App) {
                 rating: i.meta.rating,
                 status: i.meta.status,
                 favourite: i.meta.favourite,
+                fav_key: SharedString::from(i.meta.fav_key.as_str()),
                 has_cover: i.cover.is_some(),
                 cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
                 grad_a: hsl(i.meta.hue, 0.30, 0.22),
@@ -271,15 +278,19 @@ fn regroup(app: &App) {
     });
 }
 
-/// Decodes every cover on all cores, handing each to `done(index, buffer)` as it's ready.
-fn decode_all(metas: &[Meta], done: impl Fn(usize, SharedPixelBuffer<Rgba8Pixel>) + Sync) -> usize {
+/// Decodes the covers at `todo` on all cores, handing each to `done(index, buffer)` as it's ready.
+fn decode_all(
+    metas: &[Meta],
+    todo: &[usize],
+    done: impl Fn(usize, SharedPixelBuffer<Rgba8Pixel>) + Sync,
+) -> usize {
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
     let count = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|sc| {
         for w in 0..workers {
             let (done, count) = (&done, &count);
             sc.spawn(move || {
-                for i in (w..metas.len()).step_by(workers) {
+                for &i in todo.iter().skip(w).step_by(workers) {
                     if let Some(buf) = decode(&metas[i]) {
                         count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         done(i, buf);
@@ -289,6 +300,83 @@ fn decode_all(metas: &[Meta], done: impl Fn(usize, SharedPixelBuffer<Rgba8Pixel>
         }
     });
     count.into_inner()
+}
+
+/// Flips the star on every copy of the game starred under `fav_key` (it can sit in two stores) and
+/// returns what it is now, or `None` when no card has that key.
+fn flip_favourite(items: &mut [Item], fav_key: &str) -> Option<bool> {
+    if fav_key.is_empty() {
+        return None;
+    }
+    let now = !items
+        .iter()
+        .find(|i| i.meta.fav_key == fav_key)?
+        .meta
+        .favourite;
+    for i in items.iter_mut().filter(|i| i.meta.fav_key == fav_key) {
+        i.meta.favourite = now;
+    }
+    Some(now)
+}
+
+/// Bumped by every load, so a slow scan that was overtaken (a second refresh, a source switched
+/// while it ran) can tell it's stale and drop its result.
+static LOAD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Scans the library and decodes its covers off the window's thread. The list on screen stays until
+/// the new one arrives, and a cover whose file hasn't changed is kept instead of decoded again.
+fn load_library(weak: slint::Weak<App>) {
+    use std::sync::atomic::Ordering::SeqCst;
+    let mine = LOAD.fetch_add(1, SeqCst) + 1;
+    let kept: std::collections::HashMap<String, (Option<PathBuf>, SharedPixelBuffer<Rgba8Pixel>)> =
+        STATE.with(|s| {
+            s.borrow()
+                .items
+                .iter()
+                .filter_map(|i| Some((i.meta.key.clone(), (i.meta.art.clone(), i.cover.clone()?))))
+                .collect()
+        });
+    std::thread::spawn(move || {
+        let home = home();
+        let t = Instant::now();
+        let metas = scan(&home);
+        eprintln!("scan: {} games in {:?}", metas.len(), t.elapsed());
+        let items: Vec<Item> = metas
+            .iter()
+            .map(|m| Item {
+                meta: m.clone(),
+                cover: kept
+                    .get(&m.key)
+                    .filter(|(art, _)| *art == m.art)
+                    .map(|(_, b)| b.clone()),
+            })
+            .collect();
+        let todo: Vec<usize> = (0..items.len())
+            .filter(|&i| items[i].cover.is_none())
+            .collect();
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            if LOAD.load(SeqCst) != mine {
+                return;
+            }
+            STATE.with(|s| s.borrow_mut().items = items);
+            regroup(&a);
+        });
+        let n = decode_all(&metas, &todo, |i, buf| {
+            let _ = weak.upgrade_in_event_loop(move |_| {
+                if LOAD.load(SeqCst) != mine {
+                    return;
+                }
+                STATE.with(|s| {
+                    let mut s = s.borrow_mut();
+                    if let Some(item) = s.items.get_mut(i) {
+                        item.cover = Some(buf);
+                        s.dirty = true;
+                    }
+                });
+            });
+        });
+        eprintln!("covers: {n} new at {:?}", t.elapsed());
+    });
 }
 
 /// The Profile editor's cards for the chip and search in force, in rows of `columns`.
@@ -656,9 +744,25 @@ fn toggle_source(file: &Path, index: usize) -> Vec<bool> {
     sources_on(file)
 }
 
+/// The Library chip a saved View setting starts on.
+fn view_index(v: eax_restore::prefs::ViewPref) -> i32 {
+    use eax_restore::prefs::ViewPref::*;
+    match v {
+        All => 0,
+        MyLibrary => 1,
+        Patched => 2,
+        Favorites => 3,
+    }
+}
+
 fn wire_settings(app: &App, home: &Path) {
     let file = prefs_file(home);
-    PREFS.with(|p| *p.borrow_mut() = Prefs::load_from(&file));
+    let saved = Prefs::load_from(&file);
+    // The Library opens on the View chosen in Settings, as the web window does.
+    let start = view_index(saved.view);
+    STATE.with(|s| s.borrow_mut().view = start);
+    app.set_view(start);
+    PREFS.with(|p| *p.borrow_mut() = saved);
     SOURCE_ON.with(|s| *s.borrow_mut() = sources_on(&file));
     setting_models(app);
     source_model(app);
@@ -701,6 +805,8 @@ fn wire_settings(app: &App, home: &Path) {
         if let Some(a) = weak.upgrade() {
             source_model(&a);
         }
+        // The list on screen was scanned with the old choice.
+        load_library(weak.clone());
     });
     let weak = app.as_weak();
     app.on_theme_picked(move |id| {
@@ -753,7 +859,8 @@ fn bench() {
     let metas = scan(&home);
     println!("scan: {} games in {:?}", metas.len(), t.elapsed());
     let t = Instant::now();
-    let n = decode_all(&metas, |_, _| {});
+    let all: Vec<usize> = (0..metas.len()).collect();
+    let n = decode_all(&metas, &all, |_, _| {});
     println!("covers: {n} decoded in {:?}", t.elapsed());
 }
 
@@ -1003,35 +1110,24 @@ fn main() {
         });
     });
 
-    // Scan and decode off the window's thread; each cover arrives as it's ready and
-    // a timer regroups at most ten times a second while they do.
+    // Each cover arrives as it's ready and a timer regroups at most ten times a second while they do.
+    load_library(app.as_weak());
+
     let weak = app.as_weak();
-    std::thread::spawn(move || {
-        let home = home();
-        let t = Instant::now();
-        let metas = scan(&home);
-        eprintln!("scan: {} games in {:?}", metas.len(), t.elapsed());
-        let first = metas.clone();
-        let _ = weak.upgrade_in_event_loop(move |a| {
-            STATE.with(|s| {
-                let mut s = s.borrow_mut();
-                s.items = first
-                    .into_iter()
-                    .map(|meta| Item { meta, cover: None })
-                    .collect();
-            });
-            regroup(&a);
-        });
-        let n = decode_all(&metas, |i, buf| {
-            let _ = weak.upgrade_in_event_loop(move |_| {
-                STATE.with(|s| {
-                    let mut s = s.borrow_mut();
-                    s.items[i].cover = Some(buf);
-                    s.dirty = true;
-                });
-            });
-        });
-        eprintln!("covers: {n} done at {:?}", t.elapsed());
+    app.on_refresh_clicked(move || load_library(weak.clone()));
+    let weak = app.as_weak();
+    app.on_star_clicked(move |key| {
+        let Some(a) = weak.upgrade() else { return };
+        let Some(on) = STATE.with(|s| flip_favourite(&mut s.borrow_mut().items, key.as_str()))
+        else {
+            return;
+        };
+        let file = prefs_file(&home());
+        if let Err(why) = backend::state::toggle_favourite(&file, key.as_str(), on) {
+            eprintln!("{why}");
+            STATE.with(|s| flip_favourite(&mut s.borrow_mut().items, key.as_str()));
+        }
+        regroup(&a);
     });
 
     let weak = app.as_weak();
@@ -1100,5 +1196,51 @@ mod tests {
         assert!(!toggle_source(&file, 0)[0]);
         assert!(!sources_on(&file)[0]);
         assert!(toggle_source(&file, 0)[0]);
+    }
+
+    fn item(fav_key: &str, favourite: bool) -> Item {
+        Item {
+            meta: Meta {
+                key: format!("{fav_key}|{favourite}"),
+                fav_key: fav_key.into(),
+                name: String::new(),
+                meta: String::new(),
+                eax: String::new(),
+                eax_quiet: false,
+                via: String::new(),
+                rating: 0,
+                status: 0,
+                art: None,
+                favourite,
+                hue: 0.0,
+            },
+            cover: None,
+        }
+    }
+
+    #[test]
+    fn a_star_flips_every_copy_of_the_game_and_nothing_else() {
+        let mut items = vec![
+            item("a", false),
+            item("a", false),
+            item("b", true),
+            item("", false),
+        ];
+        assert_eq!(flip_favourite(&mut items, "a"), Some(true));
+        assert!(items[0].meta.favourite && items[1].meta.favourite && items[2].meta.favourite);
+        assert_eq!(flip_favourite(&mut items, "a"), Some(false));
+        assert!(!items[0].meta.favourite && !items[1].meta.favourite && items[2].meta.favourite);
+        // A game that can't be starred, or isn't there, changes nothing.
+        assert_eq!(flip_favourite(&mut items, ""), None);
+        assert_eq!(flip_favourite(&mut items, "zzz"), None);
+    }
+
+    #[test]
+    fn the_saved_view_picks_the_matching_chip() {
+        use eax_restore::prefs::ViewPref::*;
+        assert_eq!(
+            [All, MyLibrary, Patched, Favorites].map(view_index),
+            [0, 1, 2, 3]
+        );
     }
 }
