@@ -13,11 +13,10 @@
 //!   EAX_NATIVE_ED_COPIES=<n>                      repeat the editor's profiles n times, to test scrolling
 //!   --layers [out.png]                            the card split into its layers (saved if a path is given)
 
-use eax_restore::db::{Compat, Database};
-use eax_restore::games::{self, Status};
-use eax_restore::library::{installed_games_file, tilde, SOURCES};
+use eax_restore::library::{tilde, SOURCES};
 use eax_restore::prefs::Prefs;
 use eax_restore::prefs_fields::{Field, FIELDS};
+use eax_restore_gui_backend as backend;
 use slint::{
     Color, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode, VecModel,
 };
@@ -31,8 +30,6 @@ use themes::{T, THEMES};
 
 slint::include_modules!();
 
-/// The game database, so the binary runs on a machine that doesn't have the repository.
-const EMBEDDED_DB: &str = include_str!("../../game-database.json");
 const SYSTEM: usize = 1000;
 
 const THUMB: (u32, u32) = (285, 428);
@@ -46,7 +43,8 @@ struct Meta {
     via: String,
     rating: i32,
     status: i32,
-    steam: Option<u64>,
+    art: Option<PathBuf>,
+    favourite: bool,
     hue: f32,
 }
 
@@ -111,47 +109,37 @@ fn hsl(h: f32, s: f32, l: f32) -> Color {
     Color::from_rgb_u8(b(f(0.0)), b(f(8.0)), b(f(4.0)))
 }
 
+/// The Library's games, from the same scan the web window uses (`gui-backend`), so the list, the
+/// favourites and the cover each game gets match it. `EAX_NATIVE_DB` names a database file instead of
+/// the saved or downloaded one.
 fn scan(home: &Path) -> Vec<Meta> {
-    let db = match std::env::var_os("EAX_NATIVE_DB") {
-        Some(p) => Database::load(Path::new(&p)).expect("the game database loads"),
-        None => Database::parse(EMBEDDED_DB).expect("the bundled game database parses"),
+    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+    let prefs = eax_restore::prefs::path()
+        .unwrap_or_else(|| home.join(".config/eax-restore-linux/gui.json"));
+    let library = match backend::state::Scan::default().library(home, db.as_deref(), &prefs) {
+        Ok(l) => l,
+        Err(why) => {
+            eprintln!("{why}");
+            return Vec::new();
+        }
     };
-    let mut metas: Vec<Meta> = games::build(&db, home, &installed_games_file(home))
+    let mut metas: Vec<Meta> = library
+        .games
         .into_iter()
-        .map(|e| {
-            let rating = match games::entry_compat(&e) {
-                Compat::Verified => 0,
-                Compat::Playable => 1,
-                Compat::Unsupported => 2,
-                _ => 3,
-            };
-            let status = match e.status {
-                Status::Installed | Status::Manual => 0,
-                Status::OnThisPc if rating == 2 => 2,
-                Status::OnThisPc => 1,
-                Status::NotOnThisPc => 3,
-            };
-            let g = e.game.as_ref();
-            let year: String = g
-                .map(|g| g.released.chars().take(4).collect())
-                .unwrap_or_default();
-            let api = match g.map(|g| g.eax.api.as_str()) {
+        .map(|g| {
+            let api = match g.api.as_deref() {
                 Some("directsound3d") => "DirectSound3D",
                 Some("openal") => "OpenAL",
                 Some(other) => other,
                 None => "",
             };
-            let versions: Vec<String> = g
-                .map(|g| {
-                    g.eax
-                        .versions
-                        .iter()
-                        .map(|v| v.trim_end_matches(".0").to_string())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let versions: Vec<&str> = g
+                .eax_versions
+                .iter()
+                .map(|v| v.trim_end_matches(".0"))
+                .collect();
             Meta {
-                meta: [year.as_str(), api]
+                meta: [g.year.as_str(), api]
                     .iter()
                     .filter(|s| !s.is_empty())
                     .copied()
@@ -163,15 +151,23 @@ fn scan(home: &Path) -> Vec<Meta> {
                 } else {
                     format!("EAX {}", versions.join(", "))
                 },
-                via: e.via.unwrap_or_default().to_string(),
-                steam: g
-                    .and_then(|g| g.stores.steam.as_ref())
-                    .map(|s| s.id)
-                    .filter(|id| *id != 0),
-                hue: hue(&e.name),
-                rating,
-                status,
-                name: e.name,
+                via: g.via.unwrap_or_default(),
+                art: g.art.map(PathBuf::from),
+                favourite: g.favourite,
+                hue: hue(&g.name),
+                rating: match g.rating {
+                    backend::model::Rating::Verified => 0,
+                    backend::model::Rating::Playable => 1,
+                    backend::model::Rating::Unsupported => 2,
+                    backend::model::Rating::Unknown => 3,
+                },
+                status: match g.status {
+                    backend::model::StatusKind::Enabled => 0,
+                    backend::model::StatusKind::Ready => 1,
+                    backend::model::StatusKind::CantInstall => 2,
+                    backend::model::StatusKind::NotOnPc => 3,
+                },
+                name: g.name,
             }
         })
         .collect();
@@ -202,9 +198,10 @@ fn cover_path(home: &Path, id: u64) -> Option<PathBuf> {
 
 /// Resized once, and greyed here for a game that isn't on this PC (as the web card's
 /// `muted` does), so the window never applies a filter per card.
-fn decode(home: &Path, m: &Meta) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
-    let path = cover_path(home, m.steam?)?;
-    let mut img = image::open(path).ok()?.thumbnail(THUMB.0, THUMB.1);
+fn decode(m: &Meta) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let mut img = image::open(m.art.as_ref()?)
+        .ok()?
+        .thumbnail(THUMB.0, THUMB.1);
     if m.status == 3 {
         img = img.grayscale();
     }
@@ -216,12 +213,12 @@ fn decode(home: &Path, m: &Meta) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
     ))
 }
 
-/// The cards a view lists, as lib/filter.ts's `applyFilters` picks them (no favourites yet).
-fn in_view(view: i32, status: i32) -> bool {
+/// The cards a view lists, as lib/filter.ts's `applyFilters` picks them .
+fn in_view(view: i32, status: i32, favourite: bool) -> bool {
     match view {
         1 => status != 3,
         2 => status == 0,
-        3 => false,
+        3 => favourite,
         _ => true,
     }
 }
@@ -230,7 +227,12 @@ fn regroup(app: &App) {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         let needle = s.filter.to_lowercase();
-        let count = |v: i32| s.items.iter().filter(|i| in_view(v, i.meta.status)).count() as i32;
+        let count = |v: i32| {
+            s.items
+                .iter()
+                .filter(|i| in_view(v, i.meta.status, i.meta.favourite))
+                .count() as i32
+        };
         app.set_n_all(count(0));
         app.set_n_mine(count(1));
         app.set_n_patched(count(2));
@@ -239,7 +241,7 @@ fn regroup(app: &App) {
             .items
             .iter()
             .filter(|i| {
-                in_view(s.view, i.meta.status)
+                in_view(s.view, i.meta.status, i.meta.favourite)
                     && (needle.is_empty() || i.meta.name.to_lowercase().contains(&needle))
             })
             .map(|i| Card {
@@ -250,7 +252,7 @@ fn regroup(app: &App) {
                 via: SharedString::from(i.meta.via.as_str()),
                 rating: i.meta.rating,
                 status: i.meta.status,
-                favourite: false,
+                favourite: i.meta.favourite,
                 has_cover: i.cover.is_some(),
                 cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
                 grad_a: hsl(i.meta.hue, 0.30, 0.22),
@@ -270,11 +272,7 @@ fn regroup(app: &App) {
 }
 
 /// Decodes every cover on all cores, handing each to `done(index, buffer)` as it's ready.
-fn decode_all(
-    home: &Path,
-    metas: &[Meta],
-    done: impl Fn(usize, SharedPixelBuffer<Rgba8Pixel>) + Sync,
-) -> usize {
+fn decode_all(metas: &[Meta], done: impl Fn(usize, SharedPixelBuffer<Rgba8Pixel>) + Sync) -> usize {
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
     let count = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|sc| {
@@ -282,7 +280,7 @@ fn decode_all(
             let (done, count) = (&done, &count);
             sc.spawn(move || {
                 for i in (w..metas.len()).step_by(workers) {
-                    if let Some(buf) = decode(home, &metas[i]) {
+                    if let Some(buf) = decode(&metas[i]) {
                         count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         done(i, buf);
                     }
@@ -698,7 +696,7 @@ fn bench() {
     let metas = scan(&home);
     println!("scan: {} games in {:?}", metas.len(), t.elapsed());
     let t = Instant::now();
-    let n = decode_all(&home, &metas, |_, _| {});
+    let n = decode_all(&metas, |_, _| {});
     println!("covers: {n} decoded in {:?}", t.elapsed());
 }
 
@@ -967,7 +965,7 @@ fn main() {
             });
             regroup(&a);
         });
-        let n = decode_all(&home, &metas, |i, buf| {
+        let n = decode_all(&metas, |i, buf| {
             let _ = weak.upgrade_in_event_loop(move |_| {
                 STATE.with(|s| {
                     let mut s = s.borrow_mut();

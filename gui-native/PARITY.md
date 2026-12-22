@@ -8,7 +8,7 @@ but nothing is wired to the real backend yet; **todo** not started.
 
 | Screen | Status | Gaps and deliberate differences |
 |---|---|---|
-| Library grid | look only | Scans with `core/` and shows covers from Steam's cache. Filters panel, list view, favourites, refresh, add, sort and the update banner do nothing. Covers from other launchers and downloaded covers are missing. |
+| Library grid | data wired | Games, status, rating, favourites and covers come from `gui-backend`'s scan, the same as the web window (covers from Steam, Heroic and downloaded ones). Favourites view works but there's no star button yet. Filters panel, list view, refresh, add, sort and the update banner do nothing. The game database is the saved or downloaded copy, as in the web window, so a first run with no network shows an empty library. |
 | Profile editor grid | look only | Reads `data/games` and `data/drafts`; the five badges follow `store.rs` and `editor.ts`. The orange "needs a rebuild" frame, Filters panel, list view, add and refresh are missing. A draft's cover stays grey on hover (the web card turns it to colour). The "none" and "not needed" badges use a faded solid border because Slint can't dash a border. |
 | Settings | look only | Five sections in memory only: nothing is read from or written to the real prefs file. Library sources, cache sizes and the Files buttons aren't wired. |
 | Card (shared) | done for look | 2px frame, 3px on hover, rises 4px. The hover ring starts 1px inside the frame so its soft edge sits on solid colour. The web hover drop shadow isn't drawn yet. |
