@@ -301,19 +301,37 @@ fn open_image(path: &Path) -> Option<image::DynamicImage> {
         .ok()
 }
 
-/// Resized once, and greyed here for a game that isn't on this PC (as the web card's
-/// `muted` does), so the window never applies a filter per card.
-fn decode(m: &Meta) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
-    let mut img = open_image(m.art.as_ref()?)?.thumbnail(THUMB.0, THUMB.1);
-    if m.status == 3 {
-        img = img.grayscale();
+/// A cover as the window takes it. A muted one (a game that isn't on this PC, a draft) is the colour picture over a
+/// grey copy of itself in one buffer, so the card can fade the colour in on hover without a filter per card.
+fn cover_buffer(img: image::DynamicImage, muted: bool) -> SharedPixelBuffer<Rgba8Pixel> {
+    let colour = img.to_rgba8();
+    if !muted {
+        return SharedPixelBuffer::clone_from_slice(
+            colour.as_raw(),
+            colour.width(),
+            colour.height(),
+        );
     }
-    let rgba = img.to_rgba8();
-    Some(SharedPixelBuffer::clone_from_slice(
-        rgba.as_raw(),
-        rgba.width(),
-        rgba.height(),
-    ))
+    let grey = image::DynamicImage::ImageRgba8(colour.clone())
+        .grayscale()
+        .to_rgba8();
+    let mut raw = colour.as_raw().clone();
+    raw.extend_from_slice(grey.as_raw());
+    SharedPixelBuffer::clone_from_slice(&raw, colour.width(), colour.height() * 2)
+}
+
+/// The colour half of a muted cover, for where there's no fade (the game page).
+fn colour_half(buf: SharedPixelBuffer<Rgba8Pixel>, muted: bool) -> SharedPixelBuffer<Rgba8Pixel> {
+    if !muted {
+        return buf;
+    }
+    let half = buf.as_bytes().len() / 2;
+    SharedPixelBuffer::clone_from_slice(&buf.as_bytes()[..half], buf.width(), buf.height() / 2)
+}
+
+fn decode(m: &Meta) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let img = open_image(m.art.as_ref()?)?.thumbnail(THUMB.0, THUMB.1);
+    Some(cover_buffer(img, m.status == 3))
 }
 
 /// The cards a view lists, as lib/filter.ts's `applyFilters` picks them .
@@ -415,6 +433,7 @@ fn regroup(app: &App) {
                 favourite: i.meta.favourite,
                 fav_key: SharedString::from(i.meta.fav_key.as_str()),
                 has_cover: i.cover.is_some(),
+                muted: i.meta.status == 3,
                 cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
                 grad_a: hsl(i.meta.hue, 0.30, 0.22),
                 grad_b: hsl(i.meta.hue, 0.35, 0.09),
@@ -546,14 +565,21 @@ fn load_library(weak: slint::Weak<App>) {
     if let Some(a) = weak.upgrade() {
         a.set_refreshing(true);
     }
-    let kept: std::collections::HashMap<String, (Option<PathBuf>, SharedPixelBuffer<Rgba8Pixel>)> =
-        STATE.with(|s| {
-            s.borrow()
-                .items
-                .iter()
-                .filter_map(|i| Some((i.meta.key.clone(), (i.meta.art.clone(), i.cover.clone()?))))
-                .collect()
-        });
+    let kept: std::collections::HashMap<
+        String,
+        (Option<PathBuf>, bool, SharedPixelBuffer<Rgba8Pixel>),
+    > = STATE.with(|s| {
+        s.borrow()
+            .items
+            .iter()
+            .filter_map(|i| {
+                Some((
+                    i.meta.key.clone(),
+                    (i.meta.art.clone(), i.meta.status == 3, i.cover.clone()?),
+                ))
+            })
+            .collect()
+    });
     std::thread::spawn(move || {
         let home = home();
         let t = Instant::now();
@@ -565,8 +591,9 @@ fn load_library(weak: slint::Weak<App>) {
                 meta: m.clone(),
                 cover: kept
                     .get(&m.key)
-                    .filter(|(art, _)| *art == m.art)
-                    .map(|(_, b)| b.clone()),
+                    // A cover kept from before is only as good as its muting: a game that has moved on or off the PC is decoded again.
+                    .filter(|(art, muted, _)| *art == m.art && *muted == (m.status == 3))
+                    .map(|(_, _, b)| b.clone()),
             })
             .collect();
         let todo: Vec<usize> = (0..items.len())
@@ -674,6 +701,7 @@ fn regroup_ed(app: &App) {
                     via: SharedString::from(p.via.as_str()),
                     rating: p.rating,
                     has_cover: i.cover.is_some(),
+                    muted: p.draft,
                     cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
                     grad_a: hsl(i.hue, 0.30, 0.22),
                     grad_b: hsl(i.hue, 0.35, 0.09),
@@ -708,6 +736,7 @@ fn regroup_ed(app: &App) {
                     changed: p.state == 2,
                     not_built: p.state == 3,
                     has_cover: i.cover.is_some(),
+                    muted: p.draft,
                     cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
                     grad_a: hsl(i.hue, 0.30, 0.22),
                     grad_b: hsl(i.hue, 0.35, 0.09),
@@ -726,18 +755,10 @@ fn regroup_ed(app: &App) {
     });
 }
 
-/// The editor's cover, resized once and greyed for a draft (the web card's `muted`).
+/// The editor's cover, resized once; a draft's is muted (the web card's `muted`).
 fn ed_thumb(path: &Path, grey: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
-    let mut img = open_image(path)?.thumbnail(THUMB.0, THUMB.1);
-    if grey {
-        img = img.grayscale();
-    }
-    let rgba = img.to_rgba8();
-    Some(SharedPixelBuffer::clone_from_slice(
-        rgba.as_raw(),
-        rgba.width(),
-        rgba.height(),
-    ))
+    let img = open_image(path)?.thumbnail(THUMB.0, THUMB.1);
+    Some(cover_buffer(img, grey))
 }
 
 // ---- Settings screen -------------------------------------------------------------------
@@ -1150,7 +1171,11 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     a.set_g_fav_key(meta.fav_key.as_str().into());
     a.set_g_star_on(meta.favourite);
     a.set_g_has_cover(cover.is_some());
-    a.set_g_cover(cover.map(Image::from_rgba8).unwrap_or_default());
+    a.set_g_cover(
+        cover
+            .map(|c| Image::from_rgba8(colour_half(c, meta.status == 3)))
+            .unwrap_or_default(),
+    );
     a.set_g_grad_a(hsl(meta.hue, 0.30, 0.22));
     a.set_g_grad_b(hsl(meta.hue, 0.35, 0.09));
     a.set_g_active("overview".into());
@@ -3134,6 +3159,28 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_muted_cover_is_the_colour_picture_over_a_grey_copy() {
+        let red = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+            2,
+            3,
+            image::Rgba([200, 0, 0, 255]),
+        ));
+        let plain = cover_buffer(red.clone(), false);
+        assert_eq!((plain.width(), plain.height()), (2, 3));
+        let stacked = cover_buffer(red, true);
+        assert_eq!((stacked.width(), stacked.height()), (2, 6));
+        let px = stacked.as_slice();
+        assert_eq!(px[0].r, 200, "colour on top");
+        let grey = px[2 * 3];
+        assert!(grey.r == grey.g && grey.g == grey.b, "grey underneath");
+        let top = colour_half(stacked, true);
+        assert_eq!(
+            (top.width(), top.height(), top.as_slice()[0].r),
+            (2, 3, 200)
+        );
+    }
+
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {

@@ -42,6 +42,8 @@ export struct Card {
     fav-key: string,   // what it's starred under; empty when it can't be starred
     cover: image,
     has-cover: bool,
+    // The cover holds the colour picture over a grey copy; it fades from one to the other.
+    muted: bool,
     grad-a: color,
     grad-b: color,
 }
@@ -61,9 +63,42 @@ export struct EdListRow {
     changed: bool,
     not-built: bool,
     has-cover: bool,
+    muted: bool,
     cover: image,
     grad-a: color,
     grad-b: color,
+}
+
+// A cover. A muted one is the colour picture stacked over a grey copy (see `cover_buffer`); it shows the grey and fades
+// the colour in while `lit`, and back out when not.
+component CoverImage inherits Rectangle {
+    in property <image> source;
+    in property <bool> muted;
+    in property <bool> lit;
+    clip: true;
+    property <int> hh: root.muted ? Math.floor(root.source.height / 2) : root.source.height;
+    Image {
+        source: root.source;
+        image-fit: cover;
+        width: parent.width;
+        height: parent.height;
+        source-clip-x: 0;
+        source-clip-y: root.muted ? root.hh : 0;
+        source-clip-width: root.source.width;
+        source-clip-height: root.hh;
+    }
+    if root.muted: Image {
+        source: root.source;
+        image-fit: cover;
+        width: parent.width;
+        height: parent.height;
+        source-clip-x: 0;
+        source-clip-y: 0;
+        source-clip-width: root.source.width;
+        source-clip-height: root.hh;
+        opacity: root.lit ? 1 : 0;
+        animate opacity { duration: 300ms; easing: ease-out; }
+    }
 }
 
 component NavItem inherits Rectangle {
@@ -357,9 +392,10 @@ component CardView inherits Rectangle {
             background: root.show-face ? Theme.panel : transparent;
             clip: true;
 
-            if card.has-cover && root.show-cover: Image {
+            if card.has-cover && root.show-cover: CoverImage {
                 source: card.cover;
-                image-fit: cover;
+                muted: card.muted;
+                lit: root.hot;
                 x: 0px;
                 y: 0px;
                 width: parent.width;
@@ -531,16 +567,17 @@ component CardView inherits Rectangle {
             }
             if !card.editor: Ico {
                 d: "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11";
-                x: 13px;
-                y: root.ah + 77px;
-                size: 14px;
+                x: 12px;
+                // The text line is 22px tall from ah + 70, so its middle is ah + 81.
+                y: root.ah + 81px - self.height / 2;
+                size: 17px;
                 weight: 1.8;
                 color: Theme.mute;
             }
             if !card.editor: Text {
-                x: 34px;
+                x: 36px;
                 y: root.ah + 70px;
-                width: parent.width - 47px;
+                width: parent.width - 49px;
                 height: 22px;
                 text: card.eax;
                 color: card.eax-quiet ? Theme.dim : Theme.mute;
@@ -858,9 +895,10 @@ component ListRowView inherits Rectangle {
                 border-radius: 4px;
                 clip: true;
                 background: @linear-gradient(135deg, root.card.grad-a, root.card.grad-b);
-                if root.card.has-cover: Image {
+                if root.card.has-cover: CoverImage {
                     source: root.card.cover;
-                    image-fit: cover;
+                    muted: root.card.muted;
+                    lit: ta.has-hover || root.kb;
                     width: parent.width;
                     height: parent.height;
                 }
@@ -1184,9 +1222,10 @@ component EdListRowView inherits Rectangle {
             border-radius: 4px;
             clip: true;
             background: @linear-gradient(135deg, root.item.grad-a, root.item.grad-b);
-            if root.item.has-cover: Image {
+            if root.item.has-cover: CoverImage {
                 source: root.item.cover;
-                image-fit: cover;
+                muted: root.item.muted;
+                lit: ta.has-hover;
                 width: parent.width;
                 height: parent.height;
             }
