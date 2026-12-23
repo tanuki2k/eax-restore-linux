@@ -1,6 +1,6 @@
 // A look-alike of screens/Settings.svelte and the setting components it holds.
 import { ScrollView, AboutSlint } from "std-widgets.slint";
-import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row, KeyRing } from "common.slint";
+import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row, KeyRing, Locks } from "common.slint";
 
 export struct SettingRow {
     title: string,
@@ -117,9 +117,25 @@ component SwatchView inherits Rectangle {
         font-weight: 500;
         overflow: elide;
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: Locks.top == 0;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 10px;
+        shown: fs.has-focus;
+    }
 }
 
 component SideNav inherits Rectangle {
+    in property <int> tier: 1;
     in property <string> label;
     in property <string> icon;
     in property <bool> on;
@@ -156,6 +172,7 @@ component SideNav inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
+        enabled: root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.clicked();

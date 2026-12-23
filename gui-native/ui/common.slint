@@ -52,6 +52,12 @@ export component Ico inherits Path {
 }
 
 // components/ui/Button.svelte: kind 0 default, 1 primary, 2 danger.
+// What the keyboard may reach: 0 while only the page is open, 1 under a pop-up, 2 under a dialog. A control whose
+// tier is below this is out of the Tab order, so focus can't wander behind what is on top.
+export global Locks {
+    in-out property <int> top;
+}
+
 // A control reached by the keyboard shows this inside its edge; the mouse never focuses it, so it is only ever keyboard focus.
 export component KeyRing inherits Rectangle {
     in property <bool> shown;
@@ -64,6 +70,7 @@ export component KeyRing inherits Rectangle {
 }
 
 export component Btn inherits Rectangle {
+    in property <int> tier: 1;
     in property <string> text;
     in property <int> kind: 0;
     in property <bool> disabled;
@@ -76,7 +83,7 @@ export component Btn inherits Rectangle {
     background: kind == 1 ? Theme.brass : ta.has-hover && !disabled ? Theme.panel2 : Theme.panel;
     opacity: disabled ? 0.5 : 1;
     ta := TouchArea {
-        enabled: !root.disabled;
+        enabled: !root.disabled && root.tier >= Locks.top;
         clicked => {
             root.clicked();
         }
@@ -107,6 +114,7 @@ export component Btn inherits Rectangle {
 
 // components/ui/Toggle.svelte
 export component Toggle inherits Rectangle {
+    in property <int> tier: 1;
     in property <bool> checked;
     callback toggled();
     width: 36px;
@@ -130,6 +138,7 @@ export component Toggle inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
+        enabled: root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.toggled();
@@ -146,6 +155,7 @@ export component Toggle inherits Rectangle {
 
 // components/ui/Segmented.svelte
 export component Segmented inherits Rectangle {
+    in property <int> tier: 1;
     in property <[string]> options;
     in property <int> selected;
     callback picked(int);
@@ -190,6 +200,7 @@ export component Segmented inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
+        enabled: root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == Key.LeftArrow && root.selected > 0) {
                 root.picked(root.selected - 1);
@@ -207,8 +218,84 @@ export component Segmented inherits Rectangle {
     }
 }
 
+// The open list of a Select: the arrows move through it, Space or Enter picks, Escape closes. It starts on the chosen
+// entry, scrolled into view. A popup's insides can't be reached from outside, so it sets itself up when it is made.
+component SelectMenu inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    callback chosen(int);
+    callback dismissed();
+    property <int> hi: root.selected;
+    function step(by: int) {
+        root.hi = max(0, min(root.options.length - 1, root.hi + by));
+        // The list scrolls only as far as the entry needs.
+        if (root.hi * 32px < -sv.content-y) {
+            sv.content-y = -root.hi * 32px;
+        } else if (root.hi * 32px + 40px > -sv.content-y + sv.height) {
+            sv.content-y = -(root.hi * 32px + 40px - sv.height);
+        }
+    }
+    init => {
+        sv.content-y = -max(0px, min(root.selected * 32px, root.options.length * 32px + 8px - sv.height));
+        pf.focus();
+    }
+    pf := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) {
+                root.step(1);
+                return accept;
+            }
+            if (e.text == Key.UpArrow) {
+                root.step(-1);
+                return accept;
+            }
+            if (e.text == " " || e.text == Key.Return) {
+                root.chosen(root.hi);
+                return accept;
+            }
+            if (e.text == Key.Escape) {
+                root.dismissed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    background: Theme.panel;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.line-strong;
+    sv := ScrollView {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        VerticalLayout {
+            padding: 4px;
+            for o[i] in root.options: Rectangle {
+                height: 32px;
+                border-radius: 6px;
+                background: item.has-hover || i == root.hi ? Theme.panel2 : transparent;
+                item := TouchArea {
+                    clicked => {
+                        root.chosen(i);
+                    }
+                }
+                Text {
+                    x: 10px;
+                    text: o;
+                    color: i == root.selected ? Theme.brass : Theme.text;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
 // components/ui/Select.svelte: a dropdown drawn in the theme's colours.
 export component Select inherits Rectangle {
+    in property <int> tier: 1;
     in property <[string]> options;
     in property <int> selected;
     in property <string> widest;
@@ -219,9 +306,12 @@ export component Select inherits Rectangle {
     border-width: 1px;
     border-color: ta.has-hover ? Theme.line-strong : Theme.line;
     background: Theme.panel;
+    function open() {
+        popup.show();
+    }
     ta := TouchArea {
         clicked => {
-            popup.show();
+            root.open();
         }
     }
     measure := Text {
@@ -258,48 +348,28 @@ export component Select inherits Rectangle {
         y: root.height + 4px;
         width: root.width;
         close-policy: close-on-click-outside;
-        // Select.svelte's menu is 280px at most and scrolls; a long list (the builds) opens on the chosen entry.
+        // Select.svelte's menu is 280px at most and scrolls.
         height: min(280px, root.options.length * 32px + 8px);
-        Rectangle {
-            background: Theme.panel;
-            border-radius: 8px;
-            border-width: 1px;
-            border-color: Theme.line-strong;
-            ScrollView {
-                x: 1px;
-                y: 1px;
-                width: parent.width - 2px;
-                height: parent.height - 2px;
-                content-y: -max(0px, min(root.selected * 32px, root.options.length * 32px + 8px - self.height));
-                VerticalLayout {
-                padding: 4px;
-                for o[i] in root.options: Rectangle {
-                    height: 32px;
-                    border-radius: 6px;
-                    background: item.has-hover ? Theme.panel2 : transparent;
-                    item := TouchArea {
-                        clicked => {
-                            root.picked(i);
-                            popup.close();
-                        }
-                    }
-                    Text {
-                        x: 10px;
-                        text: o;
-                        color: i == root.selected ? Theme.brass : Theme.text;
-                        font-size: 14px;
-                        vertical-alignment: center;
-                    }
-                }
-                }
+        SelectMenu {
+            options: root.options;
+            selected: root.selected;
+            chosen(i) => {
+                root.picked(i);
+                popup.close();
+                fs.focus();
+            }
+            dismissed => {
+                popup.close();
+                fs.focus();
             }
         }
     }
     fs := FocusScope {
         focus-on-click: false;
+        enabled: root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
-                popup.show();
+                root.open();
                 return accept;
             }
             // As a native dropdown does: the arrows step through the choices without opening it.
@@ -321,6 +391,7 @@ export component Select inherits Rectangle {
 
 // A text box: the focus ring is the border turning brass, as tokens.css does it.
 export component TextField inherits Rectangle {
+    in property <int> tier: 1;
     in property <string> placeholder;
     in property <bool> password;
     in-out property <string> text <=> ti.text;
@@ -334,6 +405,7 @@ export component TextField inherits Rectangle {
     border-color: ti.has-focus ? Theme.brass : Theme.line;
     background: Theme.panel;
     ti := TextInput {
+        enabled: root.tier >= Locks.top;
         x: 10px;
         width: parent.width - 20px;
         height: parent.height;
@@ -471,6 +543,7 @@ export component Row inherits Rectangle {
 }
 
 export component IconButton inherits Rectangle {
+    in property <int> tier: 1;
     in property <string> icon;
     in property <length> size: 18px;
     in property <float> weight: 2;
@@ -507,6 +580,7 @@ export component IconButton inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
+        enabled: root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.clicked();

@@ -1,7 +1,7 @@
 // A look-alike of screens/GameDetail.svelte, GameHero.svelte and AboutCard.svelte. So far: the
 // header, the hero with its facts, the tab row, and the Overview and Sources tabs.
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing } from "common.slint";
+import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing, Locks } from "common.slint";
 
 // One line of the hero's facts: its label, its value, a quieter note after the value, and the
 // rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
@@ -126,6 +126,7 @@ export struct GameTab {
 
 // components/ui/Tabs.svelte: text tabs with a brass underline under the one you're on.
 component TabBar inherits Rectangle {
+    in property <int> tier: 1;
     in property <[GameTab]> tabs;
     in property <string> active;
     callback picked(string);
@@ -171,6 +172,7 @@ component TabBar inherits Rectangle {
             }
             fs := FocusScope {
                 focus-on-click: false;
+                enabled: root.tier >= Locks.top;
                 key-pressed(e) => {
                     if (e.text == " " || e.text == Key.Return) {
                         root.picked(t.id);
@@ -374,6 +376,7 @@ component Hero inherits Rectangle {
 }
 
 component LinkText inherits Rectangle {
+    in property <int> tier: 1;
     in property <string> text;
     callback clicked();
     height: t.preferred-height;
@@ -394,6 +397,7 @@ component LinkText inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
+        enabled: root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.clicked();
@@ -1081,6 +1085,17 @@ export component PrefixDialog inherits Rectangle {
             return accept;
         }
     }
+    FocusScope {
+        init => {
+            self.focus();
+        }
+        key-pressed(e) => {
+            if (e.text == Key.Escape && !root.busy) {
+                root.cancel();
+                return accept;
+            }
+            return reject;
+        }
     Rectangle {
         width: min(500px, root.width * 0.92);
         height: lay.preferred-height;
@@ -1137,6 +1152,7 @@ export component PrefixDialog inherits Rectangle {
                     wrap: word-wrap;
                 }
                 TextField {
+                    tier: 2;
                     text <=> root.typed;
                     accepted(t) => {
                         if (root.confirmed && !root.busy) {
@@ -1162,6 +1178,7 @@ export component PrefixDialog inherits Rectangle {
                     height: cb.height;
                     opacity: root.busy ? 0.5 : 1;
                     cb := Btn {
+     tier: 2;
                         text: root.can ? "Cancel" : "Close";
                         clicked => {
                             if (!root.busy) {
@@ -1171,6 +1188,7 @@ export component PrefixDialog inherits Rectangle {
                     }
                 }
                 if root.can && root.state == 1 && root.step < 3: Btn {
+                    tier: 2;
                     text: root.step == 1 ? "I want to delete this prefix" : "I understand what will be deleted";
                     kind: 2;
                     clicked => {
@@ -1181,6 +1199,7 @@ export component PrefixDialog inherits Rectangle {
                     }
                 }
                 if root.can && root.step == 3: Btn {
+                    tier: 2;
                     text: root.busy ? "Deleting…" : "Delete prefix";
                     kind: 2;
                     disabled: root.busy || !root.confirmed;
@@ -1190,6 +1209,7 @@ export component PrefixDialog inherits Rectangle {
                 }
             }
         }
+    }
     }
 }
 
@@ -1217,6 +1237,7 @@ component GoodToKnow inherits Card {
 
 // A checkbox, drawn in the app's colours.
 component Check inherits Rectangle {
+    in property <int> tier: 1;
     in property <bool> checked;
     callback toggled();
     width: 18px;
@@ -1241,6 +1262,7 @@ component Check inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
+        enabled: root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.toggled();

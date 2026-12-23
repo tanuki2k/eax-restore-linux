@@ -6,7 +6,7 @@ import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
-import { Theme, Ico, IconButton, Btn, KeyRing } from "common.slint";
+import { Theme, Ico, IconButton, Btn, KeyRing, Locks } from "common.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, DelNote, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
@@ -44,6 +44,7 @@ export struct Card {
 export struct CardRow { items: [Card] }
 
 component NavItem inherits Rectangle {
+    in property <int> tier: 0;
     in property <string> label;
     in property <string> icon;
     in property <bool> active;
@@ -78,6 +79,7 @@ component NavItem inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
+        enabled: root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.clicked();
@@ -92,6 +94,7 @@ component NavItem inherits Rectangle {
 }
 
 component Chip inherits Rectangle {
+    in property <int> tier: 0;
     in property <string> label;
     in property <string> icon;
     in property <bool> on;
@@ -128,6 +131,7 @@ component Chip inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
+        enabled: root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.clicked();
@@ -143,6 +147,7 @@ component Chip inherits Rectangle {
 }
 
 component SearchBox inherits Rectangle {
+    in property <int> tier: 0;
     in property <string> placeholder;
     // Held by the window, not here, so it is still there after another screen has been open.
     in-out property <string> text;
@@ -154,6 +159,7 @@ component SearchBox inherits Rectangle {
     border-color: ti.has-focus ? Theme.brass : Theme.line;
     background: Theme.panel;
     ti := TextInput {
+        enabled: root.tier >= Locks.top;
         x: 10px;
         width: parent.width - (root.text != "" ? 42px : 20px);
         height: parent.height;
@@ -224,6 +230,7 @@ component SearchBox inherits Rectangle {
 }
 
 component ToggleButton inherits Rectangle {
+    in property <int> tier: 0;
     in property <string> icon;
     in property <bool> on;
     in property <bool> first;
@@ -251,6 +258,7 @@ component ToggleButton inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
+        enabled: root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.clicked();
@@ -276,12 +284,14 @@ component CardView inherits Rectangle {
     in property <bool> show-face: true;
     in property <bool> show-cover: true;
     in property <bool> show-ring: true;
+    // Keyboard focus lifts and outlines the card as the pointer does.
+    in property <bool> kb;
     callback star-clicked(string);
     callback card-clicked(string);
     callback card-hovered(string);
     // The star's own TouchArea covers the card's, so the card counts as hovered while the pointer is on it.
     property <bool> star-over: false;
-    property <bool> hot: ta.has-hover || star-over || root.forced-hover;
+    property <bool> hot: ta.has-hover || star-over || root.forced-hover || root.kb;
     property <length> aw: cw - 4px;
     property <length> ah: aw * 1.5;
     property <color> accent: card.status == 0 ? Theme.teal : card.status == 1 ? Theme.brass : card.status == 2 ? Theme.red : Theme.mute;
@@ -557,6 +567,99 @@ component LayerCell inherits Rectangle {
 
 // The editor's rating chips, `from` up to (not including) `to`, so a narrow window can show them
 // as two rows the way the web filter bar's wrapping pills do.
+// The card grid: one Tab stop, then the arrows move between cards, Home and End jump, Page Up and Page Down move a
+// screenful, and Space or Enter opens the card. The list scrolls only as far as the card needs.
+component CardGrid inherits Rectangle {
+    in property <[CardRow]> rows;
+    in property <length> cw;
+    in property <int> tier: 0;
+    callback star-clicked(string);
+    callback card-clicked(string);
+    callback card-hovered(string);
+    property <int> fr;
+    property <int> fc;
+    property <length> row-h: (root.cw - 4px) * 1.5 + 110px + 18px;
+    property <int> page: max(1, Math.floor(list.height / root.row-h));
+    function clamp() {
+        root.fr = max(0, min(root.fr, root.rows.length - 1));
+        root.fc = max(0, min(root.fc, root.rows[root.fr].items.length - 1));
+    }
+    function reveal() {
+        if (root.fr * root.row-h < -list.content-y) {
+            list.content-y = -root.fr * root.row-h;
+        } else if ((root.fr + 1) * root.row-h + 4px > -list.content-y + list.height) {
+            list.content-y = -((root.fr + 1) * root.row-h + 4px - list.height);
+        }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: root.tier >= Locks.top;
+        focus-gained => {
+            root.clamp();
+            root.reveal();
+        }
+        key-pressed(e) => {
+            root.clamp();
+            if (e.text == Key.LeftArrow) {
+                root.fc = max(0, root.fc - 1);
+            } else if (e.text == Key.RightArrow) {
+                root.fc = root.fc + 1;
+            } else if (e.text == Key.UpArrow) {
+                root.fr = root.fr - 1;
+            } else if (e.text == Key.DownArrow) {
+                root.fr = root.fr + 1;
+            } else if (e.text == Key.PageUp) {
+                root.fr = root.fr - root.page;
+            } else if (e.text == Key.PageDown) {
+                root.fr = root.fr + root.page;
+            } else if (e.text == Key.Home) {
+                root.fr = 0;
+                root.fc = 0;
+            } else if (e.text == Key.End) {
+                root.fr = root.rows.length - 1;
+                root.fc = 1000;
+            } else if (e.text == " " || e.text == Key.Return) {
+                root.card-clicked(root.rows[root.fr].items[root.fc].key);
+                return accept;
+            } else {
+                return reject;
+            }
+            root.clamp();
+            root.reveal();
+            return accept;
+        }
+    }
+    // Full width, so the scrollbar sits at the window's edge as the web page's does; the 28px margin is on the rows.
+    list := ListView {
+        x: 0px;
+        y: 4px;
+        width: parent.width;
+        height: parent.height - 4px;
+        for row[r] in root.rows: HorizontalLayout {
+            spacing: 18px;
+            padding-left: 28px;
+            padding-right: 28px;
+            padding-top: 6px;
+            padding-bottom: 12px;
+            alignment: start;
+            for card[c] in row.items: CardView {
+                card: card;
+                cw: root.cw;
+                kb: fs.has-focus && r == root.fr && c == root.fc;
+                star-clicked(key) => {
+                    root.star-clicked(key);
+                }
+                card-clicked(key) => {
+                    root.card-clicked(key);
+                }
+                card-hovered(key) => {
+                    root.card-hovered(key);
+                }
+            }
+        }
+    }
+}
+
 component EdChips inherits HorizontalLayout {
     in property <int> from: 0;
     in property <int> to: 6;
@@ -632,6 +735,11 @@ export component App inherits Window {
     in-out property <int> screen: 0;
     // The game profile's pop-up is showing.
     in-out property <bool> g-open;
+    // What the keyboard may reach: the library and sidebar, then the pop-up, then a dialog over it.
+    property <int> top-tier: (root.g-del-open || root.g-q-open || root.g-close-blocked) ? 2 : root.g-open ? 1 : 0;
+    changed top-tier => {
+        Locks.top = root.top-tier;
+    }
     // What the pop-up shows: 0 the game's page, 1 the review of the install.
     in-out property <int> g-view;
     in-out property <bool> g-can-review;
@@ -982,6 +1090,7 @@ export component App inherits Window {
                         }
                     }
                     IconButton {
+                        tier: 0;
                         icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
                         y: (parent.height - self.height) / 2;
                         spin: root.refreshing;
@@ -990,6 +1099,7 @@ export component App inherits Window {
                         }
                     }
                     IconButton {
+                        tier: 0;
                         icon: "M12 5v14M5 12h14";
                         y: (parent.height - self.height) / 2;
                     }
@@ -1090,32 +1200,19 @@ export component App inherits Window {
                 init => {
                     root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
                 }
-                // Full width, so the scrollbar sits at the window's edge as the web page's does; the 28px margin is on the rows.
-                ListView {
-                    x: 0px;
-                    y: 4px;
+                CardGrid {
                     width: parent.width;
-                    height: parent.height - 4px;
-                    for row in root.rows: HorizontalLayout {
-                        spacing: 18px;
-                        padding-left: 28px;
-                        padding-right: 28px;
-                        padding-top: 6px;
-                        padding-bottom: 12px;
-                        alignment: start;
-                        for card in row.items: CardView {
-                            card: card;
-                            cw: root.card-w;
-                            star-clicked(key) => {
-                                root.star-clicked(key);
-                            }
-                            card-clicked(key) => {
-                                root.card-clicked(key);
-                            }
-                            card-hovered(key) => {
-                                root.card-hovered(key);
-                            }
-                        }
+                    height: parent.height;
+                    rows: root.rows;
+                    cw: root.card-w;
+                    star-clicked(key) => {
+                        root.star-clicked(key);
+                    }
+                    card-clicked(key) => {
+                        root.card-clicked(key);
+                    }
+                    card-hovered(key) => {
+                        root.card-hovered(key);
                     }
                 }
             }
@@ -1197,10 +1294,12 @@ export component App inherits Window {
                         }
                     }
                     IconButton {
+                        tier: 0;
                         icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
                         y: (parent.height - self.height) / 2;
                     }
                     IconButton {
+                        tier: 0;
                         icon: "M12 5v14M5 12h14";
                         y: (parent.height - self.height) / 2;
                     }
@@ -1294,24 +1393,11 @@ export component App inherits Window {
                 init => {
                     root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
                 }
-                // Full width, so the scrollbar sits at the window's edge as the web page's does; the 28px margin is on the rows.
-                ListView {
-                    x: 0px;
-                    y: 4px;
+                CardGrid {
                     width: parent.width;
-                    height: parent.height - 4px;
-                    for row in root.ed-rows: HorizontalLayout {
-                        spacing: 18px;
-                        padding-left: 28px;
-                        padding-right: 28px;
-                        padding-top: 6px;
-                        padding-bottom: 12px;
-                        alignment: start;
-                        for card in row.items: CardView {
-                            card: card;
-                            cw: root.card-w;
-                        }
-                    }
+                    height: parent.height;
+                    rows: root.ed-rows;
+                    cw: root.card-w;
                 }
             }
         }
@@ -1390,7 +1476,14 @@ export component App inherits Window {
                 return accept;
             }
         }
-        FocusScope {
+        // The Escape key and the keyboard's way back once a dialog closes over the pop-up.
+        property <bool> dialog-up: root.g-del-open || root.g-q-open || root.g-close-blocked;
+        changed dialog-up => {
+            if (!self.dialog-up) {
+                ofs.focus();
+            }
+        }
+        ofs := FocusScope {
             init => {
                 self.focus();
             }
@@ -1608,6 +1701,11 @@ export component App inherits Window {
                     return accept;
                 }
             }
+            FocusScope {
+                init => {
+                    self.focus();
+                }
+            }
             Rectangle {
                 width: min(500px, root.width * 0.92);
                 height: ql.preferred-height;
@@ -1640,18 +1738,21 @@ export component App inherits Window {
                         alignment: end;
                         spacing: 8px;
                         if root.g-q-waiting: Btn {
+                            tier: 2;
                             text: "Skip";
                             clicked => {
                                 root.g-answer("no");
                             }
                         }
                         if !root.g-q-waiting: Btn {
+                            tier: 2;
                             text: "No";
                             clicked => {
                                 root.g-answer("no");
                             }
                         }
                         if !root.g-q-waiting: Btn {
+                            tier: 2;
                             text: "Yes";
                             kind: 1;
                             clicked => {
@@ -1667,6 +1768,11 @@ export component App inherits Window {
             TouchArea {
                 scroll-event(e) => {
                     return accept;
+                }
+            }
+            FocusScope {
+                init => {
+                    self.focus();
                 }
             }
             Rectangle {
@@ -1689,12 +1795,14 @@ export component App inherits Window {
                         alignment: end;
                         spacing: 8px;
                         Btn {
+                            tier: 2;
                             text: "Quit anyway";
                             clicked => {
                                 root.g-quit-now();
                             }
                         }
                         Btn {
+                            tier: 2;
                             text: "Keep waiting";
                             kind: 1;
                             clicked => {
