@@ -1206,6 +1206,62 @@ fn show_setup(a: &App, g: &Open, name: &str) {
             })
             .collect::<Vec<_>>(),
     )));
+    let setting_model = |items: Vec<game_page::SettingItem>| {
+        ModelRc::new(VecModel::from(
+            items
+                .into_iter()
+                .map(|i| SettingItem {
+                    title: i.title.into(),
+                    badges: strs(i.badges),
+                    reason: i.reason.into(),
+                    follow_up: i.follow_up.into(),
+                    code: i.code.into(),
+                    files: ModelRc::new(VecModel::from(
+                        i.files
+                            .into_iter()
+                            .map(|(name, place, lines)| SettingFile {
+                                name: name.into(),
+                                place: place.into(),
+                                lines: lines.into(),
+                            })
+                            .collect::<Vec<_>>(),
+                    )),
+                    switch: i.switch,
+                    ticked: i.ticked,
+                    tickable: i.tickable,
+                    status: i.status.into(),
+                })
+                .collect::<Vec<_>>(),
+        ))
+    };
+    let offers = g.rating != 2;
+    let store = g
+        .detail
+        .as_ref()
+        .and_then(|d| d.store.as_deref())
+        .map(store_name)
+        .unwrap_or_default();
+    let (audio, optional) = match g.detail.as_ref().filter(|_| offers) {
+        Some(d) => {
+            let mut audio = game_page::setting_items(&d.audio_settings, ready, "audio", store);
+            audio.extend(game_page::audio_extras(d));
+            (
+                audio,
+                game_page::setting_items(&d.optional_settings, ready, "optional", store),
+            )
+        }
+        None => (vec![], vec![]),
+    };
+    a.set_g_audio(setting_model(audio));
+    a.set_g_optional(setting_model(optional));
+    a.set_g_sound_log(match ready.and_then(|s| s.sound_log) {
+        None => -1,
+        Some(on) => i32::from(on),
+    });
+    a.set_g_sound_levels(ready.is_some_and(|s| s.sound_log_levels));
+    a.set_g_sound_level(i32::from(
+        ready.is_some_and(|s| s.sound_log_level == "full"),
+    ));
     a.set_g_rail_lines(ModelRc::new(VecModel::from(
         game_page::rail_rows(ready, loading)
             .into_iter()
@@ -1214,6 +1270,7 @@ fn show_setup(a: &App, g: &Open, name: &str) {
                 value: r.value.into(),
                 changed: r.changed,
                 enabled: r.enabled,
+                tab: r.tab.into(),
             })
             .collect::<Vec<_>>(),
     )));
@@ -1250,8 +1307,12 @@ fn show_box(a: &App) {
         a.set_g_box_recheck(b.recheck);
         // What the checks add to the page: the tabs that need them, their rows and the link to them.
         let ok = checked.and_then(|c| c.as_ref().ok());
+        // Settings are only worth listing for a game an install can do something for.
+        let offers = g.rating != 2;
         let tabs = game_page::tab_list(
             g.session,
+            game_page::audio_count(d, offers),
+            if offers { d.optional_settings.len() } else { 0 },
             d.sources.len(),
             ok.map(|s| s.checks.len()),
             g.status != 3,
@@ -1882,6 +1943,34 @@ fn main() {
         let k = key.clone();
         run_setup(weak.clone(), key, move || {
             backend::install::set_choice(&SESSIONS, &k, kind.as_str(), index as usize)
+        });
+    });
+    let weak = app.as_weak();
+    app.on_g_tick(move |title, on| {
+        let key = GAME.with(|g| g.borrow().key.clone());
+        let k = key.clone();
+        run_setup(weak.clone(), key, move || {
+            backend::install::set_tick(&SESSIONS, &k, title.as_str(), on)
+        });
+    });
+    let weak = app.as_weak();
+    app.on_g_sound_log_set(move |on| {
+        let key = GAME.with(|g| g.borrow().key.clone());
+        let k = key.clone();
+        run_setup(weak.clone(), key, move || {
+            backend::install::set_sound_log(&SESSIONS, &k, on)
+        });
+    });
+    let weak = app.as_weak();
+    app.on_g_sound_level_set(move |i| {
+        let key = GAME.with(|g| g.borrow().key.clone());
+        let k = key.clone();
+        run_setup(weak.clone(), key, move || {
+            backend::install::set_sound_log_level(
+                &SESSIONS,
+                &k,
+                if i == 1 { "full" } else { "basic" },
+            )
         });
     });
     app.on_g_close(|| {

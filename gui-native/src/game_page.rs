@@ -1,6 +1,7 @@
 //! The Game page's lists, worked out from what has been read: the tabs, the Checks tab's rows and the link
 //! to it. Ports of `GameDetail.svelte`'s `tabs` and `gamePage.ts`'s `checksLink`.
 
+use crate::backend::detail::{GameDetail, SettingInfo};
 use crate::backend::install::SetupDto;
 use crate::backend::status::StatusDto;
 
@@ -128,13 +129,15 @@ pub struct RailLine {
     pub title: String,
     pub value: String,
     pub changed: bool,
-    /// A real choice, which opens the Restore EAX tab; a placeholder stands where there's nothing to choose yet.
+    /// A real choice, which opens its tab; a placeholder stands where there's nothing to choose yet.
     pub enabled: bool,
+    /// The tab a click opens: "restore", "audio" or "optional"; empty for a placeholder.
+    pub tab: String,
 }
 
 /// Every row the engine can offer for an install, in the order the setup lists them. The rail shows all of them
 /// for every game, so its size never depends on the game; the ones a game doesn't use are greyed out.
-const ALL_ROWS: [&str; 13] = [
+const ALL_ROWS: [&str; 15] = [
     "Audio engine",
     "DSOAL build",
     "OpenAL Soft build",
@@ -148,6 +151,8 @@ const ALL_ROWS: [&str; 13] = [
     "Max sources",
     "CPU thread limit",
     "DLL override",
+    "Game settings",
+    "Optional",
 ];
 
 /// The rail's rows: every possible one, with this game's choice where it has one and "N/A", greyed, where it
@@ -168,6 +173,7 @@ pub fn rail_rows(s: Option<&SetupDto>, loading: bool) -> Vec<RailLine> {
                     value: if loading { "–" } else { "N/A" }.into(),
                     changed: false,
                     enabled: false,
+                    tab: String::new(),
                 })
         })
         .collect();
@@ -179,10 +185,10 @@ pub fn rail_rows(s: Option<&SetupDto>, loading: bool) -> Vec<RailLine> {
     rows
 }
 
-/// One row for each choice the install will use. (The web rail ends with a count of the game settings and the
-/// optional ones turned on; those come with their tabs.)
+/// One row for each choice the install will use, then how many game settings and optional ones are on.
 pub fn rail_lines(s: &SetupDto) -> Vec<RailLine> {
-    s.sections
+    let mut rows: Vec<RailLine> = s
+        .sections
         .iter()
         .flat_map(|sec| &sec.rows)
         .map(|r| RailLine {
@@ -194,14 +200,172 @@ pub fn rail_lines(s: &SetupDto) -> Vec<RailLine> {
                 .unwrap_or_default(),
             changed: r.chosen != r.original,
             enabled: true,
+            tab: "restore".into(),
+        })
+        .collect();
+    for (category, title, tab) in [
+        ("audio", "Game settings", "audio"),
+        ("optional", "Optional", "optional"),
+    ] {
+        let list: Vec<_> = s
+            .settings
+            .iter()
+            .filter(|x| x.category == category)
+            .collect();
+        if !list.is_empty() {
+            rows.push(RailLine {
+                title: title.into(),
+                value: format!("{} on", list.iter().filter(|x| x.ticked).count()),
+                changed: false,
+                enabled: true,
+                tab: tab.into(),
+            });
+        }
+    }
+    rows
+}
+
+/// One setting on the Game settings or Optional tab, or an extra on the former. `switch` is whether it has a
+/// live switch (the install knows it); `status` says why it can't be flipped when it can't.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SettingItem {
+    pub title: String,
+    pub badges: Vec<String>,
+    pub reason: String,
+    pub follow_up: String,
+    /// Lines shown as they are, in a box (OpenAL Soft's values).
+    pub code: String,
+    /// What it edits: file name, where, and the lines.
+    pub files: Vec<(String, String, String)>,
+    pub switch: bool,
+    pub ticked: bool,
+    pub tickable: bool,
+    pub status: String,
+}
+
+fn setting_status(s: &str) -> &'static str {
+    match s {
+        "already" => "Already set",
+        "applied" => "Already set by this app",
+        "missing" => "Waiting for the game to create its file",
+        "absent" => "This version doesn't have that file",
+        "skip" => "Doesn't apply here",
+        "invalid" => "Skipped",
+        _ => "",
+    }
+}
+
+/// The settings of one category as the tab lists them, each with the install's switch when it knows the setting.
+pub fn setting_items(
+    infos: &[SettingInfo],
+    setup: Option<&SetupDto>,
+    category: &str,
+    store: &str,
+) -> Vec<SettingItem> {
+    infos
+        .iter()
+        .map(|i| {
+            let now = setup.and_then(|s| {
+                s.settings
+                    .iter()
+                    .find(|x| x.category == category && x.title == i.title)
+            });
+            let mut badges = Vec::new();
+            if !i.speakers.is_empty() {
+                badges.push(format!("Only for {}", i.speakers.join(" or ")));
+            }
+            if i.store_only {
+                badges.push(format!("Only on {store}"));
+            }
+            if !i.verified {
+                badges.push("Unverified".into());
+            }
+            SettingItem {
+                title: i.title.clone(),
+                badges,
+                reason: i.reason.clone(),
+                follow_up: i.follow_up.clone(),
+                code: String::new(),
+                files: i
+                    .files
+                    .iter()
+                    .map(|f| (f.name.clone(), f.place.clone(), f.lines.join("\n")))
+                    .collect(),
+                switch: now.is_some(),
+                ticked: now.is_some_and(|n| n.ticked),
+                tickable: now.is_some_and(|n| n.tickable),
+                status: now
+                    .filter(|n| !n.tickable)
+                    .map(|n| setting_status(n.status).to_string())
+                    .unwrap_or_default(),
+            }
         })
         .collect()
 }
 
+/// What the Game settings tab lists after the database's own settings: OpenAL Soft's values, and a note for
+/// each tool the game's install leans on.
+pub fn audio_extras(d: &GameDetail) -> Vec<SettingItem> {
+    let mut items = Vec::new();
+    if !d.openal.is_empty() {
+        items.push(SettingItem {
+            title: "OpenAL Soft settings".into(),
+            badges: if d.openal_verified {
+                vec![]
+            } else {
+                vec!["Unverified".into()]
+            },
+            reason: d
+                .openal
+                .iter()
+                .filter(|v| !v.help.is_empty())
+                .map(|v| v.help.as_str())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            code: d
+                .openal
+                .iter()
+                .map(|v| format!("[{}] {} = {}", v.section, v.key, v.value))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            ..Default::default()
+        });
+    }
+    if d.eax_unified {
+        items.push(SettingItem {
+            title: "EAX Unified".into(),
+            reason: "Put Creative's EAX Unified into a game's prefix, for a game that looks for Creative's eax.dll.".into(),
+            ..Default::default()
+        });
+    }
+    if d.directmusic {
+        items.push(SettingItem {
+            title: "DirectMusic".into(),
+            reason: "Put Microsoft's DirectMusic into a game's prefix, for a game whose music is silent without it.".into(),
+            ..Default::default()
+        });
+    }
+    items
+}
+
+/// How many entries the Game settings tab lists (its tab's count); none for a game with nothing to restore.
+pub fn audio_count(d: &GameDetail, offers: bool) -> usize {
+    if offers {
+        d.audio_settings.len()
+            + usize::from(!d.openal.is_empty())
+            + usize::from(d.eax_unified)
+            + usize::from(d.directmusic)
+    } else {
+        0
+    }
+}
+
 /// The tabs a game gets so far, in the web page's order: `(id, label, count)`, count 0 for none.
-/// `session` is whether there's an install to choose for. `checks` is how many checks have been read (`None` before they have); `on_pc` is whether the game is here.
+/// `session` is whether there's an install to choose for; `audio` and `optional` are how many settings each of those tabs lists. `checks` is how many checks have been read (`None` before they have); `on_pc` is whether the game is here.
 pub fn tab_list(
     session: bool,
+    audio: usize,
+    optional: usize,
     sources: usize,
     checks: Option<usize>,
     on_pc: bool,
@@ -209,6 +373,12 @@ pub fn tab_list(
     let mut tabs = vec![("overview", "Overview", 0)];
     if session {
         tabs.push(("restore", "Restore EAX", 0));
+    }
+    if audio > 0 {
+        tabs.push(("audio", "Game settings", audio));
+    }
+    if optional > 0 {
+        tabs.push(("optional", "Optional", optional));
     }
     if sources > 0 {
         tabs.push(("sources", "Sources", sources));
@@ -310,18 +480,26 @@ mod tests {
         fn ids(t: Vec<(&'static str, &'static str, usize)>) -> Vec<&'static str> {
             t.into_iter().map(|x| x.0).collect()
         }
-        assert_eq!(ids(tab_list(false, 0, None, true)), ["overview", "files"]);
         assert_eq!(
-            ids(tab_list(true, 2, Some(5), true)),
+            ids(tab_list(false, 0, 0, 0, None, true)),
+            ["overview", "files"]
+        );
+        assert_eq!(
+            ids(tab_list(true, 0, 0, 2, Some(5), true)),
             ["overview", "restore", "sources", "checks", "files"]
         );
         assert_eq!(
-            ids(tab_list(false, 1, None, false)),
+            ids(tab_list(false, 0, 0, 1, None, false)),
             ["overview", "sources"]
         );
         assert_eq!(
-            tab_list(false, 2, Some(5), true)[2],
+            tab_list(false, 0, 0, 2, Some(5), true)[2],
             ("checks", "Checks", 5)
+        );
+        // The settings tabs sit after Restore EAX, before Sources.
+        assert_eq!(
+            tab_list(true, 3, 2, 1, None, true)[2..4],
+            [("audio", "Game settings", 3), ("optional", "Optional", 2)]
         );
     }
 
@@ -391,17 +569,109 @@ mod tests {
                 title: "Speakers".into(),
                 value: "A".into(),
                 changed: false,
-                enabled: true
+                enabled: true,
+                tab: "restore".into()
             }
         );
         assert_eq!((rail[1].value.as_str(), rail[1].changed), ("Longer", true));
+    }
+
+    fn live(
+        title: &str,
+        category: &'static str,
+        ticked: bool,
+        tickable: bool,
+        status: &'static str,
+    ) -> crate::backend::install::SettingRowDto {
+        crate::backend::install::SettingRowDto {
+            title: title.into(),
+            category,
+            reason: String::new(),
+            follow_up: String::new(),
+            ticked,
+            tickable,
+            status,
+        }
+    }
+
+    #[test]
+    fn the_rail_counts_the_settings_that_are_on_and_opens_their_tabs() {
+        let mut s = setup(vec![("Speakers", 0, 0, false)]);
+        s.settings = vec![
+            live("A", "audio", true, true, "offer"),
+            live("B", "audio", false, true, "offer"),
+            live("C", "optional", true, true, "offer"),
+        ];
+        let rail = rail_lines(&s);
+        let tail: Vec<_> = rail[1..]
+            .iter()
+            .map(|r| (r.title.as_str(), r.value.as_str(), r.tab.as_str()))
+            .collect();
+        assert_eq!(
+            tail,
+            [
+                ("Game settings", "1 on", "audio"),
+                ("Optional", "1 on", "optional")
+            ]
+        );
+        // A game with no settings of a kind has no row for it live; the rail still lists it, greyed.
+        let rows = rail_rows(Some(&setup(vec![])), false);
+        assert!(rows[13..].iter().all(|r| !r.enabled && r.value == "N/A"));
+    }
+
+    fn info(title: &str, speakers: &[&str], store_only: bool, verified: bool) -> SettingInfo {
+        SettingInfo {
+            title: title.into(),
+            reason: "why".into(),
+            follow_up: String::new(),
+            verified,
+            speakers: speakers.iter().map(|s| s.to_string()).collect(),
+            store_only,
+            files: vec![],
+        }
+    }
+
+    #[test]
+    fn a_setting_has_a_switch_only_when_the_install_knows_it() {
+        let infos = [
+            info("Plain", &[], false, true),
+            info("Fussy", &["Stereo", "Headphones"], true, false),
+        ];
+        let none = setting_items(&infos, None, "audio", "Steam");
+        assert!(none.iter().all(|i| !i.switch));
+        assert_eq!(none[0].badges, Vec::<String>::new());
+        assert_eq!(
+            none[1].badges,
+            [
+                "Only for Stereo or Headphones",
+                "Only on Steam",
+                "Unverified"
+            ]
+        );
+        let mut s = setup(vec![]);
+        s.settings = vec![
+            live("Plain", "audio", true, true, "offer"),
+            live("Fussy", "audio", false, false, "already"),
+            // The same title in the other category isn't this one.
+            live("Plain", "optional", false, true, "offer"),
+        ];
+        let now = setting_items(&infos, Some(&s), "audio", "Steam");
+        assert_eq!(
+            (now[0].switch, now[0].ticked, now[0].tickable),
+            (true, true, true)
+        );
+        assert_eq!(now[0].status, "");
+        assert_eq!(
+            (now[1].tickable, now[1].status.as_str()),
+            (false, "Already set")
+        );
     }
 
     #[test]
     fn the_rail_always_lists_every_row_greying_those_a_game_doesnt_use() {
         // Opening: every row, with a dash.
         let loading = rail_rows(None, true);
-        assert_eq!(loading.len(), 13);
+        assert_eq!(loading.len(), 15);
         assert!(loading.iter().all(|r| !r.enabled && r.value == "–"));
         // Nothing to choose, or gated: every row, N/A.
         let none = rail_rows(None, false);
@@ -409,9 +679,9 @@ mod tests {
         let mut gated = setup(vec![("Speakers", 0, 0, false)]);
         gated.gate = Some(vec!["Run it once.".into()]);
         assert!(rail_rows(Some(&gated), false).iter().all(|r| !r.enabled));
-        // A game with a few choices: the same 13 rows, those it has live and in place, the rest N/A.
+        // A game with a few choices: the same 15 rows, those it has live and in place, the rest N/A.
         let some = rail_rows(Some(&setup(vec![("Speakers", 1, 0, false)])), false);
-        assert_eq!(some.len(), 13);
+        assert_eq!(some.len(), 15);
         let speakers = some.iter().position(|r| r.title == "Speakers").unwrap();
         assert_eq!(speakers, 8);
         assert!(
@@ -421,6 +691,6 @@ mod tests {
         assert_eq!(some[0].value, "N/A");
         // A row the list doesn't know is kept, after the others.
         let odd = rail_rows(Some(&setup(vec![("Brand new", 0, 0, false)])), false);
-        assert_eq!((odd.len(), odd[13].title.as_str()), (14, "Brand new"));
+        assert_eq!((odd.len(), odd[15].title.as_str()), (16, "Brand new"));
     }
 }

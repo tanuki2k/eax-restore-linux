@@ -1,7 +1,7 @@
 // A look-alike of screens/GameDetail.svelte, GameHero.svelte and AboutCard.svelte. So far: the
 // header, the hero with its facts, the tab row, and the Overview and Sources tabs.
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Ico, Card, IconButton, Btn, Row, Select } from "common.slint";
+import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented } from "common.slint";
 
 // One line of the hero's facts: its label, its value, a quieter note after the value, and the
 // rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
@@ -55,6 +55,30 @@ export struct RailLine {
     changed: bool,
     // A real choice; a placeholder is greyed and doesn't open anything.
     enabled: bool,
+    // The tab a click opens.
+    tab: string,
+}
+
+// What a setting edits: the file, where it is, and the lines (joined with newlines).
+export struct SettingFile {
+    name: string,
+    place: string,
+    lines: string,
+}
+
+// One setting on the Game settings or Optional tab. `switch` is whether the install knows it (it has a
+// toggle); `status` says why the toggle is off limits when it is.
+export struct SettingItem {
+    title: string,
+    badges: [string],
+    reason: string,
+    follow-up: string,
+    code: string,
+    files: [SettingFile],
+    switch: bool,
+    ticked: bool,
+    tickable: bool,
+    status: string,
 }
 
 export struct GameTab {
@@ -482,6 +506,155 @@ component StatusBox inherits Rectangle {
 }
 
 // The install card beside the page: what the install will use, and the button that starts it.
+// components/SettingList.svelte: one setting, with its badges, why, what to do before playing, what it edits
+// and (when the install knows it) a switch.
+component SettingView inherits VerticalLayout {
+    in property <SettingItem> item;
+    in property <bool> first;
+    callback toggled();
+    property <bool> open;
+    spacing: 3px;
+    if !root.first: Rectangle {
+        height: 1px;
+        background: Theme.line;
+    }
+    if !root.first: Rectangle {
+        height: 9px;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.item.title;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 500;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+        if root.item.switch && !root.item.tickable: Text {
+            text: root.item.status;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        if root.item.switch: Rectangle {
+            width: sw.width;
+            opacity: root.item.tickable ? 1 : 0.45;
+            sw := Toggle {
+                checked: root.item.ticked;
+                toggled => {
+                    if (root.item.tickable) {
+                        root.toggled();
+                    }
+                }
+            }
+        }
+    }
+    if root.item.badges.length > 0: HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        for b in root.item.badges: Rectangle {
+            height: 22px;
+            width: bt.preferred-width + 16px;
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Theme.line;
+            bt := Text {
+                text: b;
+                color: Theme.mute;
+                font-size: 12px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if root.item.reason != "": Text {
+        text: root.item.reason;
+        color: Theme.mute;
+        font-size: 14px;
+        wrap: word-wrap;
+    }
+    if root.item.follow-up != "": Text {
+        text: "Before you play: " + root.item.follow-up;
+        color: Theme.text;
+        font-size: 14px;
+        wrap: word-wrap;
+    }
+    if root.item.code != "": Rectangle {
+        background: Theme.bg;
+        border-radius: 8px;
+        height: ct.preferred-height + 20px;
+        ct := Text {
+            x: 12px;
+            y: 10px;
+            width: parent.width - 24px;
+            text: root.item.code;
+            color: Theme.text;
+            font-family: "monospace";
+            font-size: 12.5px;
+            wrap: word-wrap;
+        }
+    }
+    if root.item.files.length > 0: Rectangle {
+        height: 24px;
+        TouchArea {
+            width: lbl.preferred-width + 20px;
+            mouse-cursor: pointer;
+            clicked => {
+                root.open = !root.open;
+            }
+        }
+        lbl := Text {
+            x: 0px;
+            text: (root.open ? "⌄ " : "› ") + "What it edits";
+            color: Theme.mute;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+    }
+    if root.open: VerticalLayout {
+        spacing: 4px;
+        for f in root.item.files: VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: f.place == "" ? f.name : f.name + "   " + f.place;
+                color: Theme.text;
+                font-family: "monospace";
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+            Rectangle {
+                background: Theme.bg;
+                border-radius: 8px;
+                height: lt.preferred-height + 20px;
+                lt := Text {
+                    x: 12px;
+                    y: 10px;
+                    width: parent.width - 24px;
+                    text: f.lines;
+                    color: Theme.text;
+                    font-family: "monospace";
+                    font-size: 12.5px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
+component SettingList inherits VerticalLayout {
+    in property <[SettingItem]> items;
+    callback toggled(string, bool);
+    for it[i] in root.items: SettingView {
+        item: it;
+        first: i == 0;
+        toggled => {
+            root.toggled(it.title, !it.ticked);
+        }
+    }
+}
+
 component Rail inherits Card {
     in property <string> message;
     in property <bool> error;
@@ -489,7 +662,7 @@ component Rail inherits Card {
     in property <bool> loading;
     in property <[RailLine]> lines;
     in property <string> action;
-    callback line-clicked();
+    callback line-clicked(string);
     VerticalLayout {
         spacing: 4px;
         Text {
@@ -520,7 +693,7 @@ component Rail inherits Card {
                         enabled: l.enabled;
                         mouse-cursor: l.enabled ? pointer : default;
                         clicked => {
-                            root.line-clicked();
+                            root.line-clicked(l.tab);
                         }
                     }
                     HorizontalLayout {
@@ -624,6 +797,12 @@ export component GamePage inherits Rectangle {
     in property <string> setup-message;
     in property <[string]> setup-gate;
     in property <[ChoiceSection]> sections;
+    in property <[SettingItem]> audio;
+    in property <[SettingItem]> optional;
+    // The sound log: -1 when the game has no switch for it, 0 off, 1 on.
+    in property <int> sound-log: -1;
+    in property <bool> sound-levels;
+    in property <int> sound-level;
     in property <[RailLine]> rail-lines;
     in property <string> rail-action;
     // What the rail says above its rows, when something is worth saying.
@@ -633,6 +812,9 @@ export component GamePage inherits Rectangle {
     in property <length> page-width: 1000px;
     property <bool> wide: root.page-width > 900px;
     callback choice-picked(string, int);
+    callback tick-toggled(string, bool);
+    callback sound-log-toggled(bool);
+    callback sound-level-picked(int);
     callback open-folder(int);
     callback close();
     callback recheck();
@@ -882,6 +1064,57 @@ export component GamePage inherits Rectangle {
                                     }
                                 }
                             }
+                            if root.sound-log >= 0: Card {
+                                VerticalLayout {
+                                    Text {
+                                        text: "Sound logging";
+                                        color: Theme.text;
+                                        font-size: 15px;
+                                        font-weight: 600;
+                                    }
+                                    Rectangle {
+                                        height: 6px;
+                                    }
+                                    Row {
+                                        first: true;
+                                        label: "Sound logging";
+                                        hint: "The sound log, dsoal.log, is written to the game's folder each time the game starts. It's mainly for bug reports.";
+                                        hint-longest: "The sound log, dsoal.log, is written to the game's folder each time the game starts. It's mainly for bug reports.";
+                                        Toggle {
+                                            checked: root.sound-log == 1;
+                                            toggled => {
+                                                root.sound-log-toggled(root.sound-log != 1);
+                                            }
+                                        }
+                                    }
+                                    if root.sound-log == 1 && root.sound-levels: Row {
+                                        label: "Log level";
+                                        Segmented {
+                                            options: ["Basic", "Full"];
+                                            selected: root.sound-level;
+                                            picked(i) => {
+                                                root.sound-level-picked(i);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if root.tabs.length > 0 && root.active == "audio": Card {
+                        SettingList {
+                            items: root.audio;
+                            toggled(title, on) => {
+                                root.tick-toggled(title, on);
+                            }
+                        }
+                    }
+                    if root.tabs.length > 0 && root.active == "optional": Card {
+                        SettingList {
+                            items: root.optional;
+                            toggled(title, on) => {
+                                root.tick-toggled(title, on);
+                            }
                         }
                     }
                     if root.tabs.length > 0 && root.active == "checks": Card {
@@ -1027,8 +1260,8 @@ export component GamePage inherits Rectangle {
                         loading: root.rail-loading;
                         lines: root.rail-lines;
                         action: root.rail-action;
-                        line-clicked => {
-                            root.active = "restore";
+                        line-clicked(tab) => {
+                            root.active = tab;
                         }
                     }
                 }
@@ -1046,8 +1279,8 @@ export component GamePage inherits Rectangle {
                 loading: root.rail-loading;
                 lines: root.rail-lines;
                 action: root.rail-action;
-                line-clicked => {
-                    root.active = "restore";
+                line-clicked(tab) => {
+                    root.active = tab;
                 }
             }
         }

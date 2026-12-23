@@ -7,10 +7,10 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton } from "common.slint";
-import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
-export { CheckRow, ChoiceRow, ChoiceSection, RailLine, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+export { CheckRow, ChoiceRow, ChoiceSection, RailLine, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -658,6 +658,11 @@ export component App inherits Window {
     in-out property <string> g-setup-message;
     in-out property <[string]> g-setup-gate;
     in-out property <[ChoiceSection]> g-sections;
+    in-out property <[SettingItem]> g-audio;
+    in-out property <[SettingItem]> g-optional;
+    in-out property <int> g-sound-log: -1;
+    in-out property <bool> g-sound-levels;
+    in-out property <int> g-sound-level;
     in-out property <[RailLine]> g-rail-lines;
     in-out property <string> g-rail-action;
     in-out property <string> g-rail-message;
@@ -689,6 +694,9 @@ export component App inherits Window {
     callback g-recheck();
     callback g-open-folder(int);
     callback g-choice(string, int);
+    callback g-tick(string, bool);
+    callback g-sound-log-set(bool);
+    callback g-sound-level-set(int);
     callback g-close();
     callback g-source-clicked(int);
     // The two search boxes' text, kept here so it survives a visit to another screen.
@@ -1277,12 +1285,26 @@ export component App inherits Window {
             setup-message: root.g-setup-message;
             setup-gate: root.g-setup-gate;
             sections: root.g-sections;
+            audio: root.g-audio;
+            optional: root.g-optional;
+            sound-log: root.g-sound-log;
+            sound-levels: root.g-sound-levels;
+            sound-level: root.g-sound-level;
             rail-lines: root.g-rail-lines;
             rail-action: root.g-rail-action;
             rail-message: root.g-rail-message;
             rail-loading: root.g-rail-loading;
             choice-picked(kind, i) => {
                 root.g-choice(kind, i);
+            }
+            tick-toggled(title, on) => {
+                root.g-tick(title, on);
+            }
+            sound-log-toggled(on) => {
+                root.g-sound-log-set(on);
+            }
+            sound-level-picked(i) => {
+                root.g-sound-level-set(i);
             }
             open-folder(which) => {
                 root.g-open-folder(which);
