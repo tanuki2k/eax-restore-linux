@@ -768,6 +768,12 @@ export component App inherits Window {
     in-out property <string> g-del-working: "Deleting…";
     in-out property <[DelRow]> g-del-rows;
     in-out property <string> cache-note;
+    in-out property <string> art-note;
+    in-out property <string> art-error;
+    in-out property <bool> art-key-saved;
+    callback save-art-key(string);
+    callback remove-art-key();
+    callback open-key-page();
     in-out property <string> place-error;
     callback open-place(string);
     callback open-releases();
@@ -1474,6 +1480,18 @@ export component App inherits Window {
             cache-items: root.cache-items;
             cache-total: root.cache-total;
             cache-note: root.cache-note;
+            art-note <=> root.art-note;
+            art-error: root.art-error;
+            key-saved <=> root.art-key-saved;
+            save-key(k) => {
+                root.save-art-key(k);
+            }
+            remove-key => {
+                root.remove-art-key();
+            }
+            open-key-page => {
+                root.open-key-page();
+            }
             place-error: root.place-error;
             open-place(p) => {
                 root.open-place(p);

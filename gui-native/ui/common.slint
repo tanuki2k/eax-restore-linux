@@ -593,3 +593,40 @@ export component IconButton inherits Rectangle {
         shown: fs.has-focus;
     }
 }
+
+export component LinkText inherits Rectangle {
+    in property <int> tier: 1;
+    in property <string> text;
+    callback clicked();
+    height: t.preferred-height;
+    t := Text {
+        x: 0px;
+        width: parent.width;
+        horizontal-alignment: left;
+        text: root.text;
+        color: ta.has-hover ? Theme.text : Theme.blue;
+        font-size: 14px;
+        wrap: word-wrap;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: root.tier >= Locks.top;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 3px;
+        shown: fs.has-focus;
+    }
+}

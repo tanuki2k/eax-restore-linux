@@ -403,22 +403,49 @@ fn cover_check_due(done: &std::sync::atomic::AtomicBool, forced: bool) -> bool {
 
 static COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// "Found 2 covers.", as the web window words it after a key is saved.
+fn covers_found(n: usize) -> String {
+    match n {
+        0 => "No covers found.".into(),
+        1 => "Found 1 cover.".into(),
+        n => format!("Found {n} covers."),
+    }
+}
+
 /// Downloads covers for games no launcher has art for (a game Heroic or GOG lists, or one not on this PC), as the
 /// web window does once its list is up, then redraws the grid if any arrived. Uses the saved SteamGridDB key.
-fn check_covers(weak: slint::Weak<App>, forced: bool) {
+/// `report` says how many it found in Settings' Artwork card, for a key the player just saved.
+fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
     if !cover_check_due(&COVERS_CHECKED, forced) {
         return;
     }
     std::thread::spawn(move || {
         // One download job at a time: a second would repeat the first's downloads.
         static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let Ok(_one) = BUSY.try_lock() else { return };
+        let Ok(_one) = BUSY.try_lock() else {
+            if report {
+                let _ = weak.upgrade_in_event_loop(|a| a.set_art_note(covers_found(0).into()));
+            }
+            return;
+        };
         let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
         let key = backend::artkey::load(&prefs_file(&home()));
         let auth = key
             .as_deref()
             .map(|k| (k, &backend::artwork::curl_auth as backend::artwork::GetAuth));
-        match backend::state::fetch_covers(&home(), db.as_deref(), &backend::artwork::curl, auth) {
+        let result =
+            backend::state::fetch_covers(&home(), db.as_deref(), &backend::artwork::curl, auth);
+        if report {
+            let (note, error) = match &result {
+                Ok(n) => (covers_found(*n), String::new()),
+                Err(why) => (String::new(), why.clone()),
+            };
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                a.set_art_note(note.into());
+                a.set_art_error(error.into());
+            });
+        }
+        match result {
             Ok(n) if n > 0 => {
                 SCAN.forget();
                 let _ = weak.upgrade_in_event_loop(|a| load_library(a.as_weak()));
@@ -2178,7 +2205,7 @@ fn main() {
 
     // Each cover arrives as it's ready and a timer regroups at most ten times a second while they do.
     load_library(app.as_weak());
-    check_covers(app.as_weak(), false);
+    check_covers(app.as_weak(), false, false);
 
     // The saved lookup is there at once; GitHub's replaces it when it lands (the lookup keeps itself for an hour).
     *lock(&BUILDS) = eax_restore::build_choice::saved(&home());
@@ -2638,6 +2665,56 @@ fn main() {
         };
         a.set_place_error(result.err().unwrap_or_default().into());
     });
+    app.set_art_key_saved(backend::artkey::load(&prefs_file(&home())).is_some());
+    let weak = app.as_weak();
+    app.on_save_art_key(move |key| {
+        let Some(a) = weak.upgrade() else { return };
+        a.set_art_error("".into());
+        let file = prefs_file(&home());
+        match backend::artkey::save(&file, &key) {
+            Err(why) => {
+                a.set_art_note("".into());
+                a.set_art_error(why.into());
+            }
+            Ok(()) => {
+                a.set_art_key_saved(backend::artkey::load(&file).is_some());
+                if key.trim().is_empty() {
+                    return;
+                }
+                // Covers a past search found nothing for may turn up with the key.
+                backend::artwork::forget_misses(&home());
+                a.set_art_note("Key saved. Looking for covers…".into());
+                check_covers(weak.clone(), true, true);
+            }
+        }
+    });
+    let weak = app.as_weak();
+    app.on_remove_art_key(move || {
+        let Some(a) = weak.upgrade() else { return };
+        match backend::artkey::save(&prefs_file(&home()), "") {
+            Err(why) => a.set_art_error(why.into()),
+            Ok(()) => {
+                a.set_art_error("".into());
+                a.set_art_key_saved(false);
+                a.set_art_note("Key removed.".into());
+            }
+        }
+    });
+    let weak = app.as_weak();
+    app.on_open_key_page(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let result = backend::folder::open_target(std::ffi::OsStr::new(
+            "https://www.steamgriddb.com/profile/preferences/api",
+        ));
+        a.set_art_error(
+            if result.is_err() {
+                "Couldn't open the SteamGridDB page. Is a web browser installed?"
+            } else {
+                ""
+            }
+            .into(),
+        );
+    });
     let weak = app.as_weak();
     app.on_open_releases(move || {
         let Some(a) = weak.upgrade() else { return };
@@ -2663,7 +2740,7 @@ fn main() {
     let weak = app.as_weak();
     app.on_refresh_clicked(move || {
         load_library(weak.clone());
-        check_covers(weak.clone(), true);
+        check_covers(weak.clone(), true, false);
     });
     let weak = app.as_weak();
     app.on_star_clicked(move |key| {
@@ -2737,6 +2814,13 @@ mod tests {
         assert_eq!((img.width(), img.height()), (4, 6));
         assert!(open_image(&dir.join("missing")).is_none());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn covers_found_reads_as_the_web_says_it() {
+        assert_eq!(covers_found(0), "No covers found.");
+        assert_eq!(covers_found(1), "Found 1 cover.");
+        assert_eq!(covers_found(7), "Found 7 covers.");
     }
 
     #[test]

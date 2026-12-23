@@ -1,6 +1,6 @@
 // A look-alike of screens/Settings.svelte and the setting components it holds.
 import { ScrollView, AboutSlint } from "std-widgets.slint";
-import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row, KeyRing, Locks } from "common.slint";
+import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row, KeyRing, Locks, LinkText } from "common.slint";
 
 export struct SettingRow {
     title: string,
@@ -298,8 +298,12 @@ export component SettingsPage inherits Rectangle {
     property <bool> asking: false;
     property <bool> editor-on: false;
     property <bool> use-clone: false;
-    property <string> art-note: "";
-    property <bool> key-saved: false;
+    in-out property <string> art-note;
+    in property <string> art-error;
+    in-out property <bool> key-saved;
+    callback save-key(string);
+    callback remove-key();
+    callback open-key-page();
     // The width of the page, from the window (the page's own width follows its content).
     in property <length> page-width: 900px;
     property <bool> narrow: root.page-width < 700px;
@@ -457,12 +461,10 @@ export component SettingsPage inherits Rectangle {
                                     disabled: !root.key-saved && key.text == "";
                                     clicked => {
                                         if (root.key-saved && key.text == "") {
-                                            root.key-saved = false;
-                                            root.art-note = "Key removed.";
+                                            root.remove-key();
                                         } else {
-                                            root.key-saved = true;
+                                            root.save-key(key.text);
                                             key.text = "";
-                                            root.art-note = "Key saved (kept in this window only).";
                                         }
                                     }
                                 }
@@ -476,11 +478,26 @@ export component SettingsPage inherits Rectangle {
                                 font-size: 12.5px;
                                 wrap: word-wrap;
                             }
+                            Rectangle {
+                                height: 6px;
+                            }
+                            LinkText {
+                                text: "Get a free key from SteamGridDB";
+                                clicked => {
+                                    root.open-key-page();
+                                }
+                            }
                         }
                         if root.art-note != "": Text {
                             text: root.art-note;
                             color: Theme.mute;
                             font-size: 14px;
+                        }
+                        if root.art-error != "": Text {
+                            text: root.art-error;
+                            color: Theme.red;
+                            font-size: 14px;
+                            wrap: word-wrap;
                         }
                     }
 
