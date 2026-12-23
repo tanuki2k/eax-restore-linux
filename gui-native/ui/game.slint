@@ -1267,10 +1267,13 @@ export component GamePage inherits Rectangle {
                 }
             }
         }
-        // Outside the scrolling part, so it stays where it is while the page moves.
-        if root.wide: Rectangle {
+        // Beside the page's own scrolling, so it stays where it is while the page moves; it scrolls on its own
+        // when the window is too short for all its rows.
+        if root.wide: ScrollView {
             width: 320px + 28px;
-            Rail {
+            content-width: 320px + 28px;
+            content-height: rl.preferred-height + 48px;
+            rl := Rail {
                 x: 0px;
                 y: 24px;
                 width: 320px;

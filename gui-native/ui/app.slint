@@ -1274,7 +1274,12 @@ export component App inherits Window {
     // 92% of the window at most), which stays where it was behind it. Escape closes it; the backdrop doesn't.
     if root.g-open: Rectangle {
         background: #0000008c;
-        TouchArea { }
+        // Takes the wheel too, so a page too short to scroll doesn't scroll the library behind it.
+        TouchArea {
+            scroll-event(e) => {
+                return accept;
+            }
+        }
         FocusScope {
             init => {
                 self.focus();
