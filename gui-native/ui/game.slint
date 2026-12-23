@@ -1,7 +1,7 @@
 // A look-alike of screens/GameDetail.svelte, GameHero.svelte and AboutCard.svelte. So far: the
 // header, the hero with its facts, the tab row, and the Overview and Sources tabs.
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented } from "common.slint";
+import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField } from "common.slint";
 
 // One line of the hero's facts: its label, its value, a quieter note after the value, and the
 // rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
@@ -110,6 +110,12 @@ export struct UninstallOpt {
     id: string,
     label: string,
     on: bool,
+}
+
+// One line of the Delete prefix dialog's second step, and whether it is a warning.
+export struct DelNote {
+    text: string,
+    warn: bool,
 }
 
 export struct GameTab {
@@ -1007,6 +1013,150 @@ export component RunPage inherits Rectangle {
     }
 }
 
+// components/PrefixDialog.svelte over ui/TypedConfirm.svelte: what goes, what that means, then typing the name.
+export component PrefixDialog inherits Rectangle {
+    in-out property <int> step: 1;
+    // 0 checking, 1 plan read, 2 couldn't read it.
+    in property <int> state;
+    in property <string> title;
+    in property <string> path;
+    in property <string> blocked;
+    in property <[DelNote]> notes;
+    in property <bool> can;
+    in property <bool> busy;
+    in property <string> error;
+    in property <string> name;
+    in property <bool> confirmed;
+    in-out property <string> typed;
+    callback cancel();
+    callback confirm();
+    // The step buttons appear under the pointer, so a double-click mustn't skip past the warnings.
+    property <bool> armed: true;
+    Timer {
+        interval: 400ms;
+        running: !root.armed;
+        triggered => {
+            root.armed = true;
+        }
+    }
+    background: #000000a0;
+    TouchArea {
+        scroll-event(e) => {
+            return accept;
+        }
+    }
+    Rectangle {
+        width: min(500px, root.width * 0.92);
+        height: lay.preferred-height;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.line-strong;
+        background: Theme.panel;
+        lay := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 17px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            if root.step == 1 || !root.can: VerticalLayout {
+                spacing: 10px;
+                if root.state == 0: Text {
+                    text: "Checking the prefix…";
+                    color: Theme.mute;
+                    font-size: 14px;
+                }
+                if root.state == 1 && root.path != "": Text {
+                    text: root.path;
+                    color: Theme.text;
+                    font-family: "monospace";
+                    font-size: 12.5px;
+                    wrap: word-wrap;
+                }
+                if root.state == 1 && root.blocked != "": Text {
+                    text: root.blocked;
+                    color: Theme.text;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+            }
+            if root.step == 2 && root.can: VerticalLayout {
+                spacing: 10px;
+                for n in root.notes: Text {
+                    text: n.text;
+                    color: n.warn ? Theme.warn : Theme.text;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+            }
+            if root.step == 3 && root.can: VerticalLayout {
+                spacing: 6px;
+                Text {
+                    text: "Type  " + root.name + "  to confirm.";
+                    color: Theme.text;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                TextField {
+                    text <=> root.typed;
+                    accepted(t) => {
+                        if (root.confirmed && !root.busy) {
+                            root.confirm();
+                        }
+                    }
+                    init => {
+                        self.focus();
+                    }
+                }
+            }
+            if root.error != "": Text {
+                text: root.error;
+                color: Theme.red;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Rectangle {
+                    width: cb.width;
+                    height: cb.height;
+                    opacity: root.busy ? 0.5 : 1;
+                    cb := Btn {
+                        text: root.can ? "Cancel" : "Close";
+                        clicked => {
+                            if (!root.busy) {
+                                root.cancel();
+                            }
+                        }
+                    }
+                }
+                if root.can && root.state == 1 && root.step < 3: Btn {
+                    text: root.step == 1 ? "I want to delete this prefix" : "I understand what will be deleted";
+                    kind: 2;
+                    clicked => {
+                        if (root.armed) {
+                            root.step += 1;
+                            root.armed = false;
+                        }
+                    }
+                }
+                if root.can && root.step == 3: Btn {
+                    text: root.busy ? "Deleting…" : "Delete prefix";
+                    kind: 2;
+                    disabled: root.busy || !root.confirmed;
+                    clicked => {
+                        root.confirm();
+                    }
+                }
+            }
+        }
+    }
+}
+
 component GoodToKnow inherits Card {
     in property <[string]> tips: ["Nothing changes until you press Install or Apply changes.", "A file this replaces is backed up first, with the date in its name.", "Uninstall, from the game's profile, removes the installed files and puts the originals back."];
     VerticalLayout {
@@ -1579,6 +1729,8 @@ export component GamePage inherits Rectangle {
     in property <[CheckRow]> checks;
     in property <string> folder;
     in property <string> prefix;
+    // Said under the Files tab's prefix once it has been deleted.
+    in property <string> prefix-note;
     in property <string> open-error;
     // The install: 0 nothing to choose for, 1 opening, 2 open, 3 couldn't open.
     in property <int> setup-state;
@@ -1606,6 +1758,7 @@ export component GamePage inherits Rectangle {
     callback sound-log-toggled(bool);
     callback sound-level-picked(int);
     callback review-clicked();
+    callback delete-prefix-clicked();
     callback uninstall-clicked();
     callback open-folder(int);
     callback close();
@@ -2020,12 +2173,30 @@ export component GamePage inherits Rectangle {
                                         root.open-folder(2);
                                     }
                                 }
+                                if root.prefix != "": Rectangle {
+                                    height: 40px;
+                                    Btn {
+                                        x: 0px;
+                                        y: 6px;
+                                        text: "Delete prefix";
+                                        kind: 2;
+                                        clicked => {
+                                            root.delete-prefix-clicked();
+                                        }
+                                    }
+                                }
                                 if root.prefix == "": Text {
                                     text: root.box-shown ? "Not created yet, so launch the game once and close it." : "";
                                     color: Theme.mute;
                                     font-size: 14px;
                                     wrap: word-wrap;
                                 }
+                            }
+                            if root.prefix-note != "": Text {
+                                text: root.prefix-note;
+                                color: Theme.text;
+                                font-size: 14px;
+                                wrap: word-wrap;
                             }
                         }
                     }

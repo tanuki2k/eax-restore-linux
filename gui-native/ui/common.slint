@@ -237,6 +237,7 @@ export component TextField inherits Rectangle {
     in-out property <string> text <=> ti.text;
     callback edited(string);
     callback accepted(string);
+    forward-focus: ti;
     height: 34px;
     min-width: 160px;
     border-radius: 8px;

@@ -26,6 +26,7 @@ use std::time::{Duration, Instant};
 
 mod editor;
 mod game_page;
+mod prefix_dialog;
 mod run_page;
 mod status_box;
 mod themes;
@@ -955,6 +956,7 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     a.set_g_grad_b(hsl(meta.hue, 0.35, 0.09));
     a.set_g_active("overview".into());
     a.set_g_open_error("".into());
+    a.set_g_prefix_note("".into());
     let needs = status_box::needs_check(meta.rating, meta.status);
     // An answer from a hover, or an earlier visit, is shown at once; it is read again below if it is old.
     let known = if needs {
@@ -2238,6 +2240,114 @@ fn main() {
                 match r {
                     Ok(u) => show_uninstall(&a, &u),
                     Err(why) => a.set_g_review_error_action(why.into()),
+                }
+            });
+        });
+    });
+    app.on_g_name_matches(|typed| {
+        GAME.with(|g| {
+            g.borrow()
+                .detail
+                .as_ref()
+                .is_some_and(|d| prefix_dialog::name_matches(typed.as_str(), &d.name))
+        })
+    });
+    let weak = app.as_weak();
+    app.on_g_prefix_delete(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let (key, name) = GAME.with(|g| {
+            let g = g.borrow();
+            (
+                g.key.clone(),
+                g.detail
+                    .as_ref()
+                    .map(|d| d.name.clone())
+                    .unwrap_or_default(),
+            )
+        });
+        a.set_g_del_title(prefix_dialog::title(&name).into());
+        a.set_g_del_name(name.as_str().into());
+        a.set_g_del_typed("".into());
+        a.set_g_del_error("".into());
+        a.set_g_del_busy(false);
+        a.set_g_del_state(0);
+        a.set_g_del_step(1);
+        a.set_g_del_can(true);
+        a.set_g_del_open(true);
+        let weak = weak.clone();
+        std::thread::spawn(move || {
+            let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+            let plan = SCAN.entry(&home(), db.as_deref(), &key).and_then(|entry| {
+                let all = SCAN.all(&home(), db.as_deref())?;
+                Ok(backend::prefix_reset::plan(&home(), &entry, &all))
+            });
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                if GAME.with(|g| g.borrow().key != key) {
+                    return;
+                }
+                match plan {
+                    Ok(p) => {
+                        let (path, blocked) = prefix_dialog::first(&p);
+                        a.set_g_del_can(p.blocked.is_none());
+                        a.set_g_del_path(path.into());
+                        a.set_g_del_blocked(blocked.into());
+                        a.set_g_del_notes(ModelRc::new(VecModel::from(
+                            prefix_dialog::second(&p)
+                                .into_iter()
+                                .map(|(text, warn)| DelNote {
+                                    text: text.into(),
+                                    warn,
+                                })
+                                .collect::<Vec<_>>(),
+                        )));
+                        a.set_g_del_state(1);
+                    }
+                    Err(why) => {
+                        a.set_g_del_can(false);
+                        a.set_g_del_blocked(why.into());
+                        a.set_g_del_state(1);
+                    }
+                }
+            });
+        });
+    });
+    let weak = app.as_weak();
+    app.on_g_prefix_delete_confirm(move || {
+        let Some(a) = weak.upgrade() else { return };
+        if a.get_g_del_busy() {
+            return;
+        }
+        let (key, name) = GAME.with(|g| {
+            let g = g.borrow();
+            (
+                g.key.clone(),
+                g.detail.as_ref().map(|d| d.name.clone()).unwrap_or_default(),
+            )
+        });
+        a.set_g_del_busy(true);
+        a.set_g_del_error("".into());
+        let weak = weak.clone();
+        std::thread::spawn(move || {
+            let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+            // An install or removal under way is writing into a prefix.
+            let result = if backend::runner::run_in_progress(&RUN) {
+                Err("An install or removal is still running. Wait for it to finish, then try again.".to_string())
+            } else {
+                SCAN.entry(&home(), db.as_deref(), &key)
+                    .and_then(|entry| backend::prefix_reset::delete(&home(), &entry))
+            };
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                a.set_g_del_busy(false);
+                match result {
+                    Err(why) => a.set_g_del_error(why.into()),
+                    Ok(()) => {
+                        a.set_g_del_open(false);
+                        if GAME.with(|g| g.borrow().key == key) {
+                            a.set_g_prefix_note(prefix_dialog::done(&name).into());
+                            // The checks read the prefix: what they say has changed.
+                            a.invoke_g_recheck();
+                        }
+                    }
                 }
             });
         });
