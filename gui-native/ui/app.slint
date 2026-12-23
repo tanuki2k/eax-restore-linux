@@ -76,6 +76,7 @@ export struct EdListRow {
 global Pulse {
     in-out property <float> v: 1;
     in-out property <bool> busy;
+    in-out property <bool> ed-busy;
 }
 
 // A cover. A muted one is the colour picture stacked over a grey copy (see `cover_buffer`); it shows the grey and fades
@@ -430,7 +431,7 @@ component CardView inherits Rectangle {
                 width: parent.width;
                 height: root.ah;
                 background: @linear-gradient(160deg, card.grad-a, card.grad-b);
-                opacity: Pulse.busy && !card.editor ? Pulse.v : 1;
+                opacity: (card.editor ? Pulse.ed-busy : Pulse.busy) ? Pulse.v : 1;
             }
 
             if card.via != "": Rectangle {
@@ -1857,17 +1858,24 @@ export component App inherits Window {
     in-out property <bool> refreshing;
     // The cover download is running. Placeholders pulse while it, or the reload after it, is.
     in-out property <bool> art-busy;
+    in-out property <bool> ed-art-busy;
     property <bool> art-loading: root.art-busy || root.refreshing;
+    property <bool> any-loading: root.art-loading || root.ed-art-busy;
     changed art-loading => {
         Pulse.busy = root.art-loading;
-        if (!root.art-loading) {
+    }
+    changed ed-art-busy => {
+        Pulse.ed-busy = root.ed-art-busy;
+    }
+    changed any-loading => {
+        if (!root.any-loading) {
             Pulse.v = 1;
         }
     }
     property <int> pulse-tick;
     Timer {
         interval: 40ms;
-        running: root.art-loading;
+        running: root.any-loading;
         triggered => {
             root.pulse-tick += 1;
             Pulse.v = 0.8 + 0.2 * Math.cos(root.pulse-tick * 40 / 2400 * 1turn);

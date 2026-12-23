@@ -96,6 +96,8 @@ struct EdItem {
     profile: std::rc::Rc<editor::Profile>,
     cover: Option<SharedPixelBuffer<Rgba8Pixel>>,
     hue: f32,
+    /// Set when a reload gave this profile a cover it lacked, so its card fades it in.
+    arrived: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -569,6 +571,134 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
     });
 }
 
+static ED_COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The web editor's cover download (`fetchEditorCovers`): once a session, for the profiles with no cover on disk.
+/// The list reloads when any arrive, and the placeholders pulse until then.
+fn check_ed_covers(weak: slint::Weak<App>) {
+    if !cover_check_due(&ED_COVERS_CHECKED, false) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let home = home();
+        let cfg = prefs_file(&home);
+        // Editor mode off (or no folder) has no profiles to look for.
+        if !backend::editor_commands::get_editor(&cfg, &home).enabled {
+            return;
+        }
+        let _ = weak.upgrade_in_event_loop(|a| a.set_ed_art_busy(true));
+        let key = backend::artkey::load(&cfg);
+        let auth = key
+            .as_deref()
+            .map(|k| (k, &backend::artwork::curl_auth as backend::artwork::GetAuth));
+        let found =
+            backend::editor_commands::fetch_covers(&cfg, &home, &backend::artwork::curl, auth);
+        match &found {
+            Ok(n) => eprintln!("editor covers: {n} new"),
+            Err(why) => eprintln!("The editor's cover download failed: {why}"),
+        }
+        let fetched = matches!(found, Ok(n) if n > 0);
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            if fetched {
+                load_editor(a.as_weak());
+            }
+            a.set_ed_art_busy(false);
+        });
+    });
+}
+
+/// Reads the Profile editor's profiles and decodes their covers off the window's thread, like the Library's.
+/// EAX_NATIVE_ED_COPIES=5 repeats the list, to see how scrolling holds up with a few thousand cards.
+fn load_editor(weak: slint::Weak<App>) {
+    std::thread::spawn(move || {
+        let home = home();
+        let t = Instant::now();
+        // As the web's editor page does: the first open fetches the app's own copy of the game files, if that's what is edited.
+        let cfg = prefs_file(&home);
+        if backend::editor_commands::get_editor(&cfg, &home).enabled {
+            if let Err(why) =
+                backend::editor_commands::prepare(&cfg, &home, &backend::editor::files::curl)
+            {
+                eprintln!("editor: {why}");
+            }
+        }
+        let (loaded, note) = match backend::editor_commands::games(&cfg, &home) {
+            Ok(rows) => (editor::from_rows(rows), String::new()),
+            Err(why) => (Vec::new(), why),
+        };
+        let copies = std::env::var("EAX_NATIVE_ED_COPIES")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(1)
+            .max(1);
+        eprintln!(
+            "editor: {} profiles in {:?} (x{copies})",
+            loaded.len(),
+            t.elapsed()
+        );
+        // Cover paths first, then every distinct file decoded once, in parallel.
+        let paths: Vec<Option<PathBuf>> = loaded
+            .iter()
+            .map(|p| editor::cover(&home, p, |id| cover_path(&home, id)))
+            .collect();
+        let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let bufs: Vec<std::sync::Mutex<Option<SharedPixelBuffer<Rgba8Pixel>>>> =
+            loaded.iter().map(|_| std::sync::Mutex::new(None)).collect();
+        std::thread::scope(|sc| {
+            for w in 0..workers {
+                let (loaded, paths, bufs) = (&loaded, &paths, &bufs);
+                sc.spawn(move || {
+                    for i in (w..loaded.len()).step_by(workers) {
+                        if let Some(p) = &paths[i] {
+                            *bufs[i].lock().unwrap() = ed_thumb(p, loaded[i].draft);
+                        }
+                    }
+                });
+            }
+        });
+        let covers: Vec<Option<SharedPixelBuffer<Rgba8Pixel>>> =
+            bufs.into_iter().map(|m| m.into_inner().unwrap()).collect();
+        eprintln!(
+            "editor: {} covers ready at {:?}",
+            covers.iter().flatten().count(),
+            t.elapsed()
+        );
+        let plain: Vec<(editor::Profile, Option<SharedPixelBuffer<Rgba8Pixel>>)> =
+            loaded.into_iter().zip(covers).collect();
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            a.set_ed_note(note.into());
+            ED.with(|e| {
+                let mut e = e.borrow_mut();
+                // A reload (after the download) fades in only the covers that weren't there before.
+                let had: std::collections::HashSet<(String, bool)> = e
+                    .items
+                    .iter()
+                    .filter(|i| i.cover.is_some())
+                    .map(|i| (i.profile.name.clone(), i.profile.draft))
+                    .collect();
+                let first = e.items.is_empty();
+                e.items.clear();
+                let now = Instant::now();
+                for _ in 0..copies {
+                    for (p, c) in &plain {
+                        let profile = std::rc::Rc::new(p.clone());
+                        let new =
+                            c.is_some() && !first && !had.contains(&(p.name.clone(), p.draft));
+                        e.items.push(EdItem {
+                            hue: hue(&p.name),
+                            profile,
+                            cover: c.clone(),
+                            arrived: new.then_some(now),
+                        });
+                    }
+                }
+                e.dirty = true;
+            });
+            regroup_ed(&a);
+        });
+    });
+}
+
 /// Scans the library and decodes its covers off the window's thread. The list on screen stays until
 /// the new one arrives, and a cover whose file hasn't changed is kept instead of decoded again.
 fn load_library(weak: slint::Weak<App>) {
@@ -715,6 +845,9 @@ fn regroup_ed(app: &App) {
                     via: SharedString::from(p.via.as_str()),
                     rating: p.rating,
                     has_cover: i.cover.is_some(),
+                    fresh: i
+                        .arrived
+                        .is_some_and(|t| t.elapsed() < Duration::from_millis(1500)),
                     muted: p.draft,
                     cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
                     grad_a: hsl(i.hue, 0.30, 0.22),
@@ -2404,83 +2537,9 @@ fn main() {
         }
     });
 
-    // The editor's profiles, read and decoded off the window's thread like the Library's.
-    // EAX_NATIVE_ED_COPIES=5 repeats the list, to see how scrolling holds up with a few thousand cards.
-    let weak = app.as_weak();
-    std::thread::spawn(move || {
-        let home = home();
-        let t = Instant::now();
-        // As the web's editor page does: the first open fetches the app's own copy of the game files, if that's what is edited.
-        let cfg = prefs_file(&home);
-        if backend::editor_commands::get_editor(&cfg, &home).enabled {
-            if let Err(why) =
-                backend::editor_commands::prepare(&cfg, &home, &backend::editor::files::curl)
-            {
-                eprintln!("editor: {why}");
-            }
-        }
-        let (loaded, note) = match backend::editor_commands::games(&cfg, &home) {
-            Ok(rows) => (editor::from_rows(rows), String::new()),
-            Err(why) => (Vec::new(), why),
-        };
-        let copies = std::env::var("EAX_NATIVE_ED_COPIES")
-            .ok()
-            .and_then(|v| v.parse::<usize>().ok())
-            .unwrap_or(1)
-            .max(1);
-        eprintln!(
-            "editor: {} profiles in {:?} (x{copies})",
-            loaded.len(),
-            t.elapsed()
-        );
-        // Cover paths first, then every distinct file decoded once, in parallel.
-        let paths: Vec<Option<PathBuf>> = loaded
-            .iter()
-            .map(|p| editor::cover(&home, p, |id| cover_path(&home, id)))
-            .collect();
-        let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
-        let bufs: Vec<std::sync::Mutex<Option<SharedPixelBuffer<Rgba8Pixel>>>> =
-            loaded.iter().map(|_| std::sync::Mutex::new(None)).collect();
-        std::thread::scope(|sc| {
-            for w in 0..workers {
-                let (loaded, paths, bufs) = (&loaded, &paths, &bufs);
-                sc.spawn(move || {
-                    for i in (w..loaded.len()).step_by(workers) {
-                        if let Some(p) = &paths[i] {
-                            *bufs[i].lock().unwrap() = ed_thumb(p, loaded[i].draft);
-                        }
-                    }
-                });
-            }
-        });
-        let covers: Vec<Option<SharedPixelBuffer<Rgba8Pixel>>> =
-            bufs.into_iter().map(|m| m.into_inner().unwrap()).collect();
-        eprintln!(
-            "editor: {} covers ready at {:?}",
-            covers.iter().flatten().count(),
-            t.elapsed()
-        );
-        let plain: Vec<(editor::Profile, Option<SharedPixelBuffer<Rgba8Pixel>>)> =
-            loaded.into_iter().zip(covers).collect();
-        let _ = weak.upgrade_in_event_loop(move |a| {
-            a.set_ed_note(note.into());
-            ED.with(|e| {
-                let mut e = e.borrow_mut();
-                for _ in 0..copies {
-                    for (p, c) in &plain {
-                        let profile = std::rc::Rc::new(p.clone());
-                        e.items.push(EdItem {
-                            hue: hue(&p.name),
-                            profile,
-                            cover: c.clone(),
-                        });
-                    }
-                }
-                e.dirty = true;
-            });
-            regroup_ed(&a);
-        });
-    });
+    // Read the profiles, then look for covers the profiles don't have yet (once a session, as the web's editor does).
+    load_editor(app.as_weak());
+    check_ed_covers(app.as_weak());
 
     // The first run, and the first run of each new build, open on the Welcome dialog.
     if welcome::due(
