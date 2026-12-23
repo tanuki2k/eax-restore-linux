@@ -648,6 +648,7 @@ export component App inherits Window {
     in-out property <int> settings-section: 0;
     in property <[SettingRow]> library-rows;
     in property <[SettingRow]> build-rows;
+    in-out property <bool> looking-up-builds;
     in property <[SettingRow]> install-rows;
     in property <[SourceRow]> sources;
     in property <[Swatch]> dark-themes;
@@ -1316,6 +1317,7 @@ export component App inherits Window {
             section <=> root.settings-section;
             library-rows: root.library-rows;
             build-rows: root.build-rows;
+            looking-up: root.looking-up-builds;
             install-rows: root.install-rows;
             sources: root.sources;
             dark-themes: root.dark-themes;

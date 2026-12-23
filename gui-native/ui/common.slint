@@ -1,3 +1,5 @@
+import { ScrollView } from "std-widgets.slint";
+
 // Tokens and the small controls both screens use. Every colour is an in-out property, so a
 // theme is applied by Rust setting them (see apply_theme in main.rs), as themes.css does
 // by swapping the variables.
@@ -200,12 +202,20 @@ export component Select inherits Rectangle {
         y: root.height + 4px;
         width: root.width;
         close-policy: close-on-click-outside;
+        // Select.svelte's menu is 280px at most and scrolls; a long list (the builds) opens on the chosen entry.
+        height: min(280px, root.options.length * 32px + 8px);
         Rectangle {
             background: Theme.panel;
             border-radius: 8px;
             border-width: 1px;
             border-color: Theme.line-strong;
-            VerticalLayout {
+            ScrollView {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                content-y: -max(0px, min(root.selected * 32px, root.options.length * 32px + 8px - self.height));
+                VerticalLayout {
                 padding: 4px;
                 for o[i] in root.options: Rectangle {
                     height: 32px;
@@ -224,6 +234,7 @@ export component Select inherits Rectangle {
                         font-size: 14px;
                         vertical-alignment: center;
                     }
+                }
                 }
             }
         }

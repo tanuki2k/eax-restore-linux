@@ -241,6 +241,8 @@ component SettingsNav inherits Rectangle {
 export component SettingsPage inherits Rectangle {
     in property <[SettingRow]> library-rows;
     in property <[SettingRow]> build-rows;
+    // The saved choices show now; the lists fill in when GitHub answers.
+    in property <bool> looking-up;
     in property <[SettingRow]> install-rows;
     in property <[SourceRow]> sources;
     in property <[Swatch]> dark-themes;
@@ -458,6 +460,11 @@ export component SettingsPage inherits Rectangle {
                             picked(r, o) => {
                                 root.picked(r, o);
                             }
+                        }
+                        if root.looking-up: Text {
+                            text: "Looking up the available builds…";
+                            color: Theme.mute;
+                            font-size: 14px;
                         }
                     }
                     if root.section == 1: Section {

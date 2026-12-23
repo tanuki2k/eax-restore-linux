@@ -2071,17 +2071,20 @@ fn main() {
 
     // The saved lookup is there at once; GitHub's replaces it when it lands (the lookup keeps itself for an hour).
     *lock(&BUILDS) = eax_restore::build_choice::saved(&home());
+    app.set_looking_up_builds(true);
     {
         let weak = app.as_weak();
         std::thread::spawn(move || {
-            let Ok(info) = eax_restore::build_choice::spawn(home()).recv() else {
-                return;
-            };
-            *lock(&BUILDS) = Some(info);
-            // Pages and checks read before this had the old lists.
-            lock(&CHECKS).clear();
-            lock(&SETUPS).clear();
-            let _ = weak.upgrade_in_event_loop(|a| setting_models(&a));
+            if let Ok(info) = eax_restore::build_choice::spawn(home()).recv() {
+                *lock(&BUILDS) = Some(info);
+                // Pages and checks read before this had the old lists.
+                lock(&CHECKS).clear();
+                lock(&SETUPS).clear();
+            }
+            let _ = weak.upgrade_in_event_loop(|a| {
+                a.set_looking_up_builds(false);
+                setting_models(&a);
+            });
         });
     }
 
