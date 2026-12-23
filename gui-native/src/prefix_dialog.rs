@@ -2,6 +2,30 @@
 //! `lib/prefix.ts` and the `prefixText` strings.
 
 use crate::backend::prefix_reset::PrefixPlan;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+/// How long a read plan is good for showing. Deleting checks everything again, so this is only for the dialog's text.
+const FRESH: Duration = Duration::from_secs(60);
+
+/// The plans read ahead of the click, one per game.
+#[derive(Default)]
+pub struct PlanCache(HashMap<String, (Instant, Result<PrefixPlan, String>)>);
+
+impl PlanCache {
+    pub fn get(&self, key: &str, now: Instant) -> Option<Result<PrefixPlan, String>> {
+        let (at, plan) = self.0.get(key)?;
+        (now.duration_since(*at) < FRESH).then(|| plan.clone())
+    }
+
+    pub fn put(&mut self, key: &str, plan: Result<PrefixPlan, String>, now: Instant) {
+        self.0.insert(key.to_string(), (now, plan));
+    }
+
+    pub fn forget(&mut self, key: &str) {
+        self.0.remove(key);
+    }
+}
 
 /// "Quake 4's", but "Psychonauts'".
 pub fn owned(name: &str) -> String {
@@ -109,6 +133,19 @@ mod tests {
         assert_eq!(done("Psychonauts"), "Deleted Psychonauts' prefix.");
         assert!(name_matches("  f.e.a.r. ", "F.E.A.R."));
         assert!(!name_matches("fear", "F.E.A.R."));
+    }
+
+    #[test]
+    fn a_read_plan_is_kept_for_a_minute_and_dropped_on_request() {
+        let t0 = Instant::now();
+        let mut c = PlanCache::default();
+        assert!(c.get("a", t0).is_none());
+        c.put("a", Ok(plan()), t0);
+        assert_eq!(c.get("a", t0 + Duration::from_secs(59)), Some(Ok(plan())));
+        assert!(c.get("a", t0 + Duration::from_secs(61)).is_none());
+        assert!(c.get("b", t0).is_none());
+        c.forget("a");
+        assert!(c.get("a", t0).is_none());
     }
 
     #[test]

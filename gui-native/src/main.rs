@@ -123,6 +123,12 @@ static OPENING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<S
     std::sync::LazyLock::new(Default::default);
 
 /// The last scan, kept so a game's page reads what the Library was built from instead of scanning again.
+/// The Delete prefix plans read ahead of the click, and the games whose plan is being read now.
+static PLANS: std::sync::LazyLock<std::sync::Mutex<prefix_dialog::PlanCache>> =
+    std::sync::LazyLock::new(Default::default);
+static PLANNING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(Default::default);
+
 /// The install, change or uninstall that is running, if any; the window can't close on it.
 static RUN: std::sync::LazyLock<std::sync::Arc<backend::runner::RunSlot>> =
     std::sync::LazyLock::new(Default::default);
@@ -1427,6 +1433,58 @@ fn show_run(a: &App, s: &backend::runner::RunSnapshot) {
     }
 }
 
+/// Draws the Delete prefix dialog's first two steps from a plan.
+fn show_plan(a: &App, plan: &Result<backend::prefix_reset::PrefixPlan, String>) {
+    match plan {
+        Ok(p) => {
+            let (path, blocked) = prefix_dialog::first(p);
+            a.set_g_del_can(p.blocked.is_none());
+            a.set_g_del_path(path.into());
+            a.set_g_del_blocked(blocked.into());
+            a.set_g_del_notes(ModelRc::new(VecModel::from(
+                prefix_dialog::second(p)
+                    .into_iter()
+                    .map(|(text, warn)| DelNote {
+                        text: text.into(),
+                        warn,
+                    })
+                    .collect::<Vec<_>>(),
+            )));
+        }
+        Err(why) => {
+            a.set_g_del_can(false);
+            a.set_g_del_path("".into());
+            a.set_g_del_blocked(why.as_str().into());
+        }
+    }
+    a.set_g_del_state(1);
+}
+
+/// Reads a game's prefix plan (which walks the prefix to size it) off the UI thread and keeps it, unless that is
+/// already done or under way. A dialog that opened meanwhile is filled in when it lands.
+fn fetch_plan(weak: slint::Weak<App>, key: String) {
+    if lock(&PLANS).get(&key, Instant::now()).is_some() || !lock(&PLANNING).insert(key.clone()) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let plan = SCAN.entry(&home(), db.as_deref(), &key).and_then(|entry| {
+            let all = SCAN.all(&home(), db.as_deref())?;
+            Ok(backend::prefix_reset::plan(&home(), &entry, &all))
+        });
+        lock(&PLANS).put(&key, plan.clone(), Instant::now());
+        lock(&PLANNING).remove(&key);
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            if a.get_g_del_open()
+                && a.get_g_del_state() == 0
+                && GAME.with(|g| g.borrow().key == key)
+            {
+                show_plan(&a, &plan);
+            }
+        });
+    });
+}
+
 /// Draws what an uninstall would take out.
 fn show_uninstall(a: &App, u: &backend::review::UninstallDto) {
     let strs = |v: Vec<String>| {
@@ -2176,6 +2234,8 @@ fn main() {
         backend::install::close_install(&SESSIONS, &key);
         lock(&SETUPS).remove(&key);
         lock(&CHECKS).remove(&key);
+        // A run changes what is in the prefix.
+        lock(&PLANS).forget(&key);
         if let Some(a) = weak.upgrade() {
             a.set_g_view(0);
         }
@@ -2274,42 +2334,20 @@ fn main() {
         a.set_g_del_step(1);
         a.set_g_del_can(true);
         a.set_g_del_open(true);
-        let weak = weak.clone();
-        std::thread::spawn(move || {
-            let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
-            let plan = SCAN.entry(&home(), db.as_deref(), &key).and_then(|entry| {
-                let all = SCAN.all(&home(), db.as_deref())?;
-                Ok(backend::prefix_reset::plan(&home(), &entry, &all))
-            });
-            let _ = weak.upgrade_in_event_loop(move |a| {
-                if GAME.with(|g| g.borrow().key != key) {
-                    return;
-                }
-                match plan {
-                    Ok(p) => {
-                        let (path, blocked) = prefix_dialog::first(&p);
-                        a.set_g_del_can(p.blocked.is_none());
-                        a.set_g_del_path(path.into());
-                        a.set_g_del_blocked(blocked.into());
-                        a.set_g_del_notes(ModelRc::new(VecModel::from(
-                            prefix_dialog::second(&p)
-                                .into_iter()
-                                .map(|(text, warn)| DelNote {
-                                    text: text.into(),
-                                    warn,
-                                })
-                                .collect::<Vec<_>>(),
-                        )));
-                        a.set_g_del_state(1);
-                    }
-                    Err(why) => {
-                        a.set_g_del_can(false);
-                        a.set_g_del_blocked(why.into());
-                        a.set_g_del_state(1);
-                    }
-                }
-            });
-        });
+        // Read ahead when the Files tab opened, so usually it is here already.
+        // Bound first: a match on the lock would hold it while fetch_plan locks again.
+        let ready = lock(&PLANS).get(&key, Instant::now());
+        match ready {
+            Some(plan) => show_plan(&a, &plan),
+            None => fetch_plan(weak.clone(), key),
+        }
+    });
+    let weak = app.as_weak();
+    app.on_g_tab_shown(move |tab| {
+        let Some(a) = weak.upgrade() else { return };
+        if tab.as_str() == "files" && a.get_g_prefix() != "" {
+            fetch_plan(weak.clone(), GAME.with(|g| g.borrow().key.clone()));
+        }
     });
     let weak = app.as_weak();
     app.on_g_prefix_delete_confirm(move || {
@@ -2341,6 +2379,7 @@ fn main() {
                 match result {
                     Err(why) => a.set_g_del_error(why.into()),
                     Ok(()) => {
+                        lock(&PLANS).forget(&key);
                         a.set_g_del_open(false);
                         if GAME.with(|g| g.borrow().key == key) {
                             a.set_g_prefix_note(prefix_dialog::done(&name).into());

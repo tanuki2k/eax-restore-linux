@@ -749,8 +749,12 @@ export component App inherits Window {
     callback g-choice(string, int);
     callback g-review();
     callback g-prefix-delete();
+    callback g-tab-shown(string);
     callback g-prefix-delete-confirm();
     pure callback g-name-matches(string) -> bool;
+    changed g-active => {
+        root.g-tab-shown(root.g-active);
+    }
     callback g-uninstall();
     callback g-uninstall-option(string, bool);
     callback g-run-start();

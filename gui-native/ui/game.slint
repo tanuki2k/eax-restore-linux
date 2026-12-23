@@ -1032,6 +1032,15 @@ export component PrefixDialog inherits Rectangle {
     callback confirm();
     // The step buttons appear under the pointer, so a double-click mustn't skip past the warnings.
     property <bool> armed: true;
+    // "Checking…" only says so when the plan is slow, so a quick one doesn't flash it.
+    property <bool> late;
+    Timer {
+        interval: 300ms;
+        running: root.state == 0 && !root.late;
+        triggered => {
+            root.late = true;
+        }
+    }
     Timer {
         interval: 400ms;
         running: !root.armed;
@@ -1064,7 +1073,7 @@ export component PrefixDialog inherits Rectangle {
             }
             if root.step == 1 || !root.can: VerticalLayout {
                 spacing: 10px;
-                if root.state == 0: Text {
+                if root.state == 0 && root.late: Text {
                     text: "Checking the prefix…";
                     color: Theme.mute;
                     font-size: 14px;
