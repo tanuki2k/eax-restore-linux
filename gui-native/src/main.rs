@@ -266,12 +266,20 @@ fn cover_path(home: &Path, id: u64) -> Option<PathBuf> {
     None
 }
 
+/// Opens an image by what is in the file, not its name: Heroic keeps its covers without an extension.
+fn open_image(path: &Path) -> Option<image::DynamicImage> {
+    image::ImageReader::open(path)
+        .ok()?
+        .with_guessed_format()
+        .ok()?
+        .decode()
+        .ok()
+}
+
 /// Resized once, and greyed here for a game that isn't on this PC (as the web card's
 /// `muted` does), so the window never applies a filter per card.
 fn decode(m: &Meta) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
-    let mut img = image::open(m.art.as_ref()?)
-        .ok()?
-        .thumbnail(THUMB.0, THUMB.1);
+    let mut img = open_image(m.art.as_ref()?)?.thumbnail(THUMB.0, THUMB.1);
     if m.status == 3 {
         img = img.grayscale();
     }
@@ -387,6 +395,39 @@ fn flip_favourite(items: &mut [Item], fav_key: &str) -> Option<bool> {
 /// Bumped by every load, so a slow scan that was overtaken (a second refresh, a source switched
 /// while it ran) can tell it's stale and drop its result.
 static LOAD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Whether the cover download is due: once a session, and again when the player presses Refresh.
+fn cover_check_due(done: &std::sync::atomic::AtomicBool, forced: bool) -> bool {
+    forced || !done.swap(true, std::sync::atomic::Ordering::SeqCst)
+}
+
+static COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Downloads covers for games no launcher has art for (a game Heroic or GOG lists, or one not on this PC), as the
+/// web window does once its list is up, then redraws the grid if any arrived. Uses the saved SteamGridDB key.
+fn check_covers(weak: slint::Weak<App>, forced: bool) {
+    if !cover_check_due(&COVERS_CHECKED, forced) {
+        return;
+    }
+    std::thread::spawn(move || {
+        // One download job at a time: a second would repeat the first's downloads.
+        static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let Ok(_one) = BUSY.try_lock() else { return };
+        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let key = backend::artkey::load(&prefs_file(&home()));
+        let auth = key
+            .as_deref()
+            .map(|k| (k, &backend::artwork::curl_auth as backend::artwork::GetAuth));
+        match backend::state::fetch_covers(&home(), db.as_deref(), &backend::artwork::curl, auth) {
+            Ok(n) if n > 0 => {
+                SCAN.forget();
+                let _ = weak.upgrade_in_event_loop(|a| load_library(a.as_weak()));
+            }
+            Ok(_) => {}
+            Err(why) => eprintln!("The cover download failed: {why}"),
+        }
+    });
+}
 
 /// Scans the library and decodes its covers off the window's thread. The list on screen stays until
 /// the new one arrives, and a cover whose file hasn't changed is kept instead of decoded again.
@@ -517,7 +558,7 @@ fn regroup_ed(app: &App) {
 
 /// The editor's cover, resized once and greyed for a draft (the web card's `muted`).
 fn ed_thumb(path: &Path, grey: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
-    let mut img = image::open(path).ok()?.thumbnail(THUMB.0, THUMB.1);
+    let mut img = open_image(path)?.thumbnail(THUMB.0, THUMB.1);
     if grey {
         img = img.grayscale();
     }
@@ -2130,6 +2171,7 @@ fn main() {
 
     // Each cover arrives as it's ready and a timer regroups at most ten times a second while they do.
     load_library(app.as_weak());
+    check_covers(app.as_weak(), false);
 
     // The saved lookup is there at once; GitHub's replaces it when it lands (the lookup keeps itself for an hour).
     *lock(&BUILDS) = eax_restore::build_choice::saved(&home());
@@ -2612,7 +2654,10 @@ fn main() {
     app.on_g_patch_clicked(|i| open_link(true, i as usize));
     app.on_g_source_clicked(|i| open_link(false, i as usize));
     let weak = app.as_weak();
-    app.on_refresh_clicked(move || load_library(weak.clone()));
+    app.on_refresh_clicked(move || {
+        load_library(weak.clone());
+        check_covers(weak.clone(), true);
+    });
     let weak = app.as_weak();
     app.on_star_clicked(move |key| {
         let Some(a) = weak.upgrade() else { return };
@@ -2671,6 +2716,28 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("gui.json")
+    }
+
+    #[test]
+    fn a_cover_without_an_extension_opens_by_its_contents() {
+        let dir = std::env::temp_dir().join(format!("eax-native-cover-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("7eb9b5f48bab9b657f90fedcb6601fe8");
+        image::RgbImage::new(4, 6)
+            .save_with_format(&file, image::ImageFormat::Jpeg)
+            .unwrap();
+        let img = open_image(&file).expect("a JPEG named without an extension opens");
+        assert_eq!((img.width(), img.height()), (4, 6));
+        assert!(open_image(&dir.join("missing")).is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_cover_download_runs_once_a_session_and_again_when_asked() {
+        let done = std::sync::atomic::AtomicBool::new(false);
+        assert!(cover_check_due(&done, false));
+        assert!(!cover_check_due(&done, false));
+        assert!(cover_check_due(&done, true));
     }
 
     #[test]
