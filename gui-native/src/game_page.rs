@@ -225,6 +225,12 @@ pub fn rail_lines(s: &SetupDto) -> Vec<RailLine> {
     rows
 }
 
+/// Whether the rail's button can open the review: the install is known, nothing stops it (the status box isn't
+/// blocked either), and an installed game has a change to apply.
+pub fn can_review(s: Option<&SetupDto>, box_blocked: bool) -> bool {
+    !box_blocked && s.is_some_and(|s| !s.stopped && !(s.installed && !s.changed))
+}
+
 /// One setting on the Game settings or Optional tab, or an extra on the former. `switch` is whether it has a
 /// live switch (the install knows it); `status` says why it can't be flipped when it can't.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -592,6 +598,21 @@ mod tests {
             tickable,
             status,
         }
+    }
+
+    #[test]
+    fn the_review_opens_only_when_there_is_something_to_review() {
+        let mut s = setup(vec![]);
+        assert!(can_review(Some(&s), false));
+        assert!(!can_review(None, false));
+        assert!(!can_review(Some(&s), true));
+        s.stopped = true;
+        assert!(!can_review(Some(&s), false));
+        s.stopped = false;
+        s.installed = true;
+        assert!(!can_review(Some(&s), false));
+        s.changed = true;
+        assert!(can_review(Some(&s), false));
     }
 
     #[test]

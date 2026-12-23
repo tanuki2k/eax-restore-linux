@@ -81,6 +81,12 @@ export struct SettingItem {
     status: string,
 }
 
+// One line of the review: what, and what it will be.
+export struct ReviewLine {
+    label: string,
+    value: string,
+}
+
 export struct GameTab {
     id: string,
     label: string,
@@ -655,6 +661,238 @@ component SettingList inherits VerticalLayout {
     }
 }
 
+// components/ui/Stepper.svelte: Choose, Review, Install, with the current one filled and earlier ones ticked.
+component Stepper inherits HorizontalLayout {
+    in property <[string]> steps;
+    in property <int> current;
+    spacing: 10px;
+    alignment: start;
+    for st[i] in root.steps: HorizontalLayout {
+        spacing: 8px;
+        if i > 0: Rectangle {
+            width: 28px;
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+        Rectangle {
+            width: 22px;
+            height: 22px;
+            border-radius: 11px;
+            border-width: 1px;
+            border-color: i == root.current ? Theme.brass : i < root.current ? Theme.teal-line : Theme.line;
+            background: i == root.current ? Theme.brass : i < root.current ? Theme.teal-bg : transparent;
+            Text {
+                text: i < root.current ? "✓" : "\{i + 1}";
+                color: i == root.current ? Theme.on-accent : i < root.current ? Theme.teal : Theme.mute;
+                font-size: 12px;
+                font-weight: i == root.current ? 600 : 400;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            text: st;
+            color: i == root.current ? Theme.text : Theme.mute;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component GoodToKnow inherits Card {
+    VerticalLayout {
+        spacing: 10px;
+        Text {
+            text: "Good to know";
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        for tip in ["Nothing changes until you press Install or Apply changes.", "A file this replaces is backed up first, with the date in its name.", "Uninstall, from the game's profile, removes the installed files and puts the originals back."]: Text {
+            text: "•  " + tip;
+            color: Theme.mute;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// screens/InstallReview.svelte: what the install will do, read before anything changes.
+export component ReviewPage inherits Rectangle {
+    // 0 getting it ready, 1 ready, 2 couldn't.
+    in property <int> state;
+    in property <string> error;
+    in property <string> heading;
+    in property <bool> caution;
+    in property <bool> nothing;
+    in property <[ReviewLine]> lines;
+    in property <string> back-label;
+    in property <string> action-label;
+    in property <length> page-width: 1000px;
+    property <bool> wide: root.page-width > 900px;
+    callback back();
+    callback confirm();
+    callback close();
+    VerticalLayout {
+        Rectangle {
+            height: 62px;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 14px;
+                Rectangle {
+                    width: bk.width;
+                    bk := Btn {
+                        text: "←  " + root.back-label;
+                        clicked => {
+                            root.back();
+                        }
+                    }
+                }
+                Text {
+                    text: "Review";
+                    color: Theme.text;
+                    font-size: 20px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                IconButton {
+                    icon: "M6 6l12 12M18 6L6 18";
+                    y: (parent.height - self.height) / 2;
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+        }
+        ScrollView {
+            VerticalLayout {
+                padding: 24px;
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 18px;
+                Stepper {
+                    steps: ["Choose", "Review", "Install"];
+                    current: 1;
+                }
+                HorizontalLayout {
+                    spacing: 18px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 14px;
+                        alignment: start;
+                        if root.state == 2: Text {
+                            text: root.error;
+                            color: Theme.red;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                        if root.state == 0: Text {
+                            text: "Getting the review ready…";
+                            color: Theme.mute;
+                            font-size: 14px;
+                        }
+                        if root.state == 1 && root.nothing: Card {
+                            Text {
+                                text: "There's nothing to change.";
+                                color: Theme.text;
+                                font-size: 14px;
+                            }
+                        }
+                        if root.state == 1 && !root.nothing: Card {
+                            VerticalLayout {
+                                spacing: 0px;
+                                if !root.caution: Text {
+                                    text: root.heading;
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                }
+                                if !root.caution: Rectangle {
+                                    height: 6px;
+                                }
+                                if root.caution: Rectangle {
+                                    background: Theme.brass-bg;
+                                    border-width: 1px;
+                                    border-color: Theme.brass-line;
+                                    border-radius: 8px;
+                                    height: cw.preferred-height + 24px;
+                                    cw := Text {
+                                        x: 14px;
+                                        y: 12px;
+                                        width: parent.width - 28px;
+                                        text: root.heading;
+                                        color: Theme.text;
+                                        font-size: 14px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                                if root.caution: Rectangle {
+                                    height: 6px;
+                                }
+                                for l[i] in root.lines: Row {
+                                    first: i == 0;
+                                    label: l.label;
+                                    Text {
+                                        text: l.value;
+                                        color: Theme.text;
+                                        font-size: 14px;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: right;
+                                    }
+                                }
+                            }
+                        }
+                        if !root.wide: GoodToKnow { }
+                    }
+                    if root.wide: GoodToKnow {
+                        width: 320px;
+                    }
+                }
+            }
+        }
+        // components/ui/BottomBar.svelte: what the button will do, and the button.
+        Rectangle {
+            height: 64px;
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 14px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: "Nothing changes until you review it.";
+                    color: Theme.mute;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                if root.state == 1 && !root.nothing: Rectangle {
+                    width: go.width;
+                    go := Btn {
+                        text: root.action-label;
+                        kind: 1;
+                        // The run is the next piece; until then this only shows where the steps lead.
+                        disabled: true;
+                    }
+                }
+            }
+        }
+    }
+}
+
 component Rail inherits Card {
     in property <string> message;
     in property <bool> error;
@@ -662,7 +900,9 @@ component Rail inherits Card {
     in property <bool> loading;
     in property <[RailLine]> lines;
     in property <string> action;
+    in property <bool> can-go;
     callback line-clicked(string);
+    callback go();
     VerticalLayout {
         spacing: 4px;
         Text {
@@ -727,14 +967,16 @@ component Rail inherits Card {
         Rectangle {
             height: 10px;
         }
-        // Starting the install comes with the review and the run; until then the button only shows it exists.
         Rectangle {
             height: 34px;
             Btn {
                 text: root.action;
                 kind: 1;
-                disabled: true;
+                disabled: !root.can-go;
                 width: parent.width;
+                clicked => {
+                    root.go();
+                }
             }
         }
         Rectangle {
@@ -805,6 +1047,7 @@ export component GamePage inherits Rectangle {
     in property <int> sound-level;
     in property <[RailLine]> rail-lines;
     in property <string> rail-action;
+    in property <bool> can-review;
     // What the rail says above its rows, when something is worth saying.
     in property <string> rail-message;
     in property <bool> rail-loading;
@@ -815,6 +1058,7 @@ export component GamePage inherits Rectangle {
     callback tick-toggled(string, bool);
     callback sound-log-toggled(bool);
     callback sound-level-picked(int);
+    callback review-clicked();
     callback open-folder(int);
     callback close();
     callback recheck();
@@ -1260,6 +1504,10 @@ export component GamePage inherits Rectangle {
                         loading: root.rail-loading;
                         lines: root.rail-lines;
                         action: root.rail-action;
+                        can-go: root.can-review;
+                        go => {
+                            root.review-clicked();
+                        }
                         line-clicked(tab) => {
                             root.active = tab;
                         }
@@ -1282,6 +1530,10 @@ export component GamePage inherits Rectangle {
                 loading: root.rail-loading;
                 lines: root.rail-lines;
                 action: root.rail-action;
+                can-go: root.can-review;
+                go => {
+                    root.review-clicked();
+                }
                 line-clicked(tab) => {
                     root.active = tab;
                 }

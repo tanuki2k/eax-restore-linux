@@ -1144,7 +1144,7 @@ fn run_setup(
 }
 
 /// The install side of the page: the rail, and the Restore EAX tab's choices.
-fn show_setup(a: &App, g: &Open, name: &str) {
+fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
     let strs = |v: Vec<String>| {
         ModelRc::new(VecModel::from(
             v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
@@ -1174,6 +1174,7 @@ fn show_setup(a: &App, g: &Open, name: &str) {
     a.set_g_setup_state(state);
     a.set_g_setup_message(message.into());
     let ready = g.setup.as_ref().and_then(|s| s.as_ref().ok());
+    a.set_g_can_review(game_page::can_review(ready, blocked));
     a.set_g_setup_gate(strs(ready.and_then(|s| s.gate.clone()).unwrap_or_default()));
     a.set_g_rail_action(
         if ready.is_some_and(|s| s.installed) {
@@ -1346,7 +1347,7 @@ fn show_box(a: &App) {
             Some(s) if b.tone != status_box::Tone::None => game_page::checks_link(s).into(),
             _ => "".into(),
         });
-        show_setup(a, &g, &d.name);
+        show_setup(a, &g, &d.name, b.tone == status_box::Tone::Blocked);
         a.set_g_folder(ok.map(|s| s.folder.as_str()).unwrap_or_default().into());
         a.set_g_prefix(
             ok.and_then(|s| s.prefix.as_deref())
@@ -1971,6 +1972,66 @@ fn main() {
                 &k,
                 if i == 1 { "full" } else { "basic" },
             )
+        });
+    });
+    let weak = app.as_weak();
+    app.on_g_review(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let (key, installed) = GAME.with(|g| {
+            let g = g.borrow();
+            let installed = g
+                .setup
+                .as_ref()
+                .is_some_and(|s| s.as_ref().is_ok_and(|s| s.installed));
+            (g.key.clone(), installed)
+        });
+        a.set_g_review_state(0);
+        a.set_g_review_back(if installed { "Back" } else { "Change choices" }.into());
+        a.set_g_view(1);
+        let w = weak.clone();
+        std::thread::spawn(move || {
+            let r = if installed {
+                backend::review::review_apply(&SESSIONS, &key)
+            } else {
+                backend::review::review_install(&SESSIONS, &key)
+            };
+            let _ = w.upgrade_in_event_loop(move |a| {
+                if GAME.with(|g| g.borrow().key != key) {
+                    return;
+                }
+                match r {
+                    Ok(r) => {
+                        a.set_g_review_back(
+                            if r.caution { "Back" } else { "Change choices" }.into(),
+                        );
+                        a.set_g_review_action(
+                            if r.title == "Install" {
+                                "Install"
+                            } else {
+                                "Apply changes"
+                            }
+                            .into(),
+                        );
+                        a.set_g_review_heading(r.heading.into());
+                        a.set_g_review_caution(r.caution);
+                        a.set_g_review_nothing(r.nothing_to_do);
+                        a.set_g_review_lines(ModelRc::new(VecModel::from(
+                            r.lines
+                                .into_iter()
+                                .map(|l| ReviewLine {
+                                    label: l.label.into(),
+                                    value: l.value.into(),
+                                })
+                                .collect::<Vec<_>>(),
+                        )));
+                        a.set_g_review_state(1);
+                    }
+                    Err(why) => {
+                        a.set_g_review_error(why.into());
+                        a.set_g_review_state(2);
+                    }
+                }
+            });
         });
     });
     app.on_g_close(|| {
