@@ -411,7 +411,7 @@ export component TextField inherits Rectangle {
         height: parent.height;
         vertical-alignment: center;
         // Slint draws a password's dots as a big solid ●, which looks huge beside 14px text.
-        font-size: root.password ? 9px : 14px;
+        font-size: root.password ? 6px : 14px;
         color: Theme.text;
         input-type: root.password ? InputType.password : InputType.text;
         selection-background-color: #c8a24a59;
