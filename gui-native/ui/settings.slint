@@ -456,6 +456,8 @@ export component SettingsPage inherits Rectangle {
                                     placeholder: root.key-saved ? "••••••••••••••••" : "Paste your key";
                                 }
                                 Btn {
+                                    // Fixed, so the label beside it doesn't shift when "Save key" becomes "Remove key".
+                                    width: 104px;
                                     text: root.key-saved && key.text == "" ? "Remove key" : "Save key";
                                     kind: root.key-saved && key.text == "" ? 2 : 1;
                                     disabled: !root.key-saved && key.text == "";
