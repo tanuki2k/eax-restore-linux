@@ -696,6 +696,8 @@ component Stepper inherits HorizontalLayout {
             border-color: i == root.current ? Theme.brass : i < root.current ? Theme.teal-line : Theme.line;
             background: i == root.current ? Theme.brass : i < root.current ? Theme.teal-bg : transparent;
             Text {
+                // The font sits the numeral low in a small circle; a pixel up centres what you see.
+                y: (parent.height - self.height) / 2 - 1px;
                 text: i < root.current ? "✓" : "\{i + 1}";
                 color: i == root.current ? Theme.on-accent : i < root.current ? Theme.teal : Theme.mute;
                 font-size: 12px;
@@ -722,6 +724,9 @@ component RunLog inherits Card {
             color: Theme.text;
             font-size: 15px;
             font-weight: 600;
+        }
+        Rectangle {
+            height: 6px;
         }
         for l in root.log: Text {
             text: l.text;
@@ -887,6 +892,9 @@ export component RunPage inherits Rectangle {
                                     font-size: 15px;
                                     font-weight: 600;
                                 }
+                                Rectangle {
+                                    height: 4px;
+                                }
                                 Text {
                                     text: root.title;
                                     color: Theme.red;
@@ -961,6 +969,9 @@ export component RunPage inherits Rectangle {
                                     font-size: 15px;
                                     font-weight: 600;
                                 }
+                                Rectangle {
+                                    height: 4px;
+                                }
                                 for n in root.notes: Text {
                                     text: "•  " + n;
                                     color: Theme.text;
@@ -991,6 +1002,9 @@ component GoodToKnow inherits Card {
             color: Theme.text;
             font-size: 15px;
             font-weight: 600;
+        }
+        Rectangle {
+            height: 2px;
         }
         for tip in ["Nothing changes until you press Install or Apply changes.", "A file this replaces is backed up first, with the date in its name.", "Uninstall, from the game's profile, removes the installed files and puts the originals back."]: Text {
             text: "•  " + tip;
@@ -1103,7 +1117,7 @@ export component ReviewPage inherits Rectangle {
                                     font-weight: 600;
                                 }
                                 if !root.caution: Rectangle {
-                                    height: 6px;
+                                    height: 12px;
                                 }
                                 if root.caution: Rectangle {
                                     background: Theme.brass-bg;
@@ -1122,7 +1136,7 @@ export component ReviewPage inherits Rectangle {
                                     }
                                 }
                                 if root.caution: Rectangle {
-                                    height: 6px;
+                                    height: 12px;
                                 }
                                 // The web's first row only loses its line when nothing comes before it; the heading does.
                                 for l in root.lines: Row {
@@ -1579,7 +1593,7 @@ export component GamePage inherits Rectangle {
                                         font-weight: 600;
                                     }
                                     Rectangle {
-                                        height: 6px;
+                                        height: 12px;
                                     }
                                     for r[i] in sec.rows: Row {
                                         first: i == 0;
@@ -1606,7 +1620,7 @@ export component GamePage inherits Rectangle {
                                         font-weight: 600;
                                     }
                                     Rectangle {
-                                        height: 6px;
+                                        height: 12px;
                                     }
                                     Row {
                                         first: true;
