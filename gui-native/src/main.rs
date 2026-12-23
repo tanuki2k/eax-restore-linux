@@ -69,8 +69,6 @@ struct Meta {
 struct Item {
     meta: Meta,
     cover: Option<SharedPixelBuffer<Rgba8Pixel>>,
-    /// When the cover was decoded this run, so a card that has only just got one fades it in.
-    arrived: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -96,8 +94,6 @@ struct EdItem {
     profile: std::rc::Rc<editor::Profile>,
     cover: Option<SharedPixelBuffer<Rgba8Pixel>>,
     hue: f32,
-    /// Set when a reload gave this profile a cover it lacked, so its card fades it in.
-    arrived: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -437,9 +433,6 @@ fn regroup(app: &App) {
                 favourite: i.meta.favourite,
                 fav_key: SharedString::from(i.meta.fav_key.as_str()),
                 has_cover: i.cover.is_some(),
-                fresh: i
-                    .arrived
-                    .is_some_and(|t| t.elapsed() < Duration::from_millis(1500)),
                 muted: i.meta.status == 3,
                 cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
                 grad_a: hsl(i.meta.hue, 0.30, 0.22),
@@ -669,26 +662,14 @@ fn load_editor(weak: slint::Weak<App>) {
             a.set_ed_note(note.into());
             ED.with(|e| {
                 let mut e = e.borrow_mut();
-                // A reload (after the download) fades in only the covers that weren't there before.
-                let had: std::collections::HashSet<(String, bool)> = e
-                    .items
-                    .iter()
-                    .filter(|i| i.cover.is_some())
-                    .map(|i| (i.profile.name.clone(), i.profile.draft))
-                    .collect();
-                let first = e.items.is_empty();
                 e.items.clear();
-                let now = Instant::now();
                 for _ in 0..copies {
                     for (p, c) in &plain {
                         let profile = std::rc::Rc::new(p.clone());
-                        let new =
-                            c.is_some() && !first && !had.contains(&(p.name.clone(), p.draft));
                         e.items.push(EdItem {
                             hue: hue(&p.name),
                             profile,
                             cover: c.clone(),
-                            arrived: new.then_some(now),
                         });
                     }
                 }
@@ -730,7 +711,6 @@ fn load_library(weak: slint::Weak<App>) {
         let items: Vec<Item> = metas
             .iter()
             .map(|m| Item {
-                arrived: None,
                 meta: m.clone(),
                 cover: kept
                     .get(&m.key)
@@ -758,7 +738,6 @@ fn load_library(weak: slint::Weak<App>) {
                     let mut s = s.borrow_mut();
                     if let Some(item) = s.items.get_mut(i) {
                         item.cover = Some(buf);
-                        item.arrived = Some(Instant::now());
                         s.dirty = true;
                     }
                 });
@@ -845,9 +824,6 @@ fn regroup_ed(app: &App) {
                     via: SharedString::from(p.via.as_str()),
                     rating: p.rating,
                     has_cover: i.cover.is_some(),
-                    fresh: i
-                        .arrived
-                        .is_some_and(|t| t.elapsed() < Duration::from_millis(1500)),
                     muted: p.draft,
                     cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
                     grad_a: hsl(i.hue, 0.30, 0.22),
@@ -3322,7 +3298,6 @@ mod tests {
 
     fn item(fav_key: &str, favourite: bool) -> Item {
         Item {
-            arrived: None,
             meta: Meta {
                 key: format!("{fav_key}|{favourite}"),
                 fav_key: fav_key.into(),

@@ -44,8 +44,6 @@ export struct Card {
     has-cover: bool,
     // The cover holds the colour picture over a grey copy; it fades from one to the other.
     muted: bool,
-    // The cover arrived a moment ago, so it fades in over the placeholder.
-    fresh: bool,
     grad-a: color,
     grad-b: color,
 }
@@ -85,19 +83,6 @@ component CoverImage inherits Rectangle {
     in property <image> source;
     in property <bool> muted;
     in property <bool> lit;
-    // A cover that has only just arrived fades in; one that was already there is simply drawn.
-    in property <bool> fade;
-    property <bool> shown: !root.fade;
-    // Set once the first frame is drawn: set in `init` it would change before anything was shown, with nothing to animate.
-    Timer {
-        interval: 30ms;
-        running: root.fade && !root.shown;
-        triggered => {
-            root.shown = true;
-        }
-    }
-    opacity: root.shown ? 1 : 0;
-    animate opacity { duration: 450ms; easing: ease-out; }
     clip: true;
     property <int> hh: root.muted ? Math.floor(root.source.height / 2) : root.source.height;
     Image {
@@ -418,7 +403,6 @@ component CardView inherits Rectangle {
             if card.has-cover && root.show-cover: CoverImage {
                 source: card.cover;
                 muted: card.muted;
-                fade: card.fresh;
                 lit: root.hot;
                 x: 0px;
                 y: 0px;
@@ -923,7 +907,6 @@ component ListRowView inherits Rectangle {
                 if root.card.has-cover: CoverImage {
                     source: root.card.cover;
                     muted: root.card.muted;
-                    fade: root.card.fresh;
                     lit: ta.has-hover || root.kb;
                     width: parent.width;
                     height: parent.height;
