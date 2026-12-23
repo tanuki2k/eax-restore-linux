@@ -145,7 +145,8 @@ component TabBar inherits Rectangle {
             Rectangle {
                 y: parent.height - 2px;
                 height: 2px;
-                background: tab.on ? Theme.brass : transparent;
+                // Brass for the open tab; the keyboard's tab gets the same bar in a quieter colour.
+                background: tab.on ? Theme.brass : fs.has-focus ? Theme.mute : transparent;
             }
             bold := Text {
                 text: t.label;
@@ -160,7 +161,7 @@ component TabBar inherits Rectangle {
                 Text {
                     width: bold.preferred-width;
                     text: t.label;
-                    color: tab.on ? Theme.text : Theme.mute;
+                    color: tab.on || fs.has-focus ? Theme.text : Theme.mute;
                     font-size: 14px;
                     font-weight: fs.has-focus ? 700 : 500;
                     vertical-alignment: center;
