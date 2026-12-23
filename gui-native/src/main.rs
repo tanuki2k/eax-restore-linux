@@ -69,6 +69,8 @@ struct Meta {
 struct Item {
     meta: Meta,
     cover: Option<SharedPixelBuffer<Rgba8Pixel>>,
+    /// When the cover was decoded this run, so a card that has only just got one fades it in.
+    arrived: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -433,6 +435,9 @@ fn regroup(app: &App) {
                 favourite: i.meta.favourite,
                 fav_key: SharedString::from(i.meta.fav_key.as_str()),
                 has_cover: i.cover.is_some(),
+                fresh: i
+                    .arrived
+                    .is_some_and(|t| t.elapsed() < Duration::from_millis(1500)),
                 muted: i.meta.status == 3,
                 cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
                 grad_a: hsl(i.meta.hue, 0.30, 0.22),
@@ -529,6 +534,7 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
             }
             return;
         };
+        let _ = weak.upgrade_in_event_loop(|a| a.set_art_busy(true));
         let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
         let key = backend::artkey::load(&prefs_file(&home()));
         let auth = key
@@ -546,14 +552,20 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
                 a.set_art_error(error.into());
             });
         }
-        match result {
-            Ok(n) if n > 0 => {
-                SCAN.forget();
-                let _ = weak.upgrade_in_event_loop(|a| load_library(a.as_weak()));
-            }
-            Ok(_) => {}
-            Err(why) => eprintln!("The cover download failed: {why}"),
+        let fetched = matches!(result, Ok(n) if n > 0);
+        if let Err(why) = &result {
+            eprintln!("The cover download failed: {why}");
         }
+        if fetched {
+            SCAN.forget();
+        }
+        // The reload starts before the flag drops, so the placeholders keep pulsing until the covers are in.
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            if fetched {
+                load_library(a.as_weak());
+            }
+            a.set_art_busy(false);
+        });
     });
 }
 
@@ -588,6 +600,7 @@ fn load_library(weak: slint::Weak<App>) {
         let items: Vec<Item> = metas
             .iter()
             .map(|m| Item {
+                arrived: None,
                 meta: m.clone(),
                 cover: kept
                     .get(&m.key)
@@ -615,6 +628,7 @@ fn load_library(weak: slint::Weak<App>) {
                     let mut s = s.borrow_mut();
                     if let Some(item) = s.items.get_mut(i) {
                         item.cover = Some(buf);
+                        item.arrived = Some(Instant::now());
                         s.dirty = true;
                     }
                 });
@@ -3249,6 +3263,7 @@ mod tests {
 
     fn item(fav_key: &str, favourite: bool) -> Item {
         Item {
+            arrived: None,
             meta: Meta {
                 key: format!("{fav_key}|{favourite}"),
                 fav_key: fav_key.into(),

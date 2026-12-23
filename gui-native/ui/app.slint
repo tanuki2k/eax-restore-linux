@@ -44,6 +44,8 @@ export struct Card {
     has-cover: bool,
     // The cover holds the colour picture over a grey copy; it fades from one to the other.
     muted: bool,
+    // The cover arrived a moment ago, so it fades in over the placeholder.
+    fresh: bool,
     grad-a: color,
     grad-b: color,
 }
@@ -69,12 +71,32 @@ export struct EdListRow {
     grad-b: color,
 }
 
+// Where the placeholders' slow pulse has got to, shared so every card breathes together (Cover.svelte's `breathe`:
+// opacity 1 to 0.6 and back over 2.4s). The App's timer moves it only while artwork is still on its way.
+global Pulse {
+    in-out property <float> v: 1;
+    in-out property <bool> busy;
+}
+
 // A cover. A muted one is the colour picture stacked over a grey copy (see `cover_buffer`); it shows the grey and fades
 // the colour in while `lit`, and back out when not.
 component CoverImage inherits Rectangle {
     in property <image> source;
     in property <bool> muted;
     in property <bool> lit;
+    // A cover that has only just arrived fades in; one that was already there is simply drawn.
+    in property <bool> fade;
+    property <bool> shown: !root.fade;
+    // Set once the first frame is drawn: set in `init` it would change before anything was shown, with nothing to animate.
+    Timer {
+        interval: 30ms;
+        running: root.fade && !root.shown;
+        triggered => {
+            root.shown = true;
+        }
+    }
+    opacity: root.shown ? 1 : 0;
+    animate opacity { duration: 450ms; easing: ease-out; }
     clip: true;
     property <int> hh: root.muted ? Math.floor(root.source.height / 2) : root.source.height;
     Image {
@@ -395,6 +417,7 @@ component CardView inherits Rectangle {
             if card.has-cover && root.show-cover: CoverImage {
                 source: card.cover;
                 muted: card.muted;
+                fade: card.fresh;
                 lit: root.hot;
                 x: 0px;
                 y: 0px;
@@ -407,6 +430,7 @@ component CardView inherits Rectangle {
                 width: parent.width;
                 height: root.ah;
                 background: @linear-gradient(160deg, card.grad-a, card.grad-b);
+                opacity: Pulse.busy && !card.editor ? Pulse.v : 1;
             }
 
             if card.via != "": Rectangle {
@@ -898,6 +922,7 @@ component ListRowView inherits Rectangle {
                 if root.card.has-cover: CoverImage {
                     source: root.card.cover;
                     muted: root.card.muted;
+                    fade: root.card.fresh;
                     lit: ta.has-hover || root.kb;
                     width: parent.width;
                     height: parent.height;
@@ -1830,6 +1855,24 @@ export component App inherits Window {
     in-out property <string> query;
     in-out property <string> ed-query;
     in-out property <bool> refreshing;
+    // The cover download is running. Placeholders pulse while it, or the reload after it, is.
+    in-out property <bool> art-busy;
+    property <bool> art-loading: root.art-busy || root.refreshing;
+    changed art-loading => {
+        Pulse.busy = root.art-loading;
+        if (!root.art-loading) {
+            Pulse.v = 1;
+        }
+    }
+    property <int> pulse-tick;
+    Timer {
+        interval: 40ms;
+        running: root.art-loading;
+        triggered => {
+            root.pulse-tick += 1;
+            Pulse.v = 0.8 + 0.2 * Math.cos(root.pulse-tick * 40 / 2400 * 1turn);
+        }
+    }
     changed columns => {
         root.columns-changed(self.columns);
     }

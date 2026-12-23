@@ -141,7 +141,11 @@ mod tests {
             ..Meta::default()
         };
         f(&mut meta);
-        Item { meta, cover: None }
+        Item {
+            meta,
+            cover: None,
+            arrived: None,
+        }
     }
 
     fn names(items: &[&Item]) -> Vec<String> {
