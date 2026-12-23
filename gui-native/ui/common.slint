@@ -398,6 +398,8 @@ export component TextField inherits Rectangle {
     in-out property <string> text <=> ti.text;
     callback edited(string);
     callback accepted(string);
+    // Enter, or the cursor leaving the field: when a typed value is done.
+    callback committed(string);
     forward-focus: ti;
     height: 34px;
     min-width: 160px;
@@ -421,6 +423,12 @@ export component TextField inherits Rectangle {
         }
         accepted => {
             root.accepted(self.text);
+            root.committed(self.text);
+        }
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.committed(self.text);
+            }
         }
     }
     if ti.text == "": Text {

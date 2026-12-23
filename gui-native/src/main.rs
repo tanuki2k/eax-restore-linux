@@ -26,6 +26,7 @@ use std::time::{Duration, Instant};
 
 mod cache_page;
 mod editor;
+mod editor_settings;
 mod game_page;
 mod prefix_dialog;
 mod run_page;
@@ -1512,6 +1513,28 @@ fn identity() -> (backend::update::Identity, String) {
 }
 
 /// Opens the Welcome dialog: the disclaimer, and this version's notes when it has any.
+/// Saves Editor mode and the repository folder, then shows what the backend accepted (it refuses a folder
+/// that isn't the repository). The sidebar's Profile editor entry follows the mode.
+fn apply_editor(a: &App, enabled: bool, clone: &str) {
+    let result = backend::editor_commands::set_editor(
+        &prefs_file(&home()),
+        &home(),
+        enabled,
+        Some(clone.to_string()),
+    );
+    match result {
+        Ok(dto) => {
+            a.set_editor_error("".into());
+            a.set_editor_on(dto.enabled);
+            a.set_clone_path(dto.clone.unwrap_or_default().into());
+            if !dto.enabled && a.get_screen() == 2 {
+                a.set_screen(0);
+            }
+        }
+        Err(why) => a.set_editor_error(why.into()),
+    }
+}
+
 fn show_welcome(a: &App) {
     let (id, label) = identity();
     a.set_welcome_title("Welcome to EAXhumed".into());
@@ -2714,6 +2737,80 @@ fn main() {
             }
             .into(),
         );
+    });
+    // Profile editor card: the same backend calls the web's Settings makes.
+    {
+        let cfg = prefs_file(&home());
+        let dto = backend::editor_commands::get_editor(&cfg, &home());
+        app.set_editor_on(dto.enabled);
+        app.set_use_clone(dto.clone.is_some());
+        app.set_clone_path(dto.clone.unwrap_or_default().into());
+    }
+    let weak = app.as_weak();
+    app.on_editor_toggled(move |on| {
+        let Some(a) = weak.upgrade() else { return };
+        let path = a.get_clone_path().to_string();
+        apply_editor(&a, on, if a.get_use_clone() { &path } else { "" });
+    });
+    let weak = app.as_weak();
+    app.on_clone_toggled(move |on| {
+        let Some(a) = weak.upgrade() else { return };
+        // Back to the app's copy right away; turning it on waits for a folder.
+        if !on {
+            apply_editor(&a, true, "");
+        }
+    });
+    let weak = app.as_weak();
+    app.on_clone_set(move |path| {
+        let Some(a) = weak.upgrade() else { return };
+        if !path.trim().is_empty() {
+            apply_editor(&a, true, &path);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_browse_clone(move || {
+        let weak = weak.clone();
+        std::thread::spawn(move || {
+            let picked = editor_settings::pick_folder();
+            let _ = weak.upgrade_in_event_loop(move |a| match picked {
+                editor_settings::Picked::Folder(p) => {
+                    let p = p.to_string_lossy().into_owned();
+                    a.set_clone_path(p.clone().into());
+                    apply_editor(&a, true, &p);
+                }
+                editor_settings::Picked::Cancelled => {}
+                editor_settings::Picked::Missing => {
+                    a.set_editor_error(editor_settings::NO_PICKER.into())
+                }
+            });
+        });
+    });
+    let weak = app.as_weak();
+    app.on_update_profiles(move || {
+        let Some(a) = weak.upgrade() else { return };
+        if a.get_editor_updating() {
+            return;
+        }
+        a.set_editor_updating(true);
+        a.set_editor_note("".into());
+        a.set_editor_error("".into());
+        let weak = weak.clone();
+        std::thread::spawn(move || {
+            let result = backend::editor_commands::update_files(
+                &prefs_file(&home()),
+                &home(),
+                &backend::editor::files::curl,
+            );
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                a.set_editor_updating(false);
+                match result {
+                    Ok(r) => a.set_editor_note(
+                        editor_settings::updated_note(r.added, r.updated, &r.kept).into(),
+                    ),
+                    Err(why) => a.set_editor_error(why.into()),
+                }
+            });
+        });
     });
     let weak = app.as_weak();
     app.on_open_releases(move || {

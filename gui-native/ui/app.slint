@@ -769,6 +769,17 @@ export component App inherits Window {
     in-out property <[DelRow]> g-del-rows;
     in-out property <string> cache-note;
     in-out property <string> art-note;
+    in-out property <bool> editor-on;
+    in-out property <bool> use-clone;
+    in-out property <string> clone-path;
+    in-out property <string> editor-note;
+    in-out property <string> editor-error;
+    in-out property <bool> editor-updating;
+    callback editor-toggled(bool);
+    callback clone-toggled(bool);
+    callback clone-set(string);
+    callback browse-clone();
+    callback update-profiles();
     in-out property <string> art-error;
     in-out property <bool> art-key-saved;
     callback save-art-key(string);
@@ -1028,7 +1039,7 @@ export component App inherits Window {
                         root.screen = 0;
                     }
                 }
-                NavItem {
+                if root.editor-on: NavItem {
                     label: "Profile editor";
                     icon: "M12 21H6V3h8l4 4v3M14 3v4h4M12.5 20.5l.8-3 6.2-6.2 2.2 2.2-6.2 6.2z";
                     active: root.screen == 2;
@@ -1481,6 +1492,27 @@ export component App inherits Window {
             cache-total: root.cache-total;
             cache-note: root.cache-note;
             art-note <=> root.art-note;
+            editor-on <=> root.editor-on;
+            use-clone <=> root.use-clone;
+            clone-path <=> root.clone-path;
+            editor-note: root.editor-note;
+            editor-error: root.editor-error;
+            updating: root.editor-updating;
+            editor-toggled(on) => {
+                root.editor-toggled(on);
+            }
+            clone-toggled(on) => {
+                root.clone-toggled(on);
+            }
+            clone-set(p) => {
+                root.clone-set(p);
+            }
+            browse-clone => {
+                root.browse-clone();
+            }
+            update-profiles => {
+                root.update-profiles();
+            }
             art-error: root.art-error;
             key-saved <=> root.art-key-saved;
             save-key(k) => {
