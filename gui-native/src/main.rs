@@ -134,6 +134,23 @@ static RUN: std::sync::LazyLock<std::sync::Arc<backend::runner::RunSlot>> =
     std::sync::LazyLock::new(Default::default);
 static SCAN: std::sync::LazyLock<backend::state::Scan> = std::sync::LazyLock::new(Default::default);
 
+/// The build lists (DSOAL and OpenAL Soft builds, and which are newest): the last saved lookup at first, then
+/// GitHub's. The settings, the install pages and the "newer builds" row all read it.
+static BUILDS: std::sync::LazyLock<std::sync::Mutex<Option<eax_restore::build_choice::BuildInfo>>> =
+    std::sync::LazyLock::new(Default::default);
+
+fn builds() -> Option<eax_restore::build_choice::BuildInfo> {
+    lock(&BUILDS).clone()
+}
+
+/// What an update would install, or None while the lookup is unknown (so no update is offered on a guess).
+fn newest() -> Option<backend::bulk::Newest> {
+    builds()
+        .as_ref()
+        .map(eax_restore::build_choice::newest)
+        .filter(|n| n.0.is_some() || n.1.is_some())
+}
+
 fn home() -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").expect("HOME is set"))
 }
@@ -536,9 +553,9 @@ fn setting_models(app: &App) {
         let p = p.borrow();
         let mut out: [Vec<SettingRow>; 3] = Default::default();
         for (i, f) in FIELDS.iter().enumerate() {
-            let opts = f.options(&p, None);
+            let opts = f.options(&p, builds().as_ref());
             let segmented = opts.len() <= 4;
-            let sel = f.get(&p, None);
+            let sel = f.get(&p, builds().as_ref());
             let longest = opts
                 .iter()
                 .map(|o| o.help.as_str())
@@ -760,7 +777,7 @@ fn prefs_file(home: &Path) -> PathBuf {
 fn pick(file: &Path, field: usize, opt: usize) -> Prefs {
     let current = Prefs::load_from(file);
     let name = backend::settings::id(FIELDS[field]);
-    match backend::settings::choose(&current, name, opt, None)
+    match backend::settings::choose(&current, name, opt, builds().as_ref())
         .and_then(|patch| backend::state::apply_patch(file, &patch))
     {
         Ok(()) => Prefs::load_from(file),
@@ -996,7 +1013,14 @@ fn open_game(weak: slint::Weak<App>, key: String) {
         let (w, k, p) = (weak.clone(), key.clone(), prefs.clone());
         run_setup(w, key.clone(), move || {
             let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
-            backend::install::open_install(&home(), db.as_deref(), p, None, &SESSIONS, &k)
+            backend::install::open_install(
+                &home(),
+                db.as_deref(),
+                p,
+                builds().as_ref(),
+                &SESSIONS,
+                &k,
+            )
         });
     }
     // The checks and the install page usually answer within a frame or two. Until they do, their room is kept
@@ -1080,8 +1104,14 @@ fn prefetch_setup(weak: slint::Weak<App>, key: String) {
     let prefs = PREFS.with(|p| p.borrow().clone());
     std::thread::spawn(move || {
         let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
-        let setup =
-            backend::install::open_install(&home(), db.as_deref(), prefs, None, &SESSIONS, &key);
+        let setup = backend::install::open_install(
+            &home(),
+            db.as_deref(),
+            prefs,
+            builds().as_ref(),
+            &SESSIONS,
+            &key,
+        );
         lock(&SETUPS).insert(key.clone(), setup.clone());
         lock(&OPENING).remove(&key);
         let _ = weak.upgrade_in_event_loop(move |a| {
@@ -1109,7 +1139,7 @@ fn fetch_check(weak: slint::Weak<App>, key: String, prefs: Prefs, again: bool) {
     }
     let check = SCAN
         .entry(&home(), db.as_deref(), &key)
-        .and_then(|e| backend::status::of(&e, &home(), prefs, None));
+        .and_then(|e| backend::status::of(&e, &home(), prefs, newest().as_ref()));
     lock(&CHECKS).insert(key.clone(), (Instant::now(), check.clone()));
     lock(&READING).remove(&key);
     let _ = weak.upgrade_in_event_loop(move |a| {
@@ -1360,6 +1390,8 @@ fn show_box(a: &App) {
             _ => "".into(),
         });
         a.set_g_can_uninstall(game_page::is_installed(ok, g.status));
+        a.set_g_update(ok.and_then(|c| c.update.clone()).unwrap_or_default().into());
+        a.set_g_can_update(g.session && matches!(g.setup, Some(Ok(_))));
         show_setup(a, &g, &d.name, b.tone == status_box::Tone::Blocked);
         a.set_g_folder(ok.map(|s| s.folder.as_str()).unwrap_or_default().into());
         a.set_g_prefix(
@@ -2037,6 +2069,22 @@ fn main() {
     // Each cover arrives as it's ready and a timer regroups at most ten times a second while they do.
     load_library(app.as_weak());
 
+    // The saved lookup is there at once; GitHub's replaces it when it lands (the lookup keeps itself for an hour).
+    *lock(&BUILDS) = eax_restore::build_choice::saved(&home());
+    {
+        let weak = app.as_weak();
+        std::thread::spawn(move || {
+            let Ok(info) = eax_restore::build_choice::spawn(home()).recv() else {
+                return;
+            };
+            *lock(&BUILDS) = Some(info);
+            // Pages and checks read before this had the old lists.
+            lock(&CHECKS).clear();
+            lock(&SETUPS).clear();
+            let _ = weak.upgrade_in_event_loop(|a| setting_models(&a));
+        });
+    }
+
     let weak = app.as_weak();
     app.on_card_clicked(move |key| open_game(weak.clone(), key.to_string()));
     // A pointer resting on a card for a moment starts reading its checks, so the page has them on arrival.
@@ -2072,7 +2120,14 @@ fn main() {
                     backend::install::check_again(&SESSIONS, &k)
                 } else {
                     let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
-                    backend::install::open_install(&home(), db.as_deref(), p, None, &SESSIONS, &k)
+                    backend::install::open_install(
+                        &home(),
+                        db.as_deref(),
+                        p,
+                        builds().as_ref(),
+                        &SESSIONS,
+                        &k,
+                    )
                 }
             });
         }
@@ -2225,6 +2280,21 @@ fn main() {
         match started {
             Ok(()) => a.set_g_view(2),
             Err(why) => a.set_g_review_error_action(why.into()),
+        }
+    });
+    let weak = app.as_weak();
+    app.on_g_update_builds(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let key = GAME.with(|g| g.borrow().key.clone());
+        // No review: nothing else about the game's setup changes.
+        match backend::review::queue_update_builds(&SESSIONS, &key) {
+            Ok(()) => {
+                a.invoke_g_run_start();
+                if a.get_g_view() != 2 {
+                    a.set_g_open_error(a.get_g_review_error_action());
+                }
+            }
+            Err(why) => a.set_g_open_error(why.into()),
         }
     });
     let weak = app.as_weak();

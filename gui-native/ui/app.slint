@@ -596,6 +596,8 @@ export component App inherits Window {
     in-out property <int> g-view;
     in-out property <bool> g-can-review;
     in-out property <string> g-prefix-note;
+    in-out property <string> g-update;
+    in-out property <bool> g-can-update;
     // The Delete prefix dialog.
     in-out property <bool> g-del-open;
     in-out property <int> g-del-step: 1;
@@ -748,6 +750,7 @@ export component App inherits Window {
     callback g-open-folder(int);
     callback g-choice(string, int);
     callback g-review();
+    callback g-update-builds();
     callback g-prefix-delete();
     callback g-tab-shown(string);
     callback g-prefix-delete-confirm();
@@ -1425,6 +1428,8 @@ export component App inherits Window {
                             sound-level: root.g-sound-level;
                             can-review: root.g-can-review;
                     prefix-note: root.g-prefix-note;
+                    update: root.g-update;
+                    can-update: root.g-can-update;
                     can-uninstall: root.g-can-uninstall;
                     rail-lines: root.g-rail-lines;
                             rail-action: root.g-rail-action;
@@ -1438,6 +1443,9 @@ export component App inherits Window {
                     }
                     delete-prefix-clicked => {
                         root.g-prefix-delete();
+                    }
+                    update-builds-clicked => {
+                        root.g-update-builds();
                     }
                     uninstall-clicked => {
                         root.g-uninstall();

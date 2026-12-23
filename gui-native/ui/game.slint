@@ -1740,6 +1740,9 @@ export component GamePage inherits Rectangle {
     in property <string> prefix;
     // Said under the Files tab's prefix once it has been deleted.
     in property <string> prefix-note;
+    // The newest builds, when swapping them in would change this install; empty when it wouldn't.
+    in property <string> update;
+    in property <bool> can-update;
     in property <string> open-error;
     // The install: 0 nothing to choose for, 1 opening, 2 open, 3 couldn't open.
     in property <int> setup-state;
@@ -1768,6 +1771,7 @@ export component GamePage inherits Rectangle {
     callback sound-level-picked(int);
     callback review-clicked();
     callback delete-prefix-clicked();
+    callback update-builds-clicked();
     callback uninstall-clicked();
     callback open-folder(int);
     callback close();
@@ -1852,6 +1856,35 @@ export component GamePage inherits Rectangle {
                         }
                         check-again => {
                             root.recheck();
+                        }
+                    }
+                    if root.update != "": Rectangle {
+                        // GameDetail.svelte's .upd: a brass strip with the line and its button.
+                        height: ulay.preferred-height + 18px;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Theme.brass.with-alpha(0.4);
+                        background: Theme.brass-bg;
+                        ulay := HorizontalLayout {
+                            x: 12px;
+                            y: 9px;
+                            width: parent.width - 24px;
+                            spacing: 12px;
+                            Text {
+                                text: "Newer builds are available: " + root.update + ". Updating only replaces those files.";
+                                color: Theme.text;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                            }
+                            Btn {
+                                text: "Update builds";
+                                kind: 1;
+                                disabled: !root.can-update;
+                                clicked => {
+                                    root.update-builds-clicked();
+                                }
+                            }
                         }
                     }
                     if root.open-error != "": Text {
