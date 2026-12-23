@@ -13,7 +13,7 @@
 //!   EAX_NATIVE_ED_COPIES=<n>                      repeat the editor's profiles n times, to test scrolling
 //!   --layers [out.png]                            the card split into its layers (saved if a path is given)
 
-use eax_restore::library::{tilde, SOURCES};
+use eax_restore::library::SOURCES;
 use eax_restore::prefs::Prefs;
 use eax_restore::prefs_fields::{Field, FIELDS};
 use eax_restore_gui_backend as backend;
@@ -24,6 +24,7 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+mod cache_page;
 mod editor;
 mod game_page;
 mod prefix_dialog;
@@ -711,57 +712,20 @@ fn swatch_models(app: &App) {
     app.set_light_themes(ModelRc::new(VecModel::from(light)));
 }
 
-fn dir_size(p: &Path) -> u64 {
-    match std::fs::symlink_metadata(p) {
-        Ok(m) if m.is_dir() => std::fs::read_dir(p)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| dir_size(&e.path()))
-            .sum(),
-        Ok(m) => m.len(),
-        Err(_) => 0,
-    }
-}
-
-fn bytes(n: u64) -> String {
-    let (mut v, mut i) = (n as f64, 0);
-    while v >= 1024.0 && i < 3 {
-        v /= 1024.0;
-        i += 1;
-    }
-    if i == 0 {
-        format!("{n} B")
-    } else {
-        format!("{v:.1} {}", ["B", "KB", "MB", "GB"][i])
-    }
-}
-
-/// Read-only: lists what is in the cache folder and how big it is.
+/// What the app keeps in its cache and how big each part is, as the backend counts it (the same list Clear cache empties).
 fn cache_models(app: &App, home: &Path) {
-    let dir = std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".cache"))
-        .join("eax-restore-linux");
-    let mut items: Vec<(String, u64)> = std::fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| {
-            (
-                e.file_name().to_string_lossy().into_owned(),
-                dir_size(&e.path()),
-            )
-        })
-        .collect();
-    items.sort();
-    app.set_cache_path(SharedString::from(tilde(&dir, home)));
-    app.set_cache_total(SharedString::from(bytes(items.iter().map(|i| i.1).sum())));
-    let rows: Vec<CacheRow> = items
-        .into_iter()
-        .map(|(l, n)| CacheRow {
-            label: l.into(),
-            size: bytes(n).into(),
+    let info = backend::cache::info(home);
+    app.set_cache_path(SharedString::from(info.path.as_str()));
+    app.set_cache_total(SharedString::from(cache_page::format_bytes(
+        info.items.iter().map(|i| i.bytes).sum(),
+    )));
+    let rows: Vec<CacheRow> = info
+        .items
+        .iter()
+        .map(|i| CacheRow {
+            label: i.label.into(),
+            hint: i.hint.into(),
+            size: cache_page::format_bytes(i.bytes).into(),
         })
         .collect();
     app.set_cache_items(ModelRc::new(VecModel::from(rows)));
@@ -1463,6 +1427,33 @@ fn show_run(a: &App, s: &backend::runner::RunSnapshot) {
         }
         None => a.set_g_q_open(false),
     }
+}
+
+/// Empties the cache once the player has typed the phrase, then says how much it freed.
+fn confirm_clear_cache(weak: slint::Weak<App>, a: &App) {
+    a.set_g_del_busy(true);
+    a.set_g_del_error("".into());
+    std::thread::spawn(move || {
+        // An install may be using the cache.
+        let result = if backend::runner::run_in_progress(&RUN) {
+            Err("Wait for the install to finish before clearing the cache.".to_string())
+        } else {
+            backend::cache::clear(&home())
+        };
+        // The kept list was drawn with covers that are gone.
+        SCAN.forget();
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            a.set_g_del_busy(false);
+            match result {
+                Err(why) => a.set_g_del_error(why.into()),
+                Ok(freed) => {
+                    a.set_g_del_open(false);
+                    a.set_cache_note(cache_page::cleared(freed).into());
+                    cache_models(&a, &home());
+                }
+            }
+        });
+    });
 }
 
 /// Draws the Delete prefix dialog's first two steps from a plan.
@@ -2377,13 +2368,8 @@ fn main() {
             });
         });
     });
-    app.on_g_name_matches(|typed| {
-        GAME.with(|g| {
-            g.borrow()
-                .detail
-                .as_ref()
-                .is_some_and(|d| prefix_dialog::name_matches(typed.as_str(), &d.name))
-        })
+    app.on_g_name_matches(|typed, phrase| {
+        prefix_dialog::name_matches(typed.as_str(), phrase.as_str())
     });
     let weak = app.as_weak();
     app.on_g_prefix_delete(move || {
@@ -2398,6 +2384,12 @@ fn main() {
                     .unwrap_or_default(),
             )
         });
+        a.set_g_del_kind(0);
+        a.set_g_del_want("I want to delete this prefix".into());
+        a.set_g_del_understand("I understand what will be deleted".into());
+        a.set_g_del_ok("Delete prefix".into());
+        a.set_g_del_working("Deleting…".into());
+        a.set_g_del_rows(ModelRc::new(VecModel::from(Vec::<DelRow>::new())));
         a.set_g_del_title(prefix_dialog::title(&name).into());
         a.set_g_del_name(name.as_str().into());
         a.set_g_del_typed("".into());
@@ -2427,6 +2419,9 @@ fn main() {
         let Some(a) = weak.upgrade() else { return };
         if a.get_g_del_busy() {
             return;
+        }
+        if a.get_g_del_kind() == 1 {
+            return confirm_clear_cache(weak.clone(), &a);
         }
         let (key, name) = GAME.with(|g| {
             let g = g.borrow();
@@ -2463,6 +2458,79 @@ fn main() {
                 }
             });
         });
+    });
+    let weak = app.as_weak();
+    app.on_clear_cache(move || {
+        let Some(a) = weak.upgrade() else { return };
+        a.set_cache_note("".into());
+        a.set_g_del_kind(1);
+        a.set_g_del_title("Clear the cache?".into());
+        a.set_g_del_name(cache_page::PHRASE.into());
+        a.set_g_del_typed("".into());
+        a.set_g_del_error("".into());
+        a.set_g_del_busy(false);
+        a.set_g_del_step(1);
+        a.set_g_del_can(true);
+        a.set_g_del_want("I want to clear the cache".into());
+        a.set_g_del_understand("I understand what will be deleted".into());
+        a.set_g_del_ok("Clear cache".into());
+        a.set_g_del_working("Clearing…".into());
+        a.set_g_del_blocked("".into());
+        a.set_g_del_state(1);
+        // What is in it now, not what the page read when it opened.
+        let info = backend::cache::info(&home());
+        a.set_g_del_path(info.path.as_str().into());
+        a.set_g_del_rows(ModelRc::new(VecModel::from(
+            cache_page::rows(&info)
+                .into_iter()
+                .map(|(label, value)| DelRow {
+                    label: label.into(),
+                    value: value.into(),
+                })
+                .collect::<Vec<_>>(),
+        )));
+        a.set_g_del_notes(ModelRc::new(VecModel::from(
+            cache_page::notes()
+                .into_iter()
+                .map(|(text, warn)| DelNote {
+                    text: text.into(),
+                    warn,
+                })
+                .collect::<Vec<_>>(),
+        )));
+        a.set_g_del_open(true);
+    });
+    let weak = app.as_weak();
+    app.on_open_place(move |place| {
+        let Some(a) = weak.upgrade() else { return };
+        let path = match place.as_str() {
+            "cache" => backend::cache::folder(&home()),
+            "logs" => eax_restore::runlog::dir(&home()),
+            _ => prefs_file(&home())
+                .parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_default(),
+        };
+        let result = if path.is_dir() {
+            backend::folder::open(&path)
+        } else {
+            Err("Nothing has been saved there yet.".to_string())
+        };
+        a.set_place_error(result.err().unwrap_or_default().into());
+    });
+    let weak = app.as_weak();
+    app.on_open_releases(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let result =
+            backend::folder::open_target(std::ffi::OsStr::new(backend::update::releases_page()));
+        a.set_place_error(
+            if result.is_err() {
+                "Couldn't open the releases page. Is a web browser installed?"
+            } else {
+                ""
+            }
+            .into(),
+        );
     });
     app.on_g_close(|| {
         // Letting go of the page also lets go of its install session.

@@ -7,10 +7,10 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks } from "common.slint";
-import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, DelNote, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
-export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -758,6 +758,18 @@ export component App inherits Window {
     in-out property <bool> g-del-busy;
     in-out property <string> g-del-error;
     in-out property <string> g-del-name;
+    // 0 deleting a game's prefix, 1 clearing the cache; the dialog is the same, with its own words.
+    in-out property <int> g-del-kind;
+    in-out property <string> g-del-want: "I want to delete this prefix";
+    in-out property <string> g-del-understand: "I understand what will be deleted";
+    in-out property <string> g-del-ok: "Delete prefix";
+    in-out property <string> g-del-working: "Deleting…";
+    in-out property <[DelRow]> g-del-rows;
+    in-out property <string> cache-note;
+    in-out property <string> place-error;
+    callback open-place(string);
+    callback open-releases();
+    callback clear-cache();
     in-out property <string> g-del-typed;
     in-out property <bool> g-can-uninstall;
     in-out property <int> g-un-state;
@@ -903,7 +915,7 @@ export component App inherits Window {
     callback g-prefix-delete();
     callback g-tab-shown(string);
     callback g-prefix-delete-confirm();
-    pure callback g-name-matches(string) -> bool;
+    pure callback g-name-matches(string, string) -> bool;
     changed g-active => {
         root.g-tab-shown(root.g-active);
     }
@@ -1451,6 +1463,17 @@ export component App inherits Window {
             cache-path: root.cache-path;
             cache-items: root.cache-items;
             cache-total: root.cache-total;
+            cache-note: root.cache-note;
+            place-error: root.place-error;
+            open-place(p) => {
+                root.open-place(p);
+            }
+            open-releases => {
+                root.open-releases();
+            }
+            clear-cache => {
+                root.clear-cache();
+            }
             version: root.version;
             picked(r, o) => {
                 root.setting-picked(r, o);
@@ -1674,26 +1697,6 @@ export component App inherits Window {
                 }
             }
         }
-        if root.g-del-open: PrefixDialog {
-            step <=> root.g-del-step;
-            state: root.g-del-state;
-            title: root.g-del-title;
-            path: root.g-del-path;
-            blocked: root.g-del-blocked;
-            notes: root.g-del-notes;
-            can: root.g-del-can;
-            busy: root.g-del-busy;
-            error: root.g-del-error;
-            name: root.g-del-name;
-            confirmed: root.g-name-matches(root.g-del-typed);
-            typed <=> root.g-del-typed;
-            cancel => {
-                root.g-del-open = false;
-            }
-            confirm => {
-                root.g-prefix-delete-confirm();
-            }
-        }
         if root.g-q-open: Rectangle {
             background: #000000a0;
             TouchArea {
@@ -1814,4 +1817,30 @@ export component App inherits Window {
             }
         }
     }
+    if root.g-del-open: PrefixDialog {
+        step <=> root.g-del-step;
+        state: root.g-del-state;
+        title: root.g-del-title;
+        path: root.g-del-path;
+        blocked: root.g-del-blocked;
+        notes: root.g-del-notes;
+        rows: root.g-del-rows;
+        want: root.g-del-want;
+        understand: root.g-del-understand;
+        ok: root.g-del-ok;
+        working: root.g-del-working;
+        can: root.g-del-can;
+        busy: root.g-del-busy;
+        error: root.g-del-error;
+        name: root.g-del-name;
+        confirmed: root.g-name-matches(root.g-del-typed, root.g-del-name);
+        typed <=> root.g-del-typed;
+        cancel => {
+            root.g-del-open = false;
+        }
+        confirm => {
+            root.g-prefix-delete-confirm();
+        }
+    }
+
 }
