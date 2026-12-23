@@ -1,0 +1,275 @@
+//! What the Library lists: lib/filter.ts's `applyFilters` and `sortGames`, the Filters panel's choices and its count.
+
+use crate::{Item, Meta};
+
+/// A list header's column (Game, Year, Store, API, Rating, Status) as the sort the Filters panel's "Sort by" lists:
+/// Game, Rating, Year, Status, Store, API.
+pub const COLUMN_SORT: [i32; 6] = [0, 2, 4, 5, 1, 3];
+
+#[derive(Clone, Default)]
+pub struct Filter {
+    pub view: i32,
+    pub query: String,
+    /// A rating (0 verified … 3 unknown), or any.
+    pub rating: Option<i32>,
+    /// A `store_key`, or any when empty.
+    pub store: String,
+    pub launcher: String,
+}
+
+impl Filter {
+    /// How many of the Filters panel's choices are off their default.
+    pub fn active(&self) -> i32 {
+        i32::from(self.rating.is_some())
+            + i32::from(!self.store.is_empty())
+            + i32::from(!self.launcher.is_empty())
+    }
+}
+
+/// What the Store filter matches on: a game added by hand is its own kind, and one with no store is sideloaded.
+pub fn store_key(m: &Meta) -> String {
+    if m.manual {
+        "manual".into()
+    } else if m.store.is_empty() {
+        "non_store".into()
+    } else {
+        m.store.clone()
+    }
+}
+
+pub fn keep(m: &Meta, f: &Filter) -> bool {
+    crate::in_view(f.view, m.status, m.favourite)
+        && f.rating.is_none_or(|r| r == m.rating)
+        && (f.store.is_empty() || f.store == store_key(m))
+        && (f.launcher.is_empty() || f.launcher == m.via)
+        && (f.query.is_empty() || m.name.to_lowercase().contains(&f.query.to_lowercase()))
+}
+
+/// Stable, so games that tie keep the order they came in.
+pub fn sort(items: &mut [&Item], key: i32, descending: bool) {
+    // A game with no store or API goes last when ascending.
+    let last = |s: &str| {
+        if s.is_empty() {
+            "\u{ffff}".to_string()
+        } else {
+            s.to_string()
+        }
+    };
+    items.sort_by(|a, b| {
+        let (a, b) = (&a.meta, &b.meta);
+        let order = match key {
+            1 => a.rating.cmp(&b.rating),
+            2 => a.year.cmp(&b.year),
+            3 => a.status.cmp(&b.status),
+            4 => last(&a.store).cmp(&last(&b.store)),
+            5 => last(&a.api).cmp(&last(&b.api)),
+            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        };
+        if descending {
+            order.reverse()
+        } else {
+            order
+        }
+    });
+}
+
+/// What clicking a column header does: sort by that column, or reverse the order if it already is the sort.
+pub fn click_sort(now: (i32, bool), clicked: i32) -> (i32, bool) {
+    if now.0 == clicked {
+        (clicked, !now.1)
+    } else {
+        (clicked, false)
+    }
+}
+
+pub fn store_label(id: &str) -> String {
+    match id {
+        "steam" => "Steam".into(),
+        "gog" => "GOG".into(),
+        "non_store" => "Sideloaded".into(),
+        "manual" => "Added manually".into(),
+        other => other.into(),
+    }
+}
+
+/// The Store choices (an id and its label) for the games listed, with "Added manually" last when any were added by hand.
+pub fn store_options(items: &[Item]) -> Vec<(String, String)> {
+    let mut ids: Vec<String> = items
+        .iter()
+        .filter_map(|i| {
+            let m = &i.meta;
+            if !m.store.is_empty() {
+                Some(m.store.clone())
+            } else if m.manual {
+                None
+            } else {
+                Some("non_store".into())
+            }
+        })
+        .collect();
+    ids.sort();
+    ids.dedup();
+    if items.iter().any(|i| i.meta.manual) {
+        ids.push("manual".into());
+    }
+    ids.into_iter()
+        .map(|id| {
+            let label = store_label(&id);
+            (id, label)
+        })
+        .collect()
+}
+
+pub fn launcher_options(items: &[Item]) -> Vec<String> {
+    let mut v: Vec<String> = items
+        .iter()
+        .filter(|i| !i.meta.via.is_empty())
+        .map(|i| i.meta.via.clone())
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn game(name: &str, f: impl FnOnce(&mut Meta)) -> Item {
+        let mut meta = Meta {
+            name: name.into(),
+            ..Meta::default()
+        };
+        f(&mut meta);
+        Item { meta, cover: None }
+    }
+
+    fn names(items: &[&Item]) -> Vec<String> {
+        items.iter().map(|i| i.meta.name.clone()).collect()
+    }
+
+    #[test]
+    fn filters_combine_and_a_manual_game_is_its_own_store() {
+        let a = game("A", |m| {
+            m.store = "steam".into();
+            m.via = "Steam".into();
+            m.rating = 0;
+        });
+        let b = game("B", |m| m.rating = 3);
+        let c = game("C", |m| {
+            m.manual = true;
+            m.store = "steam".into();
+            m.rating = 3;
+        });
+        let on = |f: &Filter| -> Vec<String> {
+            [&a, &b, &c]
+                .into_iter()
+                .filter(|i| keep(&i.meta, f))
+                .map(|i| i.meta.name.clone())
+                .collect()
+        };
+        let any = Filter::default();
+        assert_eq!(on(&any), ["A", "B", "C"]);
+        assert_eq!(
+            on(&Filter {
+                rating: Some(0),
+                ..any.clone()
+            }),
+            ["A"]
+        );
+        assert_eq!(
+            on(&Filter {
+                store: "steam".into(),
+                ..any.clone()
+            }),
+            ["A"]
+        );
+        assert_eq!(
+            on(&Filter {
+                store: "non_store".into(),
+                ..any.clone()
+            }),
+            ["B"]
+        );
+        assert_eq!(
+            on(&Filter {
+                store: "manual".into(),
+                ..any.clone()
+            }),
+            ["C"]
+        );
+        assert_eq!(
+            on(&Filter {
+                launcher: "Steam".into(),
+                ..any.clone()
+            }),
+            ["A"]
+        );
+        assert_eq!(
+            on(&Filter {
+                query: "b".into(),
+                ..any.clone()
+            }),
+            ["B"]
+        );
+        assert_eq!(
+            Filter {
+                rating: Some(1),
+                launcher: "x".into(),
+                ..any
+            }
+            .active(),
+            2
+        );
+    }
+
+    #[test]
+    fn sorting_is_stable_reversible_and_puts_a_game_with_no_store_last() {
+        let items = [
+            game("b", |m| {
+                m.store = "gog".into();
+                m.rating = 1;
+            }),
+            game("A", |m| m.rating = 1),
+            game("c", |m| {
+                m.store = "steam".into();
+                m.rating = 0;
+            }),
+        ];
+        let mut v: Vec<&Item> = items.iter().collect();
+        sort(&mut v, 0, false);
+        assert_eq!(names(&v), ["A", "b", "c"]);
+        sort(&mut v, 0, true);
+        assert_eq!(names(&v), ["c", "b", "A"]);
+        sort(&mut v, 1, false);
+        assert_eq!(names(&v), ["c", "b", "A"], "ties keep the order they had");
+        sort(&mut v, 4, false);
+        assert_eq!(names(&v), ["b", "c", "A"]);
+    }
+
+    #[test]
+    fn a_header_click_sorts_by_it_and_a_second_click_reverses() {
+        assert_eq!(click_sort((0, false), 2), (2, false));
+        assert_eq!(click_sort((2, false), 2), (2, true));
+        assert_eq!(click_sort((2, true), 2), (2, false));
+    }
+
+    #[test]
+    fn the_choices_come_from_the_games_listed() {
+        let items = [
+            game("a", |m| {
+                m.store = "steam".into();
+                m.via = "Steam".into();
+            }),
+            game("b", |m| m.via = "Heroic".into()),
+            game("c", |m| m.manual = true),
+        ];
+        let stores: Vec<_> = store_options(&items)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(stores, ["non_store", "steam", "manual"]);
+        assert_eq!(store_label("non_store"), "Sideloaded");
+        assert_eq!(launcher_options(&items), ["Heroic", "Steam"]);
+    }
+}

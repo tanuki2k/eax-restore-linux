@@ -28,6 +28,7 @@ mod cache_page;
 mod editor;
 mod editor_settings;
 mod game_page;
+mod library_view;
 mod prefix_dialog;
 mod run_page;
 mod status_box;
@@ -41,7 +42,7 @@ const SYSTEM: usize = 1000;
 
 const THUMB: (u32, u32) = (285, 428);
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct Meta {
     /// Unique per copy of a game (`GameCard::key`), so a reload can tell which cover belongs to which.
     key: String,
@@ -49,6 +50,12 @@ struct Meta {
     fav_key: String,
     name: String,
     meta: String,
+    year: String,
+    /// The store's id (`steam`, `gog`), empty for a game from none.
+    store: String,
+    api: String,
+    /// A game added by hand.
+    manual: bool,
     eax: String,
     eax_quiet: bool,
     via: String,
@@ -69,6 +76,15 @@ struct State {
     items: Vec<Item>,
     filter: String,
     view: i32,
+    rating: Option<i32>,
+    store: String,
+    launcher: String,
+    sort: i32,
+    descending: bool,
+    list: bool,
+    // What the panel's dropdowns offered last, to map a choice back to its id.
+    store_ids: Vec<String>,
+    launcher_ids: Vec<String>,
     columns: usize,
     dirty: bool,
 }
@@ -222,6 +238,10 @@ fn scan(home: &Path) -> Vec<Meta> {
                 } else {
                     format!("EAX {}", versions.join(", "))
                 },
+                year: g.year.clone(),
+                store: g.store.clone().unwrap_or_default(),
+                api: g.api.clone().unwrap_or_default(),
+                manual: g.manual,
                 via: g.via.unwrap_or_default(),
                 art: g.art.map(PathBuf::from),
                 favourite: g.favourite,
@@ -302,27 +322,77 @@ fn in_view(view: i32, status: i32, favourite: bool) -> bool {
     }
 }
 
+/// Sets the panel's choices to what the games listed offer, keeping the player's choice if it's still there.
+fn sync_choices(app: &App, s: &mut State) {
+    let stores = library_view::store_options(&s.items);
+    let launchers = library_view::launcher_options(&s.items);
+    if !s.store.is_empty() && !stores.iter().any(|(id, _)| *id == s.store) {
+        s.store.clear();
+    }
+    if !s.launcher.is_empty() && !launchers.contains(&s.launcher) {
+        s.launcher.clear();
+    }
+    let any = |text: &str| SharedString::from(text);
+    let store_text: Vec<SharedString> = std::iter::once(any("Store: All"))
+        .chain(stores.iter().map(|(_, label)| any(label)))
+        .collect();
+    let launcher_text: Vec<SharedString> = std::iter::once(any("Launcher: All"))
+        .chain(launchers.iter().map(|l| any(l)))
+        .collect();
+    s.store_ids = std::iter::once(String::new())
+        .chain(stores.into_iter().map(|(id, _)| id))
+        .collect();
+    s.launcher_ids = std::iter::once(String::new()).chain(launchers).collect();
+    app.set_f_store_opts(ModelRc::new(VecModel::from(store_text)));
+    app.set_f_launcher_opts(ModelRc::new(VecModel::from(launcher_text)));
+    app.set_f_store_ix(s.store_ids.iter().position(|i| *i == s.store).unwrap_or(0) as i32);
+    app.set_f_launcher_ix(
+        s.launcher_ids
+            .iter()
+            .position(|i| *i == s.launcher)
+            .unwrap_or(0) as i32,
+    );
+}
+
 fn regroup(app: &App) {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
-        let needle = s.filter.to_lowercase();
+        sync_choices(app, &mut s);
+        let filter = library_view::Filter {
+            view: s.view,
+            query: s.filter.clone(),
+            rating: s.rating,
+            store: s.store.clone(),
+            launcher: s.launcher.clone(),
+        };
+        // The chips count what each view would show with the panel's choices and the search kept.
         let count = |v: i32| {
+            let f = library_view::Filter {
+                view: v,
+                ..filter.clone()
+            };
             s.items
                 .iter()
-                .filter(|i| in_view(v, i.meta.status, i.meta.favourite))
+                .filter(|i| library_view::keep(&i.meta, &f))
                 .count() as i32
         };
         app.set_n_all(count(0));
         app.set_n_mine(count(1));
         app.set_n_patched(count(2));
         app.set_n_fav(count(3));
-        let shown: Vec<Card> = s
+        app.set_f_rating_ix(s.rating.map_or(0, |r| r + 1));
+        app.set_f_active(filter.active());
+        app.set_sort_key(s.sort);
+        app.set_sort_desc(s.descending);
+        app.set_list_layout(s.list);
+        let mut chosen: Vec<&Item> = s
             .items
             .iter()
-            .filter(|i| {
-                in_view(s.view, i.meta.status, i.meta.favourite)
-                    && (needle.is_empty() || i.meta.name.to_lowercase().contains(&needle))
-            })
+            .filter(|i| library_view::keep(&i.meta, &filter))
+            .collect();
+        library_view::sort(&mut chosen, s.sort, s.descending);
+        let shown: Vec<Card> = chosen
+            .into_iter()
             .map(|i| Card {
                 key: SharedString::from(i.meta.key.as_str()),
                 name: SharedString::from(i.meta.name.as_str()),
@@ -330,6 +400,12 @@ fn regroup(app: &App) {
                 eax: SharedString::from(i.meta.eax.as_str()),
                 eax_quiet: i.meta.eax_quiet,
                 via: SharedString::from(i.meta.via.as_str()),
+                year: SharedString::from(i.meta.year.as_str()),
+                api: SharedString::from(match i.meta.api.as_str() {
+                    "directsound3d" => "DirectSound3D",
+                    "openal" => "OpenAL",
+                    other => other,
+                }),
                 rating: i.meta.rating,
                 status: i.meta.status,
                 favourite: i.meta.favourite,
@@ -348,6 +424,7 @@ fn regroup(app: &App) {
             })
             .collect();
         app.set_rows(ModelRc::new(VecModel::from(rows)));
+        app.set_list_rows(ModelRc::new(VecModel::from(shown)));
         s.dirty = false;
     });
 }
@@ -2073,6 +2150,75 @@ fn main() {
             regroup(&a);
         }
     });
+    // The Filters panel and the list header only change the state; `regroup` redraws everything from it.
+    let weak = app.as_weak();
+    app.on_filter_rating(move |ix| {
+        STATE.with(|s| s.borrow_mut().rating = (ix > 0).then_some(ix - 1));
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_filter_store(move |ix| {
+        STATE.with(|s| {
+            let mut s = s.borrow_mut();
+            s.store = s.store_ids.get(ix as usize).cloned().unwrap_or_default();
+        });
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_filter_launcher(move |ix| {
+        STATE.with(|s| {
+            let mut s = s.borrow_mut();
+            s.launcher = s.launcher_ids.get(ix as usize).cloned().unwrap_or_default();
+        });
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_filter_reset(move || {
+        STATE.with(|s| {
+            let mut s = s.borrow_mut();
+            s.rating = None;
+            s.store.clear();
+            s.launcher.clear();
+        });
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_sort_picked(move |key| {
+        STATE.with(|s| {
+            let mut s = s.borrow_mut();
+            s.sort = key;
+            s.descending = false;
+        });
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_sort_clicked(move |column| {
+        STATE.with(|s| {
+            let mut s = s.borrow_mut();
+            let key = library_view::COLUMN_SORT[(column as usize).min(5)];
+            (s.sort, s.descending) = library_view::click_sort((s.sort, s.descending), key);
+        });
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_layout_changed(move |list| {
+        STATE.with(|s| s.borrow_mut().list = list);
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+        }
+    });
     let weak = app.as_weak();
     app.on_view_changed(move |v| {
         STATE.with(|s| s.borrow_mut().view = v);
@@ -2960,16 +3106,8 @@ mod tests {
             meta: Meta {
                 key: format!("{fav_key}|{favourite}"),
                 fav_key: fav_key.into(),
-                name: String::new(),
-                meta: String::new(),
-                eax: String::new(),
-                eax_quiet: false,
-                via: String::new(),
-                rating: 0,
-                status: 0,
-                art: None,
                 favourite,
-                hue: 0.0,
+                ..Meta::default()
             },
             cover: None,
         }

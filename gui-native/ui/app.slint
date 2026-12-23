@@ -6,7 +6,7 @@ import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
-import { Theme, Ico, IconButton, Btn, KeyRing, Locks } from "common.slint";
+import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText } from "common.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
@@ -34,6 +34,8 @@ export struct Card {
     eax: string,
     eax-quiet: bool,
     via: string,
+    year: string,
+    api: string,
     rating: int,   // 0 verified, 1 playable, 2 unsupported, 3 unknown
     status: int,   // 0 enabled, 1 ready, 2 can't install, 3 not on this PC
     favourite: bool,
@@ -571,6 +573,469 @@ component LayerCell inherits Rectangle {
 // as two rows the way the web filter bar's wrapping pills do.
 // The card grid: one Tab stop, then the arrows move between cards, Home and End jump, Page Up and Page Down move a
 // screenful, and Space or Enter opens the card. The list scrolls only as far as the card needs.
+// components/ui/FilterBar.svelte's button: the funnel, "Filters" and how many choices are off their default.
+component FiltersButton inherits Rectangle {
+    in property <int> tier: 0;
+    in property <int> active;
+    in property <bool> open;
+    callback clicked();
+    height: 34px;
+    width: row.preferred-width;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: root.active > 0 ? Theme.brass-line : root.open || ta.has-hover ? Theme.line-strong : Theme.line;
+    background: root.open || ta.has-hover ? Theme.panel2 : transparent;
+    ta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    row := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Ico {
+            d: "M3 5h18l-7 8v6l-4-2v-4z";
+            size: 15px;
+            weight: 1.8;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: "Filters";
+            color: Theme.text;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        if root.active > 0: Rectangle {
+            width: max(18px, badge.preferred-width + 10px);
+            height: 18px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 9px;
+            background: Theme.brass;
+            badge := Text {
+                text: root.active;
+                color: Theme.on-accent;
+                font-size: 11px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: root.tier >= Locks.top;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 8px;
+        shown: fs.has-focus;
+    }
+}
+
+// components/ui/FilterField.svelte: a label over a control.
+component FilterField inherits VerticalLayout {
+    in property <string> label;
+    spacing: 4px;
+    Text {
+        text: root.label;
+        color: Theme.mute;
+        font-size: 12.5px;
+    }
+}
+
+// components/ui/SortButton.svelte: a column header that sorts by its column, with an arrow on the one in use.
+component SortHead inherits Rectangle {
+    in property <int> tier: 0;
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> desc;
+    callback clicked();
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 5px;
+        Text {
+            text: root.label;
+            color: root.active || ta.has-hover ? Theme.text : Theme.mute;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+        if root.active: Text {
+            text: root.desc ? "▼" : "▲";
+            color: Theme.text;
+            font-size: 9px;
+            vertical-alignment: center;
+        }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: root.tier >= Locks.top;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 4px;
+        shown: fs.has-focus;
+    }
+}
+
+// The list's header and rows share these columns (the web's `--cols`); the year and store drop out in a narrow window.
+component ListHeader inherits Rectangle {
+    in property <int> sort-key;
+    in property <bool> desc;
+    in property <bool> wide;
+    callback sort-clicked(int);
+    height: 44px;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        Rectangle {
+            width: 32px;
+        }
+        SortHead {
+            horizontal-stretch: 1;
+            min-width: 160px;
+            label: "Game";
+            active: root.sort-key == 0;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(0);
+            }
+        }
+        if root.wide: SortHead {
+            width: 60px;
+            label: "Year";
+            active: root.sort-key == 2;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(1);
+            }
+        }
+        if root.wide: SortHead {
+            width: 90px;
+            label: "Store";
+            active: root.sort-key == 4;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(2);
+            }
+        }
+        SortHead {
+            width: 120px;
+            label: "API";
+            active: root.sort-key == 5;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(3);
+            }
+        }
+        SortHead {
+            width: 120px;
+            label: "Rating";
+            active: root.sort-key == 1;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(4);
+            }
+        }
+        SortHead {
+            width: 150px;
+            label: "Status";
+            active: root.sort-key == 3;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(5);
+            }
+        }
+    }
+}
+
+component ListRowView inherits Rectangle {
+    in property <Card> card;
+    in property <bool> wide;
+    in property <bool> first;
+    in property <bool> kb;
+    callback star-clicked(string);
+    callback card-clicked(string);
+    callback card-hovered(string);
+    property <color> rate: card.rating == 0 ? Theme.teal : card.rating == 1 ? #e8bc3a : card.rating == 2 ? Theme.red : Theme.mute;
+    property <string> rate-text: card.rating == 0 ? "Verified" : card.rating == 1 ? "Playable" : card.rating == 2 ? "Unsupported" : "Unknown";
+    property <color> tone: card.status == 0 ? Theme.teal : card.status == 1 ? Theme.brass : card.status == 2 ? Theme.red : Theme.dim;
+    property <color> tone-line: card.status == 0 ? Theme.teal-line : card.status == 1 ? Theme.brass-line : card.status == 2 ? Theme.red-line : Theme.line;
+    property <color> tone-bg: card.status == 0 ? Theme.teal-bg : card.status == 1 ? Theme.brass-bg : card.status == 2 ? Theme.red.with-alpha(0.12) : transparent;
+    property <string> status-text: card.status == 0 ? "Enabled" : card.status == 1 ? "Ready to install" : card.status == 2 ? "Can't install" : "Not on this PC";
+    height: 45px;
+    background: ta.has-hover || root.kb ? Theme.text.with-alpha(0.04) : transparent;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if self.has-hover {
+                root.card-hovered(root.card.key);
+            }
+        }
+        clicked => {
+            root.card-clicked(root.card.key);
+        }
+    }
+    if !root.first: Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        Rectangle {
+            width: 32px;
+            Text {
+                text: root.card.favourite ? "★" : "☆";
+                color: root.card.favourite ? Theme.brass : Theme.mute;
+                font-size: 15px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                opacity: root.card.fav-key == "" ? 0.3 : 1;
+            }
+            TouchArea {
+                enabled: root.card.fav-key != "";
+                mouse-cursor: pointer;
+                clicked => {
+                    root.star-clicked(root.card.fav-key);
+                }
+            }
+        }
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            min-width: 160px;
+            spacing: 12px;
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4px;
+                clip: true;
+                background: @linear-gradient(135deg, root.card.grad-a, root.card.grad-b);
+                if root.card.has-cover: Image {
+                    source: root.card.cover;
+                    image-fit: cover;
+                    width: parent.width;
+                    height: parent.height;
+                }
+            }
+            Text {
+                text: root.card.name;
+                color: Theme.text;
+                font-size: 14px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        if root.wide: Text {
+            width: 60px;
+            text: root.card.year;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        if root.wide: Text {
+            width: 90px;
+            text: root.card.via;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            width: 120px;
+            text: root.card.api;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        HorizontalLayout {
+            width: 120px;
+            spacing: 5px;
+            Ico {
+                d: card.rating == 0 ? "M5 12l5 5 9-10" : card.rating == 1 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v5" : card.rating == 2 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8" : "M8.5 8.5a3.5 3.5 0 117 0c0 2.5-3.5 2.7-3.5 5.5M12 17.4v1.6";
+                size: 14px;
+                weight: 2;
+                color: root.rate;
+                y: (parent.height - self.height) / 2;
+            }
+            Text {
+                text: root.rate-text;
+                color: root.rate;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+        }
+        Rectangle {
+            width: 150px;
+            Rectangle {
+                x: 0px;
+                width: pill.preferred-width;
+                height: 24px;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: root.tone-line;
+                background: root.tone-bg;
+                pill := HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 10px;
+                    spacing: 7px;
+                    Rectangle {
+                        width: 7px;
+                        height: 7px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 3.5px;
+                        background: root.tone;
+                    }
+                    Text {
+                        text: root.status-text;
+                        color: root.status-text == "Not on this PC" ? Theme.mute : root.tone;
+                        font-size: 12.5px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+    if root.kb: KeyRing {
+        radius: 0px;
+        shown: true;
+    }
+}
+
+// The Library as a list: a pinned header that sorts, then one row per game in a bordered box. One Tab stop;
+// the arrows move between rows, Enter opens one.
+component GameList inherits Rectangle {
+    in property <[Card]> rows;
+    in property <int> sort-key;
+    in property <bool> desc;
+    in property <bool> wide;
+    in property <int> tier: 0;
+    callback sort-clicked(int);
+    callback star-clicked(string);
+    callback card-clicked(string);
+    callback card-hovered(string);
+    property <int> fr;
+    property <length> row-h: 45px;
+    property <int> page: max(1, Math.floor(list.height / root.row-h));
+    function clamp() {
+        root.fr = max(0, min(root.fr, root.rows.length - 1));
+    }
+    function reveal() {
+        if (root.fr * root.row-h < -list.content-y) {
+            list.content-y = -root.fr * root.row-h;
+        } else if ((root.fr + 1) * root.row-h > -list.content-y + list.height) {
+            list.content-y = -((root.fr + 1) * root.row-h - list.height);
+        }
+    }
+    ListHeader {
+        x: 28px;
+        y: 0px;
+        width: parent.width - 56px;
+        sort-key: root.sort-key;
+        desc: root.desc;
+        wide: root.wide;
+        sort-clicked(c) => {
+            root.sort-clicked(c);
+        }
+    }
+    // Drawn from the header's bottom border down, so the two share one line.
+    Rectangle {
+        x: 28px;
+        y: 43px;
+        width: parent.width - 56px;
+        height: min(root.rows.length * root.row-h + 2px, parent.height - 43px - 28px);
+        border-bottom-left-radius: 10px;
+        border-bottom-right-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: Theme.panel;
+        clip: true;
+        fs := FocusScope {
+            focus-on-click: false;
+            enabled: root.tier >= Locks.top;
+            focus-gained => {
+                root.clamp();
+                root.reveal();
+            }
+            key-pressed(e) => {
+                root.clamp();
+                if (e.text == Key.UpArrow) {
+                    root.fr = root.fr - 1;
+                } else if (e.text == Key.DownArrow) {
+                    root.fr = root.fr + 1;
+                } else if (e.text == Key.PageUp) {
+                    root.fr = root.fr - root.page;
+                } else if (e.text == Key.PageDown) {
+                    root.fr = root.fr + root.page;
+                } else if (e.text == Key.Home) {
+                    root.fr = 0;
+                } else if (e.text == Key.End) {
+                    root.fr = root.rows.length - 1;
+                } else if (e.text == " " || e.text == Key.Return) {
+                    root.card-clicked(root.rows[root.fr].key);
+                    return accept;
+                } else {
+                    return reject;
+                }
+                root.clamp();
+                root.reveal();
+                return accept;
+            }
+        }
+        list := ListView {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            for card[i] in root.rows: ListRowView {
+                card: card;
+                wide: root.wide;
+                first: i == 0;
+                kb: fs.has-focus && i == root.fr;
+                star-clicked(key) => {
+                    root.star-clicked(key);
+                }
+                card-clicked(key) => {
+                    root.card-clicked(key);
+                }
+                card-hovered(key) => {
+                    root.card-hovered(key);
+                }
+            }
+        }
+    }
+}
+
 component CardGrid inherits Rectangle {
     in property <[CardRow]> rows;
     in property <length> cw;
@@ -734,11 +1199,32 @@ export component App inherits Window {
     in property <int> n-patched;
     in property <int> n-fav;
     in-out property <int> view: 0;
+    // The Filters panel, the sort and the layout: held by the Rust side, which redraws the library from them.
+    in-out property <int> f-rating-ix;
+    in-out property <[string]> f-store-opts;
+    in-out property <int> f-store-ix;
+    in-out property <[string]> f-launcher-opts;
+    in-out property <int> f-launcher-ix;
+    in-out property <int> f-active;
+    in-out property <int> sort-key;
+    in-out property <bool> sort-desc;
+    in-out property <bool> list-layout;
+    in-out property <[Card]> list-rows;
+    in-out property <bool> filters-open;
+    property <length> filters-right: 900px;
+    property <length> filters-y: 120px;
+    callback filter-rating(int);
+    callback filter-store(int);
+    callback filter-launcher(int);
+    callback filter-reset();
+    callback sort-picked(int);
+    callback sort-clicked(int);
+    callback layout-changed(bool);
     in-out property <int> screen: 0;
     // The game profile's pop-up is showing.
     in-out property <bool> g-open;
     // What the keyboard may reach: the library and sidebar, then the pop-up, then a dialog over it.
-    property <int> top-tier: (root.g-del-open || root.g-q-open || root.g-close-blocked || root.welcome-open) ? 2 : root.g-open ? 1 : 0;
+    property <int> top-tier: (root.g-del-open || root.g-q-open || root.g-close-blocked || root.welcome-open) ? 2 : (root.g-open || root.filters-open) ? 1 : 0;
     changed top-tier => {
         Locks.top = root.top-tier;
     }
@@ -1193,46 +1679,66 @@ export component App inherits Window {
                     Rectangle {
                         horizontal-stretch: 1;
                     }
-                    Rectangle {
-                        height: 34px;
-                        width: filters-row.preferred-width;
-                        border-radius: 8px;
-                        border-width: 1px;
-                        border-color: Theme.line;
-                        filters-row := HorizontalLayout {
-                            padding-left: 12px;
-                            padding-right: 12px;
-                            spacing: 8px;
-                            Ico {
-                                d: "M3 5h18l-7 8v6l-4-2v-4z";
-                                size: 15px;
-                                weight: 1.8;
-                                y: (parent.height - self.height) / 2;
-                            }
-                            Text {
-                                text: "Filters";
-                                color: Theme.text;
-                                font-size: 13px;
-                                vertical-alignment: center;
-                            }
+                    fbtn := FiltersButton {
+                        active: root.f-active;
+                        open: root.filters-open;
+                        clicked => {
+                            root.filters-right = self.absolute-position.x + self.width;
+                            root.filters-y = self.absolute-position.y + self.height + 6px;
+                            root.filters-open = !root.filters-open;
                         }
                     }
                     HorizontalLayout {
                         height: 34px;
                         ToggleButton {
                             icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
-                            on: true;
+                            on: !root.list-layout;
                             first: true;
+                            clicked => {
+                                root.layout-changed(false);
+                            }
                         }
                         ToggleButton {
                             icon: "M4 6h16M4 12h16M4 18h16";
+                            on: root.list-layout;
+                            clicked => {
+                                root.layout-changed(true);
+                            }
                         }
                     }
                 }
             }
 
+            if root.list-rows.length == 0: Rectangle {
+                height: 40px;
+                Text {
+                    x: 28px;
+                    text: root.refreshing ? "Loading your games…" : "No games match.";
+                    color: Theme.mute;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+            }
+            if root.list-layout && root.list-rows.length > 0: GameList {
+                rows: root.list-rows;
+                sort-key: root.sort-key;
+                desc: root.sort-desc;
+                wide: root.width > 1100px;
+                sort-clicked(c) => {
+                    root.sort-clicked(c);
+                }
+                star-clicked(key) => {
+                    root.star-clicked(key);
+                }
+                card-clicked(key) => {
+                    root.card-clicked(key);
+                }
+                card-hovered(key) => {
+                    root.card-hovered(key);
+                }
+            }
             // The grid, in rows of whole-pixel columns.
-            Rectangle {
+            if !root.list-layout: Rectangle {
                 changed width => {
                     root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
                 }
@@ -1549,6 +2055,96 @@ export component App inherits Window {
             }
             reset => {
                 root.settings-reset();
+            }
+        }
+    }
+    // The Filters panel (components/ui/FilterBar.svelte): under the button, its right edge on the button's. A click
+    // outside it, or Escape, closes it.
+    if root.filters-open: Rectangle {
+        TouchArea {
+            clicked => {
+                root.filters-open = false;
+            }
+            scroll-event(e) => {
+                return accept;
+            }
+        }
+        FocusScope {
+            init => {
+                self.focus();
+            }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) {
+                    root.filters-open = false;
+                    return accept;
+                }
+                return reject;
+            }
+            Rectangle {
+                x: max(8px, root.filters-right - self.width);
+                y: root.filters-y;
+                width: 260px;
+                height: panel.preferred-height;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.line-strong;
+                background: Theme.panel;
+                // Takes the clicks that land on the panel's own padding, so they don't reach the backdrop.
+                TouchArea { }
+                panel := VerticalLayout {
+                    padding: 14px;
+                    spacing: 12px;
+                    FilterField {
+                        label: "Rating";
+                        Select {
+                            width: 230px;
+                            options: ["Rating: Any", "Verified", "Playable", "Unsupported", "Unknown"];
+                            selected: root.f-rating-ix;
+                            picked(i) => {
+                                root.filter-rating(i);
+                            }
+                        }
+                    }
+                    FilterField {
+                        label: "Store";
+                        Select {
+                            width: 230px;
+                            options: root.f-store-opts;
+                            selected: root.f-store-ix;
+                            picked(i) => {
+                                root.filter-store(i);
+                            }
+                        }
+                    }
+                    FilterField {
+                        label: "Launcher";
+                        Select {
+                            width: 230px;
+                            options: root.f-launcher-opts;
+                            selected: root.f-launcher-ix;
+                            picked(i) => {
+                                root.filter-launcher(i);
+                            }
+                        }
+                    }
+                    if !root.list-layout: FilterField {
+                        label: "Sort by";
+                        Select {
+                            width: 230px;
+                            options: ["Game", "Rating", "Year", "Status", "Store", "API"];
+                            selected: root.sort-key;
+                            picked(i) => {
+                                root.sort-picked(i);
+                            }
+                        }
+                    }
+                    if root.f-active > 0: LinkText {
+                        text: "Reset";
+                        clicked => {
+                            root.filter-reset();
+                        }
+                    }
+                }
             }
         }
     }
