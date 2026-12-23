@@ -727,7 +727,11 @@ export component SettingsPage inherits Rectangle {
                         HorizontalLayout {
                             alignment: start;
                             padding-top: 14px;
-                            AboutSlint { }
+                            // AboutSlint grows to whatever height it's given, so it gets a size of its own.
+                            AboutSlint {
+                                width: 220px;
+                                height: 150px;
+                            }
                         }
                     }
                     if root.section == 4: Section {
