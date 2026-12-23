@@ -51,6 +51,14 @@ export component Ico inherits Path {
     stroke-line-join: round;
 }
 
+// A rating's icon in its colour: 0 verified, 1 playable, 2 unsupported, 3 unknown (components/Rating.svelte).
+export component RatingIcon inherits Ico {
+    in property <int> rating;
+    d: root.rating == 0 ? "M5 12l5 5 9-10" : root.rating == 1 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v5" : root.rating == 2 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8" : "M8.5 8.5a3.5 3.5 0 117 0c0 2.5-3.5 2.7-3.5 5.5M12 17.4v1.6";
+    color: root.rating == 0 ? Theme.teal : root.rating == 1 ? #e8bc3a : root.rating == 2 ? Theme.red : Theme.mute;
+    weight: 2;
+}
+
 // components/ui/Button.svelte: kind 0 default, 1 primary, 2 danger.
 // What the keyboard may reach: 0 while only the page is open, 1 under a pop-up, 2 under a dialog. A control whose
 // tier is below this is out of the Tab order, so focus can't wander behind what is on top.
@@ -223,6 +231,7 @@ export component Segmented inherits Rectangle {
 component SelectMenu inherits Rectangle {
     in property <[string]> options;
     in property <int> selected;
+    in property <bool> rating-icons;
     callback chosen(int);
     callback dismissed();
     property <int> hi: root.selected;
@@ -281,8 +290,14 @@ component SelectMenu inherits Rectangle {
                         root.chosen(i);
                     }
                 }
-                Text {
+                if root.rating-icons && i > 0: RatingIcon {
                     x: 10px;
+                    y: (parent.height - self.height) / 2;
+                    size: 16px;
+                    rating: i - 1;
+                }
+                Text {
+                    x: root.rating-icons ? 34px : 10px;
                     text: o;
                     color: i == root.selected ? Theme.brass : Theme.text;
                     font-size: 14px;
@@ -299,6 +314,8 @@ export component Select inherits Rectangle {
     in property <[string]> options;
     in property <int> selected;
     in property <string> widest;
+    // The rating filter: choice 1 on is a rating (verified, playable, unsupported, unknown), drawn with its icon.
+    in property <bool> rating-icons;
     callback picked(int);
     height: 34px;
     width: max(180px, measure.preferred-width + 40px);
@@ -319,9 +336,15 @@ export component Select inherits Rectangle {
         font-size: 14px;
         opacity: 0;
     }
-    Text {
+    if root.rating-icons && root.selected > 0: RatingIcon {
         x: 10px;
-        width: parent.width - 40px;
+        y: (parent.height - self.height) / 2;
+        size: 16px;
+        rating: root.selected - 1;
+    }
+    Text {
+        x: root.rating-icons && root.selected > 0 ? 34px : 10px;
+        width: parent.width - (root.rating-icons && root.selected > 0 ? 64px : 40px);
         height: parent.height;
         text: root.options[root.selected];
         color: Theme.text;
@@ -353,6 +376,7 @@ export component Select inherits Rectangle {
         SelectMenu {
             options: root.options;
             selected: root.selected;
+            rating-icons: root.rating-icons;
             chosen(i) => {
                 root.picked(i);
                 popup.close();

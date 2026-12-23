@@ -6,7 +6,7 @@ import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
-import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText } from "common.slint";
+import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
@@ -880,11 +880,9 @@ component ListRowView inherits Rectangle {
         HorizontalLayout {
             width: 120px;
             spacing: 5px;
-            Ico {
-                d: card.rating == 0 ? "M5 12l5 5 9-10" : card.rating == 1 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v5" : card.rating == 2 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8" : "M8.5 8.5a3.5 3.5 0 117 0c0 2.5-3.5 2.7-3.5 5.5M12 17.4v1.6";
+            RatingIcon {
+                rating: root.card.rating;
                 size: 14px;
-                weight: 2;
-                color: root.rate;
                 y: (parent.height - self.height) / 2;
             }
             Text {
@@ -1211,6 +1209,18 @@ export component App inherits Window {
     in-out property <bool> list-layout;
     in-out property <[Card]> list-rows;
     in-out property <bool> filters-open;
+    // The game pop-up eases in and out as the web's Dialog does: the backdrop fades over 180ms, the box lifts in from 40px
+    // below over 280ms and drops 16px on the way out. The overlay stays until the backdrop is gone.
+    property <float> g-bd: root.g-open ? 1 : 0;
+    animate g-bd {
+        duration: 180ms;
+        easing: ease-out;
+    }
+    property <float> g-t: root.g-open ? 1 : 0;
+    animate g-t {
+        duration: root.g-open ? 280ms : 180ms;
+        easing: cubic-bezier(0.215, 0.61, 0.355, 1);
+    }
     property <length> filters-right: 900px;
     property <length> filters-y: 120px;
     callback filter-rating(int);
@@ -2099,6 +2109,7 @@ export component App inherits Window {
                         Select {
                             width: 230px;
                             options: ["Rating: Any", "Verified", "Playable", "Unsupported", "Unknown"];
+                            rating-icons: true;
                             selected: root.f-rating-ix;
                             picked(i) => {
                                 root.filter-rating(i);
@@ -2150,7 +2161,8 @@ export component App inherits Window {
     }
     // The game profile and, to come, its install steps: a pop-up over the library, as on the web (Dialog, 1240px,
     // 92% of the window at most), which stays where it was behind it. Escape closes it; the backdrop doesn't.
-    if root.g-open: Rectangle {
+    if root.g-open || root.g-bd > 0.001: Rectangle {
+        opacity: root.g-bd;
         background: #0000008c;
         // Takes the wheel too, so a page too short to scroll doesn't scroll the library behind it.
         TouchArea {
@@ -2160,6 +2172,13 @@ export component App inherits Window {
         }
         // The Escape key and the keyboard's way back once a dialog closes over the pop-up.
         property <bool> dialog-up: root.g-del-open || root.g-q-open || root.g-close-blocked;
+        // Opened again while still fading out: the scope's own init doesn't run twice.
+        property <bool> up: root.g-open;
+        changed up => {
+            if (self.up) {
+                ofs.focus();
+            }
+        }
         changed dialog-up => {
             if (!self.dialog-up) {
                 ofs.focus();
@@ -2188,6 +2207,9 @@ export component App inherits Window {
             dlg := Rectangle {
                 width: min(1240px, root.width * 0.92);
                 height: root.height * 0.9;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2 + (1 - root.g-t) * (root.g-open ? 40px : 16px);
+                opacity: root.g-t;
                 border-radius: 12px;
                 border-width: 1px;
                 border-color: Theme.line-strong;
