@@ -75,6 +75,8 @@ global Pulse {
     in-out property <float> v: 1;
     in-out property <bool> busy;
     in-out property <bool> ed-busy;
+    in-out property <int> state;
+    in-out property <int> ed-state;
 }
 
 // A cover. A muted one is the colour picture stacked over a grey copy (see `cover_buffer`); it shows the grey and fades
@@ -416,6 +418,18 @@ component CardView inherits Rectangle {
                 height: root.ah;
                 background: @linear-gradient(160deg, card.grad-a, card.grad-b);
                 opacity: (card.editor ? Pulse.ed-busy : Pulse.busy) ? Pulse.v : 1;
+                // The web's `Cover` fallback: a small line saying where the lookup has got to.
+                Text {
+                    property <int> st: card.editor ? Pulse.ed-state : Pulse.state;
+                    text: self.st == 1 ? "Finding artwork…" : self.st == 2 ? "No artwork found" : "";
+                    color: Theme.text.with-alpha(0.7);
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    width: parent.width - 20px;
+                    x: 10px;
+                    wrap: word-wrap;
+                }
             }
 
             if card.via != "": Rectangle {
@@ -1842,6 +1856,9 @@ export component App inherits Window {
     // The cover download is running. Placeholders pulse while it, or the reload after it, is.
     in-out property <bool> art-busy;
     in-out property <bool> ed-art-busy;
+    // How the cover lookup stands, for a card with no cover: 0 not looked (or it failed), 1 looking, 2 looked and found none.
+    in-out property <int> art-state;
+    in-out property <int> ed-art-state;
     property <bool> art-loading: root.art-busy || root.refreshing;
     property <bool> any-loading: root.art-loading || root.ed-art-busy;
     changed art-loading => {
@@ -1849,6 +1866,12 @@ export component App inherits Window {
     }
     changed ed-art-busy => {
         Pulse.ed-busy = root.ed-art-busy;
+    }
+    changed art-state => {
+        Pulse.state = root.art-state;
+    }
+    changed ed-art-state => {
+        Pulse.ed-state = root.ed-art-state;
     }
     changed any-loading => {
         if (!root.any-loading) {

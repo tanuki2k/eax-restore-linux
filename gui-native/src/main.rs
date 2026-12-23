@@ -529,7 +529,10 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
             }
             return;
         };
-        let _ = weak.upgrade_in_event_loop(|a| a.set_art_busy(true));
+        let _ = weak.upgrade_in_event_loop(|a| {
+            a.set_art_busy(true);
+            a.set_art_state(1);
+        });
         let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
         let key = backend::artkey::load(&prefs_file(&home()));
         let auth = key
@@ -555,11 +558,14 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
             SCAN.forget();
         }
         // The reload starts before the flag drops, so the placeholders keep pulsing until the covers are in.
+        let looked = result.is_ok();
         let _ = weak.upgrade_in_event_loop(move |a| {
             if fetched {
                 load_library(a.as_weak());
             }
             a.set_art_busy(false);
+            // A failed lookup (offline, say) says nothing about whether art exists, so it claims no "not found".
+            a.set_art_state(if looked { 2 } else { 0 });
         });
     });
 }
@@ -579,7 +585,10 @@ fn check_ed_covers(weak: slint::Weak<App>) {
         if !backend::editor_commands::get_editor(&cfg, &home).enabled {
             return;
         }
-        let _ = weak.upgrade_in_event_loop(|a| a.set_ed_art_busy(true));
+        let _ = weak.upgrade_in_event_loop(|a| {
+            a.set_ed_art_busy(true);
+            a.set_ed_art_state(1);
+        });
         let key = backend::artkey::load(&cfg);
         let auth = key
             .as_deref()
@@ -591,11 +600,13 @@ fn check_ed_covers(weak: slint::Weak<App>) {
             Err(why) => eprintln!("The editor's cover download failed: {why}"),
         }
         let fetched = matches!(found, Ok(n) if n > 0);
+        let looked = found.is_ok();
         let _ = weak.upgrade_in_event_loop(move |a| {
             if fetched {
                 load_editor(a.as_weak());
             }
             a.set_ed_art_busy(false);
+            a.set_ed_art_state(if looked { 2 } else { 0 });
         });
     });
 }
