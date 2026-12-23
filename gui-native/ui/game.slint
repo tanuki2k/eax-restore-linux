@@ -748,10 +748,10 @@ component StepList inherits VerticalLayout {
             if st.state == 1: Image {
                 source: @image-url("icons/refresh.svg");
                 colorize: Theme.brass;
-                width: 18px;
-                height: 18px;
-                x: 3px;
-                y: 3px;
+                width: 24px;
+                height: 24px;
+                x: 0px;
+                y: 0px;
                 transform-rotation: Math.mod(animation-tick() / 900ms, 1) * 360deg;
             }
             if st.state == 0 || st.state == 2: Text {
