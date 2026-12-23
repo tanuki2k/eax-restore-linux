@@ -1490,6 +1490,13 @@ fn show_welcome(a: &App) {
     a.set_welcome_title("Welcome to EAXhumed".into());
     a.set_welcome_label(label.into());
     let notes = welcome::lines(include_str!(concat!(env!("OUT_DIR"), "/notes.md")));
+    // The release page only exists for a build that has notes, so a development build gets no link.
+    let has_notes = !notes.is_empty();
+    let notes = if has_notes {
+        notes
+    } else {
+        welcome::no_notes()
+    };
     a.set_welcome_lines(ModelRc::new(VecModel::from(
         notes
             .into_iter()
@@ -1499,7 +1506,7 @@ fn show_welcome(a: &App) {
             })
             .collect::<Vec<_>>(),
     )));
-    a.set_welcome_more(id.version.is_some());
+    a.set_welcome_more(has_notes && id.version.is_some());
     a.set_welcome_open(true);
 }
 

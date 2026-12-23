@@ -83,6 +83,14 @@ pub fn lines(markdown: &str) -> Vec<NoteLine> {
     out
 }
 
+/// What the card says for a build with no notes file: a local build or a nightly.
+pub fn no_notes() -> Vec<NoteLine> {
+    vec![NoteLine {
+        text: "This is a development build, so there are no release notes for it. Numbered releases list what's new here.".into(),
+        bullet: false,
+    }]
+}
+
 pub fn notes_page(version: &str) -> String {
     format!("https://github.com/tanuki2k/eax-restore-linux/releases/tag/gui-v{version}")
 }
@@ -95,6 +103,12 @@ pub fn due(seen: Option<&str>, key: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_build_with_no_notes_still_says_so() {
+        assert!(lines("").is_empty());
+        assert_eq!(no_notes().len(), 1);
+    }
 
     #[test]
     fn notes_keep_paragraphs_and_bullets_and_drop_the_marks() {
