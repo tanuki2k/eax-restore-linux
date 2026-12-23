@@ -6,7 +6,7 @@ import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
-import { Theme, Ico, IconButton, Btn } from "common.slint";
+import { Theme, Ico, IconButton, Btn, KeyRing } from "common.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, DelNote, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
@@ -76,6 +76,19 @@ component NavItem inherits Rectangle {
             vertical-alignment: center;
         }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        shown: fs.has-focus;
+    }
 }
 
 component Chip inherits Rectangle {
@@ -112,6 +125,20 @@ component Chip inherits Rectangle {
             font-size: 13px;
             vertical-alignment: center;
         }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 16px;
+        shown: fs.has-focus;
     }
 }
 
@@ -221,6 +248,19 @@ component ToggleButton inherits Rectangle {
         color: on ? Theme.text : Theme.mute;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        shown: fs.has-focus;
     }
 }
 

@@ -52,6 +52,17 @@ export component Ico inherits Path {
 }
 
 // components/ui/Button.svelte: kind 0 default, 1 primary, 2 danger.
+// A control reached by the keyboard shows this inside its edge; the mouse never focuses it, so it is only ever keyboard focus.
+export component KeyRing inherits Rectangle {
+    in property <bool> shown;
+    in property <length> radius: 8px;
+    visible: root.shown;
+    border-radius: root.radius;
+    border-width: 2px;
+    border-color: Theme.brass;
+    background: transparent;
+}
+
 export component Btn inherits Rectangle {
     in property <string> text;
     in property <int> kind: 0;
@@ -78,6 +89,20 @@ export component Btn inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: !root.disabled;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        shown: fs.has-focus;
+    }
 }
 
 // components/ui/Toggle.svelte
@@ -102,6 +127,20 @@ export component Toggle inherits Rectangle {
         border-radius: 7px;
         background: root.checked ? Theme.on-accent : Theme.mute;
         animate x { duration: 120ms; }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.toggled();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 10px;
+        shown: fs.has-focus;
     }
 }
 
@@ -148,6 +187,23 @@ export component Segmented inherits Rectangle {
                 vertical-alignment: center;
             }
         }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow && root.selected > 0) {
+                root.picked(root.selected - 1);
+                return accept;
+            }
+            if (e.text == Key.RightArrow && root.selected < root.options.length - 1) {
+                root.picked(root.selected + 1);
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        shown: fs.has-focus;
     }
 }
 
@@ -238,6 +294,28 @@ export component Select inherits Rectangle {
                 }
             }
         }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                popup.show();
+                return accept;
+            }
+            // As a native dropdown does: the arrows step through the choices without opening it.
+            if (e.text == Key.UpArrow && root.selected > 0) {
+                root.picked(root.selected - 1);
+                return accept;
+            }
+            if (e.text == Key.DownArrow && root.selected < root.options.length - 1) {
+                root.picked(root.selected + 1);
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        shown: fs.has-focus;
     }
 }
 
@@ -426,5 +504,18 @@ export component IconButton inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         transform-rotation: Math.mod(animation-tick() / 900ms, 1) * 360deg;
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        shown: fs.has-focus;
     }
 }

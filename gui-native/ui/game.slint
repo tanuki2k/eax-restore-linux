@@ -1,7 +1,7 @@
 // A look-alike of screens/GameDetail.svelte, GameHero.svelte and AboutCard.svelte. So far: the
 // header, the hero with its facts, the tab row, and the Overview and Sources tabs.
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField } from "common.slint";
+import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing } from "common.slint";
 
 // One line of the hero's facts: its label, its value, a quieter note after the value, and the
 // rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
@@ -168,6 +168,19 @@ component TabBar inherits Rectangle {
                 clicked => {
                     root.picked(t.id);
                 }
+            }
+            fs := FocusScope {
+                focus-on-click: false;
+                key-pressed(e) => {
+                    if (e.text == " " || e.text == Key.Return) {
+                        root.picked(t.id);
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            KeyRing {
+                shown: fs.has-focus;
             }
         }
     }
@@ -378,6 +391,20 @@ component LinkText inherits Rectangle {
         clicked => {
             root.clicked();
         }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 3px;
+        shown: fs.has-focus;
     }
 }
 
@@ -1211,6 +1238,20 @@ component Check inherits Rectangle {
         font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.toggled();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 4px;
+        shown: fs.has-focus;
     }
 }
 

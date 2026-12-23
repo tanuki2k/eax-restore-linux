@@ -21,7 +21,7 @@ but nothing is wired to the real backend yet; **todo** not started.
 ## Known differences that apply everywhere
 
 - **Scrollbars** use Slint's built-in Fluent one, which can't take the theme colours. A themed one is a custom component, still to build.
-- **Keyboard**: the custom controls don't take Tab focus or Enter and Space yet, and nothing has been tested with a screen reader.
+- **Keyboard**: buttons, toggles, tick boxes, chips, the sidebar, the Settings side list, the game page's tabs, links, dropdowns and segmented controls take Tab focus (shown as a brass ring inside the edge; the mouse never focuses them). Space and Enter press them, the arrows step a segmented control and a closed dropdown, and Space or Enter opens a dropdown's list. Not done: the library's cards (no arrow-key movement through the grid), the editor's grid and chips, the theme swatches, the open dropdown list (no arrows or Escape inside it), and keeping Tab inside a pop-up or dialog (it can reach the sidebar behind). Nothing has been tested with a screen reader.
 - **Rich text**: a `Text` can't mix bold, links and plain text in one wrapped paragraph. The Welcome dialog's release notes will need their formatting flattened.
 - **Text selection**: labels aren't selectable, so paths and the run log need a read-only text input where copying matters.
 - **Minimum window size** is the web window's, 960 by 600.
