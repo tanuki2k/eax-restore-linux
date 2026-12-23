@@ -611,11 +611,16 @@ fn regroup_ed(app: &App) {
     let columns = STATE.with(|s| s.borrow().columns.max(1));
     ED.with(|e| {
         let mut e = e.borrow_mut();
-        // The chips count each group whatever the search and Store say, as the web's do.
+        // Each chip counts what picking it would show: the search and the Store choice apply, the group is its own.
         let count = |g: i32| {
+            let f = editor::Filter {
+                group: g,
+                query: e.filter.clone(),
+                store: e.store.clone(),
+            };
             e.items
                 .iter()
-                .filter(|i| g == 0 || i.profile.group == g)
+                .filter(|i| editor::keep(&i.profile, &f))
                 .count() as i32
         };
         app.set_n_ed_all(count(0));
