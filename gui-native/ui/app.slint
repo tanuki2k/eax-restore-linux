@@ -6,11 +6,11 @@ import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
-import { Theme, Ico, IconButton } from "common.slint";
-import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { Theme, Ico, IconButton, Btn } from "common.slint";
+import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
-export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -603,6 +603,25 @@ export component App inherits Window {
     in-out property <string> g-review-back;
     in-out property <string> g-review-action;
     in-out property <[ReviewLine]> g-review-lines;
+    in-out property <string> g-review-error-action;
+    in-out property <bool> g-run-done;
+    in-out property <bool> g-run-ok;
+    in-out property <string> g-run-title;
+    in-out property <[string]> g-run-lines;
+    in-out property <[string]> g-run-next;
+    in-out property <string> g-run-log;
+    in-out property <[RunStep]> g-run-steps;
+    in-out property <float> g-run-progress;
+    in-out property <[string]> g-run-notes;
+    in-out property <[LogLine]> g-run-log-lines;
+    // The run's question to the player, when it has one: seconds to its own answer (-1 for none).
+    in-out property <bool> g-q-open;
+    in-out property <string> g-q-text;
+    in-out property <string> g-q-ask;
+    in-out property <int> g-q-secs: -1;
+    in-out property <bool> g-q-waiting;
+    // The window was closed during a run.
+    in-out property <bool> g-close-blocked;
     in-out property <int> settings-section: 0;
     in property <[SettingRow]> library-rows;
     in property <[SettingRow]> build-rows;
@@ -708,6 +727,10 @@ export component App inherits Window {
     callback g-open-folder(int);
     callback g-choice(string, int);
     callback g-review();
+    callback g-run-start();
+    callback g-run-back();
+    callback g-answer(string);
+    callback g-quit-now();
     callback g-tick(string, bool);
     callback g-sound-log-set(bool);
     callback g-sound-level-set(int);
@@ -1297,7 +1320,8 @@ export component App inherits Window {
                 self.focus();
             }
             key-pressed(e) => {
-                if (e.text == Key.Escape) {
+                // A run can't be left halfway, so Escape does nothing there.
+                if (e.text == Key.Escape && root.g-view != 2) {
                     root.g-open = false;
                     root.g-view = 0;
                     root.g-close();
@@ -1412,14 +1436,138 @@ export component App inherits Window {
                     lines: root.g-review-lines;
                     back-label: root.g-review-back;
                     action-label: root.g-review-action;
+                    action-error: root.g-review-error-action;
                     page-width: dlg.width;
                     back => {
                         root.g-view = 0;
+                    }
+                    confirm => {
+                        root.g-run-start();
                     }
                     close => {
                         root.g-open = false;
                         root.g-view = 0;
                         root.g-close();
+                    }
+                }
+                if root.g-view == 2: RunPage {
+                    done: root.g-run-done;
+                    ok: root.g-run-ok;
+                    title: root.g-run-title;
+                    lines: root.g-run-lines;
+                    next: root.g-run-next;
+                    log-path: root.g-run-log;
+                    steps: root.g-run-steps;
+                    progress: root.g-run-progress;
+                    notes: root.g-run-notes;
+                    log: root.g-run-log-lines;
+                    page-width: dlg.width;
+                    back => {
+                        root.g-run-back();
+                    }
+                }
+            }
+        }
+        if root.g-q-open: Rectangle {
+            background: #000000a0;
+            TouchArea {
+                scroll-event(e) => {
+                    return accept;
+                }
+            }
+            Rectangle {
+                width: min(500px, root.width * 0.92);
+                height: ql.preferred-height;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.line-strong;
+                background: Theme.panel;
+                ql := VerticalLayout {
+                    padding: 24px;
+                    spacing: 10px;
+                    Text {
+                        text: root.g-q-text;
+                        color: Theme.text;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: root.g-q-ask;
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+                    if root.g-q-secs >= 0: Text {
+                        text: "Carries on in " + root.g-q-secs + " s";
+                        color: Theme.mute;
+                        font-size: 14px;
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        if root.g-q-waiting: Btn {
+                            text: "Skip";
+                            clicked => {
+                                root.g-answer("no");
+                            }
+                        }
+                        if !root.g-q-waiting: Btn {
+                            text: "No";
+                            clicked => {
+                                root.g-answer("no");
+                            }
+                        }
+                        if !root.g-q-waiting: Btn {
+                            text: "Yes";
+                            kind: 1;
+                            clicked => {
+                                root.g-answer("yes");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if root.g-close-blocked: Rectangle {
+            background: #000000a0;
+            TouchArea {
+                scroll-event(e) => {
+                    return accept;
+                }
+            }
+            Rectangle {
+                width: min(500px, root.width * 0.92);
+                height: cl.preferred-height;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.line-strong;
+                background: Theme.panel;
+                cl := VerticalLayout {
+                    padding: 24px;
+                    spacing: 14px;
+                    Text {
+                        text: "An install is still running. Closing now can leave this game half set up. Wait for it to finish, or quit anyway.";
+                        color: Theme.text;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        Btn {
+                            text: "Quit anyway";
+                            clicked => {
+                                root.g-quit-now();
+                            }
+                        }
+                        Btn {
+                            text: "Keep waiting";
+                            kind: 1;
+                            clicked => {
+                                root.g-close-blocked = false;
+                            }
+                        }
                     }
                 }
             }

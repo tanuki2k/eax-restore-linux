@@ -87,6 +87,18 @@ export struct ReviewLine {
     value: string,
 }
 
+// One step of the run: its title, the details after it, and how it looks (0 done, 1 running, 2 warned, 3 to come).
+export struct RunStep {
+    title: string,
+    detail: string,
+    state: int,
+}
+
+export struct LogLine {
+    text: string,
+    warned: bool,
+}
+
 export struct GameTab {
     id: string,
     label: string,
@@ -701,6 +713,276 @@ component Stepper inherits HorizontalLayout {
     }
 }
 
+component RunLog inherits Card {
+    in property <[LogLine]> log;
+    VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: "Install log";
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        for l in root.log: Text {
+            text: l.text;
+            color: l.warned ? Theme.yellow : Theme.mute;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component StepList inherits VerticalLayout {
+    in property <[RunStep]> steps;
+    spacing: 10px;
+    for st in root.steps: HorizontalLayout {
+        spacing: 10px;
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            y: 0px;
+            border-radius: 12px;
+            border-width: st.state == 1 ? 0px : 2px;
+            border-color: st.state == 0 ? Theme.teal : st.state == 2 ? Theme.yellow : Theme.line-strong;
+            opacity: st.state == 3 ? 0.6 : 1;
+            if st.state == 1: Image {
+                source: @image-url("icons/refresh.svg");
+                colorize: Theme.brass;
+                width: 18px;
+                height: 18px;
+                x: 3px;
+                y: 3px;
+                transform-rotation: Math.mod(animation-tick() / 900ms, 1) * 360deg;
+            }
+            if st.state == 0 || st.state == 2: Text {
+                text: st.state == 2 ? "!" : "✓";
+                color: st.state == 2 ? Theme.yellow : Theme.teal;
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Text {
+                text: st.title;
+                color: st.state == 3 ? Theme.mute : Theme.text;
+                font-size: 14px;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+            if st.detail != "": Text {
+                text: st.detail;
+                color: Theme.mute;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// screens/InstallRun.svelte: the work as it goes, then how it went.
+export component RunPage inherits Rectangle {
+    in property <bool> done;
+    in property <bool> ok;
+    in property <string> title;
+    in property <[string]> lines;
+    in property <[string]> next;
+    in property <string> log-path;
+    in property <[RunStep]> steps;
+    in property <float> progress;
+    in property <[string]> notes;
+    in property <[LogLine]> log;
+    in property <length> page-width: 1000px;
+    property <bool> wide: root.page-width > 900px;
+    callback back();
+    VerticalLayout {
+        Rectangle {
+            height: 62px;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 14px;
+                // Only once it's over: there's no leaving a run halfway.
+                if root.done: Rectangle {
+                    width: bk.width;
+                    bk := Btn {
+                        text: "←  Back";
+                        clicked => {
+                            root.back();
+                        }
+                    }
+                }
+                Text {
+                    text: root.done ? (root.ok ? root.title : "That didn't finish") : "Working on it…";
+                    color: Theme.text;
+                    font-size: 20px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        ScrollView {
+            VerticalLayout {
+                padding: 24px;
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 18px;
+                Stepper {
+                    steps: ["Choose", "Review", "Install"];
+                    current: root.done ? 3 : 2;
+                }
+                HorizontalLayout {
+                    spacing: 18px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 14px;
+                        alignment: start;
+                        if root.done && root.ok: Rectangle {
+                            background: Theme.teal-bg;
+                            border-width: 1px;
+                            border-color: Theme.teal-line;
+                            border-radius: 12px;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 8px;
+                                Text {
+                                    text: "✓  " + root.title;
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                    wrap: word-wrap;
+                                }
+                                for l in root.lines: Text {
+                                    text: l;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                                if root.next.length > 0: Text {
+                                    text: "What to do next";
+                                    color: Theme.mute;
+                                    font-size: 14px;
+                                }
+                                for n in root.next: Text {
+                                    text: "•  " + n;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        if root.done && !root.ok: Card {
+                            VerticalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: "That didn't finish";
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: root.title;
+                                    color: Theme.red;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                                for l in root.lines: Text {
+                                    text: l;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        if root.done && root.steps.length > 0: Card {
+                            VerticalLayout {
+                                spacing: 12px;
+                                Text {
+                                    text: "What changed";
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                }
+                                StepList {
+                                    steps: root.steps;
+                                }
+                            }
+                        }
+                        if root.done && root.log-path != "": Text {
+                            text: "Full log: " + root.log-path;
+                            color: Theme.mute;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                        }
+                        if !root.done: Card {
+                            VerticalLayout {
+                                spacing: 12px;
+                                Text {
+                                    text: "Installing";
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: "Don't close the app until this finishes.";
+                                    color: Theme.mute;
+                                    font-size: 14px;
+                                }
+                                Rectangle {
+                                    height: 8px;
+                                    border-radius: 4px;
+                                    background: Theme.line;
+                                    clip: true;
+                                    Rectangle {
+                                        x: 0px;
+                                        width: parent.width * root.progress;
+                                        background: Theme.brass;
+                                        animate width { duration: 200ms; }
+                                    }
+                                }
+                                StepList {
+                                    steps: root.steps;
+                                }
+                            }
+                        }
+                        if root.notes.length > 0: Card {
+                            VerticalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: "Worth a look";
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                }
+                                for n in root.notes: Text {
+                                    text: "•  " + n;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        if !root.wide && root.log.length > 0: RunLog {
+                            log: root.log;
+                        }
+                    }
+                    if root.wide && root.log.length > 0: RunLog {
+                        width: 320px;
+                        log: root.log;
+                    }
+                }
+            }
+        }
+    }
+}
+
 component GoodToKnow inherits Card {
     VerticalLayout {
         spacing: 10px;
@@ -730,6 +1012,8 @@ export component ReviewPage inherits Rectangle {
     in property <[ReviewLine]> lines;
     in property <string> back-label;
     in property <string> action-label;
+    // Why the run couldn't start.
+    in property <string> action-error;
     in property <length> page-width: 1000px;
     property <bool> wide: root.page-width > 900px;
     callback back();
@@ -874,18 +1158,20 @@ export component ReviewPage inherits Rectangle {
                 spacing: 14px;
                 Text {
                     horizontal-stretch: 1;
-                    text: "Nothing changes until you review it.";
-                    color: Theme.mute;
+                    text: root.action-error != "" ? root.action-error : "Nothing changes until you review it.";
+                    color: root.action-error != "" ? Theme.red : Theme.mute;
                     font-size: 13px;
                     vertical-alignment: center;
+                    overflow: elide;
                 }
                 if root.state == 1 && !root.nothing: Rectangle {
                     width: go.width;
                     go := Btn {
                         text: root.action-label;
                         kind: 1;
-                        // The run is the next piece; until then this only shows where the steps lead.
-                        disabled: true;
+                        clicked => {
+                            root.confirm();
+                        }
                     }
                 }
             }

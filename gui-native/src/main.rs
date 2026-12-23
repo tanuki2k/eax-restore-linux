@@ -26,6 +26,7 @@ use std::time::{Duration, Instant};
 
 mod editor;
 mod game_page;
+mod run_page;
 mod status_box;
 mod themes;
 use themes::{T, THEMES};
@@ -121,6 +122,9 @@ static OPENING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<S
     std::sync::LazyLock::new(Default::default);
 
 /// The last scan, kept so a game's page reads what the Library was built from instead of scanning again.
+/// The install, change or uninstall that is running, if any; the window can't close on it.
+static RUN: std::sync::LazyLock<std::sync::Arc<backend::runner::RunSlot>> =
+    std::sync::LazyLock::new(Default::default);
 static SCAN: std::sync::LazyLock<backend::state::Scan> = std::sync::LazyLock::new(Default::default);
 
 fn home() -> PathBuf {
@@ -1357,6 +1361,69 @@ fn show_box(a: &App) {
     });
 }
 
+/// Draws a run's latest snapshot: the steps and bar while it works, the outcome once it's over, and its question.
+fn show_run(a: &App, s: &backend::runner::RunSnapshot) {
+    if GAME.with(|g| g.borrow().key != s.key) {
+        return;
+    }
+    let strs = |v: Vec<String>| {
+        ModelRc::new(VecModel::from(
+            v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+        ))
+    };
+    a.set_g_run_steps(ModelRc::new(VecModel::from(
+        run_page::step_rows(s)
+            .into_iter()
+            .map(|r| RunStep {
+                title: r.title.into(),
+                detail: r.detail.into(),
+                state: r.state,
+            })
+            .collect::<Vec<_>>(),
+    )));
+    a.set_g_run_progress(run_page::progress(s));
+    a.set_g_run_notes(strs(s.notes.clone()));
+    a.set_g_run_log_lines(ModelRc::new(VecModel::from(
+        run_page::log_lines(s)
+            .into_iter()
+            .map(|(text, warned)| LogLine {
+                text: text.into(),
+                warned,
+            })
+            .collect::<Vec<_>>(),
+    )));
+    match &s.result {
+        Some(r) => {
+            // A setting the run turned on is already listed under what changed; only one with something left to do
+            // belongs under what to do next.
+            let mut next = r.next.clone();
+            next.extend(
+                r.settings
+                    .iter()
+                    .filter(|x| !x.follow_up.is_empty())
+                    .map(|x| x.follow_up.clone()),
+            );
+            a.set_g_run_ok(r.ok);
+            a.set_g_run_title(r.title.as_str().into());
+            a.set_g_run_lines(strs(r.lines.clone()));
+            a.set_g_run_next(strs(next));
+            a.set_g_run_log(r.log.clone().unwrap_or_default().into());
+            a.set_g_run_done(true);
+        }
+        None => a.set_g_run_done(false),
+    }
+    match &s.question {
+        Some(q) => {
+            a.set_g_q_text(q.text.as_str().into());
+            a.set_g_q_ask(q.ask.as_str().into());
+            a.set_g_q_secs(q.countdown_secs.map_or(-1, |n| n as i32));
+            a.set_g_q_waiting(q.waiting);
+            a.set_g_q_open(true);
+        }
+        None => a.set_g_q_open(false),
+    }
+}
+
 fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, String>) {
     // The player may have opened another game, or closed the page, while this was read.
     if GAME.with(|g| g.borrow().key != key) {
@@ -2033,6 +2100,67 @@ fn main() {
                 }
             });
         });
+    });
+    let weak = app.as_weak();
+    app.on_g_run_start(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let key = GAME.with(|g| g.borrow().key.clone());
+        a.set_g_review_error_action("".into());
+        a.set_g_run_done(false);
+        a.set_g_run_steps(ModelRc::new(VecModel::from(Vec::<RunStep>::new())));
+        a.set_g_run_progress(0.0);
+        a.set_g_run_notes(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
+        a.set_g_run_log_lines(ModelRc::new(VecModel::from(Vec::<LogLine>::new())));
+        a.set_g_q_open(false);
+        let (w_snap, w_done) = (weak.clone(), weak.clone());
+        let started = backend::runner::start_run(
+            &SESSIONS,
+            &RUN,
+            &key,
+            move |snap| {
+                let _ = w_snap.upgrade_in_event_loop(move |a| show_run(&a, &snap));
+            },
+            move || {
+                // The games on this PC have changed: what the library and the checks said is out of date.
+                SCAN.forget();
+                let _ = w_done.upgrade_in_event_loop(|a| load_library(a.as_weak()));
+            },
+        );
+        match started {
+            Ok(()) => a.set_g_view(2),
+            Err(why) => a.set_g_review_error_action(why.into()),
+        }
+    });
+    let weak = app.as_weak();
+    app.on_g_run_back(move || {
+        let key = GAME.with(|g| g.borrow().key.clone());
+        backend::runner::dismiss(&RUN);
+        backend::install::close_install(&SESSIONS, &key);
+        lock(&SETUPS).remove(&key);
+        lock(&CHECKS).remove(&key);
+        if let Some(a) = weak.upgrade() {
+            a.set_g_view(0);
+        }
+        // The page opens again, from what this PC says now.
+        open_game(weak.clone(), key);
+    });
+    app.on_g_answer(|answer| {
+        let _ = backend::runner::answer_question(&RUN, answer.as_str());
+    });
+    app.on_g_quit_now(|| {
+        let _ = slint::quit_event_loop();
+    });
+    let weak = app.as_weak();
+    // An install cut off half way can leave a game's folder or prefix in a mixed state, so the window asks first.
+    app.window().on_close_requested(move || {
+        if backend::runner::run_in_progress(&RUN) {
+            if let Some(a) = weak.upgrade() {
+                a.set_g_close_blocked(true);
+            }
+            slint::CloseRequestResponse::KeepWindowShown
+        } else {
+            slint::CloseRequestResponse::HideWindow
+        }
     });
     app.on_g_close(|| {
         // Letting go of the page also lets go of its install session.
