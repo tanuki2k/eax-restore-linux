@@ -9,7 +9,7 @@
 //!   EAX_NATIVE_SHOT=<screen>:<settings section>   open straight onto a screen (0 Library, 1 Settings, 2 Profile editor)
 //!   EAX_NATIVE_THEME=<theme id>                   start in that theme
 //!   EAX_NATIVE_SNAP=out.png                       save the window's pixels after two seconds and quit
-//!   EAX_NATIVE_DATA=<folder>                      the repository's data folder, for the Profile editor
+//!   EAX_NATIVE_DATA=<folder>                      the repository's data folder, for the --layers page only
 //!   EAX_NATIVE_ED_COPIES=<n>                      repeat the editor's profiles n times, to test scrolling
 //!   --layers [out.png]                            the card split into its layers (saved if a path is given)
 
@@ -101,6 +101,10 @@ struct EdState {
     items: Vec<EdItem>,
     filter: String,
     group: i32,
+    store: String,
+    sort: i32,
+    descending: bool,
+    list: bool,
     dirty: bool,
 }
 
@@ -607,22 +611,44 @@ fn regroup_ed(app: &App) {
     let columns = STATE.with(|s| s.borrow().columns.max(1));
     ED.with(|e| {
         let mut e = e.borrow_mut();
-        let in_group = |g: i32, p: &editor::Profile| g == 0 || p.group == g;
-        let count = |g: i32| e.items.iter().filter(|i| in_group(g, &i.profile)).count() as i32;
+        // The chips count each group whatever the search and Store say, as the web's do.
+        let count = |g: i32| {
+            e.items
+                .iter()
+                .filter(|i| g == 0 || i.profile.group == g)
+                .count() as i32
+        };
         app.set_n_ed_all(count(0));
         app.set_n_ed_verified(count(1));
         app.set_n_ed_playable(count(2));
         app.set_n_ed_unknown(count(3));
         app.set_n_ed_unsupported(count(4));
         app.set_n_ed_draft(count(5));
-        let needle = e.filter.to_lowercase();
-        let shown: Vec<Card> = e
+        app.set_ed_f_store_ix(
+            ["", "digital", "steam", "gog", "non_store"]
+                .iter()
+                .position(|s| *s == e.store)
+                .unwrap_or(0) as i32,
+        );
+        app.set_ed_f_active(i32::from(!e.store.is_empty()));
+        app.set_ed_sort_key(e.sort);
+        app.set_ed_sort_desc(e.descending);
+        app.set_ed_list_layout(e.list);
+        let filter = editor::Filter {
+            group: e.group,
+            query: e.filter.clone(),
+            store: e.store.clone(),
+        };
+        let mut chosen: Vec<&EdItem> = e
             .items
             .iter()
-            .filter(|i| {
-                in_group(e.group, &i.profile)
-                    && (needle.is_empty() || i.profile.name.to_lowercase().contains(&needle))
-            })
+            .filter(|i| editor::keep(&i.profile, &filter))
+            .collect();
+        chosen.sort_by(|a, b| editor::compare(&a.profile, &b.profile, e.sort, e.descending));
+        let dash = |s: String| if s.is_empty() { "–".into() } else { s };
+        let day = |d: Option<u64>| d.map_or_else(|| "–".to_string(), editor::format_day);
+        let shown: Vec<Card> = chosen
+            .iter()
             .map(|i| {
                 let p = &i.profile;
                 Card {
@@ -650,6 +676,39 @@ fn regroup_ed(app: &App) {
                 }
             })
             .collect();
+        let list: Vec<EdListRow> = chosen
+            .iter()
+            .map(|i| {
+                let p = &i.profile;
+                EdListRow {
+                    name: SharedString::from(p.name.as_str()),
+                    year: dash(p.year.clone()).into(),
+                    api: dash(p.api.clone()).into(),
+                    settings: dash(if p.settings > 0 {
+                        p.settings.to_string()
+                    } else {
+                        String::new()
+                    })
+                    .into(),
+                    unverified: dash(if p.unverified > 0 {
+                        p.unverified.to_string()
+                    } else {
+                        String::new()
+                    })
+                    .into(),
+                    rating: p.rating,
+                    edited: day(p.edited).into(),
+                    created: day(p.created).into(),
+                    draft: p.state == 4,
+                    changed: p.state == 2,
+                    not_built: p.state == 3,
+                    has_cover: i.cover.is_some(),
+                    cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
+                    grad_a: hsl(i.hue, 0.30, 0.22),
+                    grad_b: hsl(i.hue, 0.35, 0.09),
+                }
+            })
+            .collect();
         let rows: Vec<CardRow> = shown
             .chunks(columns)
             .map(|c| CardRow {
@@ -657,6 +716,7 @@ fn regroup_ed(app: &App) {
             })
             .collect();
         app.set_ed_rows(ModelRc::new(VecModel::from(rows)));
+        app.set_ed_list_rows(ModelRc::new(VecModel::from(list)));
         e.dirty = false;
     });
 }
@@ -2242,6 +2302,56 @@ fn main() {
             regroup_ed(&a);
         }
     });
+    // The editor's Filters panel and list header only change the state; `regroup_ed` redraws from it.
+    let weak = app.as_weak();
+    app.on_ed_filter_store(move |ix| {
+        ED.with(|e| {
+            e.borrow_mut().store = ["", "digital", "steam", "gog", "non_store"]
+                .get(ix as usize)
+                .copied()
+                .unwrap_or_default()
+                .to_string();
+        });
+        if let Some(a) = weak.upgrade() {
+            regroup_ed(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_filter_reset(move || {
+        ED.with(|e| e.borrow_mut().store.clear());
+        if let Some(a) = weak.upgrade() {
+            regroup_ed(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_sort_picked(move |key| {
+        ED.with(|e| {
+            let mut e = e.borrow_mut();
+            e.sort = key;
+            e.descending = editor::starts_descending(key);
+        });
+        if let Some(a) = weak.upgrade() {
+            regroup_ed(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_sort_clicked(move |column| {
+        ED.with(|e| {
+            let mut e = e.borrow_mut();
+            let key = editor::COLUMN_SORT[(column as usize).min(8)];
+            (e.sort, e.descending) = editor::click_sort((e.sort, e.descending), key);
+        });
+        if let Some(a) = weak.upgrade() {
+            regroup_ed(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_layout_changed(move |list| {
+        ED.with(|e| e.borrow_mut().list = list);
+        if let Some(a) = weak.upgrade() {
+            regroup_ed(&a);
+        }
+    });
     let weak = app.as_weak();
     app.on_ed_group_changed(move |g| {
         ED.with(|e| e.borrow_mut().group = g);
@@ -2255,28 +2365,30 @@ fn main() {
     let weak = app.as_weak();
     std::thread::spawn(move || {
         let home = home();
-        let data = editor::data_dir(&home);
         let t = Instant::now();
-        let loaded = editor::load(&data);
+        // As the web's editor page does: the first open fetches the app's own copy of the game files, if that's what is edited.
+        let cfg = prefs_file(&home);
+        if backend::editor_commands::get_editor(&cfg, &home).enabled {
+            if let Err(why) =
+                backend::editor_commands::prepare(&cfg, &home, &backend::editor::files::curl)
+            {
+                eprintln!("editor: {why}");
+            }
+        }
+        let (loaded, note) = match backend::editor_commands::games(&cfg, &home) {
+            Ok(rows) => (editor::from_rows(rows), String::new()),
+            Err(why) => (Vec::new(), why),
+        };
         let copies = std::env::var("EAX_NATIVE_ED_COPIES")
             .ok()
             .and_then(|v| v.parse::<usize>().ok())
             .unwrap_or(1)
             .max(1);
         eprintln!(
-            "editor: {} profiles from {} in {:?} (x{copies})",
+            "editor: {} profiles in {:?} (x{copies})",
             loaded.len(),
-            data.display(),
             t.elapsed()
         );
-        let note = if loaded.is_empty() {
-            format!(
-                "No profiles found in {}. Set EAX_NATIVE_DATA to the repository's data folder.",
-                data.display()
-            )
-        } else {
-            String::new()
-        };
         // Cover paths first, then every distinct file decoded once, in parallel.
         let paths: Vec<Option<PathBuf>> = loaded
             .iter()
@@ -2312,25 +2424,7 @@ fn main() {
                 let mut e = e.borrow_mut();
                 for _ in 0..copies {
                     for (p, c) in &plain {
-                        let profile = std::rc::Rc::new(editor::Profile {
-                            name: p.name.clone(),
-                            meta: p.meta.clone(),
-                            via: p.via.clone(),
-                            rating: p.rating,
-                            group: p.group,
-                            draft: p.draft,
-                            steam: p.steam,
-                            gog: p.gog,
-                            badges: p
-                                .badges
-                                .iter()
-                                .map(|b| editor::Badge {
-                                    d: b.d,
-                                    tone: b.tone,
-                                    count: b.count.clone(),
-                                })
-                                .collect(),
-                        });
+                        let profile = std::rc::Rc::new(p.clone());
                         e.items.push(EdItem {
                             hue: hue(&p.name),
                             profile,

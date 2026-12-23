@@ -47,6 +47,25 @@ export struct Card {
 }
 export struct CardRow { items: [Card] }
 
+// One row of the Profile editor's list view (components/EditorList.svelte).
+export struct EdListRow {
+    name: string,
+    year: string,
+    api: string,
+    settings: string,
+    unverified: string,
+    rating: int,   // 0 verified, 1 playable, 2 unsupported, 3 unknown
+    edited: string,
+    created: string,
+    draft: bool,
+    changed: bool,
+    not-built: bool,
+    has-cover: bool,
+    cover: image,
+    grad-a: color,
+    grad-b: color,
+}
+
 component NavItem inherits Rectangle {
     in property <int> tier: 0;
     in property <string> label;
@@ -1034,6 +1053,310 @@ component GameList inherits Rectangle {
     }
 }
 
+// The editor list's header and rows share these columns (the web's `--cols`). `cols` is how much room there is:
+// 2 all nine columns, 1 gives up API and Created, 0 also Year, Settings and Unverified, so the name keeps room.
+component EdListHeader inherits Rectangle {
+    in property <int> sort-key;
+    in property <bool> desc;
+    in property <int> cols;
+    callback sort-clicked(int);
+    height: 44px;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        // The cover's width, so Game lines up with the names.
+        Rectangle {
+            width: 22px;
+        }
+        SortHead {
+            horizontal-stretch: 1;
+            min-width: 128px;
+            label: "Game";
+            active: root.sort-key == 0;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(0);
+            }
+        }
+        if root.cols > 0: SortHead {
+            width: 56px;
+            label: "Year";
+            active: root.sort-key == 1;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(1);
+            }
+        }
+        if root.cols > 1: SortHead {
+            width: 108px;
+            label: "API";
+            active: root.sort-key == 2;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(2);
+            }
+        }
+        if root.cols > 0: SortHead {
+            width: 76px;
+            label: "Settings";
+            active: root.sort-key == 3;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(3);
+            }
+        }
+        if root.cols > 0: SortHead {
+            width: 96px;
+            label: "Unverified";
+            active: root.sort-key == 4;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(4);
+            }
+        }
+        SortHead {
+            width: 104px;
+            label: "Rating";
+            active: root.sort-key == 5;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(5);
+            }
+        }
+        SortHead {
+            width: 96px;
+            label: "Last edited";
+            active: root.sort-key == 7;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(6);
+            }
+        }
+        if root.cols > 1: SortHead {
+            width: 96px;
+            label: "Created";
+            active: root.sort-key == 8;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(7);
+            }
+        }
+        SortHead {
+            width: root.cols > 1 ? 140px : 90px;
+            label: "Tags";
+            active: root.sort-key == 6;
+            desc: root.desc;
+            clicked => {
+                root.sort-clicked(8);
+            }
+        }
+    }
+}
+
+component EdListRowView inherits Rectangle {
+    in property <EdListRow> item;
+    in property <int> cols;
+    in property <bool> first;
+    property <color> rate: item.rating == 0 ? Theme.teal : item.rating == 1 ? Theme.yellow : item.rating == 2 ? Theme.red : Theme.mute;
+    property <string> rate-text: item.rating == 0 ? "Verified" : item.rating == 1 ? "Playable" : item.rating == 2 ? "Unsupported" : "Unknown";
+    height: 45px;
+    background: ta.has-hover ? Theme.text.with-alpha(0.04) : transparent;
+    ta := TouchArea { }
+    if !root.first: Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        Rectangle {
+            width: 22px;
+            height: 22px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 4px;
+            clip: true;
+            background: @linear-gradient(135deg, root.item.grad-a, root.item.grad-b);
+            if root.item.has-cover: Image {
+                source: root.item.cover;
+                image-fit: cover;
+                width: parent.width;
+                height: parent.height;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 128px;
+            text: root.item.name;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.cols > 0: Text {
+            width: 56px;
+            text: root.item.year;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        if root.cols > 1: Text {
+            width: 108px;
+            text: root.item.api;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.cols > 0: Text {
+            width: 76px;
+            text: root.item.settings;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        if root.cols > 0: Text {
+            width: 96px;
+            text: root.item.unverified;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        HorizontalLayout {
+            width: 104px;
+            spacing: 5px;
+            RatingIcon {
+                rating: root.item.rating;
+                size: 14px;
+                y: (parent.height - self.height) / 2;
+            }
+            Text {
+                text: root.rate-text;
+                color: root.rate;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            width: 96px;
+            text: root.item.edited;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        if root.cols > 1: Text {
+            width: 96px;
+            text: root.item.created;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        HorizontalLayout {
+            width: root.cols > 1 ? 140px : 90px;
+            alignment: start;
+            spacing: 6px;
+            if root.item.draft: Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: draft-t.preferred-width + 18px;
+                height: 22px;
+                border-radius: 11px;
+                border-width: 1px;
+                border-color: Theme.brass;
+                draft-t := Text {
+                    text: "Draft";
+                    color: Theme.brass;
+                    font-size: 12.5px;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
+            }
+            if root.item.changed: Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: changed-t.preferred-width + 18px;
+                height: 22px;
+                border-radius: 11px;
+                border-width: 1px;
+                border-color: Theme.blue-line;
+                changed-t := Text {
+                    text: "Changed";
+                    color: Theme.blue;
+                    font-size: 12.5px;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
+            }
+            if root.item.not-built: Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: built-t.preferred-width + 18px;
+                height: 22px;
+                border-radius: 11px;
+                border-width: 1px;
+                border-color: Theme.warn;
+                built-t := Text {
+                    text: "Not built";
+                    color: Theme.warn;
+                    font-size: 12.5px;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+// The editor's profiles as a list: a pinned header that sorts, then one row per profile in a bordered box.
+component EdGameList inherits Rectangle {
+    in property <[EdListRow]> rows;
+    in property <int> sort-key;
+    in property <bool> desc;
+    in property <int> tier: 0;
+    callback sort-clicked(int);
+    property <int> cols: (root.width - 56px) >= 1060px ? 2 : (root.width - 56px) >= 780px ? 1 : 0;
+    EdListHeader {
+        x: 28px;
+        y: 0px;
+        width: parent.width - 56px;
+        sort-key: root.sort-key;
+        desc: root.desc;
+        cols: root.cols;
+        sort-clicked(c) => {
+            root.sort-clicked(c);
+        }
+    }
+    // Drawn from the header's bottom border down, so the two share one line.
+    Rectangle {
+        x: 28px;
+        y: 43px;
+        width: parent.width - 56px;
+        height: min(root.rows.length * 45px + 2px, parent.height - 43px - 28px);
+        border-bottom-left-radius: 10px;
+        border-bottom-right-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: Theme.panel;
+        clip: true;
+        ListView {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            for it[i] in root.rows: EdListRowView {
+                item: it;
+                cols: root.cols;
+                first: i == 0;
+            }
+        }
+    }
+}
+
 component CardGrid inherits Rectangle {
     in property <[CardRow]> rows;
     in property <length> cw;
@@ -1363,12 +1686,23 @@ export component App inherits Window {
     in property <int> n-ed-unsupported;
     in property <int> n-ed-draft;
     in property <string> ed-note;
+    in property <[EdListRow]> ed-list-rows;
+    in-out property <int> ed-f-store-ix;
+    in property <int> ed-f-active;
+    in-out property <int> ed-sort-key;
+    in-out property <bool> ed-sort-desc;
+    in-out property <bool> ed-list-layout;
     in property <[CardRow]> layer-rows;
     in property <[string]> layer-captions;
     in-out property <int> ed-group: 0;
     in-out property <bool> ed-banner-hidden: false;
     callback ed-filter-changed(string);
     callback ed-group-changed(int);
+    callback ed-filter-store(int);
+    callback ed-filter-reset();
+    callback ed-sort-picked(int);
+    callback ed-sort-clicked(int);
+    callback ed-layout-changed(bool);
 
     callback filter-changed(string);
     callback columns-changed(int);
@@ -1896,39 +2230,31 @@ export component App inherits Window {
                     Rectangle {
                         horizontal-stretch: 1;
                     }
-                    Rectangle {
-                        height: 34px;
-                        width: ed-filters-row.preferred-width;
-                        border-radius: 8px;
-                        border-width: 1px;
-                        border-color: Theme.line;
-                        ed-filters-row := HorizontalLayout {
-                            padding-left: 12px;
-                            padding-right: 12px;
-                            spacing: 8px;
-                            Ico {
-                                d: "M3 5h18l-7 8v6l-4-2v-4z";
-                                size: 15px;
-                                weight: 1.8;
-                                y: (parent.height - self.height) / 2;
-                            }
-                            Text {
-                                text: "Filters";
-                                color: Theme.text;
-                                font-size: 13px;
-                                vertical-alignment: center;
-                            }
+                    FiltersButton {
+                        active: root.ed-f-active;
+                        open: root.filters-open;
+                        clicked => {
+                            root.filters-right = self.absolute-position.x + self.width;
+                            root.filters-y = self.absolute-position.y + self.height + 6px;
+                            root.filters-open = !root.filters-open;
                         }
                     }
                     HorizontalLayout {
                         height: 34px;
                         ToggleButton {
                             icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
-                            on: true;
+                            on: !root.ed-list-layout;
                             first: true;
+                            clicked => {
+                                root.ed-layout-changed(false);
+                            }
                         }
                         ToggleButton {
-                            icon: "M4 6h16M4 12h16M4 18h10";
+                            icon: "M4 6h16M4 12h16M4 18h16";
+                            on: root.ed-list-layout;
+                            clicked => {
+                                root.ed-layout-changed(true);
+                            }
                         }
                     }
                 }
@@ -1941,7 +2267,15 @@ export component App inherits Window {
                     wrap: word-wrap;
                 }
             }
-            Rectangle {
+            if root.ed-list-layout && root.ed-list-rows.length > 0: EdGameList {
+                rows: root.ed-list-rows;
+                sort-key: root.ed-sort-key;
+                desc: root.ed-sort-desc;
+                sort-clicked(c) => {
+                    root.ed-sort-clicked(c);
+                }
+            }
+            if !root.ed-list-layout: Rectangle {
                 changed width => {
                     root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
                 }
@@ -1953,6 +2287,16 @@ export component App inherits Window {
                     height: parent.height;
                     rows: root.ed-rows;
                     cw: root.card-w;
+                }
+            }
+            if root.ed-list-rows.length == 0 && root.ed-note == "": Rectangle {
+                height: 40px;
+                Text {
+                    x: 28px;
+                    text: "No profiles match.";
+                    color: Theme.mute;
+                    font-size: 14px;
+                    vertical-alignment: center;
                 }
             }
         }
@@ -2104,52 +2448,83 @@ export component App inherits Window {
                 panel := VerticalLayout {
                     padding: 14px;
                     spacing: 12px;
-                    FilterField {
-                        label: "Rating";
-                        Select {
-                            width: 230px;
-                            options: ["Rating: Any", "Verified", "Playable", "Unsupported", "Unknown"];
-                            rating-icons: true;
-                            selected: root.f-rating-ix;
-                            picked(i) => {
-                                root.filter-rating(i);
+                    if root.screen != 2: VerticalLayout {
+                        spacing: 12px;
+                        FilterField {
+                            label: "Rating";
+                            Select {
+                                width: 230px;
+                                options: ["Rating: Any", "Verified", "Playable", "Unsupported", "Unknown"];
+                                rating-icons: true;
+                                selected: root.f-rating-ix;
+                                picked(i) => {
+                                    root.filter-rating(i);
+                                }
+                            }
+                        }
+                        FilterField {
+                            label: "Store";
+                            Select {
+                                width: 230px;
+                                options: root.f-store-opts;
+                                selected: root.f-store-ix;
+                                picked(i) => {
+                                    root.filter-store(i);
+                                }
+                            }
+                        }
+                        FilterField {
+                            label: "Launcher";
+                            Select {
+                                width: 230px;
+                                options: root.f-launcher-opts;
+                                selected: root.f-launcher-ix;
+                                picked(i) => {
+                                    root.filter-launcher(i);
+                                }
+                            }
+                        }
+                        if !root.list-layout: FilterField {
+                            label: "Sort by";
+                            Select {
+                                width: 230px;
+                                options: ["Game", "Rating", "Year", "Status", "Store", "API"];
+                                selected: root.sort-key;
+                                picked(i) => {
+                                    root.sort-picked(i);
+                                }
                             }
                         }
                     }
-                    FilterField {
+                    if root.screen == 2: FilterField {
                         label: "Store";
                         Select {
                             width: 230px;
-                            options: root.f-store-opts;
-                            selected: root.f-store-ix;
+                            options: ["All", "Digital stores", "Steam", "GOG", "Sideloaded"];
+                            selected: root.ed-f-store-ix;
                             picked(i) => {
-                                root.filter-store(i);
+                                root.ed-filter-store(i);
                             }
                         }
                     }
-                    FilterField {
-                        label: "Launcher";
-                        Select {
-                            width: 230px;
-                            options: root.f-launcher-opts;
-                            selected: root.f-launcher-ix;
-                            picked(i) => {
-                                root.filter-launcher(i);
-                            }
-                        }
-                    }
-                    if !root.list-layout: FilterField {
+                    if root.screen == 2 && !root.ed-list-layout: FilterField {
                         label: "Sort by";
                         Select {
                             width: 230px;
-                            options: ["Game", "Rating", "Year", "Status", "Store", "API"];
-                            selected: root.sort-key;
+                            options: ["Game", "Year", "API", "Settings", "Unverified", "Rating", "Tags", "Last edited", "Created"];
+                            selected: root.ed-sort-key;
                             picked(i) => {
-                                root.sort-picked(i);
+                                root.ed-sort-picked(i);
                             }
                         }
                     }
-                    if root.f-active > 0: LinkText {
+                    if root.screen == 2 && root.ed-f-active > 0: LinkText {
+                        text: "Reset";
+                        clicked => {
+                            root.ed-filter-reset();
+                        }
+                    }
+                    if root.screen != 2 && root.f-active > 0: LinkText {
                         text: "Reset";
                         clicked => {
                             root.filter-reset();
