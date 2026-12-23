@@ -969,11 +969,11 @@ export component RunPage inherits Rectangle {
                                 }
                             }
                         }
-                        if !root.wide && root.log.length > 0: RunLog {
+                        if !root.wide: RunLog {
                             log: root.log;
                         }
                     }
-                    if root.wide && root.log.length > 0: RunLog {
+                    if root.wide: RunLog {
                         width: 320px;
                         log: root.log;
                     }
@@ -1124,8 +1124,9 @@ export component ReviewPage inherits Rectangle {
                                 if root.caution: Rectangle {
                                     height: 6px;
                                 }
-                                for l[i] in root.lines: Row {
-                                    first: i == 0;
+                                // The web's first row only loses its line when nothing comes before it; the heading does.
+                                for l in root.lines: Row {
+                                    first: false;
                                     label: l.label;
                                     Text {
                                         text: l.value;
@@ -1137,41 +1138,42 @@ export component ReviewPage inherits Rectangle {
                                 }
                             }
                         }
+                        // components/ui/BottomBar.svelte: under the review, what the button will do and the button.
+                        if root.state == 1: Rectangle {
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            border-radius: 12px;
+                            background: Theme.panel;
+                            HorizontalLayout {
+                                padding-left: 18px;
+                                padding-right: 18px;
+                                padding-top: 14px;
+                                padding-bottom: 14px;
+                                spacing: 12px;
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.action-error != "" ? root.action-error : "Nothing changes until you review it.";
+                                    color: root.action-error != "" ? Theme.red : Theme.mute;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                if !root.nothing: Rectangle {
+                                    width: go.width;
+                                    go := Btn {
+                                        text: root.action-label;
+                                        kind: 1;
+                                        clicked => {
+                                            root.confirm();
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if !root.wide: GoodToKnow { }
                     }
                     if root.wide: GoodToKnow {
                         width: 320px;
-                    }
-                }
-            }
-        }
-        // components/ui/BottomBar.svelte: what the button will do, and the button.
-        Rectangle {
-            height: 64px;
-            Rectangle {
-                height: 1px;
-                background: Theme.line;
-            }
-            HorizontalLayout {
-                padding-left: 28px;
-                padding-right: 28px;
-                spacing: 14px;
-                Text {
-                    horizontal-stretch: 1;
-                    text: root.action-error != "" ? root.action-error : "Nothing changes until you review it.";
-                    color: root.action-error != "" ? Theme.red : Theme.mute;
-                    font-size: 13px;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-                if root.state == 1 && !root.nothing: Rectangle {
-                    width: go.width;
-                    go := Btn {
-                        text: root.action-label;
-                        kind: 1;
-                        clicked => {
-                            root.confirm();
-                        }
                     }
                 }
             }
