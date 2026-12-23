@@ -147,14 +147,22 @@ component TabBar inherits Rectangle {
                 height: 2px;
                 background: tab.on ? Theme.brass : transparent;
             }
+            bold := Text {
+                text: t.label;
+                font-size: 14px;
+                font-weight: 700;
+                opacity: 0;
+            }
             row := HorizontalLayout {
                 spacing: 6px;
                 alignment: start;
+                // Bold while the keyboard is on it. The label keeps its bold width, so the tabs beside it don't move.
                 Text {
+                    width: bold.preferred-width;
                     text: t.label;
                     color: tab.on ? Theme.text : Theme.mute;
                     font-size: 14px;
-                    font-weight: 500;
+                    font-weight: fs.has-focus ? 700 : 500;
                     vertical-alignment: center;
                 }
                 if t.count > 0: Text {
@@ -180,9 +188,6 @@ component TabBar inherits Rectangle {
                     }
                     return reject;
                 }
-            }
-            KeyRing {
-                shown: fs.has-focus;
             }
         }
     }
