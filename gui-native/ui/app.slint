@@ -8,9 +8,11 @@ import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks } from "common.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+export { NoteLine } from "welcome.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -736,7 +738,7 @@ export component App inherits Window {
     // The game profile's pop-up is showing.
     in-out property <bool> g-open;
     // What the keyboard may reach: the library and sidebar, then the pop-up, then a dialog over it.
-    property <int> top-tier: (root.g-del-open || root.g-q-open || root.g-close-blocked) ? 2 : root.g-open ? 1 : 0;
+    property <int> top-tier: (root.g-del-open || root.g-q-open || root.g-close-blocked || root.welcome-open) ? 2 : root.g-open ? 1 : 0;
     changed top-tier => {
         Locks.top = root.top-tier;
     }
@@ -770,6 +772,14 @@ export component App inherits Window {
     callback open-place(string);
     callback open-releases();
     callback clear-cache();
+    callback show-welcome();
+    callback welcome-close();
+    callback welcome-notes();
+    in-out property <bool> welcome-open;
+    in-out property <string> welcome-title;
+    in-out property <string> welcome-label;
+    in-out property <[NoteLine]> welcome-lines;
+    in-out property <bool> welcome-more;
     in-out property <string> g-del-typed;
     in-out property <bool> g-can-uninstall;
     in-out property <int> g-un-state;
@@ -1471,6 +1481,9 @@ export component App inherits Window {
             open-releases => {
                 root.open-releases();
             }
+            show-welcome => {
+                root.show-welcome();
+            }
             clear-cache => {
                 root.clear-cache();
             }
@@ -1843,4 +1856,16 @@ export component App inherits Window {
         }
     }
 
+    if root.welcome-open: WelcomeDialog {
+        title: root.welcome-title;
+        label: root.welcome-label;
+        notes: root.welcome-lines;
+        more: root.welcome-more;
+        close => {
+            root.welcome-close();
+        }
+        open-notes => {
+            root.welcome-notes();
+        }
+    }
 }

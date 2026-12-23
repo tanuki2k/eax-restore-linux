@@ -31,6 +31,7 @@ mod prefix_dialog;
 mod run_page;
 mod status_box;
 mod themes;
+mod welcome;
 use themes::{T, THEMES};
 
 slint::include_modules!();
@@ -1429,6 +1430,38 @@ fn show_run(a: &App, s: &backend::runner::RunSnapshot) {
     }
 }
 
+/// This build as the Welcome dialog names it and keys it: a numbered release by its number, any other build by its
+/// version, shown as the sidebar shows it.
+fn identity() -> (backend::update::Identity, String) {
+    let id = backend::update::identity(backend::update::local_build(), env!("CARGO_PKG_VERSION"));
+    let label = if backend::update::local_build().is_some() {
+        id.label.clone()
+    } else {
+        let shown = backend::update::shown_build(None, option_env!("EAX_GUI_COMMITS"));
+        shown.map_or_else(|| id.label.clone(), |b| format!("Build {b}"))
+    };
+    (id, label)
+}
+
+/// Opens the Welcome dialog: the disclaimer, and this version's notes when it has any.
+fn show_welcome(a: &App) {
+    let (id, label) = identity();
+    a.set_welcome_title("Welcome to EAXhumed".into());
+    a.set_welcome_label(label.into());
+    let notes = welcome::lines(include_str!(concat!(env!("OUT_DIR"), "/notes.md")));
+    a.set_welcome_lines(ModelRc::new(VecModel::from(
+        notes
+            .into_iter()
+            .map(|n| NoteLine {
+                text: n.text.into(),
+                bullet: n.bullet,
+            })
+            .collect::<Vec<_>>(),
+    )));
+    a.set_welcome_more(id.version.is_some());
+    a.set_welcome_open(true);
+}
+
 /// Empties the cache once the player has typed the phrase, then says how much it freed.
 fn confirm_clear_cache(weak: slint::Weak<App>, a: &App) {
     a.set_g_del_busy(true);
@@ -1674,14 +1707,14 @@ fn saved_theme(file: &Path) -> Option<usize> {
     }
 }
 
-/// Saves the theme and keeps whatever else the file holds. Written to a new file and renamed over the
-/// old one, so a crash can't leave half a file.
-fn save_theme(file: &Path, index: usize) {
+/// Saves one string under `key` and keeps whatever else the file holds. Written to a new file and renamed over
+/// the old one, so a crash can't leave half a file.
+fn save_str(file: &Path, key: &str, value: &str) {
     let mut map = std::fs::read_to_string(file)
         .ok()
         .and_then(|t| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&t).ok())
         .unwrap_or_default();
-    map.insert("theme".into(), theme_key(index).into());
+    map.insert(key.into(), value.into());
     let write = || -> std::io::Result<()> {
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir)?;
@@ -1691,8 +1724,18 @@ fn save_theme(file: &Path, index: usize) {
         std::fs::rename(&tmp, file)
     };
     if let Err(why) = write() {
-        eprintln!("The theme couldn't be saved: {why}");
+        eprintln!("{key} couldn't be saved: {why}");
     }
+}
+
+fn read_str(file: &Path, key: &str) -> Option<String> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    Some(value.get(key)?.as_str()?.to_string())
+}
+
+fn save_theme(file: &Path, index: usize) {
+    save_str(file, "theme", theme_key(index));
 }
 
 fn wire_settings(app: &App, home: &Path) {
@@ -2056,6 +2099,34 @@ fn main() {
             regroup_ed(&a);
         });
     });
+
+    // The first run, and the first run of each new build, open on the Welcome dialog.
+    if welcome::due(
+        read_str(&native_file(&home()), "welcome_seen").as_deref(),
+        &identity().0.key,
+    ) {
+        show_welcome(&app);
+    }
+    {
+        let weak = app.as_weak();
+        app.on_show_welcome(move || {
+            if let Some(a) = weak.upgrade() {
+                show_welcome(&a);
+            }
+        });
+        let weak = app.as_weak();
+        app.on_welcome_close(move || {
+            if let Some(a) = weak.upgrade() {
+                a.set_welcome_open(false);
+            }
+            save_str(&native_file(&home()), "welcome_seen", &identity().0.key);
+        });
+        app.on_welcome_notes(|| {
+            let _ = backend::folder::open_target(std::ffi::OsStr::new(&welcome::notes_page(env!(
+                "CARGO_PKG_VERSION"
+            ))));
+        });
+    }
 
     // Each cover arrives as it's ready and a timer regroups at most ten times a second while they do.
     load_library(app.as_weak());

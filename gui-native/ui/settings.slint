@@ -284,6 +284,7 @@ export component SettingsPage inherits Rectangle {
     in property <string> place-error;
     callback open-place(string);
     callback open-releases();
+    callback show-welcome();
     callback clear-cache();
     in property <[CacheRow]> cache-items;
     in property <string> cache-total;
@@ -677,6 +678,9 @@ export component SettingsPage inherits Rectangle {
                                 hint: "Shows the first-run notice and what's new in this version.";
                                 Btn {
                                     text: "Show it again";
+                                    clicked => {
+                                        root.show-welcome();
+                                    }
                                 }
                             }
                             Row {

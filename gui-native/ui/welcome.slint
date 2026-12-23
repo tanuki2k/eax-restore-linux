@@ -1,0 +1,195 @@
+// components/WelcomeDialog.svelte: the first-run notice, and what is new in this version.
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Btn, Locks } from "common.slint";
+
+export struct NoteLine {
+    text: string,
+    bullet: bool,
+}
+
+export component WelcomeDialog inherits Rectangle {
+    in property <string> title;
+    in property <string> label;
+    in property <[NoteLine]> notes;
+    // Whether this version has notes to link to.
+    in property <bool> more;
+    callback close();
+    callback open-notes();
+    background: #00000099;
+    TouchArea {
+        scroll-event(e) => {
+            return accept;
+        }
+    }
+    FocusScope {
+        init => {
+            self.focus();
+        }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            // One title line over one label line, so a fixed height: asking the layout loops with the height it sits in.
+            property <length> head-h: 70px;
+            property <length> foot-h: 64px;
+            width: min(560px, root.width * 0.92);
+            height: min(self.head-h + body.preferred-height + self.foot-h, root.height * 0.9);
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            background: Theme.panel;
+            clip: true;
+            // Header.
+            Rectangle {
+                y: 0px;
+                height: parent.head-h;
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+                hl := VerticalLayout {
+                    padding-top: 18px;
+                    padding-bottom: 14px;
+                    padding-left: 22px;
+                    padding-right: 22px;
+                    spacing: 2px;
+                    Text {
+                        text: root.title;
+                        color: Theme.text;
+                        font-size: 18px;
+                        font-weight: 600;
+                    }
+                    Text {
+                        text: root.label;
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                    }
+                }
+            }
+            // Body: the disclaimer, then what is new.
+            ScrollView {
+                y: parent.head-h;
+                height: parent.height - parent.head-h - parent.foot-h;
+                width: parent.width;
+                body := VerticalLayout {
+                    padding-top: 16px;
+                    padding-bottom: 16px;
+                    padding-left: 22px;
+                    padding-right: 22px;
+                    spacing: 12px;
+                    Rectangle {
+                        height: dl.preferred-height;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.brass-line;
+                        background: Theme.brass-bg;
+                        dl := VerticalLayout {
+                            padding: 14px;
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            spacing: 8px;
+                            Text {
+                                text: "Disclaimer";
+                                color: Theme.text;
+                                font-size: 14px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: "This isn't an official DSOAL or OpenAL Soft project, and it isn't affiliated with either team. It's a personal project with no commercial purpose, and you use it at your own risk.";
+                                color: Theme.text;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: "Thanks to the DSOAL and OpenAL Soft teams. This tool is only possible because of their work.";
+                                color: Theme.text;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    if root.notes.length > 0: Rectangle {
+                        height: cl.preferred-height;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        background: Theme.bg;
+                        cl := VerticalLayout {
+                            padding: 14px;
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            spacing: 8px;
+                            Text {
+                                text: "What's new";
+                                color: Theme.text;
+                                font-size: 14px;
+                                font-weight: 600;
+                            }
+                            for n in root.notes: HorizontalLayout {
+                                spacing: 8px;
+                                if n.bullet: Text {
+                                    text: "•";
+                                    color: Theme.mute;
+                                    font-size: 14px;
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: n.text;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            if root.more: HorizontalLayout {
+                                alignment: start;
+                                padding-top: 4px;
+                                Rectangle {
+                                    width: mb.width;
+                                    height: mb.height;
+                                    mb := Btn {
+                                        tier: 2;
+                                        text: "View the full notes on GitHub";
+                                        clicked => {
+                                            root.open-notes();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // Footer.
+            Rectangle {
+                y: parent.height - parent.foot-h;
+                height: parent.foot-h;
+                Rectangle {
+                    y: 0px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+                HorizontalLayout {
+                    padding-right: 22px;
+                    alignment: end;
+                    Rectangle {
+                        width: gb.width;
+                        gb := Btn {
+                            tier: 2;
+                            y: (parent.height - self.height) / 2;
+                            text: "Got it";
+                            kind: 1;
+                            clicked => {
+                                root.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
