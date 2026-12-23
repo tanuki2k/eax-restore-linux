@@ -1351,6 +1351,7 @@ fn show_box(a: &App) {
             Some(s) if b.tone != status_box::Tone::None => game_page::checks_link(s).into(),
             _ => "".into(),
         });
+        a.set_g_can_uninstall(game_page::is_installed(ok, g.status));
         show_setup(a, &g, &d.name, b.tone == status_box::Tone::Blocked);
         a.set_g_folder(ok.map(|s| s.folder.as_str()).unwrap_or_default().into());
         a.set_g_prefix(
@@ -1422,6 +1423,41 @@ fn show_run(a: &App, s: &backend::runner::RunSnapshot) {
         }
         None => a.set_g_q_open(false),
     }
+}
+
+/// Draws what an uninstall would take out.
+fn show_uninstall(a: &App, u: &backend::review::UninstallDto) {
+    let strs = |v: Vec<String>| {
+        ModelRc::new(VecModel::from(
+            v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+        ))
+    };
+    a.set_g_un_files(ModelRc::new(VecModel::from(
+        u.files
+            .iter()
+            .map(|f| UninstallFile {
+                path: f.path.as_str().into(),
+                restores: f.restores,
+            })
+            .collect::<Vec<_>>(),
+    )));
+    a.set_g_un_replaced(strs(u.replaced.clone()));
+    a.set_g_un_shared(if u.shared_with > 0 {
+        game_page::shared_text(u.shared_with).into()
+    } else {
+        "".into()
+    });
+    a.set_g_un_options(ModelRc::new(VecModel::from(
+        u.options
+            .iter()
+            .map(|o| UninstallOpt {
+                id: o.id.into(),
+                label: o.label.as_str().into(),
+                on: o.on,
+            })
+            .collect::<Vec<_>>(),
+    )));
+    a.set_g_un_state(1);
 }
 
 fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, String>) {
@@ -2161,6 +2197,50 @@ fn main() {
         } else {
             slint::CloseRequestResponse::HideWindow
         }
+    });
+    let weak = app.as_weak();
+    app.on_g_uninstall(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let key = GAME.with(|g| g.borrow().key.clone());
+        a.set_g_un_state(0);
+        a.set_g_review_error_action("".into());
+        a.set_g_view(3);
+        std::thread::spawn({
+            let weak = weak.clone();
+            move || {
+                let r = backend::review::review_uninstall(&SESSIONS, &key, &home());
+                let _ = weak.upgrade_in_event_loop(move |a| {
+                    if GAME.with(|g| g.borrow().key != key) {
+                        return;
+                    }
+                    match r {
+                        Ok(u) => show_uninstall(&a, &u),
+                        Err(why) => {
+                            a.set_g_un_error(why.into());
+                            a.set_g_un_state(2);
+                        }
+                    }
+                });
+            }
+        });
+    });
+    let weak = app.as_weak();
+    app.on_g_uninstall_option(move |id, on| {
+        let key = GAME.with(|g| g.borrow().key.clone());
+        let weak = weak.clone();
+        std::thread::spawn(move || {
+            let r =
+                backend::review::set_uninstall_option(&SESSIONS, &key, id.as_str(), on, &home());
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                if GAME.with(|g| g.borrow().key != key) {
+                    return;
+                }
+                match r {
+                    Ok(u) => show_uninstall(&a, &u),
+                    Err(why) => a.set_g_review_error_action(why.into()),
+                }
+            });
+        });
     });
     app.on_g_close(|| {
         // Letting go of the page also lets go of its install session.

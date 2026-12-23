@@ -99,6 +99,19 @@ export struct LogLine {
     warned: bool,
 }
 
+// What an uninstall takes out, and whether the game's own file comes back.
+export struct UninstallFile {
+    path: string,
+    restores: bool,
+}
+
+// One of the uninstall's choices.
+export struct UninstallOpt {
+    id: string,
+    label: string,
+    on: bool,
+}
+
 export struct GameTab {
     id: string,
     label: string,
@@ -995,6 +1008,7 @@ export component RunPage inherits Rectangle {
 }
 
 component GoodToKnow inherits Card {
+    in property <[string]> tips: ["Nothing changes until you press Install or Apply changes.", "A file this replaces is backed up first, with the date in its name.", "Uninstall, from the game's profile, removes the installed files and puts the originals back."];
     VerticalLayout {
         spacing: 10px;
         Text {
@@ -1006,11 +1020,222 @@ component GoodToKnow inherits Card {
         Rectangle {
             height: 2px;
         }
-        for tip in ["Nothing changes until you press Install or Apply changes.", "A file this replaces is backed up first, with the date in its name.", "Uninstall, from the game's profile, removes the installed files and puts the originals back."]: Text {
+        for tip in root.tips: Text {
             text: "•  " + tip;
             color: Theme.mute;
             font-size: 14px;
             wrap: word-wrap;
+        }
+    }
+}
+
+// A checkbox, drawn in the app's colours.
+component Check inherits Rectangle {
+    in property <bool> checked;
+    callback toggled();
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: root.checked ? Theme.brass : Theme.line-strong;
+    background: root.checked ? Theme.brass : Theme.bg;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.toggled();
+        }
+    }
+    if root.checked: Text {
+        text: "✓";
+        color: Theme.on-accent;
+        font-size: 13px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// screens/Uninstall.svelte: what the uninstall would take out, read before anything is removed.
+export component UninstallPage inherits Rectangle {
+    // 0 looking, 1 ready, 2 couldn't.
+    in property <int> state;
+    in property <string> error;
+    in property <[UninstallFile]> files;
+    in property <[string]> replaced;
+    in property <string> shared;
+    in property <[UninstallOpt]> options;
+    in property <string> action-error;
+    in property <length> page-width: 1000px;
+    property <bool> wide: root.page-width > 900px;
+    callback back();
+    callback confirm();
+    callback option-toggled(string, bool);
+    VerticalLayout {
+        Rectangle {
+            height: 62px;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 14px;
+                Rectangle {
+                    width: bk.width;
+                    bk := Btn {
+                        text: "←  Back";
+                        clicked => {
+                            root.back();
+                        }
+                    }
+                }
+                Text {
+                    text: "Undo restoring EAX";
+                    color: Theme.text;
+                    font-size: 20px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        ScrollView {
+            VerticalLayout {
+                padding: 24px;
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 18px;
+                HorizontalLayout {
+                    spacing: 18px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 14px;
+                        alignment: start;
+                        if root.state == 2: Text {
+                            text: root.error;
+                            color: Theme.red;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                        if root.state == 0: Text {
+                            text: "Looking for what the install left…";
+                            color: Theme.mute;
+                            font-size: 14px;
+                        }
+                        if root.state == 1: Card {
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "These files are removed";
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                }
+                                Rectangle {
+                                    height: 6px;
+                                }
+                                for f in root.files: Text {
+                                    text: f.restores ? f.path + "  ·  the original is put back" : f.path;
+                                    color: Theme.text;
+                                    font-family: "monospace";
+                                    font-size: 12.5px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        if root.state == 1 && root.replaced.length > 0: Card {
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "Replaced since the install, so they stay";
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                }
+                                Rectangle {
+                                    height: 6px;
+                                }
+                                for p in root.replaced: Text {
+                                    text: p;
+                                    color: Theme.text;
+                                    font-family: "monospace";
+                                    font-size: 12.5px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        if root.state == 1 && root.shared != "": Text {
+                            text: root.shared;
+                            color: Theme.mute;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                        if root.state == 1 && root.options.length > 0: Card {
+                            VerticalLayout {
+                                Text {
+                                    text: "Choices";
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                }
+                                Rectangle {
+                                    height: 12px;
+                                }
+                                for o in root.options: Row {
+                                    first: false;
+                                    label: o.label;
+                                    Check {
+                                        checked: o.on;
+                                        toggled => {
+                                            root.option-toggled(o.id, !o.on);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if root.state == 1: Rectangle {
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            border-radius: 12px;
+                            background: Theme.panel;
+                            HorizontalLayout {
+                                padding-left: 18px;
+                                padding-right: 18px;
+                                padding-top: 14px;
+                                padding-bottom: 14px;
+                                spacing: 12px;
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.action-error;
+                                    color: Theme.red;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                Rectangle {
+                                    width: go.width;
+                                    height: go.height;
+                                    go := Btn {
+                                        text: "Uninstall";
+                                        kind: 2;
+                                        clicked => {
+                                            root.confirm();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if !root.wide: GoodToKnow {
+                            tips: ["Nothing is removed until you press Uninstall.", "Where the install replaced a file, the original is put back.", "A file that has changed since the install is kept, so its changes aren't lost."];
+                        }
+                    }
+                    if root.wide: GoodToKnow {
+                        width: 320px;
+                        tips: ["Nothing is removed until you press Uninstall.", "Where the install replaced a file, the original is put back.", "A file that has changed since the install is kept, so its changes aren't lost."];
+                    }
+                }
+            }
         }
     }
 }
@@ -1204,8 +1429,11 @@ component Rail inherits Card {
     in property <[RailLine]> lines;
     in property <string> action;
     in property <bool> can-go;
+    // The game has the fix in, so it can be taken out; greyed otherwise, so the card is the same size.
+    in property <bool> can-uninstall;
     callback line-clicked(string);
     callback go();
+    callback uninstall();
     VerticalLayout {
         spacing: 4px;
         Text {
@@ -1283,6 +1511,21 @@ component Rail inherits Card {
             }
         }
         Rectangle {
+            height: 8px;
+        }
+        Rectangle {
+            height: 34px;
+            Btn {
+                text: "Uninstall";
+                kind: 2;
+                disabled: !root.can-uninstall;
+                width: parent.width;
+                clicked => {
+                    root.uninstall();
+                }
+            }
+        }
+        Rectangle {
             height: 6px;
         }
         // Under the button, in the place of the usual line, so neither the rows nor the button move when a
@@ -1351,6 +1594,7 @@ export component GamePage inherits Rectangle {
     in property <[RailLine]> rail-lines;
     in property <string> rail-action;
     in property <bool> can-review;
+    in property <bool> can-uninstall;
     // What the rail says above its rows, when something is worth saying.
     in property <string> rail-message;
     in property <bool> rail-loading;
@@ -1362,6 +1606,7 @@ export component GamePage inherits Rectangle {
     callback sound-log-toggled(bool);
     callback sound-level-picked(int);
     callback review-clicked();
+    callback uninstall-clicked();
     callback open-folder(int);
     callback close();
     callback recheck();
@@ -1808,8 +2053,12 @@ export component GamePage inherits Rectangle {
                         lines: root.rail-lines;
                         action: root.rail-action;
                         can-go: root.can-review;
+                        can-uninstall: root.can-uninstall;
                         go => {
                             root.review-clicked();
+                        }
+                        uninstall => {
+                            root.uninstall-clicked();
                         }
                         line-clicked(tab) => {
                             root.active = tab;
@@ -1834,8 +2083,12 @@ export component GamePage inherits Rectangle {
                 lines: root.rail-lines;
                 action: root.rail-action;
                 can-go: root.can-review;
+                can-uninstall: root.can-uninstall;
                 go => {
                     root.review-clicked();
+                }
+                uninstall => {
+                    root.uninstall-clicked();
                 }
                 line-clicked(tab) => {
                     root.active = tab;

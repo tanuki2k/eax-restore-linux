@@ -225,6 +225,24 @@ pub fn rail_lines(s: &SetupDto) -> Vec<RailLine> {
     rows
 }
 
+/// Whether the game has the fix in, as the web's status box counts it: the checks say it's on or list what's in, or
+/// (before they have been read) the card says it's enabled.
+pub fn is_installed(status: Option<&StatusDto>, card_status: i32) -> bool {
+    match status {
+        Some(s) => s.enabled || !s.installed.is_empty(),
+        None => card_status == 0,
+    }
+}
+
+/// The uninstall's note on a prefix other games use.
+pub fn shared_text(n: usize) -> String {
+    if n == 1 {
+        "1 other game uses this prefix, so its shared files stay.".into()
+    } else {
+        format!("{n} other games use this prefix, so its shared files stay.")
+    }
+}
+
 /// Whether the rail's button can open the review: the install is known, nothing stops it (the status box isn't
 /// blocked either), and an installed game has a change to apply.
 pub fn can_review(s: Option<&SetupDto>, box_blocked: bool) -> bool {
@@ -598,6 +616,24 @@ mod tests {
             tickable,
             status,
         }
+    }
+
+    #[test]
+    fn a_game_counts_as_installed_from_the_checks_or_else_its_card() {
+        let mut s = dto(&[]);
+        assert!(!is_installed(Some(&s), 0));
+        s.enabled = true;
+        assert!(is_installed(Some(&s), 1));
+        s.enabled = false;
+        s.installed = vec!["DSOAL".into()];
+        assert!(is_installed(Some(&s), 1));
+        assert!(is_installed(None, 0));
+        assert!(!is_installed(None, 1));
+        assert_eq!(
+            shared_text(1),
+            "1 other game uses this prefix, so its shared files stay."
+        );
+        assert!(shared_text(3).starts_with("3 other games use"));
     }
 
     #[test]

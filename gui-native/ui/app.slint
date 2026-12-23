@@ -7,10 +7,10 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn } from "common.slint";
-import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
-export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -595,6 +595,13 @@ export component App inherits Window {
     // What the pop-up shows: 0 the game's page, 1 the review of the install.
     in-out property <int> g-view;
     in-out property <bool> g-can-review;
+    in-out property <bool> g-can-uninstall;
+    in-out property <int> g-un-state;
+    in-out property <string> g-un-error;
+    in-out property <[UninstallFile]> g-un-files;
+    in-out property <[string]> g-un-replaced;
+    in-out property <string> g-un-shared;
+    in-out property <[UninstallOpt]> g-un-options;
     in-out property <int> g-review-state;
     in-out property <string> g-review-error;
     in-out property <string> g-review-heading;
@@ -727,6 +734,8 @@ export component App inherits Window {
     callback g-open-folder(int);
     callback g-choice(string, int);
     callback g-review();
+    callback g-uninstall();
+    callback g-uninstall-option(string, bool);
     callback g-run-start();
     callback g-run-back();
     callback g-answer(string);
@@ -1388,6 +1397,7 @@ export component App inherits Window {
                             sound-levels: root.g-sound-levels;
                             sound-level: root.g-sound-level;
                             can-review: root.g-can-review;
+                    can-uninstall: root.g-can-uninstall;
                     rail-lines: root.g-rail-lines;
                             rail-action: root.g-rail-action;
                             rail-message: root.g-rail-message;
@@ -1397,6 +1407,9 @@ export component App inherits Window {
                             }
                             review-clicked => {
                         root.g-review();
+                    }
+                    uninstall-clicked => {
+                        root.g-uninstall();
                     }
                     tick-toggled(title, on) => {
                                 root.g-tick(title, on);
@@ -1448,6 +1461,25 @@ export component App inherits Window {
                         root.g-open = false;
                         root.g-view = 0;
                         root.g-close();
+                    }
+                }
+                if root.g-view == 3: UninstallPage {
+                    state: root.g-un-state;
+                    error: root.g-un-error;
+                    files: root.g-un-files;
+                    replaced: root.g-un-replaced;
+                    shared: root.g-un-shared;
+                    options: root.g-un-options;
+                    action-error: root.g-review-error-action;
+                    page-width: dlg.width;
+                    back => {
+                        root.g-view = 0;
+                    }
+                    confirm => {
+                        root.g-run-start();
+                    }
+                    option-toggled(id, on) => {
+                        root.g-uninstall-option(id, on);
                     }
                 }
                 if root.g-view == 2: RunPage {
