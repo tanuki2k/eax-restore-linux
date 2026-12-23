@@ -590,6 +590,8 @@ export component App inherits Window {
     in property <int> n-fav;
     in-out property <int> view: 0;
     in-out property <int> screen: 0;
+    // The game profile's pop-up is showing.
+    in-out property <bool> g-open;
     in-out property <int> settings-section: 0;
     in property <[SettingRow]> library-rows;
     in property <[SettingRow]> build-rows;
@@ -1241,91 +1243,6 @@ export component App inherits Window {
                 }
             }
         }
-        if root.screen == 4: GamePage {
-            name: root.g-name;
-            via: root.g-via;
-            rating: root.g-rating;
-            star-on: root.g-star-on;
-            star-enabled: root.g-fav-key != "";
-            cover: root.g-cover;
-            has-cover: root.g-has-cover;
-            grad-a: root.g-grad-a;
-            grad-b: root.g-grad-b;
-            chips: root.g-chips;
-            fact-rows: root.g-fact-rows;
-            message: root.g-message;
-            tabs: root.g-tabs;
-            active <=> root.g-active;
-            description: root.g-description;
-            store-details: root.g-store-details;
-            delisted: root.g-delisted;
-            notes: root.g-notes;
-            no-notes: root.g-no-notes;
-            patches: root.g-patches;
-            has-official: root.g-has-official;
-            has-community: root.g-has-community;
-            sources: root.g-sources;
-            box-shown: root.g-box-shown;
-            box-tone: root.g-box-tone;
-            box-mark: root.g-box-mark;
-            box-title: root.g-box-title;
-            box-lines: root.g-box-lines;
-            box-steps: root.g-box-steps;
-            box-extra: root.g-box-extra;
-            box-recheck: root.g-box-recheck;
-            box-busy: root.g-box-busy;
-            box-blank: root.g-box-blank;
-            box-link: root.g-box-link;
-            checks: root.g-checks;
-            folder: root.g-folder;
-            prefix: root.g-prefix;
-            open-error: root.g-open-error;
-            page-width: root.width - (root.rail ? 72px : 232px);
-            setup-state: root.g-setup-state;
-            setup-message: root.g-setup-message;
-            setup-gate: root.g-setup-gate;
-            sections: root.g-sections;
-            audio: root.g-audio;
-            optional: root.g-optional;
-            sound-log: root.g-sound-log;
-            sound-levels: root.g-sound-levels;
-            sound-level: root.g-sound-level;
-            rail-lines: root.g-rail-lines;
-            rail-action: root.g-rail-action;
-            rail-message: root.g-rail-message;
-            rail-loading: root.g-rail-loading;
-            choice-picked(kind, i) => {
-                root.g-choice(kind, i);
-            }
-            tick-toggled(title, on) => {
-                root.g-tick(title, on);
-            }
-            sound-log-toggled(on) => {
-                root.g-sound-log-set(on);
-            }
-            sound-level-picked(i) => {
-                root.g-sound-level-set(i);
-            }
-            open-folder(which) => {
-                root.g-open-folder(which);
-            }
-            recheck => {
-                root.g-recheck();
-            }
-            close => {
-                root.screen = 0;
-                root.g-close();
-            }
-            star-clicked => {
-                root.star-clicked(root.g-fav-key);
-            }
-            patch-clicked(i) => {
-                root.g-patch-clicked(i);
-            }
-            source-clicked(i) => {
-                root.g-source-clicked(i);
-            }
-        }
         if root.screen == 1: SettingsPage {
             page-width: root.width - (root.rail ? 72px : 232px);
             section <=> root.settings-section;
@@ -1350,6 +1267,119 @@ export component App inherits Window {
             }
             reset => {
                 root.settings-reset();
+            }
+        }
+    }
+    // The game profile and, to come, its install steps: a pop-up over the library, as on the web (Dialog, 1240px,
+    // 92% of the window at most), which stays where it was behind it. Escape closes it; the backdrop doesn't.
+    if root.g-open: Rectangle {
+        background: #0000008c;
+        TouchArea { }
+        FocusScope {
+            init => {
+                self.focus();
+            }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) {
+                    root.g-open = false;
+                    root.g-close();
+                    return accept;
+                }
+                return reject;
+            }
+            dlg := Rectangle {
+                width: min(1240px, root.width * 0.92);
+                height: root.height * 0.9;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.line-strong;
+                background: Theme.bg;
+                clip: true;
+                GamePage {
+                            name: root.g-name;
+                            via: root.g-via;
+                            rating: root.g-rating;
+                            star-on: root.g-star-on;
+                            star-enabled: root.g-fav-key != "";
+                            cover: root.g-cover;
+                            has-cover: root.g-has-cover;
+                            grad-a: root.g-grad-a;
+                            grad-b: root.g-grad-b;
+                            chips: root.g-chips;
+                            fact-rows: root.g-fact-rows;
+                            message: root.g-message;
+                            tabs: root.g-tabs;
+                            active <=> root.g-active;
+                            description: root.g-description;
+                            store-details: root.g-store-details;
+                            delisted: root.g-delisted;
+                            notes: root.g-notes;
+                            no-notes: root.g-no-notes;
+                            patches: root.g-patches;
+                            has-official: root.g-has-official;
+                            has-community: root.g-has-community;
+                            sources: root.g-sources;
+                            box-shown: root.g-box-shown;
+                            box-tone: root.g-box-tone;
+                            box-mark: root.g-box-mark;
+                            box-title: root.g-box-title;
+                            box-lines: root.g-box-lines;
+                            box-steps: root.g-box-steps;
+                            box-extra: root.g-box-extra;
+                            box-recheck: root.g-box-recheck;
+                            box-busy: root.g-box-busy;
+                            box-blank: root.g-box-blank;
+                            box-link: root.g-box-link;
+                            checks: root.g-checks;
+                            folder: root.g-folder;
+                            prefix: root.g-prefix;
+                            open-error: root.g-open-error;
+                            page-width: dlg.width;
+                            setup-state: root.g-setup-state;
+                            setup-message: root.g-setup-message;
+                            setup-gate: root.g-setup-gate;
+                            sections: root.g-sections;
+                            audio: root.g-audio;
+                            optional: root.g-optional;
+                            sound-log: root.g-sound-log;
+                            sound-levels: root.g-sound-levels;
+                            sound-level: root.g-sound-level;
+                            rail-lines: root.g-rail-lines;
+                            rail-action: root.g-rail-action;
+                            rail-message: root.g-rail-message;
+                            rail-loading: root.g-rail-loading;
+                            choice-picked(kind, i) => {
+                                root.g-choice(kind, i);
+                            }
+                            tick-toggled(title, on) => {
+                                root.g-tick(title, on);
+                            }
+                            sound-log-toggled(on) => {
+                                root.g-sound-log-set(on);
+                            }
+                            sound-level-picked(i) => {
+                                root.g-sound-level-set(i);
+                            }
+                            open-folder(which) => {
+                                root.g-open-folder(which);
+                            }
+                            recheck => {
+                                root.g-recheck();
+                            }
+                            close => {
+                                root.g-open = false;
+                                root.g-close();
+                            }
+                            star-clicked => {
+                                root.star-clicked(root.g-fav-key);
+                            }
+                            patch-clicked(i) => {
+                                root.g-patch-clicked(i);
+                            }
+                            source-clicked(i) => {
+                                root.g-source-clicked(i);
+                            }
+                        }
             }
         }
     }

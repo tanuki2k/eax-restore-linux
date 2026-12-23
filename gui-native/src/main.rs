@@ -968,7 +968,7 @@ fn open_game(weak: slint::Weak<App>, key: String) {
         .entry(&home(), db.as_deref(), &key)
         .map(|e| backend::detail::detail(&e));
     show_detail(&a, &key, detail);
-    a.set_screen(4);
+    a.set_g_open(true);
     // A hover may have opened the install page already, or be opening it now (its answer then lands here).
     let ahead = if session {
         lock(&SETUPS).get(&key).cloned()
