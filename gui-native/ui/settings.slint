@@ -453,6 +453,8 @@ export component SettingsPage inherits Rectangle {
                                 key := TextField {
                                     width: 240px;
                                     placeholder: root.key-saved ? "••••••••••••••••" : "Paste your key";
+                                    // The saved key's dots are small at the hint's size.
+                                    placeholder-size: root.key-saved ? 20px : 14px;
                                 }
                                 Btn {
                                     // Fixed, so the label beside it doesn't shift when "Save key" becomes "Remove key".

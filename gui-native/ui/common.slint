@@ -393,6 +393,7 @@ export component Select inherits Rectangle {
 export component TextField inherits Rectangle {
     in property <int> tier: 1;
     in property <string> placeholder;
+    in property <length> placeholder-size: 14px;
     in property <bool> password;
     in-out property <string> text <=> ti.text;
     callback edited(string);
@@ -424,10 +425,12 @@ export component TextField inherits Rectangle {
     }
     if ti.text == "": Text {
         x: 10px;
+        // A larger glyph rides lower in its line; lift it back to the middle.
+        y: -(root.placeholder-size - 14px) * 0.5;
         height: parent.height;
         text: root.placeholder;
         color: Theme.dim;
-        font-size: 14px;
+        font-size: root.placeholder-size;
         vertical-alignment: center;
     }
 }
