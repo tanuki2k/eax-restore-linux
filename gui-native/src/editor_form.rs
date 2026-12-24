@@ -65,6 +65,7 @@ fn to_slint(r: &Row) -> FormRow {
                     title: o.title.as_str().into(),
                     help: o.help.as_str().into(),
                     on: o.on,
+                    icon: o.icon,
                 })
                 .collect::<Vec<_>>(),
         )),

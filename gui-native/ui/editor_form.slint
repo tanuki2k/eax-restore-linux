@@ -1,13 +1,14 @@
 // A look-alike of screens/EditorGame.svelte and components/form/*: one profile open for editing. The rows each tab shows
 // are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
 import { ScrollView, TextEdit } from "std-widgets.slint";
-import { Theme, Ico, Btn, IconButton, TextField, LinkText, Toggle } from "common.slint";
+import { Theme, Ico, RatingIcon, Btn, IconButton, TextField, LinkText, Toggle } from "common.slint";
 
 export struct FormOpt {
     id: string,
     title: string,
     help: string,
     on: bool,
+    icon: int,
 }
 
 export struct FormRow {
@@ -105,6 +106,8 @@ component OptCard inherits Rectangle {
     in property <FormOpt> o;
     callback picked();
     horizontal-stretch: 1;
+    preferred-width: 1px;
+    min-width: 0px;
     height: opt-lay.preferred-height;
     border-radius: 8px;
     border-width: 1px;
@@ -116,11 +119,21 @@ component OptCard inherits Rectangle {
         padding-right: 12px;
         padding-left: 38px;
         spacing: 2px;
-        Text {
-            text: root.o.title;
-            color: Theme.text;
-            font-size: 14px;
-            font-weight: 500;
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            if root.o.icon >= 0: RatingIcon {
+                y: (parent.height - self.height) / 2;
+                rating: root.o.icon;
+                width: 15px;
+                height: 15px;
+            }
+            Text {
+                text: root.o.title;
+                color: Theme.text;
+                font-size: 14px;
+                font-weight: 500;
+            }
         }
         if root.o.help != "": Text {
             text: root.o.help;
@@ -286,12 +299,25 @@ component FormRowView inherits Rectangle {
                 font-size: 13px;
                 wrap: word-wrap;
             }
-            if root.r.cols == 2: HorizontalLayout {
+            if root.r.cols == 2: VerticalLayout {
                 spacing: 8px;
-                for o in root.r.options: OptCard {
-                    o: o;
-                    picked => {
-                        root.choose(root.r.path, o.id);
+                // Two cards to a line, as the web's grid lays them out.
+                for line in Math.ceil(root.r.options.length / 2): HorizontalLayout {
+                    spacing: 8px;
+                    OptCard {
+                        o: root.r.options[line * 2];
+                        picked => {
+                            root.choose(root.r.path, root.r.options[line * 2].id);
+                        }
+                    }
+                    if line * 2 + 1 < root.r.options.length: OptCard {
+                        o: root.r.options[line * 2 + 1];
+                        picked => {
+                            root.choose(root.r.path, root.r.options[line * 2 + 1].id);
+                        }
+                    }
+                    if line * 2 + 1 >= root.r.options.length: Rectangle {
+                        horizontal-stretch: 1;
                     }
                 }
             }
@@ -429,7 +455,8 @@ export component EditorFormPage inherits Rectangle {
     callback undo(string);
     property <bool> show-problems;
     VerticalLayout {
-        y: 0px;
+        width: parent.width;
+        height: parent.height;
         // The header: back, the name, what state it is in, and Save.
         Rectangle {
             height: 64px;
@@ -547,6 +574,7 @@ export component EditorFormPage inherits Rectangle {
             }
         }
         if root.loaded: VerticalLayout {
+            vertical-stretch: 1;
             // The tabs, with a dot where something changed and a red one where something's wrong.
             Rectangle {
                 height: 44px;
@@ -629,14 +657,7 @@ export component EditorFormPage inherits Rectangle {
             }
             ScrollView {
                 vertical-stretch: 1;
-                Rectangle {
-                    // Without a y, a Rectangle taller than the view is centred in it.
-                    y: 0px;
-                    width: parent.width;
-                    height: body.preferred-height + 40px;
-                    body := VerticalLayout {
-                        x: 0px;
-                        y: 0px;
+                body := VerticalLayout {
                         padding-left: 28px;
                         padding-right: 28px;
                         padding-bottom: 20px;
@@ -732,7 +753,6 @@ export component EditorFormPage inherits Rectangle {
                             }
                         }
                     }
-                }
             }
         }
         if !root.loaded && root.load-error == "": Rectangle {

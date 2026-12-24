@@ -383,6 +383,8 @@ pub struct Opt {
     pub title: String,
     pub help: String,
     pub on: bool,
+    /// A rating icon before the title (0 verified, 1 playable, 2 unsupported, 3 unknown), or -1 for none.
+    pub icon: i32,
 }
 
 #[derive(Clone, Debug)]
@@ -586,6 +588,7 @@ impl View<'_> {
                 title: (*title).into(),
                 help: (*help).into(),
                 on: r.value == *id,
+                icon: -1,
             })
             .collect();
         r
@@ -624,7 +627,7 @@ fn heading(title: &str, why: &str) -> Row {
 pub fn eax_rows(v: &View) -> Vec<Row> {
     let rating = text_at(v.game, &["compatibility"]);
     let mut rows = vec![heading("Rating", "How well EAX works with this game.")];
-    rows.push(v.choice(
+    let mut rating_row = v.choice(
         &["compatibility"],
         "",
         &[
@@ -645,7 +648,17 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
                 "EAX can't be restored, so the install is blocked.",
             ),
         ],
-    ));
+    );
+    rating_row.cols = 2;
+    for o in &mut rating_row.options {
+        o.icon = match o.id.as_str() {
+            "verified" => 0,
+            "playable" => 1,
+            "unsupported" => 2,
+            _ => 3,
+        };
+    }
+    rows.push(rating_row);
     let bad = rating == "playable" || rating == "unsupported";
     let problem_label = match rating.as_str() {
         "playable" => "What sounds wrong",
@@ -700,6 +713,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
             title: (*n).into(),
             help: String::new(),
             on: on.iter().any(|x| x == n),
+            icon: -1,
         })
         .collect();
     versions.edited = differs(v.game, v.saved, &path_of(&["eax", "versions"]));
