@@ -2,6 +2,7 @@
 //! saving. The data work is in `ed_form.rs`; this file moves it to and from the Slint page.
 use crate::ed_form::{self, Kind, Row, Section, View, SECTIONS};
 use crate::ed_pcgw;
+use crate::ed_settings;
 use crate::{
     backend, home, load_editor, prefs_file, App, FormOpt, FormRow, FormSection, FormTab,
     SharedString, VecModel,
@@ -37,6 +38,11 @@ struct Open {
     gsub: &'static str,
     /// The config file showing on the Config files page (the first when it's empty or gone).
     gfile: String,
+    /// The setting showing on the Audio or Optional page.
+    gpick: usize,
+    /// What that setting changes, as rows, kept so a row still blank isn't lost; `crows_for` is whose they are.
+    crows: Vec<ed_settings::ChangeRow>,
+    crows_for: String,
     /// The file name typed into the box that adds a config file.
     adding: String,
     /// An OpenAL Soft value changed, so "checked in the game" was cleared.
@@ -75,6 +81,10 @@ fn to_slint(r: &Row) -> FormRow {
             Kind::Fold => 19,
             Kind::AddFile => 20,
             Kind::ListItem => 21,
+            Kind::SettingItem => 22,
+            Kind::SettingBar => 23,
+            Kind::BlockHead => 24,
+            Kind::KvGroup => 25,
         },
         path: SharedString::from(r.path.as_str()),
         label: SharedString::from(r.label.as_str()),
@@ -126,6 +136,8 @@ fn view<'a>(o: &'a Open, errors: &'a std::collections::HashMap<String, String>) 
         confirm_path: &o.confirm_path,
         gsub: o.gsub,
         gfile: &o.gfile,
+        gpick: o.gpick,
+        crows: &o.crows,
         adding: &o.adding,
     }
 }
@@ -171,6 +183,7 @@ fn tab_flags(o: &Open) -> Vec<(bool, bool)> {
 type Parts = (Row, Vec<Row>, Vec<Row>, Vec<Row>);
 
 fn show(a: &App, rows: bool) {
+    with_open(sync_crows);
     OPEN.with(|c| {
         let c = c.borrow();
         let Some(o) = c.as_ref() else { return };
@@ -260,14 +273,38 @@ fn show(a: &App, rows: bool) {
                     row.edited = r.edited;
                     row.last = r.last;
                     let fresh_row = to_slint(r);
-                    row.options = fresh_row.options;
-                    row.selected = fresh_row.selected;
+                    // What's typed in a table of keys is already in its boxes; replacing them would drop the cursor.
+                    if r.kind != Kind::KvGroup {
+                        row.options = fresh_row.options;
+                        row.selected = fresh_row.selected;
+                    }
+                    if r.kind == Kind::SettingItem {
+                        row.label = fresh_row.label;
+                        row.hint = fresh_row.hint;
+                    }
                     row.index = r.index;
                     vm.set_row_data(k, row);
                 }
                 // A handful of rows that follow what's above them, so they're set whole.
                 if let Some(am) = section.aside.as_any().downcast_ref::<VecModel<FormRow>>() {
-                    am.set_vec(aside.iter().map(to_slint).collect::<Vec<_>>());
+                    let steady = am.row_count() == aside.len()
+                        && aside.iter().enumerate().all(|(k, r)| {
+                            am.row_data(k).is_some_and(|x| {
+                                x.path == r.path.as_str() && x.kind == to_slint(r).kind
+                            })
+                        });
+                    if steady {
+                        for (k, r) in aside.iter().enumerate() {
+                            let mut row = to_slint(r);
+                            // A box typed in keeps its text, and so its cursor.
+                            if r.kind == Kind::AddFile {
+                                row.value = am.row_data(k).expect("the row is there").value;
+                            }
+                            am.set_row_data(k, row);
+                        }
+                    } else {
+                        am.set_vec(aside.iter().map(to_slint).collect::<Vec<_>>());
+                    }
                 }
                 if let Some(cm) = section.card.as_any().downcast_ref::<VecModel<FormRow>>() {
                     cm.set_vec(card.iter().map(to_slint).collect::<Vec<_>>());
@@ -339,6 +376,9 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         confirm_path: String::new(),
                         gsub: "files",
                         gfile: String::new(),
+                        gpick: 0,
+                        crows: vec![],
+                        crows_for: String::new(),
                         adding: String::new(),
                         cleared: false,
                         tab: 0,
@@ -527,6 +567,303 @@ fn look(weak: slint::Weak<App>) {
     });
 }
 
+/// The list the Audio or Optional page shows.
+fn settings_kind(o: &Open) -> &'static str {
+    if o.gsub == "audio" {
+        "audio_settings"
+    } else {
+        "optional_settings"
+    }
+}
+
+/// The page that's showing is a list of settings.
+fn on_settings_page(o: &Open) -> bool {
+    o.gsub != "files" && matches!(SECTIONS[o.tab].0, Section::Game)
+}
+
+/// The place of the setting showing, if there is one.
+fn setting_path(o: &Open) -> Option<Vec<String>> {
+    let kind = settings_kind(o);
+    let n = ed_form::get_at(&o.game, &ed_form::path_of(&["game_config", kind]))
+        .and_then(Value::as_array)?
+        .len();
+    (n > 0).then(|| ed_form::path_of(&["game_config", kind, &o.gpick.min(n - 1).to_string()]))
+}
+
+fn formats_of(game: &Value) -> std::collections::HashMap<String, String> {
+    game.pointer("/game_config/files")
+        .and_then(Value::as_object)
+        .map(|f| {
+            f.iter()
+                .map(|(k, v)| {
+                    (
+                        k.clone(),
+                        v.get("format")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Keeps the table of what the showing setting changes in step with the profile.
+fn sync_crows(o: &mut Open) {
+    if !on_settings_page(o) {
+        return;
+    }
+    let Some(path) = setting_path(o) else {
+        o.crows.clear();
+        o.crows_for.clear();
+        return;
+    };
+    o.gpick = path[2].parse().unwrap_or(0);
+    let owner = ed_form::pointer(&path);
+    let mut at = path;
+    at.push("changes".into());
+    let changes = ed_form::get_at(&o.game, &at)
+        .cloned()
+        .unwrap_or(Value::Object(Default::default()));
+    let formats = formats_of(&o.game);
+    let fmt = |f: &str| formats.get(f).cloned().unwrap_or_default();
+    o.crows = if o.crows_for == owner {
+        ed_settings::synced(std::mem::take(&mut o.crows), &changes, &fmt)
+    } else {
+        ed_settings::changes_to_rows(&changes, &fmt)
+    };
+    o.crows_for = owner;
+}
+
+/// Writes the table back as the setting's `changes`. Editing what it changes means nobody has checked it as it stands.
+fn commit_changes(o: &mut Open) {
+    let Some(path) = setting_path(o) else { return };
+    let formats = formats_of(&o.game);
+    let changes =
+        ed_settings::rows_to_changes(&o.crows, &|f| formats.get(f).cloned().unwrap_or_default());
+    let ptr = ed_form::pointer(&path);
+    if let Some(s) = o.game.pointer_mut(&ptr) {
+        if let Some(obj) = s.as_object_mut() {
+            obj.insert("changes".into(), changes);
+        }
+        if ed_settings::clear_verified(s) {
+            o.revealed.insert(format!("{ptr}/cleared"));
+        }
+    }
+}
+
+/// A key, a value or a section name was typed in the table.
+fn settings_text(o: &mut Open, p: &str, t: &str) {
+    let parts: Vec<&str> = p.trim_start_matches('/').split('/').collect();
+    match parts.as_slice() {
+        ["crow", i, field] => {
+            if let Some(r) = i.parse::<usize>().ok().and_then(|i| o.crows.get_mut(i)) {
+                if *field == "key" {
+                    r.key = t.to_string();
+                } else {
+                    r.val = ed_settings::Val::Text(t.to_string());
+                }
+            }
+        }
+        ["cgrp", g, "section"] => {
+            let groups = ed_settings::groups(&o.crows);
+            if let Some(g) = g.parse::<usize>().ok().and_then(|g| groups.get(g)) {
+                for &i in &g.rows {
+                    o.crows[i].section = t.to_string();
+                }
+            }
+        }
+        _ => return,
+    }
+    commit_changes(o);
+}
+
+/// Everything on the Audio and Optional pages that isn't a plain field. True when it was one of these.
+fn settings_choose(o: &mut Open, p: &str, id: &str) -> bool {
+    let parts: Vec<&str> = p.trim_start_matches('/').split('/').collect();
+    let kind = settings_kind(o);
+    match parts.as_slice() {
+        ["sitem"] => {
+            o.gpick = id.parse().unwrap_or(0);
+            o.confirm = false;
+        }
+        ["sadd"] => {
+            let list = ed_form::path_of(&["game_config", kind]);
+            ed_form::push_at(
+                &mut o.game,
+                &list,
+                serde_json::json!({"title": "", "reason": "", "changes": {}}),
+            );
+            o.gpick = ed_form::get_at(&o.game, &list)
+                .and_then(Value::as_array)
+                .map_or(0, |a| a.len() - 1);
+            o.confirm = false;
+        }
+        ["cgrp", g] if id == "addkey" => {
+            let groups = ed_settings::groups(&o.crows);
+            if let Some(g) = g.parse::<usize>().ok().and_then(|g| groups.get(g)) {
+                o.crows.push(ed_settings::ChangeRow {
+                    file: g.file.clone(),
+                    section: g.section.clone(),
+                    key: String::new(),
+                    val: ed_settings::Val::Text(String::new()),
+                    fresh: g.fresh,
+                });
+            }
+        }
+        ["crow", i] if id == "remove" => {
+            if let Ok(i) = i.parse::<usize>() {
+                if i < o.crows.len() {
+                    o.crows.remove(i);
+                }
+            }
+            commit_changes(o);
+        }
+        ["crow", i, "kind"] => {
+            if let Some(r) = i.parse::<usize>().ok().and_then(|i| o.crows.get_mut(i)) {
+                r.val = match id {
+                    "true" => ed_settings::Val::On,
+                    "false" => ed_settings::Val::Off,
+                    "null" => ed_settings::Val::Remove,
+                    _ => match &r.val {
+                        ed_settings::Val::Text(t) => ed_settings::Val::Text(t.clone()),
+                        _ => ed_settings::Val::Text(String::new()),
+                    },
+                };
+            }
+            commit_changes(o);
+        }
+        ["csec", file] => {
+            let fresh = o.crows.iter().map(|r| r.fresh).max().unwrap_or(0) + 1;
+            o.crows.push(ed_settings::ChangeRow {
+                file: (*file).to_string(),
+                section: String::new(),
+                key: String::new(),
+                val: ed_settings::Val::Text(String::new()),
+                fresh,
+            });
+        }
+        ["cadd"] if !id.is_empty() => {
+            o.crows.push(ed_settings::ChangeRow {
+                file: id.to_string(),
+                section: String::new(),
+                key: String::new(),
+                val: ed_settings::Val::Text(String::new()),
+                fresh: 0,
+            });
+        }
+        ["game_config", k, i, rest @ ..]
+            if *k == kind || *k == "audio_settings" || *k == "optional_settings" =>
+        {
+            let Ok(i) = i.parse::<usize>() else {
+                return false;
+            };
+            let item = ed_form::path_of(&["game_config", k, &i.to_string()]);
+            let ptr = ed_form::pointer(&item);
+            match (rest, id) {
+                ([], "s-up") | ([], "s-down") => {
+                    ed_form::shift_at(&mut o.game, &item, if id == "s-up" { -1 } else { 1 });
+                    o.gpick = if id == "s-up" {
+                        i.saturating_sub(1)
+                    } else {
+                        i + 1
+                    };
+                }
+                ([], "s-move") => {
+                    ed_settings::move_between(&mut o.game, k, i);
+                    o.gpick = i.saturating_sub(1);
+                }
+                ([], "s-delete") => {
+                    let ask = format!("{ptr}/delete");
+                    if o.confirm && o.confirm_path == ask {
+                        ed_form::remove_at(&mut o.game, &item);
+                        o.gpick = i.saturating_sub(1);
+                        o.confirm = false;
+                    } else {
+                        o.confirm = true;
+                        o.confirm_path = ask;
+                    }
+                    o.crows_for.clear();
+                    return true;
+                }
+                (["verified"], "toggle") => {
+                    o.confirm = false;
+                    let on = ed_form::get_at(
+                        &o.game,
+                        &ed_form::path_of(&["game_config", k, &i.to_string(), "verified"]),
+                    ) == Some(&Value::Bool(true));
+                    if let Some(obj) = o.game.pointer_mut(&ptr).and_then(Value::as_object_mut) {
+                        if on {
+                            obj.remove("verified");
+                        } else {
+                            obj.insert("verified".into(), Value::Bool(true));
+                        }
+                    }
+                    o.revealed.remove(&format!("{ptr}/cleared"));
+                    return true;
+                }
+                (["only_if"], "s-always") => {
+                    let had = o.game.pointer(&format!("{ptr}/only_if")).is_some();
+                    if let Some(s) = o.game.pointer_mut(&ptr) {
+                        if let Some(obj) = s.as_object_mut() {
+                            obj.remove("only_if");
+                        }
+                        if had && ed_settings::clear_verified(s) {
+                            o.revealed.insert(format!("{ptr}/cleared"));
+                        }
+                    }
+                    o.revealed.remove(&format!("{ptr}/only_if"));
+                    return true;
+                }
+                (["only_if"], "s-sometimes") => {
+                    o.revealed.insert(format!("{ptr}/only_if"));
+                    return true;
+                }
+                (["only_if", which], _) if *which == "speakers" || *which == "stores" => {
+                    o.revealed.insert(format!("{ptr}/only_if"));
+                    if let Some(s) = o.game.pointer_mut(&ptr) {
+                        let mut on = if *which == "speakers" {
+                            ed_settings::speakers_of(s)
+                        } else {
+                            s.pointer("/only_if/stores")
+                                .and_then(Value::as_array)
+                                .map(|a| {
+                                    a.iter()
+                                        .filter_map(Value::as_str)
+                                        .map(String::from)
+                                        .collect()
+                                })
+                                .unwrap_or_default()
+                        };
+                        match on.iter().position(|x| x == id) {
+                            Some(at) => {
+                                on.remove(at);
+                            }
+                            None => on.push(id.to_string()),
+                        }
+                        if *which == "speakers" {
+                            ed_settings::set_speakers(s, &on);
+                        } else {
+                            on.sort();
+                            ed_settings::set_stores(s, &on);
+                        }
+                        if ed_settings::clear_verified(s) {
+                            o.revealed.insert(format!("{ptr}/cleared"));
+                        }
+                    }
+                    return true;
+                }
+                _ => return false,
+            }
+            o.confirm = false;
+            o.crows_for.clear();
+        }
+        _ => return false,
+    }
+    true
+}
+
 fn with_open<R>(f: impl FnOnce(&mut Open) -> R) -> Option<R> {
     OPEN.with(|c| c.borrow_mut().as_mut().map(f))
 }
@@ -648,6 +985,8 @@ pub fn install(app: &App) {
         // A source's title is edited through its item; every other field holds the text itself.
         if p == "/adding" {
             with_open(|o| o.adding = t.to_string());
+        } else if p.starts_with("/crow/") || p.starts_with("/cgrp/") {
+            with_open(|o| settings_text(o, &p, &t));
         } else if is_patch(&path) {
             set_patch(&path, Some(&t), None, None);
         } else if path.first().is_some_and(|k| k == "sources") && path.len() == 2 {
@@ -790,6 +1129,9 @@ pub fn install(app: &App) {
         }
         with_open(|o| {
             let path = ed_form::from_pointer(&p);
+            if settings_choose(o, &p, &id) {
+                return;
+            }
             // The store picker and the remove button are about the tab itself, not a field.
             if p == "/stores" {
                 o.store = ["steam", "gog", "non_store"]

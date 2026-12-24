@@ -1180,6 +1180,241 @@ component FormRowView inherits Rectangle {
                 }
             }
         }
+        if root.r.kind == 22: Rectangle {
+            height: 56px;
+            border-radius: 9px;
+            border-width: 1px;
+            border-color: root.r.value == "on" ? Theme.brass : Theme.line;
+            background: root.r.value == "on" ? Theme.brass-bg : Theme.panel;
+            HorizontalLayout {
+                padding-left: 11px;
+                padding-right: 11px;
+                spacing: 8px;
+                Text {
+                    width: 18px;
+                    text: root.r.last ? "✓" : "○";
+                    color: root.r.last ? Theme.teal : Theme.dim;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 1px;
+                    Text {
+                        text: root.r.label;
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 500;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.r.hint;
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                        overflow: elide;
+                    }
+                }
+                if root.r.edited: Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 3.5px;
+                    background: Theme.brass;
+                }
+                if root.r.error != "": Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 3.5px;
+                    background: Theme.red;
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.choose("/sitem", "" + root.r.index);
+                }
+            }
+        }
+        if root.r.kind == 23: VerticalLayout {
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 10px;
+                Toggle {
+                    y: 2px;
+                    checked: root.r.value != "";
+                    toggled => {
+                        root.choose(root.r.path + "/verified", "toggle");
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    Text {
+                        text: root.r.label;
+                        color: Theme.text;
+                        font-size: 14px;
+                    }
+                    Text {
+                        text: root.r.hint;
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                    }
+                }
+                if root.r.edited: Rectangle {
+                    width: bar-undo.preferred-width;
+                    bar-undo := Text {
+                        text: "Undo";
+                        color: Theme.blue;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.undo(root.r.path);
+                        }
+                    }
+                }
+                IconButton {
+                    icon: "M12 19V5M6 11l6-6 6 6";
+                    size: 15px;
+                    opacity: root.r.index == 0 ? 0.35 : 1;
+                    clicked => {
+                        if (root.r.index > 0) {
+                            root.choose(root.r.path, "s-up");
+                        }
+                    }
+                }
+                IconButton {
+                    icon: "M12 5v14M6 13l6 6 6-6";
+                    size: 15px;
+                    opacity: root.r.last ? 0.35 : 1;
+                    clicked => {
+                        if (!root.r.last) {
+                            root.choose(root.r.path, "s-down");
+                        }
+                    }
+                }
+                Btn {
+                    text: root.r.placeholder;
+                    clicked => {
+                        root.choose(root.r.path, "s-move");
+                    }
+                }
+                Btn {
+                    kind: 3;
+                    text: root.r.value2;
+                    clicked => {
+                        root.choose(root.r.path, "s-delete");
+                    }
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+        if root.r.kind == 24: VerticalLayout {
+            spacing: 14px;
+            padding-top: 4px;
+            Text {
+                text: root.r.label;
+                color: Theme.text;
+                font-size: 15px;
+                font-weight: 600;
+            }
+        }
+        if root.r.kind == 25: Rectangle {
+            height: kv.preferred-height;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.line;
+            background: Theme.panel;
+            kv := VerticalLayout {
+                padding: 12px;
+                spacing: 6px;
+                if root.r.hint != "": HorizontalLayout {
+                    spacing: 10px;
+                    Text {
+                        width: 90px;
+                        text: root.r.hint;
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                        vertical-alignment: center;
+                    }
+                    TextField {
+                        horizontal-stretch: 1;
+                        text: root.r.value;
+                        edited(t) => {
+                            root.text-edited(root.r.path + "/section", t);
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        horizontal-stretch: 2;
+                        text: "Key";
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                    }
+                    Text {
+                        horizontal-stretch: 3;
+                        text: "Value";
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                    }
+                    Rectangle {
+                        width: 34px;
+                    }
+                }
+                for o in root.r.options: HorizontalLayout {
+                    spacing: 6px;
+                    TextField {
+                        horizontal-stretch: 2;
+                        text: o.title;
+                        edited(t) => {
+                            root.text-edited("/crow/" + o.id + "/key", t);
+                        }
+                    }
+                    HorizontalLayout {
+                        horizontal-stretch: 3;
+                        spacing: 4px;
+                        Select {
+                            width: 130px;
+                            options: ["Set to", "Turn on", "Turn off", "Remove key"];
+                            selected: o.icon;
+                            picked(i) => {
+                                root.choose("/crow/" + o.id + "/kind", i == 1 ? "true" : i == 2 ? "false" : i == 3 ? "null" : "text");
+                            }
+                        }
+                        if o.icon == 0: TextField {
+                            horizontal-stretch: 1;
+                            text: o.help;
+                            edited(t) => {
+                                root.text-edited("/crow/" + o.id + "/val", t);
+                            }
+                        }
+                    }
+                    IconButton {
+                        icon: "M6 6l12 12M18 6L6 18";
+                        size: 15px;
+                        clicked => {
+                            root.choose("/crow/" + o.id, "remove");
+                        }
+                    }
+                }
+                LinkText {
+                    text: "+ Add a key";
+                    clicked => {
+                        root.choose(root.r.path, "addkey");
+                    }
+                }
+            }
+        }
         if root.r.kind == 21: Rectangle {
             height: 52px;
             border-radius: 8px;
@@ -1587,8 +1822,8 @@ export component EditorFormPage inherits Rectangle {
                                 }
                                 Rectangle {
                                     horizontal-stretch: 1;
-                                    max-width: sec.title == "" ? (sec.boxed ? 896px : 4000px) : 640px;
-                                    preferred-width: sec.title == "" ? (sec.boxed ? 896px : 4000px) : 640px;
+                                    max-width: sec.title == "" ? (sec.boxed ? 896px : sec.aside.length > 0 ? 660px : 4000px) : 640px;
+                                    preferred-width: sec.title == "" ? (sec.boxed ? 896px : sec.aside.length > 0 ? 660px : 4000px) : 640px;
                                     min-width: 0px;
                                     height: fields.preferred-height;
                                     // A store's own list sits in a panel, as on the web.

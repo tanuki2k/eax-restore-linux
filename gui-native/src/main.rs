@@ -28,6 +28,7 @@ mod bulk_page;
 mod cache_page;
 mod ed_form;
 mod ed_pcgw;
+mod ed_settings;
 mod editor;
 mod editor_form;
 mod editor_settings;

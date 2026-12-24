@@ -1,6 +1,7 @@
 //! The Profile editor's form, apart from the window: a profile as JSON, how a field is read and changed, how a problem
 //! finds its field, and the rows each tab draws. Ported from `gui/src/lib/form/` (paths.ts, rows.ts, labels.ts) and the
 //! tab components, with the same words.
+use crate::ed_settings::{self, ChangeRow};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
 
@@ -499,6 +500,14 @@ pub enum Kind {
     AddFile,
     /// A config file in the list beside the one showing.
     ListItem,
+    /// A setting in the Audio or Optional list.
+    SettingItem,
+    /// The row above a setting's fields: checked, move, delete.
+    SettingBar,
+    /// A small heading inside a setting.
+    BlockHead,
+    /// One section of one file in what a setting edits: its keys and values.
+    KvGroup,
     /// A setting that follows another tab until someone asks for its own.
     Inherit,
     /// Plain explanation.
@@ -727,6 +736,10 @@ pub struct View<'a> {
     pub gsub: &'a str,
     /// The config file showing on the Config files page.
     pub gfile: &'a str,
+    /// The setting showing on the Audio or Optional page.
+    pub gpick: usize,
+    /// The table of what that setting changes.
+    pub crows: &'a [ChangeRow],
     /// The file name typed into the box that adds a config file.
     pub adding: &'a str,
 }
@@ -1752,9 +1765,12 @@ pub fn game_rows(v: &View) -> Vec<Row> {
     .collect();
     let mut rows = vec![tabs];
     if v.gsub != "files" {
-        rows.push(note(
-            "Audio and optional settings aren't in the native editor yet. Use the web editor for them for now; what you change here is kept.",
-        ));
+        let kind = if v.gsub == "audio" {
+            "audio_settings"
+        } else {
+            "optional_settings"
+        };
+        rows.extend(settings_rows(v, kind));
         return rows;
     }
     let files: Vec<String> = match get_at(v.game, &at("files")) {
@@ -1931,6 +1947,350 @@ pub fn game_rows(v: &View) -> Vec<Row> {
             marker.max = 0;
             rows.push(marker);
         }
+    }
+    rows
+}
+
+/// The Audio or Optional page: the settings listed at the left, the one picked shown at the right.
+fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
+    let audio = kind == "audio_settings";
+    let list = path_of(&["game_config", kind]);
+    let items = get_at(v.game, &list)
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let add = || {
+        let mut a = Row::new(Kind::Action);
+        a.path = "/sadd".into();
+        a.value = "add".into();
+        a.label = "Add a setting".into();
+        a
+    };
+    if items.is_empty() {
+        return vec![
+            note(if audio {
+                "No audio settings yet. These turn on EAX and 3D sound for the player."
+            } else {
+                "No optional settings yet. These are extras the player can pick, such as sharper textures."
+            }),
+            add(),
+        ];
+    }
+    let shown = v.gpick.min(items.len() - 1);
+    let stores = get_at(v.game, &path_of(&["stores"]))
+        .and_then(Value::as_object)
+        .map_or(0, |o| o.len());
+    let at = |i: usize, k: &str| {
+        let mut p = list.clone();
+        p.push(i.to_string());
+        p.push(k.to_string());
+        p
+    };
+    let mut rows = vec![heading("", "")];
+    for (i, s) in items.iter().enumerate() {
+        let mut r = Row::new(Kind::SettingItem);
+        let mut ptr = list.clone();
+        ptr.push(i.to_string());
+        r.path = pointer(&ptr);
+        let title = s.get("title").and_then(Value::as_str).unwrap_or("");
+        r.label = if title.is_empty() {
+            "New setting".into()
+        } else {
+            title.to_string()
+        };
+        let mut when: Vec<String> = s
+            .pointer("/only_if/stores")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .map(|x| if x == "gog" { "GOG" } else { "Steam" }.to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
+        when.extend(
+            ed_settings::speakers_of(s)
+                .iter()
+                .filter_map(|x| ed_settings::SPEAKERS.iter().find(|(id, _)| id == x))
+                .map(|(_, n)| (*n).to_string()),
+        );
+        r.hint = if when.is_empty() {
+            "Always offered".into()
+        } else {
+            format!("Only for {}", when.join(", "))
+        };
+        r.value = if i == shown {
+            "on".into()
+        } else {
+            String::new()
+        };
+        r.last = s.get("verified") == Some(&Value::Bool(true));
+        r.edited = differs(v.game, v.saved, &ptr);
+        let key = pointer(&ptr);
+        if v.errors
+            .keys()
+            .any(|e| *e == key || e.starts_with(&format!("{key}/")))
+        {
+            r.error = "problem".into();
+        }
+        r.index = i as i32;
+        r.cols = 3;
+        rows.push(r);
+    }
+    let mut a = add();
+    a.cols = 3;
+    rows.push(a);
+
+    let s = &items[shown];
+    let mut ptr = list.clone();
+    ptr.push(shown.to_string());
+    let ptr_s = pointer(&ptr);
+    let verified = s.get("verified") == Some(&Value::Bool(true));
+    let mut bar = Row::new(Kind::SettingBar);
+    bar.path = ptr_s.clone();
+    bar.value = if verified { "on".into() } else { String::new() };
+    bar.label = if verified {
+        "Checked in the game"
+    } else {
+        "Not checked yet"
+    }
+    .into();
+    bar.hint = if verified {
+        "Changing what it edits unticks this."
+    } else {
+        "Only offered to players who ask for unchecked settings."
+    }
+    .into();
+    bar.placeholder = if audio {
+        "Move to Optional"
+    } else {
+        "Move to Audio"
+    }
+    .into();
+    bar.value2 = if v.confirm && v.confirm_path == format!("{ptr_s}/delete") {
+        "Click again to delete"
+    } else {
+        "Delete"
+    }
+    .into();
+    bar.index = shown as i32;
+    bar.last = shown + 1 == items.len();
+    bar.edited = differs(v.game, v.saved, &ptr);
+    rows.push(bar);
+    if v.revealed.contains(&format!("{ptr_s}/cleared")) {
+        rows.push(note(
+            "Marked not verified, because its changes are different now.",
+        ));
+    }
+
+    let block = |title: &str| {
+        let mut b = Row::new(Kind::BlockHead);
+        b.label = title.into();
+        b
+    };
+    rows.push(block("What the player reads"));
+    let text = |kind: Kind, k: &str, label: &str, hint: &str, max: i32| {
+        let p = at(shown, k);
+        let keys: Vec<&str> = p.iter().map(String::as_str).collect();
+        let mut r = v.text(kind, &keys, label, hint);
+        r.max = max;
+        r
+    };
+    rows.push(text(
+        Kind::Text,
+        "title",
+        "Title",
+        "Starts with Enable, Fix, Remove or Raise.",
+        60,
+    ));
+    rows.push(text(
+        Kind::Long,
+        "reason",
+        "Reason",
+        "One or two short sentences.",
+        300,
+    ));
+    let follow = at(shown, "follow_up");
+    let follow_keys: Vec<&str> = follow.iter().map(String::as_str).collect();
+    if v.keeps(&follow_keys) {
+        rows.push(text(
+            Kind::Long,
+            "follow_up",
+            "After installing",
+            "Shown in the final summary.",
+            300,
+        ));
+    } else {
+        rows.push(v.reveal(&follow_keys, "Add something to do after installing"));
+    }
+
+    rows.push(block("When it's offered"));
+    let only_if = at(shown, "only_if");
+    let sometimes = s.get("only_if").is_some() || v.revealed.contains(&format!("{ptr_s}/only_if"));
+    let mut when = Row::new(Kind::Choice);
+    when.path = pointer(&only_if);
+    when.cols = 2;
+    when.edited = differs(v.game, v.saved, &only_if);
+    when.options = [
+        ("s-always", "Always", "Every player gets it.", !sometimes),
+        (
+            "s-sometimes",
+            "Only sometimes",
+            "Depends on the speakers or the store.",
+            sometimes,
+        ),
+    ]
+    .iter()
+    .map(|(id, title, help, on)| Opt {
+        id: (*id).into(),
+        title: (*title).into(),
+        help: (*help).into(),
+        on: *on,
+        icon: -1,
+        dot: 0,
+    })
+    .collect();
+    rows.push(when);
+    if sometimes {
+        let chips = |k: &str, label: &str, all: Vec<(String, String)>, on: Vec<String>| {
+            let mut q = only_if.clone();
+            q.push(k.to_string());
+            let mut r = Row::new(Kind::Chips);
+            r.path = pointer(&q);
+            r.label = label.into();
+            r.edited = differs(v.game, v.saved, &q);
+            r.error = error_for(v.errors, &r.path);
+            r.options = all
+                .into_iter()
+                .map(|(id, title)| Opt {
+                    on: on.contains(&id),
+                    id,
+                    title,
+                    help: String::new(),
+                    icon: -1,
+                    dot: 0,
+                })
+                .collect();
+            r
+        };
+        rows.push(chips(
+            "speakers",
+            "Speakers the player picked",
+            ed_settings::SPEAKERS
+                .iter()
+                .map(|(i, n)| ((*i).to_string(), (*n).to_string()))
+                .collect(),
+            ed_settings::speakers_of(s),
+        ));
+        let on_stores: Vec<String> = s
+            .pointer("/only_if/stores")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default();
+        if stores > 1 || !on_stores.is_empty() {
+            rows.push(chips(
+                "stores",
+                "Store the copy came from",
+                vec![
+                    ("steam".into(), "Steam".into()),
+                    ("gog".into(), "GOG".into()),
+                ],
+                on_stores,
+            ));
+        }
+    }
+
+    rows.push(block("What it edits"));
+    rows.extend(changes_rows(v));
+    rows
+}
+
+/// What a setting edits: its files, each with the sections and keys it sets, then the box for another file.
+fn changes_rows(v: &View) -> Vec<Row> {
+    let files: Vec<String> = match get_at(v.game, &path_of(&["game_config", "files"])) {
+        Some(Value::Object(o)) => o.keys().cloned().collect(),
+        _ => vec![],
+    };
+    let format_of = |f: &str| text_at(v.game, &["game_config", "files", f, "format"]);
+    let mut rows = vec![];
+    if files.is_empty() && v.crows.is_empty() {
+        rows.push(note("Add a config file first."));
+        return rows;
+    }
+    if v.crows.is_empty() {
+        rows.push(note("No changes yet."));
+    }
+    let groups = ed_settings::groups(v.crows);
+    for (gi, g) in groups.iter().enumerate() {
+        let format = format_of(&g.file);
+        let sectioned = ed_settings::is_sectioned(&format);
+        if gi == 0 || groups[gi - 1].file != g.file {
+            let mut head = Row::new(Kind::Label);
+            head.label = g.file.clone();
+            head.hint = format.clone();
+            rows.push(head);
+        }
+        let mut r = Row::new(Kind::KvGroup);
+        r.path = format!("/cgrp/{gi}");
+        r.value = g.section.clone();
+        r.hint = if !sectioned {
+            ""
+        } else if format == "registry" {
+            "Registry key"
+        } else {
+            "Section"
+        }
+        .into();
+        r.options = g
+            .rows
+            .iter()
+            .map(|&i| {
+                let c = &v.crows[i];
+                Opt {
+                    id: i.to_string(),
+                    title: c.key.clone(),
+                    help: match &c.val {
+                        ed_settings::Val::Text(t) => t.clone(),
+                        _ => String::new(),
+                    },
+                    on: false,
+                    icon: c.val.index(),
+                    dot: 0,
+                }
+            })
+            .collect();
+        rows.push(r);
+        if sectioned && groups.get(gi + 1).is_none_or(|n| n.file != g.file) {
+            let mut add = Row::new(Kind::Reveal);
+            add.path = format!("/csec/{}", g.file);
+            add.label = "+ Add a section".into();
+            rows.push(add);
+        }
+    }
+    let unused: Vec<&String> = files
+        .iter()
+        .filter(|f| !v.crows.iter().any(|r| &r.file == *f))
+        .collect();
+    if !unused.is_empty() {
+        let mut pick = Row::new(Kind::Dropdown);
+        pick.path = "/cadd".into();
+        pick.options = std::iter::once(("".to_string(), "+ Change another file…".to_string()))
+            .chain(unused.iter().map(|f| ((*f).clone(), (*f).clone())))
+            .map(|(id, title)| Opt {
+                id,
+                title,
+                help: String::new(),
+                on: false,
+                icon: -1,
+                dot: 0,
+            })
+            .collect();
+        rows.push(pick);
     }
     rows
 }
@@ -2672,6 +3032,8 @@ mod tests {
                 confirm_path: "",
                 gsub: "files",
                 gfile: "",
+                gpick: 0,
+                crows: &[],
                 adding: "",
             })
             .iter()
@@ -2746,6 +3108,8 @@ mod tests {
                 confirm_path: "",
                 gsub: "files",
                 gfile: "",
+                gpick: 0,
+                crows: &[],
                 adding: "",
             })
         };
@@ -2812,6 +3176,8 @@ mod tests {
                 confirm_path: "",
                 gsub: "files",
                 gfile: "",
+                gpick: 0,
+                crows: &[],
                 adding: "",
             })
         };
@@ -2942,6 +3308,8 @@ mod tests {
                 confirm_path: "",
                 gsub: "files",
                 gfile: "",
+                gpick: 0,
+                crows: &[],
                 adding: "",
             },
             false,
@@ -2967,6 +3335,8 @@ mod tests {
                 confirm_path: "",
                 gsub: "files",
                 gfile: "",
+                gpick: 0,
+                crows: &[],
                 adding: "",
             },
             false,
@@ -3028,6 +3398,8 @@ mod tests {
             confirm_path: "",
             gsub: "files",
             gfile: "",
+            gpick: 0,
+            crows: &[],
             adding: &adding,
         };
         let rows = game_rows(&v);
@@ -3174,6 +3546,8 @@ mod tests {
             confirm_path: "",
             gsub: "files",
             gfile: "",
+            gpick: 0,
+            crows: &[],
             adding: &adding,
         };
         let gog = stores_rows(&mk("gog"));
@@ -3191,5 +3565,62 @@ mod tests {
             .expect("a marker file");
         assert_eq!(marker.value, "a/b.dat");
         assert!(!side.iter().any(|r| r.label.contains("Steps to roll back")));
+    }
+
+    #[test]
+    fn the_audio_page_lists_the_settings_and_shows_the_one_picked() {
+        let game = json!({"game_config": {
+        "files": {"a.cfg": {"format": "set_commands", "locations": ["game_exe:a.cfg"]}},
+        "audio_settings": [
+            {"title": "Enable EAX", "reason": "r", "verified": true, "changes": {"a.cfg": {"k": "1"}}},
+            {"title": "Enable 5.1", "reason": "r", "only_if": {"speakers": "surround51"}, "changes": {"a.cfg": {"s": "6"}}},
+        ]}});
+        let (errors, schema) = (HashMap::new(), json!({}));
+        let (revealed, adding) = (HashSet::new(), String::new());
+        let crows = ed_settings::changes_to_rows(
+            &game["game_config"]["audio_settings"][1]["changes"],
+            &|_| "set_commands".into(),
+        );
+        let v = View {
+            game: &game,
+            saved: &game,
+            schema: &schema,
+            errors: &errors,
+            revealed: &revealed,
+            store: "steam",
+            pick: "game",
+            confirm: false,
+            confirm_path: "",
+            gsub: "audio",
+            gfile: "",
+            gpick: 1,
+            crows: &crows,
+            adding: &adding,
+        };
+        let rows = game_rows(&v);
+        let items: Vec<_> = rows
+            .iter()
+            .filter(|r| r.kind == Kind::SettingItem)
+            .collect();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[1].hint, "Only for 5.1");
+        assert_eq!(items[1].value, "on");
+        assert!(items[0].last && !items[1].last);
+        // The second setting is the one in the detail, with its speakers open and the key it sets.
+        assert!(rows
+            .iter()
+            .any(|r| r.kind == Kind::Text && r.value == "Enable 5.1"));
+        let chips = rows
+            .iter()
+            .find(|r| r.kind == Kind::Chips)
+            .expect("speakers");
+        assert!(chips.options.iter().any(|o| o.id == "surround51" && o.on));
+        let kv = rows
+            .iter()
+            .find(|r| r.kind == Kind::KvGroup)
+            .expect("a table");
+        assert_eq!(kv.options[0].title, "s");
+        // One store only, so no store chips.
+        assert!(!rows.iter().any(|r| r.label == "Store the copy came from"));
     }
 }

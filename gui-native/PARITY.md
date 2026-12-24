@@ -69,6 +69,13 @@ and can move or be removed. Official patches (Sideloaded) are not here yet.
 - **Fill from PCGamingWiki:** the General tab's button looks the game up (the page its sources already link to, else its
   name) and offers the description, release date, Steam and GOG IDs and the link in a pop-up. A date or an ID is ticked
   for you, a description already there is not, and nothing is written until Apply.
-- **Not yet:** the Audio settings and Optional settings pages (a list of settings, each with its text, when it's offered
-  and the changes it makes) (they say so), the side preview and JSON view, move to drafts or database, delete,
-  the cover picker, the rebuild frame, Submit.
+- **Game settings, Audio and Optional pages:** the settings are listed at the left (a tick when checked, "Always
+  offered" or "Only for ...", dots for an edit or a problem, and Add a setting) and the one picked shows at the right:
+  the Checked in the game switch with up, down, Move to Optional/Audio and a two-click Delete; title, reason and an
+  optional "after installing"; Always or Only sometimes with speaker and store chips (stores only with two stores
+  listed); and what it edits, as the web's table of files, sections, keys and values (Set to, Turn on, Turn off,
+  Remove key), Add a key, Add a section and Change another file. Editing what it edits or when it's offered clears the
+  checked mark and says so. Differences: switching to another setting drops a half-filled blank key row (the web keeps
+  every editor mounted), and a problem inside another setting doesn't select it.
+- **Not yet:** the side preview and JSON view, move to drafts or database, delete, the cover picker, the rebuild
+  frame, Submit.
