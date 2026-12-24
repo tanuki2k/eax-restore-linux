@@ -31,6 +31,19 @@ export struct BulkCard {
     plain: bool,
 }
 
+export struct ManageRow {
+    name: string,
+    via: string,
+    thumb: image,
+    has-thumb: bool,
+    letter: string,
+    has: bool,
+    chip: string,
+    tone: int,
+    checked: bool,
+    can-tick: bool,
+}
+
 struct ToolTile {
     icon: string,
     title: string,
@@ -325,9 +338,399 @@ component BulkRowView inherits Rectangle {
     }
 }
 
+component ManageRowView inherits Rectangle {
+    in property <ManageRow> item;
+    in property <bool> busy;
+    callback ticked(bool);
+    callback uninstall();
+    callback prefix();
+    height: 62px;
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        Rectangle {
+            width: 16px;
+            Check {
+                checked: root.item.checked;
+                enabled: root.item.can-tick && !root.busy;
+                toggled => {
+                    root.ticked(!root.item.checked);
+                }
+            }
+        }
+        Rectangle {
+            width: 34px;
+            Rectangle {
+                width: 34px;
+                height: 34px;
+                border-radius: 6px;
+                clip: true;
+                background: Theme.panel2;
+                if root.item.has-thumb: Image {
+                    source: root.item.thumb;
+                    image-fit: cover;
+                    width: parent.width;
+                    height: parent.height;
+                }
+                if !root.item.has-thumb: Text {
+                    text: root.item.letter;
+                    color: Theme.mute;
+                    font-size: 14px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.item.name;
+            color: Theme.text;
+            font-size: 14px;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Text {
+            width: 90px;
+            text: root.item.via;
+            color: Theme.mute;
+            font-size: 12.5px;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 120px;
+            if root.item.chip != "": Pill {
+                x: parent.width - self.width;
+                y: (parent.height - self.height) / 2;
+                text: root.item.chip;
+                tone: root.item.tone;
+            }
+        }
+        VerticalLayout {
+            width: 104px;
+            alignment: center;
+            spacing: 2px;
+            if root.item.has: Btn {
+                text: "Uninstall";
+                disabled: root.busy;
+                height: 28px;
+                clicked => {
+                    root.uninstall();
+                }
+            }
+            Rectangle {
+                height: 20px;
+                Text {
+                    x: parent.width - self.width;
+                    height: parent.height;
+                    text: "Delete prefix";
+                    color: dp.has-hover && !root.busy ? Theme.red : Theme.mute;
+                    font-size: 12.5px;
+                    vertical-alignment: center;
+                }
+                dp := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if (!root.busy) {
+                            root.prefix();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component ManagePage inherits HorizontalLayout {
+    in property <[ManageRow]> rows;
+    in property <string> empty;
+    in property <string> note;
+    in property <bool> busy;
+    in property <string> summary;
+    in property <bool> confirming;
+    in property <string> confirm-text;
+    in property <string> uninstall-text;
+    in property <bool> can-uninstall;
+    in property <bool> all-ticked;
+    in property <bool> can-pick-all;
+    in property <[string]> launcher-options;
+    in property <int> sort;
+    in property <bool> descending;
+    in property <[string]> tips;
+    in-out property <int> filter;
+    in-out property <int> launcher;
+    callback query(string);
+    callback filter-picked(int);
+    callback launcher-picked(int);
+    callback sort-clicked(int);
+    callback refresh();
+    callback tick(int, bool);
+    callback pick-all(bool);
+    callback uninstall-row(int);
+    callback prefix-row(int);
+    callback go();
+    callback confirm();
+    callback cancel();
+    callback dismiss();
+    padding: 24px;
+    padding-left: 28px;
+    padding-right: 28px;
+    spacing: 18px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            TextField {
+                placeholder: "Search your games";
+                horizontal-stretch: 1;
+                edited(t) => {
+                    root.query(t);
+                }
+            }
+            Select {
+                options: ["All", "EAX installed", "No EAX"];
+                selected <=> root.filter;
+                picked(i) => {
+                    root.filter = i;
+                    root.filter-picked(i);
+                }
+            }
+            Select {
+                options: root.launcher-options;
+                selected <=> root.launcher;
+                picked(i) => {
+                    root.launcher = i;
+                    root.launcher-picked(i);
+                }
+            }
+            Btn {
+                text: "Refresh";
+                disabled: root.busy;
+                clicked => {
+                    root.refresh();
+                }
+            }
+        }
+        if root.note != "": Rectangle {
+            height: 40px;
+            border-radius: 8px;
+            background: #2dd4bf22;
+            Text {
+                x: 14px;
+                width: parent.width - 120px;
+                height: parent.height;
+                text: root.note;
+                color: Theme.text;
+                font-size: 14px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Rectangle {
+                x: parent.width - 96px;
+                width: 84px;
+                Text {
+                    height: parent.height;
+                    width: parent.width;
+                    text: "Dismiss";
+                    color: Theme.mute;
+                    font-size: 13px;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.dismiss();
+                    }
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.line;
+            background: Theme.panel;
+            clip: true;
+            VerticalLayout {
+                HorizontalLayout {
+                    height: 34px;
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 12px;
+                    Rectangle {
+                        width: 16px;
+                        Check {
+                            y: (parent.height - self.height) / 2;
+                            checked: root.all-ticked;
+                            enabled: root.can-pick-all && !root.busy;
+                            toggled => {
+                                root.pick-all(!root.all-ticked);
+                            }
+                        }
+                    }
+                    Rectangle {
+                        width: 34px;
+                    }
+                    SortHead {
+                        horizontal-stretch: 1;
+                        text: "Game";
+                        active: root.sort == 0;
+                        descending: root.descending;
+                        clicked => {
+                            root.sort-clicked(0);
+                        }
+                    }
+                    SortHead {
+                        width: 90px;
+                        text: "Launcher";
+                        active: root.sort == 1;
+                        descending: root.descending;
+                        clicked => {
+                            root.sort-clicked(1);
+                        }
+                    }
+                    Rectangle {
+                        width: 120px;
+                        SortHead {
+                            width: parent.width;
+                            right: true;
+                            text: "EAX";
+                            active: root.sort == 2;
+                            descending: root.descending;
+                            clicked => {
+                                root.sort-clicked(2);
+                            }
+                        }
+                    }
+                    Rectangle {
+                        width: 104px;
+                    }
+                }
+                if root.empty != "": Text {
+                    text: root.empty;
+                    color: Theme.mute;
+                    font-size: 14px;
+                    horizontal-alignment: center;
+                }
+                ListView {
+                    for item[i] in root.rows: ManageRowView {
+                        item: item;
+                        busy: root.busy;
+                        ticked(on) => {
+                            root.tick(i, on);
+                        }
+                        uninstall => {
+                            root.uninstall-row(i);
+                        }
+                        prefix => {
+                            root.prefix-row(i);
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.confirming ? root.confirm-text : root.summary;
+                color: root.confirming ? Theme.text : Theme.mute;
+                font-size: 14px;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+            if root.confirming: Btn {
+                text: "Cancel";
+                clicked => {
+                    root.cancel();
+                }
+            }
+            if root.confirming: Btn {
+                kind: 1;
+                text: "Uninstall";
+                clicked => {
+                    root.confirm();
+                }
+            }
+            if !root.confirming: Btn {
+                text: root.uninstall-text;
+                disabled: root.busy || !root.can-uninstall;
+                clicked => {
+                    root.go();
+                }
+            }
+        }
+    }
+    if root.width >= 980px: VerticalLayout {
+        width: 300px;
+        alignment: start;
+        Rectangle {
+            height: tipslay.preferred-height + 36px;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.line;
+            background: Theme.panel;
+            tipslay := VerticalLayout {
+                padding: 18px;
+                spacing: 8px;
+                Text {
+                    text: "Good to know";
+                    color: Theme.text;
+                    font-size: 15px;
+                    font-weight: 600;
+                }
+                for line in root.tips: Text {
+                    text: "• " + line;
+                    color: Theme.mute;
+                    font-size: 13.5px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
 export component ToolsPage inherits Rectangle {
     // -1 the tiles, else the tool open.
     in-out property <int> tool: -1;
+    in property <[ManageRow]> mg-rows;
+    in property <string> mg-empty;
+    in property <string> mg-note;
+    in property <bool> mg-busy;
+    in property <string> mg-summary;
+    in property <bool> mg-confirming;
+    in property <string> mg-confirm-text;
+    in property <string> mg-uninstall-text;
+    in property <bool> mg-can-uninstall;
+    in property <bool> mg-all-ticked;
+    in property <bool> mg-can-pick-all;
+    in property <[string]> mg-launcher-options;
+    in property <int> mg-sort;
+    in property <bool> mg-descending;
+    in property <[string]> mg-tips;
+    in-out property <int> mg-filter;
+    in-out property <int> mg-launcher;
+    callback mg-query(string);
+    callback mg-filter-picked(int);
+    callback mg-launcher-picked(int);
+    callback mg-sort-clicked(int);
+    callback mg-refresh();
+    callback mg-tick(int, bool);
+    callback mg-pick-all(bool);
+    callback mg-uninstall-row(int);
+    callback mg-prefix-row(int);
+    callback mg-go();
+    callback mg-confirm();
+    callback mg-cancel();
+    callback mg-dismiss();
     callback tool-opened(int);
     callback tool-closed();
     // The table of the open tool (VC++ runtime, EAX Unified, Update builds).
@@ -634,13 +1037,62 @@ export component ToolsPage inherits Rectangle {
                 }
             }
         }
-        if root.tool >= 0 && !(root.tool <= 4): Rectangle {
-            Text {
-                x: 28px;
-                y: 24px;
-                text: "This tool isn't in the native app yet.";
-                color: Theme.mute;
-                font-size: 14px;
+        if root.tool == 5: ManagePage {
+            rows: root.mg-rows;
+            empty: root.mg-empty;
+            note: root.mg-note;
+            busy: root.mg-busy;
+            summary: root.mg-summary;
+            confirming: root.mg-confirming;
+            confirm-text: root.mg-confirm-text;
+            uninstall-text: root.mg-uninstall-text;
+            can-uninstall: root.mg-can-uninstall;
+            all-ticked: root.mg-all-ticked;
+            can-pick-all: root.mg-can-pick-all;
+            launcher-options: root.mg-launcher-options;
+            sort: root.mg-sort;
+            descending: root.mg-descending;
+            tips: root.mg-tips;
+            filter <=> root.mg-filter;
+            launcher <=> root.mg-launcher;
+            query(a0) => {
+                root.mg-query(a0);
+            }
+            filter-picked(a0) => {
+                root.mg-filter-picked(a0);
+            }
+            launcher-picked(a0) => {
+                root.mg-launcher-picked(a0);
+            }
+            sort-clicked(a0) => {
+                root.mg-sort-clicked(a0);
+            }
+            refresh => {
+                root.mg-refresh();
+            }
+            tick(a0, a1) => {
+                root.mg-tick(a0, a1);
+            }
+            pick-all(a0) => {
+                root.mg-pick-all(a0);
+            }
+            uninstall-row(a0) => {
+                root.mg-uninstall-row(a0);
+            }
+            prefix-row(a0) => {
+                root.mg-prefix-row(a0);
+            }
+            go => {
+                root.mg-go();
+            }
+            confirm => {
+                root.mg-confirm();
+            }
+            cancel => {
+                root.mg-cancel();
+            }
+            dismiss => {
+                root.mg-dismiss();
             }
         }
     }

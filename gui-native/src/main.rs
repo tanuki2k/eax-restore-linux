@@ -30,6 +30,7 @@ mod editor;
 mod editor_settings;
 mod game_page;
 mod library_view;
+mod manage_page;
 mod prefix_dialog;
 mod run_page;
 mod status_box;
@@ -1084,6 +1085,15 @@ fn bulk_one(
         ),
         None => backend::music::queue_in(&entries, &home, prefs, &SESSIONS, key),
     }?;
+    run_and_wait(weak, key)
+}
+
+/// Starts the job lined up for a game and waits for how it went: whether it went well, what to tell the player if
+/// not, and where its log is.
+fn run_and_wait(
+    weak: &slint::Weak<App>,
+    key: &str,
+) -> Result<(bool, Vec<String>, Option<String>), String> {
     let last = std::sync::Arc::new(std::sync::Mutex::new(None::<backend::runner::RunSnapshot>));
     let (tx, rx) = std::sync::mpsc::channel::<()>();
     let (w, keep) = (weak.clone(), last.clone());
@@ -1195,6 +1205,310 @@ fn bulk_resize(weak: slint::Weak<App>) {
             });
             bulk_show(&a.as_weak());
         });
+    });
+}
+
+enum MgProgress {
+    Waiting,
+    Running,
+    Failed,
+}
+
+#[derive(Default)]
+struct Manage {
+    open: bool,
+    lines: Vec<manage_page::Line>,
+    thumbs: Vec<Option<SharedPixelBuffer<Rgba8Pixel>>>,
+    launchers: Vec<String>,
+    /// The lines on show, in order: what a row number in the window means.
+    shown: Vec<usize>,
+    query: String,
+    filter: i32,
+    /// 0 any launcher, else the one at this place in `launchers` plus one.
+    launcher: i32,
+    sort: i32,
+    descending: bool,
+    picked: std::collections::HashSet<String>,
+    progress: std::collections::HashMap<String, MgProgress>,
+    busy: bool,
+    confirming: bool,
+    note: String,
+}
+
+thread_local! {
+    static MANAGE: RefCell<Manage> = RefCell::new(Manage::default());
+}
+
+/// Rebuilds the Uninstall list from the Library's games on this PC (every one is listed, each launcher's copy apart).
+fn manage_load(weak: slint::Weak<App>) {
+    if !MANAGE.with(|m| m.borrow().open) {
+        return;
+    }
+    let games: Vec<(manage_page::Line, Option<PathBuf>)> = STATE.with(|s| {
+        s.borrow()
+            .items
+            .iter()
+            .filter(|i| i.meta.status != 3)
+            .map(|i| {
+                (
+                    manage_page::Line {
+                        key: i.meta.key.clone(),
+                        name: i.meta.name.clone(),
+                        via: i.meta.via.clone(),
+                        has: i.meta.status == 0,
+                    },
+                    i.meta.art.clone(),
+                )
+            })
+            .collect()
+    });
+    std::thread::spawn(move || {
+        let thumbs: Vec<_> = games
+            .iter()
+            .map(|(_, art)| {
+                art.as_ref()
+                    .and_then(|p| open_image(p))
+                    .map(|img| cover_buffer(img.thumbnail(68, 68), false))
+            })
+            .collect();
+        let lines: Vec<_> = games.into_iter().map(|(l, _)| l).collect();
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            MANAGE.with(|m| {
+                let mut m = m.borrow_mut();
+                if !m.open {
+                    return;
+                }
+                let launcher = (m.launcher > 0)
+                    .then(|| m.launchers.get(m.launcher as usize - 1).cloned())
+                    .flatten();
+                m.launchers = manage_page::launchers(&lines);
+                // The same launcher stays chosen when it is still there.
+                m.launcher = launcher
+                    .and_then(|l| m.launchers.iter().position(|x| *x == l))
+                    .map_or(0, |n| n as i32 + 1);
+                let keys: std::collections::HashSet<&String> =
+                    lines.iter().map(|l| &l.key).collect();
+                m.picked.retain(|k| keys.contains(k));
+                m.lines = lines;
+                m.thumbs = thumbs;
+            });
+            a.set_mg_launcher(MANAGE.with(|m| m.borrow().launcher));
+            manage_show(&a.as_weak());
+        });
+    });
+}
+
+/// Draws the Uninstall list from `MANAGE`.
+fn manage_show(weak: &slint::Weak<App>) {
+    let Some(a) = weak.upgrade() else { return };
+    MANAGE.with(|m| {
+        let mut m = m.borrow_mut();
+        let launcher = if m.launcher > 0 {
+            m.launchers
+                .get(m.launcher as usize - 1)
+                .cloned()
+                .unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let shown = manage_page::shown(
+            &m.lines,
+            &m.query,
+            m.filter,
+            &launcher,
+            m.sort,
+            m.descending,
+        );
+        let rows: Vec<ManageRow> = shown
+            .iter()
+            .map(|&i| {
+                let l = &m.lines[i];
+                let thumb = m.thumbs.get(i).cloned().flatten();
+                let (tone, chip) = match m.progress.get(&l.key) {
+                    Some(MgProgress::Failed) => (3, "Didn't finish"),
+                    Some(MgProgress::Waiting) => (2, "Waiting"),
+                    Some(MgProgress::Running) => (2, "Working"),
+                    None if l.has => (1, "EAX installed"),
+                    None => (0, ""),
+                };
+                ManageRow {
+                    name: l.name.as_str().into(),
+                    via: l.via.as_str().into(),
+                    has_thumb: thumb.is_some(),
+                    thumb: thumb.map(Image::from_rgba8).unwrap_or_default(),
+                    letter: l
+                        .name
+                        .trim()
+                        .chars()
+                        .next()
+                        .map(|c| c.to_uppercase().to_string())
+                        .unwrap_or_default()
+                        .into(),
+                    has: l.has,
+                    chip: chip.into(),
+                    tone,
+                    checked: l.has && m.picked.contains(&l.key),
+                    can_tick: l.has,
+                }
+            })
+            .collect();
+        let with: Vec<&manage_page::Line> = shown
+            .iter()
+            .map(|&i| &m.lines[i])
+            .filter(|l| l.has)
+            .collect();
+        let chosen = with.iter().filter(|l| m.picked.contains(&l.key)).count();
+        a.set_mg_empty(
+            if m.lines.is_empty() {
+                manage_page::NONE
+            } else if rows.is_empty() {
+                manage_page::NO_MATCH
+            } else {
+                ""
+            }
+            .into(),
+        );
+        a.set_mg_note(m.note.as_str().into());
+        a.set_mg_busy(m.busy);
+        a.set_mg_summary(manage_page::selected(chosen).into());
+        a.set_mg_confirming(m.confirming && chosen > 0);
+        a.set_mg_confirm_text(manage_page::confirm(chosen).into());
+        a.set_mg_uninstall_text(manage_page::uninstall_selected(chosen).into());
+        a.set_mg_can_uninstall(chosen > 0);
+        a.set_mg_can_pick_all(!with.is_empty());
+        a.set_mg_all_ticked(!with.is_empty() && with.iter().all(|l| m.picked.contains(&l.key)));
+        a.set_mg_sort(m.sort);
+        a.set_mg_descending(m.descending);
+        let mut options = vec![SharedString::from("Any launcher")];
+        options.extend(m.launchers.iter().map(|l| SharedString::from(l.as_str())));
+        a.set_mg_launcher_options(bulk_models(options));
+        a.set_mg_tips(bulk_models(
+            manage_page::GOOD_TO_KNOW
+                .iter()
+                .map(|t| SharedString::from(*t))
+                .collect(),
+        ));
+        a.set_mg_rows(bulk_models(rows));
+        m.shown = shown;
+    });
+}
+
+fn manage_key(i: i32) -> Option<String> {
+    MANAGE.with(|m| {
+        let m = m.borrow();
+        m.shown
+            .get(usize::try_from(i).ok()?)
+            .map(|&n| m.lines[n].key.clone())
+    })
+}
+
+/// Uninstalls EAX from each ticked game in turn, each with the choices its own Uninstall page starts with. One run per
+/// game, so a failure doesn't stop the rest.
+fn manage_go(weak: slint::Weak<App>) {
+    let keys: Vec<String> = MANAGE.with(|m| {
+        let m = m.borrow();
+        m.shown
+            .iter()
+            .map(|&i| &m.lines[i])
+            .filter(|l| l.has && m.picked.contains(&l.key))
+            .map(|l| l.key.clone())
+            .collect()
+    });
+    if keys.is_empty() || MANAGE.with(|m| m.borrow().busy) {
+        return;
+    }
+    MANAGE.with(|m| {
+        let mut m = m.borrow_mut();
+        m.busy = true;
+        m.confirming = false;
+        m.note.clear();
+        m.progress = keys
+            .iter()
+            .map(|k| (k.clone(), MgProgress::Waiting))
+            .collect();
+    });
+    manage_show(&weak);
+    let prefs = PREFS.with(|p| p.borrow().clone());
+    std::thread::spawn(move || {
+        eax_restore::panel::run::hold_launchers();
+        let (mut ok, mut bad) = (0usize, vec![]);
+        for key in keys {
+            let k = key.clone();
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                MANAGE.with(|m| m.borrow_mut().progress.insert(k, MgProgress::Running));
+                manage_show(&a.as_weak());
+            });
+            let result = (|| {
+                let home = home();
+                let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+                backend::install::open_install(
+                    &home,
+                    db.as_deref(),
+                    prefs.clone(),
+                    builds().as_ref(),
+                    &SESSIONS,
+                    &key,
+                )?;
+                let reviewed = backend::review::review_uninstall(&SESSIONS, &key, &home);
+                let ran = reviewed.and_then(|_| run_and_wait(&weak, &key));
+                backend::runner::dismiss(&RUN);
+                backend::install::close_install(&SESSIONS, &key);
+                ran
+            })();
+            let went = matches!(result, Ok((true, ..)));
+            if went {
+                ok += 1;
+            } else {
+                bad.push(key.clone());
+            }
+            let k = key;
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                MANAGE.with(|m| {
+                    let mut m = m.borrow_mut();
+                    if went {
+                        m.progress.remove(&k);
+                    } else {
+                        m.progress.insert(k, MgProgress::Failed);
+                    }
+                });
+                manage_show(&a.as_weak());
+            });
+        }
+        eax_restore::panel::run::release_launchers();
+        SCAN.forget();
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            MANAGE.with(|m| {
+                let mut m = m.borrow_mut();
+                m.busy = false;
+                m.picked = bad.iter().cloned().collect();
+                m.note = if bad.is_empty() {
+                    manage_page::all_done(ok)
+                } else {
+                    manage_page::some_failed(ok, bad.len())
+                };
+            });
+            load_library(a.as_weak());
+        });
+    });
+}
+
+/// Opens the open game's Uninstall page once its install page has loaded (the page reads it), for up to `tries` tenths
+/// of a second; a game that has no install page gets the page's own error.
+fn uninstall_when_ready(weak: slint::Weak<App>, key: String, tries: u32) {
+    let ready = GAME.with(|g| {
+        let g = g.borrow();
+        g.key != key || g.setup.is_some() || !g.session
+    });
+    if ready || tries == 0 {
+        if GAME.with(|g| g.borrow().key == key) {
+            if let Some(a) = weak.upgrade() {
+                a.invoke_g_uninstall();
+            }
+        }
+        return;
+    }
+    slint::Timer::single_shot(Duration::from_millis(100), move || {
+        uninstall_when_ready(weak, key, tries - 1)
     });
 }
 
@@ -1515,6 +1829,7 @@ fn load_library(weak: slint::Weak<App>) {
             }
             STATE.with(|s| s.borrow_mut().items = items);
             regroup(&a);
+            manage_load(a.as_weak());
         });
         let n = decode_all(&metas, &todo, |i, buf| {
             let _ = weak.upgrade_in_event_loop(move |_| {
@@ -2568,6 +2883,22 @@ fn show_run(a: &App, s: &backend::runner::RunSnapshot) {
 }
 
 /// The question a run is waiting on, in the dialog over every screen.
+/// The open game's name, or the Library's name for it while its page is still reading (or isn't open at all).
+fn game_name(key: &str) -> String {
+    GAME.with(|g| g.borrow().detail.as_ref().map(|d| d.name.clone()))
+        .filter(|n| !n.is_empty())
+        .or_else(|| {
+            STATE.with(|s| {
+                s.borrow()
+                    .items
+                    .iter()
+                    .find(|i| i.meta.key == key)
+                    .map(|i| i.meta.name.clone())
+            })
+        })
+        .unwrap_or_default()
+}
+
 fn show_question(a: &App, q: Option<&backend::runner::QuestionDto>) {
     match q {
         Some(q) => {
@@ -3361,8 +3692,29 @@ fn main() {
     }
 
     let weak = app.as_weak();
-    app.on_tool_opened(move |t| bulk_open(weak.clone(), t));
-    app.on_tool_closed(|| BULK.with(|b| b.borrow_mut().tool = -1));
+    app.on_tool_opened(move |t| {
+        MANAGE.with(|m| m.borrow_mut().open = t == 5);
+        if t == 5 {
+            MANAGE.with(|m| {
+                let mut m = m.borrow_mut();
+                *m = Manage {
+                    open: true,
+                    ..Manage::default()
+                };
+            });
+            if let Some(a) = weak.upgrade() {
+                a.set_mg_filter(0);
+                a.set_mg_launcher(0);
+            }
+            manage_load(weak.clone());
+        } else {
+            bulk_open(weak.clone(), t);
+        }
+    });
+    app.on_tool_closed(|| {
+        BULK.with(|b| b.borrow_mut().tool = -1);
+        MANAGE.with(|m| m.borrow_mut().open = false);
+    });
     let weak = app.as_weak();
     app.on_bulk_level(move |i, full| {
         if let Some(k) = bulk_key(i) {
@@ -3435,6 +3787,103 @@ fn main() {
         a.set_g_del_rows(ModelRc::new(VecModel::from(Vec::<DelRow>::new())));
         a.set_g_del_notes(ModelRc::new(VecModel::from(vec![DelNote { text: keep.into(), warn: true }])));
         a.set_g_del_open(true);
+    });
+    let weak = app.as_weak();
+    app.on_mg_query(move |t| {
+        MANAGE.with(|m| m.borrow_mut().query = t.to_string());
+        manage_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_mg_filter_picked(move |i| {
+        MANAGE.with(|m| m.borrow_mut().filter = i);
+        manage_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_mg_launcher_picked(move |i| {
+        MANAGE.with(|m| m.borrow_mut().launcher = i);
+        manage_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_mg_sort_clicked(move |c| {
+        MANAGE.with(|m| {
+            let mut m = m.borrow_mut();
+            m.descending = if m.sort == c { !m.descending } else { false };
+            m.sort = c;
+        });
+        manage_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_mg_refresh(move || load_library(weak.clone()));
+    let weak = app.as_weak();
+    app.on_mg_tick(move |i, on| {
+        if let Some(k) = manage_key(i) {
+            MANAGE.with(|m| {
+                let mut m = m.borrow_mut();
+                if on {
+                    m.picked.insert(k)
+                } else {
+                    m.picked.remove(&k)
+                };
+                m.confirming = false;
+            });
+            manage_show(&weak);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_mg_pick_all(move |on| {
+        MANAGE.with(|m| {
+            let mut m = m.borrow_mut();
+            let keys: Vec<String> = m
+                .shown
+                .iter()
+                .map(|&i| &m.lines[i])
+                .filter(|l| l.has)
+                .map(|l| l.key.clone())
+                .collect();
+            for k in keys {
+                if on {
+                    m.picked.insert(k)
+                } else {
+                    m.picked.remove(&k)
+                };
+            }
+            m.confirming = false;
+        });
+        manage_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_mg_go(move || {
+        MANAGE.with(|m| m.borrow_mut().confirming = true);
+        manage_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_mg_cancel(move || {
+        MANAGE.with(|m| m.borrow_mut().confirming = false);
+        manage_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_mg_confirm(move || manage_go(weak.clone()));
+    let weak = app.as_weak();
+    app.on_mg_dismiss(move || {
+        MANAGE.with(|m| m.borrow_mut().note.clear());
+        manage_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_mg_uninstall_row(move |i| {
+        if let Some(k) = manage_key(i) {
+            open_game(weak.clone(), k.clone());
+            uninstall_when_ready(weak.clone(), k, 50);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_mg_prefix_row(move |i| {
+        if let Some(k) = manage_key(i) {
+            // The dialog works from the game it was last told about; no page needs to open for it.
+            GAME.with(|g| g.borrow_mut().key = k);
+            if let Some(a) = weak.upgrade() {
+                a.invoke_g_prefix_delete();
+            }
+        }
     });
     let weak = app.as_weak();
     app.on_bulk_refresh(move || bulk_load(weak.clone()));
@@ -3847,16 +4296,8 @@ fn main() {
     let weak = app.as_weak();
     app.on_g_prefix_delete(move || {
         let Some(a) = weak.upgrade() else { return };
-        let (key, name) = GAME.with(|g| {
-            let g = g.borrow();
-            (
-                g.key.clone(),
-                g.detail
-                    .as_ref()
-                    .map(|d| d.name.clone())
-                    .unwrap_or_default(),
-            )
-        });
+        let key = GAME.with(|g| g.borrow().key.clone());
+        let name = game_name(&key);
         a.set_g_del_kind(0);
         a.set_g_del_want("I want to delete this prefix".into());
         a.set_g_del_understand("I understand what will be deleted".into());
@@ -3899,13 +4340,8 @@ fn main() {
         if a.get_g_del_kind() == 2 {
             return confirm_delete_logs(weak.clone(), &a);
         }
-        let (key, name) = GAME.with(|g| {
-            let g = g.borrow();
-            (
-                g.key.clone(),
-                g.detail.as_ref().map(|d| d.name.clone()).unwrap_or_default(),
-            )
-        });
+        let key = GAME.with(|g| g.borrow().key.clone());
+        let name = game_name(&key);
         a.set_g_del_busy(true);
         a.set_g_del_error("".into());
         let weak = weak.clone();
@@ -3925,7 +4361,12 @@ fn main() {
                     Ok(()) => {
                         lock(&PLANS).forget(&key);
                         a.set_g_del_open(false);
-                        if GAME.with(|g| g.borrow().key == key) {
+                        // Deleted from the Tools list: it says so there, and the Library's checks are out of date.
+                        if a.get_screen() == 5 && !a.get_g_open() {
+                            MANAGE.with(|m| m.borrow_mut().note = prefix_dialog::done(&name));
+                            SCAN.forget();
+                            manage_show(&a.as_weak());
+                        } else if GAME.with(|g| g.borrow().key == key) {
                             a.set_g_prefix_note(prefix_dialog::done(&name).into());
                             // The checks read the prefix: what they say has changed.
                             a.invoke_g_recheck();

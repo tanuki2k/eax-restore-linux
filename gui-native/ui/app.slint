@@ -9,7 +9,7 @@ import "fonts/IBMPlexSans-SemiBold.ttf";
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
-import { ToolsPage, BulkRow, BulkCard } from "tools.slint";
+import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
@@ -1658,6 +1658,36 @@ export component App inherits Window {
     in-out property <int> bulk-filter;
     in property <bool> bulk-by-state;
     in property <bool> bulk-descending;
+    in property <[ManageRow]> mg-rows;
+    in property <string> mg-empty;
+    in property <string> mg-note;
+    in property <bool> mg-busy;
+    in property <string> mg-summary;
+    in property <bool> mg-confirming;
+    in property <string> mg-confirm-text;
+    in property <string> mg-uninstall-text;
+    in property <bool> mg-can-uninstall;
+    in property <bool> mg-all-ticked;
+    in property <bool> mg-can-pick-all;
+    in property <[string]> mg-launcher-options;
+    in property <int> mg-sort;
+    in property <bool> mg-descending;
+    in property <[string]> mg-tips;
+    in-out property <int> mg-filter;
+    in-out property <int> mg-launcher;
+    callback mg-query(string);
+    callback mg-filter-picked(int);
+    callback mg-launcher-picked(int);
+    callback mg-sort-clicked(int);
+    callback mg-refresh();
+    callback mg-tick(int, bool);
+    callback mg-pick-all(bool);
+    callback mg-uninstall-row(int);
+    callback mg-prefix-row(int);
+    callback mg-go();
+    callback mg-confirm();
+    callback mg-cancel();
+    callback mg-dismiss();
     callback tool-opened(int);
     callback tool-closed();
     callback bulk-filter-picked(int);
@@ -2487,6 +2517,62 @@ export component App inherits Window {
         }
         if root.screen == 5: ToolsPage {
             tool <=> root.tools-tool;
+            mg-rows: root.mg-rows;
+            mg-empty: root.mg-empty;
+            mg-note: root.mg-note;
+            mg-busy: root.mg-busy;
+            mg-summary: root.mg-summary;
+            mg-confirming: root.mg-confirming;
+            mg-confirm-text: root.mg-confirm-text;
+            mg-uninstall-text: root.mg-uninstall-text;
+            mg-can-uninstall: root.mg-can-uninstall;
+            mg-all-ticked: root.mg-all-ticked;
+            mg-can-pick-all: root.mg-can-pick-all;
+            mg-launcher-options: root.mg-launcher-options;
+            mg-sort: root.mg-sort;
+            mg-descending: root.mg-descending;
+            mg-tips: root.mg-tips;
+            mg-filter <=> root.mg-filter;
+            mg-launcher <=> root.mg-launcher;
+            mg-query(a0) => {
+                root.mg-query(a0);
+            }
+            mg-filter-picked(a0) => {
+                root.mg-filter-picked(a0);
+            }
+            mg-launcher-picked(a0) => {
+                root.mg-launcher-picked(a0);
+            }
+            mg-sort-clicked(a0) => {
+                root.mg-sort-clicked(a0);
+            }
+            mg-refresh => {
+                root.mg-refresh();
+            }
+            mg-tick(a0, a1) => {
+                root.mg-tick(a0, a1);
+            }
+            mg-pick-all(a0) => {
+                root.mg-pick-all(a0);
+            }
+            mg-uninstall-row(a0) => {
+                root.mg-uninstall-row(a0);
+            }
+            mg-prefix-row(a0) => {
+                root.mg-prefix-row(a0);
+            }
+            mg-go => {
+                root.mg-go();
+            }
+            mg-confirm => {
+                root.mg-confirm();
+            }
+            mg-cancel => {
+                root.mg-cancel();
+            }
+            mg-dismiss => {
+                root.mg-dismiss();
+            }
             bulk-lead: root.bulk-lead;
             bulk-empty: root.bulk-empty;
             bulk-error: root.bulk-error;
