@@ -146,7 +146,9 @@ fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
 const RETRY_STEAM: Duration = Duration::from_secs(24 * 3600);
 /// What a "found nothing" marker holds. A marker from before the lookup learned a new trick (more sizes, name
 /// matching) holds something else and is ignored, so those games get another go at once rather than after the wait.
-const LOOKUP: &[u8] = b"2";
+const LOOKUP: &[u8] = b"3";
+/// The marker for a miss with no SteamGridDB key, which stops counting once there is one.
+const LOOKUP_NO_KEY: &[u8] = b"3 no key";
 const RETRY_OTHER: Duration = Duration::from_secs(7 * 24 * 3600);
 
 /// The store ids a game's cover can be found by.
@@ -250,7 +252,9 @@ pub fn needs_download(home: &Path, w: &Want, has_key: bool) -> bool {
     let tried = fs::metadata(&marker)
         .and_then(|m| m.modified())
         .ok()
-        .filter(|_| fs::read(&marker).is_ok_and(|b| b == LOOKUP));
+        .filter(|_| {
+            fs::read(&marker).is_ok_and(|b| b == LOOKUP || (!has_key && b == LOOKUP_NO_KEY))
+        });
     tried.is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > w.retry_after())
 }
 
@@ -678,7 +682,12 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
         // A failed SteamGridDB request says nothing about the game, so it's tried again.
         _ if failed => false,
         _ => {
-            let _ = fs::write(folder.join(format!("{stem}.none")), LOOKUP);
+            let marker = if sgdb.is_some() {
+                LOOKUP
+            } else {
+                LOOKUP_NO_KEY
+            };
+            let _ = fs::write(folder.join(format!("{stem}.none")), marker);
             false
         }
     }
@@ -1450,6 +1459,20 @@ mod tests {
         );
         fetch(home.path(), std::slice::from_ref(&w), &net(&[], &asked));
         assert!(asked.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_miss_without_a_key_is_looked_up_again_once_there_is_one() {
+        let home = tempfile::tempdir().unwrap();
+        let wants = [want(Some(7), None)];
+        assert_eq!(fetch(home.path(), &wants, &|_| Err(Lost::Gone)), 0);
+        assert!(!needs_download(home.path(), &wants[0], false));
+        assert!(needs_download(home.path(), &wants[0], true));
+        with_key(home.path(), &wants, &|_| Err(Lost::Gone), &|_, _| {
+            Err(Lost::Gone)
+        });
+        assert!(!needs_download(home.path(), &wants[0], true));
+        assert!(!needs_download(home.path(), &wants[0], false));
     }
 
     #[test]
