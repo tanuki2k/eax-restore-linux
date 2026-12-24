@@ -113,3 +113,7 @@ The `+` in the editor header opens the web's Add game dialog: installed games th
 ## Add a game (Library)
 
 The Library header's `+` opens the web's Add a game dialog: pick a game one of your launchers lists that the Library doesn't, or choose a folder (typed or with Browse), and pick the launcher when more than one has it. A game the Library already lists opens its page; any other opens its install page. A game added this way isn't in the Library's list afterwards, as in the web.
+
+## Uninstall list columns
+
+Native: tick 16, icon 34, Game (stretches), Launcher 90, EAX status 120 (right-aligned), buttons 232 (Uninstall and Delete prefix side by side, Delete prefix as a red button). Web: 16, 34, Game, 72, 114 and 100, with the two buttons stacked and Delete prefix a quiet text button. The wider button cell is deliberate; the header's last column matches the rows' so the headings sit over their columns.

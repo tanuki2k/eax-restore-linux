@@ -621,8 +621,9 @@ component ManagePage inherits HorizontalLayout {
                             }
                         }
                     }
+                    // As wide as the rows' button cell, or the headings drift right of their columns.
                     Rectangle {
-                        width: 104px;
+                        width: 232px;
                     }
                 }
                 if root.empty != "": Text {
