@@ -184,12 +184,19 @@ fn show(a: &App, rows: bool) {
         a.set_ed_form_tab(o.tab as i32);
         let (fresh, note) = rows_of(o);
         a.set_ed_form_tab_note(note.into());
-        let fresh = ed_form::sections(fresh);
+        // Rows marked cols 3 go under the section's description, in their own list.
+        let fresh: Vec<(Row, Vec<Row>, Vec<Row>)> = ed_form::sections(fresh)
+            .into_iter()
+            .map(|(h, fields)| {
+                let (aside, fields) = fields.into_iter().partition(|r| r.cols == 3);
+                (h, fields, aside)
+            })
+            .collect();
         let model = a.get_ed_form_sections();
         // Same rows in the same places: copy over what a check or an edit changes, and leave the fields alone.
         let same = !rows
             && model.row_count() == fresh.len()
-            && fresh.iter().enumerate().all(|(i, (_, fields))| {
+            && fresh.iter().enumerate().all(|(i, (_, fields, _))| {
                 model.row_data(i).is_some_and(|m| {
                     m.rows.row_count() == fields.len()
                         && fields.iter().enumerate().all(|(k, r)| {
@@ -200,7 +207,7 @@ fn show(a: &App, rows: bool) {
                 })
             });
         if same {
-            for (i, (_, fields)) in fresh.iter().enumerate() {
+            for (i, (_, fields, aside)) in fresh.iter().enumerate() {
                 let section = model.row_data(i).expect("the section is there");
                 let vm = section
                     .rows
@@ -218,17 +225,24 @@ fn show(a: &App, rows: bool) {
                     row.index = r.index;
                     vm.set_row_data(k, row);
                 }
+                // A handful of rows that follow what's above them, so they're set whole.
+                if let Some(am) = section.aside.as_any().downcast_ref::<VecModel<FormRow>>() {
+                    am.set_vec(aside.iter().map(to_slint).collect::<Vec<_>>());
+                }
             }
         } else {
             a.set_ed_form_sections(ModelRc::new(VecModel::from(
                 fresh
                     .iter()
-                    .map(|(h, fields)| FormSection {
+                    .map(|(h, fields, aside)| FormSection {
                         title: h.label.as_str().into(),
                         why: h.hint.as_str().into(),
                         boxed: h.boxed,
                         rows: ModelRc::new(VecModel::from(
                             fields.iter().map(to_slint).collect::<Vec<_>>(),
+                        )),
+                        aside: ModelRc::new(VecModel::from(
+                            aside.iter().map(to_slint).collect::<Vec<_>>(),
                         )),
                     })
                     .collect::<Vec<_>>(),

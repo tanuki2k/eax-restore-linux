@@ -1445,11 +1445,13 @@ pub fn openal_rows(v: &View, cleared: bool) -> Vec<Row> {
         checked.placeholder = "disabled".into();
     }
     checked.edited = differs(v.game, v.saved, &path_of(&keys));
+    // cols 3 puts the row under the section's description, not among its fields.
+    checked.cols = 3;
     rows.push(checked);
     if cleared {
-        rows.push(note(
-            "The alsoft.ini values changed, so they're marked not verified.",
-        ));
+        let mut n = note("The alsoft.ini values changed, so they're marked not verified.");
+        n.cols = 3;
+        rows.push(n);
     }
     rows
 }

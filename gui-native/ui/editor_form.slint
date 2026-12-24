@@ -41,6 +41,8 @@ export struct FormSection {
     why: string,
     boxed: bool,
     rows: [FormRow],
+    // Rows shown under the description in the title column, not among the fields.
+    aside: [FormRow],
 }
 
 export struct FormTab {
@@ -1078,6 +1080,19 @@ export component EditorFormPage inherits Rectangle {
                                         font-size: 12.5px;
                                         wrap: word-wrap;
                                     }
+                                    VerticalLayout {
+                                        spacing: 14px;
+                                        padding-top: sec.aside.length > 0 ? 14px : 0px;
+                                        for r in sec.aside: FormRowView {
+                                            r: r;
+                                            choose(p, id) => {
+                                                root.choose(p, id);
+                                            }
+                                            undo(p) => {
+                                                root.undo(p);
+                                            }
+                                        }
+                                    }
                                 }
                                 Rectangle {
                                     horizontal-stretch: 1;
@@ -1096,6 +1111,15 @@ export component EditorFormPage inherits Rectangle {
                                     alignment: start;
                                     if !sbox.wide && sec.title != "": VerticalLayout {
                                         spacing: 4px;
+                                        for r in sec.aside: FormRowView {
+                                            r: r;
+                                            choose(p, id) => {
+                                                root.choose(p, id);
+                                            }
+                                            undo(p) => {
+                                                root.undo(p);
+                                            }
+                                        }
                                         Text {
                                             text: sec.title;
                                             color: Theme.text;
