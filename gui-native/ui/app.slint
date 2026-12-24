@@ -1646,6 +1646,12 @@ export component App inherits Window {
     in property <bool> bulk-can-apply;
     in property <string> bulk-switch-all;
     in property <string> bulk-add-text;
+    in property <bool> bulk-has-levels;
+    in property <[string]> bulk-filter-options;
+    in property <string> bulk-note;
+    in property <string> bulk-delete-all;
+    callback bulk-level(int, int);
+    callback bulk-delete-logs(int);
     in property <bool> bulk-all-ticked;
     in property <bool> bulk-can-pick-all;
     in-out property <int> bulk-filter;
@@ -2492,6 +2498,16 @@ export component App inherits Window {
             bulk-can-apply: root.bulk-can-apply;
             bulk-switch-all: root.bulk-switch-all;
             bulk-add-text: root.bulk-add-text;
+            bulk-has-levels: root.bulk-has-levels;
+            bulk-filter-options: root.bulk-filter-options;
+            bulk-note: root.bulk-note;
+            bulk-delete-all: root.bulk-delete-all;
+            bulk-level(i, l) => {
+                root.bulk-level(i, l);
+            }
+            bulk-delete-logs(i) => {
+                root.bulk-delete-logs(i);
+            }
             bulk-all-ticked: root.bulk-all-ticked;
             bulk-can-pick-all: root.bulk-can-pick-all;
             bulk-filter <=> root.bulk-filter;

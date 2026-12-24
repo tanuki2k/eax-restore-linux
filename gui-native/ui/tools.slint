@@ -1,6 +1,6 @@
 // A look-alike of screens/Tools.svelte: the tiles that open each tool. The tools' own tables come next.
 import { ScrollView, ListView } from "std-widgets.slint";
-import { Theme, Ico, Btn, Toggle, Select, TextField, Locks } from "common.slint";
+import { Theme, Ico, Btn, Toggle, Select, TextField, Locks, Segmented, LinkText } from "common.slint";
 
 export struct BulkRow {
     name: string,
@@ -18,6 +18,10 @@ export struct BulkRow {
     can-flip: bool,
     add-one: bool,
     fail: string,
+    // Sound logging: the level picker (shown while the log is on), and the size of the game's log files.
+    levels: bool,
+    level: int,
+    log-text: string,
 }
 
 export struct BulkCard {
@@ -159,9 +163,12 @@ component BulkRowView inherits Rectangle {
     in property <int> mode;
     in property <bool> busy;
     in property <string> add-text;
+    in property <bool> has-levels;
     callback ticked(bool);
     callback flipped();
     callback added();
+    callback level-picked(int);
+    callback delete-logs();
     height: lay.preferred-height;
     Rectangle {
         y: 0px;
@@ -224,6 +231,46 @@ component BulkRowView inherits Rectangle {
                     color: Theme.mute;
                     font-size: 12.5px;
                     overflow: elide;
+                }
+                if root.item.log-text != "": HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Text {
+                        text: root.item.log-text;
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                    }
+                    Rectangle {
+                        width: del.preferred-width;
+                        height: del.preferred-height;
+                        del := Text {
+                            text: "Delete";
+                            color: del-ta.has-hover ? Theme.text : Theme.blue;
+                            font-size: 12.5px;
+                        }
+                        del-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                if (!root.busy) {
+                                    root.delete-logs();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if root.has-levels: Rectangle {
+                width: 118px;
+                if root.item.levels: Segmented {
+                    x: parent.width - self.width;
+                    y: (parent.height - self.height) / 2;
+                    options: ["Basic", "Full"];
+                    selected: root.item.level;
+                    picked(i) => {
+                        if (!root.busy) {
+                            root.level-picked(i);
+                        }
+                    }
                 }
             }
             Rectangle {
@@ -296,6 +343,12 @@ export component ToolsPage inherits Rectangle {
     in property <bool> bulk-can-apply;
     in property <string> bulk-switch-all;
     in property <string> bulk-add-text;
+    in property <bool> bulk-has-levels;
+    in property <[string]> bulk-filter-options;
+    in property <string> bulk-note;
+    in property <string> bulk-delete-all;
+    callback bulk-level(int, int);
+    callback bulk-delete-logs(int);
     in property <bool> bulk-all-ticked;
     in property <bool> bulk-can-pick-all;
     in-out property <int> bulk-filter;
@@ -368,7 +421,7 @@ export component ToolsPage inherits Rectangle {
                 }
             }
         }
-        if root.tool >= 0 && (root.tool == 1 || root.tool == 2 || root.tool == 4): HorizontalLayout {
+        if root.tool >= 0 && (root.tool == 0 || root.tool == 1 || root.tool == 2 || root.tool == 4): HorizontalLayout {
             padding: 24px;
             padding-left: 28px;
             padding-right: 28px;
@@ -378,6 +431,12 @@ export component ToolsPage inherits Rectangle {
                 spacing: 12px;
                 Text {
                     text: root.bulk-lead;
+                    color: Theme.mute;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.bulk-note != "": Text {
+                    text: root.bulk-note;
                     color: Theme.mute;
                     font-size: 14px;
                     wrap: word-wrap;
@@ -398,7 +457,7 @@ export component ToolsPage inherits Rectangle {
                         }
                     }
                     Select {
-                        options: root.bulk-mode == 2 ? ["All", "Update available", "Up to date"] : root.bulk-mode == 1 ? ["All", "Not installed", "Installed"] : ["All", "Not installed", "Installed"];
+                        options: root.bulk-filter-options;
                         selected <=> root.bulk-filter;
                         picked(i) => {
                             root.bulk-filter = i;
@@ -449,6 +508,18 @@ export component ToolsPage inherits Rectangle {
                                     root.bulk-sort(0);
                                 }
                             }
+                            if root.bulk-has-levels: Rectangle {
+                                width: 118px;
+                                Text {
+                                    x: parent.width - self.width;
+                                    height: parent.height;
+                                    text: "Log level";
+                                    color: Theme.mute;
+                                    font-size: 12.5px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                            }
                             Rectangle {
                                 width: 150px;
                                 SortHead {
@@ -478,6 +549,7 @@ export component ToolsPage inherits Rectangle {
                                 mode: root.bulk-mode;
                                 busy: root.bulk-busy;
                                 add-text: root.bulk-add-text;
+                                has-levels: root.bulk-has-levels;
                                 ticked(on) => {
                                     root.bulk-tick(i, on);
                                 }
@@ -486,6 +558,12 @@ export component ToolsPage inherits Rectangle {
                                 }
                                 added => {
                                     root.bulk-add(i);
+                                }
+                                level-picked(l) => {
+                                    root.bulk-level(i, l);
+                                }
+                                delete-logs => {
+                                    root.bulk-delete-logs(i);
                                 }
                             }
                         }
@@ -499,6 +577,13 @@ export component ToolsPage inherits Rectangle {
                         color: Theme.mute;
                         font-size: 14px;
                         vertical-alignment: center;
+                    }
+                    if root.bulk-delete-all != "": Btn {
+                        text: root.bulk-delete-all;
+                        disabled: root.bulk-busy;
+                        clicked => {
+                            root.bulk-delete-logs(-1);
+                        }
                     }
                     if root.bulk-switch-all != "": Btn {
                         text: root.bulk-switch-all;
@@ -546,7 +631,7 @@ export component ToolsPage inherits Rectangle {
                 }
             }
         }
-        if root.tool >= 0 && !(root.tool == 1 || root.tool == 2 || root.tool == 4): Rectangle {
+        if root.tool >= 0 && !(root.tool == 0 || root.tool == 1 || root.tool == 2 || root.tool == 4): Rectangle {
             Text {
                 x: 28px;
                 y: 24px;

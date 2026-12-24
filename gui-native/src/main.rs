@@ -577,6 +577,7 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
 
 /// One game's row in a Tools table, beyond what `bulk_page` sorts and filters on.
 struct BulkExtra {
+    log_bytes: u64,
     detail: String,
     next: String,
     thumb: Option<SharedPixelBuffer<Rgba8Pixel>>,
@@ -605,10 +606,15 @@ struct Bulk {
     want: std::collections::HashMap<String, bool>,
     progress: std::collections::HashMap<String, BulkProgress>,
     busy: bool,
+    /// The sound log level picked for a game; one not here keeps the level it has.
+    picks: std::collections::HashMap<String, backend::bulk::Level>,
+    note: String,
+    /// The games whose log files the delete dialog is waiting on.
+    log_keys: Vec<String>,
 }
 
 thread_local! {
-    static BULK: RefCell<Bulk> = RefCell::new(Bulk::default());
+    static BULK: RefCell<Bulk> = RefCell::new(Bulk { tool: -1, ..Bulk::default() });
 }
 
 fn bulk_models<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
@@ -635,6 +641,19 @@ fn bulk_open(weak: slint::Weak<App>, tool: i32) {
             bulk_page::Mode::Ticks => 2,
         });
         a.set_bulk_switch_all(text.switch_all.into());
+        a.set_bulk_has_levels(text.logs);
+        a.set_bulk_note("".into());
+        a.set_bulk_filter_options(bulk_models(
+            if text.mode == bulk_page::Mode::Ticks {
+                ["All", "Update available", "Up to date"]
+            } else if text.logs {
+                ["All", "Off", "On"]
+            } else {
+                ["All", "Not installed", "Installed"]
+            }
+            .map(SharedString::from)
+            .to_vec(),
+        ));
         a.set_bulk_add_text(text.add_one.into());
         a.set_bulk_filter(0);
         a.set_bulk_cards(bulk_models(
@@ -733,8 +752,11 @@ fn bulk_load(weak: slint::Weak<App>) {
                         key: g.key,
                         name: name.clone(),
                         state,
+                        level: g.level,
+                        has_levels: g.levels,
                     });
                     extra.push(BulkExtra {
+                        log_bytes: g.log_bytes,
                         detail,
                         next,
                         thumb,
@@ -762,6 +784,7 @@ fn bulk_load(weak: slint::Weak<App>) {
                     Default::default()
                 };
                 b.want.clear();
+                b.picks.clear();
                 b.lines = lines;
                 b.extra = extra;
                 b.loading = false;
@@ -781,7 +804,7 @@ fn bulk_show(weak: &slint::Weak<App>) {
     BULK.with(|b| {
         let mut b = b.borrow_mut();
         let shown = bulk_page::shown(&b.lines, &b.query, b.filter, b.by_state, b.descending);
-        let work = bulk_page::work(text.mode, &b.lines, &shown, &b.ticked, &b.want);
+        let work = bulk_page::work(text.mode, &b.lines, &shown, &b.ticked, &b.want, &b.picks);
         let rows: Vec<BulkRow> = shown
             .iter()
             .map(|&i| {
@@ -791,6 +814,9 @@ fn bulk_show(weak: &slint::Weak<App>) {
                 let flipped = text.mode == bulk_page::Mode::Switches
                     && l.state != bulk_page::State::Blocked
                     && on != now;
+                let moved = text.mode == bulk_page::Mode::Switches
+                    && bulk_page::level_changed(l, on, &b.picks);
+                let level = bulk_page::level_of(l, &b.picks);
                 let (tone, chip, fail) = match b.progress.get(&l.key) {
                     Some(BulkProgress::Failed(lines, log)) => {
                         let mut f = lines.join("\n");
@@ -807,6 +833,15 @@ fn bulk_show(weak: &slint::Weak<App>) {
                             bulk_page::NO_LAUNCHER
                         } else {
                             bulk_page::NO_PREFIX
+                        },
+                        String::new(),
+                    ),
+                    None if moved => (
+                        2,
+                        if level == backend::bulk::Level::Full {
+                            "Will change to Full"
+                        } else {
+                            "Will change to Basic"
                         },
                         String::new(),
                     ),
@@ -841,6 +876,14 @@ fn bulk_show(weak: &slint::Weak<App>) {
                     add_one: text.mode == bulk_page::Mode::AddOnly
                         && l.state == bulk_page::State::Lack,
                     fail: fail.into(),
+                    levels: text.logs && l.has_levels && on,
+                    level: i32::from(level == backend::bulk::Level::Full),
+                    log_text: if text.logs && x.log_bytes > 0 {
+                        format!("Log files: {}", cache_page::format_bytes(x.log_bytes))
+                    } else {
+                        String::new()
+                    }
+                    .into(),
                 }
             })
             .collect();
@@ -862,6 +905,19 @@ fn bulk_show(weak: &slint::Weak<App>) {
             .into(),
         );
         a.set_bulk_error(b.error.as_str().into());
+        a.set_bulk_note(b.note.as_str().into());
+        let all_bytes: u64 = b.extra.iter().map(|x| x.log_bytes).sum();
+        a.set_bulk_delete_all(
+            if text.logs && all_bytes > 0 {
+                format!(
+                    "Delete all log files ({})",
+                    cache_page::format_bytes(all_bytes)
+                )
+            } else {
+                String::new()
+            }
+            .into(),
+        );
         a.set_bulk_busy(b.busy);
         a.set_bulk_summary(text.changes(work.len()).into());
         a.set_bulk_apply(text.apply(work.len()).into());
@@ -888,7 +944,9 @@ fn bulk_key(i: i32) -> Option<String> {
 }
 
 /// Runs the tool for each game in turn: one run per game, so each has its own log and a failure doesn't stop the rest.
-fn bulk_go(weak: slint::Weak<App>, items: Vec<(String, backend::bulk::Action)>) {
+type BulkItem = (String, backend::bulk::Action, Option<backend::bulk::Level>);
+
+fn bulk_go(weak: slint::Weak<App>, items: Vec<BulkItem>) {
     let Some(text) = bulk_page::text_of(BULK.with(|b| b.borrow().tool)) else {
         return;
     };
@@ -900,20 +958,20 @@ fn bulk_go(weak: slint::Weak<App>, items: Vec<(String, backend::bulk::Action)>) 
         b.busy = true;
         b.progress = items
             .iter()
-            .map(|(k, _)| (k.clone(), BulkProgress::Waiting))
+            .map(|(k, ..)| (k.clone(), BulkProgress::Waiting))
             .collect();
     });
     bulk_show(&weak);
     std::thread::spawn(move || {
         // Launchers a run closes stay closed until the whole batch is over.
         eax_restore::panel::run::hold_launchers();
-        for (key, action) in items {
+        for (key, action, level) in items {
             let k = key.clone();
             let _ = weak.upgrade_in_event_loop(move |a| {
                 BULK.with(|b| b.borrow_mut().progress.insert(k, BulkProgress::Running));
                 bulk_show(&a.as_weak());
             });
-            let outcome = bulk_one(&weak, text.tool, &key, action);
+            let outcome = bulk_one(&weak, text.tool, &key, action, level);
             let _ = weak.upgrade_in_event_loop(move |a| {
                 BULK.with(|b| {
                     let mut b = b.borrow_mut();
@@ -949,6 +1007,7 @@ fn bulk_one(
     tool: backend::bulk::Tool,
     key: &str,
     action: backend::bulk::Action,
+    level: Option<backend::bulk::Level>,
 ) -> Result<(bool, Vec<String>, Option<String>), String> {
     let home = home();
     let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
@@ -958,7 +1017,7 @@ fn bulk_one(
         backend::bulk::Request {
             tool,
             action,
-            level: None,
+            level,
         },
         &entries,
         &home,
@@ -997,6 +1056,86 @@ fn bulk_one(
         .and_then(|s| s.result)
         .ok_or("The run ended without saying how it went.")?;
     Ok((r.ok, r.lines, r.log))
+}
+
+/// Deletes the sound logs of the games the dialog named, then says how many files that was.
+fn confirm_delete_logs(weak: slint::Weak<App>, a: &App) {
+    a.set_g_del_busy(true);
+    a.set_g_del_error("".into());
+    let keys = BULK.with(|b| b.borrow().log_keys.clone());
+    std::thread::spawn(move || {
+        let home = home();
+        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let result = if backend::runner::run_in_progress(&RUN) {
+            Err("Wait for the install to finish before deleting logs.".to_string())
+        } else {
+            SCAN.all(&home, db.as_deref())
+                .map(|entries| backend::bulk::delete_logs_in(&entries, &home, &keys))
+        };
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            a.set_g_del_busy(false);
+            match result {
+                Err(why) => a.set_g_del_error(why.into()),
+                Ok(r) => {
+                    a.set_g_del_open(false);
+                    let mut note = if r.files == 0 {
+                        "There were no log files to delete.".to_string()
+                    } else {
+                        let files = if r.files == 1 {
+                            "1 log file".to_string()
+                        } else {
+                            format!("{} log files", r.files)
+                        };
+                        format!(
+                            "Deleted {files}, freeing {}.",
+                            cache_page::format_bytes(r.bytes)
+                        )
+                    };
+                    if r.failed > 0 {
+                        let n = if r.failed == 1 {
+                            "1 log file couldn't be deleted.".to_string()
+                        } else {
+                            format!("{} log files couldn't be deleted.", r.failed)
+                        };
+                        note = format!("{note} {n}");
+                    }
+                    BULK.with(|b| b.borrow_mut().note = note);
+                    bulk_resize(a.as_weak());
+                }
+            }
+        });
+    });
+}
+
+/// Looks again at the log sizes only, so switches and levels the player has set stay as they are.
+fn bulk_resize(weak: slint::Weak<App>) {
+    let tool = BULK.with(|b| b.borrow().tool);
+    let Some(text) = bulk_page::text_of(tool) else {
+        return;
+    };
+    std::thread::spawn(move || {
+        let home = home();
+        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let Ok(entries) = SCAN.all(&home, db.as_deref()) else {
+            return;
+        };
+        let found = backend::bulk::survey_in(text.tool, &entries, &home, &Default::default());
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            BULK.with(|b| {
+                let mut b = b.borrow_mut();
+                if b.tool != tool {
+                    return;
+                }
+                for n in 0..b.lines.len() {
+                    b.extra[n].log_bytes = found
+                        .iter()
+                        .find(|g| g.key == b.lines[n].key)
+                        .map_or(0, |g| g.log_bytes);
+                }
+            });
+            bulk_show(&a.as_weak());
+        });
+    });
 }
 
 /// What the cover picker is choosing for: the game's lookup and the full-size address behind each tile.
@@ -3163,7 +3302,80 @@ fn main() {
 
     let weak = app.as_weak();
     app.on_tool_opened(move |t| bulk_open(weak.clone(), t));
-    app.on_tool_closed(|| BULK.with(|b| b.borrow_mut().tool = 0));
+    app.on_tool_closed(|| BULK.with(|b| b.borrow_mut().tool = -1));
+    let weak = app.as_weak();
+    app.on_bulk_level(move |i, full| {
+        if let Some(k) = bulk_key(i) {
+            BULK.with(|b| {
+                let level = if full == 1 {
+                    backend::bulk::Level::Full
+                } else {
+                    backend::bulk::Level::Basic
+                };
+                b.borrow_mut().picks.insert(k, level);
+            });
+            bulk_show(&weak);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_bulk_delete_logs(move |i| {
+        let Some(a) = weak.upgrade() else { return };
+        // A row's own logs, or every game's that has some.
+        let (keys, names, bytes) = BULK.with(|b| {
+            let b = b.borrow();
+            let pick: Vec<usize> = if i < 0 {
+                (0..b.lines.len()).filter(|&n| b.extra[n].log_bytes > 0).collect()
+            } else {
+                b.shown.get(i as usize).copied().into_iter().collect()
+            };
+            (
+                pick.iter().map(|&n| b.lines[n].key.clone()).collect::<Vec<_>>(),
+                pick.iter().map(|&n| b.lines[n].name.clone()).collect::<Vec<_>>(),
+                pick.iter().map(|&n| b.extra[n].log_bytes).sum::<u64>(),
+            )
+        });
+        if keys.is_empty() {
+            return;
+        }
+        BULK.with(|b| b.borrow_mut().log_keys = keys.clone());
+        let (title, name, size, keep) = if let [one] = names.as_slice() {
+            let owned = if one.to_lowercase().ends_with('s') { format!("{one}'") } else { format!("{one}'s") };
+            (
+                format!("Delete {owned} log files?"),
+                one.clone(),
+                format!("{owned} log files take up {}.", cache_page::format_bytes(bytes)),
+                "A deleted log can't be brought back, so keep any you still need for a bug report. The games aren't touched, and EAX stays restored in them.".to_string(),
+            )
+        } else {
+            (
+                "Delete every game's log files?".to_string(),
+                "delete all logs".to_string(),
+                format!("The log files for all games take up {}.", cache_page::format_bytes(bytes)),
+                format!(
+                    "This deletes the log files of {}. A deleted log can't be brought back, so keep any you still need for a bug report. The games aren't touched, and EAX stays restored in them.",
+                    bulk_page::games(names.len())
+                ),
+            )
+        };
+        a.set_g_del_kind(2);
+        a.set_g_del_title(title.into());
+        a.set_g_del_name(name.into());
+        a.set_g_del_typed("".into());
+        a.set_g_del_error("".into());
+        a.set_g_del_busy(false);
+        a.set_g_del_step(1);
+        a.set_g_del_can(true);
+        a.set_g_del_want("I want to delete these logs".into());
+        a.set_g_del_understand("I understand they can't be recovered".into());
+        a.set_g_del_ok("Delete log files".into());
+        a.set_g_del_working("Deleting…".into());
+        a.set_g_del_path("".into());
+        a.set_g_del_blocked(size.into());
+        a.set_g_del_state(1);
+        a.set_g_del_rows(ModelRc::new(VecModel::from(Vec::<DelRow>::new())));
+        a.set_g_del_notes(ModelRc::new(VecModel::from(vec![DelNote { text: keep.into(), warn: true }])));
+        a.set_g_del_open(true);
+    });
     let weak = app.as_weak();
     app.on_bulk_refresh(move || bulk_load(weak.clone()));
     let weak = app.as_weak();
@@ -3261,7 +3473,7 @@ fn main() {
     let weak = app.as_weak();
     app.on_bulk_add(move |i| {
         if let Some(k) = bulk_key(i) {
-            bulk_go(weak.clone(), vec![(k, backend::bulk::Action::Add)]);
+            bulk_go(weak.clone(), vec![(k, backend::bulk::Action::Add, None)]);
         }
     });
     let weak = app.as_weak();
@@ -3269,7 +3481,7 @@ fn main() {
         let work = BULK.with(|b| {
             let b = b.borrow();
             bulk_page::text_of(b.tool)
-                .map(|t| bulk_page::work(t.mode, &b.lines, &b.shown, &b.ticked, &b.want))
+                .map(|t| bulk_page::work(t.mode, &b.lines, &b.shown, &b.ticked, &b.want, &b.picks))
                 .unwrap_or_default()
         });
         bulk_go(weak.clone(), work);
@@ -3623,6 +3835,9 @@ fn main() {
         }
         if a.get_g_del_kind() == 1 {
             return confirm_clear_cache(weak.clone(), &a);
+        }
+        if a.get_g_del_kind() == 2 {
+            return confirm_delete_logs(weak.clone(), &a);
         }
         let (key, name) = GAME.with(|g| {
             let g = g.borrow();

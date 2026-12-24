@@ -2,7 +2,7 @@
 //! games a button would act on, and how the list is filtered and sorted. Ports `components/BulkTable.svelte` and the
 //! `*Table` strings in `lib/strings.ts`; the drawing is in `ui/tools.slint` and the runs in `main.rs`.
 
-use eax_restore_gui_backend::bulk::{Action, Tool};
+use eax_restore_gui_backend::bulk::{Action, Level, Tool};
 
 /// How a table lets the player choose: a switch per game and an Apply button, a plain Install button per game, or
 /// ticks and one button for the ticked games.
@@ -26,6 +26,8 @@ pub struct Text {
     pub switch_all: &'static str,
     pub will_on: &'static str,
     pub will_off: &'static str,
+    /// Sound logging only: the log level picker and the log files' size and delete links.
+    pub logs: bool,
     pub cards: &'static [(&'static str, &'static [&'static str])],
 }
 
@@ -59,6 +61,7 @@ pub const VCRUN: Text = Text {
     switch_all: "Switch on all that need it",
     will_on: "Will install",
     will_off: "Will remove",
+    logs: false,
     cards: &[(
         "Good to know",
         &[
@@ -83,6 +86,7 @@ pub const EAX_UNIFIED: Text = Text {
     switch_all: "",
     will_on: "",
     will_off: "",
+    logs: false,
     cards: &[(
         "Good to know",
         &[
@@ -106,6 +110,7 @@ pub const UPDATE_BUILDS: Text = Text {
     switch_all: "",
     will_on: "",
     will_off: "",
+    logs: false,
     cards: &[(
         "Good to know",
         &[
@@ -117,8 +122,43 @@ pub const UPDATE_BUILDS: Text = Text {
     )],
 };
 
+pub const SOUND_LOG: Text = Text {
+    tool: Tool::SoundLog,
+    mode: Mode::Switches,
+    lead: "The sound log records how a game's sound is handled while it runs, which mainly helps when reporting a bug. Turn it on or off for each game below, choose how much it records, then apply.",
+    none: "None of your games have EAX restored yet.",
+    have: "On",
+    lack: "Off",
+    will_do: "Will turn on",
+    working: "Working…",
+    add_one: "",
+    switch_all: "",
+    will_on: "Will turn on",
+    will_off: "Will turn off",
+    logs: true,
+    cards: &[
+        (
+            "Before you apply",
+            &[
+                "Steam, Heroic, Irori or Faugus has to be closed while the changes are applied. If one of them is open, the app will ask you to close it, then reopen it afterwards. Lutris can stay open.",
+                "A game that's running has to be closed too.",
+                "Start each game again from its launcher for the change to take effect.",
+            ],
+        ),
+        (
+            "Log levels",
+            &[
+                "Basic records startup, and which EAX versions the game asks for.",
+                "Full records every EAX call the game makes. The log grows fast, and the game may stutter.",
+                "A game without a Basic/Full picker only has the Basic log.",
+            ],
+        ),
+    ],
+};
+
 pub fn text_of(tool: i32) -> Option<&'static Text> {
     match tool {
+        0 => Some(&SOUND_LOG),
         1 => Some(&VCRUN),
         2 => Some(&EAX_UNIFIED),
         4 => Some(&UPDATE_BUILDS),
@@ -135,8 +175,8 @@ impl Text {
             _ => "",
         };
         match (self.tool, n) {
-            (Tool::Vcrun, 0) => "Apply".into(),
-            (Tool::Vcrun, n) => format!("Apply to {}", games(n)),
+            (Tool::Vcrun | Tool::SoundLog, 0) => "Apply".into(),
+            (Tool::Vcrun | Tool::SoundLog, n) => format!("Apply to {}", games(n)),
             (Tool::EaxUnified, 0) => "Install EAX Unified".into(),
             (Tool::EaxUnified, n) => format!("Install {what} in {}", games(n)),
             (_, 0) => "Update builds".into(),
@@ -188,6 +228,27 @@ pub struct Line {
     pub key: String,
     pub name: String,
     pub state: State,
+    /// The sound log's level while it's on.
+    pub level: Option<Level>,
+    /// The game has DSOAL's log, so the level can be chosen.
+    pub has_levels: bool,
+}
+
+/// The level a game's log would have: the one picked, else the one it has, else the basic one.
+pub fn level_of(l: &Line, picks: &std::collections::HashMap<String, Level>) -> Level {
+    picks
+        .get(&l.key)
+        .copied()
+        .or(l.level)
+        .unwrap_or(Level::Basic)
+}
+
+/// Whether a game that has the log on is being moved to another level.
+pub fn level_changed(l: &Line, on: bool, picks: &std::collections::HashMap<String, Level>) -> bool {
+    l.state == State::Have
+        && on
+        && l.has_levels
+        && level_of(l, picks) != l.level.unwrap_or(Level::Basic)
 }
 
 /// Which lines show: the search, the filter (0 all, 1 needs it, 2 has it), and the sort (by game or by status).
@@ -240,20 +301,29 @@ pub fn work(
     shown: &[usize],
     ticked: &std::collections::HashSet<String>,
     want: &std::collections::HashMap<String, bool>,
-) -> Vec<(String, Action)> {
+    picks: &std::collections::HashMap<String, Level>,
+) -> Vec<(String, Action, Option<Level>)> {
     shown
         .iter()
         .map(|&i| &lines[i])
         .filter_map(|l| match mode {
             Mode::Switches => {
                 let now = l.state == State::Have;
-                let on = *want.get(&l.key)?;
-                (l.state != State::Blocked && on != now)
-                    .then(|| (l.key.clone(), if on { Action::Add } else { Action::Remove }))
+                // A game whose switch hasn't been touched can still have a new level picked.
+                let on = want.get(&l.key).copied().unwrap_or(now);
+                let changed =
+                    l.state != State::Blocked && (on != now || level_changed(l, on, picks));
+                changed.then(|| {
+                    (
+                        l.key.clone(),
+                        if on { Action::Add } else { Action::Remove },
+                        on.then(|| level_of(l, picks)),
+                    )
+                })
             }
-            Mode::AddOnly => (l.state == State::Lack).then(|| (l.key.clone(), Action::Add)),
+            Mode::AddOnly => (l.state == State::Lack).then(|| (l.key.clone(), Action::Add, None)),
             Mode::Ticks => (l.state == State::Lack && ticked.contains(&l.key))
-                .then(|| (l.key.clone(), Action::Add)),
+                .then(|| (l.key.clone(), Action::Add, None)),
         })
         .collect()
 }
@@ -268,6 +338,8 @@ mod tests {
             key: key.into(),
             name: name.into(),
             state,
+            level: None,
+            has_levels: false,
         }
     }
     fn sample() -> Vec<Line> {
@@ -306,13 +378,20 @@ mod tests {
             .into_iter()
             .map(|(k, v)| (k.to_string(), v))
             .collect();
-        let w = work(Mode::Switches, &l, &all, &HashSet::new(), &want);
+        let w = work(
+            Mode::Switches,
+            &l,
+            &all,
+            &HashSet::new(),
+            &want,
+            &HashMap::new(),
+        );
         // a on (was off), b off (was on); c is blocked; d stays off.
         assert_eq!(
             w,
             [
-                ("a".to_string(), Action::Add),
-                ("b".to_string(), Action::Remove)
+                ("a".to_string(), Action::Add, Some(Level::Basic)),
+                ("b".to_string(), Action::Remove, None)
             ]
         );
     }
@@ -322,20 +401,64 @@ mod tests {
         let l = sample();
         let all = shown(&l, "", 0, false, false);
         let none = HashSet::new();
-        let w = work(Mode::AddOnly, &l, &all, &none, &HashMap::new());
+        let w = work(
+            Mode::AddOnly,
+            &l,
+            &all,
+            &none,
+            &HashMap::new(),
+            &HashMap::new(),
+        );
         assert_eq!(
             w.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
             ["a", "d"]
         );
         let ticked: HashSet<String> = ["d", "b", "c"].map(String::from).into();
-        let w = work(Mode::Ticks, &l, &all, &ticked, &HashMap::new());
-        assert_eq!(w, [("d".to_string(), Action::Add)]);
+        let w = work(
+            Mode::Ticks,
+            &l,
+            &all,
+            &ticked,
+            &HashMap::new(),
+            &HashMap::new(),
+        );
+        assert_eq!(w, [("d".to_string(), Action::Add, None)]);
         // A game the search hides isn't acted on.
         let some = shown(&l, "alpha", 0, false, false);
         assert_eq!(
-            work(Mode::AddOnly, &l, &some, &none, &HashMap::new()).len(),
+            work(
+                Mode::AddOnly,
+                &l,
+                &some,
+                &none,
+                &HashMap::new(),
+                &HashMap::new()
+            )
+            .len(),
             1
         );
+    }
+
+    #[test]
+    fn a_new_level_alone_is_a_change_only_for_a_game_with_the_log_on() {
+        let mut l = sample();
+        l[0].level = Some(Level::Basic);
+        l[0].has_levels = true;
+        l[1].has_levels = true;
+        let all = shown(&l, "", 0, false, false);
+        let picks: HashMap<String, Level> = [("b", Level::Full), ("a", Level::Full)]
+            .map(|(k, v)| (k.to_string(), v))
+            .into();
+        let w = work(
+            Mode::Switches,
+            &l,
+            &all,
+            &HashSet::new(),
+            &HashMap::new(),
+            &picks,
+        );
+        // b has the log on at basic, so full is a change; a has it off, so a picked level alone does nothing.
+        assert_eq!(w, [("b".to_string(), Action::Add, Some(Level::Full))]);
     }
 
     #[test]
