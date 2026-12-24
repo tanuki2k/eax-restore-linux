@@ -720,14 +720,19 @@ pub fn cached_icon(home: &Path, w: &Want) -> Option<PathBuf> {
 }
 
 /// [`cached_icon`] for a game known only by its store ids.
-pub fn cached_icon_ids(home: &Path, steam: Option<u64>, gog: Option<u64>) -> Option<PathBuf> {
+pub fn cached_icon_ids(
+    home: &Path,
+    steam: Option<u64>,
+    gog: Option<u64>,
+    name: Option<&str>,
+) -> Option<PathBuf> {
     cached_icon(
         home,
         &Want {
             steam,
             gog,
             url: None,
-            name: None,
+            name: name.map(str::to_string),
             year: None,
         },
     )
@@ -1024,8 +1029,49 @@ mod tests {
         assert_eq!(*a.borrow(), [ICON_PNG]);
         let kept = cached_icon(home.path(), &w).unwrap();
         assert!(kept.ends_with("icon-steam-7.png"));
-        assert_eq!(cached_icon_ids(home.path(), Some(7), None), Some(kept));
+        assert_eq!(
+            cached_icon_ids(home.path(), Some(7), None, None),
+            Some(kept)
+        );
         assert!(!needs_icon_download(home.path(), &w));
+    }
+
+    #[test]
+    fn a_game_no_store_sells_gets_an_icon_found_by_its_name() {
+        let home = tempfile::tempdir().unwrap();
+        let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
+        const SEARCH: &str = "https://www.steamgriddb.com/api/v2/search/autocomplete/Halo";
+        const ICONS: &str = "https://www.steamgriddb.com/api/v2/icons/game/5?mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
+        const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 1, 2, 3];
+        let w = Want {
+            steam: None,
+            gog: None,
+            url: None,
+            name: Some("Halo".into()),
+            year: None,
+        };
+        let got = super::fetch_icons(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[("https://cdn.steamgriddb.com/icon/h.png", PNG)], &a),
+            Some((
+                "K",
+                &api(
+                    &[
+                        (SEARCH, br#"{"data":[{"id":5,"name":"Halo"}]}"#),
+                        (
+                            ICONS,
+                            br#"{"data":[{"url":"https://cdn.steamgriddb.com/icon/h.png","score":2}]}"#,
+                        ),
+                    ],
+                    &b,
+                ),
+            )),
+        );
+        assert_eq!(got, 1);
+        // The editor looks it up with the profile's name, as the Library does with the entry's.
+        assert!(cached_icon_ids(home.path(), None, None, Some("Halo")).is_some());
+        assert!(cached_icon_ids(home.path(), None, None, None).is_none());
     }
 
     #[test]

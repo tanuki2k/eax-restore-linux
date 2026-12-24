@@ -171,7 +171,9 @@ pub fn fetch_covers(
     // The list view's small icons, for the profiles no launcher has an icon for.
     let icons: Vec<_> = all
         .into_iter()
-        .filter(|w| crate::icons::icon_for_ids(home, w.steam, w.gog).is_none())
+        .filter(|w| {
+            crate::icons::icon_for_profile(home, w.steam, w.gog, w.name.as_deref()).is_none()
+        })
         .collect();
     Ok(covers + crate::artwork::fetch_icons(home, &icons, get, sgdb))
 }

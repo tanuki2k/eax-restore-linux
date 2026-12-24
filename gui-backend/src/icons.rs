@@ -163,6 +163,17 @@ fn ico_from_pe(pe: &[u8]) -> Option<Vec<u8>> {
 /// [`icon_for`] for a game known only by its store id. A GOG game's app name
 /// in Heroic is that id.
 pub fn icon_for_ids(home: &Path, steam: Option<u64>, gog: Option<u64>) -> Option<PathBuf> {
+    icon_for_profile(home, steam, gog, None)
+}
+
+/// [`icon_for_ids`] that also knows the game's name, which is what a SteamGridDB icon is kept under for a game
+/// no store sells.
+pub fn icon_for_profile(
+    home: &Path,
+    steam: Option<u64>,
+    gog: Option<u64>,
+    name: Option<&str>,
+) -> Option<PathBuf> {
     steam
         .and_then(|id| steam_icon(home, id))
         .or_else(|| {
@@ -172,7 +183,7 @@ pub fn icon_for_ids(home: &Path, steam: Option<u64>, gog: Option<u64>) -> Option
                 .flat_map(|root| ["png", "jpg"].map(|x| root.join(format!("icons/{id}.{x}"))))
                 .find(|p| usable(p))
         })
-        .or_else(|| crate::artwork::cached_icon_ids(home, steam, gog))
+        .or_else(|| crate::artwork::cached_icon_ids(home, steam, gog, name))
 }
 
 #[cfg(test)]

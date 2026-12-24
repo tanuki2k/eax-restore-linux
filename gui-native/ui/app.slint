@@ -82,6 +82,15 @@ export struct EdListRow {
 
 // Where the placeholders' slow pulse has got to, shared so every card breathes together (Cover.svelte's `breathe`:
 // opacity 1 to 0.6 and back over 2.4s). The App's timer moves it only while artwork is still on its way.
+// The one hover tip for the card badges, drawn by the App over everything. It is only a picture, so it can't take the
+// pointer or the wheel from the grid the way a popup window did.
+global Tip {
+    in-out property <string> text;
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <bool> on;
+}
+
 global Pulse {
     in-out property <float> v: 1;
     in-out property <bool> busy;
@@ -495,21 +504,8 @@ component CardView inherits Rectangle {
     callback card-hovered(string);
     // The star's own TouchArea covers the card's, so the card counts as hovered while the pointer is on it.
     property <bool> star-over: false;
-    // Same for the rating badge, which has a tooltip.
+    // Same for the rating badge and the editor's badges, which have a tip.
     property <bool> badge-over: false;
-    property <bool> badge-zone: false;
-    property <bool> rating-hover: badge-ta.has-hover || root.badge-zone;
-    changed rating-hover => {
-        if (root.rating-hover) {
-            badge-close.running = false;
-            root.badge-over = true;
-            if (!root.card.draft) {
-                badge-tip.show();
-            }
-        } else {
-            badge-close.running = true;
-        }
-    }
     property <bool> hot: ta.has-hover || star-over || badge-over || root.forced-hover || root.kb;
     property <string> rating-text: card.rating == 0 ? "Verified" : card.rating == 1 ? "Playable" : card.rating == 2 ? "Unsupported" : "Unknown";
     property <length> aw: cw - 4px;
@@ -685,7 +681,7 @@ component CardView inherits Rectangle {
             }
 
             // The rating badge, bottom right of the cover.
-            Rectangle {
+            rb := Rectangle {
                 x: parent.width - 42px;
                 y: root.ah - 42px;
                 width: 32px;
@@ -700,57 +696,22 @@ component CardView inherits Rectangle {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
                 }
-                // The web's title on the bare badge: what the rating is. A draft has none. The popup reaches back
-                // over the badge with a hover zone, since an open popup takes every pointer move.
+                // The web's title on the bare badge: what the rating is. A draft has none.
                 badge-ta := TouchArea {
                     mouse-cursor: pointer;
+                    changed has-hover => {
+                        root.badge-over = self.has-hover;
+                        if (self.has-hover && !root.card.draft) {
+                            Tip.text = root.rating-text;
+                            Tip.x = rb.absolute-position.x + rb.width / 2;
+                            Tip.y = rb.absolute-position.y;
+                            Tip.on = true;
+                        } else {
+                            Tip.on = false;
+                        }
+                    }
                     clicked => {
                         root.card-clicked(root.card.key);
-                    }
-                }
-                badge-close := Timer {
-                    interval: 120ms;
-                    running: false;
-                    triggered => {
-                        self.running = false;
-                        if (!root.rating-hover) {
-                            root.badge-over = false;
-                            badge-tip.close();
-                        }
-                    }
-                }
-                badge-tip := PopupWindow {
-                    x: parent.width - self.width;
-                    y: -36px;
-                    width: badge-tip-text.preferred-width + 22px;
-                    height: 68px;
-                    close-policy: no-auto-close;
-                    TouchArea {
-                        x: parent.width - 32px;
-                        y: 36px;
-                        width: 32px;
-                        height: 32px;
-                        mouse-cursor: pointer;
-                        changed has-hover => {
-                            root.badge-zone = self.has-hover;
-                        }
-                        clicked => {
-                            root.card-clicked(root.card.key);
-                        }
-                    }
-                    Rectangle {
-                        height: 30px;
-                        border-radius: 8px;
-                        border-width: 1px;
-                        border-color: Theme.line-strong;
-                        background: Theme.panel2;
-                        badge-tip-text := Text {
-                            text: root.rating-text;
-                            color: Theme.text;
-                            font-size: 12.5px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
                     }
                 }
             }
@@ -791,68 +752,22 @@ component CardView inherits Rectangle {
                     border-color: b.tone == 0 ? Theme.teal-line : b.tone == 1 ? Theme.brass-line : b.tone == 2 ? Theme.blue-line : Theme.line;
                     background: b.tone == 0 ? Theme.teal-bg : b.tone == 1 ? Theme.brass-bg : b.tone == 2 ? Theme.blue-bg : transparent;
                     opacity: b.tone == 3 ? 0.55 : b.tone == 4 ? 0.3 : 1;
-                    // Hover text, with the click passed on to the card as the rating badge does; the popup reaches back
-                    // over the badge with a hover zone, since an open popup takes every pointer move.
-                    property <bool> zone;
-                    property <bool> lit: tip-ta.has-hover || self.zone;
-                    changed lit => {
-                        if (self.lit) {
-                            tip-close.running = false;
-                            root.badge-over = true;
-                            tip-pop.show();
-                        } else {
-                            tip-close.running = true;
-                        }
-                    }
+                    // Hover text, with the click passed on to the card as the rating badge does.
                     tip-ta := TouchArea {
                         mouse-cursor: pointer;
+                        changed has-hover => {
+                            root.badge-over = self.has-hover;
+                            if (self.has-hover) {
+                                Tip.text = b.tip;
+                                Tip.x = bd.absolute-position.x + bd.width / 2;
+                                Tip.y = bd.absolute-position.y;
+                                Tip.on = true;
+                            } else {
+                                Tip.on = false;
+                            }
+                        }
                         clicked => {
                             root.card-clicked(root.card.key);
-                        }
-                    }
-                    tip-close := Timer {
-                        interval: 120ms;
-                        running: false;
-                        triggered => {
-                            self.running = false;
-                            if (!bd.lit) {
-                                root.badge-over = false;
-                                tip-pop.close();
-                            }
-                        }
-                    }
-                    tip-pop := PopupWindow {
-                        x: 0px;
-                        y: -36px;
-                        width: tip-pop-text.preferred-width + 22px;
-                        height: 62px;
-                        close-policy: no-auto-close;
-                        TouchArea {
-                            x: 0px;
-                            y: 36px;
-                            width: bd.width;
-                            height: 26px;
-                            mouse-cursor: pointer;
-                            changed has-hover => {
-                                bd.zone = self.has-hover;
-                            }
-                            clicked => {
-                                root.card-clicked(root.card.key);
-                            }
-                        }
-                        Rectangle {
-                            height: 30px;
-                            border-radius: 8px;
-                            border-width: 1px;
-                            border-color: Theme.line-strong;
-                            background: Theme.panel2;
-                            tip-pop-text := Text {
-                                text: b.tip;
-                                color: Theme.text;
-                                font-size: 12.5px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
                         }
                     }
                     HorizontalLayout {
@@ -1726,6 +1641,11 @@ component CardGrid inherits Rectangle {
     callback card-hovered(string);
     property <int> fr;
     property <int> fc;
+    // A tip belongs to where the pointer was, not to a card that has scrolled away from it.
+    property <length> scroll-y: list.content-y;
+    changed scroll-y => {
+        Tip.on = false;
+    }
     property <length> row-h: (root.cw - 4px) * 1.5 + 110px + 18px;
     property <int> page: max(1, Math.floor(list.height / root.row-h));
     function clamp() {
@@ -4096,6 +4016,25 @@ export component App inherits Window {
         }
         open-notes => {
             root.welcome-notes();
+        }
+    }
+
+    // The card badges' tip: one picture over everything, above the badge it belongs to and kept inside the window.
+    if Tip.on: Rectangle {
+        width: tip-label.preferred-width + 22px;
+        height: 30px;
+        x: max(8px, min(Tip.x - self.width / 2, root.width - self.width - 8px));
+        y: max(4px, Tip.y - self.height - 6px);
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.line-strong;
+        background: Theme.panel2;
+        tip-label := Text {
+            text: Tip.text;
+            color: Theme.text;
+            font-size: 12.5px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }

@@ -208,7 +208,7 @@ fn hsl(h: f32, s: f32, l: f32) -> Color {
 }
 
 type IconCache = std::collections::HashMap<(PathBuf, bool), Option<SharedPixelBuffer<Rgba8Pixel>>>;
-type IconPaths = std::collections::HashMap<(Option<u64>, Option<u64>), Option<PathBuf>>;
+type IconPaths = std::collections::HashMap<(Option<u64>, Option<u64>, String), Option<PathBuf>>;
 
 thread_local! {
     static ICONS: RefCell<IconCache> = RefCell::new(Default::default());
@@ -2082,8 +2082,10 @@ fn ed_cover(i: &EdItem, list: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
     let p = &i.profile;
     let path = ICON_PATHS.with(|c| {
         c.borrow_mut()
-            .entry((p.steam, p.gog))
-            .or_insert_with(|| backend::icons::icon_for_ids(&home(), p.steam, p.gog))
+            .entry((p.steam, p.gog, p.name.clone()))
+            .or_insert_with(|| {
+                backend::icons::icon_for_profile(&home(), p.steam, p.gog, Some(&p.name))
+            })
             .clone()
     });
     path.and_then(|path| icon_buffer(&path, p.draft))
