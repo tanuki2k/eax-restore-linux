@@ -424,6 +424,8 @@ pub struct Row {
     pub options: Vec<Opt>,
     /// How many cards sit side by side in a Choice row.
     pub cols: i32,
+    /// On a section's heading: its fields sit in a panel.
+    pub boxed: bool,
 }
 
 impl Row {
@@ -445,6 +447,7 @@ impl Row {
             last: false,
             options: vec![],
             cols: 1,
+            boxed: false,
         }
     }
 }
@@ -1079,7 +1082,7 @@ fn patch_rows(v: &View, list: &[&str]) -> Vec<Row> {
     }
     let mut add = Row::new(Kind::Add);
     add.path = pointer(&path_of(list));
-    add.label = "Add a patch".into();
+    add.label = "+ Add a patch".into();
     rows.push(add);
     rows
 }
@@ -1151,6 +1154,8 @@ pub fn patches_rows(v: &View) -> Vec<Row> {
     let key = ["stores", pick, "patches"];
     let own_list = get_at(v.game, &path_of(&key)).is_some_and(Value::is_array);
     if own_list || v.revealed.contains(&pointer(&path_of(&key))) {
+        let last = rows.len() - 1;
+        rows[last].boxed = true;
         if own_list && list_len(v.game, &key) == 0 && game_list > 0 {
             rows.push(note(&format!(
                 "No patches are shown for {name}, even though the list for every copy has some."
@@ -1384,7 +1389,7 @@ pub fn general_rows(
     }
     let mut add = Row::new(Kind::Add);
     add.path = pointer(&path_of(&["sources"]));
-    add.label = "Add a source".into();
+    add.label = "+ Add a source".into();
     rows.push(add);
     rows
 }

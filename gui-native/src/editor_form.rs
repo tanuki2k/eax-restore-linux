@@ -231,6 +231,7 @@ fn show(a: &App, rows: bool) {
                     .map(|(h, fields)| FormSection {
                         title: h.label.as_str().into(),
                         why: h.hint.as_str().into(),
+                        boxed: h.boxed,
                         rows: ModelRc::new(VecModel::from(
                             fields.iter().map(to_slint).collect::<Vec<_>>(),
                         )),
