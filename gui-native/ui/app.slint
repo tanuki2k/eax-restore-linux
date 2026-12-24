@@ -366,7 +366,10 @@ component CardView inherits Rectangle {
     callback card-hovered(string);
     // The star's own TouchArea covers the card's, so the card counts as hovered while the pointer is on it.
     property <bool> star-over: false;
-    property <bool> hot: ta.has-hover || star-over || root.forced-hover || root.kb;
+    // Same for the rating badge, which has a tooltip.
+    property <bool> badge-over: false;
+    property <bool> hot: ta.has-hover || star-over || badge-over || root.forced-hover || root.kb;
+    property <string> rating-text: card.rating == 0 ? "Verified" : card.rating == 1 ? "Playable" : card.rating == 2 ? "Unsupported" : "Unknown";
     property <length> aw: cw - 4px;
     property <length> ah: aw * 1.5;
     property <color> accent: card.status == 0 ? Theme.teal : card.status == 1 ? Theme.brass : card.status == 2 ? Theme.red : Theme.mute;
@@ -533,6 +536,41 @@ component CardView inherits Rectangle {
                     color: card.draft ? Theme.mute : card.rating == 0 ? Theme.teal : card.rating == 1 ? Theme.yellow : card.rating == 2 ? Theme.red : Theme.mute;
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
+                }
+                // The web's title on the bare badge: what the rating is. A draft has none.
+                badge-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed has-hover => {
+                        root.badge-over = self.has-hover;
+                        if (self.has-hover && !root.card.draft) {
+                            badge-tip.show();
+                        } else {
+                            badge-tip.close();
+                        }
+                    }
+                    clicked => {
+                        root.card-clicked(root.card.key);
+                    }
+                }
+                badge-tip := PopupWindow {
+                    x: parent.width - self.width;
+                    y: -self.height - 6px;
+                    width: badge-tip-text.preferred-width + 22px;
+                    height: 30px;
+                    close-policy: no-auto-close;
+                    Rectangle {
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Theme.line-strong;
+                        background: Theme.panel2;
+                        badge-tip-text := Text {
+                            text: root.rating-text;
+                            color: Theme.text;
+                            font-size: 12.5px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
                 }
             }
 
