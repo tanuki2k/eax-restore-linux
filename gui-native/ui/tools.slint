@@ -403,16 +403,18 @@ component ManageRowView inherits Rectangle {
                 }
             }
         }
+        // Two lines before it is cut short, as the web's name cell wraps.
         Text {
             horizontal-stretch: 1;
             text: root.item.name;
             color: Theme.text;
             font-size: 14px;
+            wrap: word-wrap;
             overflow: elide;
             vertical-alignment: center;
         }
         Text {
-            width: 90px;
+            width: 76px;
             text: root.item.via;
             color: Theme.mute;
             font-size: 12.5px;
@@ -420,7 +422,7 @@ component ManageRowView inherits Rectangle {
             vertical-alignment: center;
         }
         Rectangle {
-            width: 120px;
+            width: 96px;
             if root.item.chip != "": Pill {
                 x: parent.width - self.width;
                 y: (parent.height - self.height) / 2;
@@ -430,7 +432,7 @@ component ManageRowView inherits Rectangle {
         }
         // Side by side, the destructive one as a button too, and right-aligned so a game without EAX keeps Delete prefix in place.
         HorizontalLayout {
-            width: 232px;
+            width: 200px;
             alignment: end;
             spacing: 8px;
             if root.item.has: VerticalLayout {
@@ -600,7 +602,7 @@ component ManagePage inherits HorizontalLayout {
                         }
                     }
                     SortHead {
-                        width: 90px;
+                        width: 76px;
                         text: "Launcher";
                         active: root.sort == 1;
                         descending: root.descending;
@@ -609,7 +611,7 @@ component ManagePage inherits HorizontalLayout {
                         }
                     }
                     Rectangle {
-                        width: 120px;
+                        width: 96px;
                         SortHead {
                             width: parent.width;
                             right: true;
@@ -623,7 +625,7 @@ component ManagePage inherits HorizontalLayout {
                     }
                     // As wide as the rows' button cell, or the headings drift right of their columns.
                     Rectangle {
-                        width: 232px;
+                        width: 200px;
                     }
                 }
                 if root.empty != "": Text {

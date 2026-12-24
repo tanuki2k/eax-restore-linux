@@ -116,4 +116,4 @@ The Library header's `+` opens the web's Add a game dialog: pick a game one of y
 
 ## Uninstall list columns
 
-Native: tick 16, icon 34, Game (stretches), Launcher 90, EAX status 120 (right-aligned), buttons 232 (Uninstall and Delete prefix side by side, Delete prefix as a red button). Web: 16, 34, Game, 72, 114 and 100, with the two buttons stacked and Delete prefix a quiet text button. The wider button cell is deliberate; the header's last column matches the rows' so the headings sit over their columns.
+Native: tick 16, icon 34, Game (stretches), Launcher 76, EAX status 96 (right-aligned), buttons 200 (Uninstall and Delete prefix side by side, Delete prefix as a red button). Web: 16, 34, Game, 72, 114 and 100, with the two buttons stacked and Delete prefix a quiet text button. The wider button cell is deliberate, and a long game name wraps onto a second line as the web's does; the header's last column matches the rows' so the headings sit over their columns.
