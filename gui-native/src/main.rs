@@ -1765,8 +1765,12 @@ fn load_editor(weak: slint::Weak<App>) {
             .iter()
             .filter(|p| p.state == 2 || p.state == 3)
             .count() as i32;
-        let stale =
-            info.tools && backend::editor_commands::stale(&cfg, &home).is_ok_and(|s| !s.is_empty());
+        let dropped = if info.tools {
+            backend::editor_commands::stale(&cfg, &home).map_or(0, |s| s.len())
+        } else {
+            0
+        };
+        let stale = dropped > 0;
         let copies = std::env::var("EAX_NATIVE_ED_COPIES")
             .ok()
             .and_then(|v| v.parse::<usize>().ok())
@@ -1811,6 +1815,7 @@ fn load_editor(weak: slint::Weak<App>) {
             a.set_ed_foot_tools(info.tools);
             a.set_ed_foot_changed(changed);
             a.set_ed_foot_stale(stale);
+            a.set_ed_foot_behind(changed + dropped as i32);
             a.set_ed_note(note.into());
             ED.with(|e| {
                 let mut e = e.borrow_mut();

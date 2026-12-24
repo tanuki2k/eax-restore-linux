@@ -2123,6 +2123,8 @@ export component EditorFootBar inherits VerticalLayout {
     in property <bool> tools;
     in property <int> changed;
     in property <bool> stale;
+    // Profiles changed or not built yet, plus games the database lists with no file: what a rebuild would catch up.
+    in property <int> behind;
     in property <bool> rebuilding;
     in property <bool> submit-disabled;
     callback rebuild();
@@ -2161,8 +2163,9 @@ export component EditorFootBar inherits VerticalLayout {
             }
             if root.tools: Btn {
                 y: (parent.height - self.height) / 2;
-                kind: root.stale ? 1 : 0;
-                text: root.rebuilding ? "Rebuilding…" : "Rebuild database";
+                // As the original profiler's warning-coloured button: lit whenever the database is behind the files.
+                kind: root.behind > 0 ? 2 : 0;
+                text: root.rebuilding ? "Rebuilding…" : root.behind > 0 ? "Rebuild database (" + root.behind + ")" : "Rebuild database";
                 disabled: root.rebuilding;
                 clicked => {
                     root.rebuild();
@@ -2241,6 +2244,7 @@ export component EditorFormPage inherits Rectangle {
     in property <bool> foot-tools;
     in property <int> foot-changed;
     in property <bool> foot-stale;
+    in property <int> foot-behind;
     in property <bool> foot-rebuilding;
     callback rebuild();
     callback submit();
@@ -2773,6 +2777,7 @@ export component EditorFormPage inherits Rectangle {
             tools: root.foot-tools;
             changed: root.foot-changed;
             stale: root.foot-stale;
+            behind: root.foot-behind;
             rebuilding: root.foot-rebuilding;
             submit-disabled: root.dirty;
             rebuild => {

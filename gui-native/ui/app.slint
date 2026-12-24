@@ -2238,6 +2238,7 @@ export component App inherits Window {
     in-out property <bool> ed-foot-tools;
     in-out property <int> ed-foot-changed;
     in-out property <bool> ed-foot-stale;
+    in-out property <int> ed-foot-behind;
     in-out property <bool> ed-foot-rebuilding;
     callback ed-foot-rebuild();
     callback ed-foot-submit();
@@ -2888,6 +2889,7 @@ export component App inherits Window {
                 foot-tools: root.ed-foot-tools;
                 foot-changed: root.ed-foot-changed;
                 foot-stale: root.ed-foot-stale;
+                foot-behind: root.ed-foot-behind;
                 foot-rebuilding: root.ed-foot-rebuilding;
                 rebuild => {
                     root.ed-foot-rebuild();
@@ -3133,6 +3135,7 @@ export component App inherits Window {
                     tools: root.ed-foot-tools;
                     changed: root.ed-foot-changed;
                     stale: root.ed-foot-stale;
+                    behind: root.ed-foot-behind;
                     rebuilding: root.ed-foot-rebuilding;
                     rebuild => {
                         root.ed-foot-rebuild();
