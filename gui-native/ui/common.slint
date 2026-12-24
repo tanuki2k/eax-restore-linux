@@ -467,6 +467,32 @@ export component TextField inherits Rectangle {
     }
 }
 
+// A paragraph box that grows with what's typed, like the web's textarea (at least 56px tall).
+export component TextArea inherits Rectangle {
+    in property <int> tier: 1;
+    in-out property <string> text <=> ti.text;
+    callback edited(string);
+    forward-focus: ti;
+    height: max(56px, ti.preferred-height + 20px);
+    border-radius: 8px;
+    border-width: ti.has-focus ? 2px : 1px;
+    border-color: ti.has-focus ? Theme.brass : Theme.line;
+    background: Theme.panel;
+    ti := TextInput {
+        enabled: root.tier >= Locks.top;
+        x: 10px;
+        y: 10px;
+        width: parent.width - 20px;
+        wrap: word-wrap;
+        font-size: 14px;
+        color: Theme.text;
+        selection-background-color: #c8a24a59;
+        edited => {
+            root.edited(self.text);
+        }
+    }
+}
+
 // components/ui/Card.svelte: a panel with 18px 20px of padding around its rows.
 export component Card inherits Rectangle {
     height: inner.preferred-height;

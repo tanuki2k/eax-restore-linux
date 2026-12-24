@@ -865,11 +865,13 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
         return rows;
     }
     let remove_label = if v.confirm {
-        format!("Remove the {name} block, and everything in it? Click again to remove")
+        format!("Click again to remove {name}")
     } else {
         format!("Remove {name}")
     };
-    rows.push(action(&["stores", store], &remove_label, "remove", true));
+    // The button sits beside the picker, and acts on the store showing.
+    rows[0].label = remove_label;
+    rows[0].value2 = pointer(&path_of(&["stores", store]));
     let key = |k: &'static str| -> [&str; 3] { ["stores", store, k] };
     if store == "non_store" {
         rows.push(heading(

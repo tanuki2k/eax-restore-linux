@@ -1,7 +1,7 @@
 // A look-alike of screens/EditorGame.svelte and components/form/*: one profile open for editing. The rows each tab shows
 // are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
-import { ScrollView, TextEdit } from "std-widgets.slint";
-import { Theme, Ico, RatingIcon, Select, Btn, IconButton, TextField, LinkText, Toggle } from "common.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Ico, RatingIcon, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle } from "common.slint";
 
 export struct FormOpt {
     id: string,
@@ -216,10 +216,8 @@ component FormRowView inherits Rectangle {
                 font-size: 13px;
                 wrap: word-wrap;
             }
-            te := TextEdit {
-                height: 96px;
+            te := TextArea {
                 text: root.r.value;
-                wrap: word-wrap;
                 edited(t) => {
                     root.text-edited(root.r.path, t);
                 }
@@ -447,8 +445,9 @@ component FormRowView inherits Rectangle {
         if root.r.kind == 10: Rectangle {
             height: 40px;
             HorizontalLayout {
-                alignment: start;
+                spacing: 12px;
                 Rectangle {
+                    horizontal-stretch: 0;
                     width: tabs-row.preferred-width + 6px;
                     border-radius: 8px;
                     border-width: 1px;
@@ -494,6 +493,17 @@ component FormRowView inherits Rectangle {
                                 }
                             }
                         }
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                if root.r.label != "": Btn {
+                    y: (parent.height - self.height) / 2;
+                    text: root.r.label;
+                    kind: 2;
+                    clicked => {
+                        root.choose(root.r.value2, "remove");
                     }
                 }
             }
@@ -829,8 +839,8 @@ export component EditorFormPage inherits Rectangle {
                                 }
                                 VerticalLayout {
                                     horizontal-stretch: 1;
-                                    max-width: 640px;
-                                    preferred-width: 640px;
+                                    max-width: sec.title == "" ? 4000px : 640px;
+                                    preferred-width: sec.title == "" ? 4000px : 640px;
                                     min-width: 0px;
                                     spacing: 18px;
                                     alignment: start;
