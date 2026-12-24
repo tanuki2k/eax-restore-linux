@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
-import { EditorFormPage, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
+import { EditorFormPage, LeaveDialog, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { SubmitPage, SubRow, SubFinding, SubProg } from "submit.slint";
@@ -1870,7 +1870,22 @@ export component App inherits Window {
     in-out property <int> ed-form-tab;
     in-out property <[FormSection]> ed-form-sections;
     in-out property <[FormRow]> ed-form-pinned;
+    // Asking before leaving a profile with unwritten edits; `ed-leave-to` is where the player was heading (-2 the grid, else a screen).
     in-out property <bool> ed-form-leaving;
+    in-out property <int> ed-leave-to: -2;
+    // Submit is sending: leaving now would lose the pull request links.
+    property <bool> nav-locked: root.ed-sub-open && root.ed-sub-step == 2;
+    function go(to: int) {
+        if (root.nav-locked || to == root.screen) {
+            return;
+        }
+        if (root.screen == 2 && root.ed-form-open && root.ed-form-dirty) {
+            root.ed-leave-to = to;
+            root.ed-form-leaving = true;
+        } else {
+            root.screen = to;
+        }
+    }
     in-out property <string> ed-form-tab-note;
     in-out property <string> ed-form-file;
     in-out property <string> ed-form-unsaved;
@@ -2185,7 +2200,7 @@ export component App inherits Window {
                     active: root.screen == 0;
                     rail: root.rail;
                     clicked => {
-                        root.screen = 0;
+                        root.go(0);
                     }
                 }
                 if root.editor-on: NavItem {
@@ -2194,7 +2209,7 @@ export component App inherits Window {
                     active: root.screen == 2;
                     rail: root.rail;
                     clicked => {
-                        root.screen = 2;
+                        root.go(2);
                     }
                 }
                 NavItem {
@@ -2203,7 +2218,7 @@ export component App inherits Window {
                     active: root.screen == 5;
                     rail: root.rail;
                     clicked => {
-                        root.screen = 5;
+                        root.go(5);
                     }
                 }
                 Rectangle {
@@ -2212,7 +2227,7 @@ export component App inherits Window {
                 NavItem {
                     active: root.screen == 1;
                     clicked => {
-                        root.screen = 1;
+                        root.go(1);
                     }
                     label: "Settings";
                     icon: "M10.3 2.5h3.4l.5 2.7 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.8.5v3.4l-2.8.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.8h-3.4l-.5-2.8-1.7-.7-2.3 1.6-2.4-2.4 1.6-2.3-.7-1.7-2.7-.5v-3.4l2.7-.5.7-1.7-1.6-2.3 2.4-2.4 2.3 1.6 1.7-.7zM12 8.8a3.2 3.2 0 100 6.4 3.2 3.2 0 000-6.4z";
@@ -2515,7 +2530,6 @@ export component App inherits Window {
             tab <=> root.ed-form-tab;
             sections: root.ed-form-sections;
             pinned: root.ed-form-pinned;
-            leaving <=> root.ed-form-leaving;
             tab-note: root.ed-form-tab-note;
             file: root.ed-form-file;
             unsaved-text: root.ed-form-unsaved;
@@ -2574,12 +2588,6 @@ export component App inherits Window {
             }
             back => {
                 root.ed-form-back();
-            }
-            leave-anyway => {
-                root.ed-form-leave-anyway();
-            }
-            save-and-leave => {
-                root.ed-form-save-and-leave();
             }
             save => {
                 root.ed-form-save();
@@ -3522,6 +3530,19 @@ export component App inherits Window {
                     }
                 }
             }
+        }
+    }
+    if root.ed-form-leaving: LeaveDialog {
+        width: root.width;
+        height: root.height;
+        cancel => {
+            root.ed-form-leaving = false;
+        }
+        leave => {
+            root.ed-form-leave-anyway();
+        }
+        save => {
+            root.ed-form-save-and-leave();
         }
     }
     if root.cp-open: CoverPicker {

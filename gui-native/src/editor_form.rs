@@ -1099,7 +1099,12 @@ fn save(weak: slint::Weak<App>, then_leave: bool) {
         let _ = weak.upgrade_in_event_loop(move |a| {
             a.set_ed_form_saving(false);
             match result {
-                Err(why) => a.set_ed_form_error(why.into()),
+                Err(why) => {
+                    // Staying put: the page shows why, and the question is over.
+                    a.set_ed_form_leaving(false);
+                    a.set_ed_leave_to(-2);
+                    a.set_ed_form_error(why.into());
+                }
                 Ok(saved) => {
                     // Saved either way (a draft may be unfinished); what is still wrong stays listed.
                     let text = saved.json.clone();
@@ -1263,6 +1268,12 @@ fn close(a: &App) {
     OPEN.with(|c| *c.borrow_mut() = None);
     a.set_ed_form_open(false);
     a.set_ed_form_leaving(false);
+    // A sidebar click that was waiting on the answer goes where it was heading.
+    let to = a.get_ed_leave_to();
+    a.set_ed_leave_to(-2);
+    if to >= 0 {
+        a.set_screen(to);
+    }
 }
 
 pub fn install(app: &App) {
@@ -1401,6 +1412,7 @@ pub fn install(app: &App) {
     app.on_ed_form_back(move || {
         let Some(a) = weak.upgrade() else { return };
         if a.get_ed_form_dirty() {
+            a.set_ed_leave_to(-2);
             a.set_ed_form_leaving(true);
         } else {
             close(&a);

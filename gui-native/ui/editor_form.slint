@@ -1706,6 +1706,46 @@ export component DiscardDialog inherits EdModal {
     }
 }
 
+/// Leaving a profile with edits that aren't written: the web's three answers.
+export component LeaveDialog inherits EdModal {
+    callback leave();
+    callback save();
+    VerticalLayout {
+        spacing: 14px;
+        Text {
+            text: "This profile has changes that haven't been saved.";
+            color: Theme.text;
+            font-size: 17px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Btn {
+                text: "Stay";
+                clicked => {
+                    root.cancel();
+                }
+            }
+            Btn {
+                kind: 3;
+                text: "Leave without saving";
+                clicked => {
+                    root.leave();
+                }
+            }
+            Btn {
+                kind: 1;
+                text: "Save and leave";
+                clicked => {
+                    root.save();
+                }
+            }
+        }
+    }
+}
+
 /// Deleting a profile's file: what goes, what that means, then typing the name, as the web asks.
 export component DeleteDialog inherits EdModal {
     in property <string> name;
@@ -2047,8 +2087,6 @@ export component EditorFormPage inherits Rectangle {
     in-out property <int> tab;
     in property <[FormSection]> sections;
     in property <[FormRow]> pinned;
-    // The player pressed Back with edits that haven't been saved.
-    in-out property <bool> leaving;
     in property <string> tab-note;
     // The bar under the page: the branch, what changed since the last build, and the buttons that act on all of it.
     in property <string> foot-branch;
@@ -2059,8 +2097,6 @@ export component EditorFormPage inherits Rectangle {
     callback rebuild();
     callback submit();
     callback back();
-    callback leave-anyway();
-    callback save-and-leave();
     callback save();
     callback tab-clicked(int);
     callback text-edited(string, string);
@@ -2176,44 +2212,6 @@ export component EditorFormPage inherits Rectangle {
                 background: Theme.line;
             }
         }
-        // Leaving with edits: the web's three answers, in a bar so it needs no dialog of its own.
-        if root.leaving: Rectangle {
-            height: ask.preferred-height + 24px;
-            background: Theme.warn.with-alpha(0.12);
-            ask := HorizontalLayout {
-                padding-left: 28px;
-                padding-right: 28px;
-                padding-top: 12px;
-                padding-bottom: 12px;
-                spacing: 8px;
-                Text {
-                    horizontal-stretch: 1;
-                    text: "This profile has changes that haven't been saved.";
-                    color: Theme.text;
-                    font-size: 14px;
-                    vertical-alignment: center;
-                }
-                Btn {
-                    text: "Leave without saving";
-                    clicked => {
-                        root.leave-anyway();
-                    }
-                }
-                Btn {
-                    text: "Save and leave";
-                    kind: 1;
-                    clicked => {
-                        root.save-and-leave();
-                    }
-                }
-                Btn {
-                    text: "Stay";
-                    clicked => {
-                        root.leaving = false;
-                    }
-                }
-            }
-        }
         if root.load-error != "": Rectangle {
             height: err-text.preferred-height + 24px;
             err-text := Text {
@@ -2299,7 +2297,7 @@ export component EditorFormPage inherits Rectangle {
                     spacing: 16px;
                     Text {
                         horizontal-stretch: 1;
-                        text: "Drafts are kept, but players never get them.";
+                        text: root.move-disabled ? "Write your changes to the file first, or they'll be lost." : "Drafts are kept, but players never get them.";
                         color: Theme.mute;
                         font-size: 12.5px;
                         vertical-alignment: center;
