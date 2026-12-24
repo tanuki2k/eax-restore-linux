@@ -1843,10 +1843,11 @@ fn automatic_cover(weak: slint::Weak<App>) {
     });
 }
 
-/// The Support page's addresses, in the order of its cards: Ko-fi, then PayPal.
-const SUPPORT_PAGES: [&str; 2] = [
+/// The Support page's addresses, in the order of its cards: Ko-fi, PayPal, then the GitHub repository.
+const SUPPORT_PAGES: [&str; 3] = [
     "https://ko-fi.com/tanuki2k",
     "https://www.paypal.com/paypalme/tanuki2k",
+    "https://github.com/tanuki2k/eax-restore-linux",
 ];
 
 static ED_COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -5052,6 +5053,10 @@ mod tests {
     fn the_support_cards_open_the_two_accounts_over_https() {
         assert_eq!(SUPPORT_PAGES[0], "https://ko-fi.com/tanuki2k");
         assert_eq!(SUPPORT_PAGES[1], "https://www.paypal.com/paypalme/tanuki2k");
+        assert_eq!(
+            SUPPORT_PAGES[2],
+            "https://github.com/tanuki2k/eax-restore-linux"
+        );
     }
 
     #[test]

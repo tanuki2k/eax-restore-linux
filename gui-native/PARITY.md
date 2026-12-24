@@ -20,7 +20,7 @@ but nothing is wired to the real backend yet; **todo** not started.
 
 ## Known differences that apply everywhere
 
-- **Scrollbars** use Slint's built-in Fluent one, which can't take the theme colours. A themed one is a custom component, still to build.
+- **Scrollbars** are themed (see Scrollbar below).
 - **Keyboard**: buttons, toggles, tick boxes, chips, the sidebar, the Settings side list, the game page's tabs, links, dropdowns, segmented controls and theme swatches take Tab focus (a brass ring inside the edge, except the game page's tabs, whose focused label goes bold and bright with a quiet underline; the mouse never focuses them). Space and Enter press them; the arrows step a segmented control and a closed dropdown; an open dropdown list takes Up and Down, Space or Enter to pick and Escape to close. The library's and the editor's card grids are one Tab stop: the arrows move between cards (the focused card lifts and is outlined as under the pointer), Page Up, Page Down, Home and End jump, Space or Enter opens a game, and the list scrolls to keep the card in view. Under a pop-up Tab only reaches the pop-up, and under a dialog only the dialog, so it can't wander behind; Escape closes the dialog before the pop-up. Not done: the editor's cards do nothing on Enter yet (the editor has no card action until its form is built), the editor's list rows aren't a Tab stop, each theme swatch is its own Tab stop (about twenty), and nothing has been tested with a screen reader.
 - **Rich text**: a `Text` can't mix bold, links and plain text in one wrapped paragraph. The Welcome dialog's release notes will need their formatting flattened.
 - **Text selection**: labels aren't selectable, so paths and the run log need a read-only text input where copying matters.
@@ -124,4 +124,8 @@ Each patch is a card with labelled Name, Address and "What it does" boxes (an of
 
 ## Support
 
-A sixth Settings section, "Support" (a heart in the side list), with an intro line and two cards, Ko-fi (One-time tip) and PayPal (Donation), each with an Open button that opens the page in the browser. The web GUI has no such page, so this is native only. The addresses are fixed in `main.rs` (`SUPPORT_PAGES`), not passed from the page. The Open buttons weren't pressed in testing.
+A sixth Settings section, "Support" (a heart in the side list), with an intro line and three cards, Ko-fi (One-time tip), PayPal (Donation) and GitHub (Open source). Each has a full-width Open button with a link arrow that opens the page in the browser, and the whole card lights with the Tools tiles' brass ring on hover. The web GUI has no such page, so this is native only. The addresses are fixed in `main.rs` (`SUPPORT_PAGES`), not passed from the page. The Open buttons weren't pressed in testing.
+
+## Scrollbar
+
+Every `ScrollView` in the app is now the wrapper in `common.slint` (Slint's own view with its bar turned off and a themed bar over its right edge: a thin thumb that widens on hover and turns brass while dragged, and a click on the track pages). The three Library and editor lists and the two Tools lists use Slint's `ListView`, which can't be wrapped, so each has the same bar placed beside it. Differences from a native bar: no arrow buttons, and no horizontal bar of ours (a view that scrolls sideways still shows Slint's). The layers diagnostic screen's list keeps Slint's bar.

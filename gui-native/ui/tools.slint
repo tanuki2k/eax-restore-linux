@@ -1,6 +1,6 @@
 // A look-alike of screens/Tools.svelte: the tiles that open each tool. The tools' own tables come next.
-import { ScrollView, ListView } from "std-widgets.slint";
-import { Theme, Ico, Btn, Toggle, Select, TextField, Locks, Segmented, LinkText } from "common.slint";
+import { ListView } from "std-widgets.slint";
+import { Theme, Ico, Btn, Toggle, Select, TextField, Locks, Segmented, LinkText, ScrollView, ThemedBar } from "common.slint";
 
 export struct BulkRow {
     name: string,
@@ -97,6 +97,7 @@ component Tile inherits Rectangle {
     Btn {
         x: 20px;
         y: parent.height - self.height - 20px;
+        width: parent.width - 40px;
         text: "Open";
         force-hover: ta.has-hover;
         clicked => {
@@ -634,21 +635,34 @@ component ManagePage inherits HorizontalLayout {
                     font-size: 14px;
                     horizontal-alignment: center;
                 }
-                ListView {
-                    for item[i] in root.rows: ManageRowView {
-                        item: item;
-                        busy: root.busy;
-                        ticked(on) => {
-                            root.tick(i, on);
-                        }
-                        uninstall => {
-                            root.uninstall-row(i);
-                        }
-                        prefix => {
-                            root.prefix-row(i);
+Rectangle {
+    vertical-stretch: 1;
+    mlist :=                 ListView {
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        width: parent.width;
+        height: parent.height;
+                        for item[i] in root.rows: ManageRowView {
+                            item: item;
+                            busy: root.busy;
+                            ticked(on) => {
+                                root.tick(i, on);
+                            }
+                            uninstall => {
+                                root.uninstall-row(i);
+                            }
+                            prefix => {
+                                root.prefix-row(i);
+                            }
                         }
                     }
-                }
+    ThemedBar {
+        x: parent.width - self.width;
+        height: parent.height;
+        view: mlist.visible-height;
+        total: mlist.content-height;
+        pos <=> mlist.content-y;
+    }
+}
             }
         }
         HorizontalLayout {
@@ -963,30 +977,43 @@ export component ToolsPage inherits Rectangle {
                             font-size: 14px;
                             horizontal-alignment: center;
                         }
-                        ListView {
-                            for item[i] in root.bulk-rows: BulkRowView {
-                                item: item;
-                                mode: root.bulk-mode;
-                                busy: root.bulk-busy;
-                                add-text: root.bulk-add-text;
-                                has-levels: root.bulk-has-levels;
-                                ticked(on) => {
-                                    root.bulk-tick(i, on);
-                                }
-                                flipped => {
-                                    root.bulk-flip(i);
-                                }
-                                added => {
-                                    root.bulk-add(i);
-                                }
-                                level-picked(l) => {
-                                    root.bulk-level(i, l);
-                                }
-                                delete-logs => {
-                                    root.bulk-delete-logs(i);
+Rectangle {
+    vertical-stretch: 1;
+    blist :=                         ListView {
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        width: parent.width;
+        height: parent.height;
+                                for item[i] in root.bulk-rows: BulkRowView {
+                                    item: item;
+                                    mode: root.bulk-mode;
+                                    busy: root.bulk-busy;
+                                    add-text: root.bulk-add-text;
+                                    has-levels: root.bulk-has-levels;
+                                    ticked(on) => {
+                                        root.bulk-tick(i, on);
+                                    }
+                                    flipped => {
+                                        root.bulk-flip(i);
+                                    }
+                                    added => {
+                                        root.bulk-add(i);
+                                    }
+                                    level-picked(l) => {
+                                        root.bulk-level(i, l);
+                                    }
+                                    delete-logs => {
+                                        root.bulk-delete-logs(i);
+                                    }
                                 }
                             }
-                        }
+    ThemedBar {
+        x: parent.width - self.width;
+        height: parent.height;
+        view: blist.visible-height;
+        total: blist.content-height;
+        pos <=> blist.content-y;
+    }
+}
                     }
                 }
                 HorizontalLayout {

@@ -6,7 +6,7 @@ import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
-import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip } from "common.slint";
+import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar } from "common.slint";
 import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
@@ -1289,6 +1289,7 @@ component GameList inherits Rectangle {
             }
         }
         list := ListView {
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
             x: 1px;
             y: 1px;
             width: parent.width - 2px;
@@ -1308,6 +1309,14 @@ component GameList inherits Rectangle {
                     root.card-hovered(key);
                 }
             }
+        }
+        ThemedBar {
+            x: parent.width - self.width;
+            y: list.y;
+            height: list.height;
+            view: list.visible-height;
+            total: list.content-height;
+            pos <=> list.content-y;
         }
     }
 }
@@ -1610,7 +1619,8 @@ component EdGameList inherits Rectangle {
         border-color: Theme.line;
         background: Theme.panel;
         clip: true;
-        ListView {
+        edlist := ListView {
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
             x: 1px;
             y: 1px;
             width: parent.width - 2px;
@@ -1623,6 +1633,14 @@ component EdGameList inherits Rectangle {
                     root.row-clicked(k);
                 }
             }
+        }
+        ThemedBar {
+            x: parent.width - self.width;
+            y: edlist.y;
+            height: edlist.height;
+            view: edlist.visible-height;
+            total: edlist.content-height;
+            pos <=> edlist.content-y;
         }
     }
 }
@@ -1694,6 +1712,7 @@ component CardGrid inherits Rectangle {
     }
     // Full width, so the scrollbar sits at the window's edge as the web page's does; the 28px margin is on the rows.
     list := ListView {
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
         x: 0px;
         y: 4px;
         width: parent.width;
@@ -1720,6 +1739,14 @@ component CardGrid inherits Rectangle {
                 }
             }
         }
+    }
+    ThemedBar {
+        x: parent.width - self.width;
+        y: list.y;
+        height: list.height;
+        view: list.visible-height;
+        total: list.content-height;
+        pos <=> list.content-y;
     }
 }
 

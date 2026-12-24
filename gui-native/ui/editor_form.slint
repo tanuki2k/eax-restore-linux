@@ -1,7 +1,6 @@
 // A look-alike of screens/EditorGame.svelte and components/form/*: one profile open for editing. The rows each tab shows
 // are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
-import { ScrollView } from "std-widgets.slint";
-import { Theme, Ico, RatingIcon, Tip, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented } from "common.slint";
+import { Theme, Ico, RatingIcon, Tip, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented, ScrollView } from "common.slint";
 
 export struct DiffLine {
     // 1 added, 2 removed, 3 unchanged, 4 where a group of changes starts ("Line 90").

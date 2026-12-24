@@ -1,4 +1,4 @@
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView as StdScrollView } from "std-widgets.slint";
 
 // Tokens and the small controls both screens use. Every colour is an in-out property, so a
 // theme is applied by Rust setting them (see apply_theme in main.rs), as themes.css does
@@ -89,6 +89,84 @@ export component KeyRing inherits Rectangle {
     background: transparent;
 }
 
+// The scrollbar, drawn in the app's colours: Slint's own takes its colours from its built-in palette, which the themes can't
+// reach. The view's own bar is turned off and this one sits over its right edge, driven by the view's scroll position.
+export component ThemedBar inherits Rectangle {
+    in property <length> view;
+    in property <length> total;
+    // The view's `content-y`: 0 at the top, negative as it scrolls down.
+    in-out property <length> pos;
+    property <length> range: max(0px, root.total - root.view);
+    property <bool> active: ta.has-hover || ta.pressed;
+    property <bool> dragging;
+    property <length> grab-pos;
+    property <length> grab-y;
+    width: 14px;
+    visible: root.range > 1px;
+    thumb := Rectangle {
+        width: root.active ? 8px : 5px;
+        height: max(32px, min(root.height, root.height * root.view / max(root.total, 1px)));
+        x: parent.width - self.width - 3px;
+        y: root.range > 0px ? (parent.height - self.height) * (-root.pos / root.range) : 0px;
+        border-radius: self.width / 2;
+        background: ta.pressed ? Theme.brass : ta.has-hover ? Theme.dim : Theme.line-strong;
+        animate width, background { duration: 120ms; }
+    }
+    ta := TouchArea {
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                if (self.mouse-y >= thumb.y && self.mouse-y <= thumb.y + thumb.height) {
+                    root.dragging = true;
+                    root.grab-y = self.mouse-y;
+                    root.grab-pos = root.pos;
+                } else {
+                    // A click on the track pages toward it, as a native bar does.
+                    root.dragging = false;
+                    root.pos = min(0px, max(-root.range, root.pos + (self.mouse-y < thumb.y ? root.view : -root.view)));
+                }
+            } else if (e.kind == PointerEventKind.up) {
+                root.dragging = false;
+            }
+        }
+        moved => {
+            if (self.pressed && root.dragging) {
+                root.pos = min(0px, max(-root.range, root.grab-pos - (self.mouse-y - root.grab-y) * root.range / max(1px, root.height - thumb.height)));
+            }
+        }
+    }
+}
+
+// Slint's ScrollView with the themed bar. Same names and properties as the one it wraps, so a page uses it unchanged.
+export component ScrollView inherits Rectangle {
+    in property <bool> enabled: true;
+    in-out property <length> content-y <=> sv.content-y;
+    in-out property <length> content-x <=> sv.content-x;
+    in-out property <length> content-height <=> sv.content-height;
+    in-out property <length> content-width <=> sv.content-width;
+    out property <length> visible-height <=> sv.visible-height;
+    out property <length> visible-width <=> sv.visible-width;
+    min-height: 50px;
+    min-width: 50px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    preferred-height: 100%;
+    preferred-width: 100%;
+    sv := StdScrollView {
+        width: parent.width;
+        height: parent.height;
+        enabled: root.enabled;
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        @children
+    }
+    ThemedBar {
+        x: parent.width - self.width;
+        height: parent.height;
+        view: sv.visible-height;
+        total: sv.content-height;
+        pos <=> sv.content-y;
+    }
+}
+
 export component Btn inherits Rectangle {
     in property <int> tier: 1;
     in property <string> text;
@@ -98,10 +176,12 @@ export component Btn inherits Rectangle {
     in property <string> hint;
     // Shown as hovered while something over it (a tile's touch area) is what the pointer is on.
     in property <bool> force-hover;
+    // A button that opens a page outside the app: a small arrow before its label.
+    in property <bool> link;
     property <bool> lit: (ta.has-hover || root.force-hover) && !root.disabled;
     callback clicked();
     height: 34px;
-    width: label.preferred-width + 28px;
+    width: label.preferred-width + 28px + (root.link ? 18px : 0px);
     border-radius: 8px;
     border-width: 1px;
     border-color: kind == 1 ? Theme.brass : kind == 3 ? Theme.red.with-alpha(0.55) : Theme.line;
@@ -133,7 +213,18 @@ export component Btn inherits Rectangle {
             }
         }
     }
+    if root.link: Ico {
+        d: "M7 17L17 7M8 7h9v9";
+        size: 12px;
+        weight: 2;
+        color: label.color;
+        x: (parent.width - label.preferred-width - 18px) / 2;
+        y: (parent.height - self.height) / 2;
+    }
     label := Text {
+        x: root.link ? (parent.width - self.preferred-width - 18px) / 2 + 18px : 0px;
+        width: root.link ? self.preferred-width : parent.width;
+        height: parent.height;
         text: root.text;
         color: kind == 1 ? Theme.on-accent : kind == 2 ? Theme.warn : kind == 3 ? Theme.red : Theme.text;
         font-size: 13px;

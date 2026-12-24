@@ -1,6 +1,6 @@
 // A look-alike of screens/Settings.svelte and the setting components it holds.
-import { ScrollView, AboutSlint } from "std-widgets.slint";
-import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row, KeyRing, Locks, LinkText } from "common.slint";
+import { AboutSlint } from "std-widgets.slint";
+import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row, KeyRing, Locks, LinkText, ScrollView } from "common.slint";
 
 export struct SettingRow {
     title: string,
@@ -278,7 +278,10 @@ component SupportCard inherits Rectangle {
     in property <string> icon;
     callback open();
     horizontal-stretch: 1;
-    height: lay.preferred-height;
+    // Equal widths whatever each blurb's length.
+    preferred-width: 100px;
+    min-width: 0px;
+    min-height: lay.preferred-height;
     border-radius: 10px;
     border-width: 1px;
     border-color: Theme.line;
@@ -333,14 +336,35 @@ component SupportCard inherits Rectangle {
             font-size: 13.5px;
             wrap: word-wrap;
         }
-        HorizontalLayout {
-            alignment: start;
+        // Pushes the button to the foot, so cards of different heights still line their buttons up.
+        Rectangle {
+            vertical-stretch: 1;
+        }
+        Rectangle {
+            height: 34px;
             Btn {
+                width: parent.width;
                 text: "Open";
+                link: true;
+                force-hover: ta.has-hover;
                 clicked => {
                     root.open();
                 }
             }
+        }
+    }
+    // The Tools tiles' hover: a brass ring, and the whole card is the button.
+    Rectangle {
+        border-radius: 10px;
+        border-width: 2px;
+        border-color: Theme.brass;
+        opacity: ta.has-hover ? 1 : 0;
+        animate opacity { duration: 140ms; }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.open();
         }
     }
 }
@@ -360,7 +384,7 @@ export component SettingsPage inherits Rectangle {
     in property <string> place-error;
     callback open-place(string);
     callback open-releases();
-    // 0 Ko-fi, 1 PayPal; the addresses live in Rust, so the page can't send the app anywhere else.
+    // 0 Ko-fi, 1 PayPal, 2 GitHub; the addresses live in Rust, so the page can't send the app anywhere else.
     callback open-support(int);
     callback show-welcome();
     callback clear-cache();
@@ -770,13 +794,15 @@ export component SettingsPage inherits Rectangle {
                     if root.section == 5: Section {
                         title: "Support the project";
                         Text {
-                            text: "EAXhumed is free. If it has been useful to you, you can support its development with a tip or a donation.";
+                            text: "EAXhumed is free and open source. If it has helped you, a tip goes towards fixing bugs, buying more games to test and building the things people ask for.";
                             color: Theme.mute;
                             font-size: 14px;
                             wrap: word-wrap;
                         }
                         HorizontalLayout {
                             spacing: 16px;
+                            // The page's usual column width, so three cards share it rather than shrinking to their text.
+                            preferred-width: 720px;
                             SupportCard {
                                 tag: "One-time tip";
                                 title: "Ko-fi";
@@ -793,6 +819,15 @@ export component SettingsPage inherits Rectangle {
                                 icon: "M3 7h18v12H3zM3 11h18M7 15h3";
                                 open => {
                                     root.open-support(1);
+                                }
+                            }
+                            SupportCard {
+                                tag: "Open source";
+                                title: "GitHub";
+                                blurb: "Read the code, report a bug or suggest a game.";
+                                icon: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14";
+                                open => {
+                                    root.open-support(2);
                                 }
                             }
                         }
