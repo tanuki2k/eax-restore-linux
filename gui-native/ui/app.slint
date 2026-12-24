@@ -351,6 +351,131 @@ component ToggleButton inherits Rectangle {
 // The card: a frame of line colour around a face, which turns brass, thickens by a pixel
 // and rises on hover. The hover area is the fixed outer box, so the card moving under the
 // pointer can't make it flicker.
+/// The strip over the page when a newer build is out (components/UpdateBanner.svelte).
+component UpdateBanner inherits Rectangle {
+    in property <int> phase;
+    in property <string> label;
+    in property <string> small;
+    in property <float> progress;
+    in property <bool> can-install;
+    callback install();
+    callback cancel();
+    callback restart();
+    callback later();
+    callback notes();
+    height: 46px;
+    background: root.phase == 4 ? Theme.red.with-alpha(0.14) : root.phase == 3 ? Theme.teal-bg : Theme.brass-bg;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: 28px;
+        padding-right: 28px;
+        spacing: 10px;
+        Text {
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            overflow: elide;
+            color: Theme.text;
+            font-size: 14px;
+            text: root.phase == 2 ? "Downloading " + root.label + "…"
+                : root.phase == 3 ? root.label + " is installed. Restart EAXhumed to use it."
+                : root.phase == 4 ? "Couldn't update. Your current version is unchanged."
+                : "A newer version of EAXhumed is out.";
+        }
+        Text {
+            vertical-alignment: center;
+            color: Theme.mute;
+            font-size: 13px;
+            text: root.small;
+        }
+        if root.phase == 2: Rectangle {
+            width: 200px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 8px;
+                    border-radius: 4px;
+                    background: Theme.line;
+                    clip: true;
+                    Rectangle {
+                        x: 0px;
+                        width: root.progress < 0 ? parent.width * 0.35 : parent.width * root.progress;
+                        background: Theme.brass;
+                    }
+                }
+            }
+        }
+        if root.phase == 1 && root.can-install: VerticalLayout {
+            alignment: center;
+            Btn {
+                kind: 1;
+                text: "Update now";
+                clicked => {
+                    root.install();
+                }
+            }
+        }
+        if (root.phase == 1 && !root.can-install) || root.phase == 4: VerticalLayout {
+            alignment: center;
+            Btn {
+                text: "Open the releases page";
+                clicked => {
+                    root.notes();
+                }
+            }
+        }
+        if root.phase == 4 && root.can-install: VerticalLayout {
+            alignment: center;
+            Btn {
+                text: "Try again";
+                clicked => {
+                    root.install();
+                }
+            }
+        }
+        if root.phase == 1: VerticalLayout {
+            alignment: center;
+            Btn {
+                text: "Dismiss";
+                clicked => {
+                    root.later();
+                }
+            }
+        }
+        if root.phase == 2: VerticalLayout {
+            alignment: center;
+            Btn {
+                text: "Cancel";
+                clicked => {
+                    root.cancel();
+                }
+            }
+        }
+        if root.phase == 3: VerticalLayout {
+            alignment: center;
+            Btn {
+                kind: 1;
+                text: "Restart now";
+                clicked => {
+                    root.restart();
+                }
+            }
+            }
+        if root.phase == 3: VerticalLayout {
+            alignment: center;
+            Btn {
+                text: "Later";
+                clicked => {
+                    root.later();
+                }
+            }
+        }
+    }
+}
+
 component CardView inherits Rectangle {
     in property <Card> card;
     in property <length> cw;
@@ -2011,6 +2136,18 @@ export component App inherits Window {
     in-out property <string> ed-alert-intro;
     in-out property <[AlertRow]> ed-alert-rows;
     callback ed-alert-open-row(string);
+    // The update banner: 0 hidden, 1 a newer build is out, 2 downloading, 3 installed (restart), 4 failed.
+    in-out property <int> upd-phase: 0;
+    in-out property <string> upd-label;
+    in-out property <string> upd-small;
+    // 0 to 1 while the total is known, -1 while it isn't.
+    in-out property <float> upd-progress: 0;
+    in-out property <bool> upd-can-install;
+    callback upd-install();
+    callback upd-cancel();
+    callback upd-restart();
+    callback upd-later();
+    callback upd-notes();
     in-out property <bool> ed-form-leaving;
     in-out property <int> ed-leave-to: -2;
     // Submit is sending: leaving now would lose the pull request links.
@@ -2410,172 +2547,176 @@ export component App inherits Window {
             }
         }
 
-        if root.screen == 0: VerticalLayout {
-            // Page header.
-            Rectangle {
-                height: 62px;
-                Rectangle {
-                    y: parent.height - 1px;
-                    height: 1px;
-                    background: Theme.line;
+        VerticalLayout {
+            UpdateBanner {
+                visible: root.upd-phase != 0;
+                height: root.upd-phase != 0 ? 46px : 0px;
+                phase: root.upd-phase;
+                label: root.upd-label;
+                small: root.upd-small;
+                progress: root.upd-progress;
+                can-install: root.upd-can-install;
+                install => {
+                    root.upd-install();
                 }
-                Text {
-                    x: 28px;
-                    height: parent.height;
-                    text: "Library";
-                    color: Theme.text;
-                    font-size: 20px;
-                    font-weight: 600;
-                    vertical-alignment: center;
+                cancel => {
+                    root.upd-cancel();
                 }
-                HorizontalLayout {
-                    padding-right: 28px;
-                    spacing: 10px;
-                    alignment: end;
-                    SearchBox {
-                        text <=> root.query;
-                        placeholder: "Search games";
-                        y: (parent.height - self.height) / 2;
-                        edited(t) => {
-                            root.filter-changed(t);
-                        }
-                    }
-                    IconButton {
-                        tier: 0;
-                        icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
-                        y: (parent.height - self.height) / 2;
-                        spin: root.refreshing;
-                        clicked => {
-                            root.refresh-clicked();
-                        }
-                    }
-                    IconButton {
-                        tier: 0;
-                        icon: "M12 5v14M5 12h14";
-                        y: (parent.height - self.height) / 2;
-                    }
+                restart => {
+                    root.upd-restart();
+                }
+                later => {
+                    root.upd-later();
+                }
+                notes => {
+                    root.upd-notes();
                 }
             }
-
-            // Filter bar: the view chips, then Filters and the grid/list switch.
             Rectangle {
-                height: 66px;
-                HorizontalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
-                    padding-top: 16px;
-                    padding-bottom: 16px;
-                    spacing: 8px;
-                    Chip {
-                        label: "All games " + root.n-all;
-                        icon: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5";
-                        on: root.view == 0;
-                        clicked => {
-                            root.view = 0;
-                            root.view-changed(0);
-                        }
-                    }
-                    Chip {
-                        label: "My library " + root.n-mine;
-                        icon: "M3 5h18v11H3zM8 20h8M12 16v4";
-                        on: root.view == 1;
-                        clicked => {
-                            root.view = 1;
-                            root.view-changed(1);
-                        }
-                    }
-                    Chip {
-                        label: "Patched " + root.n-patched;
-                        icon: "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11";
-                        on: root.view == 2;
-                        clicked => {
-                            root.view = 2;
-                            root.view-changed(2);
-                        }
-                    }
-                    Chip {
-                        label: "Favourites " + root.n-fav;
-                        icon: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z";
-                        on: root.view == 3;
-                        clicked => {
-                            root.view = 3;
-                            root.view-changed(3);
-                        }
-                    }
+                vertical-stretch: 1;
+            if root.screen == 0: VerticalLayout {
+                // Page header.
+                Rectangle {
+                    height: 62px;
                     Rectangle {
-                        horizontal-stretch: 1;
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.line;
                     }
-                    fbtn := FiltersButton {
-                        active: root.f-active;
-                        open: root.filters-open;
-                        clicked => {
-                            root.filters-right = self.absolute-position.x + self.width;
-                            root.filters-y = self.absolute-position.y + self.height + 6px;
-                            root.filters-open = !root.filters-open;
-                        }
+                    Text {
+                        x: 28px;
+                        height: parent.height;
+                        text: "Library";
+                        color: Theme.text;
+                        font-size: 20px;
+                        font-weight: 600;
+                        vertical-alignment: center;
                     }
                     HorizontalLayout {
-                        height: 34px;
-                        ToggleButton {
-                            icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
-                            on: !root.list-layout;
-                            first: true;
-                            clicked => {
-                                root.layout-changed(false);
+                        padding-right: 28px;
+                        spacing: 10px;
+                        alignment: end;
+                        SearchBox {
+                            text <=> root.query;
+                            placeholder: "Search games";
+                            y: (parent.height - self.height) / 2;
+                            edited(t) => {
+                                root.filter-changed(t);
                             }
                         }
-                        ToggleButton {
-                            icon: "M4 6h16M4 12h16M4 18h16";
-                            on: root.list-layout;
+                        IconButton {
+                            tier: 0;
+                            icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
+                            y: (parent.height - self.height) / 2;
+                            spin: root.refreshing;
                             clicked => {
-                                root.layout-changed(true);
+                                root.refresh-clicked();
+                            }
+                        }
+                        IconButton {
+                            tier: 0;
+                            icon: "M12 5v14M5 12h14";
+                            y: (parent.height - self.height) / 2;
+                        }
+                    }
+                }
+
+                // Filter bar: the view chips, then Filters and the grid/list switch.
+                Rectangle {
+                    height: 66px;
+                    HorizontalLayout {
+                        padding-left: 28px;
+                        padding-right: 28px;
+                        padding-top: 16px;
+                        padding-bottom: 16px;
+                        spacing: 8px;
+                        Chip {
+                            label: "All games " + root.n-all;
+                            icon: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5";
+                            on: root.view == 0;
+                            clicked => {
+                                root.view = 0;
+                                root.view-changed(0);
+                            }
+                        }
+                        Chip {
+                            label: "My library " + root.n-mine;
+                            icon: "M3 5h18v11H3zM8 20h8M12 16v4";
+                            on: root.view == 1;
+                            clicked => {
+                                root.view = 1;
+                                root.view-changed(1);
+                            }
+                        }
+                        Chip {
+                            label: "Patched " + root.n-patched;
+                            icon: "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11";
+                            on: root.view == 2;
+                            clicked => {
+                                root.view = 2;
+                                root.view-changed(2);
+                            }
+                        }
+                        Chip {
+                            label: "Favourites " + root.n-fav;
+                            icon: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z";
+                            on: root.view == 3;
+                            clicked => {
+                                root.view = 3;
+                                root.view-changed(3);
+                            }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        fbtn := FiltersButton {
+                            active: root.f-active;
+                            open: root.filters-open;
+                            clicked => {
+                                root.filters-right = self.absolute-position.x + self.width;
+                                root.filters-y = self.absolute-position.y + self.height + 6px;
+                                root.filters-open = !root.filters-open;
+                            }
+                        }
+                        HorizontalLayout {
+                            height: 34px;
+                            ToggleButton {
+                                icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
+                                on: !root.list-layout;
+                                first: true;
+                                clicked => {
+                                    root.layout-changed(false);
+                                }
+                            }
+                            ToggleButton {
+                                icon: "M4 6h16M4 12h16M4 18h16";
+                                on: root.list-layout;
+                                clicked => {
+                                    root.layout-changed(true);
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if root.list-rows.length == 0: Rectangle {
-                height: 40px;
-                Text {
-                    x: 28px;
-                    text: root.refreshing ? "Loading your games…" : "No games match.";
-                    color: Theme.mute;
-                    font-size: 14px;
-                    vertical-alignment: center;
+                if root.list-rows.length == 0: Rectangle {
+                    height: 40px;
+                    Text {
+                        x: 28px;
+                        text: root.refreshing ? "Loading your games…" : "No games match.";
+                        color: Theme.mute;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                    }
                 }
-            }
-            if root.list-layout && root.list-rows.length > 0: GameList {
-                rows: root.list-rows;
-                sort-key: root.sort-key;
-                desc: root.sort-desc;
-                wide: root.width > 1100px;
-                sort-clicked(c) => {
-                    root.sort-clicked(c);
-                }
-                star-clicked(key) => {
-                    root.star-clicked(key);
-                }
-                card-clicked(key) => {
-                    root.card-clicked(key);
-                }
-                card-hovered(key) => {
-                    root.card-hovered(key);
-                }
-            }
-            // The grid, in rows of whole-pixel columns.
-            if !root.list-layout: Rectangle {
-                changed width => {
-                    root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
-                }
-                init => {
-                    root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
-                }
-                CardGrid {
-                    width: parent.width;
-                    height: parent.height;
-                    rows: root.rows;
-                    cw: root.card-w;
+                if root.list-layout && root.list-rows.length > 0: GameList {
+                    rows: root.list-rows;
+                    sort-key: root.sort-key;
+                    desc: root.sort-desc;
+                    wide: root.width > 1100px;
+                    sort-clicked(c) => {
+                        root.sort-clicked(c);
+                    }
                     star-clicked(key) => {
                         root.star-clicked(key);
                     }
@@ -2586,625 +2727,650 @@ export component App inherits Window {
                         root.card-hovered(key);
                     }
                 }
-            }
-        }
-        if root.screen == 2 && root.ed-sub-open: SubmitPage {
-            step: root.ed-sub-step;
-            loading: root.ed-sub-loading;
-            error: root.ed-sub-error;
-            rows: root.ed-sub-rows;
-            needs-ok: root.ed-sub-needs-ok;
-            needs-missing: root.ed-sub-needs-missing;
-            can-swap: root.ed-sub-can-swap;
-            use-browser: root.ed-sub-use-browser;
-            name: root.ed-sub-name;
-            findings: root.ed-sub-findings;
-            ack: root.ed-sub-ack;
-            install: root.ed-sub-install;
-            ids: root.ed-sub-ids;
-            note <=> root.ed-sub-note;
-            progress: root.ed-sub-progress;
-            done-title: root.ed-sub-done-title;
-            retry: root.ed-sub-retry;
-            has-page: root.ed-sub-has-page;
-            page-body: root.ed-sub-page-body;
-            page-replaces: root.ed-sub-page-replaces;
-            page-json: root.ed-sub-page-json;
-            copied: root.ed-sub-copied;
-            next-label: root.ed-sub-next-label;
-            can-next: root.ed-sub-can-next;
-            msg: root.ed-sub-msg;
-            cancel => {
-                root.ed-sub-cancel();
-            }
-            tick(i) => {
-                root.ed-sub-tick(i);
-            }
-            select(i) => {
-                root.ed-sub-select(i);
-            }
-            toggle-ack => {
-                root.ed-sub-toggle-ack();
-            }
-            toggle-install => {
-                root.ed-sub-toggle-install();
-            }
-            toggle-ids => {
-                root.ed-sub-toggle-ids();
-            }
-            note-edited(t) => {
-                root.ed-sub-note-edited(t);
-            }
-            swap => {
-                root.ed-sub-swap();
-            }
-            next => {
-                root.ed-sub-next();
-            }
-            back => {
-                root.ed-sub-back();
-            }
-            retry-failed => {
-                root.ed-sub-retry-failed();
-            }
-            open-github => {
-                root.ed-sub-open-github();
-            }
-            copy => {
-                root.ed-sub-copy();
-            }
-            open-link(i) => {
-                root.ed-sub-open-link(i);
-            }
-        }
-        if root.screen == 2 && root.ed-form-open && !root.ed-sub-open: EditorFormPage {
-            title: root.ed-form-title;
-            draft: root.ed-form-draft;
-            loaded: root.ed-form-loaded;
-            load-error: root.ed-form-error;
-            dirty: root.ed-form-dirty;
-            saving: root.ed-form-saving;
-            note: root.ed-form-note;
-            problems: root.ed-form-problems;
-            tabs: root.ed-form-tabs;
-            tab <=> root.ed-form-tab;
-            sections: root.ed-form-sections;
-            pinned: root.ed-form-pinned;
-            tab-note: root.ed-form-tab-note;
-            file: root.ed-form-file;
-            unsaved-text: root.ed-form-unsaved;
-            view-json: root.ed-form-view-json;
-            json <=> root.ed-form-json;
-            json-error: root.ed-form-json-error;
-            move-label: root.ed-form-move-label;
-            move-disabled: root.ed-form-move-disabled;
-            dialog <=> root.ed-form-dialog;
-            deleting: root.ed-form-deleting;
-            delete-error: root.ed-form-delete-error;
-            diff-same: root.ed-form-diff-same;
-            diff-new: root.ed-form-diff-new;
-            diff-file: root.ed-form-diff-file;
-            diff-added: root.ed-form-diff-added;
-            diff-removed: root.ed-form-diff-removed;
-            diff-widest: root.ed-form-diff-widest;
-            diff: root.ed-form-diff;
-            name-matches(t, p) => {
-                return root.g-name-matches(t, p);
-            }
-            view-picked(i) => {
-                root.ed-form-view-picked(i);
-            }
-            json-edited(t) => {
-                root.ed-form-json-edited(t);
-            }
-            ask-write => {
-                root.ed-form-ask-write();
-            }
-            write => {
-                root.ed-form-write();
-            }
-            discard => {
-                root.ed-form-discard();
-            }
-            delete-profile => {
-                root.ed-form-delete();
-            }
-            move => {
-                root.ed-form-move();
-            }
-            jump(i) => {
-                root.ed-form-jump(i);
-            }
-            foot-branch: root.ed-foot-branch;
-            foot-tools: root.ed-foot-tools;
-            foot-changed: root.ed-foot-changed;
-            foot-stale: root.ed-foot-stale;
-            foot-rebuilding: root.ed-foot-rebuilding;
-            rebuild => {
-                root.ed-foot-rebuild();
-            }
-            submit => {
-                root.ed-foot-submit();
-            }
-            back => {
-                root.ed-form-back();
-            }
-            save => {
-                root.ed-form-save();
-            }
-            tab-clicked(i) => {
-                root.ed-form-tab-clicked(i);
-            }
-            text-edited(p, t) => {
-                root.ed-form-text(p, t);
-            }
-            text2-edited(p, t) => {
-                root.ed-form-text2(p, t);
-            }
-            text3-edited(p, t) => {
-                root.ed-form-text3(p, t);
-            }
-            add(p) => {
-                root.ed-form-add(p);
-            }
-            remove(p) => {
-                root.ed-form-remove(p);
-            }
-            shift(p, d) => {
-                root.ed-form-shift(p, d);
-            }
-            choose(p, id) => {
-                root.ed-form-choose(p, id);
-            }
-            undo(p) => {
-                root.ed-form-undo(p);
-            }
-        }
-        if root.screen == 2 && !root.ed-form-open && !root.ed-sub-open: VerticalLayout {
-            // The tip strip: Banner tone="blue" over the page header, dismissed for good.
-            if !root.ed-banner-hidden: Rectangle {
-                height: 46px;
-                background: Theme.blue-bg;
-                Rectangle {
-                    y: parent.height - 1px;
-                    height: 1px;
-                    background: Theme.blue-line;
-                }
-                HorizontalLayout {
-                    padding-left: 28px;
-                    padding-right: 20px;
-                    spacing: 8px;
-                    Text {
-                        text: "Profile editor";
-                        color: Theme.blue;
-                        font-size: 14px;
-                        font-weight: 600;
-                        vertical-alignment: center;
+                // The grid, in rows of whole-pixel columns.
+                if !root.list-layout: Rectangle {
+                    changed width => {
+                        root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
                     }
-                    Text {
-                        horizontal-stretch: 1;
-                        text: "Changes here edit game profiles. Your installed games aren't touched.";
-                        color: Theme.text;
-                        font-size: 14px;
-                        vertical-alignment: center;
-                        overflow: elide;
+                    init => {
+                        root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
                     }
-                    Rectangle {
-                        width: 30px;
-                        border-radius: 8px;
-                        background: dismiss.has-hover ? Theme.panel2 : transparent;
-                        Text {
-                            text: "✕";
-                            color: dismiss.has-hover ? Theme.text : Theme.mute;
-                            font-size: 13px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                    CardGrid {
+                        width: parent.width;
+                        height: parent.height;
+                        rows: root.rows;
+                        cw: root.card-w;
+                        star-clicked(key) => {
+                            root.star-clicked(key);
                         }
-                        dismiss := TouchArea {
-                            clicked => {
-                                root.ed-banner-hidden = true;
-                            }
+                        card-clicked(key) => {
+                            root.card-clicked(key);
+                        }
+                        card-hovered(key) => {
+                            root.card-hovered(key);
                         }
                     }
                 }
             }
-            Rectangle {
-                height: 62px;
-                Rectangle {
-                    y: parent.height - 1px;
-                    height: 1px;
-                    background: Theme.line;
+            if root.screen == 2 && root.ed-sub-open: SubmitPage {
+                step: root.ed-sub-step;
+                loading: root.ed-sub-loading;
+                error: root.ed-sub-error;
+                rows: root.ed-sub-rows;
+                needs-ok: root.ed-sub-needs-ok;
+                needs-missing: root.ed-sub-needs-missing;
+                can-swap: root.ed-sub-can-swap;
+                use-browser: root.ed-sub-use-browser;
+                name: root.ed-sub-name;
+                findings: root.ed-sub-findings;
+                ack: root.ed-sub-ack;
+                install: root.ed-sub-install;
+                ids: root.ed-sub-ids;
+                note <=> root.ed-sub-note;
+                progress: root.ed-sub-progress;
+                done-title: root.ed-sub-done-title;
+                retry: root.ed-sub-retry;
+                has-page: root.ed-sub-has-page;
+                page-body: root.ed-sub-page-body;
+                page-replaces: root.ed-sub-page-replaces;
+                page-json: root.ed-sub-page-json;
+                copied: root.ed-sub-copied;
+                next-label: root.ed-sub-next-label;
+                can-next: root.ed-sub-can-next;
+                msg: root.ed-sub-msg;
+                cancel => {
+                    root.ed-sub-cancel();
                 }
-                Text {
-                    x: 28px;
-                    height: parent.height;
-                    text: "Profile editor";
-                    color: Theme.text;
-                    font-size: 20px;
-                    font-weight: 600;
-                    vertical-alignment: center;
+                tick(i) => {
+                    root.ed-sub-tick(i);
                 }
-                HorizontalLayout {
-                    padding-right: 28px;
-                    spacing: 10px;
-                    alignment: end;
-                    SearchBox {
-                        text <=> root.ed-query;
-                        placeholder: "Search profiles";
-                        y: (parent.height - self.height) / 2;
-                        edited(t) => {
-                            root.ed-filter-changed(t);
-                        }
-                    }
-                    IconButton {
-                        tier: 0;
-                        icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
-                        y: (parent.height - self.height) / 2;
-                    }
-                    IconButton {
-                        tier: 0;
-                        icon: "M12 5v14M5 12h14";
-                        y: (parent.height - self.height) / 2;
-                    }
+                select(i) => {
+                    root.ed-sub-select(i);
                 }
-            }
-            Rectangle {
-                height: root.ed-wrap ? 106px : 66px;
-                HorizontalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
-                    padding-top: 16px;
-                    padding-bottom: 16px;
-                    spacing: 8px;
-                    VerticalLayout {
-                        spacing: 8px;
-                        alignment: start;
-                        if !root.ed-wrap: EdChips {
-                            from: 0; to: 6;
-                            group: root.ed-group;
-                            n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
-                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft; any-draft: root.ed-any-draft;
-                            picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
-                        }
-                        if root.ed-wrap: EdChips {
-                            from: 0; to: 4;
-                            group: root.ed-group;
-                            n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
-                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft; any-draft: root.ed-any-draft;
-                            picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
-                        }
-                        if root.ed-wrap: EdChips {
-                            from: 4; to: 6;
-                            group: root.ed-group;
-                            n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
-                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft; any-draft: root.ed-any-draft;
-                            picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
-                        }
-                    }
-                    Rectangle {
-                        horizontal-stretch: 1;
-                    }
-                    FiltersButton {
-                        active: root.ed-f-active;
-                        open: root.filters-open;
-                        clicked => {
-                            root.filters-right = self.absolute-position.x + self.width;
-                            root.filters-y = self.absolute-position.y + self.height + 6px;
-                            root.filters-open = !root.filters-open;
-                        }
-                    }
-                    HorizontalLayout {
-                        height: 34px;
-                        ToggleButton {
-                            icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
-                            on: !root.ed-list-layout;
-                            first: true;
-                            clicked => {
-                                root.ed-layout-changed(false);
-                            }
-                        }
-                        ToggleButton {
-                            icon: "M4 6h16M4 12h16M4 18h16";
-                            on: root.ed-list-layout;
-                            clicked => {
-                                root.ed-layout-changed(true);
-                            }
-                        }
-                    }
+                toggle-ack => {
+                    root.ed-sub-toggle-ack();
+                }
+                toggle-install => {
+                    root.ed-sub-toggle-install();
+                }
+                toggle-ids => {
+                    root.ed-sub-toggle-ids();
+                }
+                note-edited(t) => {
+                    root.ed-sub-note-edited(t);
+                }
+                swap => {
+                    root.ed-sub-swap();
+                }
+                next => {
+                    root.ed-sub-next();
+                }
+                back => {
+                    root.ed-sub-back();
+                }
+                retry-failed => {
+                    root.ed-sub-retry-failed();
+                }
+                open-github => {
+                    root.ed-sub-open-github();
+                }
+                copy => {
+                    root.ed-sub-copy();
+                }
+                open-link(i) => {
+                    root.ed-sub-open-link(i);
                 }
             }
-            if root.ed-note != "": HorizontalLayout {
-                padding: 28px;
-                Text {
-                    text: root.ed-note;
-                    color: Theme.mute;
-                    wrap: word-wrap;
+            if root.screen == 2 && root.ed-form-open && !root.ed-sub-open: EditorFormPage {
+                title: root.ed-form-title;
+                draft: root.ed-form-draft;
+                loaded: root.ed-form-loaded;
+                load-error: root.ed-form-error;
+                dirty: root.ed-form-dirty;
+                saving: root.ed-form-saving;
+                note: root.ed-form-note;
+                problems: root.ed-form-problems;
+                tabs: root.ed-form-tabs;
+                tab <=> root.ed-form-tab;
+                sections: root.ed-form-sections;
+                pinned: root.ed-form-pinned;
+                tab-note: root.ed-form-tab-note;
+                file: root.ed-form-file;
+                unsaved-text: root.ed-form-unsaved;
+                view-json: root.ed-form-view-json;
+                json <=> root.ed-form-json;
+                json-error: root.ed-form-json-error;
+                move-label: root.ed-form-move-label;
+                move-disabled: root.ed-form-move-disabled;
+                dialog <=> root.ed-form-dialog;
+                deleting: root.ed-form-deleting;
+                delete-error: root.ed-form-delete-error;
+                diff-same: root.ed-form-diff-same;
+                diff-new: root.ed-form-diff-new;
+                diff-file: root.ed-form-diff-file;
+                diff-added: root.ed-form-diff-added;
+                diff-removed: root.ed-form-diff-removed;
+                diff-widest: root.ed-form-diff-widest;
+                diff: root.ed-form-diff;
+                name-matches(t, p) => {
+                    return root.g-name-matches(t, p);
                 }
-            }
-            if root.ed-list-layout && root.ed-list-rows.length > 0: EdGameList {
-                row-clicked(k) => {
-                    root.ed-open(k);
+                view-picked(i) => {
+                    root.ed-form-view-picked(i);
                 }
-                rows: root.ed-list-rows;
-                sort-key: root.ed-sort-key;
-                desc: root.ed-sort-desc;
-                sort-clicked(c) => {
-                    root.ed-sort-clicked(c);
+                json-edited(t) => {
+                    root.ed-form-json-edited(t);
                 }
-            }
-            if !root.ed-list-layout: Rectangle {
-                changed width => {
-                    root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
+                ask-write => {
+                    root.ed-form-ask-write();
                 }
-                init => {
-                    root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
+                write => {
+                    root.ed-form-write();
                 }
-                CardGrid {
-                    width: parent.width;
-                    height: parent.height;
-                    rows: root.ed-rows;
-                    cw: root.card-w;
-                    card-clicked(k) => {
-                        root.ed-open(k);
-                    }
+                discard => {
+                    root.ed-form-discard();
                 }
-            }
-            if root.ed-list-rows.length == 0 && root.ed-note == "": Rectangle {
-                height: 40px;
-                Text {
-                    x: 28px;
-                    text: "No profiles match.";
-                    color: Theme.mute;
-                    font-size: 14px;
-                    vertical-alignment: center;
+                delete-profile => {
+                    root.ed-form-delete();
                 }
-            }
-            EditorFootBar {
-                branch: root.ed-foot-branch;
-                tools: root.ed-foot-tools;
-                changed: root.ed-foot-changed;
-                stale: root.ed-foot-stale;
-                rebuilding: root.ed-foot-rebuilding;
+                move => {
+                    root.ed-form-move();
+                }
+                jump(i) => {
+                    root.ed-form-jump(i);
+                }
+                foot-branch: root.ed-foot-branch;
+                foot-tools: root.ed-foot-tools;
+                foot-changed: root.ed-foot-changed;
+                foot-stale: root.ed-foot-stale;
+                foot-rebuilding: root.ed-foot-rebuilding;
                 rebuild => {
                     root.ed-foot-rebuild();
                 }
                 submit => {
                     root.ed-foot-submit();
                 }
-            }
-        }
-        if root.screen == 3: VerticalLayout {
-            padding: 24px;
-            spacing: 6px;
-            // Column captions, over the cards, past the label column.
-            HorizontalLayout {
-                height: 34px;
-                padding-left: 170px;
-                for name in ["frame only", "face only", "face + cover", "frame + face + cover", "ring only", "everything"]: Text {
-                    width: 138px;
-                    text: name;
-                    color: Theme.mute;
-                    font-size: 11px;
-                    wrap: word-wrap;
-                    horizontal-alignment: center;
+                back => {
+                    root.ed-form-back();
+                }
+                save => {
+                    root.ed-form-save();
+                }
+                tab-clicked(i) => {
+                    root.ed-form-tab-clicked(i);
+                }
+                text-edited(p, t) => {
+                    root.ed-form-text(p, t);
+                }
+                text2-edited(p, t) => {
+                    root.ed-form-text2(p, t);
+                }
+                text3-edited(p, t) => {
+                    root.ed-form-text3(p, t);
+                }
+                add(p) => {
+                    root.ed-form-add(p);
+                }
+                remove(p) => {
+                    root.ed-form-remove(p);
+                }
+                shift(p, d) => {
+                    root.ed-form-shift(p, d);
+                }
+                choose(p, id) => {
+                    root.ed-form-choose(p, id);
+                }
+                undo(p) => {
+                    root.ed-form-undo(p);
                 }
             }
-            ListView {
-                for row[i] in root.layer-rows: HorizontalLayout {
-                    height: (120px - 4px) * 1.5 + 110px + 14px;
+            if root.screen == 2 && !root.ed-form-open && !root.ed-sub-open: VerticalLayout {
+                // The tip strip: Banner tone="blue" over the page header, dismissed for good.
+                if !root.ed-banner-hidden: Rectangle {
+                    height: 46px;
+                    background: Theme.blue-bg;
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.blue-line;
+                    }
+                    HorizontalLayout {
+                        padding-left: 28px;
+                        padding-right: 20px;
+                        spacing: 8px;
+                        Text {
+                            text: "Profile editor";
+                            color: Theme.blue;
+                            font-size: 14px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: "Changes here edit game profiles. Your installed games aren't touched.";
+                            color: Theme.text;
+                            font-size: 14px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Rectangle {
+                            width: 30px;
+                            border-radius: 8px;
+                            background: dismiss.has-hover ? Theme.panel2 : transparent;
+                            Text {
+                                text: "✕";
+                                color: dismiss.has-hover ? Theme.text : Theme.mute;
+                                font-size: 13px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            dismiss := TouchArea {
+                                clicked => {
+                                    root.ed-banner-hidden = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 62px;
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.line;
+                    }
                     Text {
-                        width: 170px;
-                        text: root.layer-captions[i];
+                        x: 28px;
+                        height: parent.height;
+                        text: "Profile editor";
                         color: Theme.text;
-                        font-size: 13px;
-                        wrap: word-wrap;
+                        font-size: 20px;
+                        font-weight: 600;
                         vertical-alignment: center;
                     }
-                    for c[col] in row.items: LayerCell {
-                        card: c;
-                        frame: col == 0 || col == 3 || col == 5;
-                        face: col == 1 || col == 2 || col == 3 || col == 5;
-                        cover: col == 2 || col == 3 || col == 5;
-                        ring: col == 4 || col == 5;
+                    HorizontalLayout {
+                        padding-right: 28px;
+                        spacing: 10px;
+                        alignment: end;
+                        SearchBox {
+                            text <=> root.ed-query;
+                            placeholder: "Search profiles";
+                            y: (parent.height - self.height) / 2;
+                            edited(t) => {
+                                root.ed-filter-changed(t);
+                            }
+                        }
+                        IconButton {
+                            tier: 0;
+                            icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
+                            y: (parent.height - self.height) / 2;
+                        }
+                        IconButton {
+                            tier: 0;
+                            icon: "M12 5v14M5 12h14";
+                            y: (parent.height - self.height) / 2;
+                        }
+                    }
+                }
+                Rectangle {
+                    height: root.ed-wrap ? 106px : 66px;
+                    HorizontalLayout {
+                        padding-left: 28px;
+                        padding-right: 28px;
+                        padding-top: 16px;
+                        padding-bottom: 16px;
+                        spacing: 8px;
+                        VerticalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            if !root.ed-wrap: EdChips {
+                                from: 0; to: 6;
+                                group: root.ed-group;
+                                n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
+                                n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft; any-draft: root.ed-any-draft;
+                                picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
+                            }
+                            if root.ed-wrap: EdChips {
+                                from: 0; to: 4;
+                                group: root.ed-group;
+                                n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
+                                n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft; any-draft: root.ed-any-draft;
+                                picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
+                            }
+                            if root.ed-wrap: EdChips {
+                                from: 4; to: 6;
+                                group: root.ed-group;
+                                n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
+                                n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft; any-draft: root.ed-any-draft;
+                                picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
+                            }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        FiltersButton {
+                            active: root.ed-f-active;
+                            open: root.filters-open;
+                            clicked => {
+                                root.filters-right = self.absolute-position.x + self.width;
+                                root.filters-y = self.absolute-position.y + self.height + 6px;
+                                root.filters-open = !root.filters-open;
+                            }
+                        }
+                        HorizontalLayout {
+                            height: 34px;
+                            ToggleButton {
+                                icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
+                                on: !root.ed-list-layout;
+                                first: true;
+                                clicked => {
+                                    root.ed-layout-changed(false);
+                                }
+                            }
+                            ToggleButton {
+                                icon: "M4 6h16M4 12h16M4 18h16";
+                                on: root.ed-list-layout;
+                                clicked => {
+                                    root.ed-layout-changed(true);
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.ed-note != "": HorizontalLayout {
+                    padding: 28px;
+                    Text {
+                        text: root.ed-note;
+                        color: Theme.mute;
+                        wrap: word-wrap;
+                    }
+                }
+                if root.ed-list-layout && root.ed-list-rows.length > 0: EdGameList {
+                    row-clicked(k) => {
+                        root.ed-open(k);
+                    }
+                    rows: root.ed-list-rows;
+                    sort-key: root.ed-sort-key;
+                    desc: root.ed-sort-desc;
+                    sort-clicked(c) => {
+                        root.ed-sort-clicked(c);
+                    }
+                }
+                if !root.ed-list-layout: Rectangle {
+                    changed width => {
+                        root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
+                    }
+                    init => {
+                        root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
+                    }
+                    CardGrid {
+                        width: parent.width;
+                        height: parent.height;
+                        rows: root.ed-rows;
+                        cw: root.card-w;
+                        card-clicked(k) => {
+                            root.ed-open(k);
+                        }
+                    }
+                }
+                if root.ed-list-rows.length == 0 && root.ed-note == "": Rectangle {
+                    height: 40px;
+                    Text {
+                        x: 28px;
+                        text: "No profiles match.";
+                        color: Theme.mute;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                    }
+                }
+                EditorFootBar {
+                    branch: root.ed-foot-branch;
+                    tools: root.ed-foot-tools;
+                    changed: root.ed-foot-changed;
+                    stale: root.ed-foot-stale;
+                    rebuilding: root.ed-foot-rebuilding;
+                    rebuild => {
+                        root.ed-foot-rebuild();
+                    }
+                    submit => {
+                        root.ed-foot-submit();
                     }
                 }
             }
-        }
-        if root.screen == 5: ToolsPage {
-            tool <=> root.tools-tool;
-            mg-rows: root.mg-rows;
-            mg-empty: root.mg-empty;
-            mg-note: root.mg-note;
-            mg-busy: root.mg-busy;
-            mg-summary: root.mg-summary;
-            mg-confirming: root.mg-confirming;
-            mg-confirm-text: root.mg-confirm-text;
-            mg-uninstall-text: root.mg-uninstall-text;
-            mg-can-uninstall: root.mg-can-uninstall;
-            mg-all-ticked: root.mg-all-ticked;
-            mg-can-pick-all: root.mg-can-pick-all;
-            mg-launcher-options: root.mg-launcher-options;
-            mg-sort: root.mg-sort;
-            mg-descending: root.mg-descending;
-            mg-tips: root.mg-tips;
-            mg-filter <=> root.mg-filter;
-            mg-launcher <=> root.mg-launcher;
-            mg-query(a0) => {
-                root.mg-query(a0);
+            if root.screen == 3: VerticalLayout {
+                padding: 24px;
+                spacing: 6px;
+                // Column captions, over the cards, past the label column.
+                HorizontalLayout {
+                    height: 34px;
+                    padding-left: 170px;
+                    for name in ["frame only", "face only", "face + cover", "frame + face + cover", "ring only", "everything"]: Text {
+                        width: 138px;
+                        text: name;
+                        color: Theme.mute;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                }
+                ListView {
+                    for row[i] in root.layer-rows: HorizontalLayout {
+                        height: (120px - 4px) * 1.5 + 110px + 14px;
+                        Text {
+                            width: 170px;
+                            text: root.layer-captions[i];
+                            color: Theme.text;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+                        for c[col] in row.items: LayerCell {
+                            card: c;
+                            frame: col == 0 || col == 3 || col == 5;
+                            face: col == 1 || col == 2 || col == 3 || col == 5;
+                            cover: col == 2 || col == 3 || col == 5;
+                            ring: col == 4 || col == 5;
+                        }
+                    }
+                }
             }
-            mg-filter-picked(a0) => {
-                root.mg-filter-picked(a0);
+            if root.screen == 5: ToolsPage {
+                tool <=> root.tools-tool;
+                mg-rows: root.mg-rows;
+                mg-empty: root.mg-empty;
+                mg-note: root.mg-note;
+                mg-busy: root.mg-busy;
+                mg-summary: root.mg-summary;
+                mg-confirming: root.mg-confirming;
+                mg-confirm-text: root.mg-confirm-text;
+                mg-uninstall-text: root.mg-uninstall-text;
+                mg-can-uninstall: root.mg-can-uninstall;
+                mg-all-ticked: root.mg-all-ticked;
+                mg-can-pick-all: root.mg-can-pick-all;
+                mg-launcher-options: root.mg-launcher-options;
+                mg-sort: root.mg-sort;
+                mg-descending: root.mg-descending;
+                mg-tips: root.mg-tips;
+                mg-filter <=> root.mg-filter;
+                mg-launcher <=> root.mg-launcher;
+                mg-query(a0) => {
+                    root.mg-query(a0);
+                }
+                mg-filter-picked(a0) => {
+                    root.mg-filter-picked(a0);
+                }
+                mg-launcher-picked(a0) => {
+                    root.mg-launcher-picked(a0);
+                }
+                mg-sort-clicked(a0) => {
+                    root.mg-sort-clicked(a0);
+                }
+                mg-refresh => {
+                    root.mg-refresh();
+                }
+                mg-tick(a0, a1) => {
+                    root.mg-tick(a0, a1);
+                }
+                mg-pick-all(a0) => {
+                    root.mg-pick-all(a0);
+                }
+                mg-uninstall-row(a0) => {
+                    root.mg-uninstall-row(a0);
+                }
+                mg-prefix-row(a0) => {
+                    root.mg-prefix-row(a0);
+                }
+                mg-go => {
+                    root.mg-go();
+                }
+                mg-confirm => {
+                    root.mg-confirm();
+                }
+                mg-cancel => {
+                    root.mg-cancel();
+                }
+                mg-dismiss => {
+                    root.mg-dismiss();
+                }
+                bulk-lead: root.bulk-lead;
+                bulk-empty: root.bulk-empty;
+                bulk-error: root.bulk-error;
+                bulk-rows: root.bulk-rows;
+                bulk-cards: root.bulk-cards;
+                bulk-mode: root.bulk-mode;
+                bulk-busy: root.bulk-busy;
+                bulk-summary: root.bulk-summary;
+                bulk-apply: root.bulk-apply;
+                bulk-can-apply: root.bulk-can-apply;
+                bulk-switch-all: root.bulk-switch-all;
+                bulk-add-text: root.bulk-add-text;
+                bulk-has-levels: root.bulk-has-levels;
+                bulk-game-header: root.bulk-game-header;
+                bulk-filter-options: root.bulk-filter-options;
+                bulk-note: root.bulk-note;
+                bulk-delete-all: root.bulk-delete-all;
+                bulk-level(i, l) => {
+                    root.bulk-level(i, l);
+                }
+                bulk-delete-logs(i) => {
+                    root.bulk-delete-logs(i);
+                }
+                bulk-all-ticked: root.bulk-all-ticked;
+                bulk-can-pick-all: root.bulk-can-pick-all;
+                bulk-filter <=> root.bulk-filter;
+                bulk-by-state: root.bulk-by-state;
+                bulk-descending: root.bulk-descending;
+                tool-opened(i) => {
+                    root.tool-opened(i);
+                }
+                tool-closed => {
+                    root.tool-closed();
+                }
+                bulk-filter-picked(i) => {
+                    root.bulk-filter-picked(i);
+                }
+                bulk-query(t) => {
+                    root.bulk-query(t);
+                }
+                bulk-sort(c) => {
+                    root.bulk-sort(c);
+                }
+                bulk-refresh => {
+                    root.bulk-refresh();
+                }
+                bulk-tick(i, on) => {
+                    root.bulk-tick(i, on);
+                }
+                bulk-flip(i) => {
+                    root.bulk-flip(i);
+                }
+                bulk-add(i) => {
+                    root.bulk-add(i);
+                }
+                bulk-pick-all(on) => {
+                    root.bulk-pick-all(on);
+                }
+                bulk-switch-all-clicked => {
+                    root.bulk-switch-all-clicked();
+                }
+                bulk-apply-clicked => {
+                    root.bulk-apply-clicked();
+                }
             }
-            mg-launcher-picked(a0) => {
-                root.mg-launcher-picked(a0);
+            if root.screen == 1: SettingsPage {
+                page-width: root.width - (root.rail ? 72px : 232px);
+                section <=> root.settings-section;
+                library-rows: root.library-rows;
+                build-rows: root.build-rows;
+                looking-up: root.looking-up-builds;
+                install-rows: root.install-rows;
+                sources: root.sources;
+                dark-themes: root.dark-themes;
+                light-themes: root.light-themes;
+                cache-path: root.cache-path;
+                cache-items: root.cache-items;
+                cache-total: root.cache-total;
+                cache-note: root.cache-note;
+                art-note <=> root.art-note;
+                editor-on <=> root.editor-on;
+                use-clone <=> root.use-clone;
+                clone-path <=> root.clone-path;
+                editor-note: root.editor-note;
+                editor-error: root.editor-error;
+                updating: root.editor-updating;
+                editor-toggled(on) => {
+                    root.editor-toggled(on);
+                }
+                clone-toggled(on) => {
+                    root.clone-toggled(on);
+                }
+                clone-set(p) => {
+                    root.clone-set(p);
+                }
+                browse-clone => {
+                    root.browse-clone();
+                }
+                update-profiles => {
+                    root.update-profiles();
+                }
+                art-error: root.art-error;
+                key-saved <=> root.art-key-saved;
+                save-key(k) => {
+                    root.save-art-key(k);
+                }
+                remove-key => {
+                    root.remove-art-key();
+                }
+                open-key-page => {
+                    root.open-key-page();
+                }
+                place-error: root.place-error;
+                open-place(p) => {
+                    root.open-place(p);
+                }
+                open-releases => {
+                    root.open-releases();
+                }
+                show-welcome => {
+                    root.show-welcome();
+                }
+                clear-cache => {
+                    root.clear-cache();
+                }
+                version: root.version;
+                picked(r, o) => {
+                    root.setting-picked(r, o);
+                }
+                source-toggled(i) => {
+                    root.source-toggled(i);
+                }
+                theme-picked(i) => {
+                    root.theme-picked(i);
+                }
+                reset => {
+                    root.settings-reset();
+                }
             }
-            mg-sort-clicked(a0) => {
-                root.mg-sort-clicked(a0);
-            }
-            mg-refresh => {
-                root.mg-refresh();
-            }
-            mg-tick(a0, a1) => {
-                root.mg-tick(a0, a1);
-            }
-            mg-pick-all(a0) => {
-                root.mg-pick-all(a0);
-            }
-            mg-uninstall-row(a0) => {
-                root.mg-uninstall-row(a0);
-            }
-            mg-prefix-row(a0) => {
-                root.mg-prefix-row(a0);
-            }
-            mg-go => {
-                root.mg-go();
-            }
-            mg-confirm => {
-                root.mg-confirm();
-            }
-            mg-cancel => {
-                root.mg-cancel();
-            }
-            mg-dismiss => {
-                root.mg-dismiss();
-            }
-            bulk-lead: root.bulk-lead;
-            bulk-empty: root.bulk-empty;
-            bulk-error: root.bulk-error;
-            bulk-rows: root.bulk-rows;
-            bulk-cards: root.bulk-cards;
-            bulk-mode: root.bulk-mode;
-            bulk-busy: root.bulk-busy;
-            bulk-summary: root.bulk-summary;
-            bulk-apply: root.bulk-apply;
-            bulk-can-apply: root.bulk-can-apply;
-            bulk-switch-all: root.bulk-switch-all;
-            bulk-add-text: root.bulk-add-text;
-            bulk-has-levels: root.bulk-has-levels;
-            bulk-game-header: root.bulk-game-header;
-            bulk-filter-options: root.bulk-filter-options;
-            bulk-note: root.bulk-note;
-            bulk-delete-all: root.bulk-delete-all;
-            bulk-level(i, l) => {
-                root.bulk-level(i, l);
-            }
-            bulk-delete-logs(i) => {
-                root.bulk-delete-logs(i);
-            }
-            bulk-all-ticked: root.bulk-all-ticked;
-            bulk-can-pick-all: root.bulk-can-pick-all;
-            bulk-filter <=> root.bulk-filter;
-            bulk-by-state: root.bulk-by-state;
-            bulk-descending: root.bulk-descending;
-            tool-opened(i) => {
-                root.tool-opened(i);
-            }
-            tool-closed => {
-                root.tool-closed();
-            }
-            bulk-filter-picked(i) => {
-                root.bulk-filter-picked(i);
-            }
-            bulk-query(t) => {
-                root.bulk-query(t);
-            }
-            bulk-sort(c) => {
-                root.bulk-sort(c);
-            }
-            bulk-refresh => {
-                root.bulk-refresh();
-            }
-            bulk-tick(i, on) => {
-                root.bulk-tick(i, on);
-            }
-            bulk-flip(i) => {
-                root.bulk-flip(i);
-            }
-            bulk-add(i) => {
-                root.bulk-add(i);
-            }
-            bulk-pick-all(on) => {
-                root.bulk-pick-all(on);
-            }
-            bulk-switch-all-clicked => {
-                root.bulk-switch-all-clicked();
-            }
-            bulk-apply-clicked => {
-                root.bulk-apply-clicked();
-            }
-        }
-        if root.screen == 1: SettingsPage {
-            page-width: root.width - (root.rail ? 72px : 232px);
-            section <=> root.settings-section;
-            library-rows: root.library-rows;
-            build-rows: root.build-rows;
-            looking-up: root.looking-up-builds;
-            install-rows: root.install-rows;
-            sources: root.sources;
-            dark-themes: root.dark-themes;
-            light-themes: root.light-themes;
-            cache-path: root.cache-path;
-            cache-items: root.cache-items;
-            cache-total: root.cache-total;
-            cache-note: root.cache-note;
-            art-note <=> root.art-note;
-            editor-on <=> root.editor-on;
-            use-clone <=> root.use-clone;
-            clone-path <=> root.clone-path;
-            editor-note: root.editor-note;
-            editor-error: root.editor-error;
-            updating: root.editor-updating;
-            editor-toggled(on) => {
-                root.editor-toggled(on);
-            }
-            clone-toggled(on) => {
-                root.clone-toggled(on);
-            }
-            clone-set(p) => {
-                root.clone-set(p);
-            }
-            browse-clone => {
-                root.browse-clone();
-            }
-            update-profiles => {
-                root.update-profiles();
-            }
-            art-error: root.art-error;
-            key-saved <=> root.art-key-saved;
-            save-key(k) => {
-                root.save-art-key(k);
-            }
-            remove-key => {
-                root.remove-art-key();
-            }
-            open-key-page => {
-                root.open-key-page();
-            }
-            place-error: root.place-error;
-            open-place(p) => {
-                root.open-place(p);
-            }
-            open-releases => {
-                root.open-releases();
-            }
-            show-welcome => {
-                root.show-welcome();
-            }
-            clear-cache => {
-                root.clear-cache();
-            }
-            version: root.version;
-            picked(r, o) => {
-                root.setting-picked(r, o);
-            }
-            source-toggled(i) => {
-                root.source-toggled(i);
-            }
-            theme-picked(i) => {
-                root.theme-picked(i);
-            }
-            reset => {
-                root.settings-reset();
             }
         }
     }

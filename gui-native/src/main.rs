@@ -40,6 +40,7 @@ mod run_page;
 mod status_box;
 mod submit_flow;
 mod themes;
+mod update_flow;
 mod welcome;
 use themes::{T, THEMES};
 
@@ -3741,6 +3742,7 @@ fn main() {
 
     editor_form::install(&app);
     submit_flow::install(&app);
+    update_flow::install(&app);
     // Read the profiles, then look for covers the profiles don't have yet (once a session, as the web's editor does).
     load_editor(app.as_weak());
     check_ed_covers(app.as_weak());

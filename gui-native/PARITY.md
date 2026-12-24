@@ -85,3 +85,7 @@ and can move or be removed. Official patches (Sideloaded) are not here yet.
 - **Marks and icons:** every schema-required field shows a red star; an edited input, dropdown or paragraph gets the brass outline and fill; the header counts unsaved fields ("3 unsaved"); Undo sits right after the heading; counters sit beside the box, centred on it; the tab bar and the Game settings picker have the web's icons; a help mark answers over its whole disc and shows the help cursor. A fold with something set opens by itself and can be closed again.
 - **Not yet:** the side preview and JSON view, move to drafts or database, delete, the cover picker, the rebuild
   frame, Submit.
+
+## Update banner
+
+A strip over every screen, ported from `UpdateBanner.svelte`: a newer build is out (Update now or Open the releases page, Dismiss), downloading (size, bar, Cancel), installed (Restart now, Later), and a failure (Try again, Open the releases page). It uses `gui-backend`'s `update`, so the check, the download and the swap are the web's; the dismissed build is remembered in `gui-native.json` (`update_dismissed`). Not exercised against a real release: the download, the swap and the restart (scripted snapshots only).
