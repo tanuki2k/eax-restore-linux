@@ -1967,9 +1967,11 @@ fn regroup_ed(app: &App) {
                     meta: SharedString::from(p.meta.as_str()),
                     via: SharedString::from(p.via.as_str()),
                     rating: p.rating,
-                    has_cover: ed_list_cover(i).is_some(),
+                    has_cover: ed_cover(i, false).is_some(),
                     muted: p.draft,
-                    cover: ed_list_cover(i).map(Image::from_rgba8).unwrap_or_default(),
+                    cover: ed_cover(i, false)
+                        .map(Image::from_rgba8)
+                        .unwrap_or_default(),
                     grad_a: hsl(i.hue, 0.30, 0.22),
                     grad_b: hsl(i.hue, 0.35, 0.09),
                     ..Default::default()
@@ -2002,9 +2004,9 @@ fn regroup_ed(app: &App) {
                     draft: p.state == 4,
                     changed: p.state == 2,
                     not_built: p.state == 3,
-                    has_cover: i.cover.is_some(),
+                    has_cover: ed_cover(i, true).is_some(),
                     muted: p.draft,
-                    cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
+                    cover: ed_cover(i, true).map(Image::from_rgba8).unwrap_or_default(),
                     grad_a: hsl(i.hue, 0.30, 0.22),
                     grad_b: hsl(i.hue, 0.35, 0.09),
                 }
@@ -2022,8 +2024,11 @@ fn regroup_ed(app: &App) {
     });
 }
 
-/// A profile's row cover in the list: its game's icon when the store has one, else its poster.
-fn ed_list_cover(i: &EdItem) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+/// What a profile's card draws: its poster, or in the list its game's icon when the store has one.
+fn ed_cover(i: &EdItem, list: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    if !list {
+        return i.cover.clone();
+    }
     let p = &i.profile;
     let path = ICON_PATHS.with(|c| {
         c.borrow_mut()
@@ -5031,6 +5036,33 @@ mod tests {
             starred.iter().all(|p| !opened.contains(p)),
             "a click on the star also opened the page"
         );
+    }
+
+    #[test]
+    fn only_a_list_swaps_the_poster_for_the_icon() {
+        let dir = std::env::temp_dir().join(format!("eax-native-icon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let icon = dir.join("icon.png");
+        image::save_buffer(&icon, &[200u8; 4 * 4 * 3], 4, 4, image::ColorType::Rgb8).unwrap();
+        let poster = SharedPixelBuffer::<Rgba8Pixel>::new(2, 3);
+        let item = Item {
+            meta: Meta {
+                icon: Some(icon),
+                ..Meta::default()
+            },
+            cover: Some(poster),
+        };
+        // The grid keeps the poster (2x3); the list shows the icon, which isn't that size.
+        let size = |b: Option<SharedPixelBuffer<Rgba8Pixel>>| b.map(|b| (b.width(), b.height()));
+        assert_eq!(size(shown_cover(&item, false)), Some((2, 3)));
+        assert_ne!(size(shown_cover(&item, true)), Some((2, 3)));
+        // A game with no icon keeps its poster in the list too.
+        let plain = Item {
+            meta: Meta::default(),
+            cover: item.cover.clone(),
+        };
+        assert_eq!(size(shown_cover(&plain, true)), Some((2, 3)));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
