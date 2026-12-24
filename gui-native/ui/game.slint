@@ -1877,6 +1877,8 @@ export component GamePage inherits Rectangle {
     callback patch-clicked(int);
     callback source-clicked(int);
 
+    // The height that shows the whole rail under the header (0 when the rail sits under the tabs instead), for the pop-up to size itself by.
+    in-out property <length> rail-height: 0px;
     property <bool> about-empty: root.description == "" && root.store-details == "" && root.delisted == "" && root.notes == "" && !root.has-official && !root.has-community;
 
     VerticalLayout {
@@ -2386,6 +2388,13 @@ export component GamePage inherits Rectangle {
             width: 320px + 28px;
             content-width: 320px + 28px;
             content-height: rl.preferred-height + 48px;
+            property <length> need: rl.preferred-height + 48px;
+            init => {
+                root.rail-height = 62px + self.need;
+            }
+            changed need => {
+                root.rail-height = 62px + self.need;
+            }
             rl := Rail {
                 x: 0px;
                 y: 24px;
