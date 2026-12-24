@@ -1748,6 +1748,8 @@ export component App inherits Window {
     callback open-place(string);
     callback open-releases();
     callback clear-cache();
+    // The Cache section was opened: its sizes are counted afresh, since downloads change them while the app runs.
+    callback cache-opened();
     callback show-welcome();
     callback welcome-close();
     callback welcome-notes();
@@ -1792,6 +1794,16 @@ export component App inherits Window {
     // The window was closed during a run.
     in-out property <bool> g-close-blocked;
     in-out property <int> settings-section: 0;
+    changed settings-section => {
+        if (self.settings-section == 3 && self.screen == 1) {
+            self.cache-opened();
+        }
+    }
+    changed screen => {
+        if (self.settings-section == 3 && self.screen == 1) {
+            self.cache-opened();
+        }
+    }
     in property <[SettingRow]> library-rows;
     in property <[SettingRow]> build-rows;
     in-out property <bool> looking-up-builds;

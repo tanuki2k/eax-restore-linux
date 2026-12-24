@@ -2232,7 +2232,10 @@ fn swatch_models(app: &App) {
 
 /// What the app keeps in its cache and how big each part is, as the backend counts it (the same list Clear cache empties).
 fn cache_models(app: &App, home: &Path) {
-    let info = backend::cache::info(home);
+    cache_show(app, &backend::cache::info(home));
+}
+
+fn cache_show(app: &App, info: &backend::cache::Info) {
     app.set_cache_path(SharedString::from(info.path.as_str()));
     app.set_cache_total(SharedString::from(cache_page::format_bytes(
         info.items.iter().map(|i| i.bytes).sum(),
@@ -4434,6 +4437,15 @@ fn main() {
                     }
                 }
             });
+        });
+    });
+    let weak = app.as_weak();
+    app.on_cache_opened(move || {
+        // Counting walks the covers folder, so it runs off the window's thread.
+        let weak = weak.clone();
+        std::thread::spawn(move || {
+            let info = backend::cache::info(&home());
+            let _ = weak.upgrade_in_event_loop(move |a| cache_show(&a, &info));
         });
     });
     let weak = app.as_weak();
