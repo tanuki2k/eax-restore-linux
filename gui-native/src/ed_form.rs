@@ -587,15 +587,28 @@ impl Row {
 
 /// The schema's description of the field at `keys`, following `$ref`s, a list's items and a map's values.
 pub fn describe(schema: &Value, keys: &[&str]) -> String {
-    fn resolve<'a>(schema: &'a Value, n: &'a Value) -> &'a Value {
-        n.get("$ref")
-            .and_then(Value::as_str)
-            .and_then(|r| schema.pointer(r.trim_start_matches('#')))
-            .unwrap_or(n)
-    }
+    let Some(cur) = schema_node(schema, keys) else {
+        return String::new();
+    };
+    [cur, resolve_ref(schema, cur)]
+        .iter()
+        .find_map(|n| n.get("description").and_then(Value::as_str))
+        .unwrap_or("")
+        .to_string()
+}
+
+fn resolve_ref<'a>(schema: &'a Value, n: &'a Value) -> &'a Value {
+    n.get("$ref")
+        .and_then(Value::as_str)
+        .and_then(|r| schema.pointer(r.trim_start_matches('#')))
+        .unwrap_or(n)
+}
+
+/// The schema node for the field at `keys`, following `$ref`s, a list's items and a map's values.
+fn schema_node<'a>(schema: &'a Value, keys: &[&str]) -> Option<&'a Value> {
     let mut cur = schema;
     for k in keys {
-        let node = resolve(schema, cur);
+        let node = resolve_ref(schema, cur);
         cur = if let Some(p) = node.pointer(&format!("/properties/{k}")) {
             p
         } else if k.parse::<usize>().is_ok() && node.get("items").is_some() {
@@ -606,14 +619,23 @@ pub fn describe(schema: &Value, keys: &[&str]) -> String {
         {
             &node["additionalProperties"]
         } else {
-            return String::new();
+            return None;
         };
     }
-    [cur, resolve(schema, cur)]
-        .iter()
-        .find_map(|n| n.get("description").and_then(Value::as_str))
-        .unwrap_or("")
-        .to_string()
+    Some(cur)
+}
+
+/// Whether the schema lists the field at `keys` among its parent's required properties.
+pub fn is_required(schema: &Value, keys: &[&str]) -> bool {
+    let Some((last, parent)) = keys.split_last() else {
+        return false;
+    };
+    schema_node(schema, parent).is_some_and(|p| {
+        resolve_ref(schema, p)
+            .get("required")
+            .and_then(Value::as_array)
+            .is_some_and(|r| r.iter().any(|x| x.as_str() == Some(last)))
+    })
 }
 
 /// The schema's `maxLength` for a property, when it has one (following a `$ref`).
@@ -747,7 +769,7 @@ fn text_row(
     r.value = text_at(game, keys);
     r.error = error_for(errors, &r.path);
     r.edited = differs(game, saved, &path);
-    r.required = keys == ["name"];
+    r.required = is_required(schema, keys);
     r.max = max_length(schema, keys);
     r.help = describe(schema, keys);
     r
@@ -1303,6 +1325,7 @@ fn list_rows(
     head.label = label.into();
     head.hint = hint.into();
     head.help = describe(v.schema, keys);
+    head.required = is_required(v.schema, keys);
     head.edited = differs(v.game, v.saved, &list);
     let mut rows = vec![head];
     for (i, item) in items.iter().enumerate() {
@@ -1331,15 +1354,20 @@ fn list_rows(
 /// What a fold shows when it's open, and its closed words.
 fn fold_row(v: &View, store: &str, name: &str, shut: &str, set: bool) -> (Row, bool) {
     let ptr = format!("{}/{name}", pointer(&path_of(&["stores", store])));
-    let open = set || v.revealed.contains(&ptr);
+    let open = fold_open(v.revealed, &ptr, set);
     let mut fold = Row::new(Kind::Fold);
     fold.path = ptr;
     fold.label = if set { "Set for this store" } else { shut }.into();
     fold.value = if open { "open".into() } else { String::new() };
-    if set {
-        fold.placeholder = "locked".into();
-    }
     (fold, open)
+}
+
+/// Whether a fold shows its fields: one with something set opens by itself, as the web's does, and can still be closed.
+fn fold_open(revealed: &HashSet<String>, ptr: &str, set: bool) -> bool {
+    if revealed.contains(&format!("{ptr}/shut")) {
+        return false;
+    }
+    set || revealed.contains(ptr)
 }
 
 fn store_has(store: &str, key: &str) -> bool {
@@ -1947,6 +1975,7 @@ pub fn game_rows(v: &View) -> Vec<Row> {
         let mut label = Row::new(Kind::Label);
         label.label = "Where to look".into();
         label.help = describe(v.schema, &[base[0], base[1], base[2], "locations"]);
+        label.required = is_required(v.schema, &[base[0], base[1], base[2], "locations"]);
         label.hint = if registry {
             "A registry file is always in the game's prefix."
         } else {
@@ -1996,7 +2025,7 @@ pub fn game_rows(v: &View) -> Vec<Row> {
         let set = keys.iter().any(|k| {
             get_at(v.game, &field(k)).is_some_and(|x| !is_empty(x) && x != &Value::Bool(false))
         });
-        let open = v.revealed.contains(&more) || set;
+        let open = fold_open(v.revealed, &more, set);
         let mut fold = Row::new(Kind::Fold);
         fold.path = more;
         fold.label = if set {
@@ -2005,9 +2034,7 @@ pub fn game_rows(v: &View) -> Vec<Row> {
             "More options"
         }
         .into();
-        // A fold with something set stays open; opening it by hand is remembered.
         fold.value = if open { "open".into() } else { String::new() };
-        fold.placeholder = if set { "locked".into() } else { String::new() };
         rows.push(fold);
         if open {
             let mut missing = v.choice(
@@ -2722,6 +2749,97 @@ pub fn openal_rows(v: &View, cleared: bool) -> Vec<Row> {
     rows
 }
 
+/// How many fields differ from the last save, as the web counts them: a block that was added or removed is one change,
+/// and a tweak ticked on one tab counts on its own.
+pub fn unsaved_count(game: &Value, saved: &Value) -> usize {
+    let keys = |a: Option<&Value>, b: Option<&Value>| -> Vec<String> {
+        let mut out: Vec<String> = vec![];
+        for v in [a, b].into_iter().flatten() {
+            for k in v.as_object().into_iter().flat_map(|m| m.keys()) {
+                if !out.contains(k) {
+                    out.push(k.clone());
+                }
+            }
+        }
+        out
+    };
+    let mut n = 0;
+    let d = |path: Vec<String>| usize::from(differs(game, saved, &path));
+    for k in keys(Some(game), Some(saved)) {
+        if !matches!(
+            k.as_str(),
+            "$schema" | "stores" | "eax" | "install" | "game_config"
+        ) {
+            n += d(vec![k]);
+        }
+    }
+    for k in keys(game.get("eax"), saved.get("eax")) {
+        n += d(path_of(&["eax", &k]));
+    }
+    let mut blocks: Vec<Vec<String>> = vec![];
+    for k in keys(game.get("stores"), saved.get("stores")) {
+        blocks.push(path_of(&["stores", &k]));
+    }
+    for k in keys(
+        game.pointer("/game_config/files"),
+        saved.pointer("/game_config/files"),
+    ) {
+        blocks.push(path_of(&["game_config", "files", &k]));
+    }
+    let len = |v: &Value, list: &str| {
+        v.pointer(&format!("/game_config/{list}"))
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len)
+    };
+    let mut lists_shorter = 0;
+    for list in ["audio_settings", "optional_settings"] {
+        for i in 0..len(game, list) {
+            blocks.push(path_of(&["game_config", list, &i.to_string()]));
+        }
+        if len(saved, list) > len(game, list) {
+            lists_shorter += 1;
+        }
+    }
+    for path in blocks {
+        match (get_at(game, &path), get_at(saved, &path)) {
+            (Some(a), Some(b)) => {
+                for k in keys(Some(a), Some(b)) {
+                    let mut p = path.clone();
+                    p.push(k);
+                    n += d(p);
+                }
+            }
+            (a, b) if a != b => n += 1,
+            _ => {}
+        }
+    }
+    let mut tweaks: Vec<String> = vec![];
+    for v in [game, saved] {
+        for t in ticked(v) {
+            if !tweaks.contains(&t) {
+                tweaks.push(t);
+            }
+        }
+    }
+    n += tweaks
+        .iter()
+        .filter(|t| tweak_differs(game, saved, t))
+        .count();
+    for g in keys(
+        game.pointer("/install/alsoft_ini"),
+        saved.pointer("/install/alsoft_ini"),
+    ) {
+        for k in keys(
+            game.pointer(&format!("/install/alsoft_ini/{g}")),
+            saved.pointer(&format!("/install/alsoft_ini/{g}")),
+        ) {
+            n += d(path_of(&["install", "alsoft_ini", &g, &k]));
+        }
+    }
+    n += d(path_of(&["install", "alsoft_verified"]));
+    n + lists_shorter
+}
+
 /// The tabs that hold what has changed since the last save. One list of tweaks is ticked on two tabs, and a store's
 /// patches live on a third, so each piece is compared on its own.
 pub fn changed_sections(game: &Value, saved: &Value) -> Vec<Section> {
@@ -2859,11 +2977,14 @@ pub fn choose(game: &mut Value, revealed: &mut HashSet<String>, path: &[String],
     let p = pointer(path);
     match id {
         "reveal" | "own" => {
+            revealed.remove(&format!("{p}/shut"));
             revealed.insert(p);
             return;
         }
+        // A fold the player closed stays closed, even with something set inside it.
         "hide" => {
             revealed.remove(&p);
+            revealed.insert(format!("{p}/shut"));
             return;
         }
         // A place's base folder: the path after it stays.
@@ -3880,5 +4001,56 @@ mod tests {
                 "https://example.com/p".into()
             )
         );
+    }
+
+    #[test]
+    fn a_fold_with_something_set_opens_itself_and_can_still_be_closed() {
+        let mut revealed = HashSet::new();
+        let mut game = json!({});
+        let path = path_of(&["stores", "steam", "rare"]);
+        assert!(!fold_open(&revealed, "/stores/steam/rare", false));
+        assert!(fold_open(&revealed, "/stores/steam/rare", true));
+        choose(&mut game, &mut revealed, &path, "hide");
+        assert!(!fold_open(&revealed, "/stores/steam/rare", true));
+        choose(&mut game, &mut revealed, &path, "reveal");
+        assert!(fold_open(&revealed, "/stores/steam/rare", false));
+    }
+
+    #[test]
+    fn a_field_is_required_when_its_parents_schema_lists_it() {
+        let schema = json!({
+            "required": ["name"],
+            "properties": {
+                "name": {},
+                "released": {},
+                "stores": {"properties": {"steam": {"$ref": "#/$defs/store"}}},
+                "game_config": {"properties": {"files": {"additionalProperties": {"$ref": "#/$defs/file"}}}},
+            },
+            "$defs": {"store": {"required": ["id"]}, "file": {"required": ["format"]}},
+        });
+        assert!(is_required(&schema, &["name"]));
+        assert!(!is_required(&schema, &["released"]));
+        assert!(is_required(&schema, &["stores", "steam", "id"]));
+        assert!(is_required(
+            &schema,
+            &["game_config", "files", "a.ini", "format"]
+        ));
+        assert!(!is_required(
+            &schema,
+            &["game_config", "files", "a.ini", "locations"]
+        ));
+    }
+
+    #[test]
+    fn unsaved_edits_are_counted_a_field_at_a_time_and_a_block_as_one() {
+        let saved = json!({"name": "A", "stores": {"steam": {"id": 1}}, "install": {"tweaks": ["directmusic"]}});
+        assert_eq!(unsaved_count(&saved, &saved), 0);
+        let mut game = saved.clone();
+        game["name"] = json!("B");
+        game["released"] = json!("2001-01-01");
+        // A store added whole is one change, however many fields it has.
+        game["stores"]["gog"] = json!({"id": 2, "note": "x"});
+        game["install"]["tweaks"] = json!(["directmusic", "eax_unified"]);
+        assert_eq!(unsaved_count(&game, &saved), 4);
     }
 }

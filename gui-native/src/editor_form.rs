@@ -217,6 +217,19 @@ fn show(a: &App, rows: bool) {
             ed_form::unsaved(&o.game, &o.saved)
         };
         a.set_ed_form_dirty(dirty);
+        let count = if o.json {
+            0
+        } else {
+            ed_form::unsaved_count(&o.game, &o.saved)
+        };
+        a.set_ed_form_unsaved(
+            if count > 0 {
+                format!("{count} unsaved")
+            } else {
+                "Unsaved".to_string()
+            }
+            .into(),
+        );
         a.set_ed_form_move_label(
             if !o.can_move {
                 ""

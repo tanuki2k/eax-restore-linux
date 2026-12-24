@@ -1873,6 +1873,7 @@ export component App inherits Window {
     in-out property <bool> ed-form-leaving;
     in-out property <string> ed-form-tab-note;
     in-out property <string> ed-form-file;
+    in-out property <string> ed-form-unsaved;
     in-out property <bool> ed-sub-open;
     in-out property <int> ed-sub-step;
     in-out property <bool> ed-sub-loading;
@@ -2513,6 +2514,7 @@ export component App inherits Window {
             leaving <=> root.ed-form-leaving;
             tab-note: root.ed-form-tab-note;
             file: root.ed-form-file;
+            unsaved-text: root.ed-form-unsaved;
             view-json: root.ed-form-view-json;
             json <=> root.ed-form-json;
             json-error: root.ed-form-json-error;

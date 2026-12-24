@@ -316,13 +316,14 @@ export component Select inherits Rectangle {
     in property <string> widest;
     // The rating filter: choice 1 on is a rating (verified, playable, unsupported, unknown), drawn with its icon.
     in property <bool> rating-icons;
+    in property <bool> changed;
     callback picked(int);
     height: 34px;
     width: max(180px, measure.preferred-width + 40px);
     border-radius: 8px;
     border-width: 1px;
-    border-color: ta.has-hover ? Theme.line-strong : Theme.line;
-    background: Theme.panel;
+    border-color: root.changed ? Theme.brass : ta.has-hover ? Theme.line-strong : Theme.line;
+    background: root.changed ? Theme.brass-bg : Theme.panel;
     function open() {
         popup.show();
     }
@@ -416,6 +417,8 @@ export component Select inherits Rectangle {
 // A text box: the focus ring is the border turning brass, as tokens.css does it.
 export component TextField inherits Rectangle {
     in property <int> tier: 1;
+    // The field holds an edit that isn't saved yet.
+    in property <bool> changed;
     in property <string> placeholder;
     in property <length> placeholder-size: 14px;
     in property <bool> password;
@@ -429,8 +432,8 @@ export component TextField inherits Rectangle {
     min-width: 160px;
     border-radius: 8px;
     border-width: ti.has-focus ? 2px : 1px;
-    border-color: ti.has-focus ? Theme.brass : Theme.line;
-    background: Theme.panel;
+    border-color: ti.has-focus || root.changed ? Theme.brass : Theme.line;
+    background: root.changed ? Theme.brass-bg : Theme.panel;
     ti := TextInput {
         enabled: root.tier >= Locks.top;
         x: 10px;
@@ -470,6 +473,7 @@ export component TextField inherits Rectangle {
 // A paragraph box that grows with what's typed, like the web's textarea (at least 56px tall).
 export component TextArea inherits Rectangle {
     in property <int> tier: 1;
+    in property <bool> changed;
     in property <string> font;
     in property <string> placeholder;
     in-out property <string> text <=> ti.text;
@@ -478,8 +482,8 @@ export component TextArea inherits Rectangle {
     height: max(56px, ti.preferred-height + 20px);
     border-radius: 8px;
     border-width: ti.has-focus ? 2px : 1px;
-    border-color: ti.has-focus ? Theme.brass : Theme.line;
-    background: Theme.panel;
+    border-color: ti.has-focus || root.changed ? Theme.brass : Theme.line;
+    background: root.changed ? Theme.brass-bg : Theme.panel;
     ti := TextInput {
         enabled: root.tier >= Locks.top;
         x: 10px;

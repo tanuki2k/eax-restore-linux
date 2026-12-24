@@ -347,7 +347,13 @@ component HelpMark inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+    // The whole disc answers, plus a margin, not only the glyph and the outline.
     ta := TouchArea {
+        x: -4px;
+        y: -4px;
+        width: root.width + 8px;
+        height: root.height + 8px;
+        mouse-cursor: MouseCursor.help;
         changed has-hover => {
             if (self.has-hover) {
                 tip.show();
@@ -403,12 +409,10 @@ component FieldHead inherits Rectangle {
             y: (parent.height - self.height) / 2;
             text: root.r.help;
         }
-        Rectangle {
-            horizontal-stretch: 1;
-        }
         if root.r.edited: Rectangle {
-            width: undo-text.preferred-width;
+            width: undo-text.preferred-width + 8px;
             undo-text := Text {
+                x: 8px;
                 text: "Undo";
                 color: undo-ta.has-hover ? Theme.text : Theme.blue;
                 font-size: 12.5px;
@@ -420,6 +424,9 @@ component FieldHead inherits Rectangle {
                     root.undo();
                 }
             }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
         }
     }
 }
@@ -536,6 +543,7 @@ component FormRowView inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 tf := TextField {
+                    changed: root.r.edited;
                     horizontal-stretch: 1;
                     text: root.r.value;
                     placeholder: root.r.placeholder;
@@ -549,9 +557,17 @@ component FormRowView inherits Rectangle {
                         root.choose("/browse", "exe");
                     }
                 }
+                if root.r.max > 0: Text {
+                    width: 46px;
+                    text: tf.text.character-count + "/" + root.r.max;
+                    color: tf.text.character-count > root.r.max - 5 ? Theme.red : Theme.mute;
+                    font-size: 11.5px;
+                    vertical-alignment: center;
+                }
             }
             FieldFoot {
                 r: root.r;
+                counter: false;
                 length: tf.text.character-count;
             }
         }
@@ -572,6 +588,7 @@ component FormRowView inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 te := TextArea {
+                    changed: root.r.edited;
                     horizontal-stretch: 1;
                     text: root.r.value;
                     edited(t) => {
@@ -580,7 +597,7 @@ component FormRowView inherits Rectangle {
                 }
                 if root.r.max > 0: VerticalLayout {
                     width: 46px;
-                    alignment: end;
+                    alignment: center;
                     Text {
                         text: te.text.character-count + "/" + root.r.max;
                         color: te.text.character-count > root.r.max - 5 ? Theme.red : Theme.mute;
@@ -607,6 +624,7 @@ component FormRowView inherits Rectangle {
                     vertical-alignment: center;
                 }
                 TextField {
+                    changed: root.r.edited;
                     horizontal-stretch: 1;
                     text: root.r.value;
                     placeholder: root.r.placeholder != "" ? root.r.placeholder : "Title (optional)";
@@ -784,6 +802,22 @@ component FormRowView inherits Rectangle {
                         y: (parent.height - self.height) / 2;
                         text: root.r.help;
                     }
+                    if root.r.edited: Rectangle {
+                        width: sw-undo.preferred-width + 6px;
+                        sw-undo := Text {
+                            x: 6px;
+                            text: "Undo";
+                            color: sw-undo-ta.has-hover ? Theme.text : Theme.blue;
+                            font-size: 12.5px;
+                            vertical-alignment: center;
+                        }
+                        sw-undo-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.undo(root.r.path);
+                            }
+                        }
+                    }
                 }
                 Text {
                     text: root.r.hint;
@@ -791,11 +825,6 @@ component FormRowView inherits Rectangle {
                     font-size: 12.5px;
                     wrap: word-wrap;
                 }
-            }
-            if root.r.edited: Text {
-                text: "Undo";
-                color: Theme.blue;
-                font-size: 12.5px;
             }
         }
         if root.r.kind == 9 && root.r.cols == 2: VerticalLayout {
@@ -831,6 +860,7 @@ component FormRowView inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     Select {
+                        changed: root.r.edited;
                         width: 200px;
                         options: root.r.names;
                         selected: root.r.selected;
@@ -880,6 +910,7 @@ component FormRowView inherits Rectangle {
             HorizontalLayout {
                 alignment: start;
                 Select {
+                    changed: root.r.edited;
                     width: 320px;
                     options: root.r.names;
                     selected: root.r.selected;
@@ -899,7 +930,7 @@ component FormRowView inherits Rectangle {
                 spacing: 12px;
                 Rectangle {
                     horizontal-stretch: 0;
-                    width: tabs-row.preferred-width + 6px;
+                    width: tabs-row.preferred-width;
                     border-radius: 8px;
                     border-width: 1px;
                     border-color: Theme.line;
@@ -917,6 +948,12 @@ component FormRowView inherits Rectangle {
                                 padding-left: 16px;
                                 padding-right: 16px;
                                 spacing: 7px;
+                                if root.r.path == "/game": Ico {
+                                    y: (parent.height - self.height) / 2;
+                                    d: o.id == "files" ? "M6 3h8l4 4v14H6zM14 3v4h4" : o.id == "audio" ? "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" : "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 8v8M8 12h8";
+                                    size: 15px;
+                                    color: o.on ? Theme.text : Theme.mute;
+                                }
                                 Text {
                                     text: o.title;
                                     color: o.on ? Theme.text : Theme.mute;
@@ -1018,6 +1055,7 @@ component FormRowView inherits Rectangle {
                 HorizontalLayout {
                     spacing: 6px;
                     TextField {
+                        changed: root.r.edited;
                         horizontal-stretch: 1;
                         min-width: 0px;
                         text: root.r.value;
@@ -1027,6 +1065,7 @@ component FormRowView inherits Rectangle {
                         }
                     }
                     TextField {
+                        changed: root.r.edited;
                         horizontal-stretch: 1.5;
                         min-width: 0px;
                         text: root.r.value2;
@@ -1121,13 +1160,23 @@ component FormRowView inherits Rectangle {
                 }
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    Text {
+                    HorizontalLayout {
                         height: 21px;
-                        text: root.r.label;
-                        color: Theme.text;
-                        font-size: 14px;
-                        font-weight: 500;
-                        vertical-alignment: center;
+                        spacing: 8px;
+                        alignment: start;
+                        tick-title := Text {
+                            text: root.r.label;
+                            color: Theme.text;
+                            font-size: 14px;
+                            font-weight: 500;
+                            vertical-alignment: center;
+                        }
+                        if root.r.edited: Text {
+                            text: "Undo";
+                            color: Theme.blue;
+                            font-size: 12.5px;
+                            vertical-alignment: center;
+                        }
                     }
                     Text {
                         text: root.r.hint;
@@ -1136,11 +1185,6 @@ component FormRowView inherits Rectangle {
                         min-height: 18px;
                         wrap: word-wrap;
                     }
-                }
-                if root.r.edited: Text {
-                    text: "Undo";
-                    color: Theme.blue;
-                    font-size: 12.5px;
                 }
             }
             TouchArea {
@@ -1151,9 +1195,10 @@ component FormRowView inherits Rectangle {
                     }
                 }
             }
+            // Sits over the "Undo" drawn beside the title.
             if root.r.edited: Rectangle {
-                x: parent.width - 60px;
-                width: 50px;
+                x: 36px + tick-title.preferred-width + 4px;
+                width: 48px;
                 height: 24px;
                 y: 8px;
                 TouchArea {
@@ -1182,6 +1227,7 @@ component FormRowView inherits Rectangle {
         if root.r.kind == 17: HorizontalLayout {
             spacing: 8px;
             TextField {
+                changed: root.r.edited;
                 preferred-width: 320px;
                 max-width: 320px;
                 text: root.r.value;
@@ -1205,6 +1251,7 @@ component FormRowView inherits Rectangle {
             HorizontalLayout {
                 spacing: 6px;
                 Select {
+                    changed: root.r.edited;
                     width: 230px;
                     options: root.r.names;
                     selected: root.r.selected;
@@ -1213,6 +1260,7 @@ component FormRowView inherits Rectangle {
                     }
                 }
                 TextField {
+                    changed: root.r.edited;
                     horizontal-stretch: 1;
                     text: root.r.value2;
                     edited(t) => {
@@ -1266,11 +1314,9 @@ component FormRowView inherits Rectangle {
                 vertical-alignment: center;
             }
             TouchArea {
-                mouse-cursor: root.r.placeholder == "locked" ? default : pointer;
+                mouse-cursor: pointer;
                 clicked => {
-                    if (root.r.placeholder != "locked") {
-                        root.choose(root.r.path, root.r.value == "open" ? "hide" : "reveal");
-                    }
+                    root.choose(root.r.path, root.r.value == "open" ? "hide" : "reveal");
                 }
             }
         }
@@ -1440,6 +1486,7 @@ component FormRowView inherits Rectangle {
                         vertical-alignment: center;
                     }
                     TextField {
+                        changed: root.r.edited;
                         horizontal-stretch: 1;
                         text: root.r.value;
                         edited(t) => {
@@ -1468,6 +1515,7 @@ component FormRowView inherits Rectangle {
                 for o in root.r.options: HorizontalLayout {
                     spacing: 6px;
                     TextField {
+                        changed: root.r.edited;
                         horizontal-stretch: 2;
                         text: o.title;
                         edited(t) => {
@@ -1478,6 +1526,7 @@ component FormRowView inherits Rectangle {
                         horizontal-stretch: 3;
                         spacing: 4px;
                         Select {
+                            changed: root.r.edited;
                             width: 130px;
                             options: ["Set to", "Turn on", "Turn off", "Remove key"];
                             selected: o.icon;
@@ -1544,6 +1593,7 @@ component FormRowView inherits Rectangle {
         if root.r.kind == 20: VerticalLayout {
             spacing: 8px;
             TextField {
+                changed: root.r.edited;
                 text: root.r.value;
                 placeholder: "File name, such as game.ini";
                 edited(t) => {
@@ -1894,6 +1944,16 @@ export component EditorFootBar inherits VerticalLayout {
 }
 
 export component EditorFormPage inherits Rectangle {
+    // The web's tab icons, in the tab order: General, EAX, Stores, Compatibility, OpenAL Soft, Game settings, Patches.
+    pure function tab-icon(i: int) -> string {
+        return i == 0 ? "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"
+            : i == 1 ? "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"
+            : i == 2 ? "M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"
+            : i == 3 ? "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4"
+            : i == 4 ? "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"
+            : i == 5 ? "M10.3 2.5h3.4l.5 2.7 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.8.5v3.4l-2.8.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.8h-3.4l-.5-2.8-1.7-.7-2.3 1.6-2.4-2.4 1.6-2.3-.7-1.7-2.7-.5v-3.4l2.7-.5.7-1.7-1.6-2.3 2.4-2.4 2.3 1.6 1.7-.7zM12 8.8a3.2 3.2 0 100 6.4 3.2 3.2 0 000-6.4z"
+            : "M13.77 3.87L3.87 13.77A4.5 4.5 0 0 0 10.23 20.13L20.13 10.23A4.5 4.5 0 0 0 13.77 3.87zM10.38 7.26l6.36 6.36M7.26 10.38l6.36 6.36M11.36 11.36h.01M12.64 12.64h.01";
+    }
     in property <string> title;
     in property <bool> draft;
     in property <bool> loaded;
@@ -1901,8 +1961,9 @@ export component EditorFormPage inherits Rectangle {
     in property <bool> dirty;
     in property <bool> saving;
     in property <string> note;
-    // The file name under the title.
+    // The file name under the title, and what the header says about unsaved edits ("3 unsaved").
     in property <string> file;
+    in property <string> unsaved-text;
     // The JSON view: the file's text, editable, and why the form can't open from it yet.
     in property <bool> view-json;
     in-out property <string> json;
@@ -2008,7 +2069,7 @@ export component EditorFormPage inherits Rectangle {
                     vertical-alignment: center;
                 }
                 if root.dirty && root.note == "": Text {
-                    text: "Unsaved changes";
+                    text: root.unsaved-text;
                     color: Theme.mute;
                     font-size: 12.5px;
                     vertical-alignment: center;
@@ -2113,35 +2174,6 @@ export component EditorFormPage inherits Rectangle {
         }
         if root.loaded && !root.view-json: VerticalLayout {
             vertical-stretch: 1;
-            // Where the profile lives: drafts are kept, but players never get them.
-            if root.tab == 0 && root.move-label != "": Rectangle {
-                height: 52px;
-                HorizontalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
-                    spacing: 16px;
-                    Text {
-                        horizontal-stretch: 1;
-                        text: "Drafts are kept, but players never get them.";
-                        color: Theme.mute;
-                        font-size: 12.5px;
-                        vertical-alignment: center;
-                    }
-                    Btn {
-                        y: (parent.height - self.height) / 2;
-                        text: root.move-label;
-                        disabled: root.move-disabled;
-                        clicked => {
-                            root.move();
-                        }
-                    }
-                }
-                Rectangle {
-                    y: parent.height - 1px;
-                    height: 1px;
-                    background: Theme.line;
-                }
-            }
             // The tabs, with a dot where something changed and a red one where something's wrong.
             Rectangle {
                 height: 44px;
@@ -2157,6 +2189,12 @@ export component EditorFormPage inherits Rectangle {
                             padding-left: 14px;
                             padding-right: 14px;
                             spacing: 6px;
+                            Ico {
+                                y: (parent.height - self.height) / 2;
+                                d: root.tab-icon(i);
+                                size: 15px;
+                                color: i == root.tab ? Theme.text : Theme.mute;
+                            }
                             Text {
                                 text: t.label;
                                 color: i == root.tab ? Theme.text : Theme.mute;
@@ -2189,6 +2227,35 @@ export component EditorFormPage inherits Rectangle {
                             clicked => {
                                 root.tab-clicked(i);
                             }
+                        }
+                    }
+                }
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+            }
+            // Where the profile lives: drafts are kept, but players never get them.
+            if root.tab == 0 && root.move-label != "": Rectangle {
+                height: 52px;
+                HorizontalLayout {
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    spacing: 16px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: "Drafts are kept, but players never get them.";
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                        vertical-alignment: center;
+                    }
+                    Btn {
+                        y: (parent.height - self.height) / 2;
+                        text: root.move-label;
+                        disabled: root.move-disabled;
+                        clicked => {
+                            root.move();
                         }
                     }
                 }
