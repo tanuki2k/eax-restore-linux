@@ -59,6 +59,7 @@ fn prune_value(v: &Value) -> Value {
                 let p = match k.as_str() {
                     "changes" => prune_changes(x),
                     "stores" => prune_stores(x),
+                    "rollback_steps" | "rollback_steps_by_launcher" => clean_steps(x),
                     _ => prune_value(x),
                 };
                 // A setting's `changes` stays even when empty: the file always has it, so leaving it out would read as
@@ -70,6 +71,77 @@ fn prune_value(v: &Value) -> Value {
             Value::Object(out)
         }
         _ => v.clone(),
+    }
+}
+
+/// Steps are one text with a line each; a blank line (a step not typed yet) isn't one.
+fn clean_steps(v: &Value) -> Value {
+    match v {
+        Value::String(s) => Value::String(
+            s.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, x)| (k.clone(), clean_steps(x)))
+                .filter(|(_, x)| !is_empty(x))
+                .collect(),
+        ),
+        _ => v.clone(),
+    }
+}
+
+/// Whether `path` is a steps text: the rollback steps, or one launcher's.
+fn is_steps_path(p: &[String]) -> bool {
+    matches!(p, [.., a] if a == "rollback_steps")
+        || matches!(p, [.., a, _] if a == "rollback_steps_by_launcher")
+}
+
+/// A step of a steps text, by the list's place and its number.
+fn steps_item(path: &[String]) -> Option<(&[String], usize)> {
+    let (last, parent) = path.split_last()?;
+    let i = last.parse::<usize>().ok()?;
+    is_steps_path(parent).then_some((parent, i))
+}
+
+fn steps_of(root: &Value, list: &[String]) -> Vec<String> {
+    get_at(root, list)
+        .and_then(Value::as_str)
+        .map(|s| s.split('\n').map(String::from).collect())
+        .unwrap_or_default()
+}
+
+/// Writes the steps back as one text. A lone blank step is kept as a space, or it would vanish before it's typed in.
+fn put_steps(root: &mut Value, list: &[String], steps: Vec<String>) {
+    let Some((last, parents)) = list.split_last() else {
+        return;
+    };
+    let text = match steps.as_slice() {
+        [] => None,
+        [one] if one.is_empty() => Some(" ".to_string()),
+        _ => Some(steps.join("\n")),
+    };
+    // The launcher's own block may not exist yet.
+    if text.is_some() && parent_mut(root, parents).is_none() {
+        let mut cur = &mut *root;
+        for k in parents {
+            let Value::Object(o) = cur else { return };
+            cur = o
+                .entry(k.clone())
+                .or_insert_with(|| Value::Object(Map::new()));
+        }
+    }
+    match (parent_mut(root, parents), text) {
+        (Some(Value::Object(o)), Some(t)) => {
+            o.insert(last.clone(), Value::String(t));
+        }
+        (Some(Value::Object(o)), None) => {
+            o.remove(last);
+        }
+        _ => {}
     }
 }
 
@@ -93,6 +165,14 @@ pub fn get_at<'a>(root: &'a Value, path: &[String]) -> Option<&'a Value> {
 
 /// Sets a value. An empty one deletes the key instead (an array item stays, so a new blank row can exist).
 pub fn set_at(root: &mut Value, path: &[String], value: Value) {
+    if let Some((list, i)) = steps_item(path) {
+        let mut steps = steps_of(root, list);
+        if let (Some(slot), Value::String(t)) = (steps.get_mut(i), &value) {
+            *slot = t.replace('\n', " ");
+        }
+        put_steps(root, list, steps);
+        return;
+    }
     let Some((last, parents)) = path.split_last() else {
         return;
     };
@@ -155,6 +235,16 @@ fn parent_mut<'a>(root: &'a mut Value, path: &[String]) -> Option<&'a mut Value>
 
 /// Adds an item to the array at `path`, making the array if the profile has none yet.
 pub fn push_at(root: &mut Value, path: &[String], item: Value) {
+    if is_steps_path(path) {
+        let mut steps = steps_of(root, path);
+        // A lone blank step is held as a space (see put_steps); a second one starts from nothing.
+        if steps.len() == 1 && steps[0].trim().is_empty() {
+            steps[0].clear();
+        }
+        steps.push(item.as_str().unwrap_or("").into());
+        put_steps(root, path, steps);
+        return;
+    }
     let Some((last, parents)) = path.split_last() else {
         return;
     };
@@ -174,6 +264,15 @@ pub fn push_at(root: &mut Value, path: &[String], item: Value) {
 
 /// Swaps an array item with its neighbour, `by` places along; nothing at either end.
 pub fn shift_at(root: &mut Value, path: &[String], by: i32) {
+    if let Some((list, i)) = steps_item(path) {
+        let mut steps = steps_of(root, list);
+        let j = i as i64 + i64::from(by);
+        if i < steps.len() && j >= 0 && (j as usize) < steps.len() {
+            steps.swap(i, j as usize);
+            put_steps(root, list, steps);
+        }
+        return;
+    }
     let Some((last, parents)) = path.split_last() else {
         return;
     };
@@ -188,6 +287,14 @@ pub fn shift_at(root: &mut Value, path: &[String], by: i32) {
 
 /// Drops an array item or an object key.
 pub fn remove_at(root: &mut Value, path: &[String]) {
+    if let Some((list, i)) = steps_item(path) {
+        let mut steps = steps_of(root, list);
+        if i < steps.len() {
+            steps.remove(i);
+        }
+        put_steps(root, list, steps);
+        return;
+    }
     let Some((last, parents)) = path.split_last() else {
         return;
     };
@@ -563,7 +670,8 @@ fn text_at(game: &Value, path: &[&str]) -> String {
 
 /// What typing `text` into the field at `path` writes: a store's ID is a number when it reads as one.
 pub fn typed(path: &[String], text: &str) -> Value {
-    let id = matches!(path, [a, _, b] if a == "stores" && b == "id");
+    let id = matches!(path, [a, _, b] if a == "stores" && b == "id")
+        || matches!(path, [a, _, b, i] if a == "stores" && b == "companion_apps" && i.parse::<usize>().is_ok());
     match text.trim().parse::<u64>() {
         Ok(n) if id => Value::from(n),
         _ => Value::String(text.to_string()),
@@ -748,6 +856,8 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
         _ => "Known limitation",
     };
     let hint = "Shown on the game's page.";
+    // With a problem to describe, the web boxes the description and the fix together under the rating.
+    let first = rows.len();
     if bad || v.keeps(&["eax", "problem"]) {
         rows.push(v.text(Kind::Long, &["eax", "problem"], problem_label, hint));
     } else {
@@ -762,6 +872,11 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
         ));
     } else {
         rows.push(v.reveal(&["eax", "fix"], "Add a way to fix it"));
+    }
+    if bad {
+        for r in &mut rows[first..] {
+            r.cols = 5;
+        }
     }
     rows.push(heading(
         "How the game plays sound",
@@ -950,8 +1065,14 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
             "Finding the copy",
             "A copy no store sold is recognised by these files, and by the game's program file on the Overview tab.",
         ));
-        rows.push(note(
-            "The marker files list isn't in the native editor yet.",
+        rows.extend(list_rows(
+            v,
+            &["marker_files"],
+            "Files only this game has",
+            "Needed for a game no store sells. Give each path relative to the program's folder.",
+            "folder/file.dat",
+            "Add",
+            ListKind::Plain,
         ));
         rows.push(v.text(
             Kind::Long,
@@ -1071,12 +1192,248 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
             "Shown instead of the one on the EAX tab.",
         ));
     }
-    rows.push(heading("Not here yet", "These are in the web editor."));
-    rows.push(note(if store == "non_store" {
-        "Official patches."
+    if store != "non_store" {
+        rows.extend(rollback_rows(v, store));
     } else {
-        "Rollback to an EAX build, extra exe folders, companion apps and how the ID was checked."
-    }));
+        rows.push(heading(
+            "Official patches",
+            "The publisher's own updates that a sideloaded copy needs. The profile lists each with its version and where to get it.",
+        ));
+        rows.push(note(
+            "The official patches list isn't in the native editor yet.",
+        ));
+    }
+    rows.extend(rare_rows(v, store));
+    rows
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ListKind {
+    /// Single-line values, nothing to reorder.
+    Plain,
+    /// Steps: numbered, and in an order that matters.
+    Steps,
+}
+
+/// A list of single-line values: its name and what it's for, a row for each item, and the link that adds one.
+fn list_rows(
+    v: &View,
+    keys: &[&str],
+    label: &str,
+    hint: &str,
+    placeholder: &str,
+    add: &str,
+    kind: ListKind,
+) -> Vec<Row> {
+    let list = path_of(keys);
+    let items: Vec<String> = match get_at(v.game, &list) {
+        Some(Value::String(s)) => s.split('\n').map(String::from).collect(),
+        Some(Value::Array(a)) => a
+            .iter()
+            .map(|x| match x {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            })
+            .collect(),
+        _ => vec![],
+    };
+    let mut head = Row::new(Kind::Label);
+    head.path = pointer(&list);
+    head.label = label.into();
+    head.hint = hint.into();
+    head.edited = differs(v.game, v.saved, &list);
+    let mut rows = vec![head];
+    for (i, item) in items.iter().enumerate() {
+        let mut at = list.clone();
+        at.push(i.to_string());
+        let mut r = Row::new(Kind::Source);
+        r.path = pointer(&at);
+        r.value = item.trim().into();
+        r.placeholder = placeholder.into();
+        r.error = error_for(v.errors, &r.path);
+        r.cols = if kind == ListKind::Steps { 4 } else { 1 };
+        if kind == ListKind::Steps {
+            r.label = format!("{}.", i + 1);
+        }
+        r.index = i as i32;
+        r.last = i + 1 == items.len();
+        rows.push(r);
+    }
+    let mut link = Row::new(Kind::Add);
+    link.path = pointer(&list);
+    link.label = format!("+ {add}");
+    rows.push(link);
+    rows
+}
+
+/// What a fold shows when it's open, and its closed words.
+fn fold_row(v: &View, store: &str, name: &str, shut: &str, set: bool) -> (Row, bool) {
+    let ptr = format!("{}/{name}", pointer(&path_of(&["stores", store])));
+    let open = set || v.revealed.contains(&ptr);
+    let mut fold = Row::new(Kind::Fold);
+    fold.path = ptr;
+    fold.label = if set { "Set for this store" } else { shut }.into();
+    fold.value = if open { "open".into() } else { String::new() };
+    if set {
+        fold.placeholder = "locked".into();
+    }
+    (fold, open)
+}
+
+fn store_has(store: &str, key: &str) -> bool {
+    match key {
+        "beta_branch" | "companion_apps" => store == "steam",
+        "rollback_builds" | "rollback_version" | "rollback_steps_by_launcher" => store == "gog",
+        "id_source" | "rollback_steps" => store != "non_store",
+        _ => true,
+    }
+}
+
+const LAUNCHERS: [(&str, &str); 5] = [
+    ("heroic", "Heroic"),
+    ("irori", "Irori"),
+    ("faugus", "Faugus"),
+    ("lutris", "Lutris"),
+    ("bottles", "Bottles"),
+];
+
+/// Getting an EAX build back: a beta branch, a version, steps and the build IDs that keep EAX.
+fn rollback_rows(v: &View, store: &str) -> Vec<Row> {
+    let key = |k: &'static str| -> [&str; 3] { ["stores", store, k] };
+    let kept = |k: &'static str| store_has(store, k) && v.keeps(&key(k));
+    let set = [
+        "beta_branch",
+        "rollback_version",
+        "rollback_steps",
+        "rollback_builds",
+    ]
+    .iter()
+    .any(|k| kept(k))
+        || LAUNCHERS.iter().any(|(l, _)| {
+            store_has(store, "rollback_steps_by_launcher")
+                && v.keeps(&["stores", store, "rollback_steps_by_launcher", l])
+        });
+    let mut rows = vec![heading(
+        "Getting an EAX build back",
+        "For a game where an update removed EAX.",
+    )];
+    let (fold, open) = fold_row(v, store, "rollback", "Nothing set", set);
+    rows.push(fold);
+    if !open {
+        return rows;
+    }
+    if store_has(store, "beta_branch") {
+        rows.push(v.text(
+            Kind::Text,
+            &key("beta_branch"),
+            "Beta branch that brings EAX back",
+            "",
+        ));
+    }
+    if store_has(store, "rollback_version") {
+        rows.push(v.text(
+            Kind::Text,
+            &key("rollback_version"),
+            "Version to go back to",
+            "As the launcher lists it. Add the date when versions share a name, for example 1.0b · 2019-05-29.",
+        ));
+    }
+    rows.extend(list_rows(
+        v,
+        &key("rollback_steps"),
+        "Steps to roll back",
+        "One action a step, and the game page numbers them. Shown instead of the steps on the EAX tab.",
+        "",
+        "Add a step",
+        ListKind::Steps,
+    ));
+    if store_has(store, "rollback_builds") {
+        rows.extend(list_rows(
+            v,
+            &key("rollback_builds"),
+            "Build IDs that keep EAX",
+            "An install on one of these skips the warning.",
+            "",
+            "Add",
+            ListKind::Plain,
+        ));
+    }
+    if store_has(store, "rollback_steps_by_launcher") {
+        rows.push(note(
+            "For a launcher whose steps differ from the ones above. Released scripts only show the steps above, so those must make sense alone.",
+        ));
+        for (l, name) in LAUNCHERS {
+            let keys = ["stores", store, "rollback_steps_by_launcher", l];
+            if v.keeps(&keys) {
+                rows.extend(list_rows(
+                    v,
+                    &keys,
+                    &format!("Steps for {name}"),
+                    "",
+                    "",
+                    "Add a step",
+                    ListKind::Steps,
+                ));
+            } else {
+                rows.push(v.reveal(&keys, &format!("Add steps for {name}")));
+            }
+        }
+    }
+    rows
+}
+
+/// Rarely needed: other folders with a program, other Steam apps, and how the ID was checked.
+fn rare_rows(v: &View, store: &str) -> Vec<Row> {
+    let key = |k: &'static str| -> [&str; 3] { ["stores", store, k] };
+    let present: Vec<&str> = ["extra_exe_folders", "companion_apps", "id_source"]
+        .into_iter()
+        .filter(|k| store_has(store, k))
+        .collect();
+    let set = present.iter().any(|k| v.keeps(&key(k)));
+    let mut rows = vec![heading(
+        "Rarely needed",
+        "Extra programs, and how the ID was checked.",
+    )];
+    let (fold, open) = fold_row(v, store, "rare", "Extra programs and ID source", set);
+    rows.push(fold);
+    if !open {
+        return rows;
+    }
+    for k in present {
+        match k {
+            "extra_exe_folders" => rows.extend(list_rows(
+                v,
+                &key(k),
+                "Other folders with their own program",
+                "They get the same files.",
+                "folder",
+                "Add",
+                ListKind::Plain,
+            )),
+            "companion_apps" => rows.extend(list_rows(
+                v,
+                &key(k),
+                "Other Steam apps that run this game",
+                "Their Steam IDs.",
+                "",
+                "Add",
+                ListKind::Plain,
+            )),
+            _ => {
+                let mut r = v.choice(
+                    &key(k),
+                    "How the ID was checked",
+                    &[
+                        ("", "On the store", ""),
+                        ("local_install_verified", "On an installed copy", ""),
+                        ("steamdb_historical", "From SteamDB's history", ""),
+                    ],
+                );
+                r.kind = Kind::Dropdown;
+                rows.push(r);
+            }
+        }
+    }
     rows
 }
 
@@ -2061,20 +2418,25 @@ pub fn general_rows(
         "One sentence on what the game is.",
         "",
     ));
-    rows.push(field(
-        Kind::Text,
-        "released",
-        "First released on Windows",
-        "Earliest date in any region.",
-        "YYYY-MM-DD",
-    ));
-    rows.push(field(
-        Kind::Text,
-        "exe",
-        "Program file",
-        "Exact capitals, no folders.",
-        "Game.exe",
-    ));
+    // These two sit side by side, as on the web (cols 6).
+    for (key, label, hint, placeholder) in [
+        (
+            "released",
+            "First released on Windows",
+            "Earliest date in any region.",
+            "YYYY-MM-DD",
+        ),
+        (
+            "exe",
+            "Program file",
+            "Exact capitals, no folders.",
+            "Game.exe",
+        ),
+    ] {
+        let mut r = field(Kind::Text, key, label, hint, placeholder);
+        r.cols = 6;
+        rows.push(r);
+    }
     rows.push(heading(
         "For the player",
         "Anything the other tabs don't cover.",
@@ -2093,6 +2455,7 @@ pub fn general_rows(
         let (title, url) = source_parts(s);
         let item = path_of(&["sources", &i.to_string()]);
         let mut r = Row::new(Kind::Source);
+        r.cols = 2;
         r.path = pointer(&item);
         r.error = [
             error_for(errors, &r.path),
@@ -2698,5 +3061,101 @@ mod tests {
             g["game_config"]["files"]["a.ini"]["locations"][0],
             "prefix_documents:q4base/a.ini"
         );
+    }
+
+    #[test]
+    fn steps_are_one_text_with_a_line_each() {
+        let mut g = json!({"stores": {"gog": {"id": 1}}});
+        let list = path_of(&["stores", "gog", "rollback_steps"]);
+        push_at(&mut g, &list, json!(""));
+        // A step not typed yet still has a row.
+        assert_eq!(steps_of(&g, &list), [" "]);
+        let first = path_of(&["stores", "gog", "rollback_steps", "0"]);
+        set_at(&mut g, &first, json!("Open Heroic"));
+        push_at(&mut g, &list, json!(""));
+        set_at(
+            &mut g,
+            &path_of(&["stores", "gog", "rollback_steps", "1"]),
+            json!("Pick the beta"),
+        );
+        assert_eq!(
+            g["stores"]["gog"]["rollback_steps"],
+            "Open Heroic\nPick the beta"
+        );
+        shift_at(&mut g, &first, 1);
+        assert_eq!(
+            g["stores"]["gog"]["rollback_steps"],
+            "Pick the beta\nOpen Heroic"
+        );
+        remove_at(&mut g, &first);
+        remove_at(&mut g, &first);
+        assert!(g["stores"]["gog"].get("rollback_steps").is_none());
+        // A blank step isn't written.
+        push_at(&mut g, &list, json!(""));
+        assert!(prune(&g)["stores"]["gog"].get("rollback_steps").is_none());
+    }
+
+    #[test]
+    fn a_launchers_steps_make_their_own_block() {
+        let mut g = json!({"stores": {"gog": {"id": 1}}});
+        let list = path_of(&["stores", "gog", "rollback_steps_by_launcher", "heroic"]);
+        push_at(&mut g, &list, json!(""));
+        let mut item = list.clone();
+        item.push("0".into());
+        set_at(&mut g, &item, json!("Do this"));
+        assert_eq!(
+            g["stores"]["gog"]["rollback_steps_by_launcher"]["heroic"],
+            "Do this"
+        );
+    }
+
+    #[test]
+    fn a_companion_app_is_a_number() {
+        assert_eq!(
+            typed(&path_of(&["stores", "steam", "companion_apps", "0"]), "480"),
+            json!(480)
+        );
+        assert_eq!(
+            typed(
+                &path_of(&["stores", "steam", "rollback_builds", "0"]),
+                "480"
+            ),
+            json!("480")
+        );
+    }
+
+    #[test]
+    fn the_stores_tab_offers_rollback_rare_and_marker_files() {
+        let game = json!({"stores": {"gog": {"id": 1, "rollback_version": "1.0"}, "non_store": {}}, "marker_files": ["a/b.dat"]});
+        let (errors, schema) = (HashMap::new(), json!({}));
+        let (revealed, adding) = (HashSet::new(), String::new());
+        let mk = |store: &'static str| View {
+            game: &game,
+            saved: &game,
+            schema: &schema,
+            errors: &errors,
+            revealed: &revealed,
+            store,
+            pick: "game",
+            confirm: false,
+            confirm_path: "",
+            gsub: "files",
+            adding: &adding,
+        };
+        let gog = stores_rows(&mk("gog"));
+        // Something is set, so the fold is open and shows the GOG-only fields.
+        assert!(gog.iter().any(|r| r.label == "Version to go back to"));
+        assert!(gog.iter().any(|r| r.label == "Build IDs that keep EAX"));
+        assert!(gog.iter().any(|r| r.label == "+ Add steps for Heroic"));
+        assert!(!gog
+            .iter()
+            .any(|r| r.label == "Beta branch that brings EAX back"));
+        let side = stores_rows(&mk("non_store"));
+        let marker = side
+            .iter()
+            .find(|r| r.kind == Kind::Source)
+            .expect("a marker file");
+        assert_eq!(marker.value, "a/b.dat");
+        assert!(!side.iter().any(|r| r.label.contains("Steps to roll back")));
     }
 }

@@ -87,7 +87,7 @@ export component Btn inherits Rectangle {
     width: label.preferred-width + 28px;
     border-radius: 8px;
     border-width: 1px;
-    border-color: kind == 1 ? Theme.brass : Theme.line;
+    border-color: kind == 1 ? Theme.brass : kind == 3 ? Theme.red.with-alpha(0.55) : Theme.line;
     background: kind == 1 ? Theme.brass : ta.has-hover && !disabled ? Theme.panel2 : Theme.panel;
     opacity: disabled ? 0.5 : 1;
     ta := TouchArea {
@@ -98,7 +98,7 @@ export component Btn inherits Rectangle {
     }
     label := Text {
         text: root.text;
-        color: kind == 1 ? Theme.on-accent : kind == 2 ? Theme.warn : Theme.text;
+        color: kind == 1 ? Theme.on-accent : kind == 2 ? Theme.warn : kind == 3 ? Theme.red : Theme.text;
         font-size: 13px;
         font-weight: kind == 1 ? 600 : 500;
         horizontal-alignment: center;

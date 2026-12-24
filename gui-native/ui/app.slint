@@ -1867,6 +1867,7 @@ export component App inherits Window {
     in-out property <[FormTab]> ed-form-tabs;
     in-out property <int> ed-form-tab;
     in-out property <[FormSection]> ed-form-sections;
+    in-out property <[FormRow]> ed-form-pinned;
     in-out property <bool> ed-form-leaving;
     in-out property <string> ed-form-tab-note;
     callback ed-open(string);
@@ -2365,6 +2366,7 @@ export component App inherits Window {
             tabs: root.ed-form-tabs;
             tab <=> root.ed-form-tab;
             sections: root.ed-form-sections;
+            pinned: root.ed-form-pinned;
             leaving <=> root.ed-form-leaving;
             tab-note: root.ed-form-tab-note;
             back => {

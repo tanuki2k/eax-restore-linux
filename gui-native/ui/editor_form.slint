@@ -43,6 +43,8 @@ export struct FormSection {
     rows: [FormRow],
     // Rows shown under the description in the title column, not among the fields.
     aside: [FormRow],
+    // Rows that sit together in a bordered card after the fields, as the web's reveal blocks do.
+    card: [FormRow],
 }
 
 // One suggestion in Fill from PCGamingWiki: what the profile says, what the wiki says, and whether it's ticked.
@@ -460,15 +462,23 @@ component FormRowView inherits Rectangle {
             spacing: 4px;
             HorizontalLayout {
                 spacing: 8px;
+                if root.r.label != "": Text {
+                    width: 24px;
+                    text: root.r.label;
+                    color: Theme.mute;
+                    font-size: 14px;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
                 TextField {
                     horizontal-stretch: 1;
                     text: root.r.value;
-                    placeholder: root.r.cols == 1 ? "game_exe:game.ini" : "Title (optional)";
+                    placeholder: root.r.placeholder != "" ? root.r.placeholder : "Title (optional)";
                     edited(t) => {
                         root.text-edited(root.r.path, t);
                     }
                 }
-                if root.r.cols != 1: TextField {
+                if root.r.cols == 2: TextField {
                     horizontal-stretch: 2;
                     text: root.r.value2;
                     placeholder: "https://…";
@@ -476,7 +486,7 @@ component FormRowView inherits Rectangle {
                         root.text2-edited(root.r.path, t);
                     }
                 }
-                if !(root.r.index == 0 && root.r.last): IconButton {
+                if (root.r.cols == 2 || root.r.cols == 4) && !(root.r.index == 0 && root.r.last): IconButton {
                     icon: "M12 19V5M6 11l6-6 6 6";
                     size: 15px;
                     opacity: root.r.index == 0 ? 0.35 : 1;
@@ -486,7 +496,7 @@ component FormRowView inherits Rectangle {
                         }
                     }
                 }
-                if !(root.r.index == 0 && root.r.last): IconButton {
+                if (root.r.cols == 2 || root.r.cols == 4) && !(root.r.index == 0 && root.r.last): IconButton {
                     icon: "M12 5v14M6 13l6 6 6-6";
                     size: 15px;
                     opacity: root.r.last ? 0.35 : 1;
@@ -790,7 +800,7 @@ component FormRowView inherits Rectangle {
                 if root.r.label != "": Btn {
                     y: (parent.height - self.height) / 2;
                     text: root.r.label;
-                    kind: 2;
+                    kind: 3;
                     clicked => {
                         root.choose(root.r.value2, "remove");
                     }
@@ -1088,6 +1098,8 @@ component FormRowView inherits Rectangle {
         if root.r.kind == 19: Rectangle {
             height: 21px;
             Text {
+                x: 0px;
+                width: parent.width;
                 text: (root.r.value == "open" ? "▼ " : "▶ ") + root.r.label;
                 color: Theme.mute;
                 font-size: 13px;
@@ -1170,6 +1182,7 @@ export component EditorFormPage inherits Rectangle {
     in property <[FormTab]> tabs;
     in-out property <int> tab;
     in property <[FormSection]> sections;
+    in property <[FormRow]> pinned;
     // The player pressed Back with edits that haven't been saved.
     in-out property <bool> leaving;
     in property <string> tab-note;
@@ -1388,6 +1401,24 @@ export component EditorFormPage inherits Rectangle {
                     }
                 }
             }
+            // The picker row stays put while the page under it scrolls.
+            if root.pinned.length > 0: Rectangle {
+                height: pin.preferred-height + 28px;
+                pin := VerticalLayout {
+                    y: 16px;
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    for r in root.pinned: FormRowView {
+                        r: r;
+                        choose(p, id) => {
+                            root.choose(p, id);
+                        }
+                        undo(p) => {
+                            root.undo(p);
+                        }
+                    }
+                }
+            }
             ScrollView {
                 vertical-stretch: 1;
                 body := VerticalLayout {
@@ -1514,6 +1545,42 @@ export component EditorFormPage inherits Rectangle {
                                 root.undo(p);
                             }
                         }
+                                    if sec.card.length > 0 && sec.card[0].cols == 6: HorizontalLayout {
+                                        spacing: 16px;
+                                        for r in sec.card: FormRowView {
+                                            r: r;
+                                            horizontal-stretch: 1;
+                                            text-edited(p, t) => {
+                                                root.text-edited(p, t);
+                                            }
+                                            undo(p) => {
+                                                root.undo(p);
+                                            }
+                                        }
+                                    }
+                                    if sec.card.length > 0 && sec.card[0].cols == 5: Rectangle {
+                                        height: card-lay.preferred-height;
+                                        border-radius: 10px;
+                                        border-width: 1px;
+                                        border-color: Theme.line;
+                                        background: Theme.panel;
+                                        card-lay := VerticalLayout {
+                                            padding: 14px;
+                                            spacing: 14px;
+                                            for r in sec.card: FormRowView {
+                                                r: r;
+                                                text-edited(p, t) => {
+                                                    root.text-edited(p, t);
+                                                }
+                                                choose(p, id) => {
+                                                    root.choose(p, id);
+                                                }
+                                                undo(p) => {
+                                                    root.undo(p);
+                                                }
+                                            }
+                                        }
+                                    }
                                     }
                                 }
                             }

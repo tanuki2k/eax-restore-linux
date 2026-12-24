@@ -163,6 +163,9 @@ fn tab_flags(o: &Open) -> Vec<(bool, bool)> {
 
 /// Draws everything from the open profile. `rows` is whether the rows themselves are rebuilt, which would drop the
 /// keyboard focus from a field being typed in; a check coming back only updates what's flagged on them.
+/// A section's heading, its fields, its aside rows and its card rows.
+type Parts = (Row, Vec<Row>, Vec<Row>, Vec<Row>);
+
 fn show(a: &App, rows: bool) {
     OPEN.with(|c| {
         let c = c.borrow();
@@ -198,21 +201,40 @@ fn show(a: &App, rows: bool) {
         a.set_ed_form_tab(o.tab as i32);
         let (fresh, note) = rows_of(o);
         a.set_ed_form_tab_note(note.into());
-        // Rows marked cols 3 go under the section's description, in their own list.
-        let fresh: Vec<(Row, Vec<Row>, Vec<Row>)> = ed_form::sections(fresh)
+        // Rows marked cols 3 go under the section's description, in their own list; cols 5 go in a card, and cols 6 sit side by side.
+        let fresh: Vec<Parts> = ed_form::sections(fresh)
             .into_iter()
             .map(|(h, fields)| {
-                let (aside, fields) = fields.into_iter().partition(|r| r.cols == 3);
-                (h, fields, aside)
+                let (aside, fields): (Vec<Row>, Vec<Row>) =
+                    fields.into_iter().partition(|r| r.cols == 3);
+                let (card, fields) = fields.into_iter().partition(|r| r.cols == 5 || r.cols == 6);
+                (h, fields, aside, card)
             })
             .collect();
+        // A picker row (the stores, the patch lists, the game settings pages) stays above the scrolling page.
+        let mut fresh = fresh;
+        let pinned = match fresh.first_mut() {
+            Some((h, fields, _, _))
+                if h.label.is_empty() && fields.first().is_some_and(|r| r.kind == Kind::Tabs) =>
+            {
+                Some(fields.remove(0))
+            }
+            _ => None,
+        };
+        fresh.retain(|(h, fields, aside, card)| {
+            !(h.label.is_empty() && fields.is_empty() && aside.is_empty() && card.is_empty())
+        });
+        a.set_ed_form_pinned(ModelRc::new(VecModel::from(
+            pinned.iter().map(to_slint).collect::<Vec<_>>(),
+        )));
         let model = a.get_ed_form_sections();
         // Same rows in the same places: copy over what a check or an edit changes, and leave the fields alone.
         let same = !rows
             && model.row_count() == fresh.len()
-            && fresh.iter().enumerate().all(|(i, (_, fields, _))| {
+            && fresh.iter().enumerate().all(|(i, (_, fields, _, card))| {
                 model.row_data(i).is_some_and(|m| {
                     m.rows.row_count() == fields.len()
+                        && m.card.row_count() == card.len()
                         && fields.iter().enumerate().all(|(k, r)| {
                             m.rows.row_data(k).is_some_and(|x| {
                                 x.path == r.path.as_str() && x.kind == to_slint(r).kind
@@ -221,7 +243,7 @@ fn show(a: &App, rows: bool) {
                 })
             });
         if same {
-            for (i, (_, fields, aside)) in fresh.iter().enumerate() {
+            for (i, (_, fields, aside, card)) in fresh.iter().enumerate() {
                 let section = model.row_data(i).expect("the section is there");
                 let vm = section
                     .rows
@@ -243,12 +265,15 @@ fn show(a: &App, rows: bool) {
                 if let Some(am) = section.aside.as_any().downcast_ref::<VecModel<FormRow>>() {
                     am.set_vec(aside.iter().map(to_slint).collect::<Vec<_>>());
                 }
+                if let Some(cm) = section.card.as_any().downcast_ref::<VecModel<FormRow>>() {
+                    cm.set_vec(card.iter().map(to_slint).collect::<Vec<_>>());
+                }
             }
         } else {
             a.set_ed_form_sections(ModelRc::new(VecModel::from(
                 fresh
                     .iter()
-                    .map(|(h, fields, aside)| FormSection {
+                    .map(|(h, fields, aside, card)| FormSection {
                         title: h.label.as_str().into(),
                         why: h.hint.as_str().into(),
                         boxed: h.boxed,
@@ -257,6 +282,9 @@ fn show(a: &App, rows: bool) {
                         )),
                         aside: ModelRc::new(VecModel::from(
                             aside.iter().map(to_slint).collect::<Vec<_>>(),
+                        )),
+                        card: ModelRc::new(VecModel::from(
+                            card.iter().map(to_slint).collect::<Vec<_>>(),
                         )),
                     })
                     .collect::<Vec<_>>(),

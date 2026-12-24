@@ -44,12 +44,15 @@ bar with an edit dot and a red problem dot, a problems strip that expands, and t
   per field), with the schema's length counters and the web's URL rule.
 - **Checking:** the backend's `validate` runs 350 ms after the last edit, off the window thread; a problem lands on its
   tab and field. Save writes through `save` and lists what is still wrong.
-- **EAX tab:** rating cards, the limitation and fix fields (folded behind a link until wanted, as on the web),
+- **EAX tab:** rating cards, the limitation and fix fields (folded behind a link until wanted, and boxed together under the rating once it is Playable or Unsupported, as on the web),
   audio API, EAX versions, built-in switch and audio middleware. The API card has no schema description line.
 - **Stores tab (part):** a Steam / GOG / Sideloaded picker with an edit or problem dot, add and remove a store (the
-  remove button asks twice), the store ID (a number once it reads as one), delisted, listing details, the per-store
-  audio API and rating overrides, and the per-store problem. Rollback steps, extra exe folders, companion apps, the ID
-  source, marker files and official patches are not here yet, and say so. Remove sits under the picker, not beside it.
+  remove button asks twice, red, beside the picker), the store ID (a number once it reads as one), delisted, listing
+  details, the per-store audio API and rating overrides, and the per-store problem. "Getting an EAX build back" (beta
+  branch, version, numbered steps, build IDs, steps per launcher) and "Rarely needed" (extra exe folders, companion apps,
+  how the ID was checked) are folds as on the web, open by themselves when something is set. A Sideloaded copy lists its
+  marker files. Not here yet: official patches for a Sideloaded copy. The picker row stays fixed above the scrolling
+  page on the Stores, Patches and Game settings tabs.
 - **Patches tab:** the game's list ("Every copy") and a store's own list that replaces it, with the web's "same as
 Every copy", "Change for" and "Show none for" choices. Each patch has a name, an address and an optional description,
 and can move or be removed. Official patches (Sideloaded) are not here yet.
