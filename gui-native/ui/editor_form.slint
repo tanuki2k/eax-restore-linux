@@ -1036,9 +1036,16 @@ component FormRowView inherits Rectangle {
                         }
                     }
                 }
-                TextArea {
+                if root.r.cols != 7: TextArea {
                     text: root.r.value3;
                     placeholder: "What it does (optional)";
+                    edited(t) => {
+                        root.text3-edited(root.r.path, t);
+                    }
+                }
+                if root.r.cols == 7: TextField {
+                    text: root.r.value3;
+                    placeholder: "Version";
                     edited(t) => {
                         root.text3-edited(root.r.path, t);
                     }

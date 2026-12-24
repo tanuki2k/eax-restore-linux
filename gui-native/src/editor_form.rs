@@ -1011,6 +1011,26 @@ fn is_patch(path: &[String]) -> bool {
     path.len() >= 2 && path[path.len() - 2] == "patches"
 }
 
+/// Whether `path` is one official patch of a sideloaded copy.
+fn is_official(path: &[String]) -> bool {
+    path.len() >= 2 && path[path.len() - 2] == "official_patches"
+}
+
+/// One of an official patch's three boxes changed.
+fn set_official(path: &[String], title: Option<&str>, version: Option<&str>, url: Option<&str>) {
+    with_open(|o| {
+        let (t, ver, u) = ed_form::get_at(&o.game, path)
+            .map(ed_form::official_parts)
+            .unwrap_or_default();
+        let item = ed_form::official_value(
+            title.unwrap_or(&t),
+            version.unwrap_or(&ver),
+            url.unwrap_or(&u),
+        );
+        ed_form::set_at(&mut o.game, path, item);
+    });
+}
+
 /// One of a patch's three boxes changed.
 fn set_patch(path: &[String], title: Option<&str>, url: Option<&str>, description: Option<&str>) {
     with_open(|o| {
@@ -1364,6 +1384,8 @@ pub fn install(app: &App) {
             with_open(|o| o.adding = t.to_string());
         } else if p.starts_with("/crow/") || p.starts_with("/cgrp/") {
             with_open(|o| settings_text(o, &p, &t));
+        } else if is_official(&path) {
+            set_official(&path, Some(&t), None, None);
         } else if is_patch(&path) {
             set_patch(&path, Some(&t), None, None);
         } else if path.first().is_some_and(|k| k == "sources") && path.len() == 2 {
@@ -1378,7 +1400,9 @@ pub fn install(app: &App) {
     let weak = app.as_weak();
     app.on_ed_form_text2(move |p, t| {
         let path = ed_form::from_pointer(&p);
-        if is_patch(&path) {
+        if is_official(&path) {
+            set_official(&path, None, None, Some(&t));
+        } else if is_patch(&path) {
             set_patch(&path, None, Some(&t), None);
         } else if path.len() == 3 && path[0] == "game_config" && path[1] == "files" {
             // The file's name box, left: the file and the settings that change it take the new name.
@@ -1426,7 +1450,12 @@ pub fn install(app: &App) {
     });
     let weak = app.as_weak();
     app.on_ed_form_text3(move |p, t| {
-        set_patch(&ed_form::from_pointer(&p), None, None, Some(&t));
+        let path = ed_form::from_pointer(&p);
+        if is_official(&path) {
+            set_official(&path, None, Some(&t), None);
+        } else {
+            set_patch(&path, None, None, Some(&t));
+        }
         if let Some(a) = weak.upgrade() {
             edited(&a, false);
         }

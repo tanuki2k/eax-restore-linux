@@ -678,6 +678,8 @@ pub fn patch_value(title: &str, url: &str, description: &str) -> Value {
 pub fn blank_item(path: &[String]) -> Value {
     if path.last().is_some_and(|k| k == "patches") {
         patch_value("", "", "")
+    } else if path.last().is_some_and(|k| k == "official_patches") {
+        official_value("", "", "")
     } else {
         Value::String(String::new())
     }
@@ -1257,8 +1259,9 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
             "Official patches",
             "The publisher's own updates that a sideloaded copy needs. The profile lists each with its version and where to get it.",
         ));
-        rows.push(note(
-            "The official patches list isn't in the native editor yet.",
+        rows.extend(official_rows(
+            v,
+            &["stores", "non_store", "official_patches"],
         ));
     }
     rows.extend(rare_rows(v, store));
@@ -1537,6 +1540,61 @@ fn patch_rows(v: &View, list: &[&str]) -> Vec<Row> {
     add.label = "+ Add a patch".into();
     rows.push(add);
     rows
+}
+
+/// The publisher's own updates a sideloaded copy needs: each with a name, a version and an address.
+fn official_rows(v: &View, list: &[&str]) -> Vec<Row> {
+    let items = get_at(v.game, &path_of(list))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut rows = vec![];
+    for (i, item) in items.iter().enumerate() {
+        let (title, version, url) = official_parts(item);
+        let mut at = path_of(list);
+        at.push(i.to_string());
+        let mut r = Row::new(Kind::Patch);
+        r.cols = 7;
+        r.path = pointer(&at);
+        r.error = ["", "url", "title", "version"]
+            .iter()
+            .map(|k| {
+                let mut p = at.clone();
+                if !k.is_empty() {
+                    p.push((*k).into());
+                }
+                error_for(v.errors, &pointer(&p))
+            })
+            .filter(|e| !e.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        if r.error.is_empty() && !url.is_empty() && !is_url(&url) {
+            r.error = "Start with http:// or https:// and leave out spaces.".into();
+        }
+        r.value = title;
+        r.value2 = url;
+        r.value3 = version;
+        r.edited = differs(v.game, v.saved, &at);
+        r.index = i as i32;
+        r.last = i + 1 == items.len();
+        rows.push(r);
+    }
+    let mut add = Row::new(Kind::Add);
+    add.path = pointer(&path_of(list));
+    add.label = "+ Add an official patch".into();
+    rows.push(add);
+    rows
+}
+
+/// An official patch's name, version and address.
+pub fn official_parts(v: &Value) -> (String, String, String) {
+    let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    (s("title"), s("version"), s("url"))
+}
+
+/// An official patch from its three boxes.
+pub fn official_value(title: &str, version: &str, url: &str) -> Value {
+    serde_json::json!({ "title": title, "version": version, "url": url })
 }
 
 /// The Patches tab: the game's own list, and a store's list that replaces it for that store.
@@ -3803,6 +3861,24 @@ mod tests {
                 (2, "old".to_string()),
                 (1, "new".to_string()),
             ]
+        );
+    }
+
+    #[test]
+    fn an_official_patch_has_a_name_a_version_and_an_address() {
+        let path = path_of(&["stores", "non_store", "official_patches"]);
+        assert_eq!(
+            blank_item(&path),
+            json!({"title": "", "version": "", "url": ""})
+        );
+        let item = official_value("Patch 1.3", "1.3", "https://example.com/p");
+        assert_eq!(
+            official_parts(&item),
+            (
+                "Patch 1.3".into(),
+                "1.3".into(),
+                "https://example.com/p".into()
+            )
         );
     }
 }
