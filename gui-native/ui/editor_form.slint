@@ -322,6 +322,8 @@ export struct FormTab {
     edited: bool,
     // A problem the check found sits on the tab.
     problem: bool,
+    // How much the profile holds there, shown beside the name; 0 shows nothing.
+    count: int,
 }
 
 // The "?" beside a label: hover it for the schema's full description, as the web's title attribute does.
@@ -525,11 +527,21 @@ component FormRowView inherits Rectangle {
                 font-size: 12.5px;
                 wrap: word-wrap;
             }
-            tf := TextField {
-                text: root.r.value;
-                placeholder: root.r.placeholder;
-                edited(t) => {
-                    root.text-edited(root.r.path, t);
+            HorizontalLayout {
+                spacing: 8px;
+                tf := TextField {
+                    horizontal-stretch: 1;
+                    text: root.r.value;
+                    placeholder: root.r.placeholder;
+                    edited(t) => {
+                        root.text-edited(root.r.path, t);
+                    }
+                }
+                if root.r.value2 == "browse": Btn {
+                    text: "Browse…";
+                    clicked => {
+                        root.choose("/browse", "exe");
+                    }
                 }
             }
             FieldFoot {
@@ -1579,6 +1591,14 @@ export component EditorFormPage inherits Rectangle {
     // The player pressed Back with edits that haven't been saved.
     in-out property <bool> leaving;
     in property <string> tab-note;
+    // The bar under the page: the branch, what changed since the last build, and the buttons that act on all of it.
+    in property <string> foot-branch;
+    in property <bool> foot-tools;
+    in property <int> foot-changed;
+    in property <bool> foot-stale;
+    in property <bool> foot-rebuilding;
+    callback rebuild();
+    callback submit();
     callback back();
     callback leave-anyway();
     callback save-and-leave();
@@ -1723,22 +1743,33 @@ export component EditorFormPage inherits Rectangle {
                     spacing: 4px;
                     alignment: start;
                     for t[i] in root.tabs: Rectangle {
-                        width: tab-text.preferred-width + (t.edited || t.problem ? 38px : 28px);
-                        tab-text := Text {
-                            x: 14px;
-                            text: t.label;
-                            color: i == root.tab ? Theme.text : Theme.mute;
-                            font-size: 14px;
-                            font-weight: i == root.tab ? 600 : 400;
-                            vertical-alignment: center;
-                        }
-                        if t.edited || t.problem: Rectangle {
-                            x: tab-text.x + tab-text.preferred-width + 6px;
-                            y: (parent.height - self.height) / 2;
-                            width: 7px;
-                            height: 7px;
-                            border-radius: 3.5px;
-                            background: t.problem ? Theme.red : Theme.brass;
+                        width: tab-lay.preferred-width;
+                        // The weight is the same on every tab, so choosing one never moves the others.
+                        tab-lay := HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 6px;
+                            Text {
+                                text: t.label;
+                                color: i == root.tab ? Theme.text : Theme.mute;
+                                font-size: 14px;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                            }
+                            if t.count > 0: Text {
+                                text: t.count;
+                                color: Theme.dim;
+                                font-size: 14px;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                            }
+                            if t.edited || t.problem: Rectangle {
+                                width: 7px;
+                                height: 7px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 3.5px;
+                                background: t.problem ? Theme.red : Theme.brass;
+                            }
                         }
                         if i == root.tab: Rectangle {
                             y: parent.height - 2px;
@@ -2016,6 +2047,59 @@ export component EditorFormPage inherits Rectangle {
                             }
                         }
                     }
+            }
+        }
+        if root.loaded: Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+        if root.loaded: Rectangle {
+            height: 62px;
+            HorizontalLayout {
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 8px;
+                if root.foot-branch != "": Text {
+                    text: "Branch";
+                    color: Theme.mute;
+                    font-size: 12.5px;
+                    vertical-alignment: center;
+                }
+                if root.foot-branch != "": Text {
+                    text: root.foot-branch;
+                    color: Theme.text;
+                    font-size: 12.5px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+                if root.foot-tools && root.foot-changed > 0: Text {
+                    text: "·  " + root.foot-changed + (root.foot-changed == 1 ? " profile" : " profiles") + " changed since the last build";
+                    color: Theme.brass;
+                    font-size: 12.5px;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                if root.foot-tools: Btn {
+                    y: (parent.height - self.height) / 2;
+                    kind: root.foot-stale ? 1 : 0;
+                    text: root.foot-rebuilding ? "Rebuilding…" : "Rebuild database";
+                    disabled: root.foot-rebuilding;
+                    clicked => {
+                        root.rebuild();
+                    }
+                }
+                Btn {
+                    y: (parent.height - self.height) / 2;
+                    kind: root.foot-changed > 0 && !root.foot-stale ? 1 : 0;
+                    text: "Submit changes";
+                    // Submit isn't built in this window yet, so the button waits.
+                    disabled: true;
+                    clicked => {
+                        root.submit();
+                    }
+                }
             }
         }
         if !root.loaded && root.load-error == "": Rectangle {

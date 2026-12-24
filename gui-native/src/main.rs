@@ -1757,6 +1757,14 @@ fn load_editor(weak: slint::Weak<App>) {
             Ok(rows) => (editor::from_rows(rows), String::new()),
             Err(why) => (Vec::new(), why),
         };
+        // The bar under the profile pages: the branch, what changed since the last build, and whether a build is overdue.
+        let info = backend::editor_commands::get_editor(&cfg, &home);
+        let changed = loaded
+            .iter()
+            .filter(|p| p.state == 2 || p.state == 3)
+            .count() as i32;
+        let stale =
+            info.tools && backend::editor_commands::stale(&cfg, &home).is_ok_and(|s| !s.is_empty());
         let copies = std::env::var("EAX_NATIVE_ED_COPIES")
             .ok()
             .and_then(|v| v.parse::<usize>().ok())
@@ -1797,6 +1805,10 @@ fn load_editor(weak: slint::Weak<App>) {
         let plain: Vec<(editor::Profile, Option<SharedPixelBuffer<Rgba8Pixel>>)> =
             loaded.into_iter().zip(covers).collect();
         let _ = weak.upgrade_in_event_loop(move |a| {
+            a.set_ed_foot_branch(info.branch.unwrap_or_default().into());
+            a.set_ed_foot_tools(info.tools);
+            a.set_ed_foot_changed(changed);
+            a.set_ed_foot_stale(stale);
             a.set_ed_note(note.into());
             ED.with(|e| {
                 let mut e = e.borrow_mut();
@@ -4598,6 +4610,33 @@ fn main() {
         if !path.trim().is_empty() {
             apply_editor(&a, true, &path);
         }
+    });
+    let weak = app.as_weak();
+    app.on_ed_foot_rebuild(move || {
+        let Some(a) = weak.upgrade() else { return };
+        if a.get_ed_foot_rebuilding() {
+            return;
+        }
+        a.set_ed_foot_rebuilding(true);
+        let weak = a.as_weak();
+        std::thread::spawn(move || {
+            let home = home();
+            let done = backend::editor_commands::rebuild_explained(&prefs_file(&home), &home);
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                a.set_ed_foot_rebuilding(false);
+                if let Err(problems) = done {
+                    a.set_ed_form_error(
+                        problems
+                            .iter()
+                            .map(|p| p.text.as_str())
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                            .into(),
+                    );
+                }
+                load_editor(a.as_weak());
+            });
+        });
     });
     let weak = app.as_weak();
     app.on_browse_clone(move || {

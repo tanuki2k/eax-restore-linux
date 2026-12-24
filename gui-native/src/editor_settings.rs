@@ -25,6 +25,8 @@ pub fn updated_note(added: usize, updated: usize, kept: &[String]) -> String {
 
 pub const PICK_TITLE: &str = "Choose your local repository";
 
+pub const NO_FILE_PICKER: &str = "No file picker is installed here, so type it in instead.";
+
 pub const NO_PICKER: &str =
     "No folder picker is installed here, so type the folder's path instead.";
 
@@ -73,6 +75,45 @@ pub fn pick_folder() -> Picked {
         };
     }
     Picked::Missing
+}
+
+pub enum PickedFiles {
+    Files(Vec<PathBuf>),
+    Cancelled,
+    Missing,
+}
+
+/// Shows the system's file dialog and waits for it, so call it off the window's thread. `exe_only` limits it to programs.
+pub fn pick_files(title: &str, multiple: bool, exe_only: bool) -> PickedFiles {
+    let mut zenity: Vec<OsString> =
+        vec!["--file-selection".into(), format!("--title={title}").into()];
+    let mut kdialog: Vec<OsString> = vec!["--getopenfilename".into(), ".".into()];
+    if exe_only {
+        zenity.push("--file-filter=Windows programs | *.exe *.EXE".into());
+        kdialog.push("*.exe *.EXE|Windows programs".into());
+    }
+    kdialog.extend(["--title".into(), title.into()]);
+    if multiple {
+        zenity.extend(["--multiple".into(), "--separator=\n".into()]);
+        kdialog.extend(["--multiple".into(), "--separate-output".into()]);
+    }
+    for (program, args) in [("zenity", zenity), ("kdialog", kdialog)] {
+        let Ok(out) = eax_restore::host_env::command(program).args(args).output() else {
+            continue;
+        };
+        let files: Vec<PathBuf> = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(PathBuf::from)
+            .collect();
+        return if out.status.success() && !files.is_empty() {
+            PickedFiles::Files(files)
+        } else {
+            PickedFiles::Cancelled
+        };
+    }
+    PickedFiles::Missing
 }
 
 #[cfg(test)]

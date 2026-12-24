@@ -3,6 +3,7 @@
 use crate::ed_form::{self, Kind, Row, Section, View, SECTIONS};
 use crate::ed_pcgw;
 use crate::ed_settings;
+use crate::editor_settings;
 use crate::{
     backend, home, load_editor, prefs_file, App, FormOpt, FormRow, FormSection, FormTab,
     SharedString, VecModel,
@@ -45,6 +46,8 @@ struct Open {
     crows_for: String,
     /// The file name typed into the box that adds a config file.
     adding: String,
+    /// Why Browse for marker files couldn't use what was picked.
+    browse_error: String,
     /// An OpenAL Soft value changed, so "checked in the game" was cleared.
     cleared: bool,
     tab: usize,
@@ -145,7 +148,8 @@ fn view<'a>(o: &'a Open, errors: &'a std::collections::HashMap<String, String>) 
 
 /// The rows of the tab that's showing, with a line for a tab that isn't in this window yet.
 fn rows_of(o: &Open) -> (Vec<Row>, &'static str) {
-    let errors = ed_form::errors_by_field(&o.problems);
+    let mut errors = ed_form::errors_by_field(&o.problems);
+    errors.insert("/browse_markers".into(), o.browse_error.clone());
     match SECTIONS[o.tab].0 {
         Section::General => {
             let mut rows = ed_form::general_rows(&o.game, &o.saved, &o.schema, &errors);
@@ -209,7 +213,8 @@ fn show(a: &App, rows: bool) {
             SECTIONS
                 .iter()
                 .zip(flags)
-                .map(|((_, label), (edited, problem))| FormTab {
+                .map(|((sec, label), (edited, problem))| FormTab {
+                    count: ed_form::tab_count(&o.game, *sec) as i32,
                     label: (*label).into(),
                     edited,
                     problem,
@@ -381,6 +386,7 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         crows: vec![],
                         crows_for: String::new(),
                         adding: String::new(),
+                        browse_error: String::new(),
                         cleared: false,
                         tab: 0,
                         asked: 0,
@@ -865,6 +871,100 @@ fn settings_choose(o: &mut Open, p: &str, id: &str) -> bool {
     true
 }
 
+/// Browse beside the program file, or under the marker files: the system's file dialog, off the window's thread.
+fn browse(weak: slint::Weak<App>, what: String) {
+    let Some((name, exe)) = with_open(|o| {
+        o.browse_error.clear();
+        let text = |k: &str| {
+            o.game
+                .get(k)
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        };
+        (text("name"), text("exe"))
+    }) else {
+        return;
+    };
+    std::thread::spawn(move || {
+        let markers = what == "markers";
+        let title = if markers {
+            format!(
+                "Choose files only {} has",
+                if name.is_empty() { "this game" } else { &name }
+            )
+        } else if name.is_empty() {
+            "Choose the game's program file".to_string()
+        } else {
+            format!("Choose {name}'s program file")
+        };
+        let result: Result<Option<Vec<String>>, String> =
+            match editor_settings::pick_files(&title, markers, !markers) {
+                editor_settings::PickedFiles::Cancelled => Ok(None),
+                editor_settings::PickedFiles::Missing => {
+                    Err(editor_settings::NO_FILE_PICKER.into())
+                }
+                editor_settings::PickedFiles::Files(files) => {
+                    let files: Vec<String> = files
+                        .iter()
+                        .map(|f| f.to_string_lossy().into_owned())
+                        .collect();
+                    if markers {
+                        backend::editor_commands::marker_paths(&files, &exe).map(Some)
+                    } else {
+                        Ok(files
+                            .first()
+                            .and_then(|f| std::path::Path::new(f).file_name())
+                            .map(|n| vec![n.to_string_lossy().into_owned()]))
+                    }
+                }
+            };
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            match result {
+                Ok(None) => return,
+                Ok(Some(paths)) => {
+                    with_open(|o| {
+                        if markers {
+                            // The ones already listed stay.
+                            let mut all: Vec<String> =
+                                ed_form::get_at(&o.game, &ed_form::path_of(&["marker_files"]))
+                                    .and_then(Value::as_array)
+                                    .map(|l| {
+                                        l.iter()
+                                            .filter_map(Value::as_str)
+                                            .filter(|x| !x.is_empty())
+                                            .map(String::from)
+                                            .collect()
+                                    })
+                                    .unwrap_or_default();
+                            for p in paths {
+                                if !all.contains(&p) {
+                                    all.push(p);
+                                }
+                            }
+                            ed_form::set_at(
+                                &mut o.game,
+                                &ed_form::path_of(&["marker_files"]),
+                                serde_json::json!(all),
+                            );
+                        } else if let Some(p) = paths.into_iter().next() {
+                            ed_form::set_at(
+                                &mut o.game,
+                                &ed_form::path_of(&["exe"]),
+                                Value::String(p),
+                            );
+                        }
+                    });
+                }
+                Err(why) => {
+                    with_open(|o| o.browse_error = why);
+                }
+            }
+            edited(&a, true);
+        });
+    });
+}
+
 fn with_open<R>(f: impl FnOnce(&mut Open) -> R) -> Option<R> {
     OPEN.with(|c| c.borrow_mut().as_mut().map(f))
 }
@@ -1126,6 +1226,10 @@ pub fn install(app: &App) {
     app.on_ed_form_choose(move |p, id| {
         if &*p == "/fill" {
             look(weak.clone());
+            return;
+        }
+        if &*p == "/browse" {
+            browse(weak.clone(), id.to_string());
             return;
         }
         with_open(|o| {

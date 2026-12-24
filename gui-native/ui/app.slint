@@ -1870,6 +1870,13 @@ export component App inherits Window {
     in-out property <[FormRow]> ed-form-pinned;
     in-out property <bool> ed-form-leaving;
     in-out property <string> ed-form-tab-note;
+    in-out property <string> ed-foot-branch;
+    in-out property <bool> ed-foot-tools;
+    in-out property <int> ed-foot-changed;
+    in-out property <bool> ed-foot-stale;
+    in-out property <bool> ed-foot-rebuilding;
+    callback ed-foot-rebuild();
+    callback ed-foot-submit();
     callback ed-open(string);
     callback ed-form-back();
     callback ed-form-leave-anyway();
@@ -2370,6 +2377,17 @@ export component App inherits Window {
             pinned: root.ed-form-pinned;
             leaving <=> root.ed-form-leaving;
             tab-note: root.ed-form-tab-note;
+            foot-branch: root.ed-foot-branch;
+            foot-tools: root.ed-foot-tools;
+            foot-changed: root.ed-foot-changed;
+            foot-stale: root.ed-foot-stale;
+            foot-rebuilding: root.ed-foot-rebuilding;
+            rebuild => {
+                root.ed-foot-rebuild();
+            }
+            submit => {
+                root.ed-foot-submit();
+            }
             back => {
                 root.ed-form-back();
             }

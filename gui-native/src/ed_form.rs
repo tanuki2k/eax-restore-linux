@@ -1126,6 +1126,12 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
             "Add",
             ListKind::Plain,
         ));
+        let mut browse = Row::new(Kind::Action);
+        browse.path = "/browse".into();
+        browse.value = "markers".into();
+        browse.label = "Browse…".into();
+        browse.error = error_for(v.errors, "/browse_markers");
+        rows.push(browse);
         rows.push(v.text(
             Kind::Long,
             &key("store_details"),
@@ -2332,6 +2338,64 @@ fn changes_rows(v: &View) -> Vec<Row> {
     rows
 }
 
+/// The number beside a tab's name: how much the profile holds there.
+pub fn tab_count(game: &Value, section: Section) -> usize {
+    let len = |p: &str| {
+        game.pointer(p)
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len)
+    };
+    let tweaks: Vec<&str> = game
+        .pointer("/install/tweaks")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let limits = tweaks
+        .iter()
+        .filter(|t| **t == "expand_audio_limits")
+        .count();
+    match section {
+        Section::Stores => game
+            .get("stores")
+            .and_then(Value::as_object)
+            .map_or(0, |o| o.len()),
+        Section::Patches => {
+            len("/patches")
+                + game
+                    .get("stores")
+                    .and_then(Value::as_object)
+                    .map_or(0, |o| {
+                        o.values()
+                            .filter(|s| {
+                                s.get("patches")
+                                    .and_then(Value::as_array)
+                                    .is_some_and(|a| !a.is_empty())
+                            })
+                            .count()
+                    })
+        }
+        Section::Compat => tweaks.len() - limits,
+        Section::Openal => {
+            limits
+                + [
+                    ("reverb", "boost"),
+                    ("general", "sources"),
+                    ("general", "frequency"),
+                    ("general", "default-reverb"),
+                    ("general", "resampler"),
+                ]
+                .iter()
+                .filter(|(g, k)| {
+                    game.pointer(&format!("/install/alsoft_ini/{g}/{k}"))
+                        .is_some_and(|v| !is_empty(v) && *v != Value::Bool(false))
+                })
+                .count()
+        }
+        Section::Game => len("/game_config/audio_settings") + len("/game_config/optional_settings"),
+        _ => 0,
+    }
+}
+
 /// The tweaks in the order the schema lists them, so a tick keeps the file's order.
 pub const TWEAK_ORDER: [&str; 5] = [
     "eax_unified",
@@ -2859,6 +2923,10 @@ pub fn general_rows(
     ] {
         let mut r = field(Kind::Text, key, label, hint, placeholder);
         r.cols = 6;
+        // The program file has a Browse button beside it.
+        if key == "exe" {
+            r.value2 = "browse".into();
+        }
         rows.push(r);
     }
     rows.push(heading(
@@ -3686,5 +3754,21 @@ mod tests {
             "Starts with Enable."
         );
         assert_eq!(describe(&schema, &["nope"]), "");
+    }
+
+    #[test]
+    fn a_tab_counts_what_the_profile_holds_there() {
+        let game = json!({
+            "stores": {"steam": {"id": 1, "patches": [{}]}, "gog": {}},
+            "patches": [{}, {}],
+            "install": {"tweaks": ["eax_unified", "expand_audio_limits"], "alsoft_ini": {"general": {"sources": "512"}}},
+            "game_config": {"audio_settings": [{}], "optional_settings": [{}, {}]},
+        });
+        assert_eq!(tab_count(&game, Section::Stores), 2);
+        assert_eq!(tab_count(&game, Section::Patches), 3);
+        assert_eq!(tab_count(&game, Section::Compat), 1);
+        assert_eq!(tab_count(&game, Section::Openal), 2);
+        assert_eq!(tab_count(&game, Section::Game), 3);
+        assert_eq!(tab_count(&game, Section::General), 0);
     }
 }
