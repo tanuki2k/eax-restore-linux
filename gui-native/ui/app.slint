@@ -2140,6 +2140,10 @@ export component App inherits Window {
     in property <int> n-ed-draft;
     in property <bool> ed-any-draft;
     in property <string> ed-note;
+    // 0 ready, 1 fetching the game files, 2 couldn't (with `ed-error`, and Try again).
+    in-out property <int> ed-phase: 0;
+    in-out property <string> ed-error;
+    callback ed-refresh();
     // Over the grid: the games the built database would drop, and "Rebuilt" after a rebuild went through.
     in-out property <string> ed-stale-text;
     in-out property <bool> ed-rebuilt;
@@ -3038,6 +3042,9 @@ export component App inherits Window {
                             tier: 0;
                             icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
                             y: (parent.height - self.height) / 2;
+                            clicked => {
+                                root.ed-refresh();
+                            }
                         }
                         IconButton {
                             tier: 0;
@@ -3046,7 +3053,7 @@ export component App inherits Window {
                         }
                     }
                 }
-                Rectangle {
+                if root.ed-phase == 0: Rectangle {
                     height: root.ed-wrap ? 106px : 66px;
                     HorizontalLayout {
                         padding-left: 28px;
@@ -3111,7 +3118,7 @@ export component App inherits Window {
                         }
                     }
                 }
-                if root.ed-rebuilt: Rectangle {
+                if root.ed-phase == 0 && root.ed-rebuilt: Rectangle {
                     height: 54px;
                     HorizontalLayout {
                         padding-left: 28px;
@@ -3149,7 +3156,7 @@ export component App inherits Window {
                         }
                     }
                 }
-                if root.ed-stale-text != "": Rectangle {
+                if root.ed-phase == 0 && root.ed-stale-text != "": Rectangle {
                     height: 66px;
                     HorizontalLayout {
                         padding-left: 28px;
@@ -3188,7 +3195,7 @@ export component App inherits Window {
                         }
                     }
                 }
-                if root.ed-note != "": HorizontalLayout {
+                if root.ed-phase == 0 && root.ed-note != "": HorizontalLayout {
                     padding: 28px;
                     Text {
                         text: root.ed-note;
@@ -3196,7 +3203,7 @@ export component App inherits Window {
                         wrap: word-wrap;
                     }
                 }
-                if root.ed-list-layout && root.ed-list-rows.length > 0: EdGameList {
+                if root.ed-phase == 0 && root.ed-list-layout && root.ed-list-rows.length > 0: EdGameList {
                     row-clicked(k) => {
                         root.ed-open(k);
                     }
@@ -3207,7 +3214,7 @@ export component App inherits Window {
                         root.ed-sort-clicked(c);
                     }
                 }
-                if !root.ed-list-layout: Rectangle {
+                if root.ed-phase == 0 && !root.ed-list-layout: Rectangle {
                     changed width => {
                         root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
                     }
@@ -3224,7 +3231,7 @@ export component App inherits Window {
                         }
                     }
                 }
-                if root.ed-list-rows.length == 0 && root.ed-note == "": Rectangle {
+                if root.ed-phase == 0 && root.ed-list-rows.length == 0 && root.ed-note == "": Rectangle {
                     height: 40px;
                     Text {
                         x: 28px;
@@ -3234,7 +3241,30 @@ export component App inherits Window {
                         vertical-alignment: center;
                     }
                 }
-                EditorFootBar {
+                // The first open fetches the app's own copy of the game files: say so, or say it failed and offer another go.
+                if root.ed-phase != 0: Rectangle {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        padding: 28px;
+                        spacing: 12px;
+                        alignment: start;
+                        Text {
+                            text: root.ed-phase == 1 ? "Getting the game files…" : root.ed-error;
+                            color: root.ed-phase == 1 ? Theme.mute : Theme.red;
+                            wrap: word-wrap;
+                        }
+                        if root.ed-phase == 2: HorizontalLayout {
+                            alignment: start;
+                            Btn {
+                                text: "Try again";
+                                clicked => {
+                                    root.ed-refresh();
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.ed-phase == 0: EditorFootBar {
                     branch: root.ed-foot-branch;
                     tools: root.ed-foot-tools;
                     changed: root.ed-foot-changed;

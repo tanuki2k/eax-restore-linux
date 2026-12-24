@@ -89,3 +89,10 @@ and can move or be removed. Official patches (Sideloaded) are not here yet.
 ## Update banner
 
 A strip over every screen, ported from `UpdateBanner.svelte`: a newer build is out (Update now or Open the releases page, Dismiss), downloading (size, bar, Cancel), installed (Restart now, Later), and a failure (Try again, Open the releases page). It uses `gui-backend`'s `update`, so the check, the download and the swap are the web's; the dismissed build is remembered in `gui-native.json` (`update_dismissed`). Not exercised against a real release: the download, the swap and the restart (scripted snapshots only).
+
+## Profile editor: build state
+
+- A grid card for a profile that is changed or not built yet has the web's orange frame, at rest and under the pointer; hovering says how it differs ("Differs from the last build in eax and stores", "Not in the last build yet", or "Draft") in a caption on the cover's foot, where the web uses the browser's own tooltip. The list rows' tags don't have that tooltip yet.
+- **Rebuild database** lights orange with a count ("Rebuild database (3)") whenever profiles are changed or not built, or the database lists games with no file, as the original profiler's did. The web app lights it only for the dropped-games case.
+- The two banners over the grid: the dropped-games one with its own Rebuild button, and "Rebuilt game-database.json." with Dismiss.
+- The first open says "Getting the game files…" while the app's own copy is fetched, and "Couldn't get the game files." with Try again when it fails; the footer is hidden meanwhile. The refresh button reloads the list. The add button still does nothing.

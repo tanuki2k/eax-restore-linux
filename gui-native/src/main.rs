@@ -1742,6 +1742,9 @@ fn check_ed_covers(weak: slint::Weak<App>) {
 
 /// Reads the Profile editor's profiles and decodes their covers off the window's thread, like the Library's.
 /// EAX_NATIVE_ED_COPIES=5 repeats the list, to see how scrolling holds up with a few thousand cards.
+/// Set once the profile files are in place, so later reloads don't show "Getting the game files…" again.
+static EDITOR_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn load_editor(weak: slint::Weak<App>) {
     std::thread::spawn(move || {
         let home = home();
@@ -1749,12 +1752,29 @@ fn load_editor(weak: slint::Weak<App>) {
         // As the web's editor page does: the first open fetches the app's own copy of the game files, if that's what is edited.
         let cfg = prefs_file(&home);
         if backend::editor_commands::get_editor(&cfg, &home).enabled {
+            // Only the first open says so: a reload after a save shouldn't blank the page.
+            if !EDITOR_READY.load(std::sync::atomic::Ordering::Relaxed) {
+                let _ = weak.upgrade_in_event_loop(|a| a.set_ed_phase(1));
+            }
             if let Err(why) =
                 backend::editor_commands::prepare(&cfg, &home, &backend::editor::files::curl)
             {
                 eprintln!("editor: {why}");
+                let _ = weak.upgrade_in_event_loop(move |a| {
+                    a.set_ed_error(
+                        if why.trim().is_empty() {
+                            "Couldn't get the game files.".to_string()
+                        } else {
+                            why
+                        }
+                        .into(),
+                    );
+                    a.set_ed_phase(2);
+                });
+                return;
             }
         }
+        EDITOR_READY.store(true, std::sync::atomic::Ordering::Relaxed);
         let (loaded, note) = match backend::editor_commands::games(&cfg, &home) {
             Ok(rows) => (editor::from_rows(rows), String::new()),
             Err(why) => (Vec::new(), why),
@@ -1813,6 +1833,7 @@ fn load_editor(weak: slint::Weak<App>) {
         let plain: Vec<(editor::Profile, Option<SharedPixelBuffer<Rgba8Pixel>>)> =
             loaded.into_iter().zip(covers).collect();
         let _ = weak.upgrade_in_event_loop(move |a| {
+            a.set_ed_phase(0);
             a.set_ed_foot_branch(info.branch.unwrap_or_default().into());
             a.set_ed_foot_tools(info.tools);
             a.set_ed_foot_changed(changed);
@@ -4644,6 +4665,8 @@ fn main() {
             apply_editor(&a, true, &path);
         }
     });
+    let weak = app.as_weak();
+    app.on_ed_refresh(move || load_editor(weak.clone()));
     let weak = app.as_weak();
     app.on_ed_foot_rebuild(move || {
         let Some(a) = weak.upgrade() else { return };
