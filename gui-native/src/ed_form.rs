@@ -549,6 +549,8 @@ pub struct Row {
     pub required: bool,
     /// The most characters the schema allows; 0 for no limit.
     pub max: i32,
+    /// The schema's full description, kept behind the "?" beside the label.
+    pub help: String,
     pub index: i32,
     pub last: bool,
     pub options: Vec<Opt>,
@@ -573,6 +575,7 @@ impl Row {
             edited: false,
             required: false,
             max: 0,
+            help: String::new(),
             index: 0,
             last: false,
             options: vec![],
@@ -580,6 +583,37 @@ impl Row {
             boxed: false,
         }
     }
+}
+
+/// The schema's description of the field at `keys`, following `$ref`s, a list's items and a map's values.
+pub fn describe(schema: &Value, keys: &[&str]) -> String {
+    fn resolve<'a>(schema: &'a Value, n: &'a Value) -> &'a Value {
+        n.get("$ref")
+            .and_then(Value::as_str)
+            .and_then(|r| schema.pointer(r.trim_start_matches('#')))
+            .unwrap_or(n)
+    }
+    let mut cur = schema;
+    for k in keys {
+        let node = resolve(schema, cur);
+        cur = if let Some(p) = node.pointer(&format!("/properties/{k}")) {
+            p
+        } else if k.parse::<usize>().is_ok() && node.get("items").is_some() {
+            &node["items"]
+        } else if node
+            .get("additionalProperties")
+            .is_some_and(Value::is_object)
+        {
+            &node["additionalProperties"]
+        } else {
+            return String::new();
+        };
+    }
+    [cur, resolve(schema, cur)]
+        .iter()
+        .find_map(|n| n.get("description").and_then(Value::as_str))
+        .unwrap_or("")
+        .to_string()
 }
 
 /// The schema's `maxLength` for a property, when it has one (following a `$ref`).
@@ -713,6 +747,7 @@ fn text_row(
     r.edited = differs(game, saved, &path);
     r.required = keys == ["name"];
     r.max = max_length(schema, keys);
+    r.help = describe(schema, keys);
     r
 }
 
@@ -1258,6 +1293,7 @@ fn list_rows(
     head.path = pointer(&list);
     head.label = label.into();
     head.hint = hint.into();
+    head.help = describe(v.schema, keys);
     head.edited = differs(v.game, v.saved, &list);
     let mut rows = vec![head];
     for (i, item) in items.iter().enumerate() {
@@ -1846,6 +1882,7 @@ pub fn game_rows(v: &View) -> Vec<Row> {
         let registry = get_at(v.game, &field("format")) == Some(&Value::String("registry".into()));
         let mut label = Row::new(Kind::Label);
         label.label = "Where to look".into();
+        label.help = describe(v.schema, &[base[0], base[1], base[2], "locations"]);
         label.hint = if registry {
             "A registry file is always in the game's prefix."
         } else {
@@ -3622,5 +3659,32 @@ mod tests {
         assert_eq!(kv.options[0].title, "s");
         // One store only, so no store chips.
         assert!(!rows.iter().any(|r| r.label == "Store the copy came from"));
+    }
+
+    #[test]
+    fn a_fields_help_is_the_schemas_description_through_refs_lists_and_maps() {
+        let schema = json!({
+            "properties": {
+                "name": {"description": "The name."},
+                "game_config": {"properties": {
+                    "files": {"additionalProperties": {"$ref": "#/$defs/file"}},
+                    "audio_settings": {"items": {"$ref": "#/$defs/setting"}},
+                }},
+            },
+            "$defs": {
+                "file": {"properties": {"format": {"description": "The layout."}}},
+                "setting": {"properties": {"title": {"description": "Starts with Enable."}}},
+            },
+        });
+        assert_eq!(describe(&schema, &["name"]), "The name.");
+        assert_eq!(
+            describe(&schema, &["game_config", "files", "a.cfg", "format"]),
+            "The layout."
+        );
+        assert_eq!(
+            describe(&schema, &["game_config", "audio_settings", "3", "title"]),
+            "Starts with Enable."
+        );
+        assert_eq!(describe(&schema, &["nope"]), "");
     }
 }

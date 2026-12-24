@@ -27,6 +27,7 @@ export struct FormRow {
     edited: bool,
     required: bool,
     max: int,
+    help: string,
     index: int,
     last: bool,
     options: [FormOpt],
@@ -323,6 +324,54 @@ export struct FormTab {
     problem: bool,
 }
 
+// The "?" beside a label: hover it for the schema's full description, as the web's title attribute does.
+component HelpMark inherits Rectangle {
+    in property <string> text;
+    width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.mute : Theme.line-strong;
+    Text {
+        text: "?";
+        color: ta.has-hover ? Theme.text : Theme.mute;
+        font-size: 11px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        changed has-hover => {
+            if (self.has-hover) {
+                tip.show();
+            } else {
+                tip.close();
+            }
+        }
+    }
+    tip := PopupWindow {
+        x: -12px;
+        y: root.height + 6px;
+        width: 340px;
+        height: tip-text.preferred-height + 22px;
+        close-policy: no-auto-close;
+        Rectangle {
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            background: Theme.panel2;
+            tip-text := Text {
+                x: 11px;
+                y: 11px;
+                width: 318px;
+                text: root.text;
+                color: Theme.text;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
 component FieldHead inherits Rectangle {
     in property <FormRow> r;
     callback undo();
@@ -341,6 +390,10 @@ component FieldHead inherits Rectangle {
             color: Theme.red;
             font-size: 13px;
             vertical-alignment: center;
+        }
+        if root.r.help != "": HelpMark {
+            y: (parent.height - self.height) / 2;
+            text: root.r.help;
         }
         Rectangle {
             horizontal-stretch: 1;
@@ -701,10 +754,18 @@ component FormRowView inherits Rectangle {
             VerticalLayout {
                 spacing: 2px;
                 horizontal-stretch: 1;
-                Text {
-                    text: root.r.label;
-                    color: Theme.text;
-                    font-size: 14px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    Text {
+                        text: root.r.label;
+                        color: Theme.text;
+                        font-size: 14px;
+                    }
+                    if root.r.help != "": HelpMark {
+                        y: (parent.height - self.height) / 2;
+                        text: root.r.help;
+                    }
                 }
                 Text {
                     text: root.r.hint;
@@ -728,11 +789,19 @@ component FormRowView inherits Rectangle {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 2px;
-                    Text {
-                        text: root.r.label;
-                        color: Theme.text;
-                        font-size: 13px;
-                        font-weight: 500;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Text {
+                            text: root.r.label;
+                            color: Theme.text;
+                            font-size: 13px;
+                            font-weight: 500;
+                        }
+                        if root.r.help != "": HelpMark {
+                            y: (parent.height - self.height) / 2;
+                            text: root.r.help;
+                        }
                     }
                     Text {
                         text: root.r.hint;

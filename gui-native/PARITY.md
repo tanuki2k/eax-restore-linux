@@ -77,5 +77,6 @@ and can move or be removed. Official patches (Sideloaded) are not here yet.
   Remove key), Add a key, Add a section and Change another file. Editing what it edits or when it's offered clears the
   checked mark and says so. Differences: switching to another setting drops a half-filled blank key row (the web keeps
   every editor mounted), and a problem inside another setting doesn't select it.
+- **Help marks:** a "?" beside a label shows the schema's full description when hovered, as the web's title does, on the text, paragraph, chip, drop-down and switch fields, the list headings and the config files' format and places. Differences: the web uses the browser's own tooltip, which also appears on keyboard focus; this one is hover only, in a 340px box.
 - **Not yet:** the side preview and JSON view, move to drafts or database, delete, the cover picker, the rebuild
   frame, Submit.

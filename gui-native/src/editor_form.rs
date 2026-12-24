@@ -97,6 +97,7 @@ fn to_slint(r: &Row) -> FormRow {
         edited: r.edited,
         required: r.required,
         max: r.max,
+        help: SharedString::from(r.help.as_str()),
         index: r.index,
         last: r.last,
         cols: r.cols,
