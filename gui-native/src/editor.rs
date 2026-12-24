@@ -24,6 +24,9 @@ pub struct Badge {
 
 #[derive(Clone, Default)]
 pub struct Profile {
+    /// The file's name and the folder it is in (`games` or `drafts`): what opens it in the form.
+    pub id: String,
+    pub folder: String,
     pub name: String,
     pub meta: String,
     pub via: String,
@@ -48,6 +51,13 @@ pub struct Profile {
     pub state: i32,
     /// The cover the backend found for this profile.
     pub art: Option<PathBuf>,
+}
+
+impl Profile {
+    /// What a card or row carries so a click can say which profile: `folder/id`.
+    pub fn key(&self) -> String {
+        format!("{}/{}", self.folder, self.id)
+    }
 }
 
 /// Where the profile files are: `EAX_NATIVE_DATA`, else the checkout under `~/git`.
@@ -237,6 +247,8 @@ pub fn from_rows(rows: Vec<crate::backend::editor::store::Row>) -> Vec<Profile> 
                 edited: r.edited,
                 state,
                 art: r.art.map(PathBuf::from),
+                id: r.id,
+                folder: r.folder,
                 name: r.name,
             }
         })
@@ -396,6 +408,8 @@ fn profile(folder: &str, id: &str, g: &Value) -> Profile {
         _ => (3, 3),
     };
     Profile {
+        id: id.to_string(),
+        folder: folder.to_string(),
         name: g
             .get("name")
             .and_then(Value::as_str)

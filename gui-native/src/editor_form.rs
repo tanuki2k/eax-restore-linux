@@ -1,0 +1,408 @@
+//! The Profile editor's form in the window: opening a profile, keeping what's typed, checking it as the web does, and
+//! saving. The data work is in `ed_form.rs`; this file moves it to and from the Slint page.
+use crate::ed_form::{self, Kind, Row, Section, SECTIONS};
+use crate::{
+    backend, home, load_editor, prefs_file, App, FormRow, FormTab, SharedString, VecModel,
+};
+use serde_json::Value;
+use slint::{ComponentHandle, Model, ModelRc};
+use std::cell::RefCell;
+use std::time::Duration;
+
+/// The profile that's open.
+struct Open {
+    folder: String,
+    id: String,
+    game: Value,
+    /// The profile as last read or written, to tell what's edited and to put a field back.
+    saved: Value,
+    schema: Value,
+    problems: Vec<String>,
+    tab: usize,
+    /// Bumped by every edit, so a slow check that was overtaken can tell it is stale.
+    asked: u64,
+}
+
+thread_local! {
+    static OPEN: RefCell<Option<Open>> = const { RefCell::new(None) };
+}
+
+fn to_slint(r: &Row) -> FormRow {
+    FormRow {
+        kind: match r.kind {
+            Kind::Heading => 0,
+            Kind::Text => 1,
+            Kind::Long => 2,
+            Kind::Source => 3,
+            Kind::Add => 4,
+        },
+        path: SharedString::from(r.path.as_str()),
+        label: SharedString::from(r.label.as_str()),
+        hint: SharedString::from(r.hint.as_str()),
+        value: SharedString::from(r.value.as_str()),
+        value2: SharedString::from(r.value2.as_str()),
+        placeholder: SharedString::from(r.placeholder.as_str()),
+        error: SharedString::from(r.error.as_str()),
+        edited: r.edited,
+        required: r.required,
+        max: r.max,
+        index: r.index,
+        last: r.last,
+    }
+}
+
+/// The rows of the tab that's showing, with a line for a tab that isn't in this window yet.
+fn rows_of(o: &Open) -> (Vec<Row>, &'static str) {
+    let errors = ed_form::errors_by_field(&o.problems);
+    match SECTIONS[o.tab].0 {
+        Section::General => (
+            ed_form::general_rows(&o.game, &o.saved, &o.schema, &errors),
+            "",
+        ),
+        _ => (
+            vec![],
+            "This tab isn't in the native editor yet. Use the web editor for it for now; what you change here is kept.",
+        ),
+    }
+}
+
+/// Whether a tab holds an edit, or a problem, to flag on its label.
+fn tab_flags(o: &Open) -> Vec<(bool, bool)> {
+    let mut edited = [false; 7];
+    let mut keys: Vec<&String> = o
+        .game
+        .as_object()
+        .map(|m| m.keys().collect())
+        .unwrap_or_default();
+    keys.extend(o.saved.as_object().map(|m| m.keys()).into_iter().flatten());
+    for k in keys {
+        let path = vec![k.clone()];
+        if ed_form::differs(&o.game, &o.saved, &path) {
+            edited[SECTIONS
+                .iter()
+                .position(|s| s.0 == ed_form::section_of(&path))
+                .unwrap_or(0)] = true;
+        }
+    }
+    let mut problem = [false; 7];
+    for p in &o.problems {
+        let section = ed_form::section_of(&ed_form::parse_problem(p).0);
+        problem[SECTIONS.iter().position(|s| s.0 == section).unwrap_or(0)] = true;
+    }
+    (0..7).map(|i| (edited[i], problem[i])).collect()
+}
+
+/// Draws everything from the open profile. `rows` is whether the rows themselves are rebuilt, which would drop the
+/// keyboard focus from a field being typed in; a check coming back only updates what's flagged on them.
+fn show(a: &App, rows: bool) {
+    OPEN.with(|c| {
+        let c = c.borrow();
+        let Some(o) = c.as_ref() else { return };
+        a.set_ed_form_title(
+            o.game
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|n| !n.is_empty())
+                .unwrap_or(&o.id)
+                .into(),
+        );
+        a.set_ed_form_draft(o.folder == "drafts");
+        a.set_ed_form_dirty(ed_form::unsaved(&o.game, &o.saved));
+        a.set_ed_form_problems(ModelRc::new(VecModel::from(
+            o.problems
+                .iter()
+                .map(|p| SharedString::from(ed_form::problem_line(p)))
+                .collect::<Vec<_>>(),
+        )));
+        let flags = tab_flags(o);
+        a.set_ed_form_tabs(ModelRc::new(VecModel::from(
+            SECTIONS
+                .iter()
+                .zip(flags)
+                .map(|((_, label), (edited, problem))| FormTab {
+                    label: (*label).into(),
+                    edited,
+                    problem,
+                })
+                .collect::<Vec<_>>(),
+        )));
+        a.set_ed_form_tab(o.tab as i32);
+        let (fresh, note) = rows_of(o);
+        a.set_ed_form_tab_note(note.into());
+        let model = a.get_ed_form_rows();
+        // Same rows in the same places: copy over what a check or an edit changes, and leave the fields alone.
+        let same = !rows
+            && model.row_count() == fresh.len()
+            && fresh.iter().enumerate().all(|(i, r)| {
+                model
+                    .row_data(i)
+                    .is_some_and(|m| m.path == r.path.as_str() && m.kind == to_slint(r).kind)
+            });
+        if same {
+            let vm = model
+                .as_any()
+                .downcast_ref::<VecModel<FormRow>>()
+                .expect("the rows are a VecModel");
+            for (i, r) in fresh.iter().enumerate() {
+                let mut row = vm.row_data(i).expect("the row is there");
+                row.error = r.error.as_str().into();
+                row.edited = r.edited;
+                row.last = r.last;
+                row.index = r.index;
+                vm.set_row_data(i, row);
+            }
+        } else {
+            a.set_ed_form_rows(ModelRc::new(VecModel::from(
+                fresh.iter().map(to_slint).collect::<Vec<_>>(),
+            )));
+        }
+    });
+}
+
+/// Opens `folder/id` in the form, reading the profile and the schema off the window's thread.
+pub fn open(weak: slint::Weak<App>, key: String) {
+    let Some((folder, id)) = key.split_once('/') else {
+        return;
+    };
+    let (folder, id) = (folder.to_string(), id.to_string());
+    if let Some(a) = weak.upgrade() {
+        OPEN.with(|c| *c.borrow_mut() = None);
+        a.set_ed_form_open(true);
+        a.set_ed_form_loaded(false);
+        a.set_ed_form_error("".into());
+        a.set_ed_form_note("".into());
+        a.set_ed_form_leaving(false);
+        a.set_ed_form_title(id.as_str().into());
+        a.set_ed_form_draft(folder == "drafts");
+        a.set_ed_form_rows(ModelRc::default());
+        a.set_ed_form_problems(ModelRc::default());
+    }
+    std::thread::spawn(move || {
+        let (home, cfg) = (home(), prefs_file(&home()));
+        let loaded = backend::editor_commands::game(&cfg, &home, &folder, &id)
+            .and_then(|g| backend::editor_commands::schema(&cfg, &home).map(|s| (g, s)));
+        let _ = weak.upgrade_in_event_loop(move |a| match loaded {
+            Err(why) => a.set_ed_form_error(why.into()),
+            Ok((game, schema)) => {
+                OPEN.with(|c| {
+                    *c.borrow_mut() = Some(Open {
+                        folder,
+                        id,
+                        saved: game.clone(),
+                        game,
+                        schema,
+                        problems: vec![],
+                        tab: 0,
+                        asked: 0,
+                    });
+                });
+                a.set_ed_form_loaded(true);
+                show(&a, true);
+                check(a.as_weak(), 0);
+            }
+        });
+    });
+}
+
+/// Asks the backend what's wrong with the profile as it stands, after `wait`, unless another edit comes first.
+fn check(weak: slint::Weak<App>, wait: u64) {
+    let Some(mine) = OPEN.with(|c| {
+        c.borrow_mut().as_mut().map(|o| {
+            o.asked += 1;
+            o.asked
+        })
+    }) else {
+        return;
+    };
+    slint::Timer::single_shot(Duration::from_millis(wait), move || {
+        let Some((folder, game)) = OPEN.with(|c| {
+            c.borrow()
+                .as_ref()
+                .filter(|o| o.asked == mine)
+                .map(|o| (o.folder.clone(), ed_form::prune(&o.game)))
+        }) else {
+            return;
+        };
+        std::thread::spawn(move || {
+            let (home, cfg) = (home(), prefs_file(&home()));
+            // A failed check leaves what was shown: an empty list would claim the profile is fine when it wasn't checked.
+            let Ok(found) = backend::editor_commands::validate(&cfg, &home, &folder, &game) else {
+                return;
+            };
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                let fresh = OPEN.with(|c| {
+                    c.borrow_mut()
+                        .as_mut()
+                        .filter(|o| o.asked == mine)
+                        .map(|o| {
+                            o.problems = found;
+                        })
+                });
+                if fresh.is_some() {
+                    show(&a, false);
+                }
+            });
+        });
+    });
+}
+
+/// Something in the form changed: redraw what's flagged and check again shortly.
+fn edited(a: &App, rows: bool) {
+    a.set_ed_form_note("".into());
+    a.set_ed_form_error("".into());
+    show(a, rows);
+    check(a.as_weak(), 350);
+}
+
+fn with_open<R>(f: impl FnOnce(&mut Open) -> R) -> Option<R> {
+    OPEN.with(|c| c.borrow_mut().as_mut().map(f))
+}
+
+/// A source's title or address changed.
+fn set_source(path: &[String], title: Option<&str>, url: Option<&str>) {
+    with_open(|o| {
+        let (t, u) = ed_form::get_at(&o.game, path)
+            .map(ed_form::source_parts)
+            .unwrap_or_default();
+        let item = ed_form::source_value(title.unwrap_or(&t), url.unwrap_or(&u));
+        ed_form::set_at(&mut o.game, path, item);
+    });
+}
+
+/// Writes the profile, then says so, or says why not.
+fn save(weak: slint::Weak<App>, then_leave: bool) {
+    let Some((folder, id, game)) =
+        with_open(|o| (o.folder.clone(), o.id.clone(), ed_form::prune(&o.game)))
+    else {
+        return;
+    };
+    if let Some(a) = weak.upgrade() {
+        a.set_ed_form_saving(true);
+        a.set_ed_form_error("".into());
+    }
+    std::thread::spawn(move || {
+        let (home, cfg) = (home(), prefs_file(&home()));
+        let result = backend::editor_commands::save(&cfg, &home, &folder, &id, &game);
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            a.set_ed_form_saving(false);
+            match result {
+                Err(why) => a.set_ed_form_error(why.into()),
+                Ok(saved) => {
+                    // Saved either way (a draft may be unfinished); what is still wrong stays listed.
+                    with_open(|o| {
+                        if let Ok(v) = serde_json::from_str::<Value>(&saved.json) {
+                            o.saved = v;
+                        }
+                        o.problems = saved.errors.clone();
+                    });
+                    a.set_ed_form_note("Saved".into());
+                    show(&a, false);
+                    let weak = a.as_weak();
+                    slint::Timer::single_shot(Duration::from_secs(3), move || {
+                        if let Some(a) = weak.upgrade() {
+                            a.set_ed_form_note("".into());
+                        }
+                    });
+                    // The list behind the form follows the file.
+                    load_editor(a.as_weak());
+                    if then_leave {
+                        close(&a);
+                    }
+                }
+            }
+        });
+    });
+}
+
+fn close(a: &App) {
+    OPEN.with(|c| *c.borrow_mut() = None);
+    a.set_ed_form_open(false);
+    a.set_ed_form_leaving(false);
+}
+
+pub fn install(app: &App) {
+    let weak = app.as_weak();
+    app.on_ed_open(move |k| open(weak.clone(), k.to_string()));
+    let weak = app.as_weak();
+    app.on_ed_form_back(move || {
+        let Some(a) = weak.upgrade() else { return };
+        if a.get_ed_form_dirty() {
+            a.set_ed_form_leaving(true);
+        } else {
+            close(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_form_leave_anyway(move || {
+        if let Some(a) = weak.upgrade() {
+            close(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_form_save_and_leave(move || save(weak.clone(), true));
+    let weak = app.as_weak();
+    app.on_ed_form_save(move || save(weak.clone(), false));
+    let weak = app.as_weak();
+    app.on_ed_form_tab_clicked(move |i| {
+        with_open(|o| o.tab = (i.max(0) as usize).min(SECTIONS.len() - 1));
+        if let Some(a) = weak.upgrade() {
+            show(&a, true);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_form_text(move |p, t| {
+        let path = ed_form::from_pointer(&p);
+        // A source's title is edited through its item; every other field holds the text itself.
+        if path.first().is_some_and(|k| k == "sources") && path.len() == 2 {
+            set_source(&path, Some(&t), None);
+        } else {
+            with_open(|o| ed_form::set_at(&mut o.game, &path, Value::String(t.to_string())));
+        }
+        if let Some(a) = weak.upgrade() {
+            edited(&a, false);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_form_text2(move |p, t| {
+        set_source(&ed_form::from_pointer(&p), None, Some(&t));
+        if let Some(a) = weak.upgrade() {
+            edited(&a, false);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_form_add(move |p| {
+        with_open(|o| {
+            ed_form::push_at(
+                &mut o.game,
+                &ed_form::from_pointer(&p),
+                Value::String(String::new()),
+            )
+        });
+        if let Some(a) = weak.upgrade() {
+            edited(&a, true);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_form_remove(move |p| {
+        with_open(|o| ed_form::remove_at(&mut o.game, &ed_form::from_pointer(&p)));
+        if let Some(a) = weak.upgrade() {
+            edited(&a, true);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_form_shift(move |p, by| {
+        with_open(|o| ed_form::shift_at(&mut o.game, &ed_form::from_pointer(&p), by));
+        if let Some(a) = weak.upgrade() {
+            edited(&a, true);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_form_undo(move |p| {
+        with_open(|o| {
+            ed_form::revert_at(&mut o.game, &o.saved.clone(), &ed_form::from_pointer(&p))
+        });
+        if let Some(a) = weak.upgrade() {
+            edited(&a, true);
+        }
+    });
+}

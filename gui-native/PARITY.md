@@ -34,3 +34,15 @@ The tile page matches the web's (same six tiles, wording and icons). Sound loggi
 ## List icons
 
 Every list view shows the game's own small icon, falling back to its poster: the Library's list mode, the Profile editor's list (looked up by the profile's Steam or GOG id, which the web doesn't do) and the Tools tables. The grids keep the posters.
+
+## Profile editor form (slice 1)
+
+Click a card or list row to open the profile. The page has the web's header (back, name, Draft chip, Save), a tab
+bar with an edit dot and a red problem dot, a problems strip that expands, and the leave-without-saving bar.
+
+- **General tab:** name, description, first-released date, program file, notes and sources (add, move, remove, Undo
+  per field), with the schema's length counters and the web's URL rule.
+- **Checking:** the backend's `validate` runs 350 ms after the last edit, off the window thread; a problem lands on its
+  tab and field. Save writes through `save` and lists what is still wrong.
+- **Not yet:** the other six tabs (they say so), the side preview and JSON view, move to drafts or database, delete,
+  the cover picker, the rebuild frame, Submit.

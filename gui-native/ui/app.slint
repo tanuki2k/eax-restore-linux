@@ -7,6 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
+import { EditorFormPage, FormRow, FormTab } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
@@ -14,6 +15,7 @@ import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { NoteLine } from "welcome.slint";
+export { FormRow, FormTab } from "editor_form.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -52,6 +54,8 @@ export struct CardRow { items: [Card] }
 
 // One row of the Profile editor's list view (components/EditorList.svelte).
 export struct EdListRow {
+    // `folder/id`, what opens the profile.
+    key: string,
     name: string,
     year: string,
     api: string,
@@ -1223,13 +1227,19 @@ component EdListHeader inherits Rectangle {
 
 component EdListRowView inherits Rectangle {
     in property <EdListRow> item;
+    callback clicked(string);
     in property <int> cols;
     in property <bool> first;
     property <color> rate: item.rating == 0 ? Theme.teal : item.rating == 1 ? Theme.yellow : item.rating == 2 ? Theme.red : Theme.mute;
     property <string> rate-text: item.rating == 0 ? "Verified" : item.rating == 1 ? "Playable" : item.rating == 2 ? "Unsupported" : "Unknown";
     height: 45px;
     background: ta.has-hover ? Theme.text.with-alpha(0.04) : transparent;
-    ta := TouchArea { }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked(root.item.key);
+        }
+    }
     if !root.first: Rectangle {
         y: 0px;
         height: 1px;
@@ -1382,6 +1392,7 @@ component EdGameList inherits Rectangle {
     in property <bool> desc;
     in property <int> tier: 0;
     callback sort-clicked(int);
+    callback row-clicked(string);
     property <int> cols: (root.width - 56px) >= 1060px ? 2 : (root.width - 56px) >= 780px ? 1 : 0;
     EdListHeader {
         x: 28px;
@@ -1415,6 +1426,9 @@ component EdGameList inherits Rectangle {
                 item: it;
                 cols: root.cols;
                 first: i == 0;
+                clicked(k) => {
+                    root.row-clicked(k);
+                }
             }
         }
     }
@@ -1839,6 +1853,33 @@ export component App inherits Window {
     in property <int> n-ed-draft;
     in property <string> ed-note;
     in property <[EdListRow]> ed-list-rows;
+    // One profile open in the form.
+    in-out property <bool> ed-form-open;
+    in-out property <string> ed-form-title;
+    in-out property <bool> ed-form-draft;
+    in-out property <bool> ed-form-loaded;
+    in-out property <string> ed-form-error;
+    in-out property <bool> ed-form-dirty;
+    in-out property <bool> ed-form-saving;
+    in-out property <string> ed-form-note;
+    in-out property <[string]> ed-form-problems;
+    in-out property <[FormTab]> ed-form-tabs;
+    in-out property <int> ed-form-tab;
+    in-out property <[FormRow]> ed-form-rows;
+    in-out property <bool> ed-form-leaving;
+    in-out property <string> ed-form-tab-note;
+    callback ed-open(string);
+    callback ed-form-back();
+    callback ed-form-leave-anyway();
+    callback ed-form-save-and-leave();
+    callback ed-form-save();
+    callback ed-form-tab-clicked(int);
+    callback ed-form-text(string, string);
+    callback ed-form-text2(string, string);
+    callback ed-form-add(string);
+    callback ed-form-remove(string);
+    callback ed-form-shift(string, int);
+    callback ed-form-undo(string);
     in-out property <int> ed-f-store-ix;
     in property <int> ed-f-active;
     in-out property <int> ed-sort-key;
@@ -2296,7 +2337,55 @@ export component App inherits Window {
                 }
             }
         }
-        if root.screen == 2: VerticalLayout {
+        if root.screen == 2 && root.ed-form-open: EditorFormPage {
+            title: root.ed-form-title;
+            draft: root.ed-form-draft;
+            loaded: root.ed-form-loaded;
+            load-error: root.ed-form-error;
+            dirty: root.ed-form-dirty;
+            saving: root.ed-form-saving;
+            note: root.ed-form-note;
+            problems: root.ed-form-problems;
+            tabs: root.ed-form-tabs;
+            tab <=> root.ed-form-tab;
+            rows: root.ed-form-rows;
+            leaving <=> root.ed-form-leaving;
+            tab-note: root.ed-form-tab-note;
+            back => {
+                root.ed-form-back();
+            }
+            leave-anyway => {
+                root.ed-form-leave-anyway();
+            }
+            save-and-leave => {
+                root.ed-form-save-and-leave();
+            }
+            save => {
+                root.ed-form-save();
+            }
+            tab-clicked(i) => {
+                root.ed-form-tab-clicked(i);
+            }
+            text-edited(p, t) => {
+                root.ed-form-text(p, t);
+            }
+            text2-edited(p, t) => {
+                root.ed-form-text2(p, t);
+            }
+            add(p) => {
+                root.ed-form-add(p);
+            }
+            remove(p) => {
+                root.ed-form-remove(p);
+            }
+            shift(p, d) => {
+                root.ed-form-shift(p, d);
+            }
+            undo(p) => {
+                root.ed-form-undo(p);
+            }
+        }
+        if root.screen == 2 && !root.ed-form-open: VerticalLayout {
             // The tip strip: Banner tone="blue" over the page header, dismissed for good.
             if !root.ed-banner-hidden: Rectangle {
                 height: 46px;
@@ -2458,6 +2547,9 @@ export component App inherits Window {
                 }
             }
             if root.ed-list-layout && root.ed-list-rows.length > 0: EdGameList {
+                row-clicked(k) => {
+                    root.ed-open(k);
+                }
                 rows: root.ed-list-rows;
                 sort-key: root.ed-sort-key;
                 desc: root.ed-sort-desc;
@@ -2477,6 +2569,9 @@ export component App inherits Window {
                     height: parent.height;
                     rows: root.ed-rows;
                     cw: root.card-w;
+                    card-clicked(k) => {
+                        root.ed-open(k);
+                    }
                 }
             }
             if root.ed-list-rows.length == 0 && root.ed-note == "": Rectangle {

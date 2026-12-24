@@ -26,7 +26,9 @@ use std::time::{Duration, Instant};
 
 mod bulk_page;
 mod cache_page;
+mod ed_form;
 mod editor;
+mod editor_form;
 mod editor_settings;
 mod game_page;
 mod library_view;
@@ -1946,6 +1948,7 @@ fn regroup_ed(app: &App) {
             .map(|i| {
                 let p = &i.profile;
                 Card {
+                    key: p.key().as_str().into(),
                     editor: true,
                     draft: p.draft,
                     badges: ModelRc::new(VecModel::from(
@@ -1978,6 +1981,7 @@ fn regroup_ed(app: &App) {
             .map(|i| {
                 let p = &i.profile;
                 EdListRow {
+                    key: p.key().as_str().into(),
                     name: SharedString::from(p.name.as_str()),
                     year: dash(p.year.clone()).into(),
                     api: dash(p.api.clone()).into(),
@@ -3704,6 +3708,7 @@ fn main() {
         }
     });
 
+    editor_form::install(&app);
     // Read the profiles, then look for covers the profiles don't have yet (once a session, as the web's editor does).
     load_editor(app.as_weak());
     check_ed_covers(app.as_weak());

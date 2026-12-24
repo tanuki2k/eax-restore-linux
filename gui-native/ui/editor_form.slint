@@ -1,0 +1,521 @@
+// A look-alike of screens/EditorGame.svelte and components/form/*: one profile open for editing. The rows each tab shows
+// are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
+import { ScrollView, TextEdit } from "std-widgets.slint";
+import { Theme, Ico, Btn, IconButton, TextField, LinkText } from "common.slint";
+
+export struct FormRow {
+    // 0 heading, 1 one line of text, 2 a paragraph, 3 a source (title and address), 4 an "add" link.
+    kind: int,
+    path: string,
+    label: string,
+    hint: string,
+    value: string,
+    value2: string,
+    placeholder: string,
+    error: string,
+    edited: bool,
+    required: bool,
+    max: int,
+    index: int,
+    last: bool,
+}
+
+export struct FormTab {
+    label: string,
+    // Something on the tab was changed since the last save.
+    edited: bool,
+    // A problem the check found sits on the tab.
+    problem: bool,
+}
+
+component FieldHead inherits Rectangle {
+    in property <FormRow> r;
+    callback undo();
+    height: 20px;
+    HorizontalLayout {
+        spacing: 4px;
+        Text {
+            text: root.r.label;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        if root.r.required: Text {
+            text: "*";
+            color: Theme.red;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        if root.r.edited: Rectangle {
+            width: undo-text.preferred-width;
+            undo-text := Text {
+                text: "Undo";
+                color: undo-ta.has-hover ? Theme.text : Theme.blue;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+            undo-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.undo();
+                }
+            }
+        }
+    }
+}
+
+component FieldFoot inherits VerticalLayout {
+    in property <FormRow> r;
+    in property <int> length;
+    spacing: 4px;
+    if root.r.max > 0: Text {
+        text: root.length + "/" + root.r.max;
+        color: root.length > root.r.max - 5 ? Theme.red : Theme.mute;
+        font-size: 12px;
+        horizontal-alignment: right;
+    }
+    if root.r.error != "": Text {
+        text: root.r.error;
+        color: Theme.red;
+        font-size: 13px;
+        wrap: word-wrap;
+    }
+}
+
+component FormRowView inherits Rectangle {
+    in property <FormRow> r;
+    callback text-edited(string, string);
+    callback text2-edited(string, string);
+    callback add(string);
+    callback remove(string);
+    callback shift(string, int);
+    callback undo(string);
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding-top: root.r.kind == 0 ? 26px : 14px;
+        spacing: 6px;
+        if root.r.kind == 0: VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: root.r.label;
+                color: Theme.text;
+                font-size: 17px;
+                font-weight: 600;
+            }
+            Text {
+                text: root.r.hint;
+                color: Theme.mute;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+        if root.r.kind == 1: VerticalLayout {
+            spacing: 6px;
+            FieldHead {
+                r: root.r;
+                undo => {
+                    root.undo(root.r.path);
+                }
+            }
+            if root.r.hint != "": Text {
+                text: root.r.hint;
+                color: Theme.mute;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            tf := TextField {
+                text: root.r.value;
+                placeholder: root.r.placeholder;
+                edited(t) => {
+                    root.text-edited(root.r.path, t);
+                }
+            }
+            FieldFoot {
+                r: root.r;
+                length: tf.text.character-count;
+            }
+        }
+        if root.r.kind == 2: VerticalLayout {
+            spacing: 6px;
+            FieldHead {
+                r: root.r;
+                undo => {
+                    root.undo(root.r.path);
+                }
+            }
+            if root.r.hint != "": Text {
+                text: root.r.hint;
+                color: Theme.mute;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            te := TextEdit {
+                height: 96px;
+                text: root.r.value;
+                wrap: word-wrap;
+                edited(t) => {
+                    root.text-edited(root.r.path, t);
+                }
+            }
+            FieldFoot {
+                r: root.r;
+                length: te.text.character-count;
+            }
+        }
+        if root.r.kind == 3: VerticalLayout {
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                TextField {
+                    horizontal-stretch: 1;
+                    text: root.r.value;
+                    placeholder: "Title (optional)";
+                    edited(t) => {
+                        root.text-edited(root.r.path, t);
+                    }
+                }
+                TextField {
+                    horizontal-stretch: 2;
+                    text: root.r.value2;
+                    placeholder: "https://…";
+                    edited(t) => {
+                        root.text2-edited(root.r.path, t);
+                    }
+                }
+                IconButton {
+                    icon: "M12 19V5M6 11l6-6 6 6";
+                    size: 15px;
+                    opacity: root.r.index == 0 ? 0.35 : 1;
+                    clicked => {
+                        if (root.r.index > 0) {
+                            root.shift(root.r.path, -1);
+                        }
+                    }
+                }
+                IconButton {
+                    icon: "M12 5v14M6 13l6 6 6-6";
+                    size: 15px;
+                    opacity: root.r.last ? 0.35 : 1;
+                    clicked => {
+                        if (!root.r.last) {
+                            root.shift(root.r.path, 1);
+                        }
+                    }
+                }
+                IconButton {
+                    icon: "M6 6l12 12M18 6L6 18";
+                    size: 15px;
+                    clicked => {
+                        root.remove(root.r.path);
+                    }
+                }
+            }
+            if root.r.error != "": Text {
+                text: root.r.error;
+                color: Theme.red;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+        }
+        if root.r.kind == 4: LinkText {
+            text: root.r.label;
+            clicked => {
+                root.add(root.r.path);
+            }
+        }
+    }
+}
+
+export component EditorFormPage inherits Rectangle {
+    in property <string> title;
+    in property <bool> draft;
+    in property <bool> loaded;
+    in property <string> load-error;
+    in property <bool> dirty;
+    in property <bool> saving;
+    in property <string> note;
+    in property <[string]> problems;
+    in property <bool> checking;
+    in property <[FormTab]> tabs;
+    in-out property <int> tab;
+    in property <[FormRow]> rows;
+    // The player pressed Back with edits that haven't been saved.
+    in-out property <bool> leaving;
+    in property <string> tab-note;
+    callback back();
+    callback leave-anyway();
+    callback save-and-leave();
+    callback save();
+    callback tab-clicked(int);
+    callback text-edited(string, string);
+    callback text2-edited(string, string);
+    callback add(string);
+    callback remove(string);
+    callback shift(string, int);
+    callback undo(string);
+    property <bool> show-problems;
+    VerticalLayout {
+        y: 0px;
+        // The header: back, the name, what state it is in, and Save.
+        Rectangle {
+            height: 64px;
+            HorizontalLayout {
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 12px;
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: "M15 5l-7 7 7 7";
+                    clicked => {
+                        root.back();
+                    }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.title;
+                    color: Theme.text;
+                    font-size: 20px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.draft: Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    height: 26px;
+                    width: draft-text.preferred-width + 20px;
+                    border-radius: 13px;
+                    border-width: 1px;
+                    border-color: Theme.line-strong;
+                    draft-text := Text {
+                        text: "Draft";
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                if root.note != "": Text {
+                    text: root.note;
+                    color: Theme.teal;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                if root.dirty && root.note == "": Text {
+                    text: "Unsaved changes";
+                    color: Theme.mute;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                Btn {
+                    y: (parent.height - self.height) / 2;
+                    kind: 1;
+                    text: root.saving ? "Saving…" : "Save";
+                    disabled: !root.dirty || root.saving || !root.loaded;
+                    clicked => {
+                        root.save();
+                    }
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+        // Leaving with edits: the web's three answers, in a bar so it needs no dialog of its own.
+        if root.leaving: Rectangle {
+            height: ask.preferred-height + 24px;
+            background: Theme.warn.with-alpha(0.12);
+            ask := HorizontalLayout {
+                padding-left: 28px;
+                padding-right: 28px;
+                padding-top: 12px;
+                padding-bottom: 12px;
+                spacing: 8px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: "This profile has changes that haven't been saved.";
+                    color: Theme.text;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+                Btn {
+                    text: "Leave without saving";
+                    clicked => {
+                        root.leave-anyway();
+                    }
+                }
+                Btn {
+                    text: "Save and leave";
+                    kind: 1;
+                    clicked => {
+                        root.save-and-leave();
+                    }
+                }
+                Btn {
+                    text: "Stay";
+                    clicked => {
+                        root.leaving = false;
+                    }
+                }
+            }
+        }
+        if root.load-error != "": Rectangle {
+            height: err-text.preferred-height + 24px;
+            err-text := Text {
+                x: 28px;
+                y: 12px;
+                width: parent.width - 56px;
+                text: root.load-error;
+                color: Theme.red;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+        if root.loaded: VerticalLayout {
+            // The tabs, with a dot where something changed and a red one where something's wrong.
+            Rectangle {
+                height: 44px;
+                HorizontalLayout {
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    spacing: 4px;
+                    alignment: start;
+                    for t[i] in root.tabs: Rectangle {
+                        width: tab-text.preferred-width + (t.edited || t.problem ? 38px : 28px);
+                        tab-text := Text {
+                            x: 14px;
+                            text: t.label;
+                            color: i == root.tab ? Theme.text : Theme.mute;
+                            font-size: 14px;
+                            font-weight: i == root.tab ? 600 : 400;
+                            vertical-alignment: center;
+                        }
+                        if t.edited || t.problem: Rectangle {
+                            x: tab-text.x + tab-text.preferred-width + 6px;
+                            y: (parent.height - self.height) / 2;
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 3.5px;
+                            background: t.problem ? Theme.red : Theme.brass;
+                        }
+                        if i == root.tab: Rectangle {
+                            y: parent.height - 2px;
+                            height: 2px;
+                            background: Theme.brass;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.tab-clicked(i);
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+            }
+            if root.problems.length > 0: Rectangle {
+                height: prob.preferred-height + 20px;
+                background: Theme.red.with-alpha(0.1);
+                prob := VerticalLayout {
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    padding-top: 10px;
+                    padding-bottom: 10px;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text {
+                            text: root.problems.length == 1 ? "1 problem" : root.problems.length + " problems";
+                            color: Theme.red;
+                            font-size: 14px;
+                            font-weight: 600;
+                        }
+                        LinkText {
+                            text: root.show-problems ? "Hide" : "Show";
+                            clicked => {
+                                root.show-problems = !root.show-problems;
+                            }
+                        }
+                    }
+                    if root.show-problems: VerticalLayout {
+                        spacing: 4px;
+                        for p in root.problems: Text {
+                            text: p;
+                            color: Theme.red;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                Rectangle {
+                    // Without a y, a Rectangle taller than the view is centred in it.
+                    y: 0px;
+                    width: parent.width;
+                    height: body.preferred-height + 40px;
+                    body := VerticalLayout {
+                        x: 0px;
+                        y: 0px;
+                        padding-left: 28px;
+                        padding-right: 28px;
+                        padding-bottom: 20px;
+                        alignment: start;
+                        if root.tab-note != "": Rectangle {
+                            height: note-text.preferred-height + 24px;
+                            note-text := Text {
+                                y: 20px;
+                                width: parent.width;
+                                text: root.tab-note;
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                        }
+                        for r in root.rows: FormRowView {
+                            r: r;
+                            text-edited(p, t) => {
+                                root.text-edited(p, t);
+                            }
+                            text2-edited(p, t) => {
+                                root.text2-edited(p, t);
+                            }
+                            add(p) => {
+                                root.add(p);
+                            }
+                            remove(p) => {
+                                root.remove(p);
+                            }
+                            shift(p, d) => {
+                                root.shift(p, d);
+                            }
+                            undo(p) => {
+                                root.undo(p);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if !root.loaded && root.load-error == "": Rectangle {
+            height: 44px;
+            Text {
+                x: 28px;
+                text: "Opening the profile…";
+                color: Theme.mute;
+                font-size: 14px;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
