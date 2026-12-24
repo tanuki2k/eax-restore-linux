@@ -339,7 +339,21 @@ fn show(a: &App, rows: bool) {
                     }
                 }
                 if let Some(cm) = section.card.as_any().downcast_ref::<VecModel<FormRow>>() {
-                    cm.set_vec(card.iter().map(to_slint).collect::<Vec<_>>());
+                    // Updated row by row when nothing was added or removed, so a box being typed in (the program
+                    // file sits in this list) isn't rebuilt by the check that follows each key and doesn't lose its cursor.
+                    let steady = cm.row_count() == card.len()
+                        && card.iter().enumerate().all(|(k, r)| {
+                            cm.row_data(k).is_some_and(|x| {
+                                x.path == r.path.as_str() && x.kind == to_slint(r).kind
+                            })
+                        });
+                    if steady {
+                        for (k, r) in card.iter().enumerate() {
+                            cm.set_row_data(k, to_slint(r));
+                        }
+                    } else {
+                        cm.set_vec(card.iter().map(to_slint).collect::<Vec<_>>());
+                    }
                 }
             }
         } else {
