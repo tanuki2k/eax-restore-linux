@@ -292,6 +292,42 @@ component Hero inherits Rectangle {
                         y: (parent.height - self.height) / 2;
                     }
                 }
+                // As the library card's state pill: only while hovered, centred low on the cover.
+                Rectangle {
+                    y: parent.height * 0.8 - 32px;
+                    width: parent.width;
+                    height: 32px;
+                    opacity: cover-hover.has-hover || pill-ta.has-hover ? 1 : 0;
+                    animate opacity { duration: 160ms; }
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 32px;
+                            border-radius: 16px;
+                            border-width: 1px;
+                            border-color: Theme.line-strong;
+                            background: Theme.overlay.with-alpha(0.92);
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                Text {
+                                    text: "Change cover";
+                                    color: Theme.text;
+                                    font-size: 12.5px;
+                                    font-weight: 500;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            pill-ta := TouchArea {
+                                enabled: cover-hover.has-hover || self.has-hover;
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.cover-clicked();
+                                }
+                            }
+                        }
+                    }
+                }
                 Rectangle {
                     x: parent.width - 38px;
                     y: 10px;
@@ -315,12 +351,6 @@ component Hero inherits Rectangle {
                             root.star-clicked();
                         }
                     }
-                }
-            }
-            LinkText {
-                text: "Change cover";
-                clicked => {
-                    root.cover-clicked();
                 }
             }
         }

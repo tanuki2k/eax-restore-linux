@@ -53,9 +53,27 @@ pub fn poster_for(e: &Entry, home: &Path) -> Option<PathBuf> {
     best(
         steam_art_for(e, home),
         e.path.as_deref().and_then(|p| heroic_cover(home, p, false)),
-        cached(home, &Want::of(e, home)),
+        {
+            let w = Want::of(e, home);
+            cached(home, &w).or_else(|| w.by_id().and_then(|i| cached(home, &i)))
+        },
         pinned(home, &Want::of(e, home)),
     )
+}
+
+/// The wants for games whose Heroic poster is low-res: they're looked up by store id for a sharper cover, kept apart
+/// from the poster itself, which [`poster_for`] then prefers once it exists.
+pub fn sharper_wants(e: &Entry, home: &Path) -> Option<Want> {
+    let by_id = Want::of(e, home).by_id()?;
+    let heroic = e
+        .path
+        .as_deref()
+        .and_then(|p| heroic_cover(home, p, false))?;
+    let low = fs::read(heroic)
+        .ok()
+        .and_then(|b| image_size(&b))
+        .is_some_and(|(w, h)| h >= w && w < SHARP_WIDTH);
+    low.then_some(by_id)
 }
 
 /// The order every cover follows: Steam's real art, then Heroic's poster, then
@@ -69,10 +87,27 @@ fn best(
     if pinned && kept.is_some() {
         return kept;
     }
+    // A cover kept by `covers` that is sharp beats a store's low-res one: that is what the sharper lookup downloads it for.
+    if kept.as_deref().is_some_and(is_sharp) {
+        let low_res = |p: &PathBuf| !is_sharp(p);
+        if steam.as_ref().is_none_or(|p| is_stand_in(p) || low_res(p))
+            && heroic.as_ref().is_none_or(low_res)
+        {
+            return kept;
+        }
+    }
     if let Some(art) = steam.as_ref().filter(|p| !is_stand_in(p)) {
         return Some(art.clone());
     }
     heroic.or(kept).or(steam)
+}
+
+/// A tall picture at least [`SHARP_WIDTH`] wide.
+fn is_sharp(p: &Path) -> bool {
+    fs::read(p)
+        .ok()
+        .and_then(|b| image_size(&b))
+        .is_some_and(|(w, h)| h >= w && w >= SHARP_WIDTH)
 }
 
 /// The cover for a game known only by its store ids and name, such as an editor profile.
@@ -190,6 +225,15 @@ impl Want {
                 .and_then(|g| g.released.get(..4))
                 .and_then(|y| y.parse().ok()),
         }
+    }
+
+    /// The same game looked up by its store id alone, which is where a sharper cover for a game with a Heroic poster
+    /// is kept, apart from the poster Heroic's own library shows.
+    pub fn by_id(&self) -> Option<Want> {
+        (self.url.is_some() && (self.steam.is_some() || self.gog.is_some())).then(|| Want {
+            url: None,
+            ..self.clone()
+        })
     }
 
     fn retry_after(&self) -> Duration {
@@ -1960,6 +2004,31 @@ mod tests {
         "https://www.steamgriddb.com/api/v2/grids/steam/7?dimensions=600x900,660x930&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
 
     /// A real picture of `w` by `h`: the same pattern at any size, or its negative.
+    #[test]
+    fn a_sharp_kept_cover_beats_a_low_res_store_one_but_not_a_sharp_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let jpg = |name: &str, w: u32, h: u32| {
+            let p = dir.path().join(name);
+            image::RgbImage::new(w, h)
+                .save_with_format(&p, image::ImageFormat::Jpeg)
+                .unwrap();
+            p
+        };
+        let (small, big, kept) = (
+            jpg("small.jpg", 300, 450),
+            jpg("big.jpg", 600, 900),
+            jpg("kept.jpg", 600, 900),
+        );
+        let pick = |steam: &Option<PathBuf>, heroic: &Option<PathBuf>| {
+            best(steam.clone(), heroic.clone(), Some(kept.clone()), false)
+        };
+        let (s, b) = (Some(small), Some(big));
+        assert_eq!(pick(&s, &None), Some(kept.clone()));
+        assert_eq!(pick(&None, &s), Some(kept.clone()));
+        assert_eq!(pick(&b, &None), b);
+        assert_eq!(pick(&None, &b), b);
+    }
+
     fn picture(w: u32, h: u32, negative: bool) -> Vec<u8> {
         let img = image::RgbImage::from_fn(w, h, |x, y| {
             let (u, v) = (x as f32 / w as f32, y as f32 / h as f32);

@@ -369,6 +369,16 @@ pub fn fetch_covers(
         })
         .map(|(_, w)| w)
         .collect();
+    // A Heroic poster that is low-res gets a sharper cover looked up by store id beside it (with a key only).
+    let sharper: Vec<_> = if sgdb.is_some() {
+        entries(home, own_db)?
+            .iter()
+            .filter_map(|e| artwork::sharper_wants(e, home))
+            .collect()
+    } else {
+        vec![]
+    };
+    let wants: Vec<_> = wants.into_iter().chain(sharper).collect();
     Ok(artwork::fetch(home, &wants, get, sgdb))
 }
 
