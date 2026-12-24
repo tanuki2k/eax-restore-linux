@@ -877,7 +877,7 @@ export const editorText = {
       nonStore: ["Finding the copy", "A copy no store sold is recognised by these files, and by the game's program file on the Overview tab."],
       officialPatches: ["Official patches", "The publisher's own updates that a sideloaded copy needs. The profile lists each with its version and where to get it."],
       listing: ["Listing", (store: string) => `What ${store} sells.`],
-      rollback: ["Getting an EAX build back", "For a game where an update removed EAX."],
+      rollback: ["Getting an EAX build back", "For games where an update removed EAX, but that can be rolled back to an older version."],
       rare: ["Rarely needed", "Extra programs, and how the ID was checked."],
       dependencies: ["Dependencies", "Extra Windows components added for the game."],
       workarounds: ["Workarounds", "For games that ignore the new files, or crash."],

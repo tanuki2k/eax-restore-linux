@@ -61,7 +61,7 @@ and can move or be removed. Official patches (Sideloaded) are not here yet.
   stays selectable), and "Checked in the game", which clears itself when a value changes. A tab's edit dot now follows
   what changed on it, so a patch edit no longer lights Stores.
 - **Audio middleware** is a drop-down.
-- **Game settings, Config files page:** laid out like the web: a card per file with its name (editable, and the
+- **Game settings, Config files page:** the files are listed at the left (name and format, with the box that adds one under them) and the one picked shows at the right, as the Audio settings page lists its settings; this is a deliberate change from the web, which stacks a card per file. The card holds its name (editable, and the
   settings that change it follow the rename) and Remove on one line, Format, an ordered list of places (a base
   drop-down and a path), "More options" (if missing, every copy, crash marker; open by itself when one is set), and the
   add box under the cards. Remove asks twice, only for the file it was pressed on, and says how many settings use it.

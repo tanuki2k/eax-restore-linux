@@ -35,6 +35,8 @@ struct Open {
     confirm_path: String,
     /// The page showing on the Game settings tab.
     gsub: &'static str,
+    /// The config file showing on the Config files page (the first when it's empty or gone).
+    gfile: String,
     /// The file name typed into the box that adds a config file.
     adding: String,
     /// An OpenAL Soft value changed, so "checked in the game" was cleared.
@@ -72,6 +74,7 @@ fn to_slint(r: &Row) -> FormRow {
             Kind::Place => 18,
             Kind::Fold => 19,
             Kind::AddFile => 20,
+            Kind::ListItem => 21,
         },
         path: SharedString::from(r.path.as_str()),
         label: SharedString::from(r.label.as_str()),
@@ -122,6 +125,7 @@ fn view<'a>(o: &'a Open, errors: &'a std::collections::HashMap<String, String>) 
         confirm: o.confirm,
         confirm_path: &o.confirm_path,
         gsub: o.gsub,
+        gfile: &o.gfile,
         adding: &o.adding,
     }
 }
@@ -334,6 +338,7 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         fill_error: String::new(),
                         confirm_path: String::new(),
                         gsub: "files",
+                        gfile: String::new(),
                         adding: String::new(),
                         cleared: false,
                         tab: 0,
@@ -662,7 +667,14 @@ pub fn install(app: &App) {
         } else if path.len() == 3 && path[0] == "game_config" && path[1] == "files" {
             // The file's name box, left: the file and the settings that change it take the new name.
             let from = path[2].clone();
-            if with_open(|o| ed_form::rename_file(&mut o.game, &from, &t)) == Some(true) {
+            let renamed = with_open(|o| {
+                let done = ed_form::rename_file(&mut o.game, &from, &t);
+                if done && o.gfile == from {
+                    o.gfile = t.trim().to_string();
+                }
+                done
+            });
+            if renamed == Some(true) {
                 if let Some(a) = weak.upgrade() {
                     edited(&a, true);
                 }
@@ -791,11 +803,15 @@ pub fn install(app: &App) {
                     .find(|s| *s == &*id)
                     .unwrap_or(o.gsub);
                 o.confirm = false;
+            } else if p == "/gfile" {
+                o.gfile = id.to_string();
+                o.confirm = false;
             } else if p.is_empty() && &*id == "add-file" {
                 let name = o.adding.trim().to_string();
                 let at = ed_form::path_of(&["game_config", "files", &name]);
                 if !name.is_empty() && ed_form::get_at(&o.game, &at).is_none() {
                     ed_form::set_at(&mut o.game, &at, ed_form::new_file(&name));
+                    o.gfile = name;
                     o.adding.clear();
                 }
             } else if p == "/patches" {

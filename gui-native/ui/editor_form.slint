@@ -1100,7 +1100,7 @@ component FormRowView inherits Rectangle {
             }
             Btn {
                 text: root.r.label;
-                kind: 2;
+                kind: 3;
                 clicked => {
                     root.choose(root.r.path, "remove");
                 }
@@ -1180,30 +1180,54 @@ component FormRowView inherits Rectangle {
                 }
             }
         }
+        if root.r.kind == 21: Rectangle {
+            height: 52px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: root.r.value == "on" ? Theme.brass-line : Theme.line;
+            background: root.r.value == "on" ? Theme.brass-bg : transparent;
+            VerticalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                alignment: center;
+                spacing: 1px;
+                Text {
+                    text: root.r.label;
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.r.hint;
+                    color: Theme.mute;
+                    font-size: 12.5px;
+                    overflow: elide;
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.choose("/gfile", root.r.label);
+                }
+            }
+        }
         if root.r.kind == 20: VerticalLayout {
-            spacing: 4px;
-            HorizontalLayout {
-                spacing: 8px;
-                TextField {
-                    preferred-width: 320px;
-                    max-width: 320px;
-                    text: root.r.value;
-                    placeholder: "File name, such as game.ini";
-                    edited(t) => {
-                        root.text-edited(root.r.path, t);
-                    }
-                    accepted(t) => {
-                        root.choose("", "add-file");
-                    }
+            spacing: 8px;
+            TextField {
+                text: root.r.value;
+                placeholder: "File name, such as game.ini";
+                edited(t) => {
+                    root.text-edited(root.r.path, t);
                 }
-                Btn {
-                    text: "Add a config file";
-                    clicked => {
-                        root.choose("", "add-file");
-                    }
+                accepted(t) => {
+                    root.choose("", "add-file");
                 }
-                Rectangle {
-                    horizontal-stretch: 1;
+            }
+            Btn {
+                text: "Add a config file";
+                clicked => {
+                    root.choose("", "add-file");
                 }
             }
             if root.r.error != "": Text {
@@ -1513,6 +1537,23 @@ export component EditorFormPage inherits Rectangle {
                                 height: parent.height - sbox.pad-top - sbox.pad-bottom;
                                 spacing: 36px;
                                 alignment: start;
+                                if sbox.wide && sec.title == "" && sec.aside.length > 0: VerticalLayout {
+                                    width: 280px;
+                                    spacing: 8px;
+                                    alignment: start;
+                                    for r in sec.aside: FormRowView {
+                                        r: r;
+                                        text-edited(p, t) => {
+                                            root.text-edited(p, t);
+                                        }
+                                        choose(p, id) => {
+                                            root.choose(p, id);
+                                        }
+                                        undo(p) => {
+                                            root.undo(p);
+                                        }
+                                    }
+                                }
                                 if sbox.wide && sec.title != "": VerticalLayout {
                                     width: 220px;
                                     spacing: 4px;
@@ -1559,6 +1600,21 @@ export component EditorFormPage inherits Rectangle {
                                     padding: sec.boxed ? (sec.title == "" ? 16px : 14px) : 0px;
                                     spacing: sec.boxed ? (sec.title == "" ? 16px : 6px) : 18px;
                                     alignment: start;
+                                    if !sbox.wide && sec.title == "" && sec.aside.length > 0: VerticalLayout {
+                                        spacing: 8px;
+                                        for r in sec.aside: FormRowView {
+                                            r: r;
+                                            text-edited(p, t) => {
+                                                root.text-edited(p, t);
+                                            }
+                                            choose(p, id) => {
+                                                root.choose(p, id);
+                                            }
+                                            undo(p) => {
+                                                root.undo(p);
+                                            }
+                                        }
+                                    }
                                     if !sbox.wide && sec.title != "": VerticalLayout {
                                         spacing: 4px;
                                         for r in sec.aside: FormRowView {

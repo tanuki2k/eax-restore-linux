@@ -497,6 +497,8 @@ pub enum Kind {
     Fold,
     /// The box and button that add a config file.
     AddFile,
+    /// A config file in the list beside the one showing.
+    ListItem,
     /// A setting that follows another tab until someone asks for its own.
     Inherit,
     /// Plain explanation.
@@ -723,6 +725,8 @@ pub struct View<'a> {
     pub confirm_path: &'a str,
     /// The page showing on the Game settings tab: files, audio or optional.
     pub gsub: &'a str,
+    /// The config file showing on the Config files page.
+    pub gfile: &'a str,
     /// The file name typed into the box that adds a config file.
     pub adding: &'a str,
 }
@@ -1315,7 +1319,7 @@ fn rollback_rows(v: &View, store: &str) -> Vec<Row> {
         });
     let mut rows = vec![heading(
         "Getting an EAX build back",
-        "For a game where an update removed EAX.",
+        "For games where an update removed EAX, but that can be rolled back to an older version.",
     )];
     let (fold, open) = fold_row(v, store, "rollback", "Nothing set", set);
     rows.push(fold);
@@ -1762,13 +1766,45 @@ pub fn game_rows(v: &View) -> Vec<Row> {
     }
     let formats = file_formats(v.schema);
     let bases = location_bases(v.schema);
+    // The files are listed at the left and the one picked is shown at the right, as the audio settings are.
+    let shown = files
+        .iter()
+        .find(|f| f.as_str() == v.gfile)
+        .or_else(|| files.first())
+        .cloned();
+    let mut card = heading("", "");
+    card.boxed = shown.is_some();
+    rows.push(card);
     for name in &files {
+        let mut item = Row::new(Kind::ListItem);
+        item.path = pointer(&path_of(&["game_config", "files", name]));
+        item.label = name.clone();
+        item.hint = get_at(v.game, &path_of(&["game_config", "files", name, "format"]))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .into();
+        item.value = if shown.as_deref() == Some(name.as_str()) {
+            "on".into()
+        } else {
+            String::new()
+        };
+        item.cols = 3;
+        rows.push(item);
+    }
+    let mut adding = Row::new(Kind::AddFile);
+    adding.path = "/adding".into();
+    adding.value = v.adding.trim().into();
+    if !v.adding.trim().is_empty() && files.iter().any(|f| f == v.adding.trim()) {
+        adding.error = format!("{} is already in this profile.", v.adding.trim());
+    }
+    adding.cols = 3;
+    rows.push(adding);
+    for name in files
+        .iter()
+        .filter(|f| shown.as_deref() == Some(f.as_str()))
+    {
         let base = ["game_config", "files", name.as_str()];
         let field = |k: &str| path_of(&[base[0], base[1], base[2], k]);
-        // Each file is a card of its own.
-        let mut card = heading("", "");
-        card.boxed = true;
-        rows.push(card);
         let ptr = pointer(&path_of(&base));
         let used = files_in_use(v.game, name);
         let mut head = Row::new(Kind::FileHead);
@@ -1896,15 +1932,6 @@ pub fn game_rows(v: &View) -> Vec<Row> {
             rows.push(marker);
         }
     }
-    // The box that adds a file sits under the cards, not in one.
-    rows.push(heading("", ""));
-    let mut adding = Row::new(Kind::AddFile);
-    adding.path = "/adding".into();
-    adding.value = v.adding.trim().into();
-    if !v.adding.trim().is_empty() && files.iter().any(|f| f == v.adding.trim()) {
-        adding.error = format!("{} is already in this profile.", v.adding.trim());
-    }
-    rows.push(adding);
     rows
 }
 
@@ -2644,6 +2671,7 @@ mod tests {
                 confirm: false,
                 confirm_path: "",
                 gsub: "files",
+                gfile: "",
                 adding: "",
             })
             .iter()
@@ -2717,6 +2745,7 @@ mod tests {
                 confirm: false,
                 confirm_path: "",
                 gsub: "files",
+                gfile: "",
                 adding: "",
             })
         };
@@ -2782,6 +2811,7 @@ mod tests {
                 confirm: false,
                 confirm_path: "",
                 gsub: "files",
+                gfile: "",
                 adding: "",
             })
         };
@@ -2911,6 +2941,7 @@ mod tests {
                 confirm: false,
                 confirm_path: "",
                 gsub: "files",
+                gfile: "",
                 adding: "",
             },
             false,
@@ -2935,6 +2966,7 @@ mod tests {
                 confirm: false,
                 confirm_path: "",
                 gsub: "files",
+                gfile: "",
                 adding: "",
             },
             false,
@@ -2995,6 +3027,7 @@ mod tests {
             confirm: false,
             confirm_path: "",
             gsub: "files",
+            gfile: "",
             adding: &adding,
         };
         let rows = game_rows(&v);
@@ -3140,6 +3173,7 @@ mod tests {
             confirm: false,
             confirm_path: "",
             gsub: "files",
+            gfile: "",
             adding: &adding,
         };
         let gog = stores_rows(&mk("gog"));
