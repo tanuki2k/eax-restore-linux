@@ -34,6 +34,9 @@ export struct Card {
     // The Profile editor draws the same card with badges where the install state goes.
     editor: bool,
     draft: bool,
+    // Out of step with the built database (changed or not built): the web's orange frame, and what hovering says.
+    attention: bool,
+    tip: string,
     badges: [Badge],
     name: string,
     meta: string,
@@ -536,7 +539,7 @@ component CardView inherits Rectangle {
         width: parent.width;
         height: parent.height;
         border-radius: 10px;
-        background: !root.show-frame ? transparent : root.hot ? Theme.brass : Theme.line;
+        background: !root.show-frame ? transparent : root.card.attention ? Theme.warn : root.hot ? Theme.brass : Theme.line;
         animate y { duration: 140ms; easing: ease-out; }
         animate background { duration: 140ms; }
 
@@ -620,6 +623,27 @@ component CardView inherits Rectangle {
                     clicked => {
                         root.star-clicked(card.fav-key);
                     }
+                }
+            }
+
+            // What the card's state is, on the cover's foot while it is hovered (the web's `title`; a popup here would take
+            // the pointer from the card).
+            if root.hot && card.tip != "" && root.show-cover: Rectangle {
+                y: root.ah - self.height - 8px;
+                x: 8px;
+                // Short of the rating badge at the corner.
+                width: parent.width - 62px;
+                height: tip-line.preferred-height + 14px;
+                border-radius: 8px;
+                background: Theme.overlay.with-alpha(0.94);
+                tip-line := Text {
+                    x: 10px;
+                    y: 7px;
+                    width: parent.width - 20px;
+                    text: card.tip;
+                    color: Theme.text;
+                    font-size: 12.5px;
+                    wrap: word-wrap;
                 }
             }
 
@@ -883,7 +907,7 @@ component CardView inherits Rectangle {
             height: parent.height - 2px;
             border-radius: 9px;
             border-width: 2px;
-            border-color: Theme.brass;
+            border-color: root.card.attention ? Theme.warn : Theme.brass;
             opacity: root.show-ring && root.hot ? 1 : 0;
             animate opacity { duration: 140ms; }
         }

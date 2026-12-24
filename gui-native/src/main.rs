@@ -1973,6 +1973,8 @@ fn regroup_ed(app: &App) {
                     key: p.key().as_str().into(),
                     editor: true,
                     draft: p.draft,
+                    attention: p.state == 2 || p.state == 3,
+                    tip: p.build_tip.as_str().into(),
                     badges: ModelRc::new(VecModel::from(
                         p.badges
                             .iter()

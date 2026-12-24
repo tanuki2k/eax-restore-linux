@@ -51,6 +51,8 @@ pub struct Profile {
     pub edited: Option<u64>,
     /// Against the built database: 0 unknown, 1 current, 2 changed, 3 not built, 4 a draft.
     pub state: i32,
+    /// What hovering the card says about where it stands against the built database (the web's `title`).
+    pub build_tip: String,
     /// The cover the backend found for this profile.
     pub art: Option<PathBuf>,
 }
@@ -59,6 +61,18 @@ impl Profile {
     /// What a card or row carries so a click can say which profile: `folder/id`.
     pub fn key(&self) -> String {
         format!("{}/{}", self.folder, self.id)
+    }
+}
+
+/// What hovering a card or tag of a profile that is out of step with the build says, as the web's `tagTitle`.
+pub fn tag_title(fields: &[String]) -> String {
+    match fields {
+        [] => "Not in the last build yet".into(),
+        [one] => format!("Differs from the last build in {one}"),
+        [rest @ .., last] => format!(
+            "Differs from the last build in {} and {last}",
+            rest.join(", ")
+        ),
     }
 }
 
@@ -267,7 +281,15 @@ pub fn from_rows(rows: Vec<crate::backend::editor::store::Row>) -> Vec<Profile> 
                     None => 0,
                 }
             };
+            let build_tip = if draft {
+                "Draft".to_string()
+            } else if state == 2 || state == 3 {
+                tag_title(r.build.as_ref().map_or(&[][..], |b| b.fields.as_slice()))
+            } else {
+                String::new()
+            };
             Profile {
+                build_tip,
                 meta: [r.year.as_str(), api.as_str()]
                     .iter()
                     .filter(|s| !s.is_empty())
@@ -478,6 +500,7 @@ fn profile(folder: &str, id: &str, g: &Value) -> Profile {
         steam,
         gog,
         badges: badges(g, compat == "unsupported"),
+        build_tip: String::new(),
         year,
         api: api.into(),
         ..Profile::default()
@@ -545,6 +568,17 @@ mod tests {
         };
         f(&mut p);
         p
+    }
+
+    #[test]
+    fn a_tag_says_where_the_profile_differs_from_the_last_build() {
+        let f = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(tag_title(&[]), "Not in the last build yet");
+        assert_eq!(tag_title(&f(&["eax"])), "Differs from the last build in eax");
+        assert_eq!(
+            tag_title(&f(&["eax", "stores", "patches"])),
+            "Differs from the last build in eax, stores and patches"
+        );
     }
 
     #[test]
