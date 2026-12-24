@@ -873,6 +873,7 @@ fn settings_choose(o: &mut Open, p: &str, id: &str) -> bool {
 
 /// Browse beside the program file, or under the marker files: the system's file dialog, off the window's thread.
 fn browse(weak: slint::Weak<App>, what: String) {
+    eprintln!("browse: {what}");
     let Some((name, exe)) = with_open(|o| {
         o.browse_error.clear();
         let text = |k: &str| {

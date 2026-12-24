@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
-import { EditorFormPage, FormRow, FormSection, FormTab, FillRow, PcgwDialog } from "editor_form.slint";
+import { EditorFormPage, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
@@ -2077,7 +2077,7 @@ export component App inherits Window {
                 width: parent.width;
                 height: parent.height;
                 padding-top: 22px;
-                padding-bottom: 22px;
+                padding-bottom: root.rail ? 22px : 0px;
                 padding-left: root.rail ? 10px : 14px;
                 padding-right: root.rail ? 10px : 14px;
                 spacing: 4px;
@@ -2152,7 +2152,8 @@ export component App inherits Window {
                     rail: root.rail;
                 }
                 if !root.rail: Rectangle {
-                    height: 35px;
+                    // As tall as the Profile editor's bottom bar (its line and 62px), so the two dividers meet.
+                    height: 63px;
                     Rectangle {
                         height: 1px;
                         y: 0px;
@@ -2160,18 +2161,21 @@ export component App inherits Window {
                     }
                     if root.build != "": HorizontalLayout {
                         x: 10px;
-                        y: 12px;
+                        y: 1px;
+                        height: 62px;
                         spacing: 4px;
                         alignment: start;
                         Text {
                             text: "Build";
                             color: Theme.mute;
                             font-size: 12.5px;
+                            vertical-alignment: center;
                         }
                         Text {
                             text: root.build;
                             color: Theme.text;
                             font-size: 12.5px;
+                            vertical-alignment: center;
                             font-weight: 500;
                         }
                     }
@@ -2625,6 +2629,16 @@ export component App inherits Window {
                     color: Theme.mute;
                     font-size: 14px;
                     vertical-alignment: center;
+                }
+            }
+            EditorFootBar {
+                branch: root.ed-foot-branch;
+                tools: root.ed-foot-tools;
+                changed: root.ed-foot-changed;
+                stale: root.ed-foot-stale;
+                rebuilding: root.ed-foot-rebuilding;
+                rebuild => {
+                    root.ed-foot-rebuild();
                 }
             }
         }

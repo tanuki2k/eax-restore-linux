@@ -1574,6 +1574,71 @@ component FormRowView inherits Rectangle {
     }
 }
 
+/// The bar under every Profile editor page, the grid included: the branch, what changed since the last build, and the buttons that act on all of it.
+/// Its top line sits where the sidebar's Build divider does.
+export component EditorFootBar inherits VerticalLayout {
+    in property <string> branch;
+    in property <bool> tools;
+    in property <int> changed;
+    in property <bool> stale;
+    in property <bool> rebuilding;
+    callback rebuild();
+    callback submit();
+    Rectangle {
+        height: 1px;
+        background: Theme.line;
+    }
+    Rectangle {
+        height: 62px;
+        HorizontalLayout {
+            padding-left: 28px;
+            padding-right: 28px;
+            spacing: 8px;
+            if root.branch != "": Text {
+                text: "Branch";
+                color: Theme.mute;
+                font-size: 12.5px;
+                vertical-alignment: center;
+            }
+            if root.branch != "": Text {
+                text: root.branch;
+                color: Theme.text;
+                font-size: 12.5px;
+                font-weight: 500;
+                vertical-alignment: center;
+            }
+            if root.tools && root.changed > 0: Text {
+                text: "·  " + root.changed + (root.changed == 1 ? " profile" : " profiles") + " changed since the last build";
+                color: Theme.brass;
+                font-size: 12.5px;
+                vertical-alignment: center;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            if root.tools: Btn {
+                y: (parent.height - self.height) / 2;
+                kind: root.stale ? 1 : 0;
+                text: root.rebuilding ? "Rebuilding…" : "Rebuild database";
+                disabled: root.rebuilding;
+                clicked => {
+                    root.rebuild();
+                }
+            }
+            Btn {
+                y: (parent.height - self.height) / 2;
+                kind: root.changed > 0 && !root.stale ? 1 : 0;
+                text: "Submit changes";
+                // Submit isn't built in this window yet, so the button waits.
+                disabled: true;
+                clicked => {
+                    root.submit();
+                }
+            }
+        }
+    }
+}
+
 export component EditorFormPage inherits Rectangle {
     in property <string> title;
     in property <bool> draft;
@@ -2049,57 +2114,17 @@ export component EditorFormPage inherits Rectangle {
                     }
             }
         }
-        if root.loaded: Rectangle {
-            height: 1px;
-            background: Theme.line;
-        }
-        if root.loaded: Rectangle {
-            height: 62px;
-            HorizontalLayout {
-                padding-left: 28px;
-                padding-right: 28px;
-                spacing: 8px;
-                if root.foot-branch != "": Text {
-                    text: "Branch";
-                    color: Theme.mute;
-                    font-size: 12.5px;
-                    vertical-alignment: center;
-                }
-                if root.foot-branch != "": Text {
-                    text: root.foot-branch;
-                    color: Theme.text;
-                    font-size: 12.5px;
-                    font-weight: 500;
-                    vertical-alignment: center;
-                }
-                if root.foot-tools && root.foot-changed > 0: Text {
-                    text: "·  " + root.foot-changed + (root.foot-changed == 1 ? " profile" : " profiles") + " changed since the last build";
-                    color: Theme.brass;
-                    font-size: 12.5px;
-                    vertical-alignment: center;
-                }
-                Rectangle {
-                    horizontal-stretch: 1;
-                }
-                if root.foot-tools: Btn {
-                    y: (parent.height - self.height) / 2;
-                    kind: root.foot-stale ? 1 : 0;
-                    text: root.foot-rebuilding ? "Rebuilding…" : "Rebuild database";
-                    disabled: root.foot-rebuilding;
-                    clicked => {
-                        root.rebuild();
-                    }
-                }
-                Btn {
-                    y: (parent.height - self.height) / 2;
-                    kind: root.foot-changed > 0 && !root.foot-stale ? 1 : 0;
-                    text: "Submit changes";
-                    // Submit isn't built in this window yet, so the button waits.
-                    disabled: true;
-                    clicked => {
-                        root.submit();
-                    }
-                }
+        if root.loaded: EditorFootBar {
+            branch: root.foot-branch;
+            tools: root.foot-tools;
+            changed: root.foot-changed;
+            stale: root.foot-stale;
+            rebuilding: root.foot-rebuilding;
+            rebuild => {
+                root.rebuild();
+            }
+            submit => {
+                root.submit();
             }
         }
         if !root.loaded && root.load-error == "": Rectangle {

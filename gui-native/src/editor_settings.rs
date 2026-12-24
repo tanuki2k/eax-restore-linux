@@ -107,6 +107,12 @@ pub fn pick_files(title: &str, multiple: bool, exe_only: bool) -> PickedFiles {
             .filter(|l| !l.is_empty())
             .map(PathBuf::from)
             .collect();
+        eprintln!(
+            "{program}: {:?}, {} picked, {}",
+            out.status,
+            files.len(),
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
         return if out.status.success() && !files.is_empty() {
             PickedFiles::Files(files)
         } else {
