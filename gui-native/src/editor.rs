@@ -20,6 +20,8 @@ pub struct Badge {
     /// 0 ok, 1 to check, 2 info, 3 none yet, 4 not needed.
     pub tone: i32,
     pub count: String,
+    /// What the badge covers and where it stands, for its hover text (editor.ts's `cardBadges`).
+    pub tip: String,
 }
 
 #[derive(Clone, Default)]
@@ -131,14 +133,29 @@ fn badges(g: &Value, unsupported: bool) -> Vec<Badge> {
             } else {
                 String::new()
             },
+            patches_tip(patches),
         ),
-        flag(3, rollback, String::new()),
-        flag(4, finds > 0, String::new()),
+        flag(3, rollback, String::new(), rollback_tip(rollback)),
+        flag(4, finds > 0, String::new(), finds_tip(usize::from(finds))),
     ]
 }
 
 /// The badge for a settings tally: what's left to verify when that's anything, else how many.
 fn setting_badge(icon: usize, total: usize, unverified: usize, unsupported: bool) -> Badge {
+    let word = if icon == 0 { "audio" } else { "optional" };
+    let many = |n: usize| format!("{n} {word} {}", if n == 1 { "setting" } else { "settings" });
+    let tip = if unsupported {
+        format!(
+            "{} settings aren't needed for an unsupported game",
+            if icon == 0 { "Audio" } else { "Optional" }
+        )
+    } else if total == 0 {
+        format!("No {word} settings yet")
+    } else if unverified > 0 {
+        format!("{}, {unverified} to verify", many(total))
+    } else {
+        format!("{}, all verified", many(total))
+    };
     let capped = |n: usize| n.min(9).to_string() + if n > 9 { "+" } else { "" };
     let (tone, count) = if unsupported {
         (4, String::new())
@@ -153,15 +170,43 @@ fn setting_badge(icon: usize, total: usize, unverified: usize, unsupported: bool
         d: ICONS[icon],
         tone,
         count,
+        tip,
     }
 }
 
-fn flag_badge(icon: usize, on: bool, count: String) -> Badge {
+fn flag_badge(icon: usize, on: bool, count: String, tip: String) -> Badge {
     Badge {
         d: ICONS[icon],
         tone: if on { 2 } else { 3 },
         count: if on { count } else { String::new() },
+        tip,
     }
+}
+
+fn patches_tip(n: usize) -> String {
+    match n {
+        0 => "No patches listed".into(),
+        1 => "1 patch listed".into(),
+        n => format!("{n} patches listed"),
+    }
+}
+
+fn rollback_tip(on: bool) -> String {
+    if on {
+        "Rollback to a version with EAX is set".into()
+    } else {
+        "No rollback set".into()
+    }
+}
+
+/// `finds`: 0 none, 1 an exe, 2 marker files.
+fn finds_tip(finds: usize) -> String {
+    match finds {
+        0 => "No exe or marker files yet",
+        2 => "Found by its marker files",
+        _ => "Found by its exe",
+    }
+    .into()
 }
 
 /// The five badges from the backend's tallies (editor.ts's `cardBadges`).
@@ -177,9 +222,10 @@ fn badges_of(b: &crate::backend::editor::store::Badges, unsupported: bool) -> Ve
             } else {
                 String::new()
             },
+            patches_tip(b.patches),
         ),
-        flag_badge(3, b.rollback, String::new()),
-        flag_badge(4, b.finds > 0, String::new()),
+        flag_badge(3, b.rollback, String::new(), rollback_tip(b.rollback)),
+        flag_badge(4, b.finds > 0, String::new(), finds_tip(b.finds as usize)),
     ]
 }
 

@@ -1974,6 +1974,7 @@ fn regroup_ed(app: &App) {
                                 d: b.d.into(),
                                 tone: b.tone,
                                 count: b.count.as_str().into(),
+                                tip: b.tip.as_str().into(),
                             })
                             .collect::<Vec<_>>(),
                     )),
@@ -3502,6 +3503,7 @@ fn layers(out: Option<&str>) {
                         d: b.d.into(),
                         tone: b.tone,
                         count: b.count.as_str().into(),
+                        tip: b.tip.as_str().into(),
                     })
                     .collect::<Vec<_>>(),
             )),

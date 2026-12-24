@@ -26,6 +26,7 @@ export struct Badge {
     d: string,
     tone: int,
     count: string,
+    tip: string,
 }
 
 export struct Card {
@@ -610,6 +611,41 @@ component CardView inherits Rectangle {
                     border-color: b.tone == 0 ? Theme.teal-line : b.tone == 1 ? Theme.brass-line : b.tone == 2 ? Theme.blue-line : Theme.line;
                     background: b.tone == 0 ? Theme.teal-bg : b.tone == 1 ? Theme.brass-bg : b.tone == 2 ? Theme.blue-bg : transparent;
                     opacity: b.tone == 3 ? 0.55 : b.tone == 4 ? 0.3 : 1;
+                    // Hover text, with the click passed on to the card as the rating badge does.
+                    tip-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        changed has-hover => {
+                            root.badge-over = self.has-hover;
+                            if (self.has-hover) {
+                                tip-pop.show();
+                            } else {
+                                tip-pop.close();
+                            }
+                        }
+                        clicked => {
+                            root.card-clicked(root.card.key);
+                        }
+                    }
+                    tip-pop := PopupWindow {
+                        x: 0px;
+                        y: -self.height - 6px;
+                        width: tip-pop-text.preferred-width + 22px;
+                        height: 30px;
+                        close-policy: no-auto-close;
+                        Rectangle {
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.line-strong;
+                            background: Theme.panel2;
+                            tip-pop-text := Text {
+                                text: b.tip;
+                                color: Theme.text;
+                                font-size: 12.5px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
                     HorizontalLayout {
                         alignment: center;
                         spacing: 3px;
