@@ -102,6 +102,21 @@ component Tile inherits Rectangle {
             root.open();
         }
     }
+    // The library's brass ring on hover, without its lift. It sits over the button, so the whole tile is the target and
+    // a click anywhere on it opens the tool.
+    Rectangle {
+        border-radius: 10px;
+        border-width: 2px;
+        border-color: Theme.brass;
+        opacity: ta.has-hover ? 1 : 0;
+        animate opacity { duration: 140ms; }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.open();
+        }
+    }
 }
 
 
