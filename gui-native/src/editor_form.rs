@@ -1746,6 +1746,12 @@ pub fn install(app: &App) {
             look(weak.clone());
             return;
         }
+        if &*p == "/cover" {
+            if let Some((folder, id)) = with_open(|o| (o.folder.clone(), o.id.clone())) {
+                crate::open_ed_picker(weak.clone(), folder, id);
+            }
+            return;
+        }
         if &*p == "/browse" {
             browse(weak.clone(), id.to_string());
             return;

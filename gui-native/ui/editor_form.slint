@@ -1019,12 +1019,19 @@ component FormRowView inherits Rectangle {
             spacing: 6px;
             HorizontalLayout {
                 alignment: start;
+                spacing: 10px;
                 Btn {
                     text: root.r.label;
                     kind: root.r.placeholder == "danger" ? 2 : 0;
                     disabled: root.r.placeholder == "busy";
                     clicked => {
                         root.choose(root.r.path, root.r.value);
+                    }
+                }
+                if root.r.value2 != "": Btn {
+                    text: root.r.value2;
+                    clicked => {
+                        root.choose("/cover", "cover");
                     }
                 }
             }

@@ -1578,6 +1578,8 @@ struct Picker {
     urls: Vec<String>,
     /// The open game's key, to tell whether its page is still the one the cover is for.
     game: String,
+    /// Set when the dialog is for a Profile editor profile (its folder and id) rather than a Library game.
+    ed: Option<(String, String)>,
 }
 
 thread_local! {
@@ -1624,40 +1626,153 @@ fn open_picker(weak: slint::Weak<App>) {
                 "SteamGridDB has no covers for this game, or couldn't be reached.".into(),
             );
         };
-        let tiles: Vec<(SharedPixelBuffer<Rgba8Pixel>, String)> = found
-            .into_iter()
-            .filter_map(|c| {
-                let img = open_image(&c.thumb)?.thumbnail(216, 324);
-                Some((cover_buffer(img, false), c.url))
-            })
-            .collect();
+        let tiles = cover_tiles(found);
         let _ = weak.upgrade_in_event_loop(move |a| {
             // Closed, or another game opened, while it was looking.
             if !a.get_cp_open() || GAME.with(|g| g.borrow().key != game) {
                 return;
             }
-            let urls = tiles.iter().map(|t| t.1.clone()).collect();
-            PICKER.with(|p| {
-                *p.borrow_mut() = Picker {
+            show_cover_tiles(
+                &a,
+                tiles,
+                Picker {
                     want: Some(want),
-                    urls,
+                    urls: Vec::new(),
                     game,
-                }
-            });
-            let items: Vec<CoverChoice> = tiles
-                .into_iter()
-                .map(|(buf, _)| CoverChoice {
-                    thumb: Image::from_rgba8(buf),
-                })
-                .collect();
-            a.set_cp_items(ModelRc::new(VecModel::from(items)));
-            a.set_cp_state(1);
+                    ed: None,
+                },
+            );
         });
     });
 }
 
+/// The picker's tiles: each grid's preview decoded, with the address it stands for.
+fn cover_tiles(
+    found: Vec<backend::artwork::Candidate>,
+) -> Vec<(SharedPixelBuffer<Rgba8Pixel>, String)> {
+    found
+        .into_iter()
+        .filter_map(|c| {
+            let img = open_image(&c.thumb)?.thumbnail(216, 324);
+            Some((cover_buffer(img, false), c.url))
+        })
+        .collect()
+}
+
+/// Puts the tiles in the dialog and keeps their addresses for the pick.
+fn show_cover_tiles(
+    a: &App,
+    tiles: Vec<(SharedPixelBuffer<Rgba8Pixel>, String)>,
+    mut picker: Picker,
+) {
+    picker.urls = tiles.iter().map(|t| t.1.clone()).collect();
+    PICKER.with(|p| *p.borrow_mut() = picker);
+    let items: Vec<CoverChoice> = tiles
+        .into_iter()
+        .map(|(buf, _)| CoverChoice {
+            thumb: Image::from_rgba8(buf),
+        })
+        .collect();
+    a.set_cp_items(ModelRc::new(VecModel::from(items)));
+    a.set_cp_state(1);
+}
+
+/// "Change cover" in the Profile editor: the same dialog, for the profile `folder/id`.
+pub(crate) fn open_ed_picker(weak: slint::Weak<App>, folder: String, id: String) {
+    if let Some(a) = weak.upgrade() {
+        a.set_cp_state(0);
+        a.set_cp_error("".into());
+        a.set_cp_busy(false);
+        a.set_cp_items(ModelRc::default());
+        a.set_cp_open(true);
+    }
+    std::thread::spawn(move || {
+        let home = home();
+        let cfg = prefs_file(&home);
+        let fail = |state: i32, why: String| {
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                a.set_cp_state(state);
+                a.set_cp_error(why.into());
+            });
+        };
+        let Some(key) = backend::artkey::load(&cfg) else {
+            return fail(2, String::new());
+        };
+        let found = match backend::editor_commands::cover_candidates(
+            &cfg,
+            &home,
+            &folder,
+            &id,
+            &backend::artwork::curl,
+            (&key, &backend::artwork::curl_auth),
+        ) {
+            Ok(f) => f,
+            Err(why) => return fail(3, why),
+        };
+        let tiles = cover_tiles(found);
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            if !a.get_cp_open() {
+                return;
+            }
+            show_cover_tiles(
+                &a,
+                tiles,
+                Picker {
+                    want: None,
+                    urls: Vec::new(),
+                    game: String::new(),
+                    ed: Some((folder, id)),
+                },
+            );
+        });
+    });
+}
+
+/// A profile's cover was kept or given back: the editor's list looks again.
+fn ed_cover_changed(a: &App, reset: bool) {
+    a.set_cp_busy(false);
+    a.set_cp_open(false);
+    REDECODE.store(true, std::sync::atomic::Ordering::SeqCst);
+    ICON_PATHS.with(|c| c.borrow_mut().clear());
+    load_editor(a.as_weak());
+    if reset {
+        // The automatic pick is looked for again, as the first visit does.
+        ED_COVERS_CHECKED.store(false, std::sync::atomic::Ordering::SeqCst);
+        check_ed_covers(a.as_weak());
+    }
+}
+
 /// Keeps the tile's grid as the game's cover, pinned so no lookup replaces it, then shows it on the page and in the Library.
 fn pick_cover(weak: slint::Weak<App>, i: usize) {
+    if let Some((folder, id, url)) = PICKER.with(|p| {
+        let p = p.borrow();
+        let (f, d) = p.ed.clone()?;
+        Some((f, d, p.urls.get(i)?.clone()))
+    }) {
+        if let Some(a) = weak.upgrade() {
+            a.set_cp_busy(true);
+            a.set_cp_error("".into());
+        }
+        std::thread::spawn(move || {
+            let home = home();
+            let done = backend::editor_commands::pick_cover(
+                &prefs_file(&home),
+                &home,
+                &folder,
+                &id,
+                &url,
+                &backend::artwork::curl,
+            );
+            let _ = weak.upgrade_in_event_loop(move |a| match done {
+                Ok(()) => ed_cover_changed(&a, false),
+                Err(why) => {
+                    a.set_cp_busy(false);
+                    a.set_cp_error(why.into());
+                }
+            });
+        });
+        return;
+    }
     let Some((want, url, game)) = PICKER.with(|p| {
         let p = p.borrow();
         Some((p.want.clone()?, p.urls.get(i)?.clone(), p.game.clone()))
@@ -1693,6 +1808,24 @@ fn pick_cover(weak: slint::Weak<App>, i: usize) {
 
 /// "Use the automatic cover": gives up the kept one and looks again, as for a game that never had one.
 fn automatic_cover(weak: slint::Weak<App>) {
+    if let Some((folder, id)) = PICKER.with(|p| p.borrow().ed.clone()) {
+        if let Some(a) = weak.upgrade() {
+            a.set_cp_busy(true);
+        }
+        std::thread::spawn(move || {
+            let home = home();
+            let done =
+                backend::editor_commands::reset_cover(&prefs_file(&home), &home, &folder, &id);
+            let _ = weak.upgrade_in_event_loop(move |a| match done {
+                Ok(()) => ed_cover_changed(&a, true),
+                Err(why) => {
+                    a.set_cp_busy(false);
+                    a.set_cp_error(why.into());
+                }
+            });
+        });
+        return;
+    }
     let Some(want) = PICKER.with(|p| p.borrow().want.clone()) else {
         return;
     };
