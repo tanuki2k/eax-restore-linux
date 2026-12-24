@@ -1141,7 +1141,7 @@ pub fn patches_rows(v: &View) -> Vec<Row> {
     if pick == "game" {
         rows.push(heading(
             "Community patches",
-            "Fixes and mods worth trying with this game. The profile shows them to every player.",
+            "Fixes and mods worth trying with this game. Every copy gets this list, including sideloaded ones, unless its store has a list of its own.",
         ));
         rows.extend(patch_rows(v, &["patches"]));
         return rows;
