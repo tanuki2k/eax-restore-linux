@@ -441,10 +441,10 @@ pub const SECTIONS: [(Section, &str); 7] = [
     (Section::General, "General"),
     (Section::Eax, "EAX"),
     (Section::Stores, "Stores"),
-    (Section::Patches, "Patches"),
     (Section::Compat, "Compatibility"),
     (Section::Openal, "OpenAL Soft"),
     (Section::Game, "Game settings"),
+    (Section::Patches, "Patches"),
 ];
 
 pub fn section_of(path: &[String]) -> Section {
@@ -2338,6 +2338,24 @@ fn changes_rows(v: &View) -> Vec<Row> {
     rows
 }
 
+/// A unified diff as lines to draw: 0 a heading, 1 added, 2 removed, 3 unchanged, each without its marker.
+pub fn diff_lines(diff: &str) -> Vec<(i32, String)> {
+    diff.lines()
+        .filter(|l| !l.is_empty())
+        .map(|l| {
+            if l.starts_with("---") || l.starts_with("+++") || l.starts_with("@@") {
+                (0, l.to_string())
+            } else if let Some(t) = l.strip_prefix('+') {
+                (1, t.to_string())
+            } else if let Some(t) = l.strip_prefix('-') {
+                (2, t.to_string())
+            } else {
+                (3, l.chars().skip(1).collect())
+            }
+        })
+        .collect()
+}
+
 /// The number beside a tab's name: how much the profile holds there.
 pub fn tab_count(game: &Value, section: Section) -> usize {
     let len = |p: &str| {
@@ -3770,5 +3788,21 @@ mod tests {
         assert_eq!(tab_count(&game, Section::Openal), 2);
         assert_eq!(tab_count(&game, Section::Game), 3);
         assert_eq!(tab_count(&game, Section::General), 0);
+    }
+
+    #[test]
+    fn a_diff_is_split_into_heading_added_removed_and_unchanged_lines() {
+        let lines = diff_lines("--- a\n+++ b\n@@ -1 +1 @@\n context\n-old\n+new\n");
+        assert_eq!(
+            lines,
+            [
+                (0, "--- a".to_string()),
+                (0, "+++ b".to_string()),
+                (0, "@@ -1 +1 @@".to_string()),
+                (3, "context".to_string()),
+                (2, "old".to_string()),
+                (1, "new".to_string()),
+            ]
+        );
     }
 }

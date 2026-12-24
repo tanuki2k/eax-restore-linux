@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
-import { EditorFormPage, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar } from "editor_form.slint";
+import { EditorFormPage, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
@@ -15,7 +15,7 @@ import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { NoteLine } from "welcome.slint";
-export { FormOpt, FormRow, FormSection, FormTab, FillRow } from "editor_form.slint";
+export { FormOpt, FormRow, FormSection, FormTab, FillRow, DiffLine } from "editor_form.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -1870,6 +1870,26 @@ export component App inherits Window {
     in-out property <[FormRow]> ed-form-pinned;
     in-out property <bool> ed-form-leaving;
     in-out property <string> ed-form-tab-note;
+    in-out property <string> ed-form-file;
+    in-out property <bool> ed-form-view-json;
+    in-out property <string> ed-form-json;
+    in-out property <string> ed-form-json-error;
+    in-out property <string> ed-form-move-label;
+    in-out property <bool> ed-form-move-disabled;
+    in-out property <int> ed-form-dialog;
+    in-out property <bool> ed-form-deleting;
+    in-out property <string> ed-form-delete-error;
+    in-out property <bool> ed-form-diff-same;
+    in-out property <bool> ed-form-diff-new;
+    in-out property <[DiffLine]> ed-form-diff;
+    callback ed-form-view-picked(int);
+    callback ed-form-json-edited(string);
+    callback ed-form-ask-write();
+    callback ed-form-write();
+    callback ed-form-discard();
+    callback ed-form-delete();
+    callback ed-form-move();
+    callback ed-form-jump(int);
     in-out property <string> ed-foot-branch;
     in-out property <bool> ed-foot-tools;
     in-out property <int> ed-foot-changed;
@@ -2381,6 +2401,45 @@ export component App inherits Window {
             pinned: root.ed-form-pinned;
             leaving <=> root.ed-form-leaving;
             tab-note: root.ed-form-tab-note;
+            file: root.ed-form-file;
+            view-json: root.ed-form-view-json;
+            json <=> root.ed-form-json;
+            json-error: root.ed-form-json-error;
+            move-label: root.ed-form-move-label;
+            move-disabled: root.ed-form-move-disabled;
+            dialog <=> root.ed-form-dialog;
+            deleting: root.ed-form-deleting;
+            delete-error: root.ed-form-delete-error;
+            diff-same: root.ed-form-diff-same;
+            diff-new: root.ed-form-diff-new;
+            diff: root.ed-form-diff;
+            name-matches(t, p) => {
+                return root.g-name-matches(t, p);
+            }
+            view-picked(i) => {
+                root.ed-form-view-picked(i);
+            }
+            json-edited(t) => {
+                root.ed-form-json-edited(t);
+            }
+            ask-write => {
+                root.ed-form-ask-write();
+            }
+            write => {
+                root.ed-form-write();
+            }
+            discard => {
+                root.ed-form-discard();
+            }
+            delete-profile => {
+                root.ed-form-delete();
+            }
+            move => {
+                root.ed-form-move();
+            }
+            jump(i) => {
+                root.ed-form-jump(i);
+            }
             foot-branch: root.ed-foot-branch;
             foot-tools: root.ed-foot-tools;
             foot-changed: root.ed-foot-changed;

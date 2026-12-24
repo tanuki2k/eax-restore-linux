@@ -470,6 +470,7 @@ export component TextField inherits Rectangle {
 // A paragraph box that grows with what's typed, like the web's textarea (at least 56px tall).
 export component TextArea inherits Rectangle {
     in property <int> tier: 1;
+    in property <string> font;
     in property <string> placeholder;
     in-out property <string> text <=> ti.text;
     callback edited(string);
@@ -485,7 +486,8 @@ export component TextArea inherits Rectangle {
         y: 10px;
         width: parent.width - 20px;
         wrap: word-wrap;
-        font-size: 14px;
+        font-family: root.font;
+        font-size: root.font == "" ? 14px : 13px;
         color: Theme.text;
         selection-background-color: #c8a24a59;
         edited => {

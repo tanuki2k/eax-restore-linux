@@ -1,7 +1,13 @@
 // A look-alike of screens/EditorGame.svelte and components/form/*: one profile open for editing. The rows each tab shows
 // are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Ico, RatingIcon, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle } from "common.slint";
+import { Theme, Ico, RatingIcon, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented } from "common.slint";
+
+export struct DiffLine {
+    // 0 a heading line, 1 added, 2 removed, 3 unchanged.
+    kind: int,
+    text: string,
+}
 
 export struct FormOpt {
     id: string,
@@ -1574,6 +1580,247 @@ component FormRowView inherits Rectangle {
     }
 }
 
+/// A pop-up over the page: a scrim, a panel of `width`, and Escape to leave.
+component EdModal inherits Rectangle {
+    in property <length> panel-width: 480px;
+    callback cancel();
+    background: #000000a0;
+    TouchArea {
+        scroll-event(e) => {
+            return accept;
+        }
+    }
+    FocusScope {
+        init => {
+            self.focus();
+        }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.cancel();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            width: min(root.panel-width, root.width * 0.92);
+            height: min(slot.preferred-height, root.height * 0.9);
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            background: Theme.panel;
+            slot := VerticalLayout {
+                padding: 22px;
+                spacing: 14px;
+                @children
+            }
+        }
+    }
+}
+
+/// Throwing away every change since the last save.
+export component DiscardDialog inherits EdModal {
+    callback confirm();
+    VerticalLayout {
+        spacing: 14px;
+        Text {
+            text: "Throw away every change since the last save?";
+            color: Theme.text;
+            font-size: 17px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Btn {
+                text: "Keep it";
+                clicked => {
+                    root.cancel();
+                }
+            }
+            Btn {
+                kind: 3;
+                text: "Throw them away";
+                clicked => {
+                    root.confirm();
+                }
+            }
+        }
+    }
+}
+
+/// Deleting a profile's file: what goes, what that means, then typing the name, as the web asks.
+export component DeleteDialog inherits EdModal {
+    in property <string> name;
+    in property <string> path;
+    in property <bool> busy;
+    in property <string> error;
+    pure callback matches(string, string) -> bool;
+    callback confirm();
+    property <int> step: 1;
+    property <string> typed-text;
+    panel-width: 520px;
+    VerticalLayout {
+        spacing: 14px;
+        Text {
+            text: "Delete the " + root.name + " profile?";
+            color: Theme.text;
+            font-size: 17px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if root.step == 1: Text {
+            text: "This deletes " + root.path + " from your game files. If git tracks the file you can get it back from there. If it doesn't, it is gone for good.";
+            color: Theme.mute;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+        if root.step == 2: Text {
+            text: "If this game is already in the built database, it stays there until you rebuild the database.";
+            color: Theme.mute;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+        if root.step == 3: VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                Text {
+                    text: "Type";
+                    color: Theme.mute;
+                    font-size: 14px;
+                }
+                Text {
+                    text: root.name;
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-weight: 600;
+                }
+                Text {
+                    text: "to confirm.";
+                    color: Theme.mute;
+                    font-size: 14px;
+                }
+            }
+            TextField {
+                edited(t) => {
+                    root.typed-text = t;
+                }
+                accepted(t) => {
+                    if (root.matches(t, root.name) && !root.busy) {
+                        root.confirm();
+                    }
+                }
+            }
+        }
+        if root.error != "": Text {
+            text: root.error;
+            color: Theme.red;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Btn {
+                text: "Cancel";
+                disabled: root.busy;
+                clicked => {
+                    root.cancel();
+                }
+            }
+            if root.step == 1: Btn {
+                kind: 3;
+                text: "I want to delete this profile";
+                clicked => {
+                    root.step = 2;
+                }
+            }
+            if root.step == 2: Btn {
+                kind: 3;
+                text: "I understand it will be deleted";
+                clicked => {
+                    root.step = 3;
+                }
+            }
+            if root.step == 3: Btn {
+                kind: 3;
+                text: root.busy ? "Deleting…" : "Delete profile";
+                disabled: root.busy || !root.matches(root.typed-text, root.name);
+                clicked => {
+                    root.confirm();
+                }
+            }
+        }
+    }
+}
+
+/// What writing the file would change, as the web's "Write these changes?" shows it.
+export component WriteDialog inherits EdModal {
+    in property <bool> same;
+    in property <bool> new-file;
+    in property <[DiffLine]> lines;
+    in property <bool> busy;
+    callback write();
+    panel-width: 760px;
+    VerticalLayout {
+        spacing: 12px;
+        Text {
+            text: "Write these changes?";
+            color: Theme.text;
+            font-size: 17px;
+            font-weight: 600;
+        }
+        if root.same: Text {
+            text: "Nothing has changed.";
+            color: Theme.mute;
+            font-size: 14px;
+        }
+        if !root.same && root.new-file: Text {
+            text: "This is a new file.";
+            color: Theme.mute;
+            font-size: 14px;
+        }
+        if !root.same: ScrollView {
+            height: min(420px, root.height - 220px);
+            VerticalLayout {
+                alignment: start;
+                for l in root.lines: Rectangle {
+                    height: lt.preferred-height + 2px;
+                    background: l.kind == 1 ? Theme.teal.with-alpha(0.14) : l.kind == 2 ? Theme.red.with-alpha(0.14) : transparent;
+                    lt := Text {
+                        x: 8px;
+                        y: 1px;
+                        text: (l.kind == 1 ? "+" : l.kind == 2 ? "-" : l.kind == 3 ? " " : "") + l.text;
+                        color: l.kind == 1 ? Theme.teal : l.kind == 2 ? Theme.red : l.kind == 0 ? Theme.dim : Theme.mute;
+                        font-family: "monospace";
+                        font-size: 12.5px;
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Btn {
+                text: "Cancel";
+                clicked => {
+                    root.cancel();
+                }
+            }
+            Btn {
+                kind: 1;
+                text: root.busy ? "Writing…" : "Write file";
+                disabled: root.busy;
+                clicked => {
+                    root.write();
+                }
+            }
+        }
+    }
+}
+
 /// The bar under every Profile editor page, the grid included: the branch, what changed since the last build, and the buttons that act on all of it.
 /// Its top line sits where the sidebar's Build divider does.
 export component EditorFootBar inherits VerticalLayout {
@@ -1647,6 +1894,31 @@ export component EditorFormPage inherits Rectangle {
     in property <bool> dirty;
     in property <bool> saving;
     in property <string> note;
+    // The file name under the title.
+    in property <string> file;
+    // The JSON view: the file's text, editable, and why the form can't open from it yet.
+    in property <bool> view-json;
+    in-out property <string> json;
+    in property <string> json-error;
+    // Moving between the database and drafts; empty when the build tools aren't there.
+    in property <string> move-label;
+    in property <bool> move-disabled;
+    // Which pop-up is open: 0 none, 1 delete, 2 discard, 3 the changes about to be written.
+    in-out property <int> dialog;
+    in property <bool> deleting;
+    in property <string> delete-error;
+    in property <bool> diff-same;
+    in property <bool> diff-new;
+    in property <[DiffLine]> diff;
+    pure callback name-matches(string, string) -> bool;
+    callback view-picked(int);
+    callback json-edited(string);
+    callback ask-write();
+    callback write();
+    callback discard();
+    callback delete-profile();
+    callback move();
+    callback jump(int);
     in property <[string]> problems;
     in property <bool> checking;
     in property <[FormTab]> tabs;
@@ -1695,28 +1967,31 @@ export component EditorFormPage inherits Rectangle {
                         root.back();
                     }
                 }
-                Text {
+                VerticalLayout {
                     horizontal-stretch: 1;
-                    text: root.title;
-                    color: Theme.text;
-                    font-size: 20px;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-                if root.draft: Rectangle {
-                    y: (parent.height - self.height) / 2;
-                    height: 26px;
-                    width: draft-text.preferred-width + 20px;
-                    border-radius: 13px;
-                    border-width: 1px;
-                    border-color: Theme.line-strong;
-                    draft-text := Text {
-                        text: "Draft";
-                        color: Theme.mute;
-                        font-size: 12.5px;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                    alignment: center;
+                    Text {
+                        text: root.title;
+                        color: Theme.text;
+                        font-size: 20px;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                    // The file the profile is kept in, with a Draft tag in the brass colour.
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Text {
+                            text: root.file;
+                            color: Theme.mute;
+                            font-size: 12.5px;
+                            overflow: elide;
+                        }
+                        if root.draft: Text {
+                            text: "Draft";
+                            color: Theme.brass;
+                            font-size: 12.5px;
+                        }
                     }
                 }
                 if root.note != "": Text {
@@ -1731,13 +2006,45 @@ export component EditorFormPage inherits Rectangle {
                     font-size: 12.5px;
                     vertical-alignment: center;
                 }
+                if root.dirty: Btn {
+                    y: (parent.height - self.height) / 2;
+                    text: "Discard";
+                    clicked => {
+                        root.dialog = 2;
+                    }
+                }
+                if root.loaded: Segmented {
+                    y: (parent.height - self.height) / 2;
+                    options: ["Form", "JSON"];
+                    selected: root.view-json ? 1 : 0;
+                    picked(i) => {
+                        root.view-picked(i);
+                    }
+                }
+                Btn {
+                    y: (parent.height - self.height) / 2;
+                    kind: 3;
+                    text: "Delete profile";
+                    disabled: !root.loaded;
+                    clicked => {
+                        root.dialog = 1;
+                    }
+                }
+                if !root.draft: Btn {
+                    y: (parent.height - self.height) / 2;
+                    text: "Submit";
+                    disabled: !root.loaded || root.dirty;
+                    clicked => {
+                        root.submit();
+                    }
+                }
                 Btn {
                     y: (parent.height - self.height) / 2;
                     kind: 1;
                     text: root.saving ? "Saving…" : "Save";
                     disabled: !root.dirty || root.saving || !root.loaded;
                     clicked => {
-                        root.save();
+                        root.ask-write();
                     }
                 }
             }
@@ -1797,8 +2104,37 @@ export component EditorFormPage inherits Rectangle {
                 wrap: word-wrap;
             }
         }
-        if root.loaded: VerticalLayout {
+        if root.loaded && !root.view-json: VerticalLayout {
             vertical-stretch: 1;
+            // Where the profile lives: drafts are kept, but players never get them.
+            if root.tab == 0 && root.move-label != "": Rectangle {
+                height: 52px;
+                HorizontalLayout {
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    spacing: 16px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: "Drafts are kept, but players never get them.";
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                        vertical-alignment: center;
+                    }
+                    Btn {
+                        y: (parent.height - self.height) / 2;
+                        text: root.move-label;
+                        disabled: root.move-disabled;
+                        clicked => {
+                            root.move();
+                        }
+                    }
+                }
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+            }
             // The tabs, with a dot where something changed and a red one where something's wrong.
             Rectangle {
                 height: 44px;
@@ -1881,11 +2217,22 @@ export component EditorFormPage inherits Rectangle {
                     }
                     if root.show-problems: VerticalLayout {
                         spacing: 4px;
-                        for p in root.problems: Text {
-                            text: p;
-                            color: Theme.red;
-                            font-size: 12.5px;
-                            wrap: word-wrap;
+                        for p[i] in root.problems: Rectangle {
+                            height: pt.preferred-height;
+                            pt := Text {
+                                width: parent.width;
+                                text: p;
+                                color: Theme.red;
+                                font-size: 12.5px;
+                                font-weight: pa.has-hover ? 600 : 400;
+                                wrap: word-wrap;
+                            }
+                            pa := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.jump(i);
+                                }
+                            }
                         }
                     }
                 }
@@ -2114,6 +2461,39 @@ export component EditorFormPage inherits Rectangle {
                     }
             }
         }
+        if root.loaded && root.view-json: VerticalLayout {
+            vertical-stretch: 1;
+            if root.json-error != "": Rectangle {
+                height: je.preferred-height + 24px;
+                background: Theme.red.with-alpha(0.1);
+                je := Text {
+                    x: 28px;
+                    y: 12px;
+                    width: parent.width - 56px;
+                    text: root.json-error;
+                    color: Theme.red;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    padding-top: 18px;
+                    padding-bottom: 18px;
+                    alignment: start;
+                    TextArea {
+                        font: "monospace";
+                        text <=> root.json;
+                        edited(t) => {
+                            root.json-edited(t);
+                        }
+                    }
+                }
+            }
+        }
         if root.loaded: EditorFootBar {
             branch: root.foot-branch;
             tools: root.foot-tools;
@@ -2136,6 +2516,48 @@ export component EditorFormPage inherits Rectangle {
                 font-size: 14px;
                 vertical-alignment: center;
             }
+        }
+    }
+    if root.dialog == 1: DeleteDialog {
+        width: root.width;
+        height: root.height;
+        name: root.title;
+        path: "data/" + (root.draft ? "drafts/" : "games/") + root.file;
+        busy: root.deleting;
+        error: root.delete-error;
+        matches(t, p) => {
+            return root.name-matches(t, p);
+        }
+        cancel => {
+            root.dialog = 0;
+        }
+        confirm => {
+            root.delete-profile();
+        }
+    }
+    if root.dialog == 2: DiscardDialog {
+        width: root.width;
+        height: root.height;
+        cancel => {
+            root.dialog = 0;
+        }
+        confirm => {
+            root.dialog = 0;
+            root.discard();
+        }
+    }
+    if root.dialog == 3: WriteDialog {
+        width: root.width;
+        height: root.height;
+        same: root.diff-same;
+        new-file: root.diff-new;
+        lines: root.diff;
+        busy: root.saving;
+        cancel => {
+            root.dialog = 0;
+        }
+        write => {
+            root.write();
         }
     }
 }
