@@ -149,7 +149,7 @@ pub fn fetch_covers(
     get: crate::artwork::Get,
     sgdb: Option<(&str, crate::artwork::GetAuth)>,
 ) -> Result<usize, String> {
-    let wants: Vec<_> = games(cfg, home)?
+    let all: Vec<_> = games(cfg, home)?
         .into_iter()
         .map(|r| crate::artwork::Want {
             steam: r.steam,
@@ -158,12 +158,22 @@ pub fn fetch_covers(
             name: Some(r.name),
             year: r.year.parse().ok(),
         })
+        .collect();
+    let wants: Vec<_> = all
+        .iter()
         .filter(|w| {
             let shown = crate::artwork::cover_for_ids(home, w.steam, w.gog, w.name.as_deref());
             crate::artwork::needs_cover(home, shown.as_deref(), w, sgdb.is_some())
         })
+        .cloned()
         .collect();
-    Ok(crate::artwork::fetch(home, &wants, get, sgdb))
+    let covers = crate::artwork::fetch(home, &wants, get, sgdb);
+    // The list view's small icons, for the profiles no launcher has an icon for.
+    let icons: Vec<_> = all
+        .into_iter()
+        .filter(|w| crate::icons::icon_for_ids(home, w.steam, w.gog).is_none())
+        .collect();
+    Ok(covers + crate::artwork::fetch_icons(home, &icons, get, sgdb))
 }
 
 /// What a profile's cover is looked up by.

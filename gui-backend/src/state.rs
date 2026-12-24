@@ -369,7 +369,14 @@ pub fn fetch_covers(
         })
         .map(|(_, w)| w)
         .collect();
-    Ok(artwork::fetch(home, &wants, get, sgdb))
+    let covers = artwork::fetch(home, &wants, get, sgdb);
+    // The list view's small icons: SteamGridDB's, for the games no launcher has an icon for.
+    let icons: Vec<_> = entries(home, own_db)?
+        .iter()
+        .filter(|e| icons::icon_for(e, home).is_none())
+        .map(|e| artwork::Want::of(e, home))
+        .collect();
+    Ok(covers + artwork::fetch_icons(home, &icons, get, sgdb))
 }
 
 #[cfg(test)]
@@ -568,7 +575,17 @@ mod tests {
             fetch_covers(&w.home, Some(&w.db), &get, Some(("K", &auth))).unwrap(),
             0
         );
-        let asked = asked.lock().unwrap();
+        // Icons are looked up for every game without one, so only the cover requests are told apart here.
+        let asked: Vec<String> = asked
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|u| !u.contains("/icons/") && !u.ends_with("/search/autocomplete/Tall"))
+            .cloned()
+            .collect();
+        // The icon lookup repeats the name search the cover lookup made.
+        let mut asked = asked;
+        asked.dedup();
         // Only the game with the wide header is asked about: by its Steam id, then, SteamGridDB not knowing that, by name.
         assert_eq!(asked.len(), 2, "{asked:?}");
         assert!(asked[0].contains("/grids/steam/11?"), "{asked:?}");
@@ -629,8 +646,11 @@ mod tests {
         );
         steam_art(&w.home, JPEG_BYTES);
         let asked = std::sync::atomic::AtomicBool::new(false);
-        let auth = |_: &str, _: &str| {
-            asked.store(true, std::sync::atomic::Ordering::Relaxed);
+        let auth = |url: &str, _: &str| {
+            // Its icon may be looked up; its cover may not.
+            if !url.contains("/icons/") && !url.contains("/search/") {
+                asked.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
             Err(artwork::Lost::Gone)
         };
         fetch_covers(

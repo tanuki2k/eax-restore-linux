@@ -96,3 +96,7 @@ A strip over every screen, ported from `UpdateBanner.svelte`: a newer build is o
 - **Rebuild database** lights orange with a count ("Rebuild database (3)") whenever profiles are changed or not built, or the database lists games with no file, as the original profiler's did. The web app lights it only for the dropped-games case.
 - The two banners over the grid: the dropped-games one with its own Rebuild button, and "Rebuilt game-database.json." with Dismiss.
 - The first open says "Getting the game files…" while the app's own copy is fetched, and "Couldn't get the game files." with Try again when it fails; the footer is hidden meanwhile. The refresh button reloads the list. The add button still does nothing.
+
+## List-view icons
+
+Every list (the Library list, the editor's list and the Tools tables) shows the game's own small icon and falls back to its poster. With a SteamGridDB key, the cover download also asks SteamGridDB for a small icon for each game that has none from Steam or Heroic (best-scored still picture, kept under `covers/icon-…`, asked again after a week if it had none). This lives in `gui-backend`, so the web app gets it too. A "covers found" note counts these icons with the covers.

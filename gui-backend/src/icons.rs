@@ -40,6 +40,8 @@ pub fn icon_for(e: &Entry, home: &Path) -> Option<PathBuf> {
         .and_then(|g| g.stores.steam.as_ref())
         .and_then(|s| steam_icon(home, s.id))
         .or_else(|| e.path.as_deref().and_then(|p| heroic_icon(home, p)))
+        // Last, the one SteamGridDB gave for it, kept by `artwork::fetch_icons`.
+        .or_else(|| crate::artwork::cached_icon(home, &crate::artwork::Want::of(e, home)))
 }
 
 /// The icon built into a Windows program, saved as an .ico the window can
@@ -161,13 +163,16 @@ fn ico_from_pe(pe: &[u8]) -> Option<Vec<u8>> {
 /// [`icon_for`] for a game known only by its store id. A GOG game's app name
 /// in Heroic is that id.
 pub fn icon_for_ids(home: &Path, steam: Option<u64>, gog: Option<u64>) -> Option<PathBuf> {
-    steam.and_then(|id| steam_icon(home, id)).or_else(|| {
-        let id = gog?;
-        heroic_roots(home)
-            .into_iter()
-            .flat_map(|root| ["png", "jpg"].map(|x| root.join(format!("icons/{id}.{x}"))))
-            .find(|p| usable(p))
-    })
+    steam
+        .and_then(|id| steam_icon(home, id))
+        .or_else(|| {
+            let id = gog?;
+            heroic_roots(home)
+                .into_iter()
+                .flat_map(|root| ["png", "jpg"].map(|x| root.join(format!("icons/{id}.{x}"))))
+                .find(|p| usable(p))
+        })
+        .or_else(|| crate::artwork::cached_icon_ids(home, steam, gog))
 }
 
 #[cfg(test)]

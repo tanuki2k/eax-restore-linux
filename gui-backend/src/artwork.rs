@@ -440,6 +440,19 @@ fn pick_by_year(same_name: &[&Value], year: Option<u16>) -> Option<u64> {
 /// ours (the release year settles several). No answer at all sets `failed`, so the game
 /// isn't written off for a week over a bad key or a dropped connection.
 fn sgdb_grids(w: &Want, key: &str, auth: GetAuth, failed: &Cell<bool>) -> Option<Vec<Grid>> {
+    sgdb_list(w, key, auth, failed, "grids", SGDB_QUERY)
+}
+
+/// The same lookup for any of SteamGridDB's picture lists (`grids` or `icons`): `kind` is the path
+/// word and `query` what to ask for.
+fn sgdb_list(
+    w: &Want,
+    key: &str,
+    auth: GetAuth,
+    failed: &Cell<bool>,
+    kind: &str,
+    query: &str,
+) -> Option<Vec<Grid>> {
     let ask = |url: &str| match auth(url, key) {
         Ok(body) => Some(body),
         Err(Lost::Gone) => None,
@@ -452,7 +465,7 @@ fn sgdb_grids(w: &Want, key: &str, auth: GetAuth, failed: &Cell<bool>) -> Option
     // A Steam id SteamGridDB hasn't linked (a delisted app, say) answers "not found", and the name may still find it.
     if let Some(grids) = w
         .steam
-        .and_then(|id| grids_at(format!("{SGDB}/grids/steam/{id}{SGDB_QUERY}")))
+        .and_then(|id| grids_at(format!("{SGDB}/{kind}/steam/{id}{query}")))
     {
         return Some(grids);
     }
@@ -467,7 +480,7 @@ fn sgdb_grids(w: &Want, key: &str, auth: GetAuth, failed: &Cell<bool>) -> Option
         .filter(|g| g["name"].as_str().is_some_and(|n| plain_title(n) == ours))
         .collect();
     let id = pick_by_year(&same_name, w.year)?;
-    grids_at(format!("{SGDB}/grids/game/{id}{SGDB_QUERY}"))
+    grids_at(format!("{SGDB}/{kind}/game/{id}{query}"))
 }
 
 /// The best-scored tall cover from SteamGridDB.
@@ -693,6 +706,102 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
     }
 }
 
+// Icons are small and square, so no size is asked for; still pictures only, without the adult, joke or flashing ones.
+const SGDB_ICON_QUERY: &str =
+    "?mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
+
+/// Where a game's SteamGridDB icon is kept, when it has been fetched.
+pub fn cached_icon(home: &Path, w: &Want) -> Option<PathBuf> {
+    let stem = w.stem()?;
+    ["png", "jpg"]
+        .iter()
+        .map(|x| dir(home).join(format!("icon-{stem}.{x}")))
+        .find(|p| usable(p))
+}
+
+/// [`cached_icon`] for a game known only by its store ids.
+pub fn cached_icon_ids(home: &Path, steam: Option<u64>, gog: Option<u64>) -> Option<PathBuf> {
+    cached_icon(
+        home,
+        &Want {
+            steam,
+            gog,
+            url: None,
+            name: None,
+            year: None,
+        },
+    )
+}
+
+/// Whether a SteamGridDB icon is worth asking for: it has none, and no recent empty answer.
+pub fn needs_icon_download(home: &Path, w: &Want) -> bool {
+    let Some(stem) = w.stem() else { return false };
+    if cached_icon(home, w).is_some() {
+        return false;
+    }
+    fs::metadata(dir(home).join(format!("icon-{stem}.none")))
+        .and_then(|m| m.modified())
+        .ok()
+        .is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > RETRY_OTHER)
+}
+
+/// Downloads SteamGridDB's best-scored icon for each game that has no icon of its own, for the
+/// list views. It needs a key, so without one nothing is asked. Returns how many were saved.
+pub fn fetch_icons(home: &Path, wants: &[Want], get: Get, sgdb: Option<(&str, GetAuth)>) -> usize {
+    let Some((key, auth)) = sgdb else { return 0 };
+    if fs::create_dir_all(dir(home)).is_err() {
+        return 0;
+    }
+    let mut seen = std::collections::HashSet::new();
+    let todo: Vec<&Want> = wants
+        .iter()
+        .filter(|w| needs_icon_download(home, w))
+        .filter(|w| w.stem().is_some_and(|s| seen.insert(s)))
+        .collect();
+    let (next, saved) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    std::thread::scope(|scope| {
+        for _ in 0..AT_ONCE.min(todo.len()) {
+            scope.spawn(|| {
+                while let Some(w) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    if save_icon(home, w, get, key, auth) {
+                        saved.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+    });
+    saved.into_inner()
+}
+
+fn save_icon(home: &Path, w: &Want, get: Get, key: &str, auth: GetAuth) -> bool {
+    let Some(stem) = w.stem() else { return false };
+    let folder = dir(home);
+    let failed = Cell::new(false);
+    let bytes = sgdb_list(w, key, auth, &failed, "icons", SGDB_ICON_QUERY)
+        .and_then(|icons| icons.into_iter().next())
+        .and_then(|best| get(&best.url).ok())
+        .filter(|b| is_image(b));
+    match bytes {
+        Some(bytes) => {
+            let ext = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+                "png"
+            } else {
+                "jpg"
+            };
+            let ok = write_whole(&folder.join(format!("icon-{stem}.{ext}")), &bytes);
+            let _ = fs::remove_file(folder.join(format!("icon-{stem}.none")));
+            ok
+        }
+        // A failed request says nothing about the game, so it's tried again; an empty answer waits a week.
+        None => {
+            if !failed.get() {
+                let _ = fs::write(folder.join(format!("icon-{stem}.none")), b"");
+            }
+            false
+        }
+    }
+}
+
 /// Downloads what's wanted, [`AT_ONCE`] at a time, and returns how many covers
 /// were saved.
 pub fn fetch(home: &Path, wants: &[Want], get: Get, sgdb: Option<(&str, GetAuth)>) -> usize {
@@ -886,6 +995,52 @@ mod tests {
         let w = want(Some(7), None);
         assert!(!dir(home.path()).join("steam-7.wide").exists());
         assert!(cached(home.path(), &w).is_some());
+    }
+
+    #[test]
+    fn a_small_icon_is_fetched_from_steamgriddb_only_with_a_key_and_kept_for_the_list_view() {
+        let home = tempfile::tempdir().unwrap();
+        let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
+        const ICONS_7: &str = "https://www.steamgriddb.com/api/v2/icons/steam/7?mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
+        const ICON_PNG: &str = "https://cdn.steamgriddb.com/icon/a.png";
+        const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 1, 2, 3];
+        let icons: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/icon/low.png","score":1},{"url":"https://cdn.steamgriddb.com/icon/a.png","score":5}]}"#;
+        let w = want(Some(7), None);
+        // No key, nothing asked.
+        assert_eq!(
+            super::fetch_icons(home.path(), std::slice::from_ref(&w), &net(&[], &a), None),
+            0
+        );
+        assert!(a.borrow().is_empty());
+        let got = super::fetch_icons(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(ICON_PNG, PNG)], &a),
+            Some(("K", &api(&[(ICONS_7, icons)], &b))),
+        );
+        assert_eq!(got, 1);
+        assert_eq!(*b.borrow(), [format!("{ICONS_7} K")]);
+        // The better-scored icon is the one taken.
+        assert_eq!(*a.borrow(), [ICON_PNG]);
+        let kept = cached_icon(home.path(), &w).unwrap();
+        assert!(kept.ends_with("icon-steam-7.png"));
+        assert_eq!(cached_icon_ids(home.path(), Some(7), None), Some(kept));
+        assert!(!needs_icon_download(home.path(), &w));
+    }
+
+    #[test]
+    fn a_game_steamgriddb_has_no_icon_for_is_not_asked_again_for_a_week() {
+        let home = tempfile::tempdir().unwrap();
+        let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
+        let w = want(Some(7), None);
+        let first = super::fetch_icons(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[], &a),
+            Some(("K", &api(&[], &b))),
+        );
+        assert_eq!(first, 0);
+        assert!(!needs_icon_download(home.path(), &w));
     }
 
     #[test]

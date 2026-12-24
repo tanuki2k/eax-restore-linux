@@ -1732,6 +1732,8 @@ fn check_ed_covers(weak: slint::Weak<App>) {
         let looked = found.is_ok();
         let _ = weak.upgrade_in_event_loop(move |a| {
             if fetched {
+                // A SteamGridDB icon may have arrived: the list looks again for each game's.
+                ICON_PATHS.with(|c| c.borrow_mut().clear());
                 load_editor(a.as_weak());
             }
             a.set_ed_art_busy(false);
@@ -1740,11 +1742,11 @@ fn check_ed_covers(weak: slint::Weak<App>) {
     });
 }
 
-/// Reads the Profile editor's profiles and decodes their covers off the window's thread, like the Library's.
-/// EAX_NATIVE_ED_COPIES=5 repeats the list, to see how scrolling holds up with a few thousand cards.
 /// Set once the profile files are in place, so later reloads don't show "Getting the game files…" again.
 static EDITOR_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Reads the Profile editor's profiles and decodes their covers off the window's thread, like the Library's.
+/// EAX_NATIVE_ED_COPIES=5 repeats the list, to see how scrolling holds up with a few thousand cards.
 fn load_editor(weak: slint::Weak<App>) {
     std::thread::spawn(move || {
         let home = home();
