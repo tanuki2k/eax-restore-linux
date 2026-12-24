@@ -1012,7 +1012,7 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
             r.path = pointer(&path_of(&key(k)));
             r.label = label.into();
             r.hint = format!("Same as the EAX tab: {inherited}");
-            r.placeholder = format!("Change for {name}");
+            r.placeholder = format!("Overrides for {name}");
             rows.push(r);
         }
     }
@@ -1179,7 +1179,7 @@ pub fn patches_rows(v: &View) -> Vec<Row> {
                 titles.join(", ")
             }
         );
-        r.placeholder = format!("Change for {name}");
+        r.placeholder = format!("Overrides for {name}");
         rows.push(r);
         if game_list > 0 {
             rows.push(action(

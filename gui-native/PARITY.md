@@ -51,7 +51,7 @@ bar with an edit dot and a red problem dot, a problems strip that expands, and t
   audio API and rating overrides, and the per-store problem. Rollback steps, extra exe folders, companion apps, the ID
   source, marker files and official patches are not here yet, and say so. Remove sits under the picker, not beside it.
 - **Patches tab:** the game's list ("Every copy") and a store's own list that replaces it, with the web's "same as
-Every copy", "Change for" and "Show none for" choices. Each patch has a name, an address and an optional description,
+Every copy", "Overrides for" and "Show none for" choices. Each patch has a name, an address and an optional description,
 and can move or be removed. Official patches (Sideloaded) are not here yet.
 - **Audio middleware** is a drop-down.
 - **Not yet:** the other three tabs (they say so), the side preview and JSON view, move to drafts or database, delete,
