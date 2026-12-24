@@ -1893,6 +1893,8 @@ export component App inherits Window {
     callback layout-changed(bool);
     in-out property <int> screen: 0;
     // The game profile's pop-up is showing.
+    // A change to the open game's install is running.
+    in-out property <bool> g-busy;
     in-out property <bool> g-open;
     // What the keyboard may reach: the library and sidebar, then the pop-up, then a dialog over it.
     property <int> top-tier: (root.g-del-open || root.g-q-open || root.g-close-blocked || root.welcome-open || root.cp-open) ? 2 : (root.g-open || root.filters-open) ? 1 : 0;
@@ -3603,6 +3605,7 @@ export component App inherits Window {
                             sections: root.g-sections;
                             audio: root.g-audio;
                             optional: root.g-optional;
+                            busy: root.g-busy;
                             sound-log: root.g-sound-log;
                             sound-levels: root.g-sound-levels;
                             sound-level: root.g-sound-level;

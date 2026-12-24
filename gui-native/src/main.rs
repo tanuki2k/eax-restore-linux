@@ -2692,9 +2692,13 @@ fn run_setup(
     key: String,
     job: impl FnOnce() -> Result<backend::install::SetupDto, String> + Send + 'static,
 ) {
+    if let Some(a) = weak.upgrade() {
+        a.set_g_busy(true);
+    }
     std::thread::spawn(move || {
         let setup = job();
         let _ = weak.upgrade_in_event_loop(move |a| {
+            a.set_g_busy(false);
             if GAME.with(|g| g.borrow().key != key) {
                 return;
             }

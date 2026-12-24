@@ -592,6 +592,8 @@ component StatusBox inherits Rectangle {
 component SettingView inherits VerticalLayout {
     in property <SettingItem> item;
     in property <bool> first;
+    // A change is being made: the switch waits, as the web's does.
+    in property <bool> busy;
     callback toggled();
     property <bool> open;
     spacing: 3px;
@@ -621,11 +623,11 @@ component SettingView inherits VerticalLayout {
         }
         if root.item.switch: Rectangle {
             width: sw.width;
-            opacity: root.item.tickable ? 1 : 0.45;
+            opacity: root.item.tickable && !root.busy ? 1 : 0.45;
             sw := Toggle {
                 checked: root.item.ticked;
                 toggled => {
-                    if (root.item.tickable) {
+                    if (root.item.tickable && !root.busy) {
                         root.toggled();
                     }
                 }
@@ -726,9 +728,11 @@ component SettingView inherits VerticalLayout {
 
 component SettingList inherits VerticalLayout {
     in property <[SettingItem]> items;
+    in property <bool> busy;
     callback toggled(string, bool);
     for it[i] in root.items: SettingView {
         item: it;
+        busy: root.busy;
         first: i == 0;
         toggled => {
             root.toggled(it.title, !it.ticked);
@@ -1850,6 +1854,8 @@ export component GamePage inherits Rectangle {
     in property <[SettingItem]> optional;
     // The sound log: -1 when the game has no switch for it, 0 off, 1 on.
     in property <int> sound-log: -1;
+    // A change to the install is being made, so its switches wait.
+    in property <bool> busy;
     in property <bool> sound-levels;
     in property <int> sound-level;
     in property <[RailLine]> rail-lines;
@@ -2170,9 +2176,12 @@ export component GamePage inherits Rectangle {
                                         hint: "The sound log, dsoal.log, is written to the game's folder each time the game starts. It's mainly for bug reports.";
                                         hint-longest: "The sound log, dsoal.log, is written to the game's folder each time the game starts. It's mainly for bug reports.";
                                         Toggle {
+                                            opacity: root.busy ? 0.45 : 1;
                                             checked: root.sound-log == 1;
                                             toggled => {
-                                                root.sound-log-toggled(root.sound-log != 1);
+                                                if (!root.busy) {
+                                                    root.sound-log-toggled(root.sound-log != 1);
+                                                }
                                             }
                                         }
                                     }
@@ -2180,9 +2189,12 @@ export component GamePage inherits Rectangle {
                                         label: "Log level";
                                         Segmented {
                                             options: ["Basic", "Full"];
+                                            opacity: root.busy ? 0.45 : 1;
                                             selected: root.sound-level;
                                             picked(i) => {
-                                                root.sound-level-picked(i);
+                                                if (!root.busy) {
+                                                    root.sound-level-picked(i);
+                                                }
                                             }
                                         }
                                     }
@@ -2192,6 +2204,7 @@ export component GamePage inherits Rectangle {
                     }
                     if root.tabs.length > 0 && root.active == "audio": Card {
                         SettingList {
+                            busy: root.busy;
                             items: root.audio;
                             toggled(title, on) => {
                                 root.tick-toggled(title, on);
@@ -2200,6 +2213,7 @@ export component GamePage inherits Rectangle {
                     }
                     if root.tabs.length > 0 && root.active == "optional": Card {
                         SettingList {
+                            busy: root.busy;
                             items: root.optional;
                             toggled(title, on) => {
                                 root.tick-toggled(title, on);
