@@ -672,7 +672,7 @@ component SettingView inherits VerticalLayout {
             width: parent.width - 24px;
             text: root.item.code;
             color: Theme.text;
-            font-family: "monospace";
+            font-family: Theme.mono;
             font-size: 12.5px;
             wrap: word-wrap;
         }
@@ -701,7 +701,7 @@ component SettingView inherits VerticalLayout {
             Text {
                 text: f.place == "" ? f.name : f.name + "   " + f.place;
                 color: Theme.text;
-                font-family: "monospace";
+                font-family: Theme.mono;
                 font-size: 12.5px;
                 wrap: word-wrap;
             }
@@ -715,7 +715,7 @@ component SettingView inherits VerticalLayout {
                     width: parent.width - 24px;
                     text: f.lines;
                     color: Theme.text;
-                    font-family: "monospace";
+                    font-family: Theme.mono;
                     font-size: 12.5px;
                     wrap: word-wrap;
                 }
@@ -1142,7 +1142,7 @@ export component PrefixDialog inherits Rectangle {
                 if root.state == 1 && root.path != "": Text {
                     text: root.path;
                     color: Theme.text;
-                    font-family: "monospace";
+                    font-family: Theme.mono;
                     font-size: 12.5px;
                     wrap: word-wrap;
                 }
@@ -1393,7 +1393,7 @@ export component UninstallPage inherits Rectangle {
                                 for f in root.files: Text {
                                     text: f.restores ? f.path + "  ·  the original is put back" : f.path;
                                     color: Theme.text;
-                                    font-family: "monospace";
+                                    font-family: Theme.mono;
                                     font-size: 12.5px;
                                     wrap: word-wrap;
                                 }
@@ -1414,7 +1414,7 @@ export component UninstallPage inherits Rectangle {
                                 for p in root.replaced: Text {
                                     text: p;
                                     color: Theme.text;
-                                    font-family: "monospace";
+                                    font-family: Theme.mono;
                                     font-size: 12.5px;
                                     wrap: word-wrap;
                                 }

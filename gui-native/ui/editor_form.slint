@@ -4,7 +4,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Theme, Ico, RatingIcon, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented } from "common.slint";
 
 export struct DiffLine {
-    // 0 a heading line, 1 added, 2 removed, 3 unchanged.
+    // 1 added, 2 removed, 3 unchanged, 4 where a group of changes starts ("Line 90").
     kind: int,
     text: string,
 }
@@ -1819,15 +1819,51 @@ export component WriteDialog inherits EdModal {
     in property <bool> new-file;
     in property <[DiffLine]> lines;
     in property <bool> busy;
+    in property <string> file;
+    in property <int> added;
+    in property <int> removed;
+    // The longest line in characters, so the panel scrolls sideways instead of clipping it, as the web's does.
+    in property <int> widest;
     callback write();
     panel-width: 760px;
     VerticalLayout {
         spacing: 12px;
-        Text {
-            text: "Write these changes?";
-            color: Theme.text;
-            font-size: 17px;
-            font-weight: 600;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: "Write these changes?";
+                    color: Theme.text;
+                    font-size: 17px;
+                    font-weight: 600;
+                }
+                if root.file != "": Text {
+                    text: root.file;
+                    color: Theme.mute;
+                    font-size: 12.5px;
+                    overflow: elide;
+                }
+            }
+            if !root.same: HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                Text {
+                    text: "+" + root.added;
+                    color: Theme.teal;
+                    font-size: 13px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: "−" + root.removed;
+                    color: Theme.red;
+                    font-size: 13px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
         }
         if root.same: Text {
             text: "Nothing has changed.";
@@ -1839,20 +1875,34 @@ export component WriteDialog inherits EdModal {
             color: Theme.mute;
             font-size: 14px;
         }
-        if !root.same: ScrollView {
-            height: min(420px, root.height - 220px);
-            VerticalLayout {
-                alignment: start;
-                for l in root.lines: Rectangle {
-                    height: lt.preferred-height + 2px;
-                    background: l.kind == 1 ? Theme.teal.with-alpha(0.14) : l.kind == 2 ? Theme.red.with-alpha(0.14) : transparent;
-                    lt := Text {
-                        x: 8px;
-                        y: 1px;
-                        text: (l.kind == 1 ? "+" : l.kind == 2 ? "-" : l.kind == 3 ? " " : "") + l.text;
-                        color: l.kind == 1 ? Theme.teal : l.kind == 2 ? Theme.red : l.kind == 0 ? Theme.dim : Theme.mute;
-                        font-family: "monospace";
-                        font-size: 12.5px;
+        // The code panel: darker than the dialog, rows tinted edge to edge.
+        if !root.same: Rectangle {
+            height: min(root.lines.length * 19px + 28px, 440px);
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.line;
+            background: Theme.bg;
+            clip: true;
+            ScrollView {
+                x: 0px;
+                y: 10px;
+                width: parent.width;
+                height: parent.height - 20px;
+                content-width: max(self.width, root.widest * 7.6px + 36px);
+                VerticalLayout {
+                    alignment: start;
+                    for l in root.lines: Rectangle {
+                        height: 19px;
+                        background: l.kind == 1 ? Theme.teal.with-alpha(0.16) : l.kind == 2 ? Theme.red.with-alpha(0.16) : l.kind == 4 ? Theme.blue.with-alpha(0.08) : transparent;
+                        Text {
+                            x: 14px;
+                            height: parent.height;
+                            text: (l.kind == 1 ? "+" : l.kind == 2 ? "-" : l.kind == 3 ? " " : "") + l.text;
+                            color: l.kind == 1 ? Theme.teal : l.kind == 2 ? Theme.red : l.kind == 4 ? Theme.blue : Theme.mute;
+                            font-family: Theme.mono;
+                            font-size: 12.5px;
+                            vertical-alignment: center;
+                        }
                     }
                 }
             }
@@ -1977,6 +2027,10 @@ export component EditorFormPage inherits Rectangle {
     in property <string> delete-error;
     in property <bool> diff-same;
     in property <bool> diff-new;
+    in property <string> diff-file;
+    in property <int> diff-added;
+    in property <int> diff-removed;
+    in property <int> diff-widest;
     in property <[DiffLine]> diff;
     pure callback name-matches(string, string) -> bool;
     callback view-picked(int);
@@ -2559,7 +2613,7 @@ export component EditorFormPage inherits Rectangle {
                     padding-bottom: 18px;
                     alignment: start;
                     TextArea {
-                        font: "monospace";
+                        font: Theme.mono;
                         text <=> root.json;
                         edited(t) => {
                             root.json-edited(t);
@@ -2627,6 +2681,10 @@ export component EditorFormPage inherits Rectangle {
         same: root.diff-same;
         new-file: root.diff-new;
         lines: root.diff;
+        file: root.diff-file;
+        added: root.diff-added;
+        removed: root.diff-removed;
+        widest: root.diff-widest;
         busy: root.saving;
         cancel => {
             root.dialog = 0;

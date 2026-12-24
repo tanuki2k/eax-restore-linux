@@ -587,7 +587,7 @@ component CardView inherits Rectangle {
                             color: b.tone == 0 ? Theme.teal : b.tone == 1 ? Theme.brass : Theme.blue;
                             font-size: 11px;
                             font-weight: 500;
-                            font-family: "monospace";
+                            font-family: Theme.mono;
                             vertical-alignment: center;
                         }
                     }
@@ -1924,6 +1924,10 @@ export component App inherits Window {
     in-out property <string> ed-form-delete-error;
     in-out property <bool> ed-form-diff-same;
     in-out property <bool> ed-form-diff-new;
+    in-out property <string> ed-form-diff-file;
+    in-out property <int> ed-form-diff-added;
+    in-out property <int> ed-form-diff-removed;
+    in-out property <int> ed-form-diff-widest;
     in-out property <[DiffLine]> ed-form-diff;
     callback ed-form-view-picked(int);
     callback ed-form-json-edited(string);
@@ -2525,6 +2529,10 @@ export component App inherits Window {
             delete-error: root.ed-form-delete-error;
             diff-same: root.ed-form-diff-same;
             diff-new: root.ed-form-diff-new;
+            diff-file: root.ed-form-diff-file;
+            diff-added: root.ed-form-diff-added;
+            diff-removed: root.ed-form-diff-removed;
+            diff-widest: root.ed-form-diff-widest;
             diff: root.ed-form-diff;
             name-matches(t, p) => {
                 return root.g-name-matches(t, p);

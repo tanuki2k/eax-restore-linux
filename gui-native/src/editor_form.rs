@@ -1177,8 +1177,28 @@ fn ask_write(weak: slint::Weak<App>) {
             Ok(p) => {
                 a.set_ed_form_diff_same(p.same);
                 a.set_ed_form_diff_new(p.new_file);
+                let lines = ed_form::diff_lines(&p.diff);
+                let count = |k: i32| lines.iter().filter(|(kind, _)| *kind == k).count() as i32;
+                a.set_ed_form_diff_added(count(1));
+                a.set_ed_form_diff_removed(count(2));
+                // The marker column adds one character to every line.
+                a.set_ed_form_diff_widest(
+                    lines
+                        .iter()
+                        .map(|(_, t)| t.chars().count() as i32 + 1)
+                        .max()
+                        .unwrap_or(0),
+                );
+                a.set_ed_form_diff_file(
+                    p.diff
+                        .lines()
+                        .find_map(|l| l.strip_prefix("+++ "))
+                        .map(|t| t.trim_end_matches(" (new)").to_string())
+                        .unwrap_or_default()
+                        .into(),
+                );
                 a.set_ed_form_diff(ModelRc::new(VecModel::from(
-                    ed_form::diff_lines(&p.diff)
+                    lines
                         .into_iter()
                         .map(|(kind, text)| DiffLine {
                             kind,

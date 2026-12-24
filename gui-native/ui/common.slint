@@ -4,6 +4,8 @@ import { ScrollView } from "std-widgets.slint";
 // theme is applied by Rust setting them (see apply_theme in main.rs), as themes.css does
 // by swapping the variables.
 export global Theme {
+    // The system's monospace family, set at startup: Slint doesn't resolve the generic name itself.
+    in-out property <string> mono: "monospace";
     in-out property <color> bg: #0f1317;
     in-out property <color> sidebar: #0b0f12;
     in-out property <color> panel: #161c22;

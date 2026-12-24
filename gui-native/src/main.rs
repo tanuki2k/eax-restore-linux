@@ -2162,8 +2162,21 @@ fn mix(a: &str, b: &str, t: f32) -> Color {
     Color::from_rgb_u8(m(0), m(1), m(2))
 }
 
+/// The family fontconfig gives for "monospace", since Slint draws that name in the default sans face.
+fn system_mono() -> Option<String> {
+    let out = eax_restore::host_env::command("fc-match")
+        .args(["-f", "%{family[0]}", "monospace"])
+        .output()
+        .ok()?;
+    let name = String::from_utf8(out.stdout).ok()?.trim().to_string();
+    (out.status.success() && !name.is_empty()).then_some(name)
+}
+
 fn apply_theme(app: &App, t: &T) {
     let g = app.global::<Theme>();
+    if let Some(mono) = system_mono() {
+        g.set_mono(mono.into());
+    }
     g.set_bg(color(t.bg));
     g.set_sidebar(color(t.sidebar));
     g.set_panel(color(t.panel));

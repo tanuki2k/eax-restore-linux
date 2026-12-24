@@ -2423,13 +2423,20 @@ fn changes_rows(v: &View) -> Vec<Row> {
     rows
 }
 
-/// A unified diff as lines to draw: 0 a heading, 1 added, 2 removed, 3 unchanged, each without its marker.
+/// A unified diff as lines to draw: 4 where a group of changes starts ("Line 90"), 1 added, 2 removed, 3 unchanged,
+/// each without its marker. The file headers are left out; the dialog names the file itself.
 pub fn diff_lines(diff: &str) -> Vec<(i32, String)> {
     diff.lines()
-        .filter(|l| !l.is_empty())
+        .filter(|l| !l.is_empty() && !l.starts_with("---") && !l.starts_with("+++"))
         .map(|l| {
-            if l.starts_with("---") || l.starts_with("+++") || l.starts_with("@@") {
-                (0, l.to_string())
+            if l.starts_with("@@") {
+                // "@@ -1,6 +90,5 @@": the new file's first line is the number after the plus.
+                let first = l
+                    .split('+')
+                    .nth(1)
+                    .and_then(|r| r.split([',', ' ']).next())
+                    .unwrap_or("1");
+                (4, format!("Line {first}"))
             } else if let Some(t) = l.strip_prefix('+') {
                 (1, t.to_string())
             } else if let Some(t) = l.strip_prefix('-') {
@@ -3971,13 +3978,11 @@ mod tests {
 
     #[test]
     fn a_diff_is_split_into_heading_added_removed_and_unchanged_lines() {
-        let lines = diff_lines("--- a\n+++ b\n@@ -1 +1 @@\n context\n-old\n+new\n");
+        let lines = diff_lines("--- a\n+++ b\n@@ -1 +90,5 @@\n context\n-old\n+new\n");
         assert_eq!(
             lines,
             [
-                (0, "--- a".to_string()),
-                (0, "+++ b".to_string()),
-                (0, "@@ -1 +1 @@".to_string()),
+                (4, "Line 90".to_string()),
                 (3, "context".to_string()),
                 (2, "old".to_string()),
                 (1, "new".to_string()),
