@@ -4640,13 +4640,29 @@ fn main() {
             let _ = weak.upgrade_in_event_loop(move |a| {
                 a.set_ed_foot_rebuilding(false);
                 if let Err(problems) = done {
-                    a.set_ed_form_error(
+                    let files = problems.iter().filter(|p| !p.id.is_empty()).count();
+                    let intro = match files {
+                        0 => String::new(),
+                        1 => "1 profile needs fixing before the database can be rebuilt.".into(),
+                        n => {
+                            format!("{n} profiles need fixing before the database can be rebuilt.")
+                        }
+                    };
+                    editor_form::alert(
+                        &a,
+                        "The database couldn't be rebuilt",
+                        &intro,
                         problems
-                            .iter()
-                            .map(|p| p.text.as_str())
-                            .collect::<Vec<_>>()
-                            .join("\n")
-                            .into(),
+                            .into_iter()
+                            .map(|p| {
+                                let key = if p.id.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!("{}/{}", p.folder, p.id)
+                                };
+                                (p.text, key)
+                            })
+                            .collect(),
                     );
                 }
                 load_editor(a.as_weak());

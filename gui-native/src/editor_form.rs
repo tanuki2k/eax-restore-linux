@@ -4,6 +4,7 @@ use crate::ed_form::{self, Kind, Row, Section, View, SECTIONS};
 use crate::ed_pcgw;
 use crate::ed_settings;
 use crate::editor_settings;
+use crate::AlertRow;
 use crate::{
     backend, home, load_editor, prefs_file, App, DiffLine, FormOpt, FormRow, FormSection, FormTab,
     SharedString, VecModel,
@@ -417,7 +418,16 @@ pub fn open(weak: slint::Weak<App>, key: String) {
         let loaded = backend::editor_commands::game(&cfg, &home, &folder, &id)
             .and_then(|g| backend::editor_commands::schema(&cfg, &home).map(|s| (g, s)));
         let _ = weak.upgrade_in_event_loop(move |a| match loaded {
-            Err(why) => a.set_ed_form_error(why.into()),
+            Err(why) => {
+                // Nothing to show, so back to the grid with the reason.
+                close(&a);
+                alert(
+                    &a,
+                    "The profile couldn't be opened",
+                    "",
+                    vec![(why, String::new())],
+                );
+            }
             Ok((game, schema)) => {
                 OPEN.with(|c| {
                     *c.borrow_mut() = Some(Open {
@@ -1100,10 +1110,15 @@ fn save(weak: slint::Weak<App>, then_leave: bool) {
             a.set_ed_form_saving(false);
             match result {
                 Err(why) => {
-                    // Staying put: the page shows why, and the question is over.
+                    // Staying put: the pop-up says why, and the question is over.
                     a.set_ed_form_leaving(false);
                     a.set_ed_leave_to(-2);
-                    a.set_ed_form_error(why.into());
+                    alert(
+                        &a,
+                        "The profile couldn't be saved",
+                        "",
+                        vec![(why, String::new())],
+                    );
                 }
                 Ok(saved) => {
                     // Saved either way (a draft may be unfinished); what is still wrong stays listed.
@@ -1119,6 +1134,27 @@ fn save(weak: slint::Weak<App>, then_leave: bool) {
                         }
                         o.problems = saved.errors.clone();
                     });
+                    // Saved either way; what is still wrong comes up too.
+                    if !saved.errors.is_empty() {
+                        let n = saved.errors.len();
+                        alert(
+                            &a,
+                            &format!(
+                                "Saved, but {} fixing",
+                                if n == 1 {
+                                    "1 problem needs".to_string()
+                                } else {
+                                    format!("{n} problems need")
+                                }
+                            ),
+                            "",
+                            saved
+                                .errors
+                                .iter()
+                                .map(|e| (ed_form::problem_line(e), String::new()))
+                                .collect(),
+                        );
+                    }
                     if a.get_ed_form_view_json() {
                         a.set_ed_form_json(text.into());
                     }
@@ -1178,7 +1214,12 @@ fn ask_write(weak: slint::Weak<App>) {
         let (home, cfg) = (home(), prefs_file(&home()));
         let result = backend::editor_commands::preview(&cfg, &home, &folder, &id, &game);
         let _ = weak.upgrade_in_event_loop(move |a| match result {
-            Err(why) => a.set_ed_form_error(why.into()),
+            Err(why) => alert(
+                &a,
+                "The changes couldn't be checked",
+                "",
+                vec![(why, String::new())],
+            ),
             Ok(p) => {
                 a.set_ed_form_diff_same(p.same);
                 a.set_ed_form_diff_new(p.new_file);
@@ -1264,6 +1305,23 @@ fn switch_view(a: &App, json: bool) {
     }
 }
 
+/// The editor's error pop-up: a title, an optional line above, and one row per problem. A row with a
+/// `folder/id` key gets an Open button, unless that would drop edits that aren't written.
+pub fn alert(a: &App, title: &str, intro: &str, rows: Vec<(String, String)>) {
+    let editing = a.get_ed_form_open() && a.get_ed_form_dirty();
+    a.set_ed_alert_title(title.into());
+    a.set_ed_alert_intro(intro.into());
+    a.set_ed_alert_rows(ModelRc::new(VecModel::from(
+        rows.into_iter()
+            .map(|(text, key)| AlertRow {
+                text: text.into(),
+                key: if editing { String::new() } else { key }.into(),
+            })
+            .collect::<Vec<_>>(),
+    )));
+    a.set_ed_alert_open(true);
+}
+
 fn close(a: &App) {
     OPEN.with(|c| *c.borrow_mut() = None);
     a.set_ed_form_open(false);
@@ -1277,6 +1335,14 @@ fn close(a: &App) {
 }
 
 pub fn install(app: &App) {
+    app.on_ed_alert_open_row({
+        let weak = app.as_weak();
+        move |key| {
+            if let Some(a) = weak.upgrade() {
+                a.invoke_ed_open(key);
+            }
+        }
+    });
     app.on_ed_form_view_picked({
         let weak = app.as_weak();
         move |i| {
@@ -1372,9 +1438,12 @@ pub fn install(app: &App) {
                 let (home, cfg) = (home(), prefs_file(&home()));
                 let result = backend::editor_commands::move_game(&cfg, &home, &id, &folder, to);
                 let _ = weak.upgrade_in_event_loop(move |a| match result {
-                    Err(why) => {
-                        a.set_ed_form_error(format!("The profile couldn't be moved: {why}").into())
-                    }
+                    Err(why) => alert(
+                        &a,
+                        "The profile couldn't be moved",
+                        "",
+                        vec![(why, String::new())],
+                    ),
                     Ok(()) => {
                         with_open(|o| o.folder = to.to_string());
                         show(&a, false);

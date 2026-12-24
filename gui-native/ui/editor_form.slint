@@ -1706,6 +1706,81 @@ export component DiscardDialog inherits EdModal {
     }
 }
 
+export struct AlertRow {
+    text: string,
+    // `folder/id` of the profile the problem is about, or empty when it isn't about one.
+    key: string,
+}
+
+/// What went wrong in the editor, in plain sentences, with an Open button on each that is about one profile.
+export component AlertDialog inherits EdModal {
+    in property <string> title;
+    in property <string> intro;
+    in property <[AlertRow]> rows;
+    callback open(string);
+    panel-width: 560px;
+    VerticalLayout {
+        spacing: 12px;
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: 17px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if root.intro != "": Text {
+            text: root.intro;
+            color: Theme.mute;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+        ScrollView {
+            height: min(root.rows.length * 62px, 300px);
+            VerticalLayout {
+                alignment: start;
+                spacing: 8px;
+                for r in root.rows: Rectangle {
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    background: Theme.panel;
+                    height: row-lay.preferred-height;
+                    row-lay := HorizontalLayout {
+                        padding: 10px;
+                        spacing: 12px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: r.text;
+                            color: Theme.text;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+                        if r.key != "": VerticalLayout {
+                            alignment: center;
+                            Btn {
+                                text: "Open";
+                                clicked => {
+                                    root.open(r.key);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            Btn {
+                text: "Close";
+                clicked => {
+                    root.cancel();
+                }
+            }
+        }
+    }
+}
+
 /// Leaving a profile with edits that aren't written: the web's three answers.
 export component LeaveDialog inherits EdModal {
     callback leave();

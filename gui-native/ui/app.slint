@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
-import { EditorFormPage, LeaveDialog, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
+import { EditorFormPage, LeaveDialog, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { SubmitPage, SubRow, SubFinding, SubProg } from "submit.slint";
@@ -16,7 +16,7 @@ import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { NoteLine } from "welcome.slint";
-export { FormOpt, FormRow, FormSection, FormTab, FillRow, DiffLine } from "editor_form.slint";
+export { FormOpt, FormRow, FormSection, FormTab, FillRow, DiffLine, AlertRow } from "editor_form.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { SubRow, SubFinding, SubProg } from "submit.slint";
 
@@ -1909,6 +1909,12 @@ export component App inherits Window {
     in-out property <[FormSection]> ed-form-sections;
     in-out property <[FormRow]> ed-form-pinned;
     // Asking before leaving a profile with unwritten edits; `ed-leave-to` is where the player was heading (-2 the grid, else a screen).
+    // The editor's pop-up for an error about something just pressed.
+    in-out property <bool> ed-alert-open;
+    in-out property <string> ed-alert-title;
+    in-out property <string> ed-alert-intro;
+    in-out property <[AlertRow]> ed-alert-rows;
+    callback ed-alert-open-row(string);
     in-out property <bool> ed-form-leaving;
     in-out property <int> ed-leave-to: -2;
     // Submit is sending: leaving now would lose the pull request links.
@@ -3581,6 +3587,20 @@ export component App inherits Window {
         }
         save => {
             root.ed-form-save-and-leave();
+        }
+    }
+    if root.ed-alert-open: AlertDialog {
+        width: root.width;
+        height: root.height;
+        title: root.ed-alert-title;
+        intro: root.ed-alert-intro;
+        rows: root.ed-alert-rows;
+        cancel => {
+            root.ed-alert-open = false;
+        }
+        open(k) => {
+            root.ed-alert-open = false;
+            root.ed-alert-open-row(k);
         }
     }
     if root.cp-open: CoverPicker {
