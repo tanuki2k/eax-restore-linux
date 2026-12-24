@@ -1289,6 +1289,8 @@ pub fn compat_rows(v: &View) -> Vec<Row> {
     ));
     rows.push(tweak_row(v, "com_registry_routing"));
     rows.push(tweak_row(v, "limit_cpu_threads"));
+    // Its own untitled section, so the note spans the page under a divider, as on the web.
+    rows.push(heading("", ""));
     rows.push(note(
         "Ticked ones are offered to the player with Yes already chosen.",
     ));
@@ -1548,8 +1550,29 @@ pub fn revert_tweak(game: &mut Value, saved: &Value, name: &str) {
 }
 
 /// A tab's rows as the web groups them: a title and what it's for, then the fields under it.
+/// Ticks, and settings drop-downs that share a list, sit closer together than fields do. `last` marks the end of a
+/// run, and `index` is 0 at its start.
+fn tick_runs(mut rows: Vec<Row>) -> Vec<Row> {
+    let same = |a: &Row, b: &Row| a.kind == b.kind && a.cols == b.cols;
+    for i in 0..rows.len() {
+        let inline = rows[i].kind == Kind::Dropdown && rows[i].cols == 2;
+        if rows[i].kind == Kind::Tick || inline {
+            rows[i].last = rows.get(i + 1).is_none_or(|n| !same(&rows[i], n));
+        }
+        if inline {
+            rows[i].index = if i > 0 && same(&rows[i - 1], &rows[i]) {
+                1
+            } else {
+                0
+            };
+        }
+    }
+    rows
+}
+
 pub fn sections(rows: Vec<Row>) -> Vec<(Row, Vec<Row>)> {
     let mut out: Vec<(Row, Vec<Row>)> = vec![];
+    let rows = tick_runs(rows);
     for r in rows {
         match (r.kind == Kind::Heading, out.last_mut()) {
             (false, Some((_, fields))) => fields.push(r),

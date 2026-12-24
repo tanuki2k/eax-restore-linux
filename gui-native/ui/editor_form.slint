@@ -60,14 +60,14 @@ component FieldHead inherits Rectangle {
         Text {
             text: root.r.label;
             color: Theme.text;
-            font-size: 14px;
-            font-weight: 600;
+            font-size: 13px;
+            font-weight: 500;
             vertical-alignment: center;
         }
         if root.r.required: Text {
             text: "*";
             color: Theme.red;
-            font-size: 14px;
+            font-size: 13px;
             vertical-alignment: center;
         }
         Rectangle {
@@ -78,7 +78,7 @@ component FieldHead inherits Rectangle {
             undo-text := Text {
                 text: "Undo";
                 color: undo-ta.has-hover ? Theme.text : Theme.blue;
-                font-size: 13px;
+                font-size: 12.5px;
                 vertical-alignment: center;
             }
             undo-ta := TouchArea {
@@ -94,17 +94,18 @@ component FieldHead inherits Rectangle {
 component FieldFoot inherits VerticalLayout {
     in property <FormRow> r;
     in property <int> length;
+    in property <bool> counter: true;
     spacing: 4px;
-    if root.r.max > 0: Text {
+    if root.counter && root.r.max > 0: Text {
         text: root.length + "/" + root.r.max;
         color: root.length > root.r.max - 5 ? Theme.red : Theme.mute;
-        font-size: 12px;
+        font-size: 11.5px;
         horizontal-alignment: right;
     }
     if root.r.error != "": Text {
         text: root.r.error;
         color: Theme.red;
-        font-size: 13px;
+        font-size: 12.5px;
         wrap: word-wrap;
     }
 }
@@ -115,18 +116,20 @@ component OptCard inherits Rectangle {
     horizontal-stretch: 1;
     preferred-width: 1px;
     min-width: 0px;
-    height: opt-lay.preferred-height;
+    // Cards side by side share the taller one's height, as on the web.
+    min-height: opt-lay.preferred-height;
     border-radius: 8px;
     border-width: 1px;
     border-color: o.on ? Theme.brass : Theme.line;
     background: o.on ? Theme.brass-bg : Theme.panel;
     opt-lay := VerticalLayout {
-        padding-top: 8px;
-        padding-bottom: 8px;
+        padding-top: 10px;
+        padding-bottom: 10px;
         padding-right: 12px;
         padding-left: 38px;
-        spacing: 2px;
+        spacing: 0px;
         HorizontalLayout {
+            height: 21px;
             spacing: 6px;
             alignment: start;
             if root.o.icon >= 0: RatingIcon {
@@ -140,18 +143,20 @@ component OptCard inherits Rectangle {
                 color: Theme.text;
                 font-size: 14px;
                 font-weight: 500;
+                vertical-alignment: center;
             }
         }
         if root.o.help != "": Text {
             text: root.o.help;
             color: Theme.mute;
-            font-size: 13px;
+            font-size: 12.5px;
+            min-height: 18px;
             wrap: word-wrap;
         }
     }
     Rectangle {
         x: 12px;
-        y: 10px;
+        y: 12.5px;
         width: 16px;
         height: 16px;
         border-radius: 8px;
@@ -176,8 +181,10 @@ component FormRowView inherits Rectangle {
     callback shift(string, int);
     callback choose(string, string);
     callback undo(string);
-    height: lay.preferred-height;
+    height: lay.preferred-height - (root.r.kind == 15 && !root.r.last ? 10px : root.r.kind == 9 && root.r.cols == 2 && !root.r.last ? 18px : 0px);
     lay := VerticalLayout {
+        height: self.preferred-height;
+        y: 0px;
         spacing: 6px;
         if root.r.kind == 1: VerticalLayout {
             spacing: 6px;
@@ -190,7 +197,7 @@ component FormRowView inherits Rectangle {
             if root.r.hint != "": Text {
                 text: root.r.hint;
                 color: Theme.mute;
-                font-size: 13px;
+                font-size: 12.5px;
                 wrap: word-wrap;
             }
             tf := TextField {
@@ -216,17 +223,31 @@ component FormRowView inherits Rectangle {
             if root.r.hint != "": Text {
                 text: root.r.hint;
                 color: Theme.mute;
-                font-size: 13px;
+                font-size: 12.5px;
                 wrap: word-wrap;
             }
-            te := TextArea {
-                text: root.r.value;
-                edited(t) => {
-                    root.text-edited(root.r.path, t);
+            HorizontalLayout {
+                spacing: 8px;
+                te := TextArea {
+                    horizontal-stretch: 1;
+                    text: root.r.value;
+                    edited(t) => {
+                        root.text-edited(root.r.path, t);
+                    }
+                }
+                if root.r.max > 0: VerticalLayout {
+                    width: 46px;
+                    alignment: end;
+                    Text {
+                        text: te.text.character-count + "/" + root.r.max;
+                        color: te.text.character-count > root.r.max - 5 ? Theme.red : Theme.mute;
+                        font-size: 11.5px;
+                    }
                 }
             }
             FieldFoot {
                 r: root.r;
+                counter: false;
                 length: te.text.character-count;
             }
         }
@@ -281,7 +302,7 @@ component FormRowView inherits Rectangle {
             if root.r.error != "": Text {
                 text: root.r.error;
                 color: Theme.red;
-                font-size: 13px;
+                font-size: 12.5px;
                 wrap: word-wrap;
             }
         }
@@ -302,7 +323,7 @@ component FormRowView inherits Rectangle {
             if root.r.hint != "": Text {
                 text: root.r.hint;
                 color: Theme.mute;
-                font-size: 13px;
+                font-size: 12.5px;
                 wrap: word-wrap;
             }
             if root.r.cols == 2: VerticalLayout {
@@ -352,7 +373,7 @@ component FormRowView inherits Rectangle {
             if root.r.hint != "": Text {
                 text: root.r.hint;
                 color: Theme.mute;
-                font-size: 13px;
+                font-size: 12.5px;
                 wrap: word-wrap;
             }
             HorizontalLayout {
@@ -404,23 +425,24 @@ component FormRowView inherits Rectangle {
                     text: root.r.label;
                     color: Theme.text;
                     font-size: 14px;
-                    font-weight: 600;
                 }
                 Text {
                     text: root.r.hint;
                     color: Theme.mute;
-                    font-size: 13px;
+                    font-size: 12.5px;
                     wrap: word-wrap;
                 }
             }
             if root.r.edited: Text {
                 text: "Undo";
                 color: Theme.blue;
-                font-size: 13px;
+                font-size: 12.5px;
             }
         }
         if root.r.kind == 9 && root.r.cols == 2: VerticalLayout {
-            spacing: 4px;
+            spacing: 0px;
+            // A list of settings: a divider under each row, the first row flush with the title.
+            padding-top: root.r.index == 0 ? 0px : 14px;
             HorizontalLayout {
                 spacing: 16px;
                 VerticalLayout {
@@ -429,13 +451,13 @@ component FormRowView inherits Rectangle {
                     Text {
                         text: root.r.label;
                         color: Theme.text;
-                        font-size: 14px;
+                        font-size: 13px;
                         font-weight: 500;
                     }
                     Text {
                         text: root.r.hint;
                         color: Theme.mute;
-                        font-size: 13px;
+                        font-size: 12.5px;
                         wrap: word-wrap;
                     }
                 }
@@ -463,8 +485,15 @@ component FormRowView inherits Rectangle {
             if root.r.error != "": Text {
                 text: root.r.error;
                 color: Theme.red;
-                font-size: 13px;
+                font-size: 12.5px;
                 wrap: word-wrap;
+            }
+            Rectangle {
+                height: 14px;
+            }
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
             }
         }
         if root.r.kind == 9 && root.r.cols != 2: VerticalLayout {
@@ -478,12 +507,13 @@ component FormRowView inherits Rectangle {
             if root.r.hint != "": Text {
                 text: root.r.hint;
                 color: Theme.mute;
-                font-size: 13px;
+                font-size: 12.5px;
                 wrap: word-wrap;
             }
             HorizontalLayout {
                 alignment: start;
                 Select {
+                    width: 320px;
                     options: root.r.names;
                     selected: root.r.selected;
                     picked(i) => {
@@ -585,14 +615,13 @@ component FormRowView inherits Rectangle {
                 text: root.r.label;
                 color: Theme.text;
                 font-size: 14px;
-                font-weight: 500;
                 vertical-alignment: center;
             }
             Text {
                 horizontal-stretch: 1;
                 text: root.r.hint;
                 color: Theme.mute;
-                font-size: 13px;
+                font-size: 12.5px;
                 vertical-alignment: center;
                 wrap: word-wrap;
             }
@@ -640,7 +669,7 @@ component FormRowView inherits Rectangle {
                 if root.r.error != "": Text {
                     text: root.r.error;
                     color: Theme.red;
-                    font-size: 13px;
+                    font-size: 12.5px;
                     wrap: word-wrap;
                 }
             }
@@ -689,40 +718,45 @@ component FormRowView inherits Rectangle {
             tick-lay := HorizontalLayout {
                 padding: 10px;
                 spacing: 10px;
-                Rectangle {
-                    y: 2px;
-                    width: 16px;
-                    height: 16px;
-                    border-radius: 4px;
-                    border-width: root.r.value != "" ? 0px : 1px;
-                    border-color: Theme.line-strong;
-                    background: root.r.value != "" ? Theme.brass : transparent;
-                    if root.r.value != "": Ico {
-                        d: "M5 12l5 5 9-10";
-                        color: Theme.on-accent;
-                        weight: 2.5;
+                VerticalLayout {
+                    alignment: start;
+                    padding-top: 2.5px;
+                    Rectangle {
+                        width: 16px;
+                        height: 16px;
+                        border-radius: 4px;
+                        border-width: root.r.value != "" ? 0px : 1px;
+                        border-color: Theme.line-strong;
+                        background: root.r.value != "" ? Theme.brass : transparent;
+                        if root.r.value != "": Ico {
+                            d: "M5 12l5 5 9-10";
+                            color: Theme.on-accent;
+                            weight: 2.5;
+                        }
                     }
                 }
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    spacing: 2px;
                     Text {
+                        height: 21px;
                         text: root.r.label;
                         color: Theme.text;
                         font-size: 14px;
                         font-weight: 500;
+                        vertical-alignment: center;
                     }
                     Text {
                         text: root.r.hint;
                         color: Theme.mute;
-                        font-size: 13px;
+                        font-size: 12.5px;
+                        min-height: 18px;
                         wrap: word-wrap;
                     }
                 }
                 if root.r.edited: Text {
                     text: "Undo";
                     color: Theme.blue;
-                    font-size: 13px;
+                    font-size: 12.5px;
                 }
             }
             TouchArea {
@@ -749,7 +783,7 @@ component FormRowView inherits Rectangle {
         if root.r.kind == 13: Text {
             text: root.r.label;
             color: Theme.mute;
-            font-size: 14px;
+            font-size: 12.5px;
             wrap: word-wrap;
         }
         if root.r.kind == 8: LinkText {
@@ -841,13 +875,13 @@ export component EditorFormPage inherits Rectangle {
                 if root.note != "": Text {
                     text: root.note;
                     color: Theme.teal;
-                    font-size: 13px;
+                    font-size: 12.5px;
                     vertical-alignment: center;
                 }
                 if root.dirty && root.note == "": Text {
                     text: "Unsaved changes";
                     color: Theme.mute;
-                    font-size: 13px;
+                    font-size: 12.5px;
                     vertical-alignment: center;
                 }
                 Btn {
@@ -992,7 +1026,7 @@ export component EditorFormPage inherits Rectangle {
                         for p in root.problems: Text {
                             text: p;
                             color: Theme.red;
-                            font-size: 13px;
+                            font-size: 12.5px;
                             wrap: word-wrap;
                         }
                     }
@@ -1029,18 +1063,19 @@ export component EditorFormPage inherits Rectangle {
                                 alignment: start;
                                 if sbox.wide && sec.title != "": VerticalLayout {
                                     width: 220px;
+                                    spacing: 4px;
                                     alignment: start;
                                     Text {
                                         text: sec.title;
                                         color: Theme.text;
-                                        font-size: 17px;
+                                        font-size: 15px;
                                         font-weight: 600;
                                         wrap: word-wrap;
                                     }
                                     Text {
                                         text: sec.why;
                                         color: Theme.mute;
-                                        font-size: 13px;
+                                        font-size: 12.5px;
                                         wrap: word-wrap;
                                     }
                                 }
@@ -1060,17 +1095,17 @@ export component EditorFormPage inherits Rectangle {
                                     spacing: sec.boxed ? 6px : 18px;
                                     alignment: start;
                                     if !sbox.wide && sec.title != "": VerticalLayout {
-                                        spacing: 2px;
+                                        spacing: 4px;
                                         Text {
                                             text: sec.title;
                                             color: Theme.text;
-                                            font-size: 17px;
+                                            font-size: 15px;
                                             font-weight: 600;
                                         }
                                         Text {
                                             text: sec.why;
                                             color: Theme.mute;
-                                            font-size: 13px;
+                                            font-size: 12.5px;
                                             wrap: word-wrap;
                                         }
                                     }
