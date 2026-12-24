@@ -64,6 +64,22 @@ impl Profile {
     }
 }
 
+/// The banner over the grid when the built database lists games with no file, as the web's `stale`.
+pub fn stale_text(ids: &[String]) -> String {
+    if ids.is_empty() {
+        return String::new();
+    }
+    let (n, it) = if ids.len() == 1 {
+        ("1 game".to_string(), "it")
+    } else {
+        (format!("{} games", ids.len()), "them")
+    };
+    format!(
+        "The game database lists {n} with no file ({}), so the next rebuild will drop {it}.",
+        ids.join(", ")
+    )
+}
+
 /// What hovering a card or tag of a profile that is out of step with the build says, as the web's `tagTitle`.
 pub fn tag_title(fields: &[String]) -> String {
     match fields {
@@ -568,6 +584,19 @@ mod tests {
         };
         f(&mut p);
         p
+    }
+
+    #[test]
+    fn the_stale_banner_names_the_games_the_database_would_drop() {
+        assert_eq!(stale_text(&[]), "");
+        assert_eq!(
+            stale_text(&["quake-4".into()]),
+            "The game database lists 1 game with no file (quake-4), so the next rebuild will drop it."
+        );
+        assert_eq!(
+            stale_text(&["a".into(), "b".into()]),
+            "The game database lists 2 games with no file (a, b), so the next rebuild will drop them."
+        );
     }
 
     #[test]

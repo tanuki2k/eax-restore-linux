@@ -1765,12 +1765,14 @@ fn load_editor(weak: slint::Weak<App>) {
             .iter()
             .filter(|p| p.state == 2 || p.state == 3)
             .count() as i32;
-        let dropped = if info.tools {
-            backend::editor_commands::stale(&cfg, &home).map_or(0, |s| s.len())
+        let dropped_ids = if info.tools {
+            backend::editor_commands::stale(&cfg, &home).unwrap_or_default()
         } else {
-            0
+            vec![]
         };
+        let dropped = dropped_ids.len();
         let stale = dropped > 0;
+        let stale_note = editor::stale_text(&dropped_ids);
         let copies = std::env::var("EAX_NATIVE_ED_COPIES")
             .ok()
             .and_then(|v| v.parse::<usize>().ok())
@@ -1815,6 +1817,7 @@ fn load_editor(weak: slint::Weak<App>) {
             a.set_ed_foot_tools(info.tools);
             a.set_ed_foot_changed(changed);
             a.set_ed_foot_stale(stale);
+            a.set_ed_stale_text(stale_note.into());
             a.set_ed_foot_behind(changed + dropped as i32);
             a.set_ed_note(note.into());
             ED.with(|e| {
@@ -4654,6 +4657,7 @@ fn main() {
             let done = backend::editor_commands::rebuild_explained(&prefs_file(&home), &home);
             let _ = weak.upgrade_in_event_loop(move |a| {
                 a.set_ed_foot_rebuilding(false);
+                a.set_ed_rebuilt(done.is_ok());
                 if let Err(problems) = done {
                     let files = problems.iter().filter(|p| !p.id.is_empty()).count();
                     let intro = match files {
