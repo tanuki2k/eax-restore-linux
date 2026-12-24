@@ -574,7 +574,10 @@ mod tests {
     fn a_tag_says_where_the_profile_differs_from_the_last_build() {
         let f = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(tag_title(&[]), "Not in the last build yet");
-        assert_eq!(tag_title(&f(&["eax"])), "Differs from the last build in eax");
+        assert_eq!(
+            tag_title(&f(&["eax"])),
+            "Differs from the last build in eax"
+        );
         assert_eq!(
             tag_title(&f(&["eax", "stores", "patches"])),
             "Differs from the last build in eax, stores and patches"
