@@ -10,7 +10,6 @@ use crate::{
     SharedString, VecModel,
 };
 use serde_json::Value;
-use std::rc::Rc;
 
 /// The row a problem at `target` belongs to: the one whose path is the longest start of it.
 fn row_for(paths: &[String], target: &str) -> Option<String> {
@@ -25,27 +24,6 @@ fn row_for(paths: &[String], target: &str) -> Option<String> {
         })
         .max_by_key(|p| p.len())
         .cloned()
-}
-
-/// The JSON view's text, with the coloured pieces the page draws over it.
-fn set_json(a: &App, text: impl Into<SharedString>) {
-    let text: SharedString = text.into();
-    let lines: Vec<crate::JsonLine> = crate::ed_json::lines(&text)
-        .into_iter()
-        .map(|l| crate::JsonLine {
-            toks: Rc::new(VecModel::from(
-                l.into_iter()
-                    .map(|(k, t)| crate::JsonTok {
-                        kind: k as i32,
-                        text: t.into(),
-                    })
-                    .collect::<Vec<_>>(),
-            ))
-            .into(),
-        })
-        .collect();
-    a.set_ed_form_json_lines(Rc::new(VecModel::from(lines)).into());
-    a.set_ed_form_json(text);
 }
 use slint::{ComponentHandle, Model, ModelRc};
 use std::cell::RefCell;
@@ -1214,7 +1192,7 @@ fn save(weak: slint::Weak<App>, then_leave: bool) {
                         );
                     }
                     if a.get_ed_form_view_json() {
-                        set_json(&a, text);
+                        a.set_ed_form_json(text.into());
                     }
                     a.set_ed_form_note("Saved".into());
                     show(&a, false);
@@ -1354,7 +1332,7 @@ fn switch_view(a: &App, json: bool) {
     }
     if json {
         if let Some(t) = with_open(|o| o.json_text.clone()) {
-            set_json(a, t);
+            a.set_ed_form_json(t.into());
         }
     }
     show(a, true);
@@ -1420,8 +1398,6 @@ pub fn install(app: &App) {
                 };
             });
             if let Some(a) = weak.upgrade() {
-                let text = a.get_ed_form_json().to_string();
-                set_json(&a, text);
                 a.set_ed_form_note("".into());
                 show(&a, false);
             }
@@ -1451,7 +1427,7 @@ pub fn install(app: &App) {
             });
             if let Some(a) = weak.upgrade() {
                 if let Some(t) = with_open(|o| o.json_text.clone()) {
-                    set_json(&a, t);
+                    a.set_ed_form_json(t.into());
                 }
                 show(&a, true);
                 check(a.as_weak(), 0);

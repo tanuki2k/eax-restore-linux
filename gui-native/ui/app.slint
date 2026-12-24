@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip } from "common.slint";
-import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine, JsonLine } from "editor_form.slint";
+import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { LibAddDialog, LaunchRow } from "add_library.slint";
@@ -17,7 +17,7 @@ import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { NoteLine } from "welcome.slint";
-export { FormOpt, FormRow, FormSection, FormTab, FillRow, DiffLine, AlertRow, JsonTok, JsonLine, Jump } from "editor_form.slint";
+export { FormOpt, FormRow, FormSection, FormTab, FillRow, DiffLine, AlertRow, Jump } from "editor_form.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { SubRow, SubFinding, SubProg } from "submit.slint";
 
@@ -2198,7 +2198,6 @@ export component App inherits Window {
     callback ed-sub-open-link(int);
     in-out property <bool> ed-form-view-json;
     in-out property <string> ed-form-json;
-    in-out property <[JsonLine]> ed-form-json-lines;
     in-out property <string> ed-form-json-error;
     in-out property <string> ed-form-move-label;
     in-out property <bool> ed-form-move-disabled;
@@ -2765,7 +2764,6 @@ export component App inherits Window {
                 unsaved-text: root.ed-form-unsaved;
                 view-json: root.ed-form-view-json;
                 json <=> root.ed-form-json;
-                json-lines: root.ed-form-json-lines;
                 json-error: root.ed-form-json-error;
                 move-label: root.ed-form-move-label;
                 move-disabled: root.ed-form-move-disabled;

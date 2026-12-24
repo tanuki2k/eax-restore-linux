@@ -332,16 +332,6 @@ export struct FormTab {
     count: int,
 }
 
-// One coloured piece of the JSON view; `kind` is 0 plain, 1 key, 2 string, 3 number, 4 true/false/null.
-export struct JsonTok {
-    kind: int,
-    text: string,
-}
-
-export struct JsonLine {
-    toks: [JsonTok],
-}
-
 // The "?" beside a label: hover it for the schema's full description, as the web's title attribute does.
 component HelpMark inherits Rectangle {
     in property <string> text;
@@ -2439,7 +2429,6 @@ export component EditorFormPage inherits Rectangle {
     // The JSON view: the file's text, editable, and why the form can't open from it yet.
     in property <bool> view-json;
     in-out property <string> json;
-    in property <[JsonLine]> json-lines;
     in property <string> json-error;
     // Moving between the database and drafts; empty when the build tools aren't there.
     in property <string> move-label;
@@ -3006,45 +2995,11 @@ export component EditorFormPage inherits Rectangle {
                     padding-top: 18px;
                     padding-bottom: 18px;
                     alignment: start;
-                    // The web's two layers: the real text box with see-through letters, and a coloured copy lying over it
-                    // (it takes no pointer events, so clicks and the caret reach the box beneath).
-                    Rectangle {
-                        height: jt.preferred-height + 24px;
-                        min-width: jt.preferred-width + 28px;
-                        border-radius: 8px;
-                        border-width: jt.has-focus ? 2px : 1px;
-                        border-color: jt.has-focus ? Theme.brass : Theme.line;
-                        background: Theme.panel;
-                        jt := TextInput {
-                            x: 14px;
-                            y: 12px;
-                            width: max(parent.width - 28px, self.preferred-width);
-                            wrap: no-wrap;
-                            font-family: Theme.mono;
-                            font-size: 13px;
-                            color: Theme.text.with-alpha(0.25);
-                            selection-background-color: #c8a24a59;
-                            text <=> root.json;
-                            edited => {
-                                root.json-edited(self.text);
-                            }
-                        }
-                        VerticalLayout {
-                            x: 14px;
-                            y: 12px;
-                            width: parent.width - 28px;
-                            alignment: start;
-                            for line in root.json-lines: HorizontalLayout {
-                                // The box's own line pitch (its height over its lines), so the two layers can't drift apart.
-                                height: jt.preferred-height / max(1, root.json-lines.length);
-                                alignment: start;
-                                for t in line.toks: Text {
-                                    text: t.text;
-                                    font-family: Theme.mono;
-                                    font-size: 13px;
-                                    color: t.kind == 1 ? Theme.blue : t.kind == 2 ? Theme.teal : t.kind == 3 ? Theme.brass : t.kind == 4 ? Theme.warn : Theme.text;
-                                }
-                            }
+                    TextArea {
+                        font: Theme.mono;
+                        text <=> root.json;
+                        edited(t) => {
+                            root.json-edited(t);
                         }
                     }
                 }
