@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip } from "common.slint";
-import { EditorFormPage, LeaveDialog, AskDialog, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
+import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { SubmitPage, SubRow, SubFinding, SubProg } from "submit.slint";
@@ -2058,6 +2058,23 @@ export component App inherits Window {
     in-out property <int> ed-phase: 0;
     in-out property <string> ed-error;
     callback ed-refresh();
+    in-out property <bool> ed-add-open;
+    in-out property <bool> ed-add-loading;
+    in-out property <[AddRow]> ed-add-rows;
+    in-out property <string> ed-add-empty;
+    in-out property <bool> ed-add-has-games;
+    in-out property <string> ed-add-fills;
+    in-out property <string> ed-add-name;
+    in-out property <string> ed-add-id;
+    in-out property <string> ed-add-error;
+    in-out property <bool> ed-add-busy;
+    callback ed-add-start();
+    callback ed-add-search(string);
+    callback ed-add-pick(int);
+    callback ed-add-clear();
+    callback ed-add-name-edited(string);
+    callback ed-add-id-edited(string);
+    callback ed-add-create();
     in-out property <bool> ed-refreshing;
     // Over the grid: the games the built database would drop, and "Rebuilt" after a rebuild went through.
     in-out property <string> ed-stale-text;
@@ -2985,6 +3002,9 @@ export component App inherits Window {
                             tier: 0;
                             icon: "M12 5v14M5 12h14";
                             y: (parent.height - self.height) / 2;
+                            clicked => {
+                                root.ed-add-start();
+                            }
                         }
                     }
                 }
@@ -3915,6 +3935,40 @@ export component App inherits Window {
                     }
                 }
             }
+        }
+    }
+    if root.ed-add-open: AddDialog {
+        width: root.width;
+        height: root.height;
+        loading: root.ed-add-loading;
+        rows: root.ed-add-rows;
+        empty: root.ed-add-empty;
+        has-games: root.ed-add-has-games;
+        fills: root.ed-add-fills;
+        name <=> root.ed-add-name;
+        id <=> root.ed-add-id;
+        error: root.ed-add-error;
+        busy: root.ed-add-busy;
+        search(t) => {
+            root.ed-add-search(t);
+        }
+        pick(i) => {
+            root.ed-add-pick(i);
+        }
+        clear => {
+            root.ed-add-clear();
+        }
+        name-edited(t) => {
+            root.ed-add-name-edited(t);
+        }
+        id-edited(t) => {
+            root.ed-add-id-edited(t);
+        }
+        create => {
+            root.ed-add-create();
+        }
+        cancel => {
+            root.ed-add-open = false;
         }
     }
     if root.ed-ask-message != "": AskDialog {

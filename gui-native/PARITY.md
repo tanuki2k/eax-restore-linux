@@ -105,3 +105,7 @@ Every list (the Library list, the editor's list and the Tools tables) shows the 
 
 - Search is the web's fuzzy search (`src/search.rs`): accents and dots ignored ("stalker" finds S.T.A.L.K.E.R.), initials ("kotor"), run-together words ("doom3"), and one or two typos. It only guesses when the words as typed find nothing. It applies to the Library, the Profile editor and both Tools lists. Accent folding is a small table of common Latin letters rather than full Unicode normalisation.
 - Every hover tip (card badges, draft mark, form help marks) is one overlay drawn by the window, never a popup window, so a tip can't take the wheel, the pointer or the focus. The dropdown menus are still popups on purpose.
+
+## Add game (Profile editor)
+
+The `+` in the editor header opens the web's Add game dialog: installed games that have no profile yet (searchable, the fuzzy search), a game name and a file name that follows the name until typed over. Picking an installed game fills its store ID. Create writes the stub through the shared backend, reloads the list and opens the new profile. Not driven in tests against the real profile folder.

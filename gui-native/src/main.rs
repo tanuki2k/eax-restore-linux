@@ -26,6 +26,7 @@ use std::time::{Duration, Instant};
 
 mod bulk_page;
 mod cache_page;
+mod ed_add;
 mod ed_form;
 mod ed_pcgw;
 mod ed_settings;
@@ -1774,6 +1775,17 @@ fn stop_ed_spin(a: &App) {
 
 /// Reads the Profile editor's profiles and decodes their covers off the window's thread, like the Library's.
 /// EAX_NATIVE_ED_COPIES=5 repeats the list, to see how scrolling holds up with a few thousand cards.
+/// The store IDs the editor's profiles already hold, so "Add game" can leave out installed games that have one.
+fn edited_ids() -> Vec<(Option<u64>, Option<u64>)> {
+    ED.with(|e| {
+        e.borrow()
+            .items
+            .iter()
+            .map(|i| (i.profile.steam, i.profile.gog))
+            .collect()
+    })
+}
+
 fn load_editor(weak: slint::Weak<App>) {
     std::thread::spawn(move || {
         let home = home();
@@ -3813,6 +3825,7 @@ fn main() {
     });
 
     editor_form::install(&app);
+    ed_add::install(&app);
     submit_flow::install(&app);
     update_flow::install(&app);
     // Read the profiles, then look for covers the profiles don't have yet (once a session, as the web's editor does).

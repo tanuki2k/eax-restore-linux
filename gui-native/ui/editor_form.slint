@@ -1844,6 +1844,207 @@ export component AskDialog inherits EdModal {
     }
 }
 
+export struct AddRow {
+    name: string,
+    store: string,
+    id: string,
+    picked: bool,
+    index: int,
+}
+
+/// Starting a profile: from one of the installed games, which fills in its store ID, or from a typed name.
+export component AddDialog inherits EdModal {
+    in property <bool> loading;
+    in property <[AddRow]> rows;
+    in property <string> empty;
+    in property <bool> has-games;
+    in property <string> fills;
+    in-out property <string> name;
+    in-out property <string> id;
+    in property <string> error;
+    in property <bool> busy;
+    callback search(string);
+    callback pick(int);
+    callback clear();
+    callback name-edited(string);
+    callback id-edited(string);
+    callback create();
+    panel-width: 520px;
+    VerticalLayout {
+        spacing: 8px;
+        Text {
+            text: "Add game";
+            color: Theme.text;
+            font-size: 17px;
+            font-weight: 600;
+        }
+        Text {
+            text: "From your installed games";
+            color: Theme.text;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        if root.loading: Text {
+            text: "Looking through your launchers…";
+            color: Theme.mute;
+            font-size: 13px;
+        }
+        if !root.loading && !root.has-games: Text {
+            text: root.empty;
+            color: Theme.mute;
+            font-size: 13px;
+        }
+        if !root.loading && root.has-games: VerticalLayout {
+            height: 230px;
+            spacing: 6px;
+            TextField {
+                placeholder: "Search your games";
+                edited(t) => {
+                    root.search(t);
+                }
+            }
+            Rectangle {
+                height: 190px;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.line;
+                background: Theme.bg;
+                ScrollView {
+                    VerticalLayout {
+                        padding: 4px;
+                        spacing: 2px;
+                        for r in root.rows: Rectangle {
+                            height: 32px;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: r.picked ? Theme.brass : transparent;
+                            background: r.picked ? Theme.brass-bg : row-ta.has-hover ? Theme.panel2 : transparent;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 10px;
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: r.name;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: r.store;
+                                    color: Theme.mute;
+                                    font-size: 12.5px;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    width: 80px;
+                                    text: r.id;
+                                    color: Theme.mute;
+                                    font-size: 12.5px;
+                                    font-family: Theme.mono;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            row-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.pick(r.index);
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.rows.length == 0: Text {
+                    text: root.empty;
+                    color: Theme.mute;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        if root.fills != "": HorizontalLayout {
+            height: 20px;
+            spacing: 6px;
+            alignment: start;
+            Text {
+                text: root.fills;
+                color: Theme.mute;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+            LinkText {
+                width: 90px;
+                text: "Leave it out";
+                clicked => {
+                    root.clear();
+                }
+            }
+        }
+        Text {
+            text: "Game name";
+            color: Theme.text;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        TextField {
+            text <=> root.name;
+            edited(t) => {
+                root.name-edited(t);
+            }
+            accepted(t) => {
+                root.create();
+            }
+        }
+        Text {
+            text: "File name";
+            color: Theme.text;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        TextField {
+            text <=> root.id;
+            edited(t) => {
+                root.id-edited(t);
+            }
+            accepted(t) => {
+                root.create();
+            }
+        }
+        Text {
+            text: "Lowercase letters, numbers and dashes.";
+            color: Theme.mute;
+            font-size: 12.5px;
+        }
+        if root.error != "": Text {
+            text: root.error;
+            color: Theme.red;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Btn {
+                text: "Cancel";
+                clicked => {
+                    root.cancel();
+                }
+            }
+            Btn {
+                kind: 1;
+                text: "Create";
+                disabled: root.name == "" || root.id == "" || root.busy;
+                clicked => {
+                    root.create();
+                }
+            }
+        }
+    }
+}
+
 /// Deleting a profile's file: what goes, what that means, then typing the name, as the web asks.
 export component DeleteDialog inherits EdModal {
     in property <string> name;
