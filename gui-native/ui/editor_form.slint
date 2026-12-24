@@ -2673,34 +2673,6 @@ export component EditorFormPage inherits Rectangle {
                 }
             }
             // Where the profile lives: drafts are kept, but players never get them.
-            if root.tab == 0 && root.move-label != "": Rectangle {
-                height: 52px;
-                HorizontalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
-                    spacing: 16px;
-                    Text {
-                        horizontal-stretch: 1;
-                        text: root.move-disabled ? "Write your changes to the file first, or they'll be lost." : "Drafts are kept, but players never get them.";
-                        color: Theme.mute;
-                        font-size: 12.5px;
-                        vertical-alignment: center;
-                    }
-                    Btn {
-                        y: (parent.height - self.height) / 2;
-                        text: root.move-label;
-                        disabled: root.move-disabled;
-                        clicked => {
-                            root.move();
-                        }
-                    }
-                }
-                Rectangle {
-                    y: parent.height - 1px;
-                    height: 1px;
-                    background: Theme.line;
-                }
-            }
             if root.problems.length > 0: Rectangle {
                 height: prob.preferred-height + 28px;
                 // The problems sit in a card, inset like the form's other boxes.
@@ -2758,6 +2730,34 @@ export component EditorFormPage inherits Rectangle {
                             }
                         }
                     }
+                }
+            }
+            if root.tab == 0 && root.move-label != "": Rectangle {
+                height: 52px;
+                HorizontalLayout {
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    spacing: 16px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.move-disabled ? "Write your changes to the file first, or they'll be lost." : "Drafts are kept, but players never get them.";
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                        vertical-alignment: center;
+                    }
+                    Btn {
+                        y: (parent.height - self.height) / 2;
+                        text: root.move-label;
+                        disabled: root.move-disabled;
+                        clicked => {
+                            root.move();
+                        }
+                    }
+                }
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.line;
                 }
             }
             // The picker row stays put while the page under it scrolls.
