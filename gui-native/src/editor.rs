@@ -297,9 +297,8 @@ pub fn from_rows(rows: Vec<crate::backend::editor::store::Row>) -> Vec<Profile> 
                     None => 0,
                 }
             };
-            let build_tip = if draft {
-                "Draft".to_string()
-            } else if state == 2 || state == 3 {
+            // A draft's own badge has its tip, so the cover's foot caption is only for changed or unbuilt profiles.
+            let build_tip = if !draft && (state == 2 || state == 3) {
                 tag_title(r.build.as_ref().map_or(&[][..], |b| b.fields.as_slice()))
             } else {
                 String::new()
