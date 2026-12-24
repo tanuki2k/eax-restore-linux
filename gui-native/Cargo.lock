@@ -1197,7 +1197,6 @@ dependencies = [
  "base64",
  "eax-restore-core",
  "flate2",
- "image",
  "jsonschema",
  "keyring",
  "serde",

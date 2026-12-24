@@ -2414,17 +2414,21 @@ export component GamePage inherits Rectangle {
 
 export struct CoverChoice {
     thumb: image,
-    score: string,
 }
 
-// A grid on offer: its preview, its votes under it, a brass outline under the pointer or the keyboard.
+// A grid on offer: its preview, and a brass outline under the pointer or the keyboard. It fades in when it arrives.
 component CoverTile inherits Rectangle {
     in property <CoverChoice> choice;
     in property <bool> disabled;
     in property <int> tier: 2;
     callback clicked();
     width: 108px;
-    height: 196px;
+    height: 162px;
+    opacity: 0;
+    init => {
+        self.opacity = 1;
+    }
+    animate opacity { duration: 220ms; easing: ease-out; }
     ta := TouchArea {
         enabled: !root.disabled;
         mouse-cursor: pointer;
@@ -2446,14 +2450,6 @@ component CoverTile inherits Rectangle {
             height: parent.height;
         }
     }
-    Text {
-        y: 168px;
-        width: parent.width;
-        text: root.choice.score;
-        color: Theme.mute;
-        font-size: 12.5px;
-        horizontal-alignment: center;
-    }
     fs := FocusScope {
         focus-on-click: false;
         enabled: !root.disabled && root.tier >= Locks.top;
@@ -2471,6 +2467,15 @@ component CoverTile inherits Rectangle {
         radius: 6px;
         shown: fs.has-focus || (ta.has-hover && !root.disabled);
     }
+}
+
+// A tile's stand-in while the covers are still on their way: a slowly breathing panel the same size.
+component CoverGhost inherits Rectangle {
+    width: 108px;
+    height: 162px;
+    border-radius: 6px;
+    background: Theme.panel2;
+    opacity: 0.55 + 0.35 * (0.5 + 0.5 * Math.sin(animation-tick() / 1s * 2.6 * 1rad));
 }
 
 // components/form/CoverPicker.svelte: SteamGridDB's best-rated tall covers for the game, to choose from, or the
@@ -2502,7 +2507,7 @@ export component CoverPicker inherits Rectangle {
             return reject;
         }
         Rectangle {
-            width: min(640px, root.width * 0.92);
+            width: min(760px, root.width * 0.94);
             height: min(lay.preferred-height, root.height * 0.92);
             border-radius: 12px;
             border-width: 1px;
@@ -2524,7 +2529,7 @@ export component CoverPicker inherits Rectangle {
                     wrap: word-wrap;
                 }
                 if root.state != 2: Text {
-                    text: "These are the best-rated covers on SteamGridDB, highest first. Some are for a console version, so pick one that suits the PC game.";
+                    text: "These are the most popular covers on SteamGridDB. Some are for a console version, so pick one that suits the PC game.";
                     color: Theme.mute;
                     font-size: 14px;
                     wrap: word-wrap;
@@ -2535,26 +2540,21 @@ export component CoverPicker inherits Rectangle {
                     font-size: 14px;
                     wrap: word-wrap;
                 }
-                if root.state == 0: Text {
-                    text: "Finding covers…";
-                    color: Theme.mute;
-                    font-size: 14px;
-                }
-                if root.state == 1: ScrollView {
-                    height: min(380px, Math.ceil(root.items.length / 5) * 202px + 8px);
-                    Rectangle {
-                        // Without a y, a Rectangle taller than the view is centred in it.
-                        y: 0px;
-                        width: parent.width;
-                        height: Math.ceil(root.items.length / 5) * 202px + 8px;
-                        for c[i] in root.items: CoverTile {
-                            x: 4px + Math.mod(i, 5) * 116px;
-                            y: 4px + Math.floor(i / 5) * 202px;
-                            choice: c;
-                            disabled: root.busy;
-                            clicked => {
-                                root.pick(i);
-                            }
+                // Twelve places, six across and two down: ghosts while it looks, the covers as they arrive.
+                if root.state == 0 || root.state == 1: Rectangle {
+                    height: 2 * 172px + 4px;
+                    for i in (root.state == 0 ? 12 : root.items.length): CoverGhost {
+                        x: 4px + Math.mod(i, 6) * 116px;
+                        y: 4px + Math.floor(i / 6) * 172px;
+                        visible: root.state == 0;
+                    }
+                    for c[i] in root.items: CoverTile {
+                        x: 4px + Math.mod(i, 6) * 116px;
+                        y: 4px + Math.floor(i / 6) * 172px;
+                        choice: c;
+                        disabled: root.busy;
+                        clicked => {
+                            root.pick(i);
                         }
                     }
                 }

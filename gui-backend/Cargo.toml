@@ -23,9 +23,9 @@ similar = "2"
 keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
 base64 = "0.23"
 # Only to tell whether two covers are the same picture (artwork.rs); the window decodes its own.
-image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 [dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 tempfile = "3"
 
 # Dependencies run optimised even in debug builds: unoptimised, the regex

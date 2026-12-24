@@ -1607,15 +1607,11 @@ fn open_picker(weak: slint::Weak<App>) {
                 "SteamGridDB has no covers for this game, or couldn't be reached.".into(),
             );
         };
-        let tiles: Vec<(SharedPixelBuffer<Rgba8Pixel>, String, String)> = found
+        let tiles: Vec<(SharedPixelBuffer<Rgba8Pixel>, String)> = found
             .into_iter()
             .filter_map(|c| {
                 let img = open_image(&c.thumb)?.thumbnail(216, 324);
-                Some((
-                    cover_buffer(img, false),
-                    format!("Score {}", c.score),
-                    c.url,
-                ))
+                Some((cover_buffer(img, false), c.url))
             })
             .collect();
         let _ = weak.upgrade_in_event_loop(move |a| {
@@ -1623,7 +1619,7 @@ fn open_picker(weak: slint::Weak<App>) {
             if !a.get_cp_open() || GAME.with(|g| g.borrow().key != game) {
                 return;
             }
-            let urls = tiles.iter().map(|t| t.2.clone()).collect();
+            let urls = tiles.iter().map(|t| t.1.clone()).collect();
             PICKER.with(|p| {
                 *p.borrow_mut() = Picker {
                     want: Some(want),
@@ -1633,9 +1629,8 @@ fn open_picker(weak: slint::Weak<App>) {
             });
             let items: Vec<CoverChoice> = tiles
                 .into_iter()
-                .map(|(buf, score, _)| CoverChoice {
+                .map(|(buf, _)| CoverChoice {
                     thumb: Image::from_rgba8(buf),
-                    score: score.into(),
                 })
                 .collect();
             a.set_cp_items(ModelRc::new(VecModel::from(items)));
