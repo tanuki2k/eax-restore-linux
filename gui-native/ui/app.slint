@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
-import { EditorFormPage, FormRow, FormSection, FormTab } from "editor_form.slint";
+import { EditorFormPage, FormRow, FormSection, FormTab, FillRow, PcgwDialog } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
@@ -15,7 +15,7 @@ import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { NoteLine } from "welcome.slint";
-export { FormOpt, FormRow, FormSection, FormTab } from "editor_form.slint";
+export { FormOpt, FormRow, FormSection, FormTab, FillRow } from "editor_form.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -1883,6 +1883,19 @@ export component App inherits Window {
     callback ed-form-shift(string, int);
     callback ed-form-choose(string, string);
     callback ed-form-undo(string);
+    // Fill from PCGamingWiki's pop-up.
+    in-out property <bool> ed-fill-open;
+    in property <string> ed-fill-title;
+    in property <bool> ed-fill-by-name;
+    in property <[FillRow]> ed-fill-rows;
+    in property <bool> ed-fill-check-date;
+    in property <string> ed-fill-eax;
+    in property <string> ed-fill-eax-notes;
+    in property <bool> ed-fill-nothing-new;
+    in property <bool> ed-fill-can;
+    callback ed-fill-tick(int);
+    callback ed-fill-apply();
+    callback ed-fill-open-page();
     in-out property <int> ed-f-store-ix;
     in property <int> ed-f-active;
     in-out property <int> ed-sort-key;
@@ -3331,6 +3344,29 @@ export component App inherits Window {
         }
         confirm => {
             root.g-prefix-delete-confirm();
+        }
+    }
+
+    if root.ed-fill-open: PcgwDialog {
+        title: root.ed-fill-title;
+        by-name: root.ed-fill-by-name;
+        rows: root.ed-fill-rows;
+        check-date: root.ed-fill-check-date;
+        eax: root.ed-fill-eax;
+        eax-notes: root.ed-fill-eax-notes;
+        nothing-new: root.ed-fill-nothing-new;
+        can: root.ed-fill-can;
+        tick(i) => {
+            root.ed-fill-tick(i);
+        }
+        apply => {
+            root.ed-fill-apply();
+        }
+        cancel => {
+            root.ed-fill-open = false;
+        }
+        open-page => {
+            root.ed-fill-open-page();
         }
     }
 

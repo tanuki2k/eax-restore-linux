@@ -840,6 +840,24 @@ fn note(text: &str) -> Row {
     r
 }
 
+/// The button on the General tab that looks the game up on PCGamingWiki.
+pub fn fill_row(busy: bool, error: &str) -> Row {
+    let mut r = Row::new(Kind::Action);
+    r.path = "/fill".into();
+    r.value = "fill".into();
+    r.label = if busy {
+        "Looking on PCGamingWiki…"
+    } else {
+        "Fill from PCGamingWiki"
+    }
+    .into();
+    if busy {
+        r.placeholder = "busy".into();
+    }
+    r.error = error.into();
+    r
+}
+
 fn action(path: &[&str], label: &str, id: &str, danger: bool) -> Row {
     let mut r = Row::new(Kind::Action);
     r.path = pointer(&path_of(path));

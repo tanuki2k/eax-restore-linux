@@ -45,6 +45,209 @@ export struct FormSection {
     aside: [FormRow],
 }
 
+// One suggestion in Fill from PCGamingWiki: what the profile says, what the wiki says, and whether it's ticked.
+// state: 0 the wiki has something new, 1 it agrees, 2 it has nothing for this.
+export struct FillRow {
+    label: string,
+    now: string,
+    wiki: string,
+    state: int,
+    ticked: bool,
+}
+
+export component PcgwDialog inherits Rectangle {
+    in property <string> title;
+    in property <bool> by-name;
+    in property <[FillRow]> rows;
+    in property <bool> check-date;
+    in property <string> eax;
+    in property <string> eax-notes;
+    in property <bool> nothing-new;
+    in property <bool> can;
+    callback tick(int);
+    callback apply();
+    callback cancel();
+    callback open-page();
+    // The two text columns: the dialog's width less its padding, the label column and the gaps.
+    property <length> text-w: (min(620px, root.width * 0.92) - 48px - 150px - 24px) / 2;
+    background: #000000a0;
+    TouchArea {
+        scroll-event(e) => {
+            return accept;
+        }
+    }
+    FocusScope {
+        init => {
+            self.focus();
+        }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.cancel();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            width: min(620px, root.width * 0.92);
+            height: lay.preferred-height;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            background: Theme.panel;
+            lay := VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                Text {
+                    text: root.title;
+                    color: Theme.text;
+                    font-size: 17px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                if root.by-name: Text {
+                    text: "This profile has no PCGamingWiki link, so the app looked the page up by the game's name.";
+                    color: Theme.mute;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                VerticalLayout {
+                    HorizontalLayout {
+                        spacing: 12px;
+                        padding-bottom: 6px;
+                        Text {
+                            width: 150px;
+                            text: "";
+                        }
+                        Text {
+                            width: root.text-w;
+                            horizontal-alignment: left;
+                            text: "Now";
+                            color: Theme.mute;
+                            font-size: 12.5px;
+                            font-weight: 500;
+                        }
+                        Text {
+                            width: root.text-w;
+                            horizontal-alignment: left;
+                            text: "PCGamingWiki says";
+                            color: Theme.mute;
+                            font-size: 12.5px;
+                            font-weight: 500;
+                        }
+                    }
+                    for r[i] in root.rows: VerticalLayout {
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.line;
+                        }
+                        HorizontalLayout {
+                            padding-top: 8px;
+                            padding-bottom: 8px;
+                            spacing: 12px;
+                            Rectangle {
+                                width: 150px;
+                                opacity: r.state == 0 ? 1 : 0.55;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    VerticalLayout {
+                                        alignment: start;
+                                        padding-top: 1px;
+                                        Rectangle {
+                                            width: 16px;
+                                            height: 16px;
+                                            border-radius: 4px;
+                                            border-width: r.ticked ? 0px : 1px;
+                                            border-color: Theme.line-strong;
+                                            background: r.ticked ? Theme.brass : transparent;
+                                            if r.ticked: Ico {
+                                                d: "M5 12l5 5 9-10";
+                                                color: Theme.on-accent;
+                                                weight: 2.5;
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        text: r.label;
+                                        color: Theme.text;
+                                        font-size: 14px;
+                                    }
+                                }
+                                TouchArea {
+                                    mouse-cursor: r.state == 0 ? pointer : default;
+                                    clicked => {
+                                        if (r.state == 0) {
+                                            root.tick(i);
+                                        }
+                                    }
+                                }
+                            }
+                            Text {
+                                width: root.text-w;
+                                horizontal-alignment: left;
+                                text: r.now == "" ? "empty" : r.now;
+                                color: r.state == 0 ? Theme.text : Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                width: root.text-w;
+                                horizontal-alignment: left;
+                                text: r.state == 1 ? "Already the same" : r.state == 2 ? "Nothing listed" : r.wiki;
+                                color: r.state == 0 ? Theme.text : Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+                if root.check-date: Text {
+                    text: "Check the release date against a second source before you keep it.";
+                    color: Theme.mute;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.eax != "": Text {
+                    text: root.eax + (root.eax-notes != "" ? " " + root.eax-notes : "");
+                    color: Theme.text;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.nothing-new: Text {
+                    text: "PCGamingWiki has nothing new for this profile.";
+                    color: Theme.mute;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                LinkText {
+                    text: "Open the page";
+                    clicked => {
+                        root.open-page();
+                    }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Btn {
+                        text: "Apply";
+                        kind: 1;
+                        disabled: !root.can;
+                        clicked => {
+                            root.apply();
+                        }
+                    }
+                    Btn {
+                        text: "Cancel";
+                        clicked => {
+                            root.cancel();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export struct FormTab {
     label: string,
     // Something on the tab was changed since the last save.
@@ -600,14 +803,24 @@ component FormRowView inherits Rectangle {
                 root.choose(root.r.path, "same");
             }
         }
-        if root.r.kind == 11 && root.r.value != "same": HorizontalLayout {
-            alignment: start;
-            Btn {
-                text: root.r.label;
-                kind: root.r.placeholder == "danger" ? 2 : 0;
-                clicked => {
-                    root.choose(root.r.path, root.r.value);
+        if root.r.kind == 11 && root.r.value != "same": VerticalLayout {
+            spacing: 6px;
+            HorizontalLayout {
+                alignment: start;
+                Btn {
+                    text: root.r.label;
+                    kind: root.r.placeholder == "danger" ? 2 : 0;
+                    disabled: root.r.placeholder == "busy";
+                    clicked => {
+                        root.choose(root.r.path, root.r.value);
+                    }
                 }
+            }
+            if root.r.error != "": Text {
+                text: root.r.error;
+                color: Theme.red;
+                font-size: 12.5px;
+                wrap: word-wrap;
             }
         }
         if root.r.kind == 12: HorizontalLayout {

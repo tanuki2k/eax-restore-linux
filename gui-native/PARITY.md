@@ -63,6 +63,9 @@ and can move or be removed. Official patches (Sideloaded) are not here yet.
   drop-down and a path), "More options" (if missing, every copy, crash marker; open by itself when one is set), and the
   add box under the cards. Remove asks twice, only for the file it was pressed on, and says how many settings use it.
   Not yet: the file name in a monospace face.
+- **Fill from PCGamingWiki:** the General tab's button looks the game up (the page its sources already link to, else its
+  name) and offers the description, release date, Steam and GOG IDs and the link in a pop-up. A date or an ID is ticked
+  for you, a description already there is not, and nothing is written until Apply.
 - **Not yet:** the Audio settings and Optional settings pages (a list of settings, each with its text, when it's offered
   and the changes it makes) (they say so), the side preview and JSON view, move to drafts or database, delete,
   the cover picker, the rebuild frame, Submit.

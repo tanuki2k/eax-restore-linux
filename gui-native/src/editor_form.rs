@@ -1,6 +1,7 @@
 //! The Profile editor's form in the window: opening a profile, keeping what's typed, checking it as the web does, and
 //! saving. The data work is in `ed_form.rs`; this file moves it to and from the Slint page.
 use crate::ed_form::{self, Kind, Row, Section, View, SECTIONS};
+use crate::ed_pcgw;
 use crate::{
     backend, home, load_editor, prefs_file, App, FormOpt, FormRow, FormSection, FormTab,
     SharedString, VecModel,
@@ -27,6 +28,9 @@ struct Open {
     /// The list showing on the Patches tab.
     pick: &'static str,
     confirm: bool,
+    /// Fill from PCGamingWiki is looking, or couldn't.
+    fill_busy: bool,
+    fill_error: String,
     /// What the confirm is about (a pointer).
     confirm_path: String,
     /// The page showing on the Game settings tab.
@@ -126,10 +130,12 @@ fn view<'a>(o: &'a Open, errors: &'a std::collections::HashMap<String, String>) 
 fn rows_of(o: &Open) -> (Vec<Row>, &'static str) {
     let errors = ed_form::errors_by_field(&o.problems);
     match SECTIONS[o.tab].0 {
-        Section::General => (
-            ed_form::general_rows(&o.game, &o.saved, &o.schema, &errors),
-            "",
-        ),
+        Section::General => {
+            let mut rows = ed_form::general_rows(&o.game, &o.saved, &o.schema, &errors);
+            // The button sits at the top of the first section, above Name.
+            rows.insert(1, ed_form::fill_row(o.fill_busy, &o.fill_error));
+            (rows, "")
+        }
         Section::Eax => (ed_form::eax_rows(&view(o, &errors)), ""),
         Section::Stores => (ed_form::stores_rows(&view(o, &errors)), ""),
         Section::Patches => (ed_form::patches_rows(&view(o, &errors)), ""),
@@ -296,6 +302,8 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         store: "steam",
                         pick: "game",
                         confirm: false,
+                        fill_busy: false,
+                        fill_error: String::new(),
                         confirm_path: String::new(),
                         gsub: "files",
                         adding: String::new(),
@@ -360,6 +368,129 @@ fn edited(a: &App, rows: bool) {
     a.set_ed_form_error("".into());
     show(a, rows);
     check(a.as_weak(), 350);
+}
+
+/// What the wiki offered, held while the pop-up is open.
+struct Fill {
+    facts: backend::editor::pcgw::Facts,
+    rows: Vec<ed_pcgw::Row>,
+    ticked: Vec<bool>,
+    linked: bool,
+}
+
+thread_local! {
+    static FILL: RefCell<Option<Fill>> = const { RefCell::new(None) };
+}
+
+/// Puts what the wiki offered into the pop-up.
+fn show_fill(a: &App) {
+    FILL.with(|f| {
+        let f = f.borrow();
+        let Some(f) = f.as_ref() else { return };
+        let name = with_open(|o| {
+            o.game
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        })
+        .unwrap_or_default();
+        let name = if name.is_empty() {
+            f.facts.title.clone()
+        } else {
+            name
+        };
+        a.set_ed_fill_title(format!("Fill {name} from PCGamingWiki").into());
+        a.set_ed_fill_by_name(!f.linked);
+        // The link only matters when the profile doesn't have it yet.
+        let shown: Vec<usize> = (0..f.rows.len())
+            .filter(|&i| {
+                f.rows[i].key != ed_pcgw::Key::Source || f.rows[i].state == ed_pcgw::State::New
+            })
+            .collect();
+        a.set_ed_fill_rows(ModelRc::new(VecModel::from(
+            shown
+                .iter()
+                .map(|&i| {
+                    let r = &f.rows[i];
+                    crate::FillRow {
+                        label: r.key.label().into(),
+                        now: r.now.as_str().into(),
+                        wiki: r.wiki.as_str().into(),
+                        state: match r.state {
+                            ed_pcgw::State::New => 0,
+                            ed_pcgw::State::Same => 1,
+                            ed_pcgw::State::None => 2,
+                        },
+                        ticked: f.ticked[i],
+                    }
+                })
+                .collect::<Vec<_>>(),
+        )));
+        let ticked = |k: ed_pcgw::Key| f.rows.iter().zip(&f.ticked).any(|(r, t)| r.key == k && *t);
+        a.set_ed_fill_check_date(ticked(ed_pcgw::Key::Released));
+        a.set_ed_fill_eax(
+            match f.facts.eax {
+                Some(true) => "PCGamingWiki lists EAX for this game.",
+                Some(false) => "PCGamingWiki says this game has no EAX.",
+                None => "",
+            }
+            .into(),
+        );
+        a.set_ed_fill_eax_notes(f.facts.eax_notes.clone().unwrap_or_default().into());
+        a.set_ed_fill_nothing_new(
+            !shown
+                .iter()
+                .any(|&i| f.rows[i].state == ed_pcgw::State::New),
+        );
+        a.set_ed_fill_can(shown.iter().any(|&i| f.ticked[i]));
+        a.set_ed_fill_open(true);
+    });
+}
+
+/// Looks the game up on PCGamingWiki off the window's thread, then offers what it found.
+fn look(weak: slint::Weak<App>) {
+    let Some((name, title, linked)) = with_open(|o| {
+        let (title, linked) = ed_pcgw::page_title(&o.game);
+        let name = o.game.get("name").and_then(Value::as_str).unwrap_or("");
+        o.fill_busy = true;
+        o.fill_error.clear();
+        (name.to_string(), title, linked)
+    }) else {
+        return;
+    };
+    if let Some(a) = weak.upgrade() {
+        show(&a, true);
+    }
+    std::thread::spawn(move || {
+        let found = backend::editor::pcgw::find(&name, &title);
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            let result = with_open(|o| {
+                o.fill_busy = false;
+                match found {
+                    Ok(facts) => {
+                        let rows = ed_pcgw::rows(&o.game, &facts);
+                        let ticked = rows.iter().map(|r| r.tick).collect();
+                        Ok(Fill {
+                            facts,
+                            rows,
+                            ticked,
+                            linked,
+                        })
+                    }
+                    Err(why) => {
+                        o.fill_error = why.to_string();
+                        Err(())
+                    }
+                }
+            });
+            if let Some(Ok(f)) = result {
+                FILL.with(|c| *c.borrow_mut() = Some(f));
+                show_fill(&a);
+            }
+            show(&a, true);
+        });
+    });
 }
 
 fn with_open<R>(f: impl FnOnce(&mut Open) -> R) -> Option<R> {
@@ -568,7 +699,54 @@ pub fn install(app: &App) {
         }
     });
     let weak = app.as_weak();
+    app.on_ed_fill_tick(move |i| {
+        FILL.with(|f| {
+            if let Some(f) = f.borrow_mut().as_mut() {
+                let i = i as usize;
+                if f.rows
+                    .get(i)
+                    .is_some_and(|r| r.state == ed_pcgw::State::New)
+                {
+                    f.ticked[i] = !f.ticked[i];
+                }
+            }
+        });
+        if let Some(a) = weak.upgrade() {
+            show_fill(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_fill_apply(move || {
+        let found = FILL.with(|f| f.borrow_mut().take());
+        if let Some(f) = found {
+            let keys: Vec<ed_pcgw::Key> = f
+                .rows
+                .iter()
+                .zip(&f.ticked)
+                .filter(|(_, t)| **t)
+                .map(|(r, _)| r.key)
+                .collect();
+            with_open(|o| ed_pcgw::apply(&mut o.game, &f.facts, &keys));
+            if let Some(a) = weak.upgrade() {
+                a.set_ed_fill_open(false);
+                edited(&a, true);
+            }
+        }
+    });
+    app.on_ed_fill_open_page(|| {
+        let url = FILL.with(|f| f.borrow().as_ref().map(|f| f.facts.url.clone()));
+        if let Some(url) = url {
+            if let Err(why) = backend::folder::open_target(std::ffi::OsStr::new(&url)) {
+                eprintln!("The page couldn't be opened: {why}");
+            }
+        }
+    });
+    let weak = app.as_weak();
     app.on_ed_form_choose(move |p, id| {
+        if &*p == "/fill" {
+            look(weak.clone());
+            return;
+        }
         with_open(|o| {
             let path = ed_form::from_pointer(&p);
             // The store picker and the remove button are about the tab itself, not a field.

@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 mod bulk_page;
 mod cache_page;
 mod ed_form;
+mod ed_pcgw;
 mod editor;
 mod editor_form;
 mod editor_settings;
