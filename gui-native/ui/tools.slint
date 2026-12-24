@@ -1,6 +1,29 @@
 // A look-alike of screens/Tools.svelte: the tiles that open each tool. The tools' own tables come next.
-import { ScrollView } from "std-widgets.slint";
-import { Theme, Ico, Btn } from "common.slint";
+import { ScrollView, ListView } from "std-widgets.slint";
+import { Theme, Ico, Btn, Toggle, Select, TextField, Locks } from "common.slint";
+
+export struct BulkRow {
+    name: string,
+    detail: string,
+    next: string,
+    thumb: image,
+    has-thumb: bool,
+    letter: string,
+    chip: string,
+    // 0 neutral, 1 good, 2 warn, 3 bad, 4 plain text.
+    tone: int,
+    checked: bool,
+    can-tick: bool,
+    on: bool,
+    can-flip: bool,
+    add-one: bool,
+    fail: string,
+}
+
+export struct BulkCard {
+    title: string,
+    items: [string],
+}
 
 struct ToolTile {
     icon: string,
@@ -62,9 +85,232 @@ component Tile inherits Rectangle {
     }
 }
 
+
+component Check inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled();
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: root.checked ? Theme.brass : Theme.line-strong;
+    background: root.checked ? Theme.brass : transparent;
+    opacity: root.enabled ? 1 : 0.45;
+    if root.checked: Ico {
+        d: "M5 12l5 5 9-10";
+        size: 12px;
+        weight: 2.4;
+        color: Theme.on-accent;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.toggled();
+        }
+    }
+}
+
+component Pill inherits Rectangle {
+    in property <string> text;
+    in property <int> tone;
+    height: 24px;
+    width: t.preferred-width + (root.tone == 4 ? 0px : 20px);
+    border-radius: 12px;
+    background: root.tone == 1 ? #2dd4bf22 : root.tone == 2 ? #e5b84a22 : root.tone == 3 ? #f8717122 : root.tone == 4 ? transparent : Theme.panel2;
+    t := Text {
+        text: root.text;
+        color: root.tone == 1 ? Theme.teal : root.tone == 2 ? Theme.yellow : root.tone == 3 ? Theme.red : Theme.mute;
+        font-size: 12.5px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// A column header that sorts: the arrow shows on the column in use.
+component SortHead inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <bool> descending;
+    in property <bool> right;
+    callback clicked();
+    height: 28px;
+    Text {
+        x: root.right ? parent.width - self.width : 0px;
+        height: parent.height;
+        text: root.text + (root.active ? (root.descending ? " ↓" : " ↑") : "");
+        color: root.active ? Theme.text : Theme.mute;
+        font-size: 12.5px;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component BulkRowView inherits Rectangle {
+    in property <BulkRow> item;
+    in property <int> mode;
+    in property <bool> busy;
+    in property <string> add-text;
+    callback ticked(bool);
+    callback flipped();
+    callback added();
+    height: lay.preferred-height;
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.line;
+    }
+    lay := VerticalLayout {
+        HorizontalLayout {
+            padding: 10px;
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 12px;
+            if root.mode == 2: Rectangle {
+                width: 16px;
+                Check {
+                    checked: root.item.checked;
+                    enabled: root.item.can-tick && !root.busy;
+                    toggled => {
+                        root.ticked(!root.item.checked);
+                    }
+                }
+            }
+            Rectangle {
+                width: 34px;
+                height: 34px;
+                border-radius: 6px;
+                clip: true;
+                background: Theme.panel2;
+                if root.item.has-thumb: Image {
+                    source: root.item.thumb;
+                    image-fit: cover;
+                    width: parent.width;
+                    height: parent.height;
+                }
+                if !root.item.has-thumb: Text {
+                    text: root.item.letter;
+                    color: Theme.mute;
+                    font-size: 14px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: root.item.name;
+                    color: Theme.text;
+                    font-size: 14px;
+                    overflow: elide;
+                }
+                if root.item.detail != "": Text {
+                    text: root.item.detail;
+                    color: Theme.mute;
+                    font-size: 12.5px;
+                    overflow: elide;
+                }
+                if root.item.next != "": Text {
+                    text: root.item.next;
+                    color: Theme.mute;
+                    font-size: 12.5px;
+                    overflow: elide;
+                }
+            }
+            Rectangle {
+                width: 150px;
+                Pill {
+                    x: parent.width - self.width;
+                    y: (parent.height - self.height) / 2;
+                    text: root.item.chip;
+                    tone: root.item.tone;
+                }
+            }
+            if root.mode == 0: Rectangle {
+                width: 76px;
+                Toggle {
+                    x: parent.width - self.width;
+                    y: (parent.height - self.height) / 2;
+                    checked: root.item.on;
+                    opacity: root.item.can-flip && !root.busy ? 1 : 0.45;
+                    toggled => {
+                        if (root.item.can-flip && !root.busy) {
+                            root.flipped();
+                        }
+                    }
+                }
+            }
+            if root.mode == 1: Rectangle {
+                width: 76px;
+                if root.item.add-one: Btn {
+                    x: parent.width - self.width;
+                    y: (parent.height - self.height) / 2;
+                    text: root.add-text;
+                    disabled: root.busy;
+                    clicked => {
+                        root.added();
+                    }
+                }
+            }
+        }
+        if root.item.fail != "": HorizontalLayout {
+            padding-left: 60px;
+            padding-right: 14px;
+            padding-bottom: 10px;
+            Text {
+                text: root.item.fail;
+                color: Theme.red;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
 export component ToolsPage inherits Rectangle {
     // -1 the tiles, else the tool open.
     in-out property <int> tool: -1;
+    callback tool-opened(int);
+    callback tool-closed();
+    // The table of the open tool (VC++ runtime, EAX Unified, Update builds).
+    in property <string> bulk-lead;
+    // What the list says when it has no rows: checking, none, or no match; empty when there are rows.
+    in property <string> bulk-empty;
+    in property <string> bulk-error;
+    in property <[BulkRow]> bulk-rows;
+    in property <[BulkCard]> bulk-cards;
+    // 0 switches, 1 add-only, 2 ticks.
+    in property <int> bulk-mode;
+    in property <bool> bulk-busy;
+    in property <string> bulk-summary;
+    in property <string> bulk-apply;
+    in property <bool> bulk-can-apply;
+    in property <string> bulk-switch-all;
+    in property <string> bulk-add-text;
+    in property <bool> bulk-all-ticked;
+    in property <bool> bulk-can-pick-all;
+    in-out property <int> bulk-filter;
+    in property <bool> bulk-by-state;
+    in property <bool> bulk-descending;
+    callback bulk-filter-picked(int);
+    callback bulk-query(string);
+    callback bulk-sort(int);
+    callback bulk-refresh();
+    callback bulk-tick(int, bool);
+    callback bulk-flip(int);
+    callback bulk-add(int);
+    callback bulk-pick-all(bool);
+    callback bulk-switch-all-clicked();
+    callback bulk-apply-clicked();
     property <[ToolTile]> tiles: [
         { icon: "M4 6h16M4 12h10M4 18h14", title: "Sound logging", blurb: "Turn the sound log on or off for a game. It's mainly for bug reports." },
         { icon: "M12 4v10M8 10l4 4 4-4M5 19h14", title: "VC++ runtime", blurb: "Install the VC++ runtime into a game's prefix on its own, without the rest of the install." },
@@ -77,6 +323,8 @@ export component ToolsPage inherits Rectangle {
     property <int> cols: Math.max(1, Math.floor((root.width - 56px + root.gap) / (280px + root.gap)));
     property <length> tile-w: (root.width - 56px - (root.cols - 1) * root.gap) / root.cols;
     VerticalLayout {
+        x: 0px;
+        y: 0px;
         Rectangle {
             height: 62px;
             Rectangle {
@@ -90,6 +338,7 @@ export component ToolsPage inherits Rectangle {
                 text: "← Back to the tools";
                 clicked => {
                     root.tool = -1;
+                    root.tool-closed();
                 }
             }
             Text {
@@ -114,11 +363,190 @@ export component ToolsPage inherits Rectangle {
                     data: t;
                     open => {
                         root.tool = i;
+                        root.tool-opened(i);
                     }
                 }
             }
         }
-        if root.tool >= 0: Rectangle {
+        if root.tool >= 0 && (root.tool == 1 || root.tool == 2 || root.tool == 4): HorizontalLayout {
+            padding: 24px;
+            padding-left: 28px;
+            padding-right: 28px;
+            spacing: 18px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 12px;
+                Text {
+                    text: root.bulk-lead;
+                    color: Theme.mute;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.bulk-error != "": Text {
+                    text: root.bulk-error;
+                    color: Theme.red;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    TextField {
+                        placeholder: "Search your games";
+                        horizontal-stretch: 1;
+                        edited(t) => {
+                            root.bulk-query(t);
+                        }
+                    }
+                    Select {
+                        options: root.bulk-mode == 2 ? ["All", "Update available", "Up to date"] : root.bulk-mode == 1 ? ["All", "Not installed", "Installed"] : ["All", "Not installed", "Installed"];
+                        selected <=> root.bulk-filter;
+                        picked(i) => {
+                            root.bulk-filter = i;
+                            root.bulk-filter-picked(i);
+                        }
+                    }
+                    Btn {
+                        text: "Refresh";
+                        disabled: root.bulk-busy;
+                        clicked => {
+                            root.bulk-refresh();
+                        }
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    background: Theme.panel;
+                    clip: true;
+                    VerticalLayout {
+                        HorizontalLayout {
+                            height: 34px;
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 12px;
+                            if root.bulk-mode == 2: Rectangle {
+                                width: 16px;
+                                Check {
+                                    y: (parent.height - self.height) / 2;
+                                    checked: root.bulk-all-ticked;
+                                    enabled: root.bulk-can-pick-all && !root.bulk-busy;
+                                    toggled => {
+                                        root.bulk-pick-all(!root.bulk-all-ticked);
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                width: 34px;
+                            }
+                            SortHead {
+                                horizontal-stretch: 1;
+                                text: "Game";
+                                active: !root.bulk-by-state;
+                                descending: root.bulk-descending;
+                                clicked => {
+                                    root.bulk-sort(0);
+                                }
+                            }
+                            Rectangle {
+                                width: 150px;
+                                SortHead {
+                                    width: parent.width;
+                                    right: true;
+                                    text: "Status";
+                                    active: root.bulk-by-state;
+                                    descending: root.bulk-descending;
+                                    clicked => {
+                                        root.bulk-sort(1);
+                                    }
+                                }
+                            }
+                            if root.bulk-mode != 2: Rectangle {
+                                width: 76px;
+                            }
+                        }
+                        if root.bulk-empty != "": Text {
+                            text: root.bulk-empty;
+                            color: Theme.mute;
+                            font-size: 14px;
+                            horizontal-alignment: center;
+                        }
+                        ListView {
+                            for item[i] in root.bulk-rows: BulkRowView {
+                                item: item;
+                                mode: root.bulk-mode;
+                                busy: root.bulk-busy;
+                                add-text: root.bulk-add-text;
+                                ticked(on) => {
+                                    root.bulk-tick(i, on);
+                                }
+                                flipped => {
+                                    root.bulk-flip(i);
+                                }
+                                added => {
+                                    root.bulk-add(i);
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.bulk-summary;
+                        color: Theme.mute;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                    }
+                    if root.bulk-switch-all != "": Btn {
+                        text: root.bulk-switch-all;
+                        disabled: root.bulk-busy;
+                        clicked => {
+                            root.bulk-switch-all-clicked();
+                        }
+                    }
+                    Btn {
+                        kind: 1;
+                        text: root.bulk-apply;
+                        disabled: root.bulk-busy || !root.bulk-can-apply;
+                        clicked => {
+                            root.bulk-apply-clicked();
+                        }
+                    }
+                }
+            }
+            if root.width >= 980px: VerticalLayout {
+                width: 300px;
+                spacing: 14px;
+                alignment: start;
+                for c in root.bulk-cards: Rectangle {
+                    height: cardlay.preferred-height + 36px;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    background: Theme.panel;
+                    cardlay := VerticalLayout {
+                        padding: 18px;
+                        spacing: 8px;
+                        Text {
+                            text: c.title;
+                            color: Theme.text;
+                            font-size: 15px;
+                            font-weight: 600;
+                        }
+                        for line in c.items: Text {
+                            text: "• " + line;
+                            color: Theme.mute;
+                            font-size: 13.5px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+        if root.tool >= 0 && !(root.tool == 1 || root.tool == 2 || root.tool == 4): Rectangle {
             Text {
                 x: 28px;
                 y: 24px;

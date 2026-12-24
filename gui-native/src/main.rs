@@ -24,6 +24,7 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+mod bulk_page;
 mod cache_page;
 mod editor;
 mod editor_settings;
@@ -572,6 +573,430 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
             a.set_art_state(if looked { 2 } else { 0 });
         });
     });
+}
+
+/// One game's row in a Tools table, beyond what `bulk_page` sorts and filters on.
+struct BulkExtra {
+    detail: String,
+    next: String,
+    thumb: Option<SharedPixelBuffer<Rgba8Pixel>>,
+}
+
+enum BulkProgress {
+    Waiting,
+    Running,
+    Failed(Vec<String>, Option<String>),
+}
+
+#[derive(Default)]
+struct Bulk {
+    tool: i32,
+    lines: Vec<bulk_page::Line>,
+    extra: Vec<BulkExtra>,
+    /// The lines on show, in order: what a row number in the window means.
+    shown: Vec<usize>,
+    loading: bool,
+    error: String,
+    query: String,
+    filter: i32,
+    by_state: bool,
+    descending: bool,
+    ticked: std::collections::HashSet<String>,
+    want: std::collections::HashMap<String, bool>,
+    progress: std::collections::HashMap<String, BulkProgress>,
+    busy: bool,
+}
+
+thread_local! {
+    static BULK: RefCell<Bulk> = RefCell::new(Bulk::default());
+}
+
+fn bulk_models<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(v))
+}
+
+/// Opens a table: its words, then the list of games from a fresh look at this PC.
+fn bulk_open(weak: slint::Weak<App>, tool: i32) {
+    let Some(text) = bulk_page::text_of(tool) else {
+        return;
+    };
+    BULK.with(|b| {
+        *b.borrow_mut() = Bulk {
+            tool,
+            loading: true,
+            ..Bulk::default()
+        }
+    });
+    if let Some(a) = weak.upgrade() {
+        a.set_bulk_lead(text.lead.into());
+        a.set_bulk_mode(match text.mode {
+            bulk_page::Mode::Switches => 0,
+            bulk_page::Mode::AddOnly => 1,
+            bulk_page::Mode::Ticks => 2,
+        });
+        a.set_bulk_switch_all(text.switch_all.into());
+        a.set_bulk_add_text(text.add_one.into());
+        a.set_bulk_filter(0);
+        a.set_bulk_cards(bulk_models(
+            text.cards
+                .iter()
+                .map(|(title, items)| BulkCard {
+                    title: (*title).into(),
+                    items: bulk_models(items.iter().map(|i| SharedString::from(*i)).collect()),
+                })
+                .collect(),
+        ));
+    }
+    bulk_load(weak);
+}
+
+/// Looks at every game again for the open tool, keeping the player's search and sort.
+fn bulk_load(weak: slint::Weak<App>) {
+    let tool = BULK.with(|b| {
+        let mut b = b.borrow_mut();
+        b.loading = true;
+        b.error.clear();
+        b.tool
+    });
+    let Some(text) = bulk_page::text_of(tool) else {
+        return;
+    };
+    bulk_show(&weak);
+    // What the Library knows about each game, read here because that list belongs to the window's thread.
+    let metas: std::collections::HashMap<String, (String, String, Option<PathBuf>)> =
+        STATE.with(|s| {
+            s.borrow()
+                .items
+                .iter()
+                .map(|i| {
+                    (
+                        i.meta.key.clone(),
+                        (i.meta.name.clone(), i.meta.via.clone(), i.meta.art.clone()),
+                    )
+                })
+                .collect()
+        });
+    std::thread::spawn(move || {
+        let home = home();
+        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let found = (|| {
+            let newest = if text.tool == backend::bulk::Tool::UpdateBuilds {
+                Some(newest().ok_or(
+                    "The newest builds aren't known yet, so connect to the internet and check again.",
+                )?)
+            } else {
+                None
+            };
+            let entries = SCAN.all(&home, db.as_deref())?;
+            Ok::<_, String>(backend::bulk::survey_in(
+                text.tool,
+                &entries,
+                &home,
+                &newest.unwrap_or_default(),
+            ))
+        })();
+        let mut lines = vec![];
+        let mut extra = vec![];
+        let error = match found {
+            Ok(games) => {
+                for g in games {
+                    let Some((name, via, art)) = metas.get(&g.key) else {
+                        continue;
+                    };
+                    let state = bulk_page::State::of(g.state);
+                    let detail = match (state, g.why) {
+                        (bulk_page::State::Blocked, Some("no_launcher")) => {
+                            bulk_page::NO_LAUNCHER_HINT.to_string()
+                        }
+                        (bulk_page::State::Blocked, _) => bulk_page::NO_PREFIX_HINT.to_string(),
+                        _ => [Some(via.as_str()), g.installed.as_deref()]
+                            .into_iter()
+                            .flatten()
+                            .filter(|x| !x.is_empty())
+                            .collect::<Vec<_>>()
+                            .join(" · "),
+                    };
+                    let next = if state == bulk_page::State::Lack {
+                        match (&g.newest, text.mode) {
+                            (Some(n), _) => format!("Will get {n}"),
+                            (None, bulk_page::Mode::Ticks) => text.will_do.to_string(),
+                            _ => String::new(),
+                        }
+                    } else {
+                        String::new()
+                    };
+                    let thumb = art
+                        .as_ref()
+                        .and_then(|p| open_image(p))
+                        .map(|img| cover_buffer(img.thumbnail(68, 68), false));
+                    lines.push(bulk_page::Line {
+                        key: g.key,
+                        name: name.clone(),
+                        state,
+                    });
+                    extra.push(BulkExtra {
+                        detail,
+                        next,
+                        thumb,
+                    });
+                }
+                String::new()
+            }
+            Err(why) => why,
+        };
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            let current = BULK.with(|b| b.borrow().tool);
+            if current != tool {
+                return;
+            }
+            BULK.with(|b| {
+                let mut b = b.borrow_mut();
+                // Ticks start on every game that needs the tool, except where the player chooses (Update builds).
+                b.ticked = if text.mode == bulk_page::Mode::Ticks && tool != 4 {
+                    lines
+                        .iter()
+                        .filter(|l| l.state == bulk_page::State::Lack)
+                        .map(|l| l.key.clone())
+                        .collect()
+                } else {
+                    Default::default()
+                };
+                b.want.clear();
+                b.lines = lines;
+                b.extra = extra;
+                b.loading = false;
+                b.error = error;
+            });
+            bulk_show(&a.as_weak());
+        });
+    });
+}
+
+/// Draws the open table from `BULK`.
+fn bulk_show(weak: &slint::Weak<App>) {
+    let Some(a) = weak.upgrade() else { return };
+    let Some(text) = bulk_page::text_of(BULK.with(|b| b.borrow().tool)) else {
+        return;
+    };
+    BULK.with(|b| {
+        let mut b = b.borrow_mut();
+        let shown = bulk_page::shown(&b.lines, &b.query, b.filter, b.by_state, b.descending);
+        let work = bulk_page::work(text.mode, &b.lines, &shown, &b.ticked, &b.want);
+        let rows: Vec<BulkRow> = shown
+            .iter()
+            .map(|&i| {
+                let (l, x) = (&b.lines[i], &b.extra[i]);
+                let now = l.state == bulk_page::State::Have;
+                let on = *b.want.get(&l.key).unwrap_or(&now);
+                let flipped = text.mode == bulk_page::Mode::Switches
+                    && l.state != bulk_page::State::Blocked
+                    && on != now;
+                let (tone, chip, fail) = match b.progress.get(&l.key) {
+                    Some(BulkProgress::Failed(lines, log)) => {
+                        let mut f = lines.join("\n");
+                        if let Some(log) = log {
+                            f = format!("{f}\nLog: {log}");
+                        }
+                        (3, bulk_page::FAILED, f)
+                    }
+                    Some(BulkProgress::Waiting) => (2, bulk_page::WAITING, String::new()),
+                    Some(BulkProgress::Running) => (2, text.working, String::new()),
+                    None if l.state == bulk_page::State::Blocked => (
+                        4,
+                        if x.detail == bulk_page::NO_LAUNCHER_HINT {
+                            bulk_page::NO_LAUNCHER
+                        } else {
+                            bulk_page::NO_PREFIX
+                        },
+                        String::new(),
+                    ),
+                    None if flipped => (
+                        2,
+                        if on { text.will_on } else { text.will_off },
+                        String::new(),
+                    ),
+                    None if now => (1, text.have, String::new()),
+                    None => (0, text.lack, String::new()),
+                };
+                BulkRow {
+                    name: l.name.as_str().into(),
+                    detail: x.detail.as_str().into(),
+                    next: x.next.as_str().into(),
+                    thumb: x.thumb.clone().map(Image::from_rgba8).unwrap_or_default(),
+                    has_thumb: x.thumb.is_some(),
+                    letter: l
+                        .name
+                        .trim()
+                        .chars()
+                        .next()
+                        .map(|c| c.to_uppercase().to_string())
+                        .unwrap_or_default()
+                        .into(),
+                    chip: chip.into(),
+                    tone,
+                    checked: b.ticked.contains(&l.key),
+                    can_tick: l.state == bulk_page::State::Lack,
+                    on,
+                    can_flip: l.state != bulk_page::State::Blocked,
+                    add_one: text.mode == bulk_page::Mode::AddOnly
+                        && l.state == bulk_page::State::Lack,
+                    fail: fail.into(),
+                }
+            })
+            .collect();
+        let lacking: Vec<&bulk_page::Line> = shown
+            .iter()
+            .map(|&i| &b.lines[i])
+            .filter(|l| l.state == bulk_page::State::Lack)
+            .collect();
+        a.set_bulk_empty(
+            if b.loading {
+                bulk_page::LOADING
+            } else if !b.lines.is_empty() && rows.is_empty() {
+                bulk_page::NO_MATCH
+            } else if rows.is_empty() {
+                text.none
+            } else {
+                ""
+            }
+            .into(),
+        );
+        a.set_bulk_error(b.error.as_str().into());
+        a.set_bulk_busy(b.busy);
+        a.set_bulk_summary(text.changes(work.len()).into());
+        a.set_bulk_apply(text.apply(work.len()).into());
+        a.set_bulk_can_apply(!work.is_empty());
+        a.set_bulk_can_pick_all(!lacking.is_empty());
+        a.set_bulk_all_ticked(
+            !lacking.is_empty() && lacking.iter().all(|l| b.ticked.contains(&l.key)),
+        );
+        a.set_bulk_by_state(b.by_state);
+        a.set_bulk_descending(b.descending);
+        a.set_bulk_rows(bulk_models(rows));
+        b.shown = shown;
+    });
+}
+
+/// The game a row number stands for.
+fn bulk_key(i: i32) -> Option<String> {
+    BULK.with(|b| {
+        let b = b.borrow();
+        b.shown
+            .get(usize::try_from(i).ok()?)
+            .map(|&n| b.lines[n].key.clone())
+    })
+}
+
+/// Runs the tool for each game in turn: one run per game, so each has its own log and a failure doesn't stop the rest.
+fn bulk_go(weak: slint::Weak<App>, items: Vec<(String, backend::bulk::Action)>) {
+    let Some(text) = bulk_page::text_of(BULK.with(|b| b.borrow().tool)) else {
+        return;
+    };
+    if items.is_empty() || BULK.with(|b| b.borrow().busy) {
+        return;
+    }
+    BULK.with(|b| {
+        let mut b = b.borrow_mut();
+        b.busy = true;
+        b.progress = items
+            .iter()
+            .map(|(k, _)| (k.clone(), BulkProgress::Waiting))
+            .collect();
+    });
+    bulk_show(&weak);
+    std::thread::spawn(move || {
+        // Launchers a run closes stay closed until the whole batch is over.
+        eax_restore::panel::run::hold_launchers();
+        for (key, action) in items {
+            let k = key.clone();
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                BULK.with(|b| b.borrow_mut().progress.insert(k, BulkProgress::Running));
+                bulk_show(&a.as_weak());
+            });
+            let outcome = bulk_one(&weak, text.tool, &key, action);
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                BULK.with(|b| {
+                    let mut b = b.borrow_mut();
+                    match outcome {
+                        Ok((true, _, _)) => {
+                            b.progress.remove(&key);
+                        }
+                        Ok((false, lines, log)) => {
+                            b.progress.insert(key, BulkProgress::Failed(lines, log));
+                        }
+                        Err(why) => {
+                            b.progress
+                                .insert(key, BulkProgress::Failed(vec![why], None));
+                        }
+                    }
+                });
+                bulk_show(&a.as_weak());
+            });
+        }
+        // Whatever happened, or the launchers stay shut.
+        eax_restore::panel::run::release_launchers();
+        SCAN.forget();
+        let _ = weak.upgrade_in_event_loop(|a| {
+            BULK.with(|b| b.borrow_mut().busy = false);
+            bulk_load(a.as_weak());
+        });
+    });
+}
+
+/// One game's run, waited on: whether it went well, what to tell the player if not, and where its log is.
+fn bulk_one(
+    weak: &slint::Weak<App>,
+    tool: backend::bulk::Tool,
+    key: &str,
+    action: backend::bulk::Action,
+) -> Result<(bool, Vec<String>, Option<String>), String> {
+    let home = home();
+    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+    let entries = SCAN.all(&home, db.as_deref())?;
+    let prefs = Prefs::load_from(&prefs_file(&home));
+    backend::bulk::queue_in(
+        backend::bulk::Request {
+            tool,
+            action,
+            level: None,
+        },
+        &entries,
+        &home,
+        prefs,
+        &SESSIONS,
+        key,
+    )?;
+    let last = std::sync::Arc::new(std::sync::Mutex::new(None::<backend::runner::RunSnapshot>));
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    let (w, keep) = (weak.clone(), last.clone());
+    let started = backend::runner::start_run(
+        &SESSIONS,
+        &RUN,
+        key,
+        move |snap| {
+            let q = snap.question.clone();
+            if snap.result.is_some() {
+                *lock(&keep) = Some(snap);
+            }
+            let _ = w.upgrade_in_event_loop(move |a| show_question(&a, q.as_ref()));
+        },
+        move || {
+            let _ = tx.send(());
+        },
+    );
+    let result = started.and_then(|()| {
+        rx.recv()
+            .map_err(|_| "The run stopped unexpectedly.".to_string())
+    });
+    let snap = lock(&last).take();
+    backend::runner::dismiss(&RUN);
+    backend::install::close_install(&SESSIONS, key);
+    let _ = weak.upgrade_in_event_loop(|a| show_question(&a, None));
+    result?;
+    let r = snap
+        .and_then(|s| s.result)
+        .ok_or("The run ended without saying how it went.")?;
+    Ok((r.ok, r.lines, r.log))
 }
 
 /// What the cover picker is choosing for: the game's lookup and the full-size address behind each tile.
@@ -1940,7 +2365,12 @@ fn show_run(a: &App, s: &backend::runner::RunSnapshot) {
         }
         None => a.set_g_run_done(false),
     }
-    match &s.question {
+    show_question(a, s.question.as_ref());
+}
+
+/// The question a run is waiting on, in the dialog over every screen.
+fn show_question(a: &App, q: Option<&backend::runner::QuestionDto>) {
+    match q {
         Some(q) => {
             a.set_g_q_text(q.text.as_str().into());
             a.set_g_q_ask(q.ask.as_str().into());
@@ -2731,6 +3161,119 @@ fn main() {
         });
     }
 
+    let weak = app.as_weak();
+    app.on_tool_opened(move |t| bulk_open(weak.clone(), t));
+    app.on_tool_closed(|| BULK.with(|b| b.borrow_mut().tool = 0));
+    let weak = app.as_weak();
+    app.on_bulk_refresh(move || bulk_load(weak.clone()));
+    let weak = app.as_weak();
+    app.on_bulk_query(move |t| {
+        BULK.with(|b| b.borrow_mut().query = t.to_string());
+        bulk_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_bulk_filter_picked(move |i| {
+        BULK.with(|b| b.borrow_mut().filter = i);
+        bulk_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_bulk_sort(move |c| {
+        BULK.with(|b| {
+            let mut b = b.borrow_mut();
+            let by_state = c == 1;
+            b.descending = if b.by_state == by_state {
+                !b.descending
+            } else {
+                false
+            };
+            b.by_state = by_state;
+        });
+        bulk_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_bulk_tick(move |i, on| {
+        if let Some(k) = bulk_key(i) {
+            BULK.with(|b| {
+                let mut b = b.borrow_mut();
+                if on {
+                    b.ticked.insert(k)
+                } else {
+                    b.ticked.remove(&k)
+                };
+            });
+            bulk_show(&weak);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_bulk_flip(move |i| {
+        if let Some(k) = bulk_key(i) {
+            BULK.with(|b| {
+                let mut b = b.borrow_mut();
+                let now = b
+                    .lines
+                    .iter()
+                    .find(|l| l.key == k)
+                    .is_some_and(|l| l.state == bulk_page::State::Have);
+                let on = *b.want.get(&k).unwrap_or(&now);
+                b.want.insert(k, !on);
+            });
+            bulk_show(&weak);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_bulk_pick_all(move |on| {
+        BULK.with(|b| {
+            let mut b = b.borrow_mut();
+            let keys: Vec<String> = b
+                .shown
+                .iter()
+                .map(|&i| &b.lines[i])
+                .filter(|l| l.state == bulk_page::State::Lack)
+                .map(|l| l.key.clone())
+                .collect();
+            for k in keys {
+                if on {
+                    b.ticked.insert(k)
+                } else {
+                    b.ticked.remove(&k)
+                };
+            }
+        });
+        bulk_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_bulk_switch_all_clicked(move || {
+        BULK.with(|b| {
+            let mut b = b.borrow_mut();
+            let keys: Vec<String> = b
+                .shown
+                .iter()
+                .map(|&i| &b.lines[i])
+                .filter(|l| l.state == bulk_page::State::Lack)
+                .map(|l| l.key.clone())
+                .collect();
+            for k in keys {
+                b.want.insert(k, true);
+            }
+        });
+        bulk_show(&weak);
+    });
+    let weak = app.as_weak();
+    app.on_bulk_add(move |i| {
+        if let Some(k) = bulk_key(i) {
+            bulk_go(weak.clone(), vec![(k, backend::bulk::Action::Add)]);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_bulk_apply_clicked(move || {
+        let work = BULK.with(|b| {
+            let b = b.borrow();
+            bulk_page::text_of(b.tool)
+                .map(|t| bulk_page::work(t.mode, &b.lines, &b.shown, &b.ticked, &b.want))
+                .unwrap_or_default()
+        });
+        bulk_go(weak.clone(), work);
+    });
     let weak = app.as_weak();
     app.on_g_cover_clicked(move || open_picker(weak.clone()));
     let weak = app.as_weak();

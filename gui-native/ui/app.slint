@@ -9,7 +9,7 @@ import "fonts/IBMPlexSans-SemiBold.ttf";
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
-import { ToolsPage } from "tools.slint";
+import { ToolsPage, BulkRow, BulkCard } from "tools.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
@@ -1632,6 +1632,37 @@ export component App inherits Window {
     in-out property <bool> g-can-update;
     // The Delete prefix dialog.
     in-out property <bool> g-del-open;
+    // The Tools screen (screen 5) and the table of the open tool.
+    in-out property <int> tools-tool: -1;
+    in property <string> bulk-lead;
+    in property <string> bulk-empty;
+    in property <string> bulk-error;
+    in property <[BulkRow]> bulk-rows;
+    in property <[BulkCard]> bulk-cards;
+    in property <int> bulk-mode;
+    in property <bool> bulk-busy;
+    in property <string> bulk-summary;
+    in property <string> bulk-apply;
+    in property <bool> bulk-can-apply;
+    in property <string> bulk-switch-all;
+    in property <string> bulk-add-text;
+    in property <bool> bulk-all-ticked;
+    in property <bool> bulk-can-pick-all;
+    in-out property <int> bulk-filter;
+    in property <bool> bulk-by-state;
+    in property <bool> bulk-descending;
+    callback tool-opened(int);
+    callback tool-closed();
+    callback bulk-filter-picked(int);
+    callback bulk-query(string);
+    callback bulk-sort(int);
+    callback bulk-refresh();
+    callback bulk-tick(int, bool);
+    callback bulk-flip(int);
+    callback bulk-add(int);
+    callback bulk-pick-all(bool);
+    callback bulk-switch-all-clicked();
+    callback bulk-apply-clicked();
     // The cover picker over the game page.
     in-out property <bool> cp-open;
     in property <int> cp-state;
@@ -2447,7 +2478,62 @@ export component App inherits Window {
                 }
             }
         }
-        if root.screen == 5: ToolsPage { }
+        if root.screen == 5: ToolsPage {
+            tool <=> root.tools-tool;
+            bulk-lead: root.bulk-lead;
+            bulk-empty: root.bulk-empty;
+            bulk-error: root.bulk-error;
+            bulk-rows: root.bulk-rows;
+            bulk-cards: root.bulk-cards;
+            bulk-mode: root.bulk-mode;
+            bulk-busy: root.bulk-busy;
+            bulk-summary: root.bulk-summary;
+            bulk-apply: root.bulk-apply;
+            bulk-can-apply: root.bulk-can-apply;
+            bulk-switch-all: root.bulk-switch-all;
+            bulk-add-text: root.bulk-add-text;
+            bulk-all-ticked: root.bulk-all-ticked;
+            bulk-can-pick-all: root.bulk-can-pick-all;
+            bulk-filter <=> root.bulk-filter;
+            bulk-by-state: root.bulk-by-state;
+            bulk-descending: root.bulk-descending;
+            tool-opened(i) => {
+                root.tool-opened(i);
+            }
+            tool-closed => {
+                root.tool-closed();
+            }
+            bulk-filter-picked(i) => {
+                root.bulk-filter-picked(i);
+            }
+            bulk-query(t) => {
+                root.bulk-query(t);
+            }
+            bulk-sort(c) => {
+                root.bulk-sort(c);
+            }
+            bulk-refresh => {
+                root.bulk-refresh();
+            }
+            bulk-tick(i, on) => {
+                root.bulk-tick(i, on);
+            }
+            bulk-flip(i) => {
+                root.bulk-flip(i);
+            }
+            bulk-add(i) => {
+                root.bulk-add(i);
+            }
+            bulk-pick-all(on) => {
+                root.bulk-pick-all(on);
+            }
+            bulk-switch-all-clicked => {
+                root.bulk-switch-all-clicked();
+            }
+            bulk-apply-clicked => {
+                root.bulk-apply-clicked();
+            }
+        }
         if root.screen == 1: SettingsPage {
             page-width: root.width - (root.rail ? 72px : 232px);
             section <=> root.settings-section;
