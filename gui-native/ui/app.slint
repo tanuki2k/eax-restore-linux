@@ -1533,6 +1533,8 @@ component EdChips inherits HorizontalLayout {
     in property <int> n-unknown;
     in property <int> n-unsupported;
     in property <int> n-draft;
+    // Any draft at all, whatever the search keeps: the chip stays while there are some.
+    in property <bool> any-draft;
     callback picked(int);
     spacing: 8px;
     if from <= 0 && 0 < to: Chip {
@@ -1569,7 +1571,7 @@ component EdChips inherits HorizontalLayout {
         on: root.group == 4;
         clicked => { root.picked(4); }
     }
-    if from <= 5 && 5 < to && root.n-draft > 0: Chip {
+    if from <= 5 && 5 < to && (root.any-draft || root.group == 5): Chip {
         label: "Draft " + root.n-draft;
         icon: Theme.draft-ring;
         tint: Theme.mute;
@@ -1849,6 +1851,7 @@ export component App inherits Window {
     in property <int> n-ed-unknown;
     in property <int> n-ed-unsupported;
     in property <int> n-ed-draft;
+    in property <bool> ed-any-draft;
     in property <string> ed-note;
     in property <[EdListRow]> ed-list-rows;
     // One profile open in the form.
@@ -2034,7 +2037,7 @@ export component App inherits Window {
         n-playable: root.n-ed-playable;
         n-unknown: root.n-ed-unknown;
         n-unsupported: root.n-ed-unsupported;
-        n-draft: root.n-ed-draft;
+        n-draft: root.n-ed-draft; any-draft: root.ed-any-draft;
     }
 
     HorizontalLayout {
@@ -2494,21 +2497,21 @@ export component App inherits Window {
                             from: 0; to: 6;
                             group: root.ed-group;
                             n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
-                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft;
+                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft; any-draft: root.ed-any-draft;
                             picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
                         }
                         if root.ed-wrap: EdChips {
                             from: 0; to: 4;
                             group: root.ed-group;
                             n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
-                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft;
+                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft; any-draft: root.ed-any-draft;
                             picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
                         }
                         if root.ed-wrap: EdChips {
                             from: 4; to: 6;
                             group: root.ed-group;
                             n-all: root.n-ed-all; n-verified: root.n-ed-verified; n-playable: root.n-ed-playable;
-                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft;
+                            n-unknown: root.n-ed-unknown; n-unsupported: root.n-ed-unsupported; n-draft: root.n-ed-draft; any-draft: root.ed-any-draft;
                             picked(g) => { root.ed-group = g; root.ed-group-changed(g); }
                         }
                     }

@@ -1920,6 +1920,7 @@ fn regroup_ed(app: &App) {
         app.set_n_ed_unknown(count(3));
         app.set_n_ed_unsupported(count(4));
         app.set_n_ed_draft(count(5));
+        app.set_ed_any_draft(e.items.iter().any(|i| i.profile.draft));
         app.set_ed_f_store_ix(
             ["", "digital", "steam", "gog", "non_store"]
                 .iter()
