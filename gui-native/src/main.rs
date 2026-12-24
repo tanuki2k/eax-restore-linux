@@ -3052,6 +3052,16 @@ fn confirm_clear_cache(weak: slint::Weak<App>, a: &App) {
                     a.set_g_del_open(false);
                     a.set_cache_note(cache_page::cleared(freed).into());
                     cache_models(&a, &home());
+                    // The covers on disk are gone, but both grids still hold the pictures they decoded: load them
+                    // again from scratch, then fetch what the stores and SteamGridDB have for the games now bare.
+                    use std::sync::atomic::Ordering::SeqCst;
+                    REDECODE.store(true, SeqCst);
+                    COVERS_CHECKED.store(false, SeqCst);
+                    ED_COVERS_CHECKED.store(false, SeqCst);
+                    load_library(a.as_weak());
+                    load_editor(a.as_weak());
+                    check_covers(a.as_weak(), false, false);
+                    check_ed_covers(a.as_weak());
                 }
             }
         });
