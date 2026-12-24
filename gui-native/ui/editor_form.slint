@@ -3009,18 +3009,12 @@ export component EditorFormPage inherits Rectangle {
                     // The web's two layers: the real text box with see-through letters, and a coloured copy lying over it
                     // (it takes no pointer events, so clicks and the caret reach the box beneath).
                     Rectangle {
-                        height: max(jt.preferred-height, probe.preferred-height) + 24px;
+                        height: jt.preferred-height + 24px;
                         min-width: jt.preferred-width + 28px;
                         border-radius: 8px;
                         border-width: jt.has-focus ? 2px : 1px;
                         border-color: jt.has-focus ? Theme.brass : Theme.line;
                         background: Theme.panel;
-                        probe := Text {
-                            visible: false;
-                            text: "X";
-                            font-family: Theme.mono;
-                            font-size: 13px;
-                        }
                         jt := TextInput {
                             x: 14px;
                             y: 12px;
@@ -3028,7 +3022,7 @@ export component EditorFormPage inherits Rectangle {
                             wrap: no-wrap;
                             font-family: Theme.mono;
                             font-size: 13px;
-                            color: Theme.text.with-alpha(0.5);
+                            color: Theme.text.with-alpha(0.25);
                             selection-background-color: #c8a24a59;
                             text <=> root.json;
                             edited => {
@@ -3041,7 +3035,8 @@ export component EditorFormPage inherits Rectangle {
                             width: parent.width - 28px;
                             alignment: start;
                             for line in root.json-lines: HorizontalLayout {
-                                height: probe.preferred-height;
+                                // The box's own line pitch (its height over its lines), so the two layers can't drift apart.
+                                height: jt.preferred-height / max(1, root.json-lines.length);
                                 alignment: start;
                                 for t in line.toks: Text {
                                     text: t.text;
