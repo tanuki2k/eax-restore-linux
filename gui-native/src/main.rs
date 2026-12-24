@@ -64,6 +64,8 @@ struct Meta {
     rating: i32,
     status: i32,
     art: Option<PathBuf>,
+    /// The store's small square icon, which the list views show in place of the poster.
+    icon: Option<PathBuf>,
     favourite: bool,
     hue: f32,
 }
@@ -199,6 +201,27 @@ fn hsl(h: f32, s: f32, l: f32) -> Color {
     Color::from_rgb_u8(b(f(0.0)), b(f(8.0)), b(f(4.0)))
 }
 
+type IconCache = std::collections::HashMap<(PathBuf, bool), Option<SharedPixelBuffer<Rgba8Pixel>>>;
+type IconPaths = std::collections::HashMap<(Option<u64>, Option<u64>), Option<PathBuf>>;
+
+thread_local! {
+    static ICONS: RefCell<IconCache> = RefCell::new(Default::default());
+    /// Where each game's icon is, by store id, so a list that redraws doesn't look on disk again.
+    static ICON_PATHS: RefCell<IconPaths> = RefCell::new(Default::default());
+}
+
+/// A game's icon for a list row, decoded once (muted ones are the grey-over-colour pair the fade needs).
+fn icon_buffer(path: &Path, muted: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    ICONS.with(|c| {
+        c.borrow_mut()
+            .entry((path.to_path_buf(), muted))
+            .or_insert_with(|| {
+                open_image(path).map(|img| cover_buffer(img.thumbnail(64, 64), muted))
+            })
+            .clone()
+    })
+}
+
 /// The Library's games, from the same scan the web window uses (`gui-backend`), so the list, the
 /// favourites and the cover each game gets match it. `EAX_NATIVE_DB` names a database file instead of
 /// the saved or downloaded one.
@@ -250,6 +273,7 @@ fn scan(home: &Path) -> Vec<Meta> {
                 manual: g.manual,
                 via: g.via.unwrap_or_default(),
                 art: g.art.map(PathBuf::from),
+                icon: g.icon.map(PathBuf::from),
                 favourite: g.favourite,
                 hue: hue(&g.name),
                 rating: match g.rating {
@@ -434,9 +458,11 @@ fn regroup(app: &App) {
                 status: i.meta.status,
                 favourite: i.meta.favourite,
                 fav_key: SharedString::from(i.meta.fav_key.as_str()),
-                has_cover: i.cover.is_some(),
+                has_cover: shown_cover(i, s.list).is_some(),
                 muted: i.meta.status == 3,
-                cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
+                cover: shown_cover(i, s.list)
+                    .map(Image::from_rgba8)
+                    .unwrap_or_default(),
                 grad_a: hsl(i.meta.hue, 0.30, 0.22),
                 grad_b: hsl(i.meta.hue, 0.35, 0.09),
                 ..Default::default()
@@ -452,6 +478,18 @@ fn regroup(app: &App) {
         app.set_list_rows(ModelRc::new(VecModel::from(shown)));
         s.dirty = false;
     });
+}
+
+/// What a card draws: the poster, or in a list the game's icon when it has one.
+fn shown_cover(i: &Item, list: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    list.then(|| {
+        i.meta
+            .icon
+            .as_deref()
+            .and_then(|p| icon_buffer(p, i.meta.status == 3))
+    })
+    .flatten()
+    .or_else(|| i.cover.clone())
 }
 
 /// Decodes the covers at `todo` on all cores, handing each to `done(index, buffer)` as it's ready.
@@ -693,7 +731,11 @@ fn bulk_load(weak: slint::Weak<App>) {
                 .map(|i| {
                     (
                         i.meta.key.clone(),
-                        (i.meta.name.clone(), i.meta.via.clone(), i.meta.art.clone()),
+                        (
+                            i.meta.name.clone(),
+                            i.meta.via.clone(),
+                            i.meta.icon.clone().or_else(|| i.meta.art.clone()),
+                        ),
                     )
                 })
                 .collect()
@@ -1257,7 +1299,7 @@ fn manage_load(weak: slint::Weak<App>) {
                         via: i.meta.via.clone(),
                         has: i.meta.status == 0,
                     },
-                    i.meta.art.clone(),
+                    i.meta.icon.clone().or_else(|| i.meta.art.clone()),
                 )
             })
             .collect()
@@ -1925,9 +1967,9 @@ fn regroup_ed(app: &App) {
                     meta: SharedString::from(p.meta.as_str()),
                     via: SharedString::from(p.via.as_str()),
                     rating: p.rating,
-                    has_cover: i.cover.is_some(),
+                    has_cover: ed_list_cover(i).is_some(),
                     muted: p.draft,
-                    cover: i.cover.clone().map(Image::from_rgba8).unwrap_or_default(),
+                    cover: ed_list_cover(i).map(Image::from_rgba8).unwrap_or_default(),
                     grad_a: hsl(i.hue, 0.30, 0.22),
                     grad_b: hsl(i.hue, 0.35, 0.09),
                     ..Default::default()
@@ -1978,6 +2020,19 @@ fn regroup_ed(app: &App) {
         app.set_ed_list_rows(ModelRc::new(VecModel::from(list)));
         e.dirty = false;
     });
+}
+
+/// A profile's row cover in the list: its game's icon when the store has one, else its poster.
+fn ed_list_cover(i: &EdItem) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let p = &i.profile;
+    let path = ICON_PATHS.with(|c| {
+        c.borrow_mut()
+            .entry((p.steam, p.gog))
+            .or_insert_with(|| backend::icons::icon_for_ids(&home(), p.steam, p.gog))
+            .clone()
+    });
+    path.and_then(|path| icon_buffer(&path, p.draft))
+        .or_else(|| i.cover.clone())
 }
 
 /// The editor's cover, resized once; a draft's is muted (the web card's `muted`).
