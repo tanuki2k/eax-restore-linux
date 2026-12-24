@@ -151,10 +151,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   header. SteamGridDB is opt-in: the player's own key is in the desktop wallet via the `keyring` crate (`artkey.rs`; `gui.json` just says so, and holds it only when no wallet runs), is only passed to curl
   on stdin, and never goes to the window (`get_art_key` returns a bool). It looks up by Steam id, and by
   exact name only for games with no Steam id. A header kept as the cover gets a `<stem>.wide` marker so a key
-  set later can replace it; an empty answer waits a week. A tall store-id cover under 600px wide (`is_low_res`) gets one more
-  lookup with a key, asking only for the 600+ sizes, and is replaced by the top-voted
-  grid among the 600+ sizes (a similarity gate was tried and dropped: it rejected the same art in a different frame); `<stem>.sharp` marks the try for a
-  week, and a pinned or Heroic cover is never touched. List mode shows Steam's own 32×32 icon
+  set later can replace it; an empty answer waits a week. List mode shows Steam's own 32×32 icon
   (`art::icon_for`) beside the name, else the cover.
 - **Themes** (`lib/themes.ts` is the data, `lib/themes.css` one `:root[data-theme]` block per theme, `lib/theme.ts` the
   rules, `lib/theme.svelte.ts` the state, `components/ThemeSettings.svelte` the picker): a theme is a value for each token

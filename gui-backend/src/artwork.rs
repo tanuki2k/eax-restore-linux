@@ -8,10 +8,6 @@
 //! empty is left alone for a week. Every failure is `None`: a game without art
 //! gets the gradient cover.
 //!
-//! With a SteamGridDB key, a kept cover that is tall but low-res (under 600px wide, as many GOG and older Steam ones
-//! are) is looked up once more for a bigger grid and replaced only by one that is the same picture (a community grid
-//! is often a fan poster instead); the old cover stays when there isn't one.
-//!
 //! The Library and the Profile Editor share all of it, so both decide the same
 //! way what needs a download.
 
@@ -53,27 +49,9 @@ pub fn poster_for(e: &Entry, home: &Path) -> Option<PathBuf> {
     best(
         steam_art_for(e, home),
         e.path.as_deref().and_then(|p| heroic_cover(home, p, false)),
-        {
-            let w = Want::of(e, home);
-            cached(home, &w).or_else(|| w.by_id().and_then(|i| cached(home, &i)))
-        },
+        cached(home, &Want::of(e, home)),
         pinned(home, &Want::of(e, home)),
     )
-}
-
-/// The wants for games whose Heroic poster is low-res: they're looked up by store id for a sharper cover, kept apart
-/// from the poster itself, which [`poster_for`] then prefers once it exists.
-pub fn sharper_wants(e: &Entry, home: &Path) -> Option<Want> {
-    let by_id = Want::of(e, home).by_id()?;
-    let heroic = e
-        .path
-        .as_deref()
-        .and_then(|p| heroic_cover(home, p, false))?;
-    let low = fs::read(heroic)
-        .ok()
-        .and_then(|b| image_size(&b))
-        .is_some_and(|(w, h)| h >= w && w < SHARP_WIDTH);
-    low.then_some(by_id)
 }
 
 /// The order every cover follows: Steam's real art, then Heroic's poster, then
@@ -87,27 +65,10 @@ fn best(
     if pinned && kept.is_some() {
         return kept;
     }
-    // A cover kept by `covers` that is sharp beats a store's low-res one: that is what the sharper lookup downloads it for.
-    if kept.as_deref().is_some_and(is_sharp) {
-        let low_res = |p: &PathBuf| !is_sharp(p);
-        if steam.as_ref().is_none_or(|p| is_stand_in(p) || low_res(p))
-            && heroic.as_ref().is_none_or(low_res)
-        {
-            return kept;
-        }
-    }
     if let Some(art) = steam.as_ref().filter(|p| !is_stand_in(p)) {
         return Some(art.clone());
     }
     heroic.or(kept).or(steam)
-}
-
-/// A tall picture at least [`SHARP_WIDTH`] wide.
-fn is_sharp(p: &Path) -> bool {
-    fs::read(p)
-        .ok()
-        .and_then(|b| image_size(&b))
-        .is_some_and(|(w, h)| h >= w && w >= SHARP_WIDTH)
 }
 
 /// The cover for a game known only by its store ids and name, such as an editor profile.
@@ -187,11 +148,6 @@ const RETRY_STEAM: Duration = Duration::from_secs(24 * 3600);
 /// matching) holds something else and is ignored, so those games get another go at once rather than after the wait.
 const LOOKUP: &[u8] = b"2";
 const RETRY_OTHER: Duration = Duration::from_secs(7 * 24 * 3600);
-/// A tall cover narrower than this is low-res: SteamGridDB's own tall grids start at 600 wide.
-const SHARP_WIDTH: u32 = 600;
-/// What a "looked for a sharper one" marker holds; a different value from a later lookup makes it ignored. "2" came with
-/// the similarity gate being dropped, so games it turned away get another go.
-const SHARP: &[u8] = b"2";
 
 /// The store ids a game's cover can be found by.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -221,15 +177,6 @@ impl Want {
                 .and_then(|g| g.released.get(..4))
                 .and_then(|y| y.parse().ok()),
         }
-    }
-
-    /// The same game looked up by its store id alone, which is where a sharper cover for a game with a Heroic poster
-    /// is kept, apart from the poster Heroic's own library shows.
-    pub fn by_id(&self) -> Option<Want> {
-        (self.url.is_some() && (self.steam.is_some() || self.gog.is_some())).then(|| Want {
-            url: None,
-            ..self.clone()
-        })
     }
 
     fn retry_after(&self) -> Duration {
@@ -282,12 +229,10 @@ pub fn cached(home: &Path, w: &Want) -> Option<PathBuf> {
 }
 
 /// Whether a game's cover is worth fetching: it has none, or, with a SteamGridDB
-/// key, only the wide header, Steam's generated stand-in or a low-res tall cover. The Library and the
+/// key, only the wide header or Steam's generated stand-in. The Library and the
 /// Profile Editor both ask this, with the cover each is showing.
 pub fn needs_cover(home: &Path, shown: Option<&Path>, w: &Want, has_key: bool) -> bool {
-    shown.is_none_or(|p| {
-        has_key && (is_stand_in(p) || is_wide(home, w) || sharper_due(home, w, true))
-    })
+    shown.is_none_or(|p| has_key && (is_stand_in(p) || is_wide(home, w)))
 }
 
 /// Has an id to ask by and no recent empty answer, and either no cover yet or,
@@ -297,10 +242,6 @@ pub fn needs_download(home: &Path, w: &Want, has_key: bool) -> bool {
     let folder = dir(home);
     if pinned(home, w) {
         return false;
-    }
-    // A low-res cover has its own marker for the sharper lookup, so the "found nothing" one below isn't asked.
-    if sharper_due(home, w, has_key) {
-        return true;
     }
     if cached(home, w).is_some() && !(has_key && is_wide(home, w)) {
         return false;
@@ -351,36 +292,6 @@ pub fn is_wide(home: &Path, w: &Want) -> bool {
         .is_some_and(|(w, h)| w > h)
 }
 
-/// The kept cover is tall but low-res, and one a store id fetched: Heroic's poster is the launcher's own, and one kept
-/// by name or chosen by the player isn't replaced.
-pub fn is_low_res(home: &Path, w: &Want) -> bool {
-    let Some(stem) = w.stem() else { return false };
-    if w.url.is_some() || !(stem.starts_with("steam-") || stem.starts_with("gog-")) {
-        return false;
-    }
-    if pinned(home, w) || is_wide(home, w) {
-        return false;
-    }
-    fs::read(dir(home).join(format!("{stem}.jpg")))
-        .ok()
-        .and_then(|b| image_size(&b))
-        .is_some_and(|(iw, ih)| ih >= iw && iw < SHARP_WIDTH)
-}
-
-/// A low-res cover to look for a sharper grid for: with a key, and not looked at in the last week.
-fn sharper_due(home: &Path, w: &Want, has_key: bool) -> bool {
-    if !has_key || !is_low_res(home, w) {
-        return false;
-    }
-    let Some(stem) = w.stem() else { return false };
-    let marker = dir(home).join(format!("{stem}.sharp"));
-    let tried = fs::metadata(&marker)
-        .and_then(|m| m.modified())
-        .ok()
-        .filter(|_| fs::read(&marker).is_ok_and(|b| b == SHARP));
-    tried.is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > RETRY_OTHER)
-}
-
 fn is_image(b: &[u8]) -> bool {
     b.starts_with(&[0xFF, 0xD8, 0xFF]) || b.starts_with(&[0x89, b'P', b'N', b'G'])
 }
@@ -422,9 +333,6 @@ const SGDB: &str = "https://www.steamgriddb.com/api/v2";
 // Tall static jpg and png grids in the three portrait sizes SteamGridDB has, without the adult, joke or flashing ones.
 // Asking for the formats here, not skipping the rest afterwards, keeps a page of webp art from hiding the png and jpg.
 const SGDB_QUERY: &str = "?dimensions=600x900,660x930,342x482&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
-
-/// The same, in the two sizes that are at least [`SHARP_WIDTH`] wide, for replacing a low-res cover.
-const SGDB_QUERY_SHARP: &str = "?dimensions=600x900,660x930&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
 
 /// Percent-encodes a name for a URL path.
 fn encode(s: &str) -> String {
@@ -527,18 +435,7 @@ fn pick_by_year(same_name: &[&Value], year: Option<u16>) -> Option<u64> {
 /// SteamGridDB knows it, otherwise by name, taking the one result whose title matches
 /// ours (the release year settles several). No answer at all sets `failed`, so the game
 /// isn't written off for a week over a bad key or a dropped connection.
-fn sgdb_grids(
-    w: &Want,
-    key: &str,
-    auth: GetAuth,
-    failed: &Cell<bool>,
-    sharp_only: bool,
-) -> Option<Vec<Grid>> {
-    let query = if sharp_only {
-        SGDB_QUERY_SHARP
-    } else {
-        SGDB_QUERY
-    };
+fn sgdb_grids(w: &Want, key: &str, auth: GetAuth, failed: &Cell<bool>) -> Option<Vec<Grid>> {
     let ask = |url: &str| match auth(url, key) {
         Ok(body) => Some(body),
         Err(Lost::Gone) => None,
@@ -551,7 +448,7 @@ fn sgdb_grids(
     // A Steam id SteamGridDB hasn't linked (a delisted app, say) answers "not found", and the name may still find it.
     if let Some(grids) = w
         .steam
-        .and_then(|id| grids_at(format!("{SGDB}/grids/steam/{id}{query}")))
+        .and_then(|id| grids_at(format!("{SGDB}/grids/steam/{id}{SGDB_QUERY}")))
     {
         return Some(grids);
     }
@@ -566,20 +463,19 @@ fn sgdb_grids(
         .filter(|g| g["name"].as_str().is_some_and(|n| plain_title(n) == ours))
         .collect();
     let id = pick_by_year(&same_name, w.year)?;
-    grids_at(format!("{SGDB}/grids/game/{id}{query}"))
+    grids_at(format!("{SGDB}/grids/game/{id}{SGDB_QUERY}"))
 }
 
-/// The best-scored tall cover from SteamGridDB. `sharp_only` asks only for the big sizes, to replace a low-res cover.
+/// The best-scored tall cover from SteamGridDB.
 fn sgdb_cover(
     w: &Want,
     key: &str,
     auth: GetAuth,
     image: &dyn Fn(&str) -> Option<Vec<u8>>,
     failed: &Cell<bool>,
-    sharp_only: bool,
 ) -> Option<Vec<u8>> {
-    let grids = sgdb_grids(w, key, auth, failed, sharp_only)?;
-    image(&grids.first()?.url).filter(|b| is_image(b))
+    let best = sgdb_grids(w, key, auth, failed)?.into_iter().next()?;
+    image(&best.url).filter(|b| is_image(b))
 }
 
 /// The config curl reads on stdin, so the key never shows in the process
@@ -610,7 +506,6 @@ fn download(
     get: Get,
     sgdb: Option<(&str, GetAuth)>,
     allow_header: bool,
-    sharper: bool,
 ) -> (Option<(Vec<u8>, bool)>, bool) {
     let failed = Cell::new(false);
     let body = |u: &str| match get(u) {
@@ -622,11 +517,6 @@ fn download(
         }
     };
     let image = |u: &str| body(u).filter(|b| is_image(b));
-    // Replacing a low-res cover: the stores' own art is what it already is, so only SteamGridDB is asked, for big grids.
-    if sharper {
-        let found = sgdb.and_then(|(key, auth)| sgdb_cover(w, key, auth, &image, &failed, true));
-        return (found.map(|b| (b, false)), failed.get());
-    }
     let tall = w
         .url
         .as_deref()
@@ -641,7 +531,7 @@ fn download(
         })
         .or_else(|| {
             let (key, auth) = sgdb?;
-            sgdb_cover(w, key, auth, &image, &failed, false)
+            sgdb_cover(w, key, auth, &body, &failed)
         });
     if let Some(bytes) = tall {
         return (Some((bytes, false)), false);
@@ -678,7 +568,7 @@ pub fn candidates(
 ) -> Option<Vec<Candidate>> {
     let (key, auth) = sgdb;
     let failed = Cell::new(false);
-    let grids = sgdb_grids(w, key, auth, &failed, false)?;
+    let grids = sgdb_grids(w, key, auth, &failed)?;
     let folder = dir(home).join("candidates");
     fs::create_dir_all(&folder).ok()?;
     let mut out = vec![];
@@ -744,22 +634,19 @@ pub fn pick(home: &Path, w: &Want, url: &str, get: Get) -> Result<(), String> {
 pub fn reset(home: &Path, w: &Want) {
     let Some(stem) = w.stem() else { return };
     let folder = dir(home);
-    for ext in ["jpg", "pinned", "wide", "none", "sharp"] {
+    for ext in ["jpg", "pinned", "wide", "none"] {
         let _ = fs::remove_file(folder.join(format!("{stem}.{ext}")));
     }
 }
 
-/// Forgets every "found nothing" and "looked for a sharper one" marker, so a newly saved key gets a fresh go
+/// Forgets every "found nothing" marker, so a newly saved key gets a fresh go
 /// at games that were given up on before it existed. Covers are kept.
 pub fn forget_misses(home: &Path) {
     let Ok(entries) = fs::read_dir(dir(home)) else {
         return;
     };
     for e in entries.flatten() {
-        if e.path()
-            .extension()
-            .is_some_and(|x| x == "none" || x == "sharp")
-        {
+        if e.path().extension().is_some_and(|x| x == "none") {
             let _ = fs::remove_file(e.path());
         }
     }
@@ -776,25 +663,7 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
     let Some(stem) = w.stem() else { return false };
     let folder = dir(home);
     let upgrading = cached(home, w).is_some();
-    let sharpening = sharper_due(home, w, sgdb.is_some());
-    let (found, failed) = download(w, get, sgdb, !upgrading, sharpening);
-    if sharpening {
-        let marker = folder.join(format!("{stem}.sharp"));
-        return match found {
-            Some((bytes, _)) if write_whole(&folder.join(format!("{stem}.jpg")), &bytes) => {
-                let _ = fs::remove_file(folder.join(format!("{stem}.none")));
-                // Marked either way, so a grid that isn't as big as it said can't be fetched again every session.
-                let _ = fs::write(marker, SHARP);
-                true
-            }
-            // No answer says nothing about the game; there is no sharper cover, or this one stays, otherwise.
-            _ if failed => false,
-            _ => {
-                let _ = fs::write(marker, SHARP);
-                false
-            }
-        };
-    }
+    let (found, failed) = download(w, get, sgdb, !upgrading);
     match found {
         Some((bytes, wide)) if write_whole(&folder.join(format!("{stem}.jpg")), &bytes) => {
             let _ = fs::remove_file(folder.join(format!("{stem}.none")));
@@ -1352,8 +1221,8 @@ mod tests {
         assert!(is_wide(home.path(), &w));
         assert!(needs_download(home.path(), &w, true));
         assert!(!needs_download(home.path(), &w, false));
-        // A full-size tall cover with no marker is left alone.
-        fs::write(dir(home.path()).join("steam-7.jpg"), jpeg_sized(600, 900)).unwrap();
+        // A tall cover with no marker is left alone.
+        fs::write(dir(home.path()).join("steam-7.jpg"), jpeg_sized(300, 450)).unwrap();
         assert!(!is_wide(home.path(), &w));
         assert!(!needs_download(home.path(), &w, true));
     }
@@ -1817,8 +1686,8 @@ mod tests {
         let w = want(Some(7), None);
         // Nothing shown: fetch, key or not.
         assert!(needs_cover(h, None, &w, false));
-        // A full-size tall cover is left alone either way (a low-res one is looked up again with a key).
-        put(&dir(h).join("steam-7.jpg"), &jpeg_sized(600, 900));
+        // A tall cover is left alone either way.
+        put(&dir(h).join("steam-7.jpg"), &jpeg_sized(300, 450));
         let tall = cached(h, &w);
         assert!(!needs_cover(h, tall.as_deref(), &w, true));
         // A wide header stays without a key, and is replaced with one: a
@@ -1942,211 +1811,5 @@ mod tests {
         let kept = dir(home.path()).join("steam-7670.jpg");
         put(&kept, b"jpg");
         assert_eq!(cover_for(&entry, home.path()), Some(kept));
-    }
-
-    // ---- Low-res covers --------------------------------------------------------------------
-
-    const GRIDS_7_SHARP: &str =
-        "https://www.steamgriddb.com/api/v2/grids/steam/7?dimensions=600x900,660x930&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
-
-    /// A real picture of `w` by `h`: the same pattern at any size, or its negative.
-    #[test]
-    fn a_sharp_kept_cover_beats_a_low_res_store_one_but_not_a_sharp_one() {
-        let dir = tempfile::tempdir().unwrap();
-        let jpg = |name: &str, w: u32, h: u32| {
-            let p = dir.path().join(name);
-            image::RgbImage::new(w, h)
-                .save_with_format(&p, image::ImageFormat::Jpeg)
-                .unwrap();
-            p
-        };
-        let (small, big, kept) = (
-            jpg("small.jpg", 300, 450),
-            jpg("big.jpg", 600, 900),
-            jpg("kept.jpg", 600, 900),
-        );
-        let pick = |steam: &Option<PathBuf>, heroic: &Option<PathBuf>| {
-            best(steam.clone(), heroic.clone(), Some(kept.clone()), false)
-        };
-        let (s, b) = (Some(small), Some(big));
-        assert_eq!(pick(&s, &None), Some(kept.clone()));
-        assert_eq!(pick(&None, &s), Some(kept.clone()));
-        assert_eq!(pick(&b, &None), b);
-        assert_eq!(pick(&None, &b), b);
-    }
-
-    fn picture(w: u32, h: u32, negative: bool) -> Vec<u8> {
-        let img = image::RgbImage::from_fn(w, h, |x, y| {
-            let (u, v) = (x as f32 / w as f32, y as f32 / h as f32);
-            // Diagonal bands with a bright block, so it isn't flat and isn't symmetric.
-            let mut g = (((u + v) * 6.0).sin() * 90.0 + 128.0) as u8;
-            if u > 0.55 && v < 0.4 {
-                g = 250;
-            }
-            let g = if negative { 255 - g } else { g };
-            image::Rgb([g, g / 2, 255 - g])
-        });
-        let mut out = std::io::Cursor::new(vec![]);
-        img.write_to(&mut out, image::ImageFormat::Png).unwrap();
-        out.into_inner()
-    }
-
-    fn keep(h: &Path, name: &str, bytes: &[u8]) {
-        put(&dir(h).join(name), bytes);
-    }
-
-    #[test]
-    fn a_low_res_cover_is_replaced_by_a_bigger_grid_with_a_key() {
-        let home = tempfile::tempdir().unwrap();
-        let w = want(Some(7), None);
-        keep(home.path(), "steam-7.jpg", &picture(300, 450, false));
-        assert!(!needs_download(home.path(), &w, false), "no key, no lookup");
-        assert!(needs_download(home.path(), &w, true));
-        assert!(needs_cover(
-            home.path(),
-            cached(home.path(), &w).as_deref(),
-            &w,
-            true
-        ));
-        let grids: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
-        let new = picture(600, 900, false);
-        let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
-        let got = with_key(
-            home.path(),
-            std::slice::from_ref(&w),
-            &net(&[(GRID_JPG, &new)], &a),
-            &api(&[(GRIDS_7_SHARP, grids)], &b),
-        );
-        assert_eq!(got, 1);
-        // Only the big sizes are asked for, and Steam's own server isn't asked again.
-        assert_eq!(*b.borrow(), [format!("{GRIDS_7_SHARP} K")]);
-        assert_eq!(*a.borrow(), [GRID_JPG]);
-        assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), new);
-        assert!(!needs_download(home.path(), &w, true));
-    }
-
-    #[test]
-    fn a_low_res_gog_cover_is_upgraded_the_same_way() {
-        let home = tempfile::tempdir().unwrap();
-        let w = Want {
-            name: Some("Old Game".into()),
-            ..want(None, Some(3))
-        };
-        keep(home.path(), "gog-3.jpg", &picture(171, 241, false));
-        assert!(needs_download(home.path(), &w, true));
-        let search = "https://www.steamgriddb.com/api/v2/search/autocomplete/Old%20Game";
-        let hits: &[u8] = br#"{"data":[{"id":5,"name":"Old Game"}]}"#;
-        let grids = "https://www.steamgriddb.com/api/v2/grids/game/5?dimensions=600x900,660x930&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
-        let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
-        let new = picture(660, 930, false);
-        let got = with_key(
-            home.path(),
-            std::slice::from_ref(&w),
-            &net(&[(GRID_JPG, &new)], &RefCell::new(vec![])),
-            &api(&[(search, hits), (grids, list)], &RefCell::new(vec![])),
-        );
-        assert_eq!(got, 1);
-        assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), new);
-    }
-
-    #[test]
-    fn with_nothing_bigger_the_cover_stays_and_isnt_asked_again() {
-        let home = tempfile::tempdir().unwrap();
-        let w = want(Some(7), None);
-        let old = jpeg_sized(300, 450);
-        keep(home.path(), "steam-7.jpg", &old);
-        let empty: &[u8] = br#"{"data":[]}"#;
-        let got = with_key(
-            home.path(),
-            std::slice::from_ref(&w),
-            &net(&[], &RefCell::new(vec![])),
-            &api(&[(GRIDS_7_SHARP, empty)], &RefCell::new(vec![])),
-        );
-        assert_eq!(got, 0);
-        assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), old);
-        assert!(dir(home.path()).join("steam-7.sharp").exists());
-        assert!(!needs_download(home.path(), &w, true));
-        assert!(!needs_cover(
-            home.path(),
-            cached(home.path(), &w).as_deref(),
-            &w,
-            true
-        ));
-        // A newly saved key forgets it, so it gets another go.
-        forget_misses(home.path());
-        assert!(needs_download(home.path(), &w, true));
-    }
-
-    #[test]
-    fn a_lookup_that_got_no_answer_isnt_remembered() {
-        let home = tempfile::tempdir().unwrap();
-        let w = want(Some(7), None);
-        keep(home.path(), "steam-7.jpg", &jpeg_sized(300, 450));
-        let offline = |_: &str, _: &str| -> Got { Err(Lost::Failed) };
-        let got = with_key(
-            home.path(),
-            std::slice::from_ref(&w),
-            &net(&[], &RefCell::new(vec![])),
-            &offline,
-        );
-        assert_eq!(got, 0);
-        assert!(!dir(home.path()).join("steam-7.sharp").exists());
-        assert!(needs_download(home.path(), &w, true));
-    }
-
-    #[test]
-    fn covers_that_arent_low_res_tall_store_art_are_left_alone() {
-        let home = tempfile::tempdir().unwrap();
-        let h = home.path();
-        let cases: [(&str, Want, Vec<u8>); 3] = [
-            ("steam-7.jpg", want(Some(7), None), jpeg_sized(600, 900)),
-            ("steam-8.jpg", want(Some(8), None), jpeg_sized(460, 215)),
-            ("name-x.jpg", want(None, None), jpeg_sized(200, 300)),
-        ];
-        for (file, w, bytes) in &cases {
-            keep(h, file, bytes);
-            assert!(!is_low_res(h, w), "{file}");
-            // A wide header is upgraded under its own rule, not this one.
-            if !file.starts_with("steam-8") {
-                assert!(!needs_download(h, w, true), "{file}");
-            }
-        }
-        // One the player chose, and Heroic's own poster, aren't replaced either.
-        let pinned_w = want(Some(9), None);
-        keep(h, "steam-9.jpg", &jpeg_sized(300, 450));
-        keep(h, "steam-9.pinned", b"");
-        assert!(!needs_download(h, &pinned_w, true));
-        let heroic = Want {
-            url: Some("https://heroic/x.jpg".into()),
-            ..want(Some(10), None)
-        };
-        keep(
-            h,
-            &format!("{}.jpg", heroic.stem().unwrap()),
-            &jpeg_sized(300, 450),
-        );
-        assert!(!is_low_res(h, &heroic));
-    }
-
-    #[test]
-    fn the_best_voted_big_grid_replaces_a_low_res_cover() {
-        let home = tempfile::tempdir().unwrap();
-        let w = want(Some(7), None);
-        keep(home.path(), "steam-7.jpg", &jpeg_sized(300, 450));
-        let grids: &[u8] = br#"{"data":[
-            {"url":"https://cdn.steamgriddb.com/grid/b.png","score":9},
-            {"url":"https://cdn.steamgriddb.com/grid/a.jpg","score":3}]}"#;
-        let (top, other) = (picture(600, 900, true), picture(600, 900, false));
-        let got = with_key(
-            home.path(),
-            std::slice::from_ref(&w),
-            &net(
-                &[(GRID_PNG, &top), (GRID_JPG, &other)],
-                &RefCell::new(vec![]),
-            ),
-            &api(&[(GRIDS_7_SHARP, grids)], &RefCell::new(vec![])),
-        );
-        assert_eq!(got, 1);
-        assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), top);
     }
 }
