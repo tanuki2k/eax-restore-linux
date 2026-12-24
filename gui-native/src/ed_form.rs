@@ -382,6 +382,14 @@ pub enum Kind {
     Action,
     /// A field's name and what it's for, above rows that fill it in (a list).
     Label,
+    /// A config file's name, which can be renamed, and its Remove button.
+    FileHead,
+    /// A place to look for a file: its base folder and the path under it.
+    Place,
+    /// A heading that opens and closes the rows under it.
+    Fold,
+    /// The box and button that add a config file.
+    AddFile,
     /// A setting that follows another tab until someone asks for its own.
     Inherit,
     /// Plain explanation.
@@ -1252,6 +1260,78 @@ pub fn new_file(name: &str) -> Value {
     serde_json::json!({ "format": format_for(name), "locations": [format!("{place}:{name}")] })
 }
 
+/// Where a config file can be looked for, from the schema's pattern.
+fn location_bases(schema: &Value) -> Vec<String> {
+    let mut out: Vec<String> = schema
+        .pointer("/$defs/config_file/properties/locations/items/anyOf/0/pattern")
+        .and_then(Value::as_str)
+        .and_then(|p| p.strip_prefix("^("))
+        .and_then(|p| p.split("):").next())
+        .map(|g| g.split('|').map(String::from).collect())
+        .unwrap_or_default();
+    if out.is_empty() {
+        out = ["game_exe", "game_root", "prefix_documents"]
+            .map(String::from)
+            .to_vec();
+    }
+    out.push("prefix".into());
+    out
+}
+
+/// A place as "base:path", in its two halves.
+pub fn place_parts(item: &str) -> (&str, &str) {
+    item.split_once(':').unwrap_or(("", item))
+}
+
+/// How many settings change a config file.
+fn files_in_use(game: &Value, file: &str) -> usize {
+    ["audio_settings", "optional_settings"]
+        .iter()
+        .filter_map(|k| get_at(game, &path_of(&["game_config", k])).and_then(Value::as_array))
+        .flatten()
+        .filter(|s| {
+            s.pointer("/changes")
+                .and_then(Value::as_object)
+                .is_some_and(|c| c.contains_key(file))
+        })
+        .count()
+}
+
+/// Renames a config file in the list and in every setting that changes it. False when the name is empty, taken or
+/// unchanged, so the box goes back to the old name.
+pub fn rename_file(game: &mut Value, from: &str, to: &str) -> bool {
+    let to = to.trim();
+    let rekey = |m: &Map<String, Value>| -> Map<String, Value> {
+        m.iter()
+            .map(|(k, v)| {
+                (
+                    if k == from { to.to_string() } else { k.clone() },
+                    v.clone(),
+                )
+            })
+            .collect()
+    };
+    let taken = get_at(game, &path_of(&["game_config", "files", to])).is_some();
+    if to.is_empty() || to == from || taken {
+        return false;
+    }
+    if let Some(Value::Object(files)) = game.pointer_mut("/game_config/files") {
+        *files = rekey(files);
+    }
+    for k in ["audio_settings", "optional_settings"] {
+        if let Some(Value::Array(list)) = game.pointer_mut(&format!("/game_config/{k}")) {
+            for s in list {
+                if let Some(Value::Object(c)) = s.get_mut("changes") {
+                    if c.contains_key(from) {
+                        *c = rekey(c);
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
 /// The Game settings tab. The config files page is here; the two settings pages are still to come.
 pub fn game_rows(v: &View) -> Vec<Row> {
     let at = |k: &str| path_of(&["game_config", k]);
@@ -1306,9 +1386,29 @@ pub fn game_rows(v: &View) -> Vec<Row> {
         rows.push(note("No config files yet."));
     }
     let formats = file_formats(v.schema);
+    let bases = location_bases(v.schema);
     for name in &files {
         let base = ["game_config", "files", name.as_str()];
-        rows.push(heading(name, ""));
+        let field = |k: &str| path_of(&[base[0], base[1], base[2], k]);
+        // Each file is a card of its own.
+        let mut card = heading("", "");
+        card.boxed = true;
+        rows.push(card);
+        let ptr = pointer(&path_of(&base));
+        let used = files_in_use(v.game, name);
+        let mut head = Row::new(Kind::FileHead);
+        head.path = ptr.clone();
+        head.value = name.clone();
+        head.label = if v.confirm && v.confirm_path == ptr {
+            if used > 0 {
+                format!("Click again to remove ({used} used)")
+            } else {
+                "Click again to remove".into()
+            }
+        } else {
+            "Remove".into()
+        };
+        rows.push(head);
         let opts: Vec<(&str, &str, &str)> = formats
             .iter()
             .map(|f| (f.as_str(), f.as_str(), ""))
@@ -1316,8 +1416,7 @@ pub fn game_rows(v: &View) -> Vec<Row> {
         let mut format = v.choice(&[base[0], base[1], base[2], "format"], "Format", &opts);
         format.kind = Kind::Dropdown;
         rows.push(format);
-        let registry = get_at(v.game, &path_of(&[base[0], base[1], base[2], "format"]))
-            == Some(&Value::String("registry".into()));
+        let registry = get_at(v.game, &field("format")) == Some(&Value::String("registry".into()));
         let mut label = Row::new(Kind::Label);
         label.label = "Where to look".into();
         label.hint = if registry {
@@ -1327,21 +1426,33 @@ pub fn game_rows(v: &View) -> Vec<Row> {
         }
         .into();
         rows.push(label);
-        let list = [base[0], base[1], base[2], "locations"];
-        let places = get_at(v.game, &path_of(&list))
+        let list = field("locations");
+        let places = get_at(v.game, &list)
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
         for (i, p) in places.iter().enumerate() {
             let at = {
-                let mut x = path_of(&list);
+                let mut x = list.clone();
                 x.push(i.to_string());
                 x
             };
-            let mut r = Row::new(Kind::Source);
-            r.cols = 1;
+            let (b, rest) = place_parts(p.as_str().unwrap_or(""));
+            let mut r = Row::new(Kind::Place);
             r.path = pointer(&at);
-            r.value = p.as_str().unwrap_or("").into();
+            r.value = b.into();
+            r.value2 = rest.into();
+            r.options = bases
+                .iter()
+                .map(|x| Opt {
+                    id: x.clone(),
+                    title: x.clone(),
+                    help: String::new(),
+                    on: x == b,
+                    icon: -1,
+                    dot: 0,
+                })
+                .collect();
             r.error = error_for(v.errors, &r.path);
             r.edited = differs(v.game, v.saved, &at);
             r.index = i as i32;
@@ -1349,32 +1460,76 @@ pub fn game_rows(v: &View) -> Vec<Row> {
             rows.push(r);
         }
         let mut add = Row::new(Kind::Add);
-        add.path = pointer(&path_of(&list));
-        add.label = "+ Add a place".into();
+        add.path = pointer(&list);
+        add.label = "+ Add a place to look".into();
         rows.push(add);
-        let ptr = pointer(&path_of(&base));
-        let asked = v.confirm && v.confirm_path == ptr;
-        rows.push(action(
-            &base,
-            if asked {
-                "Click again to remove this file"
-            } else {
-                "Remove this file"
-            },
-            "remove",
-            true,
-        ));
+        let keys = ["if_missing", "all_locations", "crash_marker"];
+        let more = format!("{ptr}/more");
+        let set = keys.iter().any(|k| {
+            get_at(v.game, &field(k)).is_some_and(|x| !is_empty(x) && x != &Value::Bool(false))
+        });
+        let open = v.revealed.contains(&more) || set;
+        let mut fold = Row::new(Kind::Fold);
+        fold.path = more;
+        fold.label = if set {
+            "More options (some set)"
+        } else {
+            "More options"
+        }
+        .into();
+        // A fold with something set stays open; opening it by hand is remembered.
+        fold.value = if open { "open".into() } else { String::new() };
+        fold.placeholder = if set { "locked".into() } else { String::new() };
+        rows.push(fold);
+        if open {
+            let mut missing = v.choice(
+                &[base[0], base[1], base[2], "if_missing"],
+                "If the file isn't there",
+                &[
+                    ("", "Ask the player to start the game once", ""),
+                    ("skip", "Leave this file out", ""),
+                    ("create", "Create the file", ""),
+                ],
+            );
+            missing.kind = Kind::Dropdown;
+            rows.push(missing);
+            let second = places.len() > 1;
+            let every = get_at(v.game, &field("all_locations")) == Some(&Value::Bool(true));
+            let mut all = v.text(
+                Kind::Switch,
+                &[base[0], base[1], base[2], "all_locations"],
+                "Change every copy found",
+                if second {
+                    "Not just the first."
+                } else {
+                    "Needs a second place above."
+                },
+            );
+            all.value = if every { "true".into() } else { String::new() };
+            if !second && !every {
+                all.placeholder = "disabled".into();
+            }
+            all.edited = differs(v.game, v.saved, &field("all_locations"));
+            rows.push(all);
+            let mut marker = v.text(
+                Kind::Text,
+                &[base[0], base[1], base[2], "crash_marker"],
+                "Crash marker file",
+                "A crash leaves it behind, so the install removes it before editing.",
+            );
+            marker.max = 0;
+            rows.push(marker);
+        }
     }
-    rows.push(heading(
-        "Add a config file",
-        "The file's name, such as game.ini.",
-    ));
-    let mut adding = Row::new(Kind::Text);
+    // The box that adds a file sits under the cards, not in one.
+    rows.push(heading("", ""));
+    let mut adding = Row::new(Kind::AddFile);
     adding.path = "/adding".into();
-    adding.value = v.adding.into();
-    adding.placeholder = "File name, such as game.ini".into();
+    adding.value = v.adding.trim().into();
+    if !v.adding.trim().is_empty() && files.iter().any(|f| f == v.adding.trim()) {
+        adding.error = format!("{} is already in this profile.", v.adding.trim());
+    }
     rows.push(adding);
-    rows.push(action(&[], "Add the file", "add-file", false));
     rows
 }
 
@@ -1766,6 +1921,20 @@ pub fn choose(game: &mut Value, revealed: &mut HashSet<String>, path: &[String],
     match id {
         "reveal" | "own" => {
             revealed.insert(p);
+            return;
+        }
+        "hide" => {
+            revealed.remove(&p);
+            return;
+        }
+        // A place's base folder: the path after it stays.
+        b if b.starts_with("base=") => {
+            let item = get_at(game, path)
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let rest = place_parts(&item).1.to_string();
+            set_at(game, path, Value::String(format!("{}:{rest}", &b[5..])));
             return;
         }
         "same" => {
@@ -2454,12 +2623,17 @@ mod tests {
             .expect("a format row");
         assert_eq!(format.options.len(), 2);
         assert!(format.options[0].on);
-        let places: Vec<_> = rows.iter().filter(|r| r.kind == Kind::Source).collect();
+        let places: Vec<_> = rows.iter().filter(|r| r.kind == Kind::Place).collect();
         assert_eq!(places.len(), 2);
-        assert!(places[0].cols == 1 && !places[0].last && places[1].last);
+        assert!(!places[0].last && places[1].last);
+        assert_eq!(
+            (places[0].value.as_str(), places[0].value2.as_str()),
+            ("game_exe", "a.ini")
+        );
+        assert!(places[0].options.iter().any(|o| o.id == "prefix"));
         assert!(rows
             .iter()
-            .any(|r| r.kind == Kind::Action && r.value == "remove"));
+            .any(|r| r.kind == Kind::FileHead && r.label == "Remove"));
         // Asking to remove another file doesn't turn this button into a confirm.
         let v = View {
             confirm: true,
@@ -2467,10 +2641,44 @@ mod tests {
             ..v
         };
         let rows = game_rows(&v);
-        let remove = rows
+        let head = rows
             .iter()
-            .find(|r| r.value == "remove")
-            .expect("a remove row");
-        assert_eq!(remove.label, "Remove this file");
+            .find(|r| r.kind == Kind::FileHead)
+            .expect("a file row");
+        assert_eq!(head.label, "Remove");
+    }
+
+    #[test]
+    fn renaming_a_config_file_renames_it_in_the_settings_that_change_it() {
+        let mut g = json!({"game_config": {
+            "files": {"a.ini": {"format": "ini", "locations": ["game_exe:a.ini"]}, "b.ini": {"format": "ini", "locations": ["game_exe:b.ini"]}},
+            "audio_settings": [{"title": "t", "changes": {"a.ini": {"S": {"k": "1"}}}}]
+        }});
+        assert!(!rename_file(&mut g, "a.ini", "b.ini"), "taken");
+        assert!(!rename_file(&mut g, "a.ini", "  "), "empty");
+        assert!(rename_file(&mut g, "a.ini", " c.ini "));
+        let names: Vec<_> = g["game_config"]["files"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect();
+        assert_eq!(names, ["c.ini", "b.ini"]);
+        assert!(g["game_config"]["audio_settings"][0]["changes"]["c.ini"].is_object());
+        assert!(g["game_config"]["audio_settings"][0]["changes"]
+            .get("a.ini")
+            .is_none());
+    }
+
+    #[test]
+    fn picking_a_places_base_keeps_its_path() {
+        let mut g =
+            json!({"game_config": {"files": {"a.ini": {"locations": ["game_exe:q4base/a.ini"]}}}});
+        let path = path_of(&["game_config", "files", "a.ini", "locations", "0"]);
+        choose(&mut g, &mut HashSet::new(), &path, "base=prefix_documents");
+        assert_eq!(
+            g["game_config"]["files"]["a.ini"]["locations"][0],
+            "prefix_documents:q4base/a.ini"
+        );
     }
 }

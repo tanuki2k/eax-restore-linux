@@ -64,6 +64,10 @@ fn to_slint(r: &Row) -> FormRow {
             Kind::Patch => 14,
             Kind::Tick => 15,
             Kind::Label => 16,
+            Kind::FileHead => 17,
+            Kind::Place => 18,
+            Kind::Fold => 19,
+            Kind::AddFile => 20,
         },
         path: SharedString::from(r.path.as_str()),
         label: SharedString::from(r.label.as_str()),
@@ -495,6 +499,36 @@ pub fn install(app: &App) {
         let path = ed_form::from_pointer(&p);
         if is_patch(&path) {
             set_patch(&path, None, Some(&t), None);
+        } else if path.len() == 3 && path[0] == "game_config" && path[1] == "files" {
+            // The file's name box, left: the file and the settings that change it take the new name.
+            let from = path[2].clone();
+            if with_open(|o| ed_form::rename_file(&mut o.game, &from, &t)) == Some(true) {
+                if let Some(a) = weak.upgrade() {
+                    edited(&a, true);
+                }
+                return;
+            }
+            // Empty or taken: put the old name back in the box.
+            if let Some(a) = weak.upgrade() {
+                show(&a, true);
+            }
+            return;
+        } else if path.len() == 5 && path[0] == "game_config" && path[3] == "locations" {
+            // A place's path, under the base folder it already has.
+            let item = with_open(|o| {
+                ed_form::get_at(&o.game, &path)
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string()
+            })
+            .unwrap_or_default();
+            let base = match ed_form::place_parts(&item).0 {
+                "" => "game_exe",
+                b => b,
+            };
+            with_open(|o| {
+                ed_form::set_at(&mut o.game, &path, Value::String(format!("{base}:{t}")))
+            });
         } else {
             set_source(&path, None, Some(&t));
         }

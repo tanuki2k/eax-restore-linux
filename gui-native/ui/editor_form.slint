@@ -797,6 +797,132 @@ component FormRowView inherits Rectangle {
                 wrap: word-wrap;
             }
         }
+        if root.r.kind == 17: HorizontalLayout {
+            spacing: 8px;
+            TextField {
+                preferred-width: 320px;
+                max-width: 320px;
+                text: root.r.value;
+                committed(t) => {
+                    root.text2-edited(root.r.path, t);
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            Btn {
+                text: root.r.label;
+                kind: 2;
+                clicked => {
+                    root.choose(root.r.path, "remove");
+                }
+            }
+        }
+        if root.r.kind == 18: VerticalLayout {
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 6px;
+                Select {
+                    width: 230px;
+                    options: root.r.names;
+                    selected: root.r.selected;
+                    picked(i) => {
+                        root.choose(root.r.path, "base=" + root.r.options[i].id);
+                    }
+                }
+                TextField {
+                    horizontal-stretch: 1;
+                    text: root.r.value2;
+                    edited(t) => {
+                        root.text2-edited(root.r.path, t);
+                    }
+                }
+                if !(root.r.index == 0 && root.r.last): IconButton {
+                    icon: "M12 19V5M6 11l6-6 6 6";
+                    size: 15px;
+                    opacity: root.r.index == 0 ? 0.35 : 1;
+                    clicked => {
+                        if (root.r.index > 0) {
+                            root.shift(root.r.path, -1);
+                        }
+                    }
+                }
+                if !(root.r.index == 0 && root.r.last): IconButton {
+                    icon: "M12 5v14M6 13l6 6 6-6";
+                    size: 15px;
+                    opacity: root.r.last ? 0.35 : 1;
+                    clicked => {
+                        if (!root.r.last) {
+                            root.shift(root.r.path, 1);
+                        }
+                    }
+                }
+                IconButton {
+                    icon: "M6 6l12 12M18 6L6 18";
+                    size: 15px;
+                    clicked => {
+                        root.remove(root.r.path);
+                    }
+                }
+            }
+            if root.r.error != "": Text {
+                text: root.r.error;
+                color: Theme.red;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+        }
+        if root.r.kind == 19: Rectangle {
+            height: 21px;
+            Text {
+                text: (root.r.value == "open" ? "▼ " : "▶ ") + root.r.label;
+                color: Theme.mute;
+                font-size: 13px;
+                horizontal-alignment: left;
+                vertical-alignment: center;
+            }
+            TouchArea {
+                mouse-cursor: root.r.placeholder == "locked" ? default : pointer;
+                clicked => {
+                    if (root.r.placeholder != "locked") {
+                        root.choose(root.r.path, root.r.value == "open" ? "hide" : "reveal");
+                    }
+                }
+            }
+        }
+        if root.r.kind == 20: VerticalLayout {
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                TextField {
+                    preferred-width: 320px;
+                    max-width: 320px;
+                    text: root.r.value;
+                    placeholder: "File name, such as game.ini";
+                    edited(t) => {
+                        root.text-edited(root.r.path, t);
+                    }
+                    accepted(t) => {
+                        root.choose("", "add-file");
+                    }
+                }
+                Btn {
+                    text: "Add a config file";
+                    clicked => {
+                        root.choose("", "add-file");
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+            }
+            if root.r.error != "": Text {
+                text: root.r.error;
+                color: Theme.red;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+        }
         if root.r.kind == 13: Text {
             text: root.r.label;
             color: Theme.mute;
@@ -1070,7 +1196,7 @@ export component EditorFormPage inherits Rectangle {
                         for sec[si] in root.sections: sbox := Rectangle {
                             property <bool> wide: self.width >= 800px - 56px;
                             // A picker row has no title; it sits close above what it picks between.
-                            property <length> pad-top: sec.title == "" ? 20px : 24px;
+                            property <length> pad-top: sec.title == "" ? (sec.boxed ? 16px : 20px) : 24px;
                             property <length> pad-bottom: sec.title == "" ? 0px : 24px;
                             height: sec-lay.preferred-height + self.pad-top + self.pad-bottom;
                             sec-lay := HorizontalLayout {
@@ -1111,18 +1237,18 @@ export component EditorFormPage inherits Rectangle {
                                 }
                                 Rectangle {
                                     horizontal-stretch: 1;
-                                    max-width: sec.title == "" ? 4000px : 640px;
-                                    preferred-width: sec.title == "" ? 4000px : 640px;
+                                    max-width: sec.title == "" ? (sec.boxed ? 896px : 4000px) : 640px;
+                                    preferred-width: sec.title == "" ? (sec.boxed ? 896px : 4000px) : 640px;
                                     min-width: 0px;
                                     height: fields.preferred-height;
                                     // A store's own list sits in a panel, as on the web.
                                     border-radius: 10px;
                                     border-width: sec.boxed ? 1px : 0px;
                                     border-color: Theme.line;
-                                    background: sec.boxed ? Theme.panel : transparent;
+                                    background: sec.boxed && sec.title != "" ? Theme.panel : transparent;
                                     fields := VerticalLayout {
-                                    padding: sec.boxed ? 14px : 0px;
-                                    spacing: sec.boxed ? 6px : 18px;
+                                    padding: sec.boxed ? (sec.title == "" ? 16px : 14px) : 0px;
+                                    spacing: sec.boxed ? (sec.title == "" ? 16px : 6px) : 18px;
                                     alignment: start;
                                     if !sbox.wide && sec.title != "": VerticalLayout {
                                         spacing: 4px;
