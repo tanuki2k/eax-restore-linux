@@ -472,6 +472,7 @@ fn show_fill(a: &App) {
                 .any(|&i| f.rows[i].state == ed_pcgw::State::New),
         );
         a.set_ed_fill_can(shown.iter().any(|&i| f.ticked[i]));
+        a.set_ed_fill_count(shown.iter().filter(|&&i| f.ticked[i]).count() as i32);
         a.set_ed_fill_open(true);
     });
 }

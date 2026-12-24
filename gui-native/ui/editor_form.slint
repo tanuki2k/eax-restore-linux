@@ -66,12 +66,11 @@ export component PcgwDialog inherits Rectangle {
     in property <string> eax-notes;
     in property <bool> nothing-new;
     in property <bool> can;
+    in property <int> count;
     callback tick(int);
     callback apply();
     callback cancel();
     callback open-page();
-    // The two text columns: the dialog's width less its padding, the label column and the gaps.
-    property <length> text-w: (min(620px, root.width * 0.92) - 48px - 150px - 24px) / 2;
     background: #000000a0;
     TouchArea {
         scroll-event(e) => {
@@ -90,148 +89,214 @@ export component PcgwDialog inherits Rectangle {
             return reject;
         }
         Rectangle {
-            width: min(620px, root.width * 0.92);
+            width: min(640px, root.width * 0.92);
             height: lay.preferred-height;
             border-radius: 12px;
             border-width: 1px;
             border-color: Theme.line-strong;
             background: Theme.panel;
             lay := VerticalLayout {
-                padding: 24px;
-                spacing: 12px;
-                Text {
-                    text: root.title;
-                    color: Theme.text;
-                    font-size: 17px;
-                    font-weight: 600;
-                    wrap: word-wrap;
-                }
-                if root.by-name: Text {
-                    text: "This profile has no PCGamingWiki link, so the app looked the page up by the game's name.";
-                    color: Theme.mute;
-                    font-size: 14px;
-                    wrap: word-wrap;
-                }
+                // The title and where the page is, then what the wiki offers, then the way out.
                 VerticalLayout {
-                    HorizontalLayout {
-                        spacing: 12px;
-                        padding-bottom: 6px;
-                        Text {
-                            width: 150px;
-                            text: "";
-                        }
-                        Text {
-                            width: root.text-w;
-                            horizontal-alignment: left;
-                            text: "Now";
-                            color: Theme.mute;
-                            font-size: 12.5px;
-                            font-weight: 500;
-                        }
-                        Text {
-                            width: root.text-w;
-                            horizontal-alignment: left;
-                            text: "PCGamingWiki says";
-                            color: Theme.mute;
-                            font-size: 12.5px;
-                            font-weight: 500;
-                        }
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    padding-top: 22px;
+                    padding-bottom: 16px;
+                    spacing: 6px;
+                    Text {
+                        text: root.title;
+                        color: Theme.text;
+                        font-size: 17px;
+                        font-weight: 600;
+                        wrap: word-wrap;
                     }
-                    for r[i] in root.rows: VerticalLayout {
-                        Rectangle {
-                            height: 1px;
-                            background: Theme.line;
-                        }
-                        HorizontalLayout {
-                            padding-top: 8px;
-                            padding-bottom: 8px;
-                            spacing: 12px;
-                            Rectangle {
-                                width: 150px;
-                                opacity: r.state == 0 ? 1 : 0.55;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: start;
-                                    VerticalLayout {
-                                        alignment: start;
-                                        padding-top: 1px;
-                                        Rectangle {
-                                            width: 16px;
-                                            height: 16px;
-                                            border-radius: 4px;
-                                            border-width: r.ticked ? 0px : 1px;
-                                            border-color: Theme.line-strong;
-                                            background: r.ticked ? Theme.brass : transparent;
-                                            if r.ticked: Ico {
-                                                d: "M5 12l5 5 9-10";
-                                                color: Theme.on-accent;
-                                                weight: 2.5;
+                    if root.by-name: Text {
+                        text: "This profile has no PCGamingWiki link, so the app looked the page up by the game's name.";
+                        color: Theme.mute;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                }
+                ScrollView {
+                    height: min(body.preferred-height, root.height - 260px);
+                    body := VerticalLayout {
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        padding-bottom: 20px;
+                        alignment: start;
+                        // What the wiki has that the profile doesn't: one card each, ticked to take it.
+                        for r[i] in root.rows: VerticalLayout {
+                            if r.state == 0: Rectangle {
+                                height: card.preferred-height + 10px;
+                                Rectangle {
+                                    height: card.preferred-height;
+                                    border-radius: 8px;
+                                    border-width: 1px;
+                                    border-color: r.ticked ? Theme.brass-line : Theme.line;
+                                    background: r.ticked ? Theme.brass-bg : transparent;
+                                    card := VerticalLayout {
+                                        padding: 12px;
+                                        spacing: 8px;
+                                        HorizontalLayout {
+                                            spacing: 10px;
+                                            Rectangle {
+                                                width: 16px;
+                                                height: 16px;
+                                                y: (parent.height - self.height) / 2;
+                                                border-radius: 4px;
+                                                border-width: r.ticked ? 0px : 1px;
+                                                border-color: Theme.line-strong;
+                                                background: r.ticked ? Theme.brass : transparent;
+                                                if r.ticked: Ico {
+                                                    d: "M5 12l5 5 9-10";
+                                                    color: Theme.on-accent;
+                                                    weight: 2.5;
+                                                }
+                                            }
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                text: r.label;
+                                                color: Theme.text;
+                                                font-size: 14px;
+                                                font-weight: 600;
+                                                vertical-alignment: center;
+                                            }
+                                            Rectangle {
+                                                width: pill.preferred-width + 16px;
+                                                height: 20px;
+                                                y: (parent.height - self.height) / 2;
+                                                border-radius: 10px;
+                                                border-width: 1px;
+                                                border-color: Theme.brass-line;
+                                                pill := Text {
+                                                    text: "New";
+                                                    color: Theme.brass;
+                                                    font-size: 12px;
+                                                    horizontal-alignment: center;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                        }
+                                        VerticalLayout {
+                                            padding-left: 26px;
+                                            spacing: 8px;
+                                            VerticalLayout {
+                                                spacing: 2px;
+                                                Text {
+                                                    text: "On PCGamingWiki";
+                                                    color: Theme.mute;
+                                                    font-size: 12px;
+                                                }
+                                                Text {
+                                                    text: r.wiki;
+                                                    color: Theme.text;
+                                                    font-size: 14px;
+                                                    wrap: word-wrap;
+                                                }
+                                            }
+                                            VerticalLayout {
+                                                spacing: 2px;
+                                                Text {
+                                                    text: "In the profile now";
+                                                    color: Theme.mute;
+                                                    font-size: 12px;
+                                                }
+                                                Text {
+                                                    text: r.now == "" ? "Empty" : r.now;
+                                                    color: Theme.mute;
+                                                    font-size: 14px;
+                                                    wrap: word-wrap;
+                                                }
+                                            }
+                                            if r.ticked && root.check-date && r.label == "Release date": Text {
+                                                text: "Check the release date against a second source before you keep it.";
+                                                color: Theme.warn;
+                                                font-size: 12.5px;
+                                                wrap: word-wrap;
                                             }
                                         }
                                     }
-                                    Text {
-                                        text: r.label;
-                                        color: Theme.text;
-                                        font-size: 14px;
-                                    }
-                                }
-                                TouchArea {
-                                    mouse-cursor: r.state == 0 ? pointer : default;
-                                    clicked => {
-                                        if (r.state == 0) {
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
                                             root.tick(i);
                                         }
                                     }
                                 }
                             }
-                            Text {
-                                width: root.text-w;
-                                horizontal-alignment: left;
-                                text: r.now == "" ? "empty" : r.now;
-                                color: r.state == 0 ? Theme.text : Theme.mute;
-                                font-size: 14px;
-                                wrap: word-wrap;
+                        }
+                        if root.nothing-new: Text {
+                            text: "PCGamingWiki has nothing new for this profile.";
+                            color: Theme.mute;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                        // What needs no change, in one quiet line each.
+                        for r in root.rows: VerticalLayout {
+                            if r.state != 0: Rectangle {
+                                height: 30px;
+                                Text {
+                                    x: 2px;
+                                    text: r.label;
+                                    color: Theme.mute;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    x: 0px;
+                                    width: parent.width - 2px;
+                                    horizontal-alignment: right;
+                                    text: r.state == 1 ? "Already the same" : "Nothing listed";
+                                    color: Theme.dim;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                }
                             }
-                            Text {
-                                width: root.text-w;
-                                horizontal-alignment: left;
-                                text: r.state == 1 ? "Already the same" : r.state == 2 ? "Nothing listed" : r.wiki;
-                                color: r.state == 0 ? Theme.text : Theme.mute;
-                                font-size: 14px;
-                                wrap: word-wrap;
+                        }
+                        if root.eax != "": Rectangle {
+                            height: 10px;
+                        }
+                        if root.eax != "": Rectangle {
+                            height: eax-lay.preferred-height;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            background: Theme.panel2;
+                            eax-lay := VerticalLayout {
+                                padding: 12px;
+                                Text {
+                                    text: root.eax + (root.eax-notes != "" ? " " + root.eax-notes : "");
+                                    color: Theme.text;
+                                    font-size: 13px;
+                                    wrap: word-wrap;
+                                }
                             }
                         }
                     }
                 }
-                if root.check-date: Text {
-                    text: "Check the release date against a second source before you keep it.";
-                    color: Theme.mute;
-                    font-size: 14px;
-                    wrap: word-wrap;
-                }
-                if root.eax != "": Text {
-                    text: root.eax + (root.eax-notes != "" ? " " + root.eax-notes : "");
-                    color: Theme.text;
-                    font-size: 14px;
-                    wrap: word-wrap;
-                }
-                if root.nothing-new: Text {
-                    text: "PCGamingWiki has nothing new for this profile.";
-                    color: Theme.mute;
-                    font-size: 14px;
-                    wrap: word-wrap;
-                }
-                LinkText {
-                    text: "Open the page";
-                    clicked => {
-                        root.open-page();
-                    }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.line;
                 }
                 HorizontalLayout {
-                    alignment: end;
+                    padding: 16px;
+                    padding-left: 24px;
+                    padding-right: 24px;
                     spacing: 8px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        LinkText {
+                            x: 0px;
+                            y: (parent.height - self.height) / 2;
+                            width: 140px;
+                            text: "Open the page";
+                            clicked => {
+                                root.open-page();
+                            }
+                        }
+                    }
                     Btn {
-                        text: "Apply";
+                        text: root.count > 1 ? "Apply " + root.count : "Apply";
                         kind: 1;
                         disabled: !root.can;
                         clicked => {

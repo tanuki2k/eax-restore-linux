@@ -1894,6 +1894,7 @@ export component App inherits Window {
     in property <string> ed-fill-eax-notes;
     in property <bool> ed-fill-nothing-new;
     in property <bool> ed-fill-can;
+    in property <int> ed-fill-count;
     callback ed-fill-tick(int);
     callback ed-fill-apply();
     callback ed-fill-open-page();
@@ -3358,6 +3359,7 @@ export component App inherits Window {
         eax-notes: root.ed-fill-eax-notes;
         nothing-new: root.ed-fill-nothing-new;
         can: root.ed-fill-can;
+        count: root.ed-fill-count;
         tick(i) => {
             root.ed-fill-tick(i);
         }
