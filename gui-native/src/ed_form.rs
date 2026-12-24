@@ -384,6 +384,8 @@ pub enum Kind {
     Inherit,
     /// Plain explanation.
     Note,
+    /// A community patch: name and address on one line, what it does below.
+    Patch,
 }
 
 /// One card or chip of a Choice or Chips row.
@@ -409,6 +411,8 @@ pub struct Row {
     pub value: String,
     /// A source's address (its title is `value`).
     pub value2: String,
+    /// A patch's description.
+    pub value3: String,
     pub placeholder: String,
     pub error: String,
     pub edited: bool,
@@ -431,6 +435,7 @@ impl Row {
             hint: String::new(),
             value: String::new(),
             value2: String::new(),
+            value3: String::new(),
             placeholder: String::new(),
             error: String::new(),
             edited: false,
@@ -483,6 +488,32 @@ pub fn is_url(v: &str) -> bool {
     (v.starts_with("http://") || v.starts_with("https://"))
         && v.split_once("://")
             .is_some_and(|(_, rest)| !rest.is_empty() && !rest.contains(char::is_whitespace))
+}
+
+/// A patch's name, address and description.
+pub fn patch_parts(v: &Value) -> (String, String, String) {
+    let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    (s("title"), s("url"), s("description"))
+}
+
+/// A patch from its three boxes; an empty description is left out.
+pub fn patch_value(title: &str, url: &str, description: &str) -> Value {
+    let mut o = Map::new();
+    o.insert("title".into(), title.into());
+    o.insert("url".into(), url.into());
+    if !description.is_empty() {
+        o.insert("description".into(), description.into());
+    }
+    Value::Object(o)
+}
+
+/// What an empty new item of the list at `path` is: a patch is an object, a source a bare address.
+pub fn blank_item(path: &[String]) -> Value {
+    if path.last().is_some_and(|k| k == "patches") {
+        patch_value("", "", "")
+    } else {
+        Value::String(String::new())
+    }
 }
 
 /// A source's title and address: a bare address has no title.
@@ -561,6 +592,8 @@ pub struct View<'a> {
     pub revealed: &'a HashSet<String>,
     /// The store showing on the Stores tab: steam, gog or non_store.
     pub store: &'a str,
+    /// The list showing on the Patches tab: game, steam, gog or non_store.
+    pub pick: &'a str,
     /// Removing that store was asked for once; the button now asks to confirm.
     pub confirm: bool,
 }
@@ -1008,6 +1041,164 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
     rows
 }
 
+/// The patches in the list at `list`, each a row, then the link that adds one.
+fn patch_rows(v: &View, list: &[&str]) -> Vec<Row> {
+    let items = get_at(v.game, &path_of(list))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut rows = vec![];
+    for (i, item) in items.iter().enumerate() {
+        let (title, url, description) = patch_parts(item);
+        let mut at = path_of(list);
+        at.push(i.to_string());
+        let mut r = Row::new(Kind::Patch);
+        r.path = pointer(&at);
+        r.error = ["", "url", "title", "description"]
+            .iter()
+            .map(|k| {
+                let mut p = at.clone();
+                if !k.is_empty() {
+                    p.push((*k).into());
+                }
+                error_for(v.errors, &pointer(&p))
+            })
+            .filter(|e| !e.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        if r.error.is_empty() && !url.is_empty() && !is_url(&url) {
+            r.error = "Start with http:// or https:// and leave out spaces.".into();
+        }
+        r.value = title;
+        r.value2 = url;
+        r.value3 = description;
+        r.edited = differs(v.game, v.saved, &at);
+        r.index = i as i32;
+        r.last = i + 1 == items.len();
+        rows.push(r);
+    }
+    let mut add = Row::new(Kind::Add);
+    add.path = pointer(&path_of(list));
+    add.label = "Add a patch".into();
+    rows.push(add);
+    rows
+}
+
+/// The Patches tab: the game's own list, and a store's list that replaces it for that store.
+pub fn patches_rows(v: &View) -> Vec<Row> {
+    let sold: Vec<&str> = ["steam", "gog", "non_store"]
+        .into_iter()
+        .filter(|s| get_at(v.game, &path_of(&["stores", s])).is_some())
+        .collect();
+    let game_list = list_len(v.game, &["patches"]);
+    let pick = if v.pick != "game" && sold.contains(&v.pick) {
+        v.pick
+    } else {
+        "game"
+    };
+    let mut rows = vec![];
+    if !sold.is_empty() {
+        let mut tabs = Row::new(Kind::Tabs);
+        tabs.path = pointer(&path_of(&["patches"]));
+        let dot = |at: &[&str], key_prefix: &str| {
+            if v.errors.keys().any(|k| k.starts_with(key_prefix)) {
+                2
+            } else if differs(v.game, v.saved, &path_of(at)) {
+                1
+            } else {
+                0
+            }
+        };
+        tabs.options.push(Opt {
+            id: "game".into(),
+            title: "Every copy".into(),
+            help: game_list.to_string(),
+            on: pick == "game",
+            icon: -1,
+            dot: dot(&["patches"], "/patches"),
+        });
+        for s in &sold {
+            let own =
+                get_at(v.game, &path_of(&["stores", s, "patches"])).is_some_and(Value::is_array);
+            tabs.options.push(Opt {
+                id: (*s).into(),
+                title: store_name(s).into(),
+                help: if own {
+                    list_len(v.game, &["stores", s, "patches"]).to_string()
+                } else {
+                    "same".into()
+                },
+                on: pick == *s,
+                icon: -1,
+                dot: dot(&["stores", s, "patches"], &format!("/stores/{s}/patches")),
+            });
+        }
+        rows.push(tabs);
+    }
+    if pick == "game" {
+        rows.push(heading(
+            "Community patches",
+            "Fixes and mods worth trying with this game. The profile shows them to every player.",
+        ));
+        rows.extend(patch_rows(v, &["patches"]));
+        return rows;
+    }
+    let name = store_name(pick);
+    rows.push(heading(
+        &format!("Patches for {name}"),
+        &format!("Only {name} gets this list. It replaces the Every copy list for {name}."),
+    ));
+    let key = ["stores", pick, "patches"];
+    let own_list = get_at(v.game, &path_of(&key)).is_some_and(Value::is_array);
+    if own_list || v.revealed.contains(&pointer(&path_of(&key))) {
+        if own_list && list_len(v.game, &key) == 0 && game_list > 0 {
+            rows.push(note(&format!(
+                "No patches are shown for {name}, even though the list for every copy has some."
+            )));
+        }
+        rows.extend(patch_rows(v, &key));
+        rows.push(action(&key, "Use the same as Every copy", "same", false));
+    } else {
+        let titles: Vec<String> = get_at(v.game, &path_of(&["patches"]))
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .map(|p| patch_parts(p).0)
+                    .filter(|t| !t.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut r = Row::new(Kind::Inherit);
+        r.path = pointer(&path_of(&key));
+        r.label = "Community patches".into();
+        r.hint = format!(
+            "Same as Every copy: {}",
+            if titles.is_empty() {
+                "no patches yet".to_string()
+            } else {
+                titles.join(", ")
+            }
+        );
+        r.placeholder = format!("Change for {name}");
+        rows.push(r);
+        if game_list > 0 {
+            rows.push(action(
+                &key,
+                &format!("Show none for {name}"),
+                "none",
+                false,
+            ));
+        }
+    }
+    rows
+}
+
+fn list_len(game: &Value, keys: &[&str]) -> usize {
+    get_at(game, &path_of(keys))
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len)
+}
+
 /// A tab's rows as the web groups them: a title and what it's for, then the fields under it.
 pub fn sections(rows: Vec<Row>) -> Vec<(Row, Vec<Row>)> {
     let mut out: Vec<(Row, Vec<Row>)> = vec![];
@@ -1035,6 +1226,16 @@ pub fn choose(game: &mut Value, revealed: &mut HashSet<String>, path: &[String],
         "same" => {
             revealed.remove(&p);
             remove_at(game, path);
+            return;
+        }
+        "none" => {
+            // An empty list is an answer: this store shows no patches at all.
+            if let Some((last, parents)) = path.split_last() {
+                if let Some(Value::Object(o)) = parent_mut(game, parents) {
+                    o.insert(last.clone(), Value::Array(vec![]));
+                }
+            }
+            revealed.insert(p);
             return;
         }
         "add" => {
@@ -1339,6 +1540,7 @@ mod tests {
                 errors: &errors,
                 revealed,
                 store: "steam",
+                pick: "game",
                 confirm: false,
             })
             .iter()
@@ -1408,6 +1610,7 @@ mod tests {
                 errors: &errors,
                 revealed,
                 store,
+                pick: "game",
                 confirm: false,
             })
         };
@@ -1452,6 +1655,65 @@ mod tests {
         assert_eq!(typed(&p(&["stores", "steam", "id"]), " 77 "), json!(77));
         assert_eq!(typed(&p(&["stores", "steam", "id"]), "x7"), json!("x7"));
         assert_eq!(typed(&p(&["name"]), "77"), json!("77"));
+    }
+
+    #[test]
+    fn the_patches_tab_lists_a_games_patches_and_lets_a_store_replace_them() {
+        let mut game = json!({"name": "A", "patches": [{"title": "Fix", "url": "https://x.y"}],
+            "stores": {"steam": {"id": 1}}});
+        let saved = game.clone();
+        let (schema, errors) = (json!({}), HashMap::new());
+        let mut revealed = HashSet::new();
+        let rows = |game: &Value, revealed: &HashSet<String>, pick: &str| {
+            patches_rows(&View {
+                game,
+                saved: &saved,
+                schema: &schema,
+                errors: &errors,
+                revealed,
+                store: "steam",
+                pick,
+                confirm: false,
+            })
+        };
+        let all = rows(&game, &revealed, "game");
+        assert_eq!(all[0].kind, Kind::Tabs);
+        assert_eq!(all[0].options[0].help, "1");
+        assert_eq!(all[0].options[1].help, "same");
+        assert_eq!(all.iter().filter(|r| r.kind == Kind::Patch).count(), 1);
+        // A store with no list of its own follows the game's, and can show none.
+        let steam = rows(&game, &revealed, "steam");
+        assert_eq!(
+            steam.iter().find(|r| r.kind == Kind::Inherit).unwrap().hint,
+            "Same as Every copy: Fix"
+        );
+        choose(
+            &mut game,
+            &mut revealed,
+            &p(&["stores", "steam", "patches"]),
+            "none",
+        );
+        assert_eq!(game["stores"]["steam"]["patches"], json!([]));
+        assert!(rows(&game, &revealed, "steam")
+            .iter()
+            .any(|r| r.kind == Kind::Note));
+        choose(
+            &mut game,
+            &mut revealed,
+            &p(&["stores", "steam", "patches"]),
+            "same",
+        );
+        assert!(game["stores"]["steam"].get("patches").is_none());
+        // An empty description isn't written.
+        assert_eq!(
+            patch_value("T", "https://x.y", ""),
+            json!({"title": "T", "url": "https://x.y"})
+        );
+        assert_eq!(
+            blank_item(&p(&["patches"])),
+            json!({"title": "", "url": ""})
+        );
+        assert_eq!(blank_item(&p(&["sources"])), json!(""));
     }
 
     #[test]

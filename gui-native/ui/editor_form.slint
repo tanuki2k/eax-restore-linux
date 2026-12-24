@@ -21,6 +21,7 @@ export struct FormRow {
     hint: string,
     value: string,
     value2: string,
+    value3: string,
     placeholder: string,
     error: string,
     edited: bool,
@@ -168,6 +169,7 @@ component FormRowView inherits Rectangle {
     in property <FormRow> r;
     callback text-edited(string, string);
     callback text2-edited(string, string);
+    callback text3-edited(string, string);
     callback add(string);
     callback remove(string);
     callback shift(string, int);
@@ -543,6 +545,68 @@ component FormRowView inherits Rectangle {
                 }
             }
         }
+        if root.r.kind == 14: VerticalLayout {
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                TextField {
+                    horizontal-stretch: 1;
+                    text: root.r.value;
+                    placeholder: "Name";
+                    edited(t) => {
+                        root.text-edited(root.r.path, t);
+                    }
+                }
+                TextField {
+                    horizontal-stretch: 1.5;
+                    text: root.r.value2;
+                    placeholder: "Address";
+                    edited(t) => {
+                        root.text2-edited(root.r.path, t);
+                    }
+                }
+                IconButton {
+                    icon: "M12 19V5M6 11l6-6 6 6";
+                    size: 15px;
+                    opacity: root.r.index == 0 ? 0.35 : 1;
+                    clicked => {
+                        if (root.r.index > 0) {
+                            root.shift(root.r.path, -1);
+                        }
+                    }
+                }
+                IconButton {
+                    icon: "M12 5v14M6 13l6 6 6-6";
+                    size: 15px;
+                    opacity: root.r.last ? 0.35 : 1;
+                    clicked => {
+                        if (!root.r.last) {
+                            root.shift(root.r.path, 1);
+                        }
+                    }
+                }
+                IconButton {
+                    icon: "M6 6l12 12M18 6L6 18";
+                    size: 15px;
+                    clicked => {
+                        root.remove(root.r.path);
+                    }
+                }
+            }
+            TextArea {
+                text: root.r.value3;
+                placeholder: "What it does (optional)";
+                edited(t) => {
+                    root.text3-edited(root.r.path, t);
+                }
+            }
+            if root.r.error != "": Text {
+                text: root.r.error;
+                color: Theme.red;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+        }
         if root.r.kind == 13: Text {
             text: root.r.label;
             color: Theme.mute;
@@ -587,6 +651,7 @@ export component EditorFormPage inherits Rectangle {
     callback tab-clicked(int);
     callback text-edited(string, string);
     callback text2-edited(string, string);
+    callback text3-edited(string, string);
     callback add(string);
     callback remove(string);
     callback shift(string, int);
@@ -866,6 +931,9 @@ export component EditorFormPage inherits Rectangle {
                             }
                             text2-edited(p, t) => {
                                 root.text2-edited(p, t);
+                            }
+                            text3-edited(p, t) => {
+                                root.text3-edited(p, t);
                             }
                             add(p) => {
                                 root.add(p);

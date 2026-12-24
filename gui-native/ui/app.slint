@@ -1874,6 +1874,7 @@ export component App inherits Window {
     callback ed-form-tab-clicked(int);
     callback ed-form-text(string, string);
     callback ed-form-text2(string, string);
+    callback ed-form-text3(string, string);
     callback ed-form-add(string);
     callback ed-form-remove(string);
     callback ed-form-shift(string, int);
@@ -2370,6 +2371,9 @@ export component App inherits Window {
             }
             text2-edited(p, t) => {
                 root.ed-form-text2(p, t);
+            }
+            text3-edited(p, t) => {
+                root.ed-form-text3(p, t);
             }
             add(p) => {
                 root.ed-form-add(p);

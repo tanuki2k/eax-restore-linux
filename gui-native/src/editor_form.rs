@@ -24,6 +24,8 @@ struct Open {
     revealed: HashSet<String>,
     /// The store showing on the Stores tab, and whether removing it was asked for once already.
     store: &'static str,
+    /// The list showing on the Patches tab.
+    pick: &'static str,
     confirm: bool,
     tab: usize,
     /// Bumped by every edit, so a slow check that was overtaken can tell it is stale.
@@ -51,12 +53,14 @@ fn to_slint(r: &Row) -> FormRow {
             Kind::Action => 11,
             Kind::Inherit => 12,
             Kind::Note => 13,
+            Kind::Patch => 14,
         },
         path: SharedString::from(r.path.as_str()),
         label: SharedString::from(r.label.as_str()),
         hint: SharedString::from(r.hint.as_str()),
         value: SharedString::from(r.value.as_str()),
         value2: SharedString::from(r.value2.as_str()),
+        value3: SharedString::from(r.value3.as_str()),
         placeholder: SharedString::from(r.placeholder.as_str()),
         error: SharedString::from(r.error.as_str()),
         edited: r.edited,
@@ -96,6 +100,7 @@ fn view<'a>(o: &'a Open, errors: &'a std::collections::HashMap<String, String>) 
         errors,
         revealed: &o.revealed,
         store: o.store,
+        pick: o.pick,
         confirm: o.confirm,
     }
 }
@@ -113,6 +118,7 @@ fn rows_of(o: &Open) -> (Vec<Row>, &'static str) {
             "",
         ),
         Section::Stores => (ed_form::stores_rows(&view(o, &errors)), ""),
+        Section::Patches => (ed_form::patches_rows(&view(o, &errors)), ""),
         _ => (
             vec![],
             "This tab isn't in the native editor yet. Use the web editor for it for now; what you change here is kept.",
@@ -270,6 +276,7 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         problems: vec![],
                         revealed: HashSet::new(),
                         store: "steam",
+                        pick: "game",
                         confirm: false,
                         tab: 0,
                         asked: 0,
@@ -335,6 +342,26 @@ fn edited(a: &App, rows: bool) {
 
 fn with_open<R>(f: impl FnOnce(&mut Open) -> R) -> Option<R> {
     OPEN.with(|c| c.borrow_mut().as_mut().map(f))
+}
+
+/// Whether `path` is one patch of a patches list (the game's, or a store's).
+fn is_patch(path: &[String]) -> bool {
+    path.len() >= 2 && path[path.len() - 2] == "patches"
+}
+
+/// One of a patch's three boxes changed.
+fn set_patch(path: &[String], title: Option<&str>, url: Option<&str>, description: Option<&str>) {
+    with_open(|o| {
+        let (t, u, d) = ed_form::get_at(&o.game, path)
+            .map(ed_form::patch_parts)
+            .unwrap_or_default();
+        let item = ed_form::patch_value(
+            title.unwrap_or(&t),
+            url.unwrap_or(&u),
+            description.unwrap_or(&d),
+        );
+        ed_form::set_at(&mut o.game, path, item);
+    });
 }
 
 /// A source's title or address changed.
@@ -432,7 +459,9 @@ pub fn install(app: &App) {
     app.on_ed_form_text(move |p, t| {
         let path = ed_form::from_pointer(&p);
         // A source's title is edited through its item; every other field holds the text itself.
-        if path.first().is_some_and(|k| k == "sources") && path.len() == 2 {
+        if is_patch(&path) {
+            set_patch(&path, Some(&t), None, None);
+        } else if path.first().is_some_and(|k| k == "sources") && path.len() == 2 {
             set_source(&path, Some(&t), None);
         } else {
             with_open(|o| ed_form::set_at(&mut o.game, &path, ed_form::typed(&path, &t)));
@@ -443,7 +472,19 @@ pub fn install(app: &App) {
     });
     let weak = app.as_weak();
     app.on_ed_form_text2(move |p, t| {
-        set_source(&ed_form::from_pointer(&p), None, Some(&t));
+        let path = ed_form::from_pointer(&p);
+        if is_patch(&path) {
+            set_patch(&path, None, Some(&t), None);
+        } else {
+            set_source(&path, None, Some(&t));
+        }
+        if let Some(a) = weak.upgrade() {
+            edited(&a, false);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_form_text3(move |p, t| {
+        set_patch(&ed_form::from_pointer(&p), None, None, Some(&t));
         if let Some(a) = weak.upgrade() {
             edited(&a, false);
         }
@@ -451,11 +492,8 @@ pub fn install(app: &App) {
     let weak = app.as_weak();
     app.on_ed_form_add(move |p| {
         with_open(|o| {
-            ed_form::push_at(
-                &mut o.game,
-                &ed_form::from_pointer(&p),
-                Value::String(String::new()),
-            )
+            let path = ed_form::from_pointer(&p);
+            ed_form::push_at(&mut o.game, &path, ed_form::blank_item(&path))
         });
         if let Some(a) = weak.upgrade() {
             edited(&a, true);
@@ -486,6 +524,11 @@ pub fn install(app: &App) {
                     .find(|s| *s == &*id)
                     .unwrap_or(o.store);
                 o.confirm = false;
+            } else if p == "/patches" {
+                o.pick = ["game", "steam", "gog", "non_store"]
+                    .into_iter()
+                    .find(|s| *s == &*id)
+                    .unwrap_or(o.pick);
             } else if &*id == "remove" {
                 if o.confirm {
                     ed_form::remove_at(&mut o.game, &path);
