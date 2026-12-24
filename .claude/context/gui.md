@@ -59,7 +59,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
 - **Run:** `cd gui && cargo tauri dev` (needs `cargo install tauri-cli --version '^2'`
   and Node). The database is fetched on start, `EAX_RESTORE_GAME_DATABASE_FILE`
   names a file instead.
-- **Gates, as `.github/workflows/gui.yml` runs them** (frontend first, because the Rust build
+- **Gates** (no workflow runs these any more: CI builds `gui-native/` instead, and this GUI goes when it is retired; frontend first, because the Rust build
   embeds `gui/dist`): `cd gui && npm ci && npm run check && npm test && npm run build`, then
   `cd gui/src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
   && cargo test --locked`.

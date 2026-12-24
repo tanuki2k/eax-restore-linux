@@ -1,10 +1,11 @@
 name: GUI native
 
-# The Slint front end (gui-native/). Unlike gui.yml this also runs on dev, because Dev Build doesn't
-# check it yet. Its AppImage is only a workflow artifact to download and try: nightlies and
-# releases still ship the web GUI until the port reaches parity.
+# The Slint desktop app (gui-native/) and the backend it shares (gui-backend/). A push to dev
+# runs these checks in Dev Build, before it publishes the nightly. The AppImage built here is
+# only a workflow artifact to download and try.
 on:
   push:
+    branches-ignore: [dev]
     paths:
       - "gui-native/**"
       - "gui-backend/**"
@@ -22,7 +23,7 @@ permissions:
 
 jobs:
   gui-native:
-    # 22.04, so the AppImage runs on older glibc too (the web GUI's build does the same).
+    # 22.04, so the AppImage runs on older glibc too (Dev Build's does the same).
     runs-on: ubuntu-22.04
     defaults:
       run:
@@ -47,7 +48,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             gui-native/target
-          key: gui-native-${{ runner.os }}-${{ hashFiles('gui-native/Cargo.lock', 'core/Cargo.lock') }}
+            gui-backend/target
+          key: gui-native-${{ runner.os }}-${{ hashFiles('gui-native/Cargo.lock', 'gui-backend/Cargo.lock', 'core/Cargo.lock') }}
           restore-keys: gui-native-${{ runner.os }}-
 
       - name: Format
@@ -57,6 +59,19 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Tests
+        run: cargo test --locked
+
+      # What the window does besides drawing lives in gui-backend, where most of the tests are.
+      - name: Backend format
+        working-directory: gui-backend
+        run: cargo fmt --check
+
+      - name: Backend clippy
+        working-directory: gui-backend
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Backend tests
+        working-directory: gui-backend
         run: cargo test --locked
 
       - name: Build
