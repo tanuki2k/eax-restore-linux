@@ -1963,6 +1963,7 @@ export component App inherits Window {
     in-out property <string> place-error;
     callback open-place(string);
     callback open-releases();
+    callback open-support(int);
     callback clear-cache();
     // The Cache section was opened: its sizes are counted afresh, since downloads change them while the app runs.
     callback cache-opened();
@@ -3396,6 +3397,9 @@ export component App inherits Window {
                 place-error: root.place-error;
                 open-place(p) => {
                     root.open-place(p);
+                }
+                open-support(i) => {
+                    root.open-support(i);
                 }
                 open-releases => {
                     root.open-releases();

@@ -1843,6 +1843,12 @@ fn automatic_cover(weak: slint::Weak<App>) {
     });
 }
 
+/// The Support page's addresses, in the order of its cards: Ko-fi, then PayPal.
+const SUPPORT_PAGES: [&str; 2] = [
+    "https://ko-fi.com/tanuki2k",
+    "https://www.paypal.com/paypalme/tanuki2k",
+];
+
 static ED_COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The web editor's cover download (`fetchEditorCovers`): once a session, for the profiles with no cover on disk.
@@ -4958,6 +4964,13 @@ fn main() {
             });
         });
     });
+    app.on_open_support(|i| {
+        if let Some(url) = SUPPORT_PAGES.get(i.max(0) as usize) {
+            if let Err(why) = backend::folder::open_target(std::ffi::OsStr::new(url)) {
+                eprintln!("The page couldn't be opened: {why}");
+            }
+        }
+    });
     let weak = app.as_weak();
     app.on_open_releases(move || {
         let Some(a) = weak.upgrade() else { return };
@@ -5035,6 +5048,12 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_support_cards_open_the_two_accounts_over_https() {
+        assert_eq!(SUPPORT_PAGES[0], "https://ko-fi.com/tanuki2k");
+        assert_eq!(SUPPORT_PAGES[1], "https://www.paypal.com/paypalme/tanuki2k");
+    }
+
     #[test]
     fn a_muted_cover_is_the_colour_picture_over_a_grey_copy() {
         let red = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(

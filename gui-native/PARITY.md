@@ -121,3 +121,7 @@ Native: tick 16, icon 34, Game (stretches), Launcher 76, EAX status 96 (right-al
 ## Patches tab
 
 Each patch is a card with labelled Name, Address and "What it does" boxes (an official patch has Version in place of the description), and an Open button that opens the address in the browser, which the web doesn't have. A list that is empty says so above its Add link, and a store's own list is no longer boxed as a whole, so both tabs look alike. Everything else, the Every copy / store tabs, "same" lists and the Use the same link, follows the web.
+
+## Support
+
+A sixth Settings section, "Support" (a heart in the side list), with an intro line and two cards, Ko-fi (One-time tip) and PayPal (Donation), each with an Open button that opens the page in the browser. The web GUI has no such page, so this is native only. The addresses are fixed in `main.rs` (`SUPPORT_PAGES`), not passed from the page. The Open buttons weren't pressed in testing.
