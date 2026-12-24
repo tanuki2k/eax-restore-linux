@@ -682,19 +682,20 @@ component SettingView inherits VerticalLayout {
     }
     if root.item.files.length > 0: Rectangle {
         height: 24px;
-        TouchArea {
+        lbl := Text {
+            x: 0px;
+            text: (root.open ? "⌄ " : "› ") + "What it edits";
+            color: fold-ta.has-hover ? Theme.text : Theme.mute;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+        fold-ta := TouchArea {
+            x: 0px;
             width: lbl.preferred-width + 20px;
             mouse-cursor: pointer;
             clicked => {
                 root.open = !root.open;
             }
-        }
-        lbl := Text {
-            x: 0px;
-            text: (root.open ? "⌄ " : "› ") + "What it edits";
-            color: Theme.mute;
-            font-size: 14px;
-            vertical-alignment: center;
         }
     }
     if root.open: VerticalLayout {
