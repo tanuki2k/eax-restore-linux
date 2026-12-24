@@ -384,6 +384,8 @@ pub enum Kind {
     Inherit,
     /// Plain explanation.
     Note,
+    /// A tick box with its words; `value` is `true` when ticked and `placeholder` is `disabled` when it can't be.
+    Tick,
     /// A community patch: name and address on one line, what it does below.
     Patch,
 }
@@ -1204,6 +1206,347 @@ fn list_len(game: &Value, keys: &[&str]) -> usize {
         .map_or(0, Vec::len)
 }
 
+/// The tweaks in the order the schema lists them, so a tick keeps the file's order.
+pub const TWEAK_ORDER: [&str; 5] = [
+    "eax_unified",
+    "expand_audio_limits",
+    "com_registry_routing",
+    "limit_cpu_threads",
+    "directmusic",
+];
+
+fn tweak_words(name: &str) -> (&'static str, &'static str) {
+    match name {
+        "eax_unified" => (
+            "EAX Unified",
+            "Creative's package, for games that ask Windows for it.",
+        ),
+        "directmusic" => ("DirectMusic", "For games whose music is silent without it."),
+        "com_registry_routing" => (
+            "COM registry routing",
+            "For older games that ignore a dsound.dll in their folder.",
+        ),
+        "limit_cpu_threads" => (
+            "Limit to 8 CPU threads",
+            "For games that crash on bigger processors.",
+        ),
+        _ => (
+            "Expand audio limits",
+            "256 sounds at once at 48 kHz. Uses more of the processor.",
+        ),
+    }
+}
+
+fn ticked(game: &Value) -> Vec<String> {
+    list_of(game, &["install", "tweaks"])
+}
+
+/// False only when the game, and every store that says otherwise, is OpenAL. An unset API doesn't rule it out.
+fn uses_direct_sound(game: &Value) -> bool {
+    text_at(game, &["eax", "api"]) != "openal"
+        || ["steam", "gog", "non_store"]
+            .iter()
+            .any(|s| text_at(game, &["stores", s, "api"]) == "directsound3d")
+}
+
+fn tweak_row(v: &View, name: &str) -> Row {
+    let (title, help) = tweak_words(name);
+    let on = ticked(v.game).iter().any(|t| t == name);
+    let ds_only = name == "eax_unified" || name == "com_registry_routing";
+    let useless = ds_only && !uses_direct_sound(v.game);
+    let mut r = Row::new(Kind::Tick);
+    r.path = pointer(&path_of(&["install", "tweaks", name]));
+    r.label = title.into();
+    r.hint = if useless {
+        "Only for DirectSound3D games.".into()
+    } else {
+        help.into()
+    };
+    r.value = if on { "true".into() } else { String::new() };
+    // A tick that's already there can still be taken off.
+    if useless && !on {
+        r.placeholder = "disabled".into();
+    }
+    r.edited = tweak_differs(v.game, v.saved, name);
+    r
+}
+
+fn tweak_differs(game: &Value, saved: &Value, name: &str) -> bool {
+    ticked(game).iter().any(|t| t == name) != ticked(saved).iter().any(|t| t == name)
+}
+
+/// The Compatibility tab: extra Windows components, and workarounds.
+pub fn compat_rows(v: &View) -> Vec<Row> {
+    let mut rows = vec![heading(
+        "Dependencies",
+        "Extra Windows components added for the game.",
+    )];
+    rows.push(tweak_row(v, "eax_unified"));
+    rows.push(tweak_row(v, "directmusic"));
+    rows.push(heading(
+        "Workarounds",
+        "For games that ignore the new files, or crash.",
+    ));
+    rows.push(tweak_row(v, "com_registry_routing"));
+    rows.push(tweak_row(v, "limit_cpu_threads"));
+    rows.push(note(
+        "Ticked ones are offered to the player with Yes already chosen.",
+    ));
+    rows
+}
+
+/// What alsoft.ini keys take, as the web offers them.
+fn alsoft_choices(key: &str) -> &'static [&'static str] {
+    match key {
+        "boost" => &["0", "3", "6", "9", "12"],
+        "sources" => &["256", "512", "1024"],
+        "frequency" => &["22050", "44100", "48000", "96000"],
+        "resampler" => &[
+            "point",
+            "linear",
+            "spline",
+            "gaussian",
+            "bsinc12",
+            "fast_bsinc12",
+            "bsinc24",
+            "fast_bsinc24",
+        ],
+        _ => &[
+            "Generic",
+            "PaddedCell",
+            "Room",
+            "Bathroom",
+            "Livingroom",
+            "Stoneroom",
+            "Auditorium",
+            "ConcertHall",
+            "Cave",
+            "Arena",
+            "Hangar",
+            "CarpetedHallway",
+            "Hallway",
+            "StoneCorridor",
+            "Alley",
+            "Forest",
+            "City",
+            "Mountains",
+            "Quarry",
+            "Plain",
+            "ParkingLot",
+            "SewerPipe",
+            "Underwater",
+            "Drugged",
+            "Dizzy",
+            "Psychotic",
+        ],
+    }
+}
+
+/// The OpenAL Soft tab: the audio limit tweak, and the alsoft.ini values to offer.
+pub fn openal_rows(v: &View, cleared: bool) -> Vec<Row> {
+    let mut rows = vec![heading(
+        "Audio limits",
+        "For games that drop sounds in busy scenes.",
+    )];
+    rows.push(tweak_row(v, "expand_audio_limits"));
+    rows.push(heading(
+        "Overrides",
+        "Changes to alsoft.ini. Leave a row on Default unless this game needs it.",
+    ));
+    let mut any = false;
+    for (group, key, title, help) in [
+        (
+            "reverb",
+            "boost",
+            "Reverb boost",
+            "Louder or quieter reverb, in decibels.",
+        ),
+        (
+            "general",
+            "sources",
+            "Sounds at once",
+            "Raise it if sounds cut out in busy scenes.",
+        ),
+        (
+            "general",
+            "frequency",
+            "Sample rate",
+            "Set it if the game sounds too high or too low.",
+        ),
+        (
+            "general",
+            "default-reverb",
+            "Default reverb",
+            "Used where the game doesn't pick one.",
+        ),
+        (
+            "general",
+            "resampler",
+            "Resampler",
+            "Better ones sound cleaner and use more of the processor.",
+        ),
+    ] {
+        let keys = ["install", "alsoft_ini", group, key];
+        let current = text_at(v.game, &keys);
+        any |= !current.is_empty();
+        let known = alsoft_choices(key);
+        let mut r = text_row(
+            v.game,
+            v.saved,
+            v.schema,
+            v.errors,
+            Kind::Dropdown,
+            &keys,
+            title,
+            help,
+            "",
+        );
+        // Label and hint on the left, the drop-down on the right, as the web lays these out.
+        r.cols = 2;
+        // A value that isn't one of the known choices stays selectable, so opening a profile never changes it.
+        let mut opts = vec![("", "Default")];
+        opts.extend(known.iter().map(|k| (*k, *k)));
+        if !current.is_empty() && !known.contains(&current.as_str()) {
+            opts.push((current.as_str(), current.as_str()));
+        }
+        r.options = opts
+            .iter()
+            .map(|(id, t)| Opt {
+                id: (*id).into(),
+                title: (*t).into(),
+                help: String::new(),
+                on: current == *id,
+                icon: -1,
+                dot: 0,
+            })
+            .collect();
+        rows.push(r);
+    }
+    let keys = ["install", "alsoft_verified"];
+    let mut checked = v.text(
+        Kind::Switch,
+        &keys,
+        "Checked in the game",
+        if any {
+            "Unchecked values are only offered to players who ask for them."
+        } else {
+            "Change a value above first."
+        },
+    );
+    let on = get_at(v.game, &path_of(&keys)) == Some(&Value::Bool(true));
+    checked.value = if any && on {
+        "true".into()
+    } else {
+        String::new()
+    };
+    if !any {
+        checked.placeholder = "disabled".into();
+    }
+    checked.edited = differs(v.game, v.saved, &path_of(&keys));
+    rows.push(checked);
+    if cleared {
+        rows.push(note(
+            "The alsoft.ini values changed, so they're marked not verified.",
+        ));
+    }
+    rows
+}
+
+/// The tabs that hold what has changed since the last save. One list of tweaks is ticked on two tabs, and a store's
+/// patches live on a third, so each piece is compared on its own.
+pub fn changed_sections(game: &Value, saved: &Value) -> Vec<Section> {
+    let mut out = vec![];
+    let mut mark = |s: Section| {
+        if !out.contains(&s) {
+            out.push(s);
+        }
+    };
+    let keys: HashSet<&String> = [game, saved]
+        .iter()
+        .filter_map(|v| v.as_object())
+        .flat_map(|m| m.keys())
+        .collect();
+    for k in keys {
+        if matches!(k.as_str(), "install" | "stores" | "patches") {
+            continue;
+        }
+        let path = vec![k.clone()];
+        if differs(game, saved, &path) {
+            mark(section_of(&path));
+        }
+    }
+    if differs(game, saved, &path_of(&["patches"])) {
+        mark(Section::Patches);
+    }
+    let without_patches = |v: &Value| {
+        let mut v = v.clone();
+        if let Some(Value::Object(stores)) = v.get_mut("stores") {
+            for s in stores.values_mut() {
+                if let Value::Object(o) = s {
+                    o.remove("patches");
+                }
+            }
+        }
+        v
+    };
+    if differs(
+        &without_patches(game),
+        &without_patches(saved),
+        &path_of(&["stores"]),
+    ) {
+        mark(Section::Stores);
+    }
+    for s in ["steam", "gog", "non_store"] {
+        if differs(game, saved, &path_of(&["stores", s, "patches"])) {
+            mark(Section::Patches);
+        }
+    }
+    for t in TWEAK_ORDER {
+        if tweak_differs(game, saved, t) {
+            mark(if t == "expand_audio_limits" {
+                Section::Openal
+            } else {
+                Section::Compat
+            });
+        }
+    }
+    for k in ["alsoft_ini", "alsoft_verified"] {
+        if differs(game, saved, &path_of(&["install", k])) {
+            mark(Section::Openal);
+        }
+    }
+    out
+}
+
+/// Ticks or unticks one tweak, keeping the schema's order.
+fn toggle_tweak(game: &mut Value, name: &str) {
+    let mut next = ticked(game);
+    match next.iter().position(|t| t == name) {
+        Some(i) => {
+            next.remove(i);
+        }
+        None => next.push(name.to_string()),
+    }
+    next.sort_by_key(|t| {
+        TWEAK_ORDER
+            .iter()
+            .position(|o| o == t)
+            .unwrap_or(usize::MAX)
+    });
+    set_at(
+        game,
+        &path_of(&["install", "tweaks"]),
+        serde_json::json!(next),
+    );
+}
+
+/// Puts one tweak back as it was when last saved.
+pub fn revert_tweak(game: &mut Value, saved: &Value, name: &str) {
+    if tweak_differs(game, saved, name) {
+        toggle_tweak(game, name);
+    }
+}
+
 /// A tab's rows as the web groups them: a title and what it's for, then the fields under it.
 pub fn sections(rows: Vec<Row>) -> Vec<(Row, Vec<Row>)> {
     let mut out: Vec<(Row, Vec<Row>)> = vec![];
@@ -1261,6 +1604,24 @@ pub fn choose(game: &mut Value, revealed: &mut HashSet<String>, path: &[String],
         _ => {}
     }
     let keys: Vec<&str> = path.iter().map(String::as_str).collect();
+    if id == "toggle" {
+        if let ["install", "tweaks", name] = keys.as_slice() {
+            toggle_tweak(game, name);
+        } else {
+            // Any switch: on writes true, off leaves the key out, as the web does.
+            let on = get_at(game, path) == Some(&Value::Bool(true));
+            set_at(
+                game,
+                path,
+                if on {
+                    Value::String(String::new())
+                } else {
+                    Value::Bool(true)
+                },
+            );
+        }
+        return;
+    }
     match keys.as_slice() {
         ["eax", "versions"] => {
             let mut list = list_of(game, &["eax", "versions"]);
@@ -1272,19 +1633,6 @@ pub fn choose(game: &mut Value, revealed: &mut HashSet<String>, path: &[String],
             }
             list.sort();
             set_at(game, path, serde_json::json!(list));
-        }
-        ["eax", "built_in"] => {
-            let on = get_at(game, path) == Some(&Value::Bool(true));
-            // Off leaves the key out, as the web does.
-            set_at(
-                game,
-                path,
-                if on {
-                    Value::String(String::new())
-                } else {
-                    Value::Bool(true)
-                },
-            );
         }
         _ => set_at(game, path, Value::String(id.to_string())),
     }
@@ -1719,6 +2067,123 @@ mod tests {
             json!({"title": "", "url": ""})
         );
         assert_eq!(blank_item(&p(&["sources"])), json!(""));
+    }
+
+    #[test]
+    fn tweaks_keep_the_schemas_order_and_the_order_matches_the_schema_file() {
+        let schema: Value = serde_json::from_str(include_str!("../../data/schema.json")).unwrap();
+        let listed: Vec<&str> = schema["properties"]["install"]["properties"]["tweaks"]["items"]
+            ["enum"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(listed, TWEAK_ORDER);
+        let mut game = json!({});
+        choose(
+            &mut game,
+            &mut HashSet::new(),
+            &p(&["install", "tweaks", "directmusic"]),
+            "toggle",
+        );
+        choose(
+            &mut game,
+            &mut HashSet::new(),
+            &p(&["install", "tweaks", "eax_unified"]),
+            "toggle",
+        );
+        assert_eq!(
+            game["install"]["tweaks"],
+            json!(["eax_unified", "directmusic"])
+        );
+        let saved = json!({"install": {"tweaks": ["directmusic"]}});
+        revert_tweak(&mut game, &saved, "eax_unified");
+        assert_eq!(game["install"]["tweaks"], json!(["directmusic"]));
+    }
+
+    #[test]
+    fn any_switch_writes_true_and_off_leaves_the_key_out() {
+        let mut game = json!({"stores": {"steam": {}}});
+        let path = p(&["stores", "steam", "delisted"]);
+        choose(&mut game, &mut HashSet::new(), &path, "toggle");
+        assert_eq!(game["stores"]["steam"]["delisted"], json!(true));
+        choose(&mut game, &mut HashSet::new(), &path, "toggle");
+        assert!(game["stores"]["steam"].get("delisted").is_none());
+    }
+
+    #[test]
+    fn a_change_marks_the_tab_that_holds_it() {
+        let saved = json!({"name": "A", "stores": {"steam": {"id": 1}},
+            "install": {"tweaks": ["directmusic"]}});
+        let mut game = saved.clone();
+        assert!(changed_sections(&game, &saved).is_empty());
+        set_at(
+            &mut game,
+            &p(&["stores", "steam", "patches"]),
+            json!([{"title": "T", "url": "https://x.y"}]),
+        );
+        assert_eq!(changed_sections(&game, &saved), [Section::Patches]);
+        toggle_tweak(&mut game, "expand_audio_limits");
+        set_at(
+            &mut game,
+            &p(&["install", "alsoft_ini", "reverb", "boost"]),
+            json!("6"),
+        );
+        toggle_tweak(&mut game, "limit_cpu_threads");
+        let got = changed_sections(&game, &saved);
+        assert!(
+            got.contains(&Section::Openal)
+                && got.contains(&Section::Compat)
+                && !got.contains(&Section::Stores)
+        );
+    }
+
+    #[test]
+    fn the_openal_tab_keeps_an_unknown_value_and_a_check_needs_a_value() {
+        let game = json!({"install": {"alsoft_ini": {"general": {"frequency": "44100", "resampler": "mine"}}}});
+        let (schema, errors, revealed) = (json!({}), HashMap::new(), HashSet::new());
+        let rows = openal_rows(
+            &View {
+                game: &game,
+                saved: &game,
+                schema: &schema,
+                errors: &errors,
+                revealed: &revealed,
+                store: "steam",
+                pick: "game",
+                confirm: false,
+            },
+            false,
+        );
+        let resampler = rows.iter().find(|r| r.label == "Resampler").unwrap();
+        assert!(resampler.options.iter().any(|o| o.id == "mine" && o.on));
+        let checked = rows
+            .iter()
+            .find(|r| r.label == "Checked in the game")
+            .unwrap();
+        assert_ne!(checked.placeholder, "disabled");
+        let empty = json!({});
+        let rows = openal_rows(
+            &View {
+                game: &empty,
+                saved: &empty,
+                schema: &schema,
+                errors: &errors,
+                revealed: &revealed,
+                store: "steam",
+                pick: "game",
+                confirm: false,
+            },
+            false,
+        );
+        assert_eq!(
+            rows.iter()
+                .find(|r| r.label == "Checked in the game")
+                .unwrap()
+                .placeholder,
+            "disabled"
+        );
     }
 
     #[test]

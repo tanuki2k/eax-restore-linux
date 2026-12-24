@@ -53,6 +53,10 @@ bar with an edit dot and a red problem dot, a problems strip that expands, and t
 - **Patches tab:** the game's list ("Every copy") and a store's own list that replaces it, with the web's "same as
 Every copy", "Change for" and "Show none for" choices. Each patch has a name, an address and an optional description,
 and can move or be removed. Official patches (Sideloaded) are not here yet.
+- **Compatibility and OpenAL Soft tabs:** the five tweaks as tick cards (the two DirectSound-only ones are greyed out
+  for an OpenAL game, unless already ticked), the five alsoft.ini drop-downs with the web's choices (an unknown value
+  stays selectable), and "Checked in the game", which clears itself when a value changes. A tab's edit dot now follows
+  what changed on it, so a patch edit no longer lights Stores.
 - **Audio middleware** is a drop-down.
-- **Not yet:** the other three tabs (they say so), the side preview and JSON view, move to drafts or database, delete,
+- **Not yet:** Game settings, the last tab (they say so), the side preview and JSON view, move to drafts or database, delete,
   the cover picker, the rebuild frame, Submit.

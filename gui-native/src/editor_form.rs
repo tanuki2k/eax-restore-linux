@@ -27,6 +27,8 @@ struct Open {
     /// The list showing on the Patches tab.
     pick: &'static str,
     confirm: bool,
+    /// An OpenAL Soft value changed, so "checked in the game" was cleared.
+    cleared: bool,
     tab: usize,
     /// Bumped by every edit, so a slow check that was overtaken can tell it is stale.
     asked: u64,
@@ -54,6 +56,7 @@ fn to_slint(r: &Row) -> FormRow {
             Kind::Inherit => 12,
             Kind::Note => 13,
             Kind::Patch => 14,
+            Kind::Tick => 15,
         },
         path: SharedString::from(r.path.as_str()),
         label: SharedString::from(r.label.as_str()),
@@ -119,6 +122,8 @@ fn rows_of(o: &Open) -> (Vec<Row>, &'static str) {
         ),
         Section::Stores => (ed_form::stores_rows(&view(o, &errors)), ""),
         Section::Patches => (ed_form::patches_rows(&view(o, &errors)), ""),
+        Section::Compat => (ed_form::compat_rows(&view(o, &errors)), ""),
+        Section::Openal => (ed_form::openal_rows(&view(o, &errors), o.cleared), ""),
         _ => (
             vec![],
             "This tab isn't in the native editor yet. Use the web editor for it for now; what you change here is kept.",
@@ -129,19 +134,9 @@ fn rows_of(o: &Open) -> (Vec<Row>, &'static str) {
 /// Whether a tab holds an edit, or a problem, to flag on its label.
 fn tab_flags(o: &Open) -> Vec<(bool, bool)> {
     let mut edited = [false; 7];
-    let mut keys: Vec<&String> = o
-        .game
-        .as_object()
-        .map(|m| m.keys().collect())
-        .unwrap_or_default();
-    keys.extend(o.saved.as_object().map(|m| m.keys()).into_iter().flatten());
-    for k in keys {
-        let path = vec![k.clone()];
-        if ed_form::differs(&o.game, &o.saved, &path) {
-            edited[SECTIONS
-                .iter()
-                .position(|s| s.0 == ed_form::section_of(&path))
-                .unwrap_or(0)] = true;
+    for section in ed_form::changed_sections(&o.game, &o.saved) {
+        if let Some(i) = SECTIONS.iter().position(|s| s.0 == section) {
+            edited[i] = true;
         }
     }
     let mut problem = [false; 7];
@@ -279,6 +274,7 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         store: "steam",
                         pick: "game",
                         confirm: false,
+                        cleared: false,
                         tab: 0,
                         asked: 0,
                     });
@@ -540,6 +536,16 @@ pub fn install(app: &App) {
             } else {
                 o.confirm = false;
                 ed_form::choose(&mut o.game, &mut o.revealed, &path, &id);
+                // Changing a value means the old check no longer covers it.
+                let verified = ed_form::path_of(&["install", "alsoft_verified"]);
+                if path.get(1).is_some_and(|k| k == "alsoft_ini")
+                    && ed_form::get_at(&o.game, &verified) == Some(&Value::Bool(true))
+                {
+                    ed_form::remove_at(&mut o.game, &verified);
+                    o.cleared = true;
+                } else if path.get(1).is_some_and(|k| k == "alsoft_verified") {
+                    o.cleared = false;
+                }
             }
         });
         if let Some(a) = weak.upgrade() {
@@ -549,7 +555,17 @@ pub fn install(app: &App) {
     let weak = app.as_weak();
     app.on_ed_form_undo(move |p| {
         with_open(|o| {
-            ed_form::revert_at(&mut o.game, &o.saved.clone(), &ed_form::from_pointer(&p))
+            let path = ed_form::from_pointer(&p);
+            let saved = o.saved.clone();
+            match path
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .as_slice()
+            {
+                ["install", "tweaks", name] => ed_form::revert_tweak(&mut o.game, &saved, name),
+                _ => ed_form::revert_at(&mut o.game, &saved, &path),
+            }
         });
         if let Some(a) = weak.upgrade() {
             edited(&a, true);
