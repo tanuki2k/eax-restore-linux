@@ -152,7 +152,8 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   on stdin, and never goes to the window (`get_art_key` returns a bool). It looks up by Steam id, and by
   exact name only for games with no Steam id. A header kept as the cover gets a `<stem>.wide` marker so a key
   set later can replace it; an empty answer waits a week. A tall store-id cover under 600px wide (`is_low_res`) gets one more
-  lookup with a key, asking only for the 600+ sizes, and is replaced only by a bigger grid; `<stem>.sharp` marks the try for a
+  lookup with a key, asking only for the 600+ sizes, and is replaced only by a bigger grid that `looks_alike` the old cover (grey-level correlation at 32×48, `ALIKE` 0.45,
+  top `COMPARED` grids by votes; the top vote is often fan art); `<stem>.sharp` marks the try for a
   week, and a pinned or Heroic cover is never touched. List mode shows Steam's own 32×32 icon
   (`art::icon_for`) beside the name, else the cover.
 - **Themes** (`lib/themes.ts` is the data, `lib/themes.css` one `:root[data-theme]` block per theme, `lib/theme.ts` the

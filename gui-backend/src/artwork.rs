@@ -9,7 +9,8 @@
 //! gets the gradient cover.
 //!
 //! With a SteamGridDB key, a kept cover that is tall but low-res (under 600px wide, as many GOG and older Steam ones
-//! are) is looked up once more for a bigger grid and replaced only by one; the old cover stays when there isn't one.
+//! are) is looked up once more for a bigger grid and replaced only by one that is the same picture (a community grid
+//! is often a fan poster instead); the old cover stays when there isn't one.
 //!
 //! The Library and the Profile Editor share all of it, so both decide the same
 //! way what needs a download.
@@ -153,6 +154,11 @@ const LOOKUP: &[u8] = b"2";
 const RETRY_OTHER: Duration = Duration::from_secs(7 * 24 * 3600);
 /// A tall cover narrower than this is low-res: SteamGridDB's own tall grids start at 600 wide.
 const SHARP_WIDTH: u32 = 600;
+/// How alike (0 to 1, by correlation of the pictures shrunk to 32x48) a grid must be to the cover it would replace.
+/// Hand-checked on 38 pairs: the same art scored from 0.37 up (most above 0.6), a different poster 0.22 or less.
+const ALIKE: f64 = 0.45;
+/// How many of a game's best-voted grids are compared, best first, before it gives up.
+const COMPARED: usize = 6;
 /// What a "looked for a sharper one" marker holds; a different value from a later lookup makes it ignored.
 const SHARP: &[u8] = b"1";
 
@@ -333,6 +339,35 @@ fn sharper_due(home: &Path, w: &Want, has_key: bool) -> bool {
         .ok()
         .filter(|_| fs::read(&marker).is_ok_and(|b| b == SHARP));
     tried.is_none_or(|t| SystemTime::now().duration_since(t).unwrap_or_default() > RETRY_OTHER)
+}
+
+/// Whether two pictures are the same cover, one maybe bigger or cropped a little: their grey levels, shrunk to the same
+/// size, move together. Anything that won't decode is not alike.
+fn looks_alike(a: &[u8], b: &[u8]) -> bool {
+    use image::imageops::FilterType::Triangle;
+    let small = |bytes: &[u8]| {
+        let img = image::load_from_memory(bytes).ok()?;
+        let grey = img.resize_exact(32, 48, Triangle).to_luma8();
+        Some(
+            grey.into_raw()
+                .into_iter()
+                .map(f64::from)
+                .collect::<Vec<_>>(),
+        )
+    };
+    let (Some(a), Some(b)) = (small(a), small(b)) else {
+        return false;
+    };
+    let n = a.len() as f64;
+    let (ma, mb) = (a.iter().sum::<f64>() / n, b.iter().sum::<f64>() / n);
+    let (mut cov, mut va, mut vb) = (0.0, 0.0, 0.0);
+    for (x, y) in a.iter().zip(&b) {
+        cov += (x - ma) * (y - mb);
+        va += (x - ma).powi(2);
+        vb += (y - mb).powi(2);
+    }
+    // A flat picture has nothing to compare.
+    va > 0.0 && vb > 0.0 && cov / (va * vb).sqrt() >= ALIKE
 }
 
 fn is_image(b: &[u8]) -> bool {
@@ -523,19 +558,30 @@ fn sgdb_grids(
     grids_at(format!("{SGDB}/grids/game/{id}{query}"))
 }
 
-/// The best-scored tall cover from SteamGridDB.
+/// The best-scored tall cover from SteamGridDB. With `like`, the cover being replaced: the best-scored grid that looks
+/// like it instead (checked on the small preview when there is one), since the top vote is often a different poster.
 fn sgdb_cover(
     w: &Want,
     key: &str,
     auth: GetAuth,
     image: &dyn Fn(&str) -> Option<Vec<u8>>,
     failed: &Cell<bool>,
-    sharp_only: bool,
+    like: Option<&[u8]>,
 ) -> Option<Vec<u8>> {
-    let best = sgdb_grids(w, key, auth, failed, sharp_only)?
-        .into_iter()
-        .next()?;
-    image(&best.url).filter(|b| is_image(b))
+    let grids = sgdb_grids(w, key, auth, failed, like.is_some())?;
+    let Some(current) = like else {
+        return image(&grids.first()?.url).filter(|b| is_image(b));
+    };
+    for g in grids.iter().take(COMPARED) {
+        let preview = g.thumb.as_deref().and_then(image);
+        let seen = preview.clone().or_else(|| image(&g.url));
+        if !seen.is_some_and(|p| looks_alike(current, &p)) {
+            continue;
+        }
+        // The preview was only a stand-in for the full picture, which is what's kept.
+        return image(&g.url).filter(|b| is_image(b));
+    }
+    None
 }
 
 /// The config curl reads on stdin, so the key never shows in the process
@@ -566,7 +612,7 @@ fn download(
     get: Get,
     sgdb: Option<(&str, GetAuth)>,
     allow_header: bool,
-    sharper: bool,
+    sharper: Option<&[u8]>,
 ) -> (Option<(Vec<u8>, bool)>, bool) {
     let failed = Cell::new(false);
     let body = |u: &str| match get(u) {
@@ -579,8 +625,9 @@ fn download(
     };
     let image = |u: &str| body(u).filter(|b| is_image(b));
     // Replacing a low-res cover: the stores' own art is what it already is, so only SteamGridDB is asked, for big grids.
-    if sharper {
-        let found = sgdb.and_then(|(key, auth)| sgdb_cover(w, key, auth, &body, &failed, true));
+    if let Some(current) = sharper {
+        let found =
+            sgdb.and_then(|(key, auth)| sgdb_cover(w, key, auth, &image, &failed, Some(current)));
         return (found.map(|b| (b, false)), failed.get());
     }
     let tall = w
@@ -597,7 +644,7 @@ fn download(
         })
         .or_else(|| {
             let (key, auth) = sgdb?;
-            sgdb_cover(w, key, auth, &body, &failed, false)
+            sgdb_cover(w, key, auth, &image, &failed, None)
         });
     if let Some(bytes) = tall {
         return (Some((bytes, false)), false);
@@ -733,7 +780,14 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
     let folder = dir(home);
     let upgrading = cached(home, w).is_some();
     let sharpening = sharper_due(home, w, sgdb.is_some());
-    let (found, failed) = download(w, get, sgdb, !upgrading, sharpening);
+    // What a bigger grid must look like. A cover that can't be read now has nothing to be compared with, so it stays.
+    let current = sharpening
+        .then(|| fs::read(folder.join(format!("{stem}.jpg"))).ok())
+        .flatten();
+    if sharpening && current.is_none() {
+        return false;
+    }
+    let (found, failed) = download(w, get, sgdb, !upgrading, current.as_deref());
     if sharpening {
         let marker = folder.join(format!("{stem}.sharp"));
         return match found {
@@ -1905,6 +1959,23 @@ mod tests {
     const GRIDS_7_SHARP: &str =
         "https://www.steamgriddb.com/api/v2/grids/steam/7?dimensions=600x900,660x930&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
 
+    /// A real picture of `w` by `h`: the same pattern at any size, or its negative.
+    fn picture(w: u32, h: u32, negative: bool) -> Vec<u8> {
+        let img = image::RgbImage::from_fn(w, h, |x, y| {
+            let (u, v) = (x as f32 / w as f32, y as f32 / h as f32);
+            // Diagonal bands with a bright block, so it isn't flat and isn't symmetric.
+            let mut g = (((u + v) * 6.0).sin() * 90.0 + 128.0) as u8;
+            if u > 0.55 && v < 0.4 {
+                g = 250;
+            }
+            let g = if negative { 255 - g } else { g };
+            image::Rgb([g, g / 2, 255 - g])
+        });
+        let mut out = std::io::Cursor::new(vec![]);
+        img.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
     fn keep(h: &Path, name: &str, bytes: &[u8]) {
         put(&dir(h).join(name), bytes);
     }
@@ -1913,7 +1984,7 @@ mod tests {
     fn a_low_res_cover_is_replaced_by_a_bigger_grid_with_a_key() {
         let home = tempfile::tempdir().unwrap();
         let w = want(Some(7), None);
-        keep(home.path(), "steam-7.jpg", &jpeg_sized(300, 450));
+        keep(home.path(), "steam-7.jpg", &picture(300, 450, false));
         assert!(!needs_download(home.path(), &w, false), "no key, no lookup");
         assert!(needs_download(home.path(), &w, true));
         assert!(needs_cover(
@@ -1923,7 +1994,7 @@ mod tests {
             true
         ));
         let grids: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
-        let new = jpeg_sized(600, 900);
+        let new = picture(600, 900, false);
         let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
         let got = with_key(
             home.path(),
@@ -1934,7 +2005,8 @@ mod tests {
         assert_eq!(got, 1);
         // Only the big sizes are asked for, and Steam's own server isn't asked again.
         assert_eq!(*b.borrow(), [format!("{GRIDS_7_SHARP} K")]);
-        assert_eq!(*a.borrow(), [GRID_JPG]);
+        // The grid has no preview, so it's fetched to be compared, then to be kept.
+        assert_eq!(*a.borrow(), [GRID_JPG, GRID_JPG]);
         assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), new);
         assert!(!needs_download(home.path(), &w, true));
     }
@@ -1946,13 +2018,13 @@ mod tests {
             name: Some("Old Game".into()),
             ..want(None, Some(3))
         };
-        keep(home.path(), "gog-3.jpg", &jpeg_sized(171, 241));
+        keep(home.path(), "gog-3.jpg", &picture(171, 241, false));
         assert!(needs_download(home.path(), &w, true));
         let search = "https://www.steamgriddb.com/api/v2/search/autocomplete/Old%20Game";
         let hits: &[u8] = br#"{"data":[{"id":5,"name":"Old Game"}]}"#;
         let grids = "https://www.steamgriddb.com/api/v2/grids/game/5?dimensions=600x900,660x930&mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
         let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
-        let new = jpeg_sized(660, 930);
+        let new = picture(660, 930, false);
         let got = with_key(
             home.path(),
             std::slice::from_ref(&w),
@@ -2040,5 +2112,55 @@ mod tests {
             &jpeg_sized(300, 450),
         );
         assert!(!is_low_res(h, &heroic));
+    }
+
+    #[test]
+    fn only_a_grid_that_looks_like_the_cover_replaces_it() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        let old = picture(300, 450, false);
+        keep(home.path(), "steam-7.jpg", &old);
+        // The best-voted grid is a different poster; the next is the same art, bigger.
+        let grids: &[u8] = br#"{"data":[
+            {"url":"https://cdn.steamgriddb.com/grid/b.png","score":9},
+            {"url":"https://cdn.steamgriddb.com/grid/a.jpg","score":3}]}"#;
+        let (other, same) = (picture(600, 900, true), picture(600, 900, false));
+        let asked = RefCell::new(vec![]);
+        let got = with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(GRID_PNG, &other), (GRID_JPG, &same)], &asked),
+            &api(&[(GRIDS_7_SHARP, grids)], &RefCell::new(vec![])),
+        );
+        assert_eq!(got, 1);
+        assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), same);
+    }
+
+    #[test]
+    fn when_no_grid_looks_like_the_cover_it_stays() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        let old = picture(300, 450, false);
+        keep(home.path(), "steam-7.jpg", &old);
+        let grids: &[u8] =
+            br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/b.png","score":9}]}"#;
+        let other = picture(600, 900, true);
+        let got = with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(GRID_PNG, &other)], &RefCell::new(vec![])),
+            &api(&[(GRIDS_7_SHARP, grids)], &RefCell::new(vec![])),
+        );
+        assert_eq!(got, 0);
+        assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), old);
+        assert!(dir(home.path()).join("steam-7.sharp").exists());
+    }
+
+    #[test]
+    fn alike_means_the_same_picture_at_any_size() {
+        let a = picture(300, 450, false);
+        assert!(looks_alike(&a, &picture(600, 900, false)));
+        assert!(!looks_alike(&a, &picture(600, 900, true)));
+        assert!(!looks_alike(&a, b"not a picture"));
     }
 }

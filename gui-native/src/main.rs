@@ -503,6 +503,9 @@ fn cover_check_due(done: &std::sync::atomic::AtomicBool, forced: bool) -> bool {
 }
 
 static COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Set when a cover file was replaced under its old name, so the next load decodes every cover again instead of keeping
+/// the pictures it has (it keeps a cover whose path hasn't changed).
+static REDECODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// "Found 2 covers.", as the web window words it after a key is saved.
 fn covers_found(n: usize) -> String {
@@ -556,6 +559,7 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
         }
         if fetched {
             SCAN.forget();
+            REDECODE.store(true, std::sync::atomic::Ordering::SeqCst);
         }
         // The reload starts before the flag drops, so the placeholders keep pulsing until the covers are in.
         let looked = result.is_ok();
@@ -566,6 +570,150 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
             a.set_art_busy(false);
             // A failed lookup (offline, say) says nothing about whether art exists, so it claims no "not found".
             a.set_art_state(if looked { 2 } else { 0 });
+        });
+    });
+}
+
+/// What the cover picker is choosing for: the game's lookup and the full-size address behind each tile.
+#[derive(Default)]
+struct Picker {
+    want: Option<backend::artwork::Want>,
+    urls: Vec<String>,
+    /// The open game's key, to tell whether its page is still the one the cover is for.
+    game: String,
+}
+
+thread_local! {
+    static PICKER: RefCell<Picker> = RefCell::new(Picker::default());
+}
+
+/// "Change cover": SteamGridDB's best-rated grids for the open game (components/form/CoverPicker.svelte).
+fn open_picker(weak: slint::Weak<App>) {
+    let game = GAME.with(|g| g.borrow().key.clone());
+    if game.is_empty() {
+        return;
+    }
+    if let Some(a) = weak.upgrade() {
+        a.set_cp_state(0);
+        a.set_cp_error("".into());
+        a.set_cp_busy(false);
+        a.set_cp_items(ModelRc::default());
+        a.set_cp_open(true);
+    }
+    std::thread::spawn(move || {
+        let home = home();
+        let fail = |state: i32, why: String| {
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                a.set_cp_state(state);
+                a.set_cp_error(why.into());
+            });
+        };
+        let Some(key) = backend::artkey::load(&prefs_file(&home)) else {
+            return fail(2, String::new());
+        };
+        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let want = match SCAN.entry(&home, db.as_deref(), &game) {
+            Ok(e) => backend::artwork::Want::of(&e, &home),
+            Err(why) => return fail(3, why),
+        };
+        let Some(found) = backend::artwork::candidates(
+            &home,
+            &want,
+            &backend::artwork::curl,
+            (&key, &backend::artwork::curl_auth),
+        ) else {
+            return fail(
+                3,
+                "SteamGridDB has no covers for this game, or couldn't be reached.".into(),
+            );
+        };
+        let tiles: Vec<(SharedPixelBuffer<Rgba8Pixel>, String, String)> = found
+            .into_iter()
+            .filter_map(|c| {
+                let img = open_image(&c.thumb)?.thumbnail(216, 324);
+                Some((
+                    cover_buffer(img, false),
+                    format!("Score {}", c.score),
+                    c.url,
+                ))
+            })
+            .collect();
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            // Closed, or another game opened, while it was looking.
+            if !a.get_cp_open() || GAME.with(|g| g.borrow().key != game) {
+                return;
+            }
+            let urls = tiles.iter().map(|t| t.2.clone()).collect();
+            PICKER.with(|p| {
+                *p.borrow_mut() = Picker {
+                    want: Some(want),
+                    urls,
+                    game,
+                }
+            });
+            let items: Vec<CoverChoice> = tiles
+                .into_iter()
+                .map(|(buf, score, _)| CoverChoice {
+                    thumb: Image::from_rgba8(buf),
+                    score: score.into(),
+                })
+                .collect();
+            a.set_cp_items(ModelRc::new(VecModel::from(items)));
+            a.set_cp_state(1);
+        });
+    });
+}
+
+/// Keeps the tile's grid as the game's cover, pinned so no lookup replaces it, then shows it on the page and in the Library.
+fn pick_cover(weak: slint::Weak<App>, i: usize) {
+    let Some((want, url, game)) = PICKER.with(|p| {
+        let p = p.borrow();
+        Some((p.want.clone()?, p.urls.get(i)?.clone(), p.game.clone()))
+    }) else {
+        return;
+    };
+    if let Some(a) = weak.upgrade() {
+        a.set_cp_busy(true);
+        a.set_cp_error("".into());
+    }
+    std::thread::spawn(move || {
+        let home = home();
+        let done = backend::artwork::pick(&home, &want, &url, &backend::artwork::curl);
+        let kept = backend::artwork::cached(&home, &want)
+            .and_then(|p| open_image(&p))
+            .map(|img| cover_buffer(img.thumbnail(THUMB.0, THUMB.1), false));
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            a.set_cp_busy(false);
+            if let Err(why) = done {
+                a.set_cp_error(why.into());
+                return;
+            }
+            a.set_cp_open(false);
+            if let (Some(buf), true) = (kept, GAME.with(|g| g.borrow().key == game)) {
+                a.set_g_cover(Image::from_rgba8(buf));
+                a.set_g_has_cover(true);
+            }
+            REDECODE.store(true, std::sync::atomic::Ordering::SeqCst);
+            load_library(a.as_weak());
+        });
+    });
+}
+
+/// "Use the automatic cover": gives up the kept one and looks again, as for a game that never had one.
+fn automatic_cover(weak: slint::Weak<App>) {
+    let Some(want) = PICKER.with(|p| p.borrow().want.clone()) else {
+        return;
+    };
+    if let Some(a) = weak.upgrade() {
+        a.set_cp_busy(true);
+    }
+    std::thread::spawn(move || {
+        backend::artwork::reset(&home(), &want);
+        let _ = weak.upgrade_in_event_loop(|a| {
+            a.set_cp_busy(false);
+            a.set_cp_open(false);
+            REDECODE.store(true, std::sync::atomic::Ordering::SeqCst);
+            check_covers(a.as_weak(), true, false);
         });
     });
 }
@@ -699,10 +847,14 @@ fn load_library(weak: slint::Weak<App>) {
     if let Some(a) = weak.upgrade() {
         a.set_refreshing(true);
     }
+    let fresh = REDECODE.swap(false, SeqCst);
     let kept: std::collections::HashMap<
         String,
         (Option<PathBuf>, bool, SharedPixelBuffer<Rgba8Pixel>),
     > = STATE.with(|s| {
+        if fresh {
+            return Default::default();
+        }
         s.borrow()
             .items
             .iter()
@@ -2579,6 +2731,12 @@ fn main() {
         });
     }
 
+    let weak = app.as_weak();
+    app.on_g_cover_clicked(move || open_picker(weak.clone()));
+    let weak = app.as_weak();
+    app.on_cp_pick(move |i| pick_cover(weak.clone(), i as usize));
+    let weak = app.as_weak();
+    app.on_cp_automatic(move || automatic_cover(weak.clone()));
     let weak = app.as_weak();
     app.on_card_clicked(move |key| open_game(weak.clone(), key.to_string()));
     // A pointer resting on a card for a moment starts reading its checks, so the page has them on arrival.

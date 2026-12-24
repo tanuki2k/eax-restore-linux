@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
-import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
@@ -1619,7 +1619,7 @@ export component App inherits Window {
     // The game profile's pop-up is showing.
     in-out property <bool> g-open;
     // What the keyboard may reach: the library and sidebar, then the pop-up, then a dialog over it.
-    property <int> top-tier: (root.g-del-open || root.g-q-open || root.g-close-blocked || root.welcome-open) ? 2 : (root.g-open || root.filters-open) ? 1 : 0;
+    property <int> top-tier: (root.g-del-open || root.g-q-open || root.g-close-blocked || root.welcome-open || root.cp-open) ? 2 : (root.g-open || root.filters-open) ? 1 : 0;
     changed top-tier => {
         Locks.top = root.top-tier;
     }
@@ -1631,6 +1631,15 @@ export component App inherits Window {
     in-out property <bool> g-can-update;
     // The Delete prefix dialog.
     in-out property <bool> g-del-open;
+    // The cover picker over the game page.
+    in-out property <bool> cp-open;
+    in property <int> cp-state;
+    in property <[CoverChoice]> cp-items;
+    in property <string> cp-error;
+    in property <bool> cp-busy;
+    callback g-cover-clicked();
+    callback cp-pick(int);
+    callback cp-automatic();
     in-out property <int> g-del-step: 1;
     in-out property <int> g-del-state;
     in-out property <string> g-del-title;
@@ -2642,7 +2651,7 @@ export component App inherits Window {
             }
         }
         // The Escape key and the keyboard's way back once a dialog closes over the pop-up.
-        property <bool> dialog-up: root.g-del-open || root.g-q-open || root.g-close-blocked;
+        property <bool> dialog-up: root.g-del-open || root.g-q-open || root.g-close-blocked || root.cp-open;
         // Opened again while still fading out: the scope's own init doesn't run twice.
         property <bool> up: root.g-open;
         changed up => {
@@ -2753,6 +2762,9 @@ export component App inherits Window {
                     }
                     delete-prefix-clicked => {
                         root.g-prefix-delete();
+                    }
+                    cover-clicked => {
+                        root.g-cover-clicked();
                     }
                     update-builds-clicked => {
                         root.g-update-builds();
@@ -2967,6 +2979,21 @@ export component App inherits Window {
                     }
                 }
             }
+        }
+    }
+    if root.cp-open: CoverPicker {
+        state: root.cp-state;
+        items: root.cp-items;
+        error: root.cp-error;
+        busy: root.cp-busy;
+        pick(i) => {
+            root.cp-pick(i);
+        }
+        automatic => {
+            root.cp-automatic();
+        }
+        cancel => {
+            root.cp-open = false;
         }
     }
     if root.g-del-open: PrefixDialog {

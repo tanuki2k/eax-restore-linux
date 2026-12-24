@@ -233,6 +233,7 @@ component Hero inherits Rectangle {
     in property <[GameFactRow]> fact-rows;
     in property <string> message;
     callback star-clicked();
+    callback cover-clicked();
     height: max(cover-col.preferred-height, info.preferred-height) + 32px;
     border-radius: 10px;
     border-width: 1px;
@@ -244,6 +245,7 @@ component Hero inherits Rectangle {
         spacing: 22px;
         cover-col := VerticalLayout {
             alignment: start;
+            spacing: 8px;
             Rectangle {
                 width: 160px;
                 height: 240px;
@@ -313,6 +315,12 @@ component Hero inherits Rectangle {
                             root.star-clicked();
                         }
                     }
+                }
+            }
+            LinkText {
+                text: "Change cover";
+                clicked => {
+                    root.cover-clicked();
                 }
             }
         }
@@ -1758,6 +1766,7 @@ component Rail inherits Card {
 }
 
 export component GamePage inherits Rectangle {
+    callback cover-clicked();
     in property <string> name;
     in property <string> via;
     in property <int> rating;
@@ -1896,6 +1905,9 @@ export component GamePage inherits Rectangle {
                         message: root.message;
                         star-clicked => {
                             root.star-clicked();
+                        }
+                        cover-clicked => {
+                            root.cover-clicked();
                         }
                     }
                     if root.box-shown: StatusBox {
@@ -2366,6 +2378,176 @@ export component GamePage inherits Rectangle {
                 }
             }
         }
+        }
+    }
+}
+
+export struct CoverChoice {
+    thumb: image,
+    score: string,
+}
+
+// A grid on offer: its preview, its votes under it, a brass outline under the pointer or the keyboard.
+component CoverTile inherits Rectangle {
+    in property <CoverChoice> choice;
+    in property <bool> disabled;
+    in property <int> tier: 2;
+    callback clicked();
+    width: 108px;
+    height: 196px;
+    ta := TouchArea {
+        enabled: !root.disabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    Rectangle {
+        y: 0px;
+        width: parent.width;
+        height: 162px;
+        border-radius: 6px;
+        clip: true;
+        background: Theme.panel2;
+        Image {
+            source: root.choice.thumb;
+            image-fit: cover;
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+    Text {
+        y: 168px;
+        width: parent.width;
+        text: root.choice.score;
+        color: Theme.mute;
+        font-size: 12.5px;
+        horizontal-alignment: center;
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: !root.disabled && root.tier >= Locks.top;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        y: 0px;
+        height: 162px;
+        radius: 6px;
+        shown: fs.has-focus || (ta.has-hover && !root.disabled);
+    }
+}
+
+// components/form/CoverPicker.svelte: SteamGridDB's best-rated tall covers for the game, to choose from, or the
+// automatic one back. Strings are the web's.
+export component CoverPicker inherits Rectangle {
+    // 0 looking, 1 the choices, 2 no key saved, 3 it couldn't.
+    in property <int> state;
+    in property <[CoverChoice]> items;
+    in property <string> error;
+    in property <bool> busy;
+    callback pick(int);
+    callback automatic();
+    callback cancel();
+    background: #000000a0;
+    TouchArea {
+        scroll-event(e) => {
+            return accept;
+        }
+    }
+    FocusScope {
+        init => {
+            self.focus();
+        }
+        key-pressed(e) => {
+            if (e.text == Key.Escape && !root.busy) {
+                root.cancel();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            width: min(640px, root.width * 0.92);
+            height: min(lay.preferred-height, root.height * 0.92);
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            background: Theme.panel;
+            lay := VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                Text {
+                    text: "Choose a cover";
+                    color: Theme.text;
+                    font-size: 17px;
+                    font-weight: 600;
+                }
+                if root.state == 2: Text {
+                    text: "Choosing a cover needs a SteamGridDB key. Add one in Settings, then try again.";
+                    color: Theme.text;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.state != 2: Text {
+                    text: "These are the best-rated covers on SteamGridDB, highest first. Some are for a console version, so pick one that suits the PC game.";
+                    color: Theme.mute;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.error != "": Text {
+                    text: root.error;
+                    color: Theme.red;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.state == 0: Text {
+                    text: "Finding covers…";
+                    color: Theme.mute;
+                    font-size: 14px;
+                }
+                if root.state == 1: ScrollView {
+                    height: min(380px, Math.ceil(root.items.length / 5) * 202px + 8px);
+                    Rectangle {
+                        // Without a y, a Rectangle taller than the view is centred in it.
+                        y: 0px;
+                        width: parent.width;
+                        height: Math.ceil(root.items.length / 5) * 202px + 8px;
+                        for c[i] in root.items: CoverTile {
+                            x: 4px + Math.mod(i, 5) * 116px;
+                            y: 4px + Math.floor(i / 5) * 202px;
+                            choice: c;
+                            disabled: root.busy;
+                            clicked => {
+                                root.pick(i);
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    if root.state != 2: Btn {
+                        tier: 2;
+                        text: "Use the automatic cover";
+                        disabled: root.busy;
+                        clicked => {
+                            root.automatic();
+                        }
+                    }
+                    Btn {
+                        tier: 2;
+                        text: "Cancel";
+                        clicked => {
+                            root.cancel();
+                        }
+                    }
+                }
+            }
         }
     }
 }
