@@ -427,34 +427,29 @@ component ManageRowView inherits Rectangle {
                 tone: root.item.tone;
             }
         }
-        VerticalLayout {
-            width: 104px;
-            alignment: center;
-            spacing: 2px;
-            if root.item.has: Btn {
-                text: "Uninstall";
-                disabled: root.busy;
-                height: 28px;
-                clicked => {
-                    root.uninstall();
+        // Side by side, the destructive one as a button too, and right-aligned so a game without EAX keeps Delete prefix in place.
+        HorizontalLayout {
+            width: 232px;
+            alignment: end;
+            spacing: 8px;
+            if root.item.has: VerticalLayout {
+                alignment: center;
+                Btn {
+                    text: "Uninstall";
+                    disabled: root.busy;
+                    clicked => {
+                        root.uninstall();
+                    }
                 }
             }
-            Rectangle {
-                height: 20px;
-                Text {
-                    x: parent.width - self.width;
-                    height: parent.height;
+            VerticalLayout {
+                alignment: center;
+                Btn {
                     text: "Delete prefix";
-                    color: dp.has-hover && !root.busy ? Theme.red : Theme.mute;
-                    font-size: 12.5px;
-                    vertical-alignment: center;
-                }
-                dp := TouchArea {
-                    mouse-cursor: pointer;
+                    kind: 3;
+                    disabled: root.busy;
                     clicked => {
-                        if (!root.busy) {
-                            root.prefix();
-                        }
+                        root.prefix();
                     }
                 }
             }
