@@ -953,7 +953,7 @@ export component EditorFormPage inherits Rectangle {
                         }
                                 }
                             }
-                            if si < root.sections.length - 1: Rectangle {
+                            if si < root.sections.length - 1 && sec.title != "": Rectangle {
                                 y: parent.height - 1px;
                                 height: 1px;
                                 background: Theme.line;
