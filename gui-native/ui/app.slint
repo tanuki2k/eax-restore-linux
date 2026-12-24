@@ -10,6 +10,7 @@ import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIc
 import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
+import { LibAddDialog, LaunchRow } from "add_library.slint";
 import { SubmitPage, SubRow, SubFinding, SubProg } from "submit.slint";
 import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
@@ -2068,6 +2069,23 @@ export component App inherits Window {
     in-out property <string> ed-add-id;
     in-out property <string> ed-add-error;
     in-out property <bool> ed-add-busy;
+    in-out property <bool> lib-add-open;
+    in-out property <int> lib-add-step;
+    in-out property <bool> lib-add-loading;
+    in-out property <[LaunchRow]> lib-add-rows;
+    in-out property <string> lib-add-empty;
+    in-out property <string> lib-add-path;
+    in-out property <[string]> lib-add-choose;
+    in-out property <string> lib-add-error;
+    in-out property <bool> lib-add-busy;
+    callback lib-add-start();
+    callback lib-add-go(int);
+    callback lib-add-search(string);
+    callback lib-add-pick(int);
+    callback lib-add-browse();
+    callback lib-add-submit();
+    callback lib-add-launcher(string);
+    callback lib-add-path-edited();
     callback ed-add-start();
     callback ed-add-search(string);
     callback ed-add-pick(int);
@@ -2590,6 +2608,9 @@ export component App inherits Window {
                             tier: 0;
                             icon: "M12 5v14M5 12h14";
                             y: (parent.height - self.height) / 2;
+                            clicked => {
+                                root.lib-add-start();
+                            }
                         }
                     }
                 }
@@ -3935,6 +3956,42 @@ export component App inherits Window {
                     }
                 }
             }
+        }
+    }
+    if root.lib-add-open: LibAddDialog {
+        width: root.width;
+        height: root.height;
+        step: root.lib-add-step;
+        loading: root.lib-add-loading;
+        rows: root.lib-add-rows;
+        empty: root.lib-add-empty;
+        path <=> root.lib-add-path;
+        choose: root.lib-add-choose;
+        error: root.lib-add-error;
+        busy: root.lib-add-busy;
+        go(n) => {
+            root.lib-add-go(n);
+        }
+        search(t) => {
+            root.lib-add-search(t);
+        }
+        pick(i) => {
+            root.lib-add-pick(i);
+        }
+        browse => {
+            root.lib-add-browse();
+        }
+        submit => {
+            root.lib-add-submit();
+        }
+        launcher(l) => {
+            root.lib-add-launcher(l);
+        }
+        path-edited => {
+            root.lib-add-path-edited();
+        }
+        cancel => {
+            root.lib-add-open = false;
         }
     }
     if root.ed-add-open: AddDialog {

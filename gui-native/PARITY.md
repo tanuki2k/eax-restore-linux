@@ -109,3 +109,7 @@ Every list (the Library list, the editor's list and the Tools tables) shows the 
 ## Add game (Profile editor)
 
 The `+` in the editor header opens the web's Add game dialog: installed games that have no profile yet (searchable, the fuzzy search), a game name and a file name that follows the name until typed over. Picking an installed game fills its store ID. Create writes the stub through the shared backend, reloads the list and opens the new profile. Not driven in tests against the real profile folder.
+
+## Add a game (Library)
+
+The Library header's `+` opens the web's Add a game dialog: pick a game one of your launchers lists that the Library doesn't, or choose a folder (typed or with Browse), and pick the launcher when more than one has it. A game the Library already lists opens its page; any other opens its install page. A game added this way isn't in the Library's list afterwards, as in the web.

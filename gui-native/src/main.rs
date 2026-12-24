@@ -34,6 +34,7 @@ mod editor;
 mod editor_form;
 mod editor_settings;
 mod game_page;
+mod lib_add;
 mod library_view;
 mod manage_page;
 mod prefix_dialog;
@@ -154,6 +155,10 @@ static SETUPS: std::sync::LazyLock<
 > = std::sync::LazyLock::new(Default::default);
 /// Which game's session a hover opened last, and which are being opened right now.
 static PREFETCHED: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// Games added from a folder no library lists: who they are, so their install page can open like any game's.
+static FOLDER_GAMES: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<String, Meta>>,
+> = std::sync::LazyLock::new(Default::default);
 static OPENING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
     std::sync::LazyLock::new(Default::default);
 
@@ -2541,16 +2546,21 @@ fn store_name(store: &str) -> &str {
 /// Opens a game's page at once from what the card knows, then fills in the rest when the details are read.
 fn open_game(weak: slint::Weak<App>, key: String) {
     let Some(a) = weak.upgrade() else { return };
-    let Some((meta, cover)) = STATE.with(|s| {
-        s.borrow()
-            .items
-            .iter()
-            .find(|i| i.meta.key == key)
-            .map(|i| (i.meta.clone(), i.cover.clone()))
-    }) else {
+    let Some((meta, cover)) = STATE
+        .with(|s| {
+            s.borrow()
+                .items
+                .iter()
+                .find(|i| i.meta.key == key)
+                .map(|i| (i.meta.clone(), i.cover.clone()))
+        })
+        .or_else(|| lock(&FOLDER_GAMES).get(&key).cloned().map(|m| (m, None)))
+    else {
         return;
     };
-    let session = meta.rating != 2 && meta.status != 3 && !key.starts_with("folder:");
+    let folder_game = lock(&FOLDER_GAMES).contains_key(&key);
+    let session =
+        meta.rating != 2 && meta.status != 3 && (!key.starts_with("folder:") || folder_game);
     let before = GAME.with(|g| g.borrow().key.clone());
     backend::install::close_install(&SESSIONS, &before);
     lock(&SETUPS).remove(&before);
@@ -3826,6 +3836,7 @@ fn main() {
 
     editor_form::install(&app);
     ed_add::install(&app);
+    lib_add::install(&app);
     submit_flow::install(&app);
     update_flow::install(&app);
     // Read the profiles, then look for covers the profiles don't have yet (once a session, as the web's editor does).

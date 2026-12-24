@@ -1627,7 +1627,7 @@ component FormRowView inherits Rectangle {
 }
 
 /// A pop-up over the page: a scrim, a panel of `width`, and Escape to leave.
-component EdModal inherits Rectangle {
+export component EdModal inherits Rectangle {
     in property <length> panel-width: 480px;
     callback cancel();
     background: #000000a0;
