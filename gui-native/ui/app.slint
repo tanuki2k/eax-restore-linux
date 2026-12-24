@@ -2111,6 +2111,10 @@ export component App inherits Window {
             root.ed-leave-to = to;
             root.ed-form-leaving = true;
         } else {
+            // A profile with nothing changed isn't kept open behind you: the editor starts at its list next time.
+            if (root.screen == 2 && root.ed-form-open && !root.ed-sub-open) {
+                root.ed-form-open = false;
+            }
             root.screen = to;
         }
     }
