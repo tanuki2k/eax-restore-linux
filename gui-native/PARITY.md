@@ -26,3 +26,7 @@ but nothing is wired to the real backend yet; **todo** not started.
 - **Text selection**: labels aren't selectable, so paths and the run log need a read-only text input where copying matters.
 - **Minimum window size** is the web window's, 960 by 600.
 - **Pixel alignment**: the cover height is the card width times 1.5, which isn't a whole number for an odd width. Not rounded yet.
+
+## Tools
+
+The tile page matches the web's (same six tiles, wording and icons). Each tile's page is still a stub ("This tool isn't in the native app yet"): the four bulk tables (Sound logging, VC++ runtime, EAX Unified, Update builds), DirectMusic and Uninstall are still to do. The layers page stays on screen 3, reachable only from a snapshot hook.

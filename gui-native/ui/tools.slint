@@ -1,0 +1,131 @@
+// A look-alike of screens/Tools.svelte: the tiles that open each tool. The tools' own tables come next.
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Ico, Btn } from "common.slint";
+
+struct ToolTile {
+    icon: string,
+    title: string,
+    blurb: string,
+}
+
+// One tool: an icon, its name, a line about it, and the Open button along the bottom.
+component Tile inherits Rectangle {
+    in property <ToolTile> data;
+    callback open();
+    height: 232px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    Rectangle {
+        x: 20px;
+        y: 20px;
+        width: 48px;
+        height: 48px;
+        border-radius: 8px;
+        background: Theme.panel2;
+        Ico {
+            d: root.data.icon;
+            size: 28px;
+            weight: 1.7;
+            color: Theme.brass;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+    Text {
+        x: 20px;
+        y: 80px;
+        width: parent.width - 40px;
+        text: root.data.title;
+        color: Theme.text;
+        font-size: 16px;
+        font-weight: 600;
+    }
+    Text {
+        x: 20px;
+        y: 104px;
+        width: parent.width - 40px;
+        height: 60px;
+        text: root.data.blurb;
+        color: Theme.mute;
+        font-size: 14px;
+        wrap: word-wrap;
+    }
+    Btn {
+        x: 20px;
+        y: parent.height - self.height - 20px;
+        text: "Open";
+        clicked => {
+            root.open();
+        }
+    }
+}
+
+export component ToolsPage inherits Rectangle {
+    // -1 the tiles, else the tool open.
+    in-out property <int> tool: -1;
+    property <[ToolTile]> tiles: [
+        { icon: "M4 6h16M4 12h10M4 18h14", title: "Sound logging", blurb: "Turn the sound log on or off for a game. It's mainly for bug reports." },
+        { icon: "M12 4v10M8 10l4 4 4-4M5 19h14", title: "VC++ runtime", blurb: "Install the VC++ runtime into a game's prefix on its own, without the rest of the install." },
+        { icon: "M3 12h3l3-7 4 14 3-7h5", title: "EAX Unified", blurb: "Put Creative's EAX Unified into a game's prefix, for a game that looks for Creative's eax.dll." },
+        { icon: "M9 18V6l10-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z", title: "DirectMusic", blurb: "Put Microsoft's DirectMusic into a game's prefix, for a game whose music is silent without it." },
+        { icon: "M12 20V8M7 13l5-5 5 5M5 4h14", title: "Update builds", blurb: "Swap a game's DSOAL and OpenAL Soft files for the newest builds, without reinstalling anything else." },
+        { icon: "M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13", title: "Uninstall", blurb: "Uninstall EAX from a game, or delete its Wine prefix to start fresh." },
+    ];
+    property <length> gap: 18px;
+    property <int> cols: Math.max(1, Math.floor((root.width - 56px + root.gap) / (280px + root.gap)));
+    property <length> tile-w: (root.width - 56px - (root.cols - 1) * root.gap) / root.cols;
+    VerticalLayout {
+        Rectangle {
+            height: 62px;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+            if root.tool >= 0: Btn {
+                x: 28px;
+                y: (parent.height - self.height) / 2;
+                text: "← Back to the tools";
+                clicked => {
+                    root.tool = -1;
+                }
+            }
+            Text {
+                x: root.tool >= 0 ? 28px + 170px : 28px;
+                height: parent.height;
+                text: root.tool >= 0 ? root.tiles[root.tool].title : "Tools";
+                color: Theme.text;
+                font-size: 20px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+        if root.tool < 0: ScrollView {
+            Rectangle {
+                y: 0px;
+                width: parent.width;
+                height: Math.ceil(root.tiles.length / root.cols) * (232px + root.gap) + 64px;
+                for t[i] in root.tiles: Tile {
+                    x: 28px + Math.mod(i, root.cols) * (root.tile-w + root.gap);
+                    y: 24px + Math.floor(i / root.cols) * (232px + root.gap);
+                    width: root.tile-w;
+                    data: t;
+                    open => {
+                        root.tool = i;
+                    }
+                }
+            }
+        }
+        if root.tool >= 0: Rectangle {
+            Text {
+                x: 28px;
+                y: 24px;
+                text: "This tool isn't in the native app yet.";
+                color: Theme.mute;
+                font-size: 14px;
+            }
+        }
+    }
+}

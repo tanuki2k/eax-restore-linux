@@ -9,6 +9,7 @@ import "fonts/IBMPlexSans-SemiBold.ttf";
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
+import { ToolsPage } from "tools.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
@@ -1986,7 +1987,11 @@ export component App inherits Window {
                 NavItem {
                     label: "Tools";
                     icon: "M3 8h18v12H3zM9 8V5h6v3M3 13h18M11 12v3h2v-3";
+                    active: root.screen == 5;
                     rail: root.rail;
+                    clicked => {
+                        root.screen = 5;
+                    }
                 }
                 Rectangle {
                     vertical-stretch: 1;
@@ -2442,6 +2447,7 @@ export component App inherits Window {
                 }
             }
         }
+        if root.screen == 5: ToolsPage { }
         if root.screen == 1: SettingsPage {
             page-width: root.width - (root.rail ? 72px : 232px);
             section <=> root.settings-section;
