@@ -1,6 +1,7 @@
 {
   "$schema": "../schema.json",
   "name": "Vietcong",
+  "released": "2003-03-26",
   "stores": {
     "non_store": {}
   },

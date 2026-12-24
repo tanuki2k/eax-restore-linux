@@ -1,6 +1,6 @@
 {
   "$schema": "../schema.json",
-  "name": "Warcraft III",
+  "name": "Warcraft III: Reign of Chaos",
   "stores": {
     "non_store": {}
   },

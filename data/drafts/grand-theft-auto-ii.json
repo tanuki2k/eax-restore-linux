@@ -1,6 +1,6 @@
 {
   "$schema": "../schema.json",
-  "name": "Grand Theft Auto II",
+  "name": "Grand Theft Auto 2",
   "stores": {
     "non_store": {}
   },

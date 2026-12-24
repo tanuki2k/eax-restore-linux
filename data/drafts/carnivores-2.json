@@ -1,6 +1,7 @@
 {
   "$schema": "../schema.json",
   "name": "Carnivores 2",
+  "released": "1999-10-31",
   "stores": {
     "non_store": {}
   },
