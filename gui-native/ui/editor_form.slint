@@ -2587,11 +2587,21 @@ export component EditorFormPage inherits Rectangle {
             }
         }
         if root.load-error != "": Rectangle {
-            height: err-text.preferred-height + 24px;
-            err-text := Text {
+            height: err-text.preferred-height + 52px;
+            Rectangle {
                 x: 28px;
-                y: 12px;
+                y: 14px;
                 width: parent.width - 56px;
+                height: err-text.preferred-height + 24px;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.red.with-alpha(0.5);
+                background: Theme.red.with-alpha(0.08);
+            }
+            err-text := Text {
+                x: 42px;
+                y: 26px;
+                width: parent.width - 84px;
                 text: root.load-error;
                 color: Theme.red;
                 font-size: 14px;
@@ -2692,11 +2702,24 @@ export component EditorFormPage inherits Rectangle {
                 }
             }
             if root.problems.length > 0: Rectangle {
-                height: prob.preferred-height + 20px;
-                background: Theme.red.with-alpha(0.1);
+                height: prob.preferred-height + 28px;
+                // The problems sit in a card, inset like the form's other boxes.
+                Rectangle {
+                    x: 28px;
+                    y: 14px;
+                    width: parent.width - 56px;
+                    height: prob.preferred-height;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.red.with-alpha(0.5);
+                    background: Theme.red.with-alpha(0.08);
+                }
                 prob := VerticalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
+                    x: 28px;
+                    y: 14px;
+                    width: parent.width - 56px;
+                    padding-left: 14px;
+                    padding-right: 14px;
                     padding-top: 10px;
                     padding-bottom: 10px;
                     spacing: 4px;
@@ -2975,12 +2998,21 @@ export component EditorFormPage inherits Rectangle {
         if root.loaded && root.view-json: VerticalLayout {
             vertical-stretch: 1;
             if root.json-error != "": Rectangle {
-                height: je.preferred-height + 24px;
-                background: Theme.red.with-alpha(0.1);
-                je := Text {
+                height: je.preferred-height + 52px;
+                Rectangle {
                     x: 28px;
-                    y: 12px;
+                    y: 14px;
                     width: parent.width - 56px;
+                    height: je.preferred-height + 24px;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.red.with-alpha(0.5);
+                    background: Theme.red.with-alpha(0.08);
+                }
+                je := Text {
+                    x: 42px;
+                    y: 26px;
+                    width: parent.width - 84px;
                     text: root.json-error;
                     color: Theme.red;
                     font-size: 13px;
