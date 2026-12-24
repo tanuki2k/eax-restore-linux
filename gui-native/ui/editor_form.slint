@@ -26,6 +26,13 @@ export struct FormRow {
     index: int,
     last: bool,
     options: [FormOpt],
+    cols: int,
+}
+
+export struct FormSection {
+    title: string,
+    why: string,
+    rows: [FormRow],
 }
 
 export struct FormTab {
@@ -94,6 +101,51 @@ component FieldFoot inherits VerticalLayout {
     }
 }
 
+component OptCard inherits Rectangle {
+    in property <FormOpt> o;
+    callback picked();
+    horizontal-stretch: 1;
+    height: opt-lay.preferred-height;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: o.on ? Theme.brass : Theme.line;
+    background: o.on ? Theme.brass-bg : Theme.panel;
+    opt-lay := VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        padding-right: 12px;
+        padding-left: 38px;
+        spacing: 2px;
+        Text {
+            text: root.o.title;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        if root.o.help != "": Text {
+            text: root.o.help;
+            color: Theme.mute;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+    }
+    Rectangle {
+        x: 12px;
+        y: 10px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        border-width: root.o.on ? 5px : 1px;
+        border-color: root.o.on ? Theme.brass : Theme.line-strong;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.picked();
+        }
+    }
+}
+
 component FormRowView inherits Rectangle {
     in property <FormRow> r;
     callback text-edited(string, string);
@@ -105,23 +157,7 @@ component FormRowView inherits Rectangle {
     callback undo(string);
     height: lay.preferred-height;
     lay := VerticalLayout {
-        padding-top: root.r.kind == 0 ? 26px : 14px;
         spacing: 6px;
-        if root.r.kind == 0: VerticalLayout {
-            spacing: 2px;
-            Text {
-                text: root.r.label;
-                color: Theme.text;
-                font-size: 17px;
-                font-weight: 600;
-            }
-            Text {
-                text: root.r.hint;
-                color: Theme.mute;
-                font-size: 14px;
-                wrap: word-wrap;
-            }
-        }
         if root.r.kind == 1: VerticalLayout {
             spacing: 6px;
             FieldHead {
@@ -250,41 +286,20 @@ component FormRowView inherits Rectangle {
                 font-size: 13px;
                 wrap: word-wrap;
             }
-            for o in root.r.options: Rectangle {
-                height: opt-lay.preferred-height + 20px;
-                border-radius: 8px;
-                border-width: 1px;
-                border-color: o.on ? Theme.brass : Theme.line;
-                background: o.on ? Theme.brass-bg : Theme.panel;
-                opt-lay := VerticalLayout {
-                    padding: 10px;
-                    padding-left: 38px;
-                    spacing: 2px;
-                    Text {
-                        text: o.title;
-                        color: Theme.text;
-                        font-size: 14px;
-                        font-weight: 500;
-                    }
-                    if o.help != "": Text {
-                        text: o.help;
-                        color: Theme.mute;
-                        font-size: 13px;
-                        wrap: word-wrap;
+            if root.r.cols == 2: HorizontalLayout {
+                spacing: 8px;
+                for o in root.r.options: OptCard {
+                    o: o;
+                    picked => {
+                        root.choose(root.r.path, o.id);
                     }
                 }
-                Rectangle {
-                    x: 12px;
-                    y: 12px;
-                    width: 16px;
-                    height: 16px;
-                    border-radius: 8px;
-                    border-width: o.on ? 5px : 1px;
-                    border-color: o.on ? Theme.brass : Theme.line-strong;
-                }
-                TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
+            }
+            if root.r.cols != 2: VerticalLayout {
+                spacing: 8px;
+                for o in root.r.options: OptCard {
+                    o: o;
+                    picked => {
                         root.choose(root.r.path, o.id);
                     }
                 }
@@ -396,7 +411,7 @@ export component EditorFormPage inherits Rectangle {
     in property <bool> checking;
     in property <[FormTab]> tabs;
     in-out property <int> tab;
-    in property <[FormRow]> rows;
+    in property <[FormSection]> sections;
     // The player pressed Back with edits that haven't been saved.
     in-out property <bool> leaving;
     in property <string> tab-note;
@@ -637,7 +652,54 @@ export component EditorFormPage inherits Rectangle {
                                 wrap: word-wrap;
                             }
                         }
-                        for r in root.rows: FormRowView {
+                        for sec[si] in root.sections: sbox := Rectangle {
+                            property <bool> wide: self.width >= 800px - 56px;
+                            height: sec-lay.preferred-height + 48px;
+                            sec-lay := HorizontalLayout {
+                                y: 24px;
+                                height: parent.height - 48px;
+                                spacing: 36px;
+                                alignment: start;
+                                if sbox.wide: VerticalLayout {
+                                    width: 220px;
+                                    alignment: start;
+                                    Text {
+                                        text: sec.title;
+                                        color: Theme.text;
+                                        font-size: 17px;
+                                        font-weight: 600;
+                                        wrap: word-wrap;
+                                    }
+                                    Text {
+                                        text: sec.why;
+                                        color: Theme.mute;
+                                        font-size: 13px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    max-width: 640px;
+                                    preferred-width: 640px;
+                                    min-width: 0px;
+                                    spacing: 18px;
+                                    alignment: start;
+                                    if !sbox.wide: VerticalLayout {
+                                        spacing: 2px;
+                                        Text {
+                                            text: sec.title;
+                                            color: Theme.text;
+                                            font-size: 17px;
+                                            font-weight: 600;
+                                        }
+                                        Text {
+                                            text: sec.why;
+                                            color: Theme.mute;
+                                            font-size: 13px;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                    for r in sec.rows: FormRowView {
                             r: r;
                             text-edited(p, t) => {
                                 root.text-edited(p, t);
@@ -659,6 +721,14 @@ export component EditorFormPage inherits Rectangle {
                             }
                             undo(p) => {
                                 root.undo(p);
+                            }
+                        }
+                                }
+                            }
+                            if si < root.sections.length - 1: Rectangle {
+                                y: parent.height - 1px;
+                                height: 1px;
+                                background: Theme.line;
                             }
                         }
                     }

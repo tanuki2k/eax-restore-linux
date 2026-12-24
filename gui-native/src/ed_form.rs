@@ -404,6 +404,8 @@ pub struct Row {
     pub index: i32,
     pub last: bool,
     pub options: Vec<Opt>,
+    /// How many cards sit side by side in a Choice row.
+    pub cols: i32,
 }
 
 impl Row {
@@ -423,6 +425,7 @@ impl Row {
             index: 0,
             last: false,
             options: vec![],
+            cols: 1,
         }
     }
 }
@@ -669,7 +672,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
         "How the game plays sound",
         "This decides which files the install adds.",
     ));
-    rows.push(v.choice(
+    let mut api = v.choice(
         &["eax", "api"],
         "Audio API",
         &[
@@ -680,7 +683,9 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
             ),
             ("openal", "OpenAL", "Installs OpenAL Soft only."),
         ],
-    ));
+    );
+    api.cols = 2;
+    rows.push(api);
     let mut versions = v.text(
         Kind::Chips,
         &["eax", "versions"],
@@ -720,6 +725,18 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
     let last = rows.len() - 1;
     rows[last].hint = "Leave it as unknown unless you've checked.".into();
     rows
+}
+
+/// A tab's rows as the web groups them: a title and what it's for, then the fields under it.
+pub fn sections(rows: Vec<Row>) -> Vec<(Row, Vec<Row>)> {
+    let mut out: Vec<(Row, Vec<Row>)> = vec![];
+    for r in rows {
+        match (r.kind == Kind::Heading, out.last_mut()) {
+            (false, Some((_, fields))) => fields.push(r),
+            _ => out.push((r, vec![])),
+        }
+    }
+    out
 }
 
 /// A pick on a Choice, Chips or Switch row, or a Reveal link, as a change to the profile. Returns whether it was one
@@ -1052,6 +1069,19 @@ mod tests {
         assert_eq!(game["eax"]["built_in"], json!(true));
         choose(&mut game, &mut revealed, &p(&["eax", "built_in"]), "toggle");
         assert!(game["eax"].get("built_in").is_none());
+    }
+
+    #[test]
+    fn rows_group_under_the_heading_before_them() {
+        let game = json!({"name": "A"});
+        let g = sections(general_rows(&game, &game, &json!({}), &HashMap::new()));
+        let titles: Vec<_> = g.iter().map(|(h, _)| h.label.as_str()).collect();
+        assert_eq!(
+            titles,
+            ["The game", "For the player", "Where this came from"]
+        );
+        assert_eq!(g[0].1.len(), 4);
+        assert_eq!(g[2].1.last().unwrap().kind, Kind::Add);
     }
 
     #[test]

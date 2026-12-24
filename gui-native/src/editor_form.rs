@@ -2,7 +2,8 @@
 //! saving. The data work is in `ed_form.rs`; this file moves it to and from the Slint page.
 use crate::ed_form::{self, Kind, Row, Section, View, SECTIONS};
 use crate::{
-    backend, home, load_editor, prefs_file, App, FormOpt, FormRow, FormTab, SharedString, VecModel,
+    backend, home, load_editor, prefs_file, App, FormOpt, FormRow, FormSection, FormTab,
+    SharedString, VecModel,
 };
 use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc};
@@ -55,6 +56,7 @@ fn to_slint(r: &Row) -> FormRow {
         max: r.max,
         index: r.index,
         last: r.last,
+        cols: r.cols,
         options: ModelRc::new(VecModel::from(
             r.options
                 .iter()
@@ -157,32 +159,51 @@ fn show(a: &App, rows: bool) {
         a.set_ed_form_tab(o.tab as i32);
         let (fresh, note) = rows_of(o);
         a.set_ed_form_tab_note(note.into());
-        let model = a.get_ed_form_rows();
+        let fresh = ed_form::sections(fresh);
+        let model = a.get_ed_form_sections();
         // Same rows in the same places: copy over what a check or an edit changes, and leave the fields alone.
         let same = !rows
             && model.row_count() == fresh.len()
-            && fresh.iter().enumerate().all(|(i, r)| {
-                model
-                    .row_data(i)
-                    .is_some_and(|m| m.path == r.path.as_str() && m.kind == to_slint(r).kind)
+            && fresh.iter().enumerate().all(|(i, (_, fields))| {
+                model.row_data(i).is_some_and(|m| {
+                    m.rows.row_count() == fields.len()
+                        && fields.iter().enumerate().all(|(k, r)| {
+                            m.rows.row_data(k).is_some_and(|x| {
+                                x.path == r.path.as_str() && x.kind == to_slint(r).kind
+                            })
+                        })
+                })
             });
         if same {
-            let vm = model
-                .as_any()
-                .downcast_ref::<VecModel<FormRow>>()
-                .expect("the rows are a VecModel");
-            for (i, r) in fresh.iter().enumerate() {
-                let mut row = vm.row_data(i).expect("the row is there");
-                row.error = r.error.as_str().into();
-                row.edited = r.edited;
-                row.last = r.last;
-                row.options = to_slint(r).options;
-                row.index = r.index;
-                vm.set_row_data(i, row);
+            for (i, (_, fields)) in fresh.iter().enumerate() {
+                let section = model.row_data(i).expect("the section is there");
+                let vm = section
+                    .rows
+                    .as_any()
+                    .downcast_ref::<VecModel<FormRow>>()
+                    .expect("the rows are a VecModel");
+                for (k, r) in fields.iter().enumerate() {
+                    let mut row = vm.row_data(k).expect("the row is there");
+                    row.error = r.error.as_str().into();
+                    row.edited = r.edited;
+                    row.last = r.last;
+                    row.options = to_slint(r).options;
+                    row.index = r.index;
+                    vm.set_row_data(k, row);
+                }
             }
         } else {
-            a.set_ed_form_rows(ModelRc::new(VecModel::from(
-                fresh.iter().map(to_slint).collect::<Vec<_>>(),
+            a.set_ed_form_sections(ModelRc::new(VecModel::from(
+                fresh
+                    .iter()
+                    .map(|(h, fields)| FormSection {
+                        title: h.label.as_str().into(),
+                        why: h.hint.as_str().into(),
+                        rows: ModelRc::new(VecModel::from(
+                            fields.iter().map(to_slint).collect::<Vec<_>>(),
+                        )),
+                    })
+                    .collect::<Vec<_>>(),
             )));
         }
     });
@@ -203,7 +224,7 @@ pub fn open(weak: slint::Weak<App>, key: String) {
         a.set_ed_form_leaving(false);
         a.set_ed_form_title(id.as_str().into());
         a.set_ed_form_draft(folder == "drafts");
-        a.set_ed_form_rows(ModelRc::default());
+        a.set_ed_form_sections(ModelRc::default());
         a.set_ed_form_problems(ModelRc::default());
     }
     std::thread::spawn(move || {

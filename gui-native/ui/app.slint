@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
-import { EditorFormPage, FormRow, FormTab } from "editor_form.slint";
+import { EditorFormPage, FormRow, FormSection, FormTab } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
@@ -15,7 +15,7 @@ import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { NoteLine } from "welcome.slint";
-export { FormOpt, FormRow, FormTab } from "editor_form.slint";
+export { FormOpt, FormRow, FormSection, FormTab } from "editor_form.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -1863,7 +1863,7 @@ export component App inherits Window {
     in-out property <[string]> ed-form-problems;
     in-out property <[FormTab]> ed-form-tabs;
     in-out property <int> ed-form-tab;
-    in-out property <[FormRow]> ed-form-rows;
+    in-out property <[FormSection]> ed-form-sections;
     in-out property <bool> ed-form-leaving;
     in-out property <string> ed-form-tab-note;
     callback ed-open(string);
@@ -2347,7 +2347,7 @@ export component App inherits Window {
             problems: root.ed-form-problems;
             tabs: root.ed-form-tabs;
             tab <=> root.ed-form-tab;
-            rows: root.ed-form-rows;
+            sections: root.ed-form-sections;
             leaving <=> root.ed-form-leaving;
             tab-note: root.ed-form-tab-note;
             back => {
