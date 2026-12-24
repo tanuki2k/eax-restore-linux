@@ -27,6 +27,8 @@ export struct BulkRow {
 export struct BulkCard {
     title: string,
     items: [string],
+    // No bullets: running text.
+    plain: bool,
 }
 
 struct ToolTile {
@@ -344,6 +346,7 @@ export component ToolsPage inherits Rectangle {
     in property <string> bulk-switch-all;
     in property <string> bulk-add-text;
     in property <bool> bulk-has-levels;
+    in property <string> bulk-game-header;
     in property <[string]> bulk-filter-options;
     in property <string> bulk-note;
     in property <string> bulk-delete-all;
@@ -421,7 +424,7 @@ export component ToolsPage inherits Rectangle {
                 }
             }
         }
-        if root.tool >= 0 && (root.tool == 0 || root.tool == 1 || root.tool == 2 || root.tool == 4): HorizontalLayout {
+        if root.tool >= 0 && (root.tool <= 4): HorizontalLayout {
             padding: 24px;
             padding-left: 28px;
             padding-right: 28px;
@@ -501,7 +504,7 @@ export component ToolsPage inherits Rectangle {
                             }
                             SortHead {
                                 horizontal-stretch: 1;
-                                text: "Game";
+                                text: root.bulk-game-header;
                                 active: !root.bulk-by-state;
                                 descending: root.bulk-descending;
                                 clicked => {
@@ -622,7 +625,7 @@ export component ToolsPage inherits Rectangle {
                             font-weight: 600;
                         }
                         for line in c.items: Text {
-                            text: "• " + line;
+                            text: c.plain ? line : "• " + line;
                             color: Theme.mute;
                             font-size: 13.5px;
                             wrap: word-wrap;
@@ -631,7 +634,7 @@ export component ToolsPage inherits Rectangle {
                 }
             }
         }
-        if root.tool >= 0 && !(root.tool == 0 || root.tool == 1 || root.tool == 2 || root.tool == 4): Rectangle {
+        if root.tool >= 0 && !(root.tool <= 4): Rectangle {
             Text {
                 x: 28px;
                 y: 24px;

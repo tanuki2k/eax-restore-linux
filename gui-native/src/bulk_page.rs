@@ -14,9 +14,12 @@ pub enum Mode {
 }
 
 pub struct Text {
-    pub tool: Tool,
+    /// None for DirectMusic, which has its own survey and job.
+    pub tool: Option<Tool>,
     pub mode: Mode,
     pub lead: &'static str,
+    /// The first column's heading.
+    pub game: &'static str,
     pub none: &'static str,
     pub have: &'static str,
     pub lack: &'static str,
@@ -49,8 +52,9 @@ pub fn games(n: usize) -> String {
 }
 
 pub const VCRUN: Text = Text {
-    tool: Tool::Vcrun,
+    tool: Some(Tool::Vcrun),
     mode: Mode::Switches,
+    game: "Game",
     lead: "The latest DSOAL builds need Microsoft's VC++ runtime, and Proton 9 and older don't include it. This installs it in, or removes it from, the Wine prefix of each game that has EAX restored.",
     none: "None of your games have EAX restored yet.",
     have: "Installed",
@@ -74,8 +78,9 @@ pub const VCRUN: Text = Text {
 };
 
 pub const EAX_UNIFIED: Text = Text {
-    tool: Tool::EaxUnified,
+    tool: Some(Tool::EaxUnified),
     mode: Mode::AddOnly,
+    game: "Game",
     lead: "Some games look for Creative's eax.dll, which Wine doesn't provide. This puts Creative's EAX Unified in the Wine prefix of each game that asks for it and has EAX restored.",
     none: "None of your games with EAX restored ask for EAX Unified.",
     have: "Installed",
@@ -98,8 +103,9 @@ pub const EAX_UNIFIED: Text = Text {
 };
 
 pub const UPDATE_BUILDS: Text = Text {
-    tool: Tool::UpdateBuilds,
+    tool: Some(Tool::UpdateBuilds),
     mode: Mode::Ticks,
+    game: "Game",
     lead: "This swaps the DSOAL and OpenAL Soft files in each game that has EAX restored for the newest builds. Nothing else about the game's setup changes.",
     none: "None of your games have EAX restored yet.",
     have: "Up to date",
@@ -123,8 +129,9 @@ pub const UPDATE_BUILDS: Text = Text {
 };
 
 pub const SOUND_LOG: Text = Text {
-    tool: Tool::SoundLog,
+    tool: Some(Tool::SoundLog),
     mode: Mode::Switches,
+    game: "Game",
     lead: "The sound log records how a game's sound is handled while it runs, which mainly helps when reporting a bug. Turn it on or off for each game below, choose how much it records, then apply.",
     none: "None of your games have EAX restored yet.",
     have: "On",
@@ -156,11 +163,30 @@ pub const SOUND_LOG: Text = Text {
     ],
 };
 
+pub const DIRECT_MUSIC: Text = Text {
+    tool: None,
+    mode: Mode::AddOnly,
+    game: "Games that need it",
+    lead: "Some games play their menu and level music through Microsoft's DirectMusic, which Wine doesn't fully provide, so the music is silent. This adds it to a game's Wine prefix. You don't need to restore EAX first.",
+    none: "None of the games on this PC need DirectMusic.",
+    have: "Installed",
+    lack: "Not installed",
+    will_do: "",
+    working: "Installing…",
+    add_one: "Add",
+    switch_all: "",
+    will_on: "",
+    will_off: "",
+    logs: false,
+    cards: &[],
+};
+
 pub fn text_of(tool: i32) -> Option<&'static Text> {
     match tool {
         0 => Some(&SOUND_LOG),
         1 => Some(&VCRUN),
         2 => Some(&EAX_UNIFIED),
+        3 => Some(&DIRECT_MUSIC),
         4 => Some(&UPDATE_BUILDS),
         _ => None,
     }
@@ -169,16 +195,13 @@ pub fn text_of(tool: i32) -> Option<&'static Text> {
 impl Text {
     /// The bottom button's words for this many games.
     pub fn apply(&self, n: usize) -> String {
-        let what = match self.tool {
-            Tool::Vcrun => "VC++ runtime",
-            Tool::EaxUnified => "EAX Unified",
-            _ => "",
-        };
         match (self.tool, n) {
-            (Tool::Vcrun | Tool::SoundLog, 0) => "Apply".into(),
-            (Tool::Vcrun | Tool::SoundLog, n) => format!("Apply to {}", games(n)),
-            (Tool::EaxUnified, 0) => "Install EAX Unified".into(),
-            (Tool::EaxUnified, n) => format!("Install {what} in {}", games(n)),
+            (Some(Tool::Vcrun | Tool::SoundLog), 0) => "Apply".into(),
+            (Some(Tool::Vcrun | Tool::SoundLog), n) => format!("Apply to {}", games(n)),
+            (Some(Tool::EaxUnified), 0) => "Install EAX Unified".into(),
+            (Some(Tool::EaxUnified), n) => format!("Install EAX Unified in {}", games(n)),
+            (None, 0) => "Add DirectMusic".into(),
+            (None, n) => format!("Add DirectMusic to {}", games(n)),
             (_, 0) => "Update builds".into(),
             (_, n) => format!("Update {}", games(n)),
         }
@@ -187,6 +210,8 @@ impl Text {
     /// The bar's summary: what pressing the button would do.
     pub fn changes(&self, n: usize) -> String {
         match (self.mode, n) {
+            (Mode::AddOnly, 0) if self.tool.is_none() => "Nothing to add".into(),
+            (Mode::AddOnly, n) if self.tool.is_none() => format!("{} to add", games(n)),
             (Mode::AddOnly, 0) => "Nothing to install".into(),
             (Mode::AddOnly, n) => format!("{} to install", games(n)),
             (Mode::Switches, 0) => "No changes".into(),
@@ -469,5 +494,7 @@ mod tests {
         assert_eq!(UPDATE_BUILDS.apply(3), "Update 3 games");
         assert_eq!(UPDATE_BUILDS.changes(1), "1 game selected");
         assert_eq!(VCRUN.changes(0), "No changes");
+        assert_eq!(DIRECT_MUSIC.apply(2), "Add DirectMusic to 2 games");
+        assert_eq!(DIRECT_MUSIC.changes(1), "1 game to add");
     }
 }

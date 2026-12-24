@@ -642,6 +642,7 @@ fn bulk_open(weak: slint::Weak<App>, tool: i32) {
         });
         a.set_bulk_switch_all(text.switch_all.into());
         a.set_bulk_has_levels(text.logs);
+        a.set_bulk_game_header(text.game.into());
         a.set_bulk_note("".into());
         a.set_bulk_filter_options(bulk_models(
             if text.mode == bulk_page::Mode::Ticks {
@@ -662,6 +663,7 @@ fn bulk_open(weak: slint::Weak<App>, tool: i32) {
                 .map(|(title, items)| BulkCard {
                     title: (*title).into(),
                     items: bulk_models(items.iter().map(|i| SharedString::from(*i)).collect()),
+                    plain: false,
                 })
                 .collect(),
         ));
@@ -699,26 +701,59 @@ fn bulk_load(weak: slint::Weak<App>) {
         let home = home();
         let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
         let found = (|| {
-            let newest = if text.tool == backend::bulk::Tool::UpdateBuilds {
+            let entries = SCAN.all(&home, db.as_deref())?;
+            // DirectMusic has its own survey: what it would add comes with each game.
+            let Some(tool) = text.tool else {
+                let m = backend::music::survey_in(&entries, &home);
+                let games = m
+                    .games
+                    .into_iter()
+                    .map(|g| {
+                        let next = (g.state == "missing").then(|| {
+                            let mut n = format!("{} parts", g.parts);
+                            if g.dsound {
+                                n.push_str(", includes dsound");
+                            }
+                            n
+                        });
+                        let state = match g.state {
+                            "installed" => "have",
+                            "missing" => "lack",
+                            _ => "blocked",
+                        };
+                        let row = backend::bulk::BulkGame {
+                            key: g.key,
+                            state,
+                            why: (g.state == "no_prefix").then_some("no_prefix"),
+                            level: None,
+                            levels: false,
+                            log_bytes: 0,
+                            installed: Some(g.engine.to_string()),
+                            newest: None,
+                        };
+                        (row, next)
+                    })
+                    .collect::<Vec<_>>();
+                return Ok::<_, String>((games, m.parts));
+            };
+            let newest = if tool == backend::bulk::Tool::UpdateBuilds {
                 Some(newest().ok_or(
                     "The newest builds aren't known yet, so connect to the internet and check again.",
                 )?)
             } else {
                 None
             };
-            let entries = SCAN.all(&home, db.as_deref())?;
-            Ok::<_, String>(backend::bulk::survey_in(
-                text.tool,
-                &entries,
-                &home,
-                &newest.unwrap_or_default(),
-            ))
+            let games =
+                backend::bulk::survey_in(tool, &entries, &home, &newest.unwrap_or_default());
+            Ok((games.into_iter().map(|g| (g, None)).collect(), vec![]))
         })();
+        let mut parts: Vec<&'static str> = vec![];
         let mut lines = vec![];
         let mut extra = vec![];
         let error = match found {
-            Ok(games) => {
-                for g in games {
+            Ok((games, found_parts)) => {
+                parts = found_parts;
+                for (g, own_next) in games {
                     let Some((name, via, art)) = metas.get(&g.key) else {
                         continue;
                     };
@@ -737,6 +772,7 @@ fn bulk_load(weak: slint::Weak<App>) {
                     };
                     let next = if state == bulk_page::State::Lack {
                         match (&g.newest, text.mode) {
+                            _ if own_next.is_some() => own_next.clone().unwrap_or_default(),
                             (Some(n), _) => format!("Will get {n}"),
                             (None, bulk_page::Mode::Ticks) => text.will_do.to_string(),
                             _ => String::new(),
@@ -790,6 +826,26 @@ fn bulk_load(weak: slint::Weak<App>) {
                 b.loading = false;
                 b.error = error;
             });
+            if text.tool.is_none() && !parts.is_empty() {
+                a.set_bulk_cards(bulk_models(vec![
+                    BulkCard {
+                        title: "What gets added".into(),
+                        items: bulk_models(vec![
+                            "These parts are installed into the game's prefix.".into(),
+                            parts.join(", ").into(),
+                            "dsound is only added to games where DSOAL isn't installed yet. Installing DSOAL later replaces that dsound.".into(),
+                        ]),
+                        plain: true,
+                    },
+                    BulkCard {
+                        title: "Good to know".into(),
+                        items: bulk_models(vec![
+                            "DirectMusic can't be removed once it's installed, so uninstalling from a game leaves it in the prefix.".into(),
+                        ]),
+                        plain: false,
+                    },
+                ]));
+            }
             bulk_show(&a.as_weak());
         });
     });
@@ -1004,7 +1060,7 @@ fn bulk_go(weak: slint::Weak<App>, items: Vec<BulkItem>) {
 /// One game's run, waited on: whether it went well, what to tell the player if not, and where its log is.
 fn bulk_one(
     weak: &slint::Weak<App>,
-    tool: backend::bulk::Tool,
+    tool: Option<backend::bulk::Tool>,
     key: &str,
     action: backend::bulk::Action,
     level: Option<backend::bulk::Level>,
@@ -1013,18 +1069,21 @@ fn bulk_one(
     let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
     let entries = SCAN.all(&home, db.as_deref())?;
     let prefs = Prefs::load_from(&prefs_file(&home));
-    backend::bulk::queue_in(
-        backend::bulk::Request {
-            tool,
-            action,
-            level,
-        },
-        &entries,
-        &home,
-        prefs,
-        &SESSIONS,
-        key,
-    )?;
+    match tool {
+        Some(tool) => backend::bulk::queue_in(
+            backend::bulk::Request {
+                tool,
+                action,
+                level,
+            },
+            &entries,
+            &home,
+            prefs,
+            &SESSIONS,
+            key,
+        ),
+        None => backend::music::queue_in(&entries, &home, prefs, &SESSIONS, key),
+    }?;
     let last = std::sync::Arc::new(std::sync::Mutex::new(None::<backend::runner::RunSnapshot>));
     let (tx, rx) = std::sync::mpsc::channel::<()>();
     let (w, keep) = (weak.clone(), last.clone());
@@ -1119,7 +1178,8 @@ fn bulk_resize(weak: slint::Weak<App>) {
         let Ok(entries) = SCAN.all(&home, db.as_deref()) else {
             return;
         };
-        let found = backend::bulk::survey_in(text.tool, &entries, &home, &Default::default());
+        let Some(engine_tool) = text.tool else { return };
+        let found = backend::bulk::survey_in(engine_tool, &entries, &home, &Default::default());
         let _ = weak.upgrade_in_event_loop(move |a| {
             BULK.with(|b| {
                 let mut b = b.borrow_mut();
