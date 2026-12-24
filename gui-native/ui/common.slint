@@ -94,13 +94,17 @@ export component Btn inherits Rectangle {
     in property <string> text;
     in property <int> kind: 0;
     in property <bool> disabled;
+    // Shown as hovered while something over it (a tile's touch area) is what the pointer is on.
+    in property <bool> force-hover;
+    property <bool> lit: (ta.has-hover || root.force-hover) && !root.disabled;
     callback clicked();
     height: 34px;
     width: label.preferred-width + 28px;
     border-radius: 8px;
     border-width: 1px;
     border-color: kind == 1 ? Theme.brass : kind == 3 ? Theme.red.with-alpha(0.55) : Theme.line;
-    background: kind == 1 ? Theme.brass : ta.has-hover && !disabled ? Theme.panel2 : Theme.panel;
+    background: kind == 1 ? (lit ? Theme.brass.brighter(0.2) : Theme.brass) : kind == 2 ? (lit ? Theme.warn.with-alpha(0.16) : Theme.panel) : kind == 3 ? (lit ? Theme.red.with-alpha(0.16) : Theme.panel) : lit ? Theme.panel2 : Theme.panel;
+    animate background { duration: 120ms; }
     opacity: disabled ? 0.5 : 1;
     ta := TouchArea {
         enabled: !root.disabled && root.tier >= Locks.top;

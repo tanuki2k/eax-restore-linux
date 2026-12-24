@@ -2746,76 +2746,7 @@ export component App inherits Window {
                     }
                 }
             }
-            if root.screen == 2 && root.ed-sub-open: SubmitPage {
-                step: root.ed-sub-step;
-                loading: root.ed-sub-loading;
-                error: root.ed-sub-error;
-                rows: root.ed-sub-rows;
-                needs-ok: root.ed-sub-needs-ok;
-                needs-missing: root.ed-sub-needs-missing;
-                can-swap: root.ed-sub-can-swap;
-                use-browser: root.ed-sub-use-browser;
-                name: root.ed-sub-name;
-                findings: root.ed-sub-findings;
-                ack: root.ed-sub-ack;
-                install: root.ed-sub-install;
-                ids: root.ed-sub-ids;
-                note <=> root.ed-sub-note;
-                progress: root.ed-sub-progress;
-                done-title: root.ed-sub-done-title;
-                retry: root.ed-sub-retry;
-                has-page: root.ed-sub-has-page;
-                page-body: root.ed-sub-page-body;
-                page-replaces: root.ed-sub-page-replaces;
-                page-json: root.ed-sub-page-json;
-                copied: root.ed-sub-copied;
-                next-label: root.ed-sub-next-label;
-                can-next: root.ed-sub-can-next;
-                msg: root.ed-sub-msg;
-                cancel => {
-                    root.ed-sub-cancel();
-                }
-                tick(i) => {
-                    root.ed-sub-tick(i);
-                }
-                select(i) => {
-                    root.ed-sub-select(i);
-                }
-                toggle-ack => {
-                    root.ed-sub-toggle-ack();
-                }
-                toggle-install => {
-                    root.ed-sub-toggle-install();
-                }
-                toggle-ids => {
-                    root.ed-sub-toggle-ids();
-                }
-                note-edited(t) => {
-                    root.ed-sub-note-edited(t);
-                }
-                swap => {
-                    root.ed-sub-swap();
-                }
-                next => {
-                    root.ed-sub-next();
-                }
-                back => {
-                    root.ed-sub-back();
-                }
-                retry-failed => {
-                    root.ed-sub-retry-failed();
-                }
-                open-github => {
-                    root.ed-sub-open-github();
-                }
-                copy => {
-                    root.ed-sub-copy();
-                }
-                open-link(i) => {
-                    root.ed-sub-open-link(i);
-                }
-            }
-            if root.screen == 2 && root.ed-form-open && !root.ed-sub-open: EditorFormPage {
+            if root.screen == 2 && root.ed-form-open: EditorFormPage {
                 title: root.ed-form-title;
                 draft: root.ed-form-draft;
                 loaded: root.ed-form-loaded;
@@ -2919,7 +2850,7 @@ export component App inherits Window {
                     root.ed-form-undo(p);
                 }
             }
-            if root.screen == 2 && !root.ed-form-open && !root.ed-sub-open: VerticalLayout {
+            if root.screen == 2 && !root.ed-form-open: VerticalLayout {
                 // The tip strip: Banner tone="blue" over the page header, dismissed for good.
                 // Closing slides it up: the strip's height runs to nothing under a clip, and the content stays on its
                 // bottom edge so it rides up with it.
@@ -3954,6 +3885,97 @@ export component App inherits Window {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+    // Sending changes is a pop-up over the editor, which stays where it was behind it.
+    if root.screen == 2 && root.ed-sub-open: Rectangle {
+        width: root.width;
+        height: root.height;
+        background: #000000a0;
+        TouchArea {
+            scroll-event(e) => {
+                return accept;
+            }
+        }
+        Rectangle {
+            width: min(920px, root.width * 0.94);
+            height: min(root.height * 0.92, 780px);
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            background: Theme.bg;
+            clip: true;
+            SubmitPage {
+                    width: parent.width;
+                    height: parent.height;
+                step: root.ed-sub-step;
+                loading: root.ed-sub-loading;
+                error: root.ed-sub-error;
+                rows: root.ed-sub-rows;
+                needs-ok: root.ed-sub-needs-ok;
+                needs-missing: root.ed-sub-needs-missing;
+                can-swap: root.ed-sub-can-swap;
+                use-browser: root.ed-sub-use-browser;
+                name: root.ed-sub-name;
+                findings: root.ed-sub-findings;
+                ack: root.ed-sub-ack;
+                install: root.ed-sub-install;
+                ids: root.ed-sub-ids;
+                note <=> root.ed-sub-note;
+                progress: root.ed-sub-progress;
+                done-title: root.ed-sub-done-title;
+                retry: root.ed-sub-retry;
+                has-page: root.ed-sub-has-page;
+                page-body: root.ed-sub-page-body;
+                page-replaces: root.ed-sub-page-replaces;
+                page-json: root.ed-sub-page-json;
+                copied: root.ed-sub-copied;
+                next-label: root.ed-sub-next-label;
+                can-next: root.ed-sub-can-next;
+                msg: root.ed-sub-msg;
+                cancel => {
+                    root.ed-sub-cancel();
+                }
+                tick(i) => {
+                    root.ed-sub-tick(i);
+                }
+                select(i) => {
+                    root.ed-sub-select(i);
+                }
+                toggle-ack => {
+                    root.ed-sub-toggle-ack();
+                }
+                toggle-install => {
+                    root.ed-sub-toggle-install();
+                }
+                toggle-ids => {
+                    root.ed-sub-toggle-ids();
+                }
+                note-edited(t) => {
+                    root.ed-sub-note-edited(t);
+                }
+                swap => {
+                    root.ed-sub-swap();
+                }
+                next => {
+                    root.ed-sub-next();
+                }
+                back => {
+                    root.ed-sub-back();
+                }
+                retry-failed => {
+                    root.ed-sub-retry-failed();
+                }
+                open-github => {
+                    root.ed-sub-open-github();
+                }
+                copy => {
+                    root.ed-sub-copy();
+                }
+                open-link(i) => {
+                    root.ed-sub-open-link(i);
                 }
             }
         }

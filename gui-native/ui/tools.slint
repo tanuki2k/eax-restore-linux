@@ -98,6 +98,7 @@ component Tile inherits Rectangle {
         x: 20px;
         y: parent.height - self.height - 20px;
         text: "Open";
+        force-hover: ta.has-hover;
         clicked => {
             root.open();
         }
