@@ -58,5 +58,9 @@ and can move or be removed. Official patches (Sideloaded) are not here yet.
   stays selectable), and "Checked in the game", which clears itself when a value changes. A tab's edit dot now follows
   what changed on it, so a patch edit no longer lights Stores.
 - **Audio middleware** is a drop-down.
-- **Not yet:** Game settings, the last tab (they say so), the side preview and JSON view, move to drafts or database, delete,
+- **Game settings, Config files page:** a section per file with its format, an ordered list of places, Remove (asks twice,
+  and only for the file it was pressed on), and a box that adds a file with the format and place its name suggests.
+  Not yet: renaming a file, and its "More options" fold (if missing, every copy, crash marker).
+- **Not yet:** the Audio settings and Optional settings pages (a list of settings, each with its text, when it's offered
+  and the changes it makes) (they say so), the side preview and JSON view, move to drafts or database, delete,
   the cover picker, the rebuild frame, Submit.

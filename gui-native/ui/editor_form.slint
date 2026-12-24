@@ -260,12 +260,12 @@ component FormRowView inherits Rectangle {
                 TextField {
                     horizontal-stretch: 1;
                     text: root.r.value;
-                    placeholder: "Title (optional)";
+                    placeholder: root.r.cols == 1 ? "game_exe:game.ini" : "Title (optional)";
                     edited(t) => {
                         root.text-edited(root.r.path, t);
                     }
                 }
-                TextField {
+                if root.r.cols != 1: TextField {
                     horizontal-stretch: 2;
                     text: root.r.value2;
                     placeholder: "https://…";
@@ -780,6 +780,21 @@ component FormRowView inherits Rectangle {
                         root.undo(root.r.path);
                     }
                 }
+            }
+        }
+        if root.r.kind == 16: VerticalLayout {
+            spacing: 4px;
+            FieldHead {
+                r: root.r;
+                undo => {
+                    root.undo(root.r.path);
+                }
+            }
+            Text {
+                text: root.r.hint;
+                color: Theme.mute;
+                font-size: 12.5px;
+                wrap: word-wrap;
             }
         }
         if root.r.kind == 13: Text {

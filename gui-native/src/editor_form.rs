@@ -27,6 +27,12 @@ struct Open {
     /// The list showing on the Patches tab.
     pick: &'static str,
     confirm: bool,
+    /// What the confirm is about (a pointer).
+    confirm_path: String,
+    /// The page showing on the Game settings tab.
+    gsub: &'static str,
+    /// The file name typed into the box that adds a config file.
+    adding: String,
     /// An OpenAL Soft value changed, so "checked in the game" was cleared.
     cleared: bool,
     tab: usize,
@@ -57,6 +63,7 @@ fn to_slint(r: &Row) -> FormRow {
             Kind::Note => 13,
             Kind::Patch => 14,
             Kind::Tick => 15,
+            Kind::Label => 16,
         },
         path: SharedString::from(r.path.as_str()),
         label: SharedString::from(r.label.as_str()),
@@ -105,6 +112,9 @@ fn view<'a>(o: &'a Open, errors: &'a std::collections::HashMap<String, String>) 
         store: o.store,
         pick: o.pick,
         confirm: o.confirm,
+        confirm_path: &o.confirm_path,
+        gsub: o.gsub,
+        adding: &o.adding,
     }
 }
 
@@ -116,18 +126,12 @@ fn rows_of(o: &Open) -> (Vec<Row>, &'static str) {
             ed_form::general_rows(&o.game, &o.saved, &o.schema, &errors),
             "",
         ),
-        Section::Eax => (
-            ed_form::eax_rows(&view(o, &errors)),
-            "",
-        ),
+        Section::Eax => (ed_form::eax_rows(&view(o, &errors)), ""),
         Section::Stores => (ed_form::stores_rows(&view(o, &errors)), ""),
         Section::Patches => (ed_form::patches_rows(&view(o, &errors)), ""),
         Section::Compat => (ed_form::compat_rows(&view(o, &errors)), ""),
         Section::Openal => (ed_form::openal_rows(&view(o, &errors), o.cleared), ""),
-        _ => (
-            vec![],
-            "This tab isn't in the native editor yet. Use the web editor for it for now; what you change here is kept.",
-        ),
+        Section::Game => (ed_form::game_rows(&view(o, &errors)), ""),
     }
 }
 
@@ -288,6 +292,9 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         store: "steam",
                         pick: "game",
                         confirm: false,
+                        confirm_path: String::new(),
+                        gsub: "files",
+                        adding: String::new(),
                         cleared: false,
                         tab: 0,
                         asked: 0,
@@ -470,7 +477,9 @@ pub fn install(app: &App) {
     app.on_ed_form_text(move |p, t| {
         let path = ed_form::from_pointer(&p);
         // A source's title is edited through its item; every other field holds the text itself.
-        if is_patch(&path) {
+        if p == "/adding" {
+            with_open(|o| o.adding = t.to_string());
+        } else if is_patch(&path) {
             set_patch(&path, Some(&t), None, None);
         } else if path.first().is_some_and(|k| k == "sources") && path.len() == 2 {
             set_source(&path, Some(&t), None);
@@ -535,17 +544,32 @@ pub fn install(app: &App) {
                     .find(|s| *s == &*id)
                     .unwrap_or(o.store);
                 o.confirm = false;
+            } else if p == "/game" {
+                o.gsub = ["files", "audio", "optional"]
+                    .into_iter()
+                    .find(|s| *s == &*id)
+                    .unwrap_or(o.gsub);
+                o.confirm = false;
+            } else if p.is_empty() && &*id == "add-file" {
+                let name = o.adding.trim().to_string();
+                let at = ed_form::path_of(&["game_config", "files", &name]);
+                if !name.is_empty() && ed_form::get_at(&o.game, &at).is_none() {
+                    ed_form::set_at(&mut o.game, &at, ed_form::new_file(&name));
+                    o.adding.clear();
+                }
             } else if p == "/patches" {
                 o.pick = ["game", "steam", "gog", "non_store"]
                     .into_iter()
                     .find(|s| *s == &*id)
                     .unwrap_or(o.pick);
             } else if &*id == "remove" {
-                if o.confirm {
+                // Asking on one button never confirms another.
+                if o.confirm && o.confirm_path == *p {
                     ed_form::remove_at(&mut o.game, &path);
                     o.confirm = false;
                 } else {
                     o.confirm = true;
+                    o.confirm_path = p.to_string();
                 }
             } else {
                 o.confirm = false;

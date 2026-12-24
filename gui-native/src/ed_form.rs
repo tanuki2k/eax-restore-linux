@@ -380,6 +380,8 @@ pub enum Kind {
     Tabs,
     /// A button; `value` says what it does.
     Action,
+    /// A field's name and what it's for, above rows that fill it in (a list).
+    Label,
     /// A setting that follows another tab until someone asks for its own.
     Inherit,
     /// Plain explanation.
@@ -601,6 +603,12 @@ pub struct View<'a> {
     pub pick: &'a str,
     /// Removing that store was asked for once; the button now asks to confirm.
     pub confirm: bool,
+    /// The pointer the confirm is about, so asking on one button never confirms another.
+    pub confirm_path: &'a str,
+    /// The page showing on the Game settings tab: files, audio or optional.
+    pub gsub: &'a str,
+    /// The file name typed into the box that adds a config file.
+    pub adding: &'a str,
 }
 
 impl View<'_> {
@@ -1204,6 +1212,170 @@ fn list_len(game: &Value, keys: &[&str]) -> usize {
     get_at(game, &path_of(keys))
         .and_then(Value::as_array)
         .map_or(0, Vec::len)
+}
+
+/// The formats a config file can have, in the schema's order.
+fn file_formats(schema: &Value) -> Vec<String> {
+    schema
+        .pointer("/$defs/config_file/properties/format/enum")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The format a new config file starts with, from its name; it can be changed after.
+pub fn format_for(name: &str) -> &'static str {
+    if name.ends_with(".reg") {
+        "registry"
+    } else if name.ends_with(".gdb") {
+        "binary_switches"
+    } else if name.ends_with(".ltx") {
+        "key_value"
+    } else if name.ends_with(".gas") {
+        "ini_braces"
+    } else {
+        "ini"
+    }
+}
+
+/// A new config file as the profile holds it: its format, and the place its name suggests.
+pub fn new_file(name: &str) -> Value {
+    let place = if name.ends_with(".reg") {
+        "prefix"
+    } else {
+        "game_exe"
+    };
+    serde_json::json!({ "format": format_for(name), "locations": [format!("{place}:{name}")] })
+}
+
+/// The Game settings tab. The config files page is here; the two settings pages are still to come.
+pub fn game_rows(v: &View) -> Vec<Row> {
+    let at = |k: &str| path_of(&["game_config", k]);
+    let count = |k: &str| match get_at(v.game, &at(k)) {
+        Some(Value::Object(o)) => o.len(),
+        Some(Value::Array(a)) => a.len(),
+        _ => 0,
+    };
+    let mut tabs = Row::new(Kind::Tabs);
+    tabs.path = "/game".into();
+    tabs.options = [
+        ("files", "Config files", "files"),
+        ("audio", "Audio settings", "audio_settings"),
+        ("optional", "Optional settings", "optional_settings"),
+    ]
+    .iter()
+    .map(|(id, title, key)| {
+        let key_ptr = pointer(&at(key));
+        let n = count(key);
+        Opt {
+            id: (*id).into(),
+            title: (*title).into(),
+            help: if n > 0 { n.to_string() } else { String::new() },
+            on: *id == v.gsub,
+            icon: -1,
+            dot: if v
+                .errors
+                .keys()
+                .any(|e| e == &key_ptr || e.starts_with(&format!("{key_ptr}/")))
+            {
+                2
+            } else if differs(v.game, v.saved, &at(key)) {
+                1
+            } else {
+                0
+            },
+        }
+    })
+    .collect();
+    let mut rows = vec![tabs];
+    if v.gsub != "files" {
+        rows.push(note(
+            "Audio and optional settings aren't in the native editor yet. Use the web editor for them for now; what you change here is kept.",
+        ));
+        return rows;
+    }
+    let files: Vec<String> = match get_at(v.game, &at("files")) {
+        Some(Value::Object(o)) => o.keys().cloned().collect(),
+        _ => vec![],
+    };
+    if files.is_empty() {
+        rows.push(note("No config files yet."));
+    }
+    let formats = file_formats(v.schema);
+    for name in &files {
+        let base = ["game_config", "files", name.as_str()];
+        rows.push(heading(name, ""));
+        let opts: Vec<(&str, &str, &str)> = formats
+            .iter()
+            .map(|f| (f.as_str(), f.as_str(), ""))
+            .collect();
+        let mut format = v.choice(&[base[0], base[1], base[2], "format"], "Format", &opts);
+        format.kind = Kind::Dropdown;
+        rows.push(format);
+        let registry = get_at(v.game, &path_of(&[base[0], base[1], base[2], "format"]))
+            == Some(&Value::String("registry".into()));
+        let mut label = Row::new(Kind::Label);
+        label.label = "Where to look".into();
+        label.hint = if registry {
+            "A registry file is always in the game's prefix."
+        } else {
+            "Tried in order. The first one found is used."
+        }
+        .into();
+        rows.push(label);
+        let list = [base[0], base[1], base[2], "locations"];
+        let places = get_at(v.game, &path_of(&list))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        for (i, p) in places.iter().enumerate() {
+            let at = {
+                let mut x = path_of(&list);
+                x.push(i.to_string());
+                x
+            };
+            let mut r = Row::new(Kind::Source);
+            r.cols = 1;
+            r.path = pointer(&at);
+            r.value = p.as_str().unwrap_or("").into();
+            r.error = error_for(v.errors, &r.path);
+            r.edited = differs(v.game, v.saved, &at);
+            r.index = i as i32;
+            r.last = i + 1 == places.len();
+            rows.push(r);
+        }
+        let mut add = Row::new(Kind::Add);
+        add.path = pointer(&path_of(&list));
+        add.label = "+ Add a place".into();
+        rows.push(add);
+        let ptr = pointer(&path_of(&base));
+        let asked = v.confirm && v.confirm_path == ptr;
+        rows.push(action(
+            &base,
+            if asked {
+                "Click again to remove this file"
+            } else {
+                "Remove this file"
+            },
+            "remove",
+            true,
+        ));
+    }
+    rows.push(heading(
+        "Add a config file",
+        "The file's name, such as game.ini.",
+    ));
+    let mut adding = Row::new(Kind::Text);
+    adding.path = "/adding".into();
+    adding.value = v.adding.into();
+    adding.placeholder = "File name, such as game.ini".into();
+    rows.push(adding);
+    rows.push(action(&[], "Add the file", "add-file", false));
+    rows
 }
 
 /// The tweaks in the order the schema lists them, so a tick keeps the file's order.
@@ -1920,6 +2092,9 @@ mod tests {
                 store: "steam",
                 pick: "game",
                 confirm: false,
+                confirm_path: "",
+                gsub: "files",
+                adding: "",
             })
             .iter()
             .map(|r| r.kind)
@@ -1990,6 +2165,9 @@ mod tests {
                 store,
                 pick: "game",
                 confirm: false,
+                confirm_path: "",
+                gsub: "files",
+                adding: "",
             })
         };
         let steam = rows(&game, &revealed, "steam");
@@ -2052,6 +2230,9 @@ mod tests {
                 store: "steam",
                 pick,
                 confirm: false,
+                confirm_path: "",
+                gsub: "files",
+                adding: "",
             })
         };
         let all = rows(&game, &revealed, "game");
@@ -2178,6 +2359,9 @@ mod tests {
                 store: "steam",
                 pick: "game",
                 confirm: false,
+                confirm_path: "",
+                gsub: "files",
+                adding: "",
             },
             false,
         );
@@ -2199,6 +2383,9 @@ mod tests {
                 store: "steam",
                 pick: "game",
                 confirm: false,
+                confirm_path: "",
+                gsub: "files",
+                adding: "",
             },
             false,
         );
@@ -2222,5 +2409,68 @@ mod tests {
             source_parts(&json!("https://x.y")),
             (String::new(), "https://x.y".into())
         );
+    }
+    #[test]
+    fn a_new_config_file_takes_its_format_and_place_from_its_name() {
+        assert_eq!(new_file("game.ini")["format"], "ini");
+        assert_eq!(
+            new_file("game.ini")["locations"],
+            json!(["game_exe:game.ini"])
+        );
+        assert_eq!(
+            new_file("user.reg")["locations"],
+            json!(["prefix:user.reg"])
+        );
+        assert_eq!(format_for("Profile000.gdb"), "binary_switches");
+        assert_eq!(format_for("user.ltx"), "key_value");
+        assert_eq!(format_for("prefs.gas"), "ini_braces");
+    }
+
+    #[test]
+    fn the_config_files_page_has_a_format_a_list_of_places_and_a_remove_per_file() {
+        let game = json!({"game_config": {"files": {
+            "a.ini": {"format": "ini", "locations": ["game_exe:a.ini", "prefix_documents:a.ini"]}
+        }}});
+        let schema = json!({"$defs": {"config_file": {"properties": {"format": {"enum": ["ini", "registry"]}}}}});
+        let errors = HashMap::new();
+        let (revealed, adding) = (HashSet::new(), String::new());
+        let v = View {
+            game: &game,
+            saved: &game,
+            schema: &schema,
+            errors: &errors,
+            revealed: &revealed,
+            store: "steam",
+            pick: "game",
+            confirm: false,
+            confirm_path: "",
+            gsub: "files",
+            adding: &adding,
+        };
+        let rows = game_rows(&v);
+        let format = rows
+            .iter()
+            .find(|r| r.kind == Kind::Dropdown)
+            .expect("a format row");
+        assert_eq!(format.options.len(), 2);
+        assert!(format.options[0].on);
+        let places: Vec<_> = rows.iter().filter(|r| r.kind == Kind::Source).collect();
+        assert_eq!(places.len(), 2);
+        assert!(places[0].cols == 1 && !places[0].last && places[1].last);
+        assert!(rows
+            .iter()
+            .any(|r| r.kind == Kind::Action && r.value == "remove"));
+        // Asking to remove another file doesn't turn this button into a confirm.
+        let v = View {
+            confirm: true,
+            confirm_path: "/game_config/files/other.ini",
+            ..v
+        };
+        let rows = game_rows(&v);
+        let remove = rows
+            .iter()
+            .find(|r| r.value == "remove")
+            .expect("a remove row");
+        assert_eq!(remove.label, "Remove this file");
     }
 }
