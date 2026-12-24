@@ -997,6 +997,11 @@ fn browse(weak: slint::Weak<App>, what: String) {
     });
 }
 
+/// The profile that's open, for Submit to put first on its list.
+pub fn open_id() -> Option<String> {
+    with_open(|o| o.id.clone())
+}
+
 fn with_open<R>(f: impl FnOnce(&mut Open) -> R) -> Option<R> {
     OPEN.with(|c| c.borrow_mut().as_mut().map(f))
 }

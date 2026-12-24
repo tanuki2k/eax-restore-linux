@@ -1829,6 +1829,7 @@ export component EditorFootBar inherits VerticalLayout {
     in property <int> changed;
     in property <bool> stale;
     in property <bool> rebuilding;
+    in property <bool> submit-disabled;
     callback rebuild();
     callback submit();
     Rectangle {
@@ -1876,8 +1877,7 @@ export component EditorFootBar inherits VerticalLayout {
                 y: (parent.height - self.height) / 2;
                 kind: root.changed > 0 && !root.stale ? 1 : 0;
                 text: "Submit changes";
-                // Submit isn't built in this window yet, so the button waits.
-                disabled: true;
+                disabled: root.submit-disabled;
                 clicked => {
                     root.submit();
                 }
@@ -2500,6 +2500,7 @@ export component EditorFormPage inherits Rectangle {
             changed: root.foot-changed;
             stale: root.foot-stale;
             rebuilding: root.foot-rebuilding;
+            submit-disabled: root.dirty;
             rebuild => {
                 root.rebuild();
             }
