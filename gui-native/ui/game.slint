@@ -239,7 +239,6 @@ component Hero inherits Rectangle {
     border-width: 1px;
     border-color: Theme.line;
     background: Theme.panel;
-    cover-hover := TouchArea { }
     HorizontalLayout {
         padding: 16px;
         spacing: 22px;
@@ -252,6 +251,8 @@ component Hero inherits Rectangle {
                 border-radius: 10px;
                 clip: true;
                 background: root.grad-a;
+                // The star and Change cover show over the artwork only, not the whole card.
+                cover-hover := TouchArea { }
                 Rectangle {
                     background: @linear-gradient(160deg, root.grad-a, root.grad-b);
                 }
