@@ -1750,6 +1750,28 @@ fn check_ed_covers(weak: slint::Weak<App>) {
 /// Set once the profile files are in place, so later reloads don't show "Getting the game files…" again.
 static EDITOR_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+thread_local! {
+    static ED_SPIN_UNTIL: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+}
+
+/// Ends the editor refresh button's spin once the reload is done and a full turn (900ms) has passed.
+fn stop_ed_spin(a: &App) {
+    let left = ED_SPIN_UNTIL
+        .with(|u| u.take())
+        .map(|t| t.saturating_duration_since(Instant::now()))
+        .unwrap_or_default();
+    if left.is_zero() {
+        a.set_ed_refreshing(false);
+    } else {
+        let weak = a.as_weak();
+        slint::Timer::single_shot(left, move || {
+            if let Some(a) = weak.upgrade() {
+                a.set_ed_refreshing(false);
+            }
+        });
+    }
+}
+
 /// Reads the Profile editor's profiles and decodes their covers off the window's thread, like the Library's.
 /// EAX_NATIVE_ED_COPIES=5 repeats the list, to see how scrolling holds up with a few thousand cards.
 fn load_editor(weak: slint::Weak<App>) {
@@ -1777,6 +1799,7 @@ fn load_editor(weak: slint::Weak<App>) {
                         .into(),
                     );
                     a.set_ed_phase(2);
+                    stop_ed_spin(&a);
                 });
                 return;
             }
@@ -1841,6 +1864,7 @@ fn load_editor(weak: slint::Weak<App>) {
             loaded.into_iter().zip(covers).collect();
         let _ = weak.upgrade_in_event_loop(move |a| {
             a.set_ed_phase(0);
+            stop_ed_spin(&a);
             a.set_ed_foot_branch(info.branch.unwrap_or_default().into());
             a.set_ed_foot_tools(info.tools);
             a.set_ed_foot_changed(changed);
@@ -4679,7 +4703,15 @@ fn main() {
         }
     });
     let weak = app.as_weak();
-    app.on_ed_refresh(move || load_editor(weak.clone()));
+    app.on_ed_refresh(move || {
+        if let Some(a) = weak.upgrade() {
+            // A quick reload still turns the arrow once round, so the click is seen to have done something.
+            ED_SPIN_UNTIL
+                .with(|u| u.set(Some(Instant::now() + std::time::Duration::from_millis(900))));
+            a.set_ed_refreshing(true);
+        }
+        load_editor(weak.clone());
+    });
     let weak = app.as_weak();
     app.on_ed_foot_rebuild(move || {
         let Some(a) = weak.upgrade() else { return };

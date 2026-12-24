@@ -131,8 +131,11 @@ component NavItem inherits Rectangle {
     callback clicked();
     height: 46px;
     border-radius: 8px;
-    background: active ? Theme.panel2 : transparent;
+    // Hover is a fainter version of the active item's fill, with the label and icon brightening.
+    background: active ? Theme.panel2 : ta.has-hover ? Theme.panel2.with-alpha(0.55) : transparent;
+    animate background { duration: 120ms; }
     ta := TouchArea {
+        mouse-cursor: pointer;
         clicked => {
             root.clicked();
         }
@@ -145,12 +148,12 @@ component NavItem inherits Rectangle {
         Ico {
             d: root.icon;
             size: 26px;
-            color: active ? Theme.brass : Theme.mute;
+            color: active ? Theme.brass : ta.has-hover ? Theme.text : Theme.mute;
             y: (parent.height - self.height) / 2;
         }
         if !rail: Text {
             text: root.label;
-            color: active ? Theme.text : Theme.mute;
+            color: active || ta.has-hover ? Theme.text : Theme.mute;
             font-weight: 500;
             font-size: 14px;
             vertical-alignment: center;
@@ -2055,6 +2058,7 @@ export component App inherits Window {
     in-out property <int> ed-phase: 0;
     in-out property <string> ed-error;
     callback ed-refresh();
+    in-out property <bool> ed-refreshing;
     // Over the grid: the games the built database would drop, and "Rebuilt" after a rebuild went through.
     in-out property <string> ed-stale-text;
     in-out property <bool> ed-rebuilt;
@@ -2875,9 +2879,16 @@ export component App inherits Window {
             }
             if root.screen == 2 && !root.ed-form-open && !root.ed-sub-open: VerticalLayout {
                 // The tip strip: Banner tone="blue" over the page header, dismissed for good.
-                if !root.ed-banner-hidden: Rectangle {
-                    height: 46px;
+                // Closing slides it up: the strip's height runs to nothing under a clip, and the content stays on its
+                // bottom edge so it rides up with it.
+                Rectangle {
+                    height: root.ed-banner-hidden ? 0px : 46px;
+                    clip: true;
+                    animate height { duration: 220ms; easing: ease-in-out; }
                     background: Theme.blue-bg;
+                  banner-body := Rectangle {
+                    y: parent.height - 46px;
+                    height: 46px;
                     Rectangle {
                         y: parent.height - 1px;
                         height: 1px;
@@ -2896,30 +2907,38 @@ export component App inherits Window {
                         }
                         Text {
                             horizontal-stretch: 1;
-                            text: "Changes here edit game profiles. Your installed games aren't touched.";
+                            text: "Changes here edit profiles in the compatibility database. Your installed games aren't touched.";
                             color: Theme.text;
                             font-size: 14px;
                             vertical-alignment: center;
                             overflow: elide;
                         }
+                        // The slot stretches to the strip's height; the square inside it has a height of its own, so it
+                        // sits in the middle at 28px instead of filling the strip.
                         Rectangle {
-                            width: 30px;
-                            border-radius: 8px;
-                            background: dismiss.has-hover ? Theme.panel2 : transparent;
-                            Text {
-                                text: "✕";
-                                color: dismiss.has-hover ? Theme.text : Theme.mute;
-                                font-size: 13px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                            dismiss := TouchArea {
-                                clicked => {
-                                    root.ed-banner-hidden = true;
+                            width: 28px;
+                            Rectangle {
+                                width: 28px;
+                                height: 28px;
+                                border-radius: 6px;
+                                background: dismiss.has-hover ? Theme.panel2.with-alpha(0.8) : transparent;
+                                Text {
+                                    text: "✕";
+                                    color: dismiss.has-hover ? Theme.text : Theme.mute;
+                                    font-size: 13px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                dismiss := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.ed-banner-hidden = true;
+                                    }
                                 }
                             }
                         }
                     }
+                  }
                 }
                 Rectangle {
                     height: 62px;
@@ -2953,6 +2972,7 @@ export component App inherits Window {
                             tier: 0;
                             icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
                             y: (parent.height - self.height) / 2;
+                            spin: root.ed-refreshing;
                             clicked => {
                                 root.ed-refresh();
                             }

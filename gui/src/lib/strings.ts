@@ -724,7 +724,7 @@ export const editorText = {
   },
   pageTitle: "Profile editor",
   banner: "Profile editor",
-  bannerText: "Changes here edit game profiles. Your installed games aren't touched.",
+  bannerText: "Changes here edit profiles in the compatibility database. Your installed games aren't touched.",
   bannerDismiss: "Dismiss",
   submit: "Submit changes",
   submitProfile: "Submit",
