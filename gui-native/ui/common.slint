@@ -94,6 +94,8 @@ export component Btn inherits Rectangle {
     in property <string> text;
     in property <int> kind: 0;
     in property <bool> disabled;
+    // Why it is disabled, shown as a tip while the pointer is over it.
+    in property <string> hint;
     // Shown as hovered while something over it (a tile's touch area) is what the pointer is on.
     in property <bool> force-hover;
     property <bool> lit: (ta.has-hover || root.force-hover) && !root.disabled;
@@ -110,6 +112,25 @@ export component Btn inherits Rectangle {
         enabled: !root.disabled && root.tier >= Locks.top;
         clicked => {
             root.clicked();
+        }
+    }
+    changed disabled => {
+        if (!root.disabled && root.hint != "") {
+            Tip.on = false;
+        }
+    }
+    if root.disabled && root.hint != "": TouchArea {
+        changed has-hover => {
+            if (self.has-hover) {
+                Tip.text = root.hint;
+                Tip.wrap = false;
+                Tip.x = root.absolute-position.x + root.width / 2;
+                // The tip sits above its button; with no room above (the page header) it goes underneath.
+                Tip.y = root.absolute-position.y < 44px ? root.absolute-position.y + root.height + 36px : root.absolute-position.y;
+                Tip.on = true;
+            } else {
+                Tip.on = false;
+            }
         }
     }
     label := Text {

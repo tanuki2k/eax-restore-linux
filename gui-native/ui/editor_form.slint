@@ -332,6 +332,16 @@ export struct FormTab {
     count: int,
 }
 
+// One coloured piece of the JSON view; `kind` is 0 plain, 1 key, 2 string, 3 number, 4 true/false/null.
+export struct JsonTok {
+    kind: int,
+    text: string,
+}
+
+export struct JsonLine {
+    toks: [JsonTok],
+}
+
 // The "?" beside a label: hover it for the schema's full description, as the web's title attribute does.
 component HelpMark inherits Rectangle {
     in property <string> text;
@@ -497,8 +507,32 @@ component OptCard inherits Rectangle {
     }
 }
 
+// The field a problem points at: it flashes, and the page scrolls it into view (`y` is where it sits in the window).
+export global Jump {
+    in-out property <string> path;
+    in-out property <length> y;
+    in-out property <int> n;
+}
+
 component FormRowView inherits Rectangle {
     in property <FormRow> r;
+    property <bool> hit: Jump.path != "" && Jump.path == root.r.path;
+    property <bool> sent;
+    // Asked a moment after the tab has laid itself out, so the position is the final one.
+    Timer {
+        running: root.hit && !root.sent;
+        interval: 80ms;
+        triggered => {
+            root.sent = true;
+            Jump.y = root.absolute-position.y;
+            Jump.n += 1;
+        }
+    }
+    changed hit => {
+        if (!root.hit) {
+            root.sent = false;
+        }
+    }
     callback text-edited(string, string);
     callback text2-edited(string, string);
     callback text3-edited(string, string);
@@ -1657,6 +1691,17 @@ component FormRowView inherits Rectangle {
                 root.add(root.r.path);
             }
         }
+    }    if root.hit: Rectangle {
+        x: -6px;
+        y: -4px;
+        width: parent.width + 12px;
+        height: parent.height + 8px;
+        border-radius: 8px;
+        border-width: 2px;
+        border-color: Theme.brass;
+        background: Theme.brass.with-alpha(0.14);
+        opacity: 0.9;
+        animate opacity { duration: 600ms; }
     }
 }
 
@@ -2360,6 +2405,7 @@ export component EditorFootBar inherits VerticalLayout {
                 y: (parent.height - self.height) / 2;
                 kind: root.changed > 0 && !root.stale ? 1 : 0;
                 text: "Submit changes";
+                hint: root.submit-disabled ? "Save your changes first." : "";
                 disabled: root.submit-disabled;
                 clicked => {
                     root.submit();
@@ -2393,6 +2439,7 @@ export component EditorFormPage inherits Rectangle {
     // The JSON view: the file's text, editable, and why the form can't open from it yet.
     in property <bool> view-json;
     in-out property <string> json;
+    in property <[JsonLine]> json-lines;
     in property <string> json-error;
     // Moving between the database and drafts; empty when the build tools aren't there.
     in property <string> move-label;
@@ -2528,6 +2575,7 @@ export component EditorFormPage inherits Rectangle {
                 if !root.draft: Btn {
                     y: (parent.height - self.height) / 2;
                     text: "Submit";
+                    hint: root.loaded && root.dirty ? "Save your changes first." : "";
                     disabled: !root.loaded || root.dirty;
                     clicked => {
                         root.submit();
@@ -2720,6 +2768,17 @@ export component EditorFormPage inherits Rectangle {
             }
             ScrollView {
                 vertical-stretch: 1;
+                property <int> jumps: Jump.n;
+                changed jumps => {
+                    self.content-y = min(0px, max(self.height - self.content-height, self.content-y - (Jump.y - self.absolute-position.y - 70px)));
+                }
+                Timer {
+                    running: Jump.path != "";
+                    interval: 1800ms;
+                    triggered => {
+                        Jump.path = "";
+                    }
+                }
                 body := VerticalLayout {
                         padding-left: 28px;
                         padding-right: 28px;
@@ -2947,11 +3006,50 @@ export component EditorFormPage inherits Rectangle {
                     padding-top: 18px;
                     padding-bottom: 18px;
                     alignment: start;
-                    TextArea {
-                        font: Theme.mono;
-                        text <=> root.json;
-                        edited(t) => {
-                            root.json-edited(t);
+                    // The web's two layers: the real text box with see-through letters, and a coloured copy lying over it
+                    // (it takes no pointer events, so clicks and the caret reach the box beneath).
+                    Rectangle {
+                        height: max(jt.preferred-height, probe.preferred-height) + 24px;
+                        min-width: jt.preferred-width + 28px;
+                        border-radius: 8px;
+                        border-width: jt.has-focus ? 2px : 1px;
+                        border-color: jt.has-focus ? Theme.brass : Theme.line;
+                        background: Theme.panel;
+                        probe := Text {
+                            visible: false;
+                            text: "X";
+                            font-family: Theme.mono;
+                            font-size: 13px;
+                        }
+                        jt := TextInput {
+                            x: 14px;
+                            y: 12px;
+                            width: max(parent.width - 28px, self.preferred-width);
+                            wrap: no-wrap;
+                            font-family: Theme.mono;
+                            font-size: 13px;
+                            color: Theme.text.with-alpha(0.5);
+                            selection-background-color: #c8a24a59;
+                            text <=> root.json;
+                            edited => {
+                                root.json-edited(self.text);
+                            }
+                        }
+                        VerticalLayout {
+                            x: 14px;
+                            y: 12px;
+                            width: parent.width - 28px;
+                            alignment: start;
+                            for line in root.json-lines: HorizontalLayout {
+                                height: probe.preferred-height;
+                                alignment: start;
+                                for t in line.toks: Text {
+                                    text: t.text;
+                                    font-family: Theme.mono;
+                                    font-size: 13px;
+                                    color: t.kind == 1 ? Theme.blue : t.kind == 2 ? Theme.teal : t.kind == 3 ? Theme.brass : t.kind == 4 ? Theme.warn : Theme.text;
+                                }
+                            }
                         }
                     }
                 }

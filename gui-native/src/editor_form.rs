@@ -10,6 +10,43 @@ use crate::{
     SharedString, VecModel,
 };
 use serde_json::Value;
+use std::rc::Rc;
+
+/// The row a problem at `target` belongs to: the one whose path is the longest start of it.
+fn row_for(paths: &[String], target: &str) -> Option<String> {
+    paths
+        .iter()
+        .filter(|p| {
+            !p.is_empty()
+                && (*p == target
+                    || target
+                        .strip_prefix(p.as_str())
+                        .is_some_and(|r| r.starts_with('/')))
+        })
+        .max_by_key(|p| p.len())
+        .cloned()
+}
+
+/// The JSON view's text, with the coloured pieces the page draws over it.
+fn set_json(a: &App, text: impl Into<SharedString>) {
+    let text: SharedString = text.into();
+    let lines: Vec<crate::JsonLine> = crate::ed_json::lines(&text)
+        .into_iter()
+        .map(|l| crate::JsonLine {
+            toks: Rc::new(VecModel::from(
+                l.into_iter()
+                    .map(|(k, t)| crate::JsonTok {
+                        kind: k as i32,
+                        text: t.into(),
+                    })
+                    .collect::<Vec<_>>(),
+            ))
+            .into(),
+        })
+        .collect();
+    a.set_ed_form_json_lines(Rc::new(VecModel::from(lines)).into());
+    a.set_ed_form_json(text);
+}
 use slint::{ComponentHandle, Model, ModelRc};
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -1177,7 +1214,7 @@ fn save(weak: slint::Weak<App>, then_leave: bool) {
                         );
                     }
                     if a.get_ed_form_view_json() {
-                        a.set_ed_form_json(text.into());
+                        set_json(&a, text);
                     }
                     a.set_ed_form_note("Saved".into());
                     show(&a, false);
@@ -1317,7 +1354,7 @@ fn switch_view(a: &App, json: bool) {
     }
     if json {
         if let Some(t) = with_open(|o| o.json_text.clone()) {
-            a.set_ed_form_json(t.into());
+            set_json(a, t);
         }
     }
     show(a, true);
@@ -1383,6 +1420,8 @@ pub fn install(app: &App) {
                 };
             });
             if let Some(a) = weak.upgrade() {
+                let text = a.get_ed_form_json().to_string();
+                set_json(&a, text);
                 a.set_ed_form_note("".into());
                 show(&a, false);
             }
@@ -1412,7 +1451,7 @@ pub fn install(app: &App) {
             });
             if let Some(a) = weak.upgrade() {
                 if let Some(t) = with_open(|o| o.json_text.clone()) {
-                    a.set_ed_form_json(t.into());
+                    set_json(&a, t);
                 }
                 show(&a, true);
                 check(a.as_weak(), 0);
@@ -1477,10 +1516,8 @@ pub fn install(app: &App) {
     app.on_ed_form_jump({
         let weak = app.as_weak();
         move |i| {
-            with_open(|o| {
-                let Some(p) = o.problems.get(i.max(0) as usize) else {
-                    return;
-                };
+            let target = with_open(|o| {
+                let p = o.problems.get(i.max(0) as usize)?;
                 let path = ed_form::parse_problem(p).0;
                 let section = ed_form::section_of(&path);
                 if let Some(t) = SECTIONS.iter().position(|s| s.0 == section) {
@@ -1512,9 +1549,21 @@ pub fn install(app: &App) {
                 for n in 1..=path.len() {
                     o.revealed.insert(ed_form::pointer(&path[..n]));
                 }
-            });
+                Some(ed_form::pointer(&path))
+            })
+            .flatten();
             if let Some(a) = weak.upgrade() {
                 show(&a, true);
+                if let Some(target) = target {
+                    let mut paths = Vec::new();
+                    for s in a.get_ed_form_sections().iter() {
+                        for r in s.rows.iter().chain(s.aside.iter()).chain(s.card.iter()) {
+                            paths.push(r.path.to_string());
+                        }
+                    }
+                    a.global::<crate::Jump>()
+                        .set_path(row_for(&paths, &target).unwrap_or_default().into());
+                }
             }
         }
     });
@@ -1811,4 +1860,37 @@ pub fn install(app: &App) {
             edited(&a, true);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::row_for;
+
+    #[test]
+    fn a_problem_belongs_to_the_row_that_is_its_longest_start() {
+        let rows: Vec<String> = [
+            "",
+            "/name",
+            "/game_config",
+            "/game_config/audio_settings/0",
+            "/game_config/audio_settings/0/title",
+            "/game_config/audio_settings/1",
+        ]
+        .map(String::from)
+        .to_vec();
+        let at = |t| row_for(&rows, t);
+        assert_eq!(at("/name").as_deref(), Some("/name"));
+        assert_eq!(
+            at("/game_config/audio_settings/0/title").as_deref(),
+            Some("/game_config/audio_settings/0/title")
+        );
+        // A part with no row of its own falls back to the setting that holds it.
+        assert_eq!(
+            at("/game_config/audio_settings/0/changes/x").as_deref(),
+            Some("/game_config/audio_settings/0")
+        );
+        // A name that only starts with another's letters isn't inside it.
+        assert_eq!(at("/names"), None);
+        assert_eq!(at("/stores"), None);
+    }
 }
