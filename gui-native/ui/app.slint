@@ -376,16 +376,14 @@ component CardView inherits Rectangle {
     // First, so it is the lowest layer: the star's own TouchArea above it gets the click, and the
     // card still sees the pointer through the plain rectangles drawn over it.
     ta := TouchArea {
-        mouse-cursor: root.card.editor ? default : pointer;
+        mouse-cursor: pointer;
         changed has-hover => {
             if self.has-hover && !root.card.editor {
                 root.card-hovered(root.card.key);
             }
         }
         clicked => {
-            if !root.card.editor {
-                root.card-clicked(root.card.key);
-            }
+            root.card-clicked(root.card.key);
         }
     }
 
