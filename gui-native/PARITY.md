@@ -46,5 +46,10 @@ bar with an edit dot and a red problem dot, a problems strip that expands, and t
   tab and field. Save writes through `save` and lists what is still wrong.
 - **EAX tab:** rating cards, the limitation and fix fields (folded behind a link until wanted, as on the web),
   audio API, EAX versions, built-in switch and audio middleware. The API card has no schema description line.
-- **Not yet:** the other five tabs (they say so), the side preview and JSON view, move to drafts or database, delete,
+- **Stores tab (part):** a Steam / GOG / Sideloaded picker with an edit or problem dot, add and remove a store (the
+  remove button asks twice), the store ID (a number once it reads as one), delisted, listing details, the per-store
+  audio API and rating overrides, and the per-store problem. Rollback steps, extra exe folders, companion apps, the ID
+  source, marker files and official patches are not here yet, and say so. Remove sits under the picker, not beside it.
+- **Audio middleware** is a drop-down.
+- **Not yet:** the other four tabs (they say so), the side preview and JSON view, move to drafts or database, delete,
   the cover picker, the rebuild frame, Submit.

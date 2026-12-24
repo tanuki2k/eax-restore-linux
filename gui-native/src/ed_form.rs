@@ -376,6 +376,14 @@ pub enum Kind {
     Reveal,
     /// One pick out of a few, in a drop-down.
     Dropdown,
+    /// A row of tabs: pick one.
+    Tabs,
+    /// A button; `value` says what it does.
+    Action,
+    /// A setting that follows another tab until someone asks for its own.
+    Inherit,
+    /// Plain explanation.
+    Note,
 }
 
 /// One card or chip of a Choice or Chips row.
@@ -387,6 +395,8 @@ pub struct Opt {
     pub on: bool,
     /// A rating icon before the title (0 verified, 1 playable, 2 unsupported, 3 unknown), or -1 for none.
     pub icon: i32,
+    /// A dot on a tab: 1 for an unsaved edit, 2 for a problem.
+    pub dot: i32,
 }
 
 #[derive(Clone, Debug)]
@@ -497,10 +507,21 @@ pub fn source_value(title: &str, url: &str) -> Value {
 }
 
 fn text_at(game: &Value, path: &[&str]) -> String {
-    get_at(game, &path_of(path))
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string()
+    match get_at(game, &path_of(path)) {
+        Some(Value::String(s)) => s.clone(),
+        // A store ID is a number in the file and text in the box.
+        Some(Value::Number(n)) => n.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// What typing `text` into the field at `path` writes: a store's ID is a number when it reads as one.
+pub fn typed(path: &[String], text: &str) -> Value {
+    let id = matches!(path, [a, _, b] if a == "stores" && b == "id");
+    match text.trim().parse::<u64>() {
+        Ok(n) if id => Value::from(n),
+        _ => Value::String(text.to_string()),
+    }
 }
 
 /// One text field at `keys`: its value, its problem, whether it's edited and the schema's length limit.
@@ -538,6 +559,10 @@ pub struct View<'a> {
     pub errors: &'a HashMap<String, String>,
     /// Fields the player asked to see even though they're empty (pointers).
     pub revealed: &'a HashSet<String>,
+    /// The store showing on the Stores tab: steam, gog or non_store.
+    pub store: &'a str,
+    /// Removing that store was asked for once; the button now asks to confirm.
+    pub confirm: bool,
 }
 
 impl View<'_> {
@@ -591,6 +616,7 @@ impl View<'_> {
                 help: (*help).into(),
                 on: r.value == *id,
                 icon: -1,
+                dot: 0,
             })
             .collect();
         r
@@ -716,6 +742,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
             help: String::new(),
             on: on.iter().any(|x| x == n),
             icon: -1,
+            dot: 0,
         })
         .collect();
     versions.edited = differs(v.game, v.saved, &path_of(&["eax", "versions"]));
@@ -745,12 +772,249 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
     rows
 }
 
+fn store_name(store: &str) -> &'static str {
+    match store {
+        "steam" => "Steam",
+        "gog" => "GOG",
+        _ => "Sideloaded",
+    }
+}
+
+fn note(text: &str) -> Row {
+    let mut r = Row::new(Kind::Note);
+    r.label = text.into();
+    r
+}
+
+fn action(path: &[&str], label: &str, id: &str, danger: bool) -> Row {
+    let mut r = Row::new(Kind::Action);
+    r.path = pointer(&path_of(path));
+    r.label = label.into();
+    r.value = id.into();
+    if danger {
+        r.placeholder = "danger".into();
+    }
+    r
+}
+
+fn rating_title(id: &str) -> &'static str {
+    match id {
+        "verified" => "Verified",
+        "playable" => "Playable",
+        "unsupported" => "Unsupported",
+        _ => "Unknown",
+    }
+}
+
+/// The Stores tab: a picker for the store, then what's special about this game's listing there.
+pub fn stores_rows(v: &View) -> Vec<Row> {
+    let present = |s: &str| get_at(v.game, &path_of(&["stores", s])).is_some();
+    let mut tabs = Row::new(Kind::Tabs);
+    tabs.path = pointer(&path_of(&["stores"]));
+    tabs.options = ["steam", "gog", "non_store"]
+        .iter()
+        .map(|s| {
+            let at = path_of(&["stores", s]);
+            let key = pointer(&at);
+            let sideloaded_edit =
+                *s == "non_store" && differs(v.game, v.saved, &path_of(&["marker_files"]));
+            let problem = v.errors.keys().any(|k| {
+                k == &key
+                    || k.starts_with(&format!("{key}/"))
+                    || (*s == "non_store" && k.starts_with("/marker_files"))
+            });
+            Opt {
+                id: (*s).into(),
+                title: store_name(s).into(),
+                help: if present(s) {
+                    String::new()
+                } else {
+                    "not listed".into()
+                },
+                on: *s == v.store,
+                icon: -1,
+                dot: if problem {
+                    2
+                } else if differs(v.game, v.saved, &at) || sideloaded_edit {
+                    1
+                } else {
+                    0
+                },
+            }
+        })
+        .collect();
+    let mut rows = vec![tabs];
+    let store = v.store;
+    let name = store_name(store);
+    if !present(store) {
+        let any = ["steam", "gog", "non_store"].iter().any(|s| present(s));
+        if !any {
+            rows.push(note(
+                "Add a store, or add a sideloaded copy if no store sells the game.",
+            ));
+        }
+        rows.push(note(&format!(
+            "This profile has no {name} entry for this game."
+        )));
+        rows.push(action(
+            &["stores", store],
+            &format!("Add {name}"),
+            "add",
+            false,
+        ));
+        return rows;
+    }
+    let remove_label = if v.confirm {
+        format!("Remove the {name} block, and everything in it? Click again to remove")
+    } else {
+        format!("Remove {name}")
+    };
+    rows.push(action(&["stores", store], &remove_label, "remove", true));
+    let key = |k: &'static str| -> [&str; 3] { ["stores", store, k] };
+    if store == "non_store" {
+        rows.push(heading(
+            "Finding the copy",
+            "A copy no store sold is recognised by these files, and by the game's program file on the Overview tab.",
+        ));
+        rows.push(note(
+            "The marker files list isn't in the native editor yet.",
+        ));
+        rows.push(v.text(
+            Kind::Long,
+            &key("store_details"),
+            "What's different about this listing",
+            "",
+        ));
+    } else {
+        rows.push(heading("Listing", &format!("What {name} sells.")));
+        let hint = if store == "steam" {
+            "The AppID. For a pack, the game's own."
+        } else {
+            "The ID GOG gives it. For a pack, the game's own."
+        };
+        rows.push(v.text(Kind::Text, &key("id"), &format!("{name} ID"), hint));
+        let mut delisted = v.text(
+            Kind::Switch,
+            &key("delisted"),
+            "No longer on sale",
+            "People who own it keep it.",
+        );
+        let on = get_at(v.game, &path_of(&key("delisted"))) == Some(&Value::Bool(true));
+        delisted.value = if on { "true".into() } else { String::new() };
+        rows.push(delisted);
+        rows.push(v.text(
+            Kind::Long,
+            &key("store_details"),
+            "What's different about this listing",
+            "",
+        ));
+    }
+    rows.push(heading(
+        "Differences from other copies",
+        &format!("Change these only if {name} needs something different from the settings for every copy."),
+    ));
+    for k in ["api", "compatibility"] {
+        let own = v.keeps(&key(k));
+        let label = if k == "api" { "Audio API" } else { "Rating" };
+        if own {
+            let opts: &[(&str, &str, &str)] = if k == "api" {
+                &[
+                    (
+                        "directsound3d",
+                        "DirectSound3D",
+                        "Installs DSOAL and OpenAL Soft.",
+                    ),
+                    ("openal", "OpenAL", "Installs OpenAL Soft only."),
+                ]
+            } else {
+                &[
+                    (
+                        "verified",
+                        "Verified",
+                        "Checked on a real install. EAX works.",
+                    ),
+                    (
+                        "playable",
+                        "Playable",
+                        "Works, but something sounds wrong with EAX on.",
+                    ),
+                    (
+                        "unsupported",
+                        "Unsupported",
+                        "EAX can't be restored, so the install is blocked.",
+                    ),
+                ]
+            };
+            let mut r = v.choice(&key(k), label, opts);
+            r.cols = 2;
+            if k == "compatibility" {
+                for o in &mut r.options {
+                    o.icon = match o.id.as_str() {
+                        "verified" => 0,
+                        "playable" => 1,
+                        _ => 2,
+                    };
+                }
+            }
+            rows.push(r);
+            rows.push(action(
+                &key(k),
+                "Use the same as the EAX tab",
+                "same",
+                false,
+            ));
+        } else {
+            let inherited = if k == "api" {
+                match text_at(v.game, &["eax", "api"]).as_str() {
+                    "directsound3d" => "DirectSound3D".to_string(),
+                    "openal" => "OpenAL".to_string(),
+                    _ => "not set".to_string(),
+                }
+            } else {
+                rating_title(&text_at(v.game, &["compatibility"])).to_string()
+            };
+            let mut r = Row::new(Kind::Inherit);
+            r.path = pointer(&path_of(&key(k)));
+            r.label = label.into();
+            r.hint = format!("Same as the EAX tab: {inherited}");
+            r.placeholder = format!("Change for {name}");
+            rows.push(r);
+        }
+    }
+    let rating = {
+        let own = text_at(v.game, &["stores", store, "compatibility"]);
+        if own.is_empty() {
+            text_at(v.game, &["compatibility"])
+        } else {
+            own
+        }
+    };
+    if rating == "playable" || rating == "unsupported" || v.keeps(&key("problem")) {
+        rows.push(v.text(
+            Kind::Long,
+            &key("problem"),
+            &format!("The problem for {name}"),
+            "Shown instead of the one on the EAX tab.",
+        ));
+    }
+    rows.push(heading("Not here yet", "These are in the web editor."));
+    rows.push(note(if store == "non_store" {
+        "Official patches."
+    } else {
+        "Rollback to an EAX build, extra exe folders, companion apps and how the ID was checked."
+    }));
+    rows
+}
+
 /// A tab's rows as the web groups them: a title and what it's for, then the fields under it.
 pub fn sections(rows: Vec<Row>) -> Vec<(Row, Vec<Row>)> {
     let mut out: Vec<(Row, Vec<Row>)> = vec![];
     for r in rows {
         match (r.kind == Kind::Heading, out.last_mut()) {
             (false, Some((_, fields))) => fields.push(r),
+            (false, None) => {
+                out.push((Row::new(Kind::Heading), vec![r]));
+            }
             _ => out.push((r, vec![])),
         }
     }
@@ -761,9 +1025,32 @@ pub fn sections(rows: Vec<Row>) -> Vec<(Row, Vec<Row>)> {
 /// that shows a field (the rows then change shape).
 pub fn choose(game: &mut Value, revealed: &mut HashSet<String>, path: &[String], id: &str) {
     let p = pointer(path);
-    if id == "reveal" {
-        revealed.insert(p);
-        return;
+    match id {
+        "reveal" | "own" => {
+            revealed.insert(p);
+            return;
+        }
+        "same" => {
+            revealed.remove(&p);
+            remove_at(game, path);
+            return;
+        }
+        "add" => {
+            // An empty block is a real answer (a copy with no details yet), which set_at would drop.
+            if let Some((last, parents)) = path.split_last() {
+                if let Some(Value::Object(o)) = parent_mut(game, parents) {
+                    o.insert(last.clone(), Value::Object(Map::new()));
+                } else if get_at(game, parents).is_none() {
+                    set_at(game, parents, serde_json::json!({ last.as_str(): {} }));
+                    // set_at drops an object holding only an empty one; put it back by hand.
+                    if let Some(Value::Object(o)) = parent_mut(game, parents) {
+                        o.entry(last.clone()).or_insert(Value::Object(Map::new()));
+                    }
+                }
+            }
+            return;
+        }
+        _ => {}
     }
     let keys: Vec<&str> = path.iter().map(String::as_str).collect();
     match keys.as_slice() {
@@ -1049,6 +1336,8 @@ mod tests {
                 schema: &schema,
                 errors: &errors,
                 revealed,
+                store: "steam",
+                confirm: false,
             })
             .iter()
             .map(|r| r.kind)
@@ -1100,6 +1389,67 @@ mod tests {
         );
         assert_eq!(g[0].1.len(), 4);
         assert_eq!(g[2].1.last().unwrap().kind, Kind::Add);
+    }
+
+    #[test]
+    fn the_stores_tab_follows_the_store_picked_and_can_add_and_drop_one() {
+        let mut game = json!({"name": "A", "compatibility": "verified", "eax": {"api": "openal"},
+            "stores": {"steam": {"id": 12}}});
+        let saved = game.clone();
+        let (schema, errors) = (json!({}), HashMap::new());
+        let mut revealed = HashSet::new();
+        let rows = |game: &Value, revealed: &HashSet<String>, store: &str| {
+            stores_rows(&View {
+                game,
+                saved: &saved,
+                schema: &schema,
+                errors: &errors,
+                revealed,
+                store,
+                confirm: false,
+            })
+        };
+        let steam = rows(&game, &revealed, "steam");
+        assert_eq!(steam[0].kind, Kind::Tabs);
+        assert_eq!(steam[0].options[1].help, "not listed");
+        let id = steam.iter().find(|r| r.label == "Steam ID").unwrap();
+        assert_eq!(id.value, "12");
+        // Both overrides start as "same as the EAX tab" and open when asked.
+        let inherit: Vec<_> = steam.iter().filter(|r| r.kind == Kind::Inherit).collect();
+        assert_eq!(inherit.len(), 2);
+        assert_eq!(inherit[0].hint, "Same as the EAX tab: OpenAL");
+        choose(
+            &mut game,
+            &mut revealed,
+            &p(&["stores", "steam", "api"]),
+            "own",
+        );
+        assert!(rows(&game, &revealed, "steam")
+            .iter()
+            .any(|r| r.kind == Kind::Choice));
+        choose(
+            &mut game,
+            &mut revealed,
+            &p(&["stores", "steam", "api"]),
+            "same",
+        );
+        assert_eq!(
+            rows(&game, &revealed, "steam")
+                .iter()
+                .filter(|r| r.kind == Kind::Inherit)
+                .count(),
+            2
+        );
+        // A store nobody listed offers to add it, and the empty block survives.
+        let gog = rows(&game, &revealed, "gog");
+        assert_eq!(gog.last().unwrap().value, "add");
+        choose(&mut game, &mut revealed, &p(&["stores", "gog"]), "add");
+        assert_eq!(game["stores"]["gog"], json!({}));
+        assert_eq!(prune(&game)["stores"]["gog"], Value::Null);
+        // A store's ID is a number once it reads as one.
+        assert_eq!(typed(&p(&["stores", "steam", "id"]), " 77 "), json!(77));
+        assert_eq!(typed(&p(&["stores", "steam", "id"]), "x7"), json!("x7"));
+        assert_eq!(typed(&p(&["name"]), "77"), json!("77"));
     }
 
     #[test]

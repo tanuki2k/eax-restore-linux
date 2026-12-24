@@ -22,6 +22,9 @@ struct Open {
     problems: Vec<String>,
     /// Empty fields the player asked to see, by pointer.
     revealed: HashSet<String>,
+    /// The store showing on the Stores tab, and whether removing it was asked for once already.
+    store: &'static str,
+    confirm: bool,
     tab: usize,
     /// Bumped by every edit, so a slow check that was overtaken can tell it is stale.
     asked: u64,
@@ -44,6 +47,10 @@ fn to_slint(r: &Row) -> FormRow {
             Kind::Switch => 7,
             Kind::Reveal => 8,
             Kind::Dropdown => 9,
+            Kind::Tabs => 10,
+            Kind::Action => 11,
+            Kind::Inherit => 12,
+            Kind::Note => 13,
         },
         path: SharedString::from(r.path.as_str()),
         label: SharedString::from(r.label.as_str()),
@@ -74,9 +81,22 @@ fn to_slint(r: &Row) -> FormRow {
                     help: o.help.as_str().into(),
                     on: o.on,
                     icon: o.icon,
+                    dot: o.dot,
                 })
                 .collect::<Vec<_>>(),
         )),
+    }
+}
+
+fn view<'a>(o: &'a Open, errors: &'a std::collections::HashMap<String, String>) -> View<'a> {
+    View {
+        game: &o.game,
+        saved: &o.saved,
+        schema: &o.schema,
+        errors,
+        revealed: &o.revealed,
+        store: o.store,
+        confirm: o.confirm,
     }
 }
 
@@ -89,15 +109,10 @@ fn rows_of(o: &Open) -> (Vec<Row>, &'static str) {
             "",
         ),
         Section::Eax => (
-            ed_form::eax_rows(&View {
-                game: &o.game,
-                saved: &o.saved,
-                schema: &o.schema,
-                errors: &errors,
-                revealed: &o.revealed,
-            }),
+            ed_form::eax_rows(&view(o, &errors)),
             "",
         ),
+        Section::Stores => (ed_form::stores_rows(&view(o, &errors)), ""),
         _ => (
             vec![],
             "This tab isn't in the native editor yet. Use the web editor for it for now; what you change here is kept.",
@@ -254,6 +269,8 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         schema,
                         problems: vec![],
                         revealed: HashSet::new(),
+                        store: "steam",
+                        confirm: false,
                         tab: 0,
                         asked: 0,
                     });
@@ -418,7 +435,7 @@ pub fn install(app: &App) {
         if path.first().is_some_and(|k| k == "sources") && path.len() == 2 {
             set_source(&path, Some(&t), None);
         } else {
-            with_open(|o| ed_form::set_at(&mut o.game, &path, Value::String(t.to_string())));
+            with_open(|o| ed_form::set_at(&mut o.game, &path, ed_form::typed(&path, &t)));
         }
         if let Some(a) = weak.upgrade() {
             edited(&a, false);
@@ -461,12 +478,25 @@ pub fn install(app: &App) {
     let weak = app.as_weak();
     app.on_ed_form_choose(move |p, id| {
         with_open(|o| {
-            ed_form::choose(
-                &mut o.game,
-                &mut o.revealed,
-                &ed_form::from_pointer(&p),
-                &id,
-            )
+            let path = ed_form::from_pointer(&p);
+            // The store picker and the remove button are about the tab itself, not a field.
+            if p == "/stores" {
+                o.store = ["steam", "gog", "non_store"]
+                    .into_iter()
+                    .find(|s| *s == &*id)
+                    .unwrap_or(o.store);
+                o.confirm = false;
+            } else if &*id == "remove" {
+                if o.confirm {
+                    ed_form::remove_at(&mut o.game, &path);
+                    o.confirm = false;
+                } else {
+                    o.confirm = true;
+                }
+            } else {
+                o.confirm = false;
+                ed_form::choose(&mut o.game, &mut o.revealed, &path, &id);
+            }
         });
         if let Some(a) = weak.upgrade() {
             edited(&a, true);

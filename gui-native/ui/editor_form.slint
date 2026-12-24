@@ -9,6 +9,8 @@ export struct FormOpt {
     help: string,
     on: bool,
     icon: int,
+    // A dot on a tab: 1 an unsaved edit, 2 a problem.
+    dot: int,
 }
 
 export struct FormRow {
@@ -442,6 +444,101 @@ component FormRowView inherits Rectangle {
                 length: 0;
             }
         }
+        if root.r.kind == 10: Rectangle {
+            height: 40px;
+            HorizontalLayout {
+                alignment: start;
+                Rectangle {
+                    width: tabs-row.preferred-width + 6px;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    background: Theme.panel;
+                    tabs-row := HorizontalLayout {
+                        padding: 3px;
+                        spacing: 2px;
+                        for o in root.r.options: Rectangle {
+                            width: pick-lay.preferred-width + 32px;
+                            border-radius: 6px;
+                            border-width: o.on ? 1px : 0px;
+                            border-color: Theme.line-strong;
+                            background: o.on ? Theme.panel2 : transparent;
+                            pick-lay := HorizontalLayout {
+                                padding-left: 16px;
+                                padding-right: 16px;
+                                spacing: 7px;
+                                Text {
+                                    text: o.title;
+                                    color: o.on ? Theme.text : Theme.mute;
+                                    font-size: 14px;
+                                    vertical-alignment: center;
+                                }
+                                if o.help != "": Text {
+                                    text: o.help;
+                                    color: Theme.dim;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                                if o.dot > 0: Rectangle {
+                                    y: (parent.height - self.height) / 2;
+                                    width: 7px;
+                                    height: 7px;
+                                    border-radius: 3.5px;
+                                    background: o.dot == 2 ? Theme.red : Theme.brass;
+                                }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.choose(root.r.path, o.id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if root.r.kind == 11: HorizontalLayout {
+            alignment: start;
+            Btn {
+                text: root.r.label;
+                kind: root.r.placeholder == "danger" ? 2 : 0;
+                clicked => {
+                    root.choose(root.r.path, root.r.value);
+                }
+            }
+        }
+        if root.r.kind == 12: HorizontalLayout {
+            spacing: 12px;
+            Text {
+                width: 110px;
+                text: root.r.label;
+                color: Theme.text;
+                font-size: 14px;
+                font-weight: 500;
+                vertical-alignment: center;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.r.hint;
+                color: Theme.mute;
+                font-size: 13px;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+            Btn {
+                text: root.r.placeholder;
+                clicked => {
+                    root.choose(root.r.path, "own");
+                }
+            }
+        }
+        if root.r.kind == 13: Text {
+            text: root.r.label;
+            color: Theme.mute;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
         if root.r.kind == 8: LinkText {
             text: root.r.label;
             clicked => {
@@ -713,7 +810,7 @@ export component EditorFormPage inherits Rectangle {
                                 height: parent.height - 48px;
                                 spacing: 36px;
                                 alignment: start;
-                                if sbox.wide: VerticalLayout {
+                                if sbox.wide && sec.title != "": VerticalLayout {
                                     width: 220px;
                                     alignment: start;
                                     Text {
@@ -737,7 +834,7 @@ export component EditorFormPage inherits Rectangle {
                                     min-width: 0px;
                                     spacing: 18px;
                                     alignment: start;
-                                    if !sbox.wide: VerticalLayout {
+                                    if !sbox.wide && sec.title != "": VerticalLayout {
                                         spacing: 2px;
                                         Text {
                                             text: sec.title;
