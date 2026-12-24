@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
-import { EditorFormPage, LeaveDialog, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
+import { EditorFormPage, LeaveDialog, AskDialog, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { SubmitPage, SubRow, SubFinding, SubProg } from "submit.slint";
@@ -2148,6 +2148,9 @@ export component App inherits Window {
     callback upd-restart();
     callback upd-later();
     callback upd-notes();
+    // A question over the form (delete a setting): its words, the button, and what that button confirms.
+    in-out property <string> ed-ask-message;
+    in-out property <string> ed-ask-path;
     in-out property <bool> ed-form-leaving;
     in-out property <int> ed-leave-to: -2;
     // Submit is sending: leaving now would lose the pull request links.
@@ -3837,6 +3840,18 @@ export component App inherits Window {
                     }
                 }
             }
+        }
+    }
+    if root.ed-ask-message != "": AskDialog {
+        width: root.width;
+        height: root.height;
+        message: root.ed-ask-message;
+        ok: "Delete";
+        cancel => {
+            root.ed-form-choose("/ask", "cancel");
+        }
+        confirm => {
+            root.ed-form-choose(root.ed-ask-path, "s-delete");
         }
     }
     if root.ed-form-leaving: LeaveDialog {

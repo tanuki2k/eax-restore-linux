@@ -1799,6 +1799,35 @@ fn location_bases(schema: &Value) -> Vec<String> {
 }
 
 /// A place as "base:path", in its two halves.
+/// Audio and Optional need a config file to edit, so they stay shut until there is one (or a setting already there).
+pub fn game_sub_locked(game: &Value, sub: &str) -> bool {
+    let n = |k: &str| match game.pointer(&format!("/game_config/{k}")) {
+        Some(Value::Object(o)) => o.len(),
+        Some(Value::Array(a)) => a.len(),
+        _ => 0,
+    };
+    let key = match sub {
+        "audio" => "audio_settings",
+        "optional" => "optional_settings",
+        _ => return false,
+    };
+    n("files") == 0 && n(key) == 0
+}
+
+/// The page Game settings opens on: Audio when there is something to edit there, as the web does.
+pub fn game_sub_start(game: &Value) -> &'static str {
+    let n = |k: &str| match game.pointer(&format!("/game_config/{k}")) {
+        Some(Value::Object(o)) => o.len(),
+        Some(Value::Array(a)) => a.len(),
+        _ => 0,
+    };
+    if n("files") > 0 || n("audio_settings") > 0 {
+        "audio"
+    } else {
+        "files"
+    }
+}
+
 pub fn place_parts(item: &str) -> (&str, &str) {
     item.split_once(':').unwrap_or(("", item))
 }
@@ -1877,7 +1906,9 @@ pub fn game_rows(v: &View) -> Vec<Row> {
             help: if n > 0 { n.to_string() } else { String::new() },
             on: *id == v.gsub,
             icon: -1,
-            dot: if v
+            dot: if game_sub_locked(v.game, id) {
+                3
+            } else if v
                 .errors
                 .keys()
                 .any(|e| e == &key_ptr || e.starts_with(&format!("{key_ptr}/")))
@@ -2195,12 +2226,7 @@ fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
         "Move to Audio"
     }
     .into();
-    bar.value2 = if v.confirm && v.confirm_path == format!("{ptr_s}/delete") {
-        "Click again to delete"
-    } else {
-        "Delete"
-    }
-    .into();
+    bar.value2 = "Delete".into();
     bar.index = shown as i32;
     bar.last = shown + 1 == items.len();
     bar.edited = differs(v.game, v.saved, &ptr);
@@ -4057,5 +4083,21 @@ mod tests {
         game["stores"]["gog"] = json!({"id": 2, "note": "x"});
         game["install"]["tweaks"] = json!(["directmusic", "eax_unified"]);
         assert_eq!(unsaved_count(&game, &saved), 4);
+    }
+
+    #[test]
+    fn game_settings_open_on_audio_and_stay_shut_without_a_config_file() {
+        let bare = serde_json::json!({"name": "x"});
+        assert_eq!(game_sub_start(&bare), "files");
+        assert!(game_sub_locked(&bare, "audio"));
+        assert!(game_sub_locked(&bare, "optional"));
+        assert!(!game_sub_locked(&bare, "files"));
+        let with_file = serde_json::json!({"game_config": {"files": {"a.ini": {"format": "ini"}}}});
+        assert_eq!(game_sub_start(&with_file), "audio");
+        assert!(!game_sub_locked(&with_file, "optional"));
+        // A setting that is already there keeps its page open even with no file listed.
+        let orphan = serde_json::json!({"game_config": {"optional_settings": [{}]}});
+        assert!(!game_sub_locked(&orphan, "optional"));
+        assert!(game_sub_locked(&orphan, "audio"));
     }
 }

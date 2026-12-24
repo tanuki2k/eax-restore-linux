@@ -262,6 +262,9 @@ fn show(a: &App, rows: bool) {
                 .collect::<Vec<_>>(),
         )));
         a.set_ed_form_tab(o.tab as i32);
+        let (ask, ask_path) = setting_ask(o);
+        a.set_ed_ask_message(ask.into());
+        a.set_ed_ask_path(ask_path.into());
         let (fresh, note) = rows_of(o);
         a.set_ed_form_tab_note(note.into());
         // Rows marked cols 3 go under the section's description, in their own list; cols 5 go in a card, and cols 6 sit side by side.
@@ -429,6 +432,7 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                 );
             }
             Ok((game, schema)) => {
+                let game_for_sub = game.clone();
                 OPEN.with(|c| {
                     *c.borrow_mut() = Some(Open {
                         folder,
@@ -444,7 +448,7 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         fill_busy: false,
                         fill_error: String::new(),
                         confirm_path: String::new(),
-                        gsub: "files",
+                        gsub: ed_form::game_sub_start(&game_for_sub),
                         gfile: String::new(),
                         gpick: 0,
                         crows: vec![],
@@ -752,6 +756,23 @@ fn settings_text(o: &mut Open, p: &str, t: &str) {
         _ => return,
     }
     commit_changes(o);
+}
+
+/// The question for a setting's Delete: the web asks `Delete "title"?` in a dialog. Empty when none is waiting.
+fn setting_ask(o: &Open) -> (String, String) {
+    let Some(ptr) = o.confirm_path.strip_suffix("/delete").filter(|_| o.confirm) else {
+        return (String::new(), String::new());
+    };
+    if !ptr.starts_with("/game_config/") {
+        return (String::new(), String::new());
+    }
+    let title = o
+        .game
+        .pointer(&format!("{ptr}/title"))
+        .and_then(Value::as_str)
+        .filter(|t| !t.is_empty())
+        .unwrap_or("Untitled setting");
+    (format!("Delete \"{title}\"?"), ptr.to_string())
 }
 
 /// Everything on the Audio and Optional pages that isn't a plain field. True when it was one of these.
@@ -1465,6 +1486,28 @@ pub fn install(app: &App) {
                 if let Some(t) = SECTIONS.iter().position(|s| s.0 == section) {
                     o.tab = t;
                 }
+                // A problem inside a setting or a config file picks the page, and the one in the list.
+                if path.first().is_some_and(|k| k == "game_config") {
+                    match path.get(1).map(String::as_str) {
+                        Some("files") => {
+                            o.gsub = "files";
+                            if let Some(f) = path.get(2) {
+                                o.gfile = f.clone();
+                            }
+                        }
+                        Some(k @ ("audio_settings" | "optional_settings")) => {
+                            o.gsub = if k == "audio_settings" {
+                                "audio"
+                            } else {
+                                "optional"
+                            };
+                            if let Some(i) = path.get(2).and_then(|i| i.parse().ok()) {
+                                o.gpick = i;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
                 // What is folded around the field opens so it can be seen.
                 for n in 1..=path.len() {
                     o.revealed.insert(ed_form::pointer(&path[..n]));
@@ -1667,6 +1710,10 @@ pub fn install(app: &App) {
         }
         with_open(|o| {
             let path = ed_form::from_pointer(&p);
+            if &*p == "/ask" {
+                o.confirm = false;
+                return;
+            }
             if settings_choose(o, &p, &id) {
                 return;
             }
@@ -1678,9 +1725,10 @@ pub fn install(app: &App) {
                     .unwrap_or(o.store);
                 o.confirm = false;
             } else if p == "/game" {
+                // Settings need a file to edit, so those pages stay shut until there is one.
                 o.gsub = ["files", "audio", "optional"]
                     .into_iter()
-                    .find(|s| *s == &*id)
+                    .find(|s| *s == &*id && !ed_form::game_sub_locked(&o.game, s))
                     .unwrap_or(o.gsub);
                 o.confirm = false;
             } else if p == "/gfile" {

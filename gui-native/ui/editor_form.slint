@@ -980,6 +980,8 @@ component FormRowView inherits Rectangle {
                             border-width: o.on ? 1px : 0px;
                             border-color: Theme.line-strong;
                             background: o.on ? Theme.panel2 : transparent;
+                            // dot 3 is a page that needs a config file first (the web disables it).
+                            opacity: o.dot == 3 ? 0.4 : 1;
                             pick-lay := HorizontalLayout {
                                 padding-left: 16px;
                                 padding-right: 16px;
@@ -1002,7 +1004,7 @@ component FormRowView inherits Rectangle {
                                     font-size: 12px;
                                     vertical-alignment: center;
                                 }
-                                if o.dot > 0: Rectangle {
+                                if o.dot > 0 && o.dot < 3: Rectangle {
                                     y: (parent.height - self.height) / 2;
                                     width: 7px;
                                     height: 7px;
@@ -1011,7 +1013,8 @@ component FormRowView inherits Rectangle {
                                 }
                             }
                             TouchArea {
-                                mouse-cursor: pointer;
+                                enabled: o.dot != 3;
+                                mouse-cursor: o.dot == 3 ? MouseCursor.not-allowed : pointer;
                                 clicked => {
                                     root.choose(root.r.path, o.id);
                                 }
@@ -1851,6 +1854,40 @@ export component LeaveDialog inherits EdModal {
                 text: "Save and leave";
                 clicked => {
                     root.save();
+                }
+            }
+        }
+    }
+}
+
+/// A yes-or-no question over the form, as the web's `ctx.ask`: the question and the button that says what it does.
+export component AskDialog inherits EdModal {
+    in property <string> message;
+    in property <string> ok;
+    callback confirm();
+    VerticalLayout {
+        spacing: 14px;
+        Text {
+            text: root.message;
+            color: Theme.text;
+            font-size: 17px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Btn {
+                text: "Cancel";
+                clicked => {
+                    root.cancel();
+                }
+            }
+            Btn {
+                kind: 3;
+                text: root.ok;
+                clicked => {
+                    root.confirm();
                 }
             }
         }
