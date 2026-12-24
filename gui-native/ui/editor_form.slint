@@ -1,7 +1,7 @@
 // A look-alike of screens/EditorGame.svelte and components/form/*: one profile open for editing. The rows each tab shows
 // are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
 import { ScrollView, TextEdit } from "std-widgets.slint";
-import { Theme, Ico, RatingIcon, Btn, IconButton, TextField, LinkText, Toggle } from "common.slint";
+import { Theme, Ico, RatingIcon, Select, Btn, IconButton, TextField, LinkText, Toggle } from "common.slint";
 
 export struct FormOpt {
     id: string,
@@ -28,6 +28,9 @@ export struct FormRow {
     last: bool,
     options: [FormOpt],
     cols: int,
+    // A drop-down's choices and the one showing.
+    names: [string],
+    selected: int,
 }
 
 export struct FormSection {
@@ -408,6 +411,35 @@ component FormRowView inherits Rectangle {
                 text: "Undo";
                 color: Theme.blue;
                 font-size: 13px;
+            }
+        }
+        if root.r.kind == 9: VerticalLayout {
+            spacing: 6px;
+            FieldHead {
+                r: root.r;
+                undo => {
+                    root.undo(root.r.path);
+                }
+            }
+            if root.r.hint != "": Text {
+                text: root.r.hint;
+                color: Theme.mute;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: start;
+                Select {
+                    options: root.r.names;
+                    selected: root.r.selected;
+                    picked(i) => {
+                        root.choose(root.r.path, root.r.options[i].id);
+                    }
+                }
+            }
+            FieldFoot {
+                r: root.r;
+                length: 0;
             }
         }
         if root.r.kind == 8: LinkText {

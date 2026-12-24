@@ -374,6 +374,8 @@ pub enum Kind {
     Switch,
     /// A link that shows a field nobody has filled in.
     Reveal,
+    /// One pick out of a few, in a drop-down.
+    Dropdown,
 }
 
 /// One card or chip of a Choice or Chips row.
@@ -731,11 +733,13 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
     };
     built_in.edited = differs(v.game, v.saved, &path_of(&["eax", "built_in"]));
     rows.push(built_in);
-    rows.push(v.choice(
+    let mut middleware = v.choice(
         &["eax", "sound_system"],
         "Audio middleware",
         &[("", "Unknown", ""), ("miles", "Miles Sound System", "")],
-    ));
+    );
+    middleware.kind = Kind::Dropdown;
+    rows.push(middleware);
     let last = rows.len() - 1;
     rows[last].hint = "Leave it as unknown unless you've checked.".into();
     rows

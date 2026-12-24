@@ -43,6 +43,7 @@ fn to_slint(r: &Row) -> FormRow {
             Kind::Chips => 6,
             Kind::Switch => 7,
             Kind::Reveal => 8,
+            Kind::Dropdown => 9,
         },
         path: SharedString::from(r.path.as_str()),
         label: SharedString::from(r.label.as_str()),
@@ -57,6 +58,13 @@ fn to_slint(r: &Row) -> FormRow {
         index: r.index,
         last: r.last,
         cols: r.cols,
+        names: ModelRc::new(VecModel::from(
+            r.options
+                .iter()
+                .map(|o| SharedString::from(o.title.as_str()))
+                .collect::<Vec<_>>(),
+        )),
+        selected: r.options.iter().position(|o| o.on).unwrap_or(0) as i32,
         options: ModelRc::new(VecModel::from(
             r.options
                 .iter()
@@ -188,7 +196,9 @@ fn show(a: &App, rows: bool) {
                     row.error = r.error.as_str().into();
                     row.edited = r.edited;
                     row.last = r.last;
-                    row.options = to_slint(r).options;
+                    let fresh_row = to_slint(r);
+                    row.options = fresh_row.options;
+                    row.selected = fresh_row.selected;
                     row.index = r.index;
                     vm.set_row_data(k, row);
                 }
