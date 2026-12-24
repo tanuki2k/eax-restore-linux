@@ -1,7 +1,7 @@
 // A look-alike of screens/EditorGame.svelte and components/form/*: one profile open for editing. The rows each tab shows
 // are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Ico, RatingIcon, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented } from "common.slint";
+import { Theme, Ico, RatingIcon, Tip, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented } from "common.slint";
 
 export struct DiffLine {
     // 1 added, 2 removed, 3 unchanged, 4 where a group of changes starts ("Line 90").
@@ -335,10 +335,7 @@ export struct FormTab {
 // The "?" beside a label: hover it for the schema's full description, as the web's title attribute does.
 component HelpMark inherits Rectangle {
     in property <string> text;
-    // The pointer is on the disc, or on the part of the open tip that stands over it.
-    property <bool> zone-over;
-    property <bool> box-over;
-    property <bool> over: ta.has-hover || root.zone-over || root.box-over;
+    property <bool> over: ta.has-hover;
     width: 16px;
     height: 16px;
     border-radius: 8px;
@@ -360,63 +357,16 @@ component HelpMark inherits Rectangle {
         width: root.width + 8px;
         height: root.height + 8px;
         mouse-cursor: MouseCursor.help;
-    }
-    // While the tip is open it takes every pointer move, so it reaches back over the disc with its own hover zone;
-    // otherwise moving about inside the circle would read as leaving it.
-    changed over => {
-        if (root.over) {
-            close-later.running = false;
-            tip.show();
-        } else {
-            close-later.running = true;
-        }
-    }
-    close-later := Timer {
-        interval: 120ms;
-        running: false;
-        triggered => {
-            self.running = false;
-            if (!root.over) {
-                tip.close();
-            }
-        }
-    }
-    tip := PopupWindow {
-        x: -12px;
-        y: -4px;
-        width: 340px;
-        height: 28px + tip-text.preferred-height + 22px;
-        close-policy: no-auto-close;
-        TouchArea {
-            x: 8px;
-            y: 0px;
-            width: 24px;
-            height: 24px;
-            mouse-cursor: MouseCursor.help;
-            changed has-hover => {
-                root.zone-over = self.has-hover;
-            }
-        }
-        Rectangle {
-            y: 28px;
-            height: parent.height - 28px;
-            border-radius: 8px;
-            border-width: 1px;
-            border-color: Theme.line-strong;
-            background: Theme.panel2;
-            TouchArea {
-                changed has-hover => {
-                    root.box-over = self.has-hover;
-                }
-            }
-            tip-text := Text {
-                x: 11px;
-                y: 11px;
-                width: 318px;
-                text: root.text;
-                color: Theme.text;
-                font-size: 12.5px;
-                wrap: word-wrap;
+        changed has-hover => {
+            if (self.has-hover) {
+                Tip.text = root.text;
+                Tip.wrap = true;
+                Tip.x = root.absolute-position.x + root.width / 2;
+                Tip.y = root.absolute-position.y;
+                Tip.on = true;
+            } else {
+                Tip.on = false;
+                Tip.wrap = false;
             }
         }
     }

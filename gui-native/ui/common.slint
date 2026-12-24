@@ -64,6 +64,16 @@ export component RatingIcon inherits Ico {
 // components/ui/Button.svelte: kind 0 default, 1 primary, 2 danger.
 // What the keyboard may reach: 0 while only the page is open, 1 under a pop-up, 2 under a dialog. A control whose
 // tier is below this is out of the Tab order, so focus can't wander behind what is on top.
+// The one hover tip, drawn by the App over everything. It is only a picture, so it can't take the pointer, the wheel
+// or the focus the way a popup window does. `wrap` is the longer help text of a form's ? mark.
+export global Tip {
+    in-out property <string> text;
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <bool> on;
+    in-out property <bool> wrap;
+}
+
 export global Locks {
     in-out property <int> top;
 }

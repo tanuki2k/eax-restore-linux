@@ -284,18 +284,17 @@ pub fn shown(
     by_state: bool,
     descending: bool,
 ) -> Vec<usize> {
-    let q = query.to_lowercase();
-    let mut out: Vec<usize> = (0..lines.len())
+    let kept: Vec<usize> = (0..lines.len())
         .filter(|&i| {
             let l = &lines[i];
-            (q.is_empty() || l.name.to_lowercase().contains(&q))
-                && match filter {
-                    1 => l.state != State::Have,
-                    2 => l.state == State::Have,
-                    _ => true,
-                }
+            match filter {
+                1 => l.state != State::Have,
+                2 => l.state == State::Have,
+                _ => true,
+            }
         })
         .collect();
+    let mut out = crate::search::narrow(kept, query, |&i| lines[i].name.clone());
     let by_name = |a: &usize, b: &usize| {
         lines[*a]
             .name

@@ -37,12 +37,12 @@ pub fn store_key(m: &Meta) -> String {
     }
 }
 
+/// The Filters panel's choices; the search is applied after, over what these leave (`search::narrow`).
 pub fn keep(m: &Meta, f: &Filter) -> bool {
     crate::in_view(f.view, m.status, m.favourite)
         && f.rating.is_none_or(|r| r == m.rating)
         && (f.store.is_empty() || f.store == store_key(m))
         && (f.launcher.is_empty() || f.launcher == m.via)
-        && (f.query.is_empty() || m.name.to_lowercase().contains(&f.query.to_lowercase()))
 }
 
 /// Stable, so games that tie keep the order they came in.
@@ -162,9 +162,12 @@ mod tests {
             m.rating = 3;
         });
         let on = |f: &Filter| -> Vec<String> {
-            [&a, &b, &c]
+            let kept = [&a, &b, &c]
                 .into_iter()
                 .filter(|i| keep(&i.meta, f))
+                .collect();
+            crate::search::narrow(kept, &f.query, |i| i.meta.name.clone())
+                .into_iter()
                 .map(|i| i.meta.name.clone())
                 .collect()
         };

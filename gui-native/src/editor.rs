@@ -351,6 +351,7 @@ pub struct Filter {
     pub store: String,
 }
 
+/// A chip's group and the Store choice; the search is applied after, over what these leave (`search::narrow`).
 pub fn keep(p: &Profile, f: &Filter) -> bool {
     let digital = p.steam.is_some() || p.gog.is_some();
     (f.group == 0 || p.group == f.group)
@@ -361,7 +362,6 @@ pub fn keep(p: &Profile, f: &Filter) -> bool {
             "gog" => p.gog.is_some(),
             _ => true,
         }
-        && (f.query.is_empty() || p.name.to_lowercase().contains(&f.query.to_lowercase()))
 }
 
 enum Val {

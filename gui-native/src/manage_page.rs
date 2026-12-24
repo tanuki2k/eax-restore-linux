@@ -72,12 +72,10 @@ pub fn shown(
     sort: i32,
     descending: bool,
 ) -> Vec<usize> {
-    let q = query.to_lowercase();
-    let mut out: Vec<usize> = (0..lines.len())
+    let kept: Vec<usize> = (0..lines.len())
         .filter(|&i| {
             let l = &lines[i];
             (launcher.is_empty() || l.via == launcher)
-                && (q.is_empty() || format!("{} {}", l.name, l.via).to_lowercase().contains(&q))
                 && match filter {
                     1 => l.has,
                     2 => !l.has,
@@ -85,6 +83,10 @@ pub fn shown(
                 }
         })
         .collect();
+    // The launcher's name is searched with the game's, as the web does.
+    let mut out = crate::search::narrow(kept, query, |&i| {
+        format!("{} {}", lines[i].name, lines[i].via)
+    });
     let name = |a: usize, b: usize| {
         lines[a]
             .name

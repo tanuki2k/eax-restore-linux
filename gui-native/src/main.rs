@@ -37,6 +37,7 @@ mod library_view;
 mod manage_page;
 mod prefix_dialog;
 mod run_page;
+mod search;
 mod status_box;
 mod submit_flow;
 mod themes;
@@ -425,10 +426,12 @@ fn regroup(app: &App) {
                 view: v,
                 ..filter.clone()
             };
-            s.items
+            let kept = s
+                .items
                 .iter()
                 .filter(|i| library_view::keep(&i.meta, &f))
-                .count() as i32
+                .collect();
+            search::narrow(kept, &f.query, |i: &&Item| i.meta.name.clone()).len() as i32
         };
         app.set_n_all(count(0));
         app.set_n_mine(count(1));
@@ -439,11 +442,13 @@ fn regroup(app: &App) {
         app.set_sort_key(s.sort);
         app.set_sort_desc(s.descending);
         app.set_list_layout(s.list);
-        let mut chosen: Vec<&Item> = s
+        let kept = s
             .items
             .iter()
             .filter(|i| library_view::keep(&i.meta, &filter))
             .collect();
+        let mut chosen: Vec<&Item> =
+            search::narrow(kept, &filter.query, |i: &&Item| i.meta.name.clone());
         library_view::sort(&mut chosen, s.sort, s.descending);
         let shown: Vec<Card> = chosen
             .into_iter()
@@ -1956,10 +1961,12 @@ fn regroup_ed(app: &App) {
                 query: e.filter.clone(),
                 store: e.store.clone(),
             };
-            e.items
+            let kept = e
+                .items
                 .iter()
                 .filter(|i| editor::keep(&i.profile, &f))
-                .count() as i32
+                .collect();
+            search::narrow(kept, &f.query, |i: &&EdItem| i.profile.name.clone()).len() as i32
         };
         app.set_n_ed_all(count(0));
         app.set_n_ed_verified(count(1));
@@ -1983,11 +1990,13 @@ fn regroup_ed(app: &App) {
             query: e.filter.clone(),
             store: e.store.clone(),
         };
-        let mut chosen: Vec<&EdItem> = e
+        let kept = e
             .items
             .iter()
             .filter(|i| editor::keep(&i.profile, &filter))
             .collect();
+        let mut chosen: Vec<&EdItem> =
+            search::narrow(kept, &filter.query, |i: &&EdItem| i.profile.name.clone());
         chosen.sort_by(|a, b| editor::compare(&a.profile, &b.profile, e.sort, e.descending));
         let dash = |s: String| if s.is_empty() { "–".into() } else { s };
         let day = |d: Option<u64>| d.map_or_else(|| "–".to_string(), editor::format_day);

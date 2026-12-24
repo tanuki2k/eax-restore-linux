@@ -6,7 +6,7 @@ import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
-import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon } from "common.slint";
+import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip } from "common.slint";
 import { EditorFormPage, LeaveDialog, AskDialog, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
@@ -82,15 +82,6 @@ export struct EdListRow {
 
 // Where the placeholders' slow pulse has got to, shared so every card breathes together (Cover.svelte's `breathe`:
 // opacity 1 to 0.6 and back over 2.4s). The App's timer moves it only while artwork is still on its way.
-// The one hover tip for the card badges, drawn by the App over everything. It is only a picture, so it can't take the
-// pointer or the wheel from the grid the way a popup window did.
-global Tip {
-    in-out property <string> text;
-    in-out property <length> x;
-    in-out property <length> y;
-    in-out property <bool> on;
-}
-
 global Pulse {
     in-out property <float> v: 1;
     in-out property <bool> busy;
@@ -507,7 +498,7 @@ component CardView inherits Rectangle {
     // Same for the rating badge and the editor's badges, which have a tip.
     property <bool> badge-over: false;
     property <bool> hot: ta.has-hover || star-over || badge-over || root.forced-hover || root.kb;
-    property <string> rating-text: card.rating == 0 ? "Verified" : card.rating == 1 ? "Playable" : card.rating == 2 ? "Unsupported" : "Unknown";
+    property <string> rating-text: card.draft ? "Draft" : card.rating == 0 ? "Verified" : card.rating == 1 ? "Playable" : card.rating == 2 ? "Unsupported" : "Unknown";
     property <length> aw: cw - 4px;
     property <length> ah: aw * 1.5;
     property <color> accent: card.status == 0 ? Theme.teal : card.status == 1 ? Theme.brass : card.status == 2 ? Theme.red : Theme.mute;
@@ -696,12 +687,12 @@ component CardView inherits Rectangle {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
                 }
-                // The web's title on the bare badge: what the rating is. A draft has none.
+                // The web's title on the bare badge: what the rating is, or Draft.
                 badge-ta := TouchArea {
                     mouse-cursor: pointer;
                     changed has-hover => {
                         root.badge-over = self.has-hover;
-                        if (self.has-hover && !root.card.draft) {
+                        if (self.has-hover) {
                             Tip.text = root.rating-text;
                             Tip.x = rb.absolute-position.x + rb.width / 2;
                             Tip.y = rb.absolute-position.y;
@@ -4019,22 +4010,28 @@ export component App inherits Window {
         }
     }
 
-    // The card badges' tip: one picture over everything, above the badge it belongs to and kept inside the window.
+    // The hover tip: one picture over everything, above the badge it belongs to (below a help mark's, which wraps) and
+    // kept inside the window. It is never a window of its own, so it can't take the pointer, the wheel or the focus.
     if Tip.on: Rectangle {
-        width: tip-label.preferred-width + 22px;
-        height: 30px;
+        width: Tip.wrap ? 340px : tip-label.preferred-width + 22px;
+        height: Tip.wrap ? tip-label.preferred-height + 22px : 30px;
         x: max(8px, min(Tip.x - self.width / 2, root.width - self.width - 8px));
-        y: max(4px, Tip.y - self.height - 6px);
+        y: Tip.wrap ? min(Tip.y + 24px, root.height - self.height - 8px) : max(4px, Tip.y - self.height - 6px);
         border-radius: 8px;
         border-width: 1px;
         border-color: Theme.line-strong;
         background: Theme.panel2;
         tip-label := Text {
+            x: Tip.wrap ? 11px : 0px;
+            y: Tip.wrap ? 11px : 0px;
+            width: Tip.wrap ? 318px : parent.width;
+            height: Tip.wrap ? self.preferred-height : parent.height;
             text: Tip.text;
             color: Theme.text;
             font-size: 12.5px;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+            wrap: Tip.wrap ? word-wrap : no-wrap;
+            horizontal-alignment: Tip.wrap ? left : center;
+            vertical-alignment: Tip.wrap ? top : center;
         }
     }
 }

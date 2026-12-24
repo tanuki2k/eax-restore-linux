@@ -100,3 +100,8 @@ A strip over every screen, ported from `UpdateBanner.svelte`: a newer build is o
 ## List-view icons
 
 Every list (the Library list, the editor's list and the Tools tables) shows the game's own small icon and falls back to its poster. With a SteamGridDB key, the cover download also asks SteamGridDB for a small icon for each game that has none from Steam or Heroic (best-scored still picture, kept under `covers/icon-…`, asked again after a week if it had none). This lives in `gui-backend`, so the web app gets it too. A "covers found" note counts these icons with the covers.
+
+## Search and tooltips
+
+- Search is the web's fuzzy search (`src/search.rs`): accents and dots ignored ("stalker" finds S.T.A.L.K.E.R.), initials ("kotor"), run-together words ("doom3"), and one or two typos. It only guesses when the words as typed find nothing. It applies to the Library, the Profile editor and both Tools lists. Accent folding is a small table of common Latin letters rather than full Unicode normalisation.
+- Every hover tip (card badges, draft mark, form help marks) is one overlay drawn by the window, never a popup window, so a tip can't take the wheel, the pointer or the focus. The dropdown menus are still popups on purpose.
