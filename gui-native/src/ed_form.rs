@@ -1563,6 +1563,11 @@ fn patch_rows(v: &View, list: &[&str]) -> Vec<Row> {
         r.last = i + 1 == items.len();
         rows.push(r);
     }
+    if items.is_empty() {
+        rows.push(note(
+            "No patches yet. Add a fix or mod that's worth trying with this game.",
+        ));
+    }
     let mut add = Row::new(Kind::Add);
     add.path = pointer(&path_of(list));
     add.label = "+ Add a patch".into();
@@ -1692,8 +1697,6 @@ pub fn patches_rows(v: &View) -> Vec<Row> {
     let key = ["stores", pick, "patches"];
     let own_list = get_at(v.game, &path_of(&key)).is_some_and(Value::is_array);
     if own_list || v.revealed.contains(&pointer(&path_of(&key))) {
-        let last = rows.len() - 1;
-        rows[last].boxed = true;
         if own_list && list_len(v.game, &key) == 0 && game_list > 0 {
             rows.push(note(&format!(
                 "No patches are shown for {name}, even though the list for every copy has some."
@@ -3489,6 +3492,30 @@ mod tests {
         assert_eq!(typed(&p(&["stores", "steam", "id"]), " 77 "), json!(77));
         assert_eq!(typed(&p(&["stores", "steam", "id"]), "x7"), json!("x7"));
         assert_eq!(typed(&p(&["name"]), "77"), json!("77"));
+    }
+
+    #[test]
+    fn an_empty_patch_list_says_so_before_the_add_link() {
+        let game = json!({"name": "A", "patches": []});
+        let (schema, errors, revealed) = (json!({}), HashMap::new(), HashSet::new());
+        let rows = patches_rows(&View {
+            game: &game,
+            saved: &game,
+            schema: &schema,
+            errors: &errors,
+            revealed: &revealed,
+            store: "steam",
+            pick: "game",
+            confirm: false,
+            confirm_path: "",
+            gsub: "files",
+            gfile: "",
+            gpick: 0,
+            crows: &[],
+            adding: "",
+        });
+        let kinds: Vec<Kind> = rows.iter().map(|r| r.kind).collect();
+        assert_eq!(kinds, [Kind::Heading, Kind::Note, Kind::Add]);
     }
 
     #[test]

@@ -1700,6 +1700,23 @@ pub fn install(app: &App) {
     });
     let weak = app.as_weak();
     app.on_ed_form_choose(move |p, id| {
+        // Checking a patch's address is not an edit, so it never marks the profile changed.
+        if &*id == "open-url" {
+            let url = with_open(|o| {
+                ed_form::get_at(&o.game, &ed_form::from_pointer(&p))
+                    .and_then(|v| v.get("url"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
+            .flatten();
+            if let Some(url) = url.filter(|u| u.starts_with("http://") || u.starts_with("https://"))
+            {
+                if let Err(why) = backend::folder::open_target(std::ffi::OsStr::new(&url)) {
+                    eprintln!("The address couldn't be opened: {why}");
+                }
+            }
+            return;
+        }
         if &*p == "/fill" {
             look(weak.clone());
             return;

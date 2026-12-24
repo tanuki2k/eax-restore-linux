@@ -1035,47 +1035,114 @@ component FormRowView inherits Rectangle {
                 }
             }
         }
-        if root.r.kind == 14: HorizontalLayout {
-            spacing: 6px;
-            // The name, address and description share the width; the buttons sit beside the first line only.
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 4px;
+        // A patch is a card of its own, so a list reads as separate items; each box says what it is, which the
+        // placeholders alone stopped doing once they were filled in.
+        if root.r.kind == 14: Rectangle {
+            height: patch-card.preferred-height;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: root.r.error != "" ? Theme.red.with-alpha(0.6) : root.r.edited ? Theme.brass-line : Theme.line;
+            background: Theme.panel;
+            patch-card := VerticalLayout {
+                padding: 12px;
+                spacing: 10px;
                 HorizontalLayout {
-                    spacing: 6px;
-                    TextField {
-                        changed: root.r.edited;
+                    spacing: 8px;
+                    VerticalLayout {
                         horizontal-stretch: 1;
-                        min-width: 0px;
-                        text: root.r.value;
-                        placeholder: "Name";
-                        edited(t) => {
-                            root.text-edited(root.r.path, t);
+                        spacing: 4px;
+                        Text {
+                            text: "Name";
+                            color: Theme.mute;
+                            font-size: 12.5px;
+                        }
+                        TextField {
+                            changed: root.r.edited;
+                            min-width: 0px;
+                            text: root.r.value;
+                            edited(t) => {
+                                root.text-edited(root.r.path, t);
+                            }
                         }
                     }
-                    TextField {
-                        changed: root.r.edited;
-                        horizontal-stretch: 1.5;
-                        min-width: 0px;
-                        text: root.r.value2;
-                        placeholder: "Address";
-                        edited(t) => {
-                            root.text2-edited(root.r.path, t);
+                    VerticalLayout {
+                        horizontal-stretch: 1.2;
+                        spacing: 4px;
+                        Text {
+                            text: "Address";
+                            color: Theme.mute;
+                            font-size: 12.5px;
+                        }
+                        TextField {
+                            changed: root.r.edited;
+                            min-width: 0px;
+                            placeholder: "https://";
+                            text: root.r.value2;
+                            edited(t) => {
+                                root.text2-edited(root.r.path, t);
+                            }
+                        }
+                    }
+                    // The buttons line up with the boxes, not the labels above them.
+                    VerticalLayout {
+                        alignment: end;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            if root.r.value2 != "" && root.r.error == "": IconButton {
+                                icon: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5";
+                                size: 15px;
+                                clicked => {
+                                    root.choose(root.r.path, "open-url");
+                                }
+                            }
+                            if !(root.r.index == 0 && root.r.last): IconButton {
+                                icon: "M12 19V5M6 11l6-6 6 6";
+                                size: 15px;
+                                opacity: root.r.index == 0 ? 0.35 : 1;
+                                clicked => {
+                                    if (root.r.index > 0) {
+                                        root.shift(root.r.path, -1);
+                                    }
+                                }
+                            }
+                            if !(root.r.index == 0 && root.r.last): IconButton {
+                                icon: "M12 5v14M6 13l6 6 6-6";
+                                size: 15px;
+                                opacity: root.r.last ? 0.35 : 1;
+                                clicked => {
+                                    if (!root.r.last) {
+                                        root.shift(root.r.path, 1);
+                                    }
+                                }
+                            }
+                            IconButton {
+                                icon: "M6 6l12 12M18 6L6 18";
+                                size: 15px;
+                                clicked => {
+                                    root.remove(root.r.path);
+                                }
+                            }
                         }
                     }
                 }
-                if root.r.cols != 7: TextArea {
-                    text: root.r.value3;
-                    placeholder: "What it does (optional)";
-                    edited(t) => {
-                        root.text3-edited(root.r.path, t);
+                VerticalLayout {
+                    spacing: 4px;
+                    Text {
+                        text: root.r.cols == 7 ? "Version" : "What it does (optional)";
+                        color: Theme.mute;
+                        font-size: 12.5px;
                     }
-                }
-                if root.r.cols == 7: TextField {
-                    text: root.r.value3;
-                    placeholder: "Version";
-                    edited(t) => {
-                        root.text3-edited(root.r.path, t);
+                    if root.r.cols != 7: TextArea {
+                        text: root.r.value3;
+                        edited(t) => {
+                            root.text3-edited(root.r.path, t);
+                        }
+                    }
+                    if root.r.cols == 7: TextField {
+                        text: root.r.value3;
+                        edited(t) => {
+                            root.text3-edited(root.r.path, t);
+                        }
                     }
                 }
                 if root.r.error != "": Text {
@@ -1083,39 +1150,6 @@ component FormRowView inherits Rectangle {
                     color: Theme.red;
                     font-size: 12.5px;
                     wrap: word-wrap;
-                }
-            }
-            VerticalLayout {
-                alignment: start;
-                HorizontalLayout {
-                    spacing: 6px;
-                    if !(root.r.index == 0 && root.r.last): IconButton {
-                        icon: "M12 19V5M6 11l6-6 6 6";
-                        size: 15px;
-                        opacity: root.r.index == 0 ? 0.35 : 1;
-                        clicked => {
-                            if (root.r.index > 0) {
-                                root.shift(root.r.path, -1);
-                            }
-                        }
-                    }
-                    if !(root.r.index == 0 && root.r.last): IconButton {
-                        icon: "M12 5v14M6 13l6 6 6-6";
-                        size: 15px;
-                        opacity: root.r.last ? 0.35 : 1;
-                        clicked => {
-                            if (!root.r.last) {
-                                root.shift(root.r.path, 1);
-                            }
-                        }
-                    }
-                    IconButton {
-                        icon: "M6 6l12 12M18 6L6 18";
-                        size: 15px;
-                        clicked => {
-                            root.remove(root.r.path);
-                        }
-                    }
                 }
             }
         }

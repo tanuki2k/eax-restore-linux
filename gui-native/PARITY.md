@@ -117,3 +117,7 @@ The Library header's `+` opens the web's Add a game dialog: pick a game one of y
 ## Uninstall list columns
 
 Native: tick 16, icon 34, Game (stretches), Launcher 76, EAX status 96 (right-aligned), buttons 200 (Uninstall and Delete prefix side by side, Delete prefix as a red button). Web: 16, 34, Game, 72, 114 and 100, with the two buttons stacked and Delete prefix a quiet text button. The wider button cell is deliberate, and a long game name wraps onto a second line as the web's does; the header's last column matches the rows' so the headings sit over their columns.
+
+## Patches tab
+
+Each patch is a card with labelled Name, Address and "What it does" boxes (an official patch has Version in place of the description), and an Open button that opens the address in the browser, which the web doesn't have. A list that is empty says so above its Add link, and a store's own list is no longer boxed as a whole, so both tabs look alike. Everything else, the Every copy / store tabs, "same" lists and the Use the same link, follows the web.
