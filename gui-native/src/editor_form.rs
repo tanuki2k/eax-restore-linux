@@ -1,12 +1,13 @@
 //! The Profile editor's form in the window: opening a profile, keeping what's typed, checking it as the web does, and
 //! saving. The data work is in `ed_form.rs`; this file moves it to and from the Slint page.
-use crate::ed_form::{self, Kind, Row, Section, SECTIONS};
+use crate::ed_form::{self, Kind, Row, Section, View, SECTIONS};
 use crate::{
-    backend, home, load_editor, prefs_file, App, FormRow, FormTab, SharedString, VecModel,
+    backend, home, load_editor, prefs_file, App, FormOpt, FormRow, FormTab, SharedString, VecModel,
 };
 use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc};
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::time::Duration;
 
 /// The profile that's open.
@@ -18,6 +19,8 @@ struct Open {
     saved: Value,
     schema: Value,
     problems: Vec<String>,
+    /// Empty fields the player asked to see, by pointer.
+    revealed: HashSet<String>,
     tab: usize,
     /// Bumped by every edit, so a slow check that was overtaken can tell it is stale.
     asked: u64,
@@ -35,6 +38,10 @@ fn to_slint(r: &Row) -> FormRow {
             Kind::Long => 2,
             Kind::Source => 3,
             Kind::Add => 4,
+            Kind::Choice => 5,
+            Kind::Chips => 6,
+            Kind::Switch => 7,
+            Kind::Reveal => 8,
         },
         path: SharedString::from(r.path.as_str()),
         label: SharedString::from(r.label.as_str()),
@@ -48,6 +55,17 @@ fn to_slint(r: &Row) -> FormRow {
         max: r.max,
         index: r.index,
         last: r.last,
+        options: ModelRc::new(VecModel::from(
+            r.options
+                .iter()
+                .map(|o| FormOpt {
+                    id: o.id.as_str().into(),
+                    title: o.title.as_str().into(),
+                    help: o.help.as_str().into(),
+                    on: o.on,
+                })
+                .collect::<Vec<_>>(),
+        )),
     }
 }
 
@@ -57,6 +75,16 @@ fn rows_of(o: &Open) -> (Vec<Row>, &'static str) {
     match SECTIONS[o.tab].0 {
         Section::General => (
             ed_form::general_rows(&o.game, &o.saved, &o.schema, &errors),
+            "",
+        ),
+        Section::Eax => (
+            ed_form::eax_rows(&View {
+                game: &o.game,
+                saved: &o.saved,
+                schema: &o.schema,
+                errors: &errors,
+                revealed: &o.revealed,
+            }),
             "",
         ),
         _ => (
@@ -148,6 +176,7 @@ fn show(a: &App, rows: bool) {
                 row.error = r.error.as_str().into();
                 row.edited = r.edited;
                 row.last = r.last;
+                row.options = to_slint(r).options;
                 row.index = r.index;
                 vm.set_row_data(i, row);
             }
@@ -192,6 +221,7 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         game,
                         schema,
                         problems: vec![],
+                        revealed: HashSet::new(),
                         tab: 0,
                         asked: 0,
                     });
@@ -392,6 +422,20 @@ pub fn install(app: &App) {
     let weak = app.as_weak();
     app.on_ed_form_shift(move |p, by| {
         with_open(|o| ed_form::shift_at(&mut o.game, &ed_form::from_pointer(&p), by));
+        if let Some(a) = weak.upgrade() {
+            edited(&a, true);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_ed_form_choose(move |p, id| {
+        with_open(|o| {
+            ed_form::choose(
+                &mut o.game,
+                &mut o.revealed,
+                &ed_form::from_pointer(&p),
+                &id,
+            )
+        });
         if let Some(a) = weak.upgrade() {
             edited(&a, true);
         }

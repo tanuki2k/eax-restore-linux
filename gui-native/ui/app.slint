@@ -15,7 +15,7 @@ import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 export { NoteLine } from "welcome.slint";
-export { FormRow, FormTab } from "editor_form.slint";
+export { FormOpt, FormRow, FormTab } from "editor_form.slint";
 export { SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 
 // One of the Profile editor card's five badges: its icon, its look (0 ok, 1 to check, 2 info,
@@ -1877,6 +1877,7 @@ export component App inherits Window {
     callback ed-form-add(string);
     callback ed-form-remove(string);
     callback ed-form-shift(string, int);
+    callback ed-form-choose(string, string);
     callback ed-form-undo(string);
     in-out property <int> ed-f-store-ix;
     in property <int> ed-f-active;
@@ -2378,6 +2379,9 @@ export component App inherits Window {
             }
             shift(p, d) => {
                 root.ed-form-shift(p, d);
+            }
+            choose(p, id) => {
+                root.ed-form-choose(p, id);
             }
             undo(p) => {
                 root.ed-form-undo(p);

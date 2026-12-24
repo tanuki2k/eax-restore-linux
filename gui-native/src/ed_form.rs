@@ -2,7 +2,7 @@
 //! finds its field, and the rows each tab draws. Ported from `gui/src/lib/form/` (paths.ts, rows.ts, labels.ts) and the
 //! tab components, with the same words.
 use serde_json::{Map, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A place in a profile: object keys, with an array's positions as decimal strings.
 pub type Path = Vec<String>;
@@ -366,6 +366,23 @@ pub enum Kind {
     Source,
     /// The link that adds an item to the list above it.
     Add,
+    /// Cards, one of which is picked.
+    Choice,
+    /// Chips, any of which are on.
+    Chips,
+    /// An on/off switch with its words beside it.
+    Switch,
+    /// A link that shows a field nobody has filled in.
+    Reveal,
+}
+
+/// One card or chip of a Choice or Chips row.
+#[derive(Clone, Debug)]
+pub struct Opt {
+    pub id: String,
+    pub title: String,
+    pub help: String,
+    pub on: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -386,6 +403,7 @@ pub struct Row {
     pub max: i32,
     pub index: i32,
     pub last: bool,
+    pub options: Vec<Opt>,
 }
 
 impl Row {
@@ -404,13 +422,15 @@ impl Row {
             max: 0,
             index: 0,
             last: false,
+            options: vec![],
         }
     }
 }
 
-/// The schema's `maxLength` for a top-level property, when it has one.
-fn max_length(schema: &Value, key: &str) -> i32 {
-    let prop = schema.pointer(&format!("/properties/{key}"));
+/// The schema's `maxLength` for a property, when it has one (following a `$ref`).
+fn max_length(schema: &Value, keys: &[&str]) -> i32 {
+    let pointer: String = keys.iter().map(|k| format!("/properties/{k}")).collect();
+    let prop = schema.pointer(&pointer);
     let resolved = prop
         .and_then(|p| p.get("$ref"))
         .and_then(Value::as_str)
@@ -476,6 +496,270 @@ fn text_at(game: &Value, path: &[&str]) -> String {
         .to_string()
 }
 
+/// One text field at `keys`: its value, its problem, whether it's edited and the schema's length limit.
+#[allow(clippy::too_many_arguments)]
+fn text_row(
+    game: &Value,
+    saved: &Value,
+    schema: &Value,
+    errors: &HashMap<String, String>,
+    kind: Kind,
+    keys: &[&str],
+    label: &str,
+    hint: &str,
+    placeholder: &str,
+) -> Row {
+    let path = path_of(keys);
+    let mut r = Row::new(kind);
+    r.path = pointer(&path);
+    r.label = label.into();
+    r.hint = hint.into();
+    r.placeholder = placeholder.into();
+    r.value = text_at(game, keys);
+    r.error = error_for(errors, &r.path);
+    r.edited = differs(game, saved, &path);
+    r.required = keys == ["name"];
+    r.max = max_length(schema, keys);
+    r
+}
+
+/// What the form holds beyond the tab's own rows, to decide what to show.
+pub struct View<'a> {
+    pub game: &'a Value,
+    pub saved: &'a Value,
+    pub schema: &'a Value,
+    pub errors: &'a HashMap<String, String>,
+    /// Fields the player asked to see even though they're empty (pointers).
+    pub revealed: &'a HashSet<String>,
+}
+
+impl View<'_> {
+    /// A field with a value, an edit, a problem or a request to see it is never folded away.
+    pub fn keeps(&self, keys: &[&str]) -> bool {
+        let path = path_of(keys);
+        let p = pointer(&path);
+        if get_at(self.game, &path).is_some_and(|v| *v != Value::Bool(false) && !is_empty(v)) {
+            return true;
+        }
+        differs(self.game, self.saved, &path)
+            || self.revealed.contains(&p)
+            || self
+                .errors
+                .keys()
+                .any(|k| k == &p || k.starts_with(&format!("{p}/")))
+    }
+
+    fn text(&self, kind: Kind, keys: &[&str], label: &str, hint: &str) -> Row {
+        text_row(
+            self.game,
+            self.saved,
+            self.schema,
+            self.errors,
+            kind,
+            keys,
+            label,
+            hint,
+            "",
+        )
+    }
+
+    /// Cards for one pick out of several; an unset field is the option whose id is empty.
+    fn choice(&self, keys: &[&str], label: &str, opts: &[(&str, &str, &str)]) -> Row {
+        let mut r = text_row(
+            self.game,
+            self.saved,
+            self.schema,
+            self.errors,
+            Kind::Choice,
+            keys,
+            label,
+            "",
+            "",
+        );
+        r.options = opts
+            .iter()
+            .map(|(id, title, help)| Opt {
+                id: (*id).into(),
+                title: (*title).into(),
+                help: (*help).into(),
+                on: r.value == *id,
+            })
+            .collect();
+        r
+    }
+
+    /// The link that shows a field nobody has filled in.
+    fn reveal(&self, keys: &[&str], label: &str) -> Row {
+        let mut r = Row::new(Kind::Reveal);
+        r.path = pointer(&path_of(keys));
+        r.label = format!("+ {label}");
+        r
+    }
+}
+
+/// The values of a list field, as text.
+fn list_of(game: &Value, keys: &[&str]) -> Vec<String> {
+    get_at(game, &path_of(keys))
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn heading(title: &str, why: &str) -> Row {
+    let mut r = Row::new(Kind::Heading);
+    r.label = title.into();
+    r.hint = why.into();
+    r
+}
+
+/// The EAX tab: how well it works, what's wrong, and how the game plays sound.
+pub fn eax_rows(v: &View) -> Vec<Row> {
+    let rating = text_at(v.game, &["compatibility"]);
+    let mut rows = vec![heading("Rating", "How well EAX works with this game.")];
+    rows.push(v.choice(
+        &["compatibility"],
+        "",
+        &[
+            ("", "Unknown", "Nobody has checked it yet."),
+            (
+                "verified",
+                "Verified",
+                "Checked on a real install. EAX works.",
+            ),
+            (
+                "playable",
+                "Playable",
+                "Works, but something sounds wrong with EAX on.",
+            ),
+            (
+                "unsupported",
+                "Unsupported",
+                "EAX can't be restored, so the install is blocked.",
+            ),
+        ],
+    ));
+    let bad = rating == "playable" || rating == "unsupported";
+    let problem_label = match rating.as_str() {
+        "playable" => "What sounds wrong",
+        "unsupported" => "Why it can't be restored",
+        _ => "Known limitation",
+    };
+    let hint = "Shown on the game's page.";
+    if bad || v.keeps(&["eax", "problem"]) {
+        rows.push(v.text(Kind::Long, &["eax", "problem"], problem_label, hint));
+    } else {
+        rows.push(v.reveal(&["eax", "problem"], "Add a known limitation"));
+    }
+    if v.keeps(&["eax", "fix"]) {
+        rows.push(v.text(
+            Kind::Long,
+            &["eax", "fix"],
+            "How to fix it",
+            "A workaround, or how to get a build where EAX works.",
+        ));
+    } else {
+        rows.push(v.reveal(&["eax", "fix"], "Add a way to fix it"));
+    }
+    rows.push(heading(
+        "How the game plays sound",
+        "This decides which files the install adds.",
+    ));
+    rows.push(v.choice(
+        &["eax", "api"],
+        "Audio API",
+        &[
+            (
+                "directsound3d",
+                "DirectSound3D",
+                "Installs DSOAL and OpenAL Soft.",
+            ),
+            ("openal", "OpenAL", "Installs OpenAL Soft only."),
+        ],
+    ));
+    let mut versions = v.text(
+        Kind::Chips,
+        &["eax", "versions"],
+        "EAX versions",
+        "From a source you can check.",
+    );
+    let on = list_of(v.game, &["eax", "versions"]);
+    versions.options = ["1.0", "2.0", "3.0", "4.0", "5.0"]
+        .iter()
+        .map(|n| Opt {
+            id: (*n).into(),
+            title: (*n).into(),
+            help: String::new(),
+            on: on.iter().any(|x| x == n),
+        })
+        .collect();
+    versions.edited = differs(v.game, v.saved, &path_of(&["eax", "versions"]));
+    rows.push(versions);
+    let mut built_in = v.text(
+        Kind::Switch,
+        &["eax", "built_in"],
+        "EAX already works without the install",
+        "The install is still offered, but asks first.",
+    );
+    built_in.value = if get_at(v.game, &path_of(&["eax", "built_in"])) == Some(&Value::Bool(true)) {
+        "true".into()
+    } else {
+        String::new()
+    };
+    built_in.edited = differs(v.game, v.saved, &path_of(&["eax", "built_in"]));
+    rows.push(built_in);
+    rows.push(v.choice(
+        &["eax", "sound_system"],
+        "Audio middleware",
+        &[("", "Unknown", ""), ("miles", "Miles Sound System", "")],
+    ));
+    let last = rows.len() - 1;
+    rows[last].hint = "Leave it as unknown unless you've checked.".into();
+    rows
+}
+
+/// A pick on a Choice, Chips or Switch row, or a Reveal link, as a change to the profile. Returns whether it was one
+/// that shows a field (the rows then change shape).
+pub fn choose(game: &mut Value, revealed: &mut HashSet<String>, path: &[String], id: &str) {
+    let p = pointer(path);
+    if id == "reveal" {
+        revealed.insert(p);
+        return;
+    }
+    let keys: Vec<&str> = path.iter().map(String::as_str).collect();
+    match keys.as_slice() {
+        ["eax", "versions"] => {
+            let mut list = list_of(game, &["eax", "versions"]);
+            match list.iter().position(|x| x == id) {
+                Some(i) => {
+                    list.remove(i);
+                }
+                None => list.push(id.to_string()),
+            }
+            list.sort();
+            set_at(game, path, serde_json::json!(list));
+        }
+        ["eax", "built_in"] => {
+            let on = get_at(game, path) == Some(&Value::Bool(true));
+            // Off leaves the key out, as the web does.
+            set_at(
+                game,
+                path,
+                if on {
+                    Value::String(String::new())
+                } else {
+                    Value::Bool(true)
+                },
+            );
+        }
+        _ => set_at(game, path, Value::String(id.to_string())),
+    }
+}
+
 /// The General tab: the game's name and how it's found, notes for the player, and where it came from.
 pub fn general_rows(
     game: &Value,
@@ -484,29 +768,22 @@ pub fn general_rows(
     errors: &HashMap<String, String>,
 ) -> Vec<Row> {
     let mut rows = vec![];
-    let heading = |title: &str, why: &str| {
-        let mut r = Row::new(Kind::Heading);
-        r.label = title.into();
-        r.hint = why.into();
-        r
-    };
     rows.push(heading(
         "The game",
         "How it's listed, and how the install finds it on a player's computer.",
     ));
     let field = |kind: Kind, key: &str, label: &str, hint: &str, placeholder: &str| {
-        let path = path_of(&[key]);
-        let mut r = Row::new(kind);
-        r.path = pointer(&path);
-        r.label = label.into();
-        r.hint = hint.into();
-        r.placeholder = placeholder.into();
-        r.value = text_at(game, &[key]);
-        r.error = error_for(errors, &r.path);
-        r.edited = differs(game, saved, &path);
-        r.required = key == "name";
-        r.max = max_length(schema, key);
-        r
+        text_row(
+            game,
+            saved,
+            schema,
+            errors,
+            kind,
+            &[key],
+            label,
+            hint,
+            placeholder,
+        )
     };
     rows.push(field(
         Kind::Text,
@@ -722,6 +999,59 @@ mod tests {
         );
         assert!(sources[1].last && sources[1].error.starts_with("Start with"));
         assert_eq!(rows.last().unwrap().kind, Kind::Add);
+    }
+
+    #[test]
+    fn the_eax_tab_folds_away_empty_fields_until_asked_and_picks_toggle_values() {
+        let mut game = json!({"name": "A", "compatibility": "verified", "eax": {"api": "openal"}});
+        let saved = game.clone();
+        let (schema, errors) = (json!({}), HashMap::new());
+        let mut revealed = HashSet::new();
+        let kinds = |game: &Value, revealed: &HashSet<String>| {
+            eax_rows(&View {
+                game,
+                saved: &saved,
+                schema: &schema,
+                errors: &errors,
+                revealed,
+            })
+            .iter()
+            .map(|r| r.kind)
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            kinds(&game, &revealed)
+                .iter()
+                .filter(|k| **k == Kind::Reveal)
+                .count(),
+            2
+        );
+        // Asking to see the limitation turns its link into the field.
+        choose(&mut game, &mut revealed, &p(&["eax", "problem"]), "reveal");
+        assert_eq!(
+            kinds(&game, &revealed)
+                .iter()
+                .filter(|k| **k == Kind::Reveal)
+                .count(),
+            1
+        );
+        // A game that's playable always shows what sounds wrong.
+        choose(&mut game, &mut revealed, &p(&["compatibility"]), "playable");
+        assert_eq!(game["compatibility"], "playable");
+        choose(&mut game, &mut revealed, &p(&["compatibility"]), "");
+        assert!(game.get("compatibility").is_none());
+        // Chips toggle, stay sorted, and an empty list leaves the key out when pruned.
+        choose(&mut game, &mut revealed, &p(&["eax", "versions"]), "3.0");
+        choose(&mut game, &mut revealed, &p(&["eax", "versions"]), "2.0");
+        assert_eq!(game["eax"]["versions"], json!(["2.0", "3.0"]));
+        choose(&mut game, &mut revealed, &p(&["eax", "versions"]), "2.0");
+        choose(&mut game, &mut revealed, &p(&["eax", "versions"]), "3.0");
+        assert!(game["eax"].get("versions").is_none());
+        // The switch writes true, and off removes the key.
+        choose(&mut game, &mut revealed, &p(&["eax", "built_in"]), "toggle");
+        assert_eq!(game["eax"]["built_in"], json!(true));
+        choose(&mut game, &mut revealed, &p(&["eax", "built_in"]), "toggle");
+        assert!(game["eax"].get("built_in").is_none());
     }
 
     #[test]

@@ -44,5 +44,7 @@ bar with an edit dot and a red problem dot, a problems strip that expands, and t
   per field), with the schema's length counters and the web's URL rule.
 - **Checking:** the backend's `validate` runs 350 ms after the last edit, off the window thread; a problem lands on its
   tab and field. Save writes through `save` and lists what is still wrong.
-- **Not yet:** the other six tabs (they say so), the side preview and JSON view, move to drafts or database, delete,
+- **EAX tab:** rating cards, the limitation and fix fields (folded behind a link until wanted, as on the web),
+  audio API, EAX versions, built-in switch and audio middleware. The API card has no schema description line.
+- **Not yet:** the other five tabs (they say so), the side preview and JSON view, move to drafts or database, delete,
   the cover picker, the rebuild frame, Submit.

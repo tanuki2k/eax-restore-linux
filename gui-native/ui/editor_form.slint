@@ -1,7 +1,14 @@
 // A look-alike of screens/EditorGame.svelte and components/form/*: one profile open for editing. The rows each tab shows
 // are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
 import { ScrollView, TextEdit } from "std-widgets.slint";
-import { Theme, Ico, Btn, IconButton, TextField, LinkText } from "common.slint";
+import { Theme, Ico, Btn, IconButton, TextField, LinkText, Toggle } from "common.slint";
+
+export struct FormOpt {
+    id: string,
+    title: string,
+    help: string,
+    on: bool,
+}
 
 export struct FormRow {
     // 0 heading, 1 one line of text, 2 a paragraph, 3 a source (title and address), 4 an "add" link.
@@ -18,6 +25,7 @@ export struct FormRow {
     max: int,
     index: int,
     last: bool,
+    options: [FormOpt],
 }
 
 export struct FormTab {
@@ -93,6 +101,7 @@ component FormRowView inherits Rectangle {
     callback add(string);
     callback remove(string);
     callback shift(string, int);
+    callback choose(string, string);
     callback undo(string);
     height: lay.preferred-height;
     lay := VerticalLayout {
@@ -221,6 +230,151 @@ component FormRowView inherits Rectangle {
                 wrap: word-wrap;
             }
         }
+        if root.r.kind == 5: VerticalLayout {
+            spacing: 6px;
+            if root.r.label != "": FieldHead {
+                r: root.r;
+                undo => {
+                    root.undo(root.r.path);
+                }
+            }
+            if root.r.label == "" && root.r.edited: FieldHead {
+                r: root.r;
+                undo => {
+                    root.undo(root.r.path);
+                }
+            }
+            if root.r.hint != "": Text {
+                text: root.r.hint;
+                color: Theme.mute;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            for o in root.r.options: Rectangle {
+                height: opt-lay.preferred-height + 20px;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: o.on ? Theme.brass : Theme.line;
+                background: o.on ? Theme.brass-bg : Theme.panel;
+                opt-lay := VerticalLayout {
+                    padding: 10px;
+                    padding-left: 38px;
+                    spacing: 2px;
+                    Text {
+                        text: o.title;
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 500;
+                    }
+                    if o.help != "": Text {
+                        text: o.help;
+                        color: Theme.mute;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                }
+                Rectangle {
+                    x: 12px;
+                    y: 12px;
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 8px;
+                    border-width: o.on ? 5px : 1px;
+                    border-color: o.on ? Theme.brass : Theme.line-strong;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.choose(root.r.path, o.id);
+                    }
+                }
+            }
+            FieldFoot {
+                r: root.r;
+                length: 0;
+            }
+        }
+        if root.r.kind == 6: VerticalLayout {
+            spacing: 6px;
+            FieldHead {
+                r: root.r;
+                undo => {
+                    root.undo(root.r.path);
+                }
+            }
+            if root.r.hint != "": Text {
+                text: root.r.hint;
+                color: Theme.mute;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                for o in root.r.options: Rectangle {
+                    height: 30px;
+                    width: chip-text.preferred-width + 28px;
+                    border-radius: 15px;
+                    border-width: 1px;
+                    border-color: o.on ? Theme.brass : Theme.line;
+                    background: Theme.panel;
+                    chip-text := Text {
+                        text: o.title;
+                        color: o.on ? Theme.brass : Theme.mute;
+                        font-size: 14px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.choose(root.r.path, o.id);
+                        }
+                    }
+                }
+            }
+            FieldFoot {
+                r: root.r;
+                length: 0;
+            }
+        }
+        if root.r.kind == 7: HorizontalLayout {
+            spacing: 12px;
+            Toggle {
+                y: 2px;
+                checked: root.r.value != "";
+                toggled => {
+                    root.choose(root.r.path, "toggle");
+                }
+            }
+            VerticalLayout {
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.r.label;
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-weight: 600;
+                }
+                Text {
+                    text: root.r.hint;
+                    color: Theme.mute;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+            if root.r.edited: Text {
+                text: "Undo";
+                color: Theme.blue;
+                font-size: 13px;
+            }
+        }
+        if root.r.kind == 8: LinkText {
+            text: root.r.label;
+            clicked => {
+                root.choose(root.r.path, "reveal");
+            }
+        }
         if root.r.kind == 4: LinkText {
             text: root.r.label;
             clicked => {
@@ -256,6 +410,7 @@ export component EditorFormPage inherits Rectangle {
     callback add(string);
     callback remove(string);
     callback shift(string, int);
+    callback choose(string, string);
     callback undo(string);
     property <bool> show-problems;
     VerticalLayout {
@@ -498,6 +653,9 @@ export component EditorFormPage inherits Rectangle {
                             }
                             shift(p, d) => {
                                 root.shift(p, d);
+                            }
+                            choose(p, id) => {
+                                root.choose(p, id);
                             }
                             undo(p) => {
                                 root.undo(p);
