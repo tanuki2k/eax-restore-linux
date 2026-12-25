@@ -679,10 +679,22 @@ export component Row inherits Rectangle {
     in property <string> hint;
     in property <string> hint-longest;
     in property <bool> first;
+    // The row the install rail sent the player to. Drawn here: a Row's children go into its control slot.
+    in property <bool> marked;
     // The web label wants 280px (flex: 1 1 280px) beside a 16px gap; a control that doesn't fit with it wraps
     // underneath, still at the right.
     property <bool> stacked: ctl.preferred-width + 296px > Responsive.row-width;
     height: lay.preferred-height;
+    if root.marked: Rectangle {
+        x: -8px;
+        y: 2px;
+        width: parent.width + 16px;
+        height: parent.height - 2px;
+        border-radius: 8px;
+        border-width: 2px;
+        border-color: Theme.brass;
+        background: Theme.brass.with-alpha(0.14);
+    }
     lay := VerticalLayout {
         padding-top: 9px;
         padding-bottom: 9px;

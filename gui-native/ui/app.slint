@@ -132,8 +132,8 @@ component NavItem inherits Rectangle {
     callback clicked();
     height: 46px;
     border-radius: 8px;
-    // Hover is a fainter version of the active item's fill, with the label and icon brightening.
-    background: active ? Theme.panel2 : ta.has-hover ? Theme.panel2.with-alpha(0.55) : transparent;
+    // Only the current page is filled; hover brightens the label and icon.
+    background: active ? Theme.panel2 : transparent;
     animate background { duration: 120ms; }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -370,113 +370,126 @@ component UpdateBanner inherits Rectangle {
     callback restart();
     callback later();
     callback notes();
-    height: 46px;
-    background: root.phase == 4 ? Theme.red.with-alpha(0.14) : root.phase == 3 ? Theme.teal-bg : Theme.brass-bg;
-    Rectangle {
-        y: parent.height - 1px;
-        height: 1px;
-        background: Theme.line;
+    // The phase on show: closing (phase 0) keeps the last one, so nothing changes while it slides shut.
+    property <int> last: 1;
+    property <int> shown: root.phase != 0 ? root.phase : root.last;
+    changed phase => {
+        if (root.phase != 0) {
+            root.last = root.phase;
+        }
     }
-    HorizontalLayout {
-        padding-left: 28px;
-        padding-right: 28px;
-        spacing: 10px;
-        Text {
-            horizontal-stretch: 1;
-            vertical-alignment: center;
-            overflow: elide;
-            color: Theme.text;
-            font-size: 14px;
-            text: root.phase == 2 ? "Downloading " + root.label + "…"
-                : root.phase == 3 ? root.label + " is installed. Restart EAXhumed to use it."
-                : root.phase == 4 ? "Couldn't update. Your current version is unchanged."
-                : "A newer version of EAXhumed is out.";
+    clip: true;
+    // The content stays on the bottom edge, so it slides as the height runs.
+    body := Rectangle {
+        y: parent.height - 46px;
+        height: 46px;
+        background: root.shown == 4 ? Theme.red.with-alpha(0.14) : root.shown == 3 ? Theme.teal-bg : Theme.brass-bg;
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.line;
         }
-        Text {
-            vertical-alignment: center;
-            color: Theme.mute;
-            font-size: 13px;
-            text: root.small;
-        }
-        if root.phase == 2: Rectangle {
-            width: 200px;
-            VerticalLayout {
-                alignment: center;
-                Rectangle {
-                    height: 8px;
-                    border-radius: 4px;
-                    background: Theme.line;
-                    clip: true;
+        HorizontalLayout {
+            padding-left: 28px;
+            padding-right: 28px;
+            spacing: 10px;
+            Text {
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+                color: Theme.text;
+                font-size: 14px;
+                text: root.shown == 2 ? "Downloading " + root.label + "…"
+                    : root.shown == 3 ? root.label + " is installed. Restart EAXhumed to use it."
+                    : root.shown == 4 ? "Couldn't update. Your current version is unchanged."
+                    : "A newer version of EAXhumed is out.";
+            }
+            Text {
+                vertical-alignment: center;
+                color: Theme.mute;
+                font-size: 13px;
+                text: root.small;
+            }
+            if root.shown == 2: Rectangle {
+                width: 200px;
+                VerticalLayout {
+                    alignment: center;
                     Rectangle {
-                        x: 0px;
-                        width: root.progress < 0 ? parent.width * 0.35 : parent.width * root.progress;
-                        background: Theme.brass;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: Theme.line;
+                        clip: true;
+                        Rectangle {
+                            x: 0px;
+                            width: root.progress < 0 ? parent.width * 0.35 : parent.width * root.progress;
+                            background: Theme.brass;
+                        }
                     }
                 }
             }
-        }
-        if root.phase == 1 && root.can-install: VerticalLayout {
-            alignment: center;
-            Btn {
-                kind: 1;
-                text: "Update now";
-                clicked => {
-                    root.install();
+            if root.shown == 1 && root.can-install: VerticalLayout {
+                alignment: center;
+                Btn {
+                    kind: 1;
+                    text: "Update now";
+                    clicked => {
+                        root.install();
+                    }
                 }
             }
-        }
-        if (root.phase == 1 && !root.can-install) || root.phase == 4: VerticalLayout {
-            alignment: center;
-            Btn {
-                text: "Open the releases page";
-                clicked => {
-                    root.notes();
+            if (root.shown == 1 && !root.can-install) || root.shown == 4: VerticalLayout {
+                alignment: center;
+                Btn {
+                    text: "Open the releases page";
+                    clicked => {
+                        root.notes();
+                    }
                 }
             }
-        }
-        if root.phase == 4 && root.can-install: VerticalLayout {
-            alignment: center;
-            Btn {
-                text: "Try again";
-                clicked => {
-                    root.install();
+            if root.shown == 4 && root.can-install: VerticalLayout {
+                alignment: center;
+                Btn {
+                    text: "Try again";
+                    clicked => {
+                        root.install();
+                    }
                 }
             }
-        }
-        if root.phase == 1: VerticalLayout {
-            alignment: center;
-            Btn {
-                text: "Dismiss";
-                clicked => {
-                    root.later();
+            if root.shown == 1: VerticalLayout {
+                alignment: center;
+                Btn {
+                    text: "Dismiss";
+                    clicked => {
+                        root.later();
+                    }
                 }
             }
-        }
-        if root.phase == 2: VerticalLayout {
-            alignment: center;
-            Btn {
-                text: "Cancel";
-                clicked => {
-                    root.cancel();
+            if root.shown == 2: VerticalLayout {
+                alignment: center;
+                Btn {
+                    text: "Cancel";
+                    clicked => {
+                        root.cancel();
+                    }
                 }
             }
-        }
-        if root.phase == 3: VerticalLayout {
-            alignment: center;
-            Btn {
-                kind: 1;
-                text: "Restart now";
-                clicked => {
-                    root.restart();
+            if root.shown == 3: VerticalLayout {
+                alignment: center;
+                Btn {
+                    kind: 1;
+                    text: "Restart now";
+                    clicked => {
+                        root.restart();
+                    }
                 }
-            }
-            }
-        if root.phase == 3: VerticalLayout {
-            alignment: center;
-            Btn {
-                text: "Later";
-                clicked => {
-                    root.later();
+                }
+            if root.shown == 3: VerticalLayout {
+                alignment: center;
+                Btn {
+                    text: "Later";
+                    clicked => {
+                        root.later();
+                    }
                 }
             }
         }
@@ -2568,8 +2581,10 @@ export component App inherits Window {
 
         VerticalLayout {
             UpdateBanner {
-                visible: root.upd-phase != 0;
+                // Drawn while it slides shut; gone after, so its buttons can't be reached by Tab.
+                visible: self.height > 0px;
                 height: root.upd-phase != 0 ? 46px : 0px;
+                animate height { duration: 220ms; easing: ease-in-out; }
                 phase: root.upd-phase;
                 label: root.upd-label;
                 small: root.upd-small;
@@ -3466,6 +3481,8 @@ export component App inherits Window {
             }
         }
         FocusScope {
+            // A click must not be spent focusing this: it covers the backdrop, and a dropdown holds the focus after a pick.
+            focus-on-click: false;
             init => {
                 self.focus();
             }

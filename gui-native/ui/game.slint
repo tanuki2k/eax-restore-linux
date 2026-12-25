@@ -1691,7 +1691,8 @@ component Rail inherits Card {
     in property <bool> can-go;
     // The game has the fix in, so it can be taken out; greyed otherwise, so the card is the same size.
     in property <bool> can-uninstall;
-    callback line-clicked(string);
+    // The row's tab and title.
+    callback line-clicked(string, string);
     callback go();
     callback uninstall();
     VerticalLayout {
@@ -1724,7 +1725,7 @@ component Rail inherits Card {
                         enabled: l.enabled;
                         mouse-cursor: l.enabled ? pointer : default;
                         clicked => {
-                            root.line-clicked(l.tab);
+                            root.line-clicked(l.tab, l.title);
                         }
                     }
                     HorizontalLayout {
@@ -1869,6 +1870,10 @@ export component GamePage inherits Rectangle {
     // The page's width, from the window: wide enough, the rail sits beside it; otherwise under the tabs.
     in property <length> page-width: 1000px;
     property <bool> wide: root.page-width > 900px;
+    // The rail row just clicked, until its field has been scrolled to.
+    property <string> jump-to;
+    // The same row's title, kept so its field stays highlighted.
+    property <string> marked-title;
     callback choice-picked(string, int);
     callback tick-toggled(string, bool);
     callback sound-log-toggled(bool);
@@ -1920,7 +1925,7 @@ export component GamePage inherits Rectangle {
         }
 
         HorizontalLayout {
-        ScrollView {
+        sv := ScrollView {
             HorizontalLayout {
                 padding-left: 28px;
                 padding-right: root.wide ? 16px : 28px;
@@ -2144,11 +2149,22 @@ export component GamePage inherits Rectangle {
                                     Rectangle {
                                         height: 12px;
                                     }
-                                    for r[i] in sec.rows: Row {
+                                    for r[i] in sec.rows: row := Row {
                                         first: i == 0;
                                         label: r.title;
                                         hint: r.hint;
                                         hint-longest: r.hint-longest;
+                                        marked: root.marked-title == r.title || root.marked-title + " · Detected" == r.title;
+                                        // The row the rail asked for scrolls into view, a moment after the tab has laid out.
+                                        Timer {
+                                            // The field adds " · Detected" to a title the rail shows bare.
+                                            running: root.jump-to == r.title || root.jump-to + " · Detected" == r.title;
+                                            interval: 80ms;
+                                            triggered => {
+                                                sv.content-y = min(0px, max(sv.height - sv.content-height, sv.content-y - (row.absolute-position.y - sv.absolute-position.y - 70px)));
+                                                root.jump-to = "";
+                                            }
+                                        }
                                         Select {
                                             widest: r.widest;
                                             options: r.options;
@@ -2390,8 +2406,10 @@ export component GamePage inherits Rectangle {
                         uninstall => {
                             root.uninstall-clicked();
                         }
-                        line-clicked(tab) => {
+                        line-clicked(tab, title) => {
                             root.active = tab;
+                            root.jump-to = title;
+                            root.marked-title = title;
                         }
                     }
                 }
@@ -2427,8 +2445,10 @@ export component GamePage inherits Rectangle {
                 uninstall => {
                     root.uninstall-clicked();
                 }
-                line-clicked(tab) => {
+                line-clicked(tab, title) => {
                     root.active = tab;
+                    root.jump-to = title;
+                    root.marked-title = title;
                 }
             }
         }

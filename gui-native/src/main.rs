@@ -5283,6 +5283,135 @@ mod tests {
         );
     }
 
+    /// A pick from the Filters panel moves the focus to its dropdown, and the next click outside was
+    /// once spent handing the focus back instead of closing the panel.
+    #[test]
+    fn one_click_outside_closes_the_filters_after_a_pick() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let picked = std::rc::Rc::new(Cell::new(-1));
+        let p = picked.clone();
+        app.on_filter_rating(move |i| p.set(i));
+        let click = |x: f32, y: f32| {
+            let position = slint::LogicalPosition::new(x, y);
+            let button = PointerEventButton::Left;
+            let w = app.window();
+            w.dispatch_event(WindowEvent::PointerMoved { position });
+            w.dispatch_event(WindowEvent::PointerPressed { position, button });
+            w.dispatch_event(WindowEvent::PointerReleased { position, button });
+        };
+        app.set_filters_open(true);
+        click(760.0, 170.0); // the Rating dropdown
+        click(760.0, 243.0); // its second entry
+        assert_eq!(picked.get(), 1, "the pick missed the dropdown");
+        click(100.0, 600.0);
+        assert!(!app.get_filters_open(), "the panel needed a second click");
+    }
+
+    /// A rail row once only opened the Restore EAX tab, leaving its field off the screen.
+    #[test]
+    fn a_click_on_a_rail_row_scrolls_its_field_into_view() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let rows: Vec<ChoiceRow> = (0..30)
+            .map(|i| ChoiceRow {
+                kind: format!("k{i}").into(),
+                // As choice_sections titles a detected choice; the rail's row has no suffix.
+                title: format!("Field {i} · Detected").into(),
+                options: ModelRc::new(VecModel::from(vec!["a".into(), "b".into()])),
+                ..Default::default()
+            })
+            .collect();
+        let section = ChoiceSection {
+            title: "Choices".into(),
+            rows: ModelRc::new(VecModel::from(rows)),
+        };
+        app.set_g_sections(ModelRc::new(VecModel::from(vec![section])));
+        app.set_g_setup_state(2);
+        app.set_g_tabs(ModelRc::new(VecModel::from(vec![GameTab {
+            id: "restore".into(),
+            label: "Restore EAX".into(),
+            count: 0,
+        }])));
+        app.set_g_rail_lines(ModelRc::new(VecModel::from(vec![RailLine {
+            title: "Field 25".into(),
+            value: "a".into(),
+            enabled: true,
+            tab: "restore".into(),
+            ..Default::default()
+        }])));
+        app.set_g_open(true);
+        let wait =
+            || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        wait();
+        let picked = std::rc::Rc::new(RefCell::new(Vec::<String>::new()));
+        let p = picked.clone();
+        app.on_g_choice(move |kind, _| p.borrow_mut().push(kind.to_string()));
+        let click = |x: f32, y: f32| {
+            let position = slint::LogicalPosition::new(x, y);
+            let button = PointerEventButton::Left;
+            let w = app.window();
+            w.dispatch_event(WindowEvent::PointerMoved { position });
+            w.dispatch_event(WindowEvent::PointerPressed { position, button });
+            w.dispatch_event(WindowEvent::PointerReleased { position, button });
+        };
+        // Down the rail until its one live row answers.
+        for y in (100..500).step_by(20) {
+            click(1050.0, y as f32);
+        }
+        wait();
+        // The field's dropdown should now be on screen: open it and take the next entry.
+        for y in (320..390).step_by(10) {
+            click(780.0, y as f32);
+            for key in [
+                slint::platform::Key::DownArrow,
+                slint::platform::Key::Return,
+            ] {
+                let text: slint::SharedString = key.into();
+                app.window()
+                    .dispatch_event(WindowEvent::KeyPressed { text });
+            }
+        }
+        let picked = picked.borrow();
+        assert!(picked.iter().any(|k| k == "k25"), "{picked:?}");
+    }
+
+    /// The update bar slides shut; once closed, its buttons must not answer.
+    #[test]
+    fn a_closed_update_bar_takes_no_more_clicks() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let later = std::rc::Rc::new(Cell::new(0));
+        let (l, weak) = (later.clone(), app.as_weak());
+        app.on_upd_later(move || {
+            l.set(l.get() + 1);
+            weak.unwrap().set_upd_phase(0);
+        });
+        let wait =
+            || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        let click = || {
+            let position = slint::LogicalPosition::new(1230.0, 23.0);
+            let button = PointerEventButton::Left;
+            let w = app.window();
+            w.dispatch_event(WindowEvent::PointerMoved { position });
+            w.dispatch_event(WindowEvent::PointerPressed { position, button });
+            w.dispatch_event(WindowEvent::PointerReleased { position, button });
+        };
+        app.set_upd_phase(3);
+        wait();
+        click();
+        assert_eq!(later.get(), 1, "Later didn't answer");
+        wait();
+        click();
+        assert_eq!(later.get(), 1, "the closed bar still answered");
+    }
+
     #[test]
     fn release_dates_read_as_the_web_page_writes_them() {
         assert_eq!(format_released("2001-11-07"), "7 November 2001");
