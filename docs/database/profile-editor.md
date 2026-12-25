@@ -34,7 +34,7 @@ Each game setting has a **Checked in the game** switch. Turn it on only once you
 
 **Save** shows the exact change to the file under **Write these changes?**, and **Write file** writes it. It then formats the file the way the project does.
 
-**Move to drafts** and **Move to database** move a file between the two folders. Write your changes first, or they're lost. **Rebuild database** regenerates `game-database.json` from the game files. The app's Library doesn't use that file, so your change doesn't show there. It uses the copy it downloads from the project.
+**Move to drafts** and **Move to database** move a file between the two folders. Write your changes first, or they're lost. **Rebuild database** regenerates `game-database.json` from the game files. Your change won't appear in the app's Library, which uses the database it downloads from the project.
 
 ## Sending it in
 
