@@ -252,13 +252,16 @@ export component Btn inherits Rectangle {
 export component Toggle inherits Rectangle {
     in property <int> tier: 1;
     in property <bool> checked;
+    in property <bool> disabled;
     callback toggled();
+    opacity: disabled ? 0.5 : 1;
     width: 36px;
     height: 20px;
     border-radius: 10px;
     background: checked ? Theme.teal : Theme.line-strong;
     animate background { duration: 120ms; }
     TouchArea {
+        enabled: !root.disabled;
         clicked => {
             root.toggled();
         }
@@ -274,7 +277,7 @@ export component Toggle inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
-        enabled: root.tier >= Locks.top;
+        enabled: !root.disabled && root.tier >= Locks.top;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.toggled();

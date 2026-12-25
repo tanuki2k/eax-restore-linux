@@ -2,6 +2,7 @@ import { Theme, Ico, Btn } from "common.slint";
 
 /// "My library" with nothing installed: what gets a game listed, worded after the Add a game dialog.
 export component EmptyLibrary inherits Rectangle {
+    in property <string> launchers;
     callback refresh();
     callback add();
     VerticalLayout {
@@ -93,11 +94,16 @@ export component EmptyLibrary inherits Rectangle {
                 horizontal-alignment: center;
             }
         }
-        Text {
-            text: "Supported launchers: Steam, Heroic, Irori, Faugus, Lutris and Bottles";
-            color: Theme.mute;
-            font-size: 12.5px;
-            horizontal-alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Text {
+                width: 440px;
+                text: root.launchers;
+                color: Theme.mute;
+                font-size: 12.5px;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
         }
         HorizontalLayout {
             alignment: center;

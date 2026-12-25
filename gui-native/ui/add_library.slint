@@ -1,55 +1,35 @@
-import { Theme, Ico, Btn, IconButton, TextField, ScrollView } from "common.slint";
+import { Theme, Ico, Btn, TextField, ScrollView } from "common.slint";
 import { EdModal } from "editor_form.slint";
 
 export struct LaunchRow {
     name: string,
     launcher: string,
     index: int,
+    icon: image,
 }
 
-/// Adding a game to the Library: from a launcher's own list, or by pointing at its folder, as the web's AddToLibrary.
+/// Adding a game to the Library from a launcher's own list: a note first, then the list.
 export component LibAddDialog inherits EdModal {
-    // 0 the two ways, 1 the launchers' games, 2 a folder.
+    // 0 the note, 1 the launchers' games.
     in property <int> step;
     in property <bool> loading;
     in property <[LaunchRow]> rows;
     in property <string> empty;
-    in-out property <string> path;
-    in property <[string]> choose;
     in property <string> error;
     in property <bool> busy;
+    // Which launchers are switched on, as one sentence.
+    in property <string> launchers;
     callback go(int);
     callback search(string);
     callback pick(int);
-    callback browse();
-    callback submit();
-    callback launcher(string);
-    callback path-edited();
     panel-width: 580px;
     VerticalLayout {
         spacing: 12px;
-        HorizontalLayout {
-            spacing: 12px;
-            if root.step != 0: Btn {
-                text: "Back";
-                clicked => {
-                    root.go(0);
-                }
-            }
-            Text {
-                horizontal-stretch: 1;
-                text: root.step == 1 ? "Pick from your launchers" : root.step == 2 ? "Choose a game folder" : "Add a game";
-                color: Theme.text;
-                font-size: 17px;
-                font-weight: 600;
-                vertical-alignment: center;
-            }
-            IconButton {
-                icon: "M6 6l12 12M18 6L6 18";
-                clicked => {
-                    root.cancel();
-                }
-            }
+        Text {
+            text: root.step == 1 ? "Pick a game" : "Add a game";
+            color: Theme.text;
+            font-size: 17px;
+            font-weight: 600;
         }
         if root.step == 0: Rectangle {
             height: card.preferred-height;
@@ -80,7 +60,7 @@ export component LibAddDialog inherits EdModal {
                     }
                     for p in [
                         { q: "Bought it on Steam or GOG?", a: "You don't need to add it here. Install it with Steam, or with Heroic or Irori for GOG games. Then refresh your Library." },
-                        { q: "Not sold on Steam or GOG?", a: "Maybe you own a physical copy or a digital backup. We recommend adding it to a launcher first. It then appears in your Library. If EAXhumed doesn't know the game, use Pick from your launchers." },
+                        { q: "Not sold on Steam or GOG?", a: "Maybe you own a physical copy or a digital backup. Add it to a launcher first. If EAXhumed knows the game, it appears in your Library. If not, select Next." },
                     ]: VerticalLayout {
                         spacing: 2px;
                         Text {
@@ -98,7 +78,7 @@ export component LibAddDialog inherits EdModal {
                         }
                     }
                     Text {
-                        text: "Supported launchers: Steam, Heroic, Irori, Faugus, Lutris and Bottles";
+                        text: root.launchers;
                         color: Theme.mute;
                         font-size: 12.5px;
                         wrap: word-wrap;
@@ -106,187 +86,105 @@ export component LibAddDialog inherits EdModal {
                 }
             }
         }
-        if root.step == 0: Rectangle {
-            height: 2 * 64px + 2px;
-            border-radius: 8px;
-            border-width: 1px;
-            border-color: Theme.line;
-            background: Theme.bg;
-            clip: true;
-            for c[i] in [
-                { title: "Pick from your launchers", hint: "Games you added to a launcher yourself", icon: "M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4zM7 9h.01M7 12h.01M7 15h.01M11 9h6M11 12h6M11 15h4" },
-                { title: "Choose a game folder", hint: "Point to where the game is installed", icon: "M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" },
-            ]: Rectangle {
-                y: i * 65px;
-                height: 64px;
-                background: choice-ta.has-hover ? Theme.panel2 : transparent;
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    spacing: 16px;
-                    Ico {
-                        d: c.icon;
-                        size: 28px;
-                        color: Theme.brass;
-                        y: (parent.height - self.height) / 2;
-                    }
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: center;
-                        Text {
-                            text: c.title;
-                            color: Theme.text;
-                            font-size: 14px;
-                            font-weight: 600;
-                        }
-                        Text {
-                            text: c.hint;
-                            color: Theme.mute;
-                            font-size: 12.5px;
-                        }
-                    }
-                    Ico {
-                        d: "M9 6l6 6-6 6";
-                        size: 18px;
-                        color: Theme.mute;
-                        y: (parent.height - self.height) / 2;
-                    }
-                }
-                if i == 0: Rectangle {
-                    y: parent.height - 1px;
-                    height: 1px;
-                    background: Theme.line;
-                }
-                choice-ta := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        root.go(i + 1);
-                    }
-                }
-            }
-        }
-        if root.step == 1 && root.loading: Text {
-            text: "Reading your launchers…";
-            color: Theme.mute;
-            font-size: 13px;
-        }
-        if root.step == 1 && !root.loading && root.empty != "" && root.rows.length == 0: Text {
-            text: root.empty;
+        if root.step == 1: Text {
+            text: "Select a game to add it. These are your sideloaded games that aren't in EAXhumed's compatibility database.";
             color: Theme.text;
             font-size: 14px;
             wrap: word-wrap;
         }
-        if root.step == 1 && !root.loading && (root.empty == "" || root.rows.length > 0): VerticalLayout {
+        // One height from scan to result, so the window doesn't jump.
+        if root.step == 1: Rectangle {
             height: 300px;
-            spacing: 6px;
-            TextField {
-                placeholder: "Search games";
-                edited(t) => {
-                    root.search(t);
-                }
+            if root.loading: Text {
+                text: "Reading your launchers…";
+                color: Theme.mute;
+                font-size: 13px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
             }
-            Rectangle {
-                border-radius: 8px;
-                border-width: 1px;
-                border-color: Theme.line;
-                background: Theme.bg;
-                ScrollView {
-                    VerticalLayout {
-                        padding: 4px;
-                        spacing: 2px;
-                        for r in root.rows: Rectangle {
-                            height: 34px;
-                            border-radius: 6px;
-                            background: row-ta.has-hover ? Theme.panel2 : transparent;
-                            HorizontalLayout {
-                                padding-left: 10px;
-                                padding-right: 10px;
-                                spacing: 10px;
-                                Text {
-                                    horizontal-stretch: 1;
-                                    text: r.name;
-                                    color: Theme.text;
-                                    font-size: 14px;
-                                    overflow: elide;
-                                    vertical-alignment: center;
+            if !root.loading && root.empty != "" && root.rows.length == 0: Text {
+                width: parent.width;
+                height: parent.height;
+                text: root.empty;
+                color: Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if !root.loading && (root.empty == "" || root.rows.length > 0): VerticalLayout {
+                spacing: 6px;
+                TextField {
+                    placeholder: "Search games";
+                    edited(t) => {
+                        root.search(t);
+                    }
+                }
+                Rectangle {
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    background: Theme.bg;
+                    ScrollView {
+                        VerticalLayout {
+                            padding: 4px;
+                            spacing: 2px;
+                            for r in root.rows: Rectangle {
+                                height: 34px;
+                                border-radius: 6px;
+                                background: row-ta.has-hover ? Theme.panel2 : transparent;
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    spacing: 10px;
+                                    Rectangle {
+                                        width: 24px;
+                                        if r.icon.width > 0: Image {
+                                            width: 24px;
+                                            height: 24px;
+                                            y: (parent.height - self.height) / 2;
+                                            source: r.icon;
+                                            image-fit: contain;
+                                        }
+                                        if r.icon.width == 0: Ico {
+                                            d: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 9h16";
+                                            size: 24px;
+                                            color: Theme.mute;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                    }
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: r.name;
+                                        color: Theme.text;
+                                        font-size: 14px;
+                                        overflow: elide;
+                                        vertical-alignment: center;
+                                    }
+                                    Text {
+                                        text: r.launcher;
+                                        color: Theme.mute;
+                                        font-size: 12.5px;
+                                        vertical-alignment: center;
+                                    }
                                 }
-                                Text {
-                                    text: r.launcher;
-                                    color: Theme.mute;
-                                    font-size: 12.5px;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            row-ta := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    if (!root.busy) {
-                                        root.pick(r.index);
+                                row-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        if (!root.busy) {
+                                            root.pick(r.index);
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-                if root.rows.length == 0: Text {
-                    text: "No games match your search.";
-                    color: Theme.mute;
-                    font-size: 13px;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-            }
-        }
-        if root.step == 2: VerticalLayout {
-            spacing: 10px;
-            Text {
-                text: "Pick the folder the game is installed in. The game needs a Wine prefix, so launch it once first if you haven't.";
-                color: Theme.text;
-                font-size: 14px;
-                wrap: word-wrap;
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                TextField {
-                    horizontal-stretch: 1;
-                    placeholder: "/path/to/the/game";
-                    text <=> root.path;
-                    edited(t) => {
-                        root.path-edited();
-                    }
-                    accepted(t) => {
-                        root.submit();
-                    }
-                }
-                Btn {
-                    text: "Browse…";
-                    clicked => {
-                        root.browse();
-                    }
-                }
-                Btn {
-                    kind: 1;
-                    text: "Continue";
-                    disabled: root.busy || root.path == "";
-                    clicked => {
-                        root.submit();
-                    }
-                }
-            }
-            if root.choose.length > 0: Text {
-                text: "More than one launcher has this folder. Which launcher should the game be set up through?";
-                color: Theme.text;
-                font-size: 14px;
-                wrap: word-wrap;
-            }
-            if root.choose.length > 0: HorizontalLayout {
-                spacing: 8px;
-                alignment: start;
-                for l in root.choose: Btn {
-                    text: l;
-                    disabled: root.busy;
-                    clicked => {
-                        root.launcher(l);
+                    if root.rows.length == 0: Text {
+                        text: "No games match your search.";
+                        color: Theme.mute;
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
                     }
                 }
             }
@@ -296,6 +194,23 @@ export component LibAddDialog inherits EdModal {
             color: Theme.red;
             font-size: 13px;
             wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Btn {
+                text: "Cancel";
+                clicked => {
+                    root.cancel();
+                }
+            }
+            if root.step == 0: Btn {
+                kind: 1;
+                text: "Next";
+                clicked => {
+                    root.go(1);
+                }
+            }
         }
     }
 }

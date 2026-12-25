@@ -13,7 +13,7 @@ eax-restore-core = { path = "../core" }
 eax-restore-gui-backend = { path = "../gui-backend" }
 slint = "1"
 serde_json = "1"
-image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+image = { version = "0.25", default-features = false, features = ["ico", "jpeg", "png"] }
 
 [dev-dependencies]
 # A window with no screen, so a test can send the pointer clicks a mouse would.

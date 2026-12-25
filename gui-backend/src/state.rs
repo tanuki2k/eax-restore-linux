@@ -333,6 +333,9 @@ pub fn set_source(prefs_file: &Path, key: &str, on: bool) -> Result<(), String> 
     if !library::SOURCES.iter().any(|(k, _)| *k == key) {
         return Err("That isn't a place the library looks for games.".into());
     }
+    if !on && sources(prefs_file).iter().all(|s| !s.on || s.key == key) {
+        return Err("At least one launcher needs to stay on.".into());
+    }
     update_prefs(prefs_file, |map| {
         let mut off: BTreeSet<String> = map
             .get("skipped_sources")
@@ -403,6 +406,11 @@ mod tests {
         assert_eq!(off, ["lutris"]);
         assert_eq!(Prefs::load_from(&file).view, ViewPref::Patched);
         assert!(set_source(&file, "gog", false).is_err());
+        for key in ["steam", "heroic", "irori", "bottles"] {
+            set_source(&file, key, false).unwrap();
+        }
+        assert!(set_source(&file, "faugus", false).is_err());
+        assert!(sources(&file).iter().any(|s| s.on));
     }
 
     #[test]

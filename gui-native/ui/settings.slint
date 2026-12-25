@@ -11,7 +11,7 @@ export struct SettingRow {
     selected: int,
     index: int,    // which settings field this row is
 }
-export struct SourceRow { label: string, on: bool }
+export struct SourceRow { label: string, on: bool, locked: bool }
 export struct Swatch {
     id: int,
     name: string,
@@ -545,8 +545,16 @@ export component SettingsPage inherits Rectangle {
                             for s[i] in root.sources: Row {
                                 first: i == 0;
                                 label: s.label;
+                                // Beside the switch, not under the name, so the card keeps its height.
+                                if s.locked: Text {
+                                    text: "At least one launcher needs to stay on.";
+                                    color: Theme.mute;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                }
                                 Toggle {
                                     checked: s.on;
+                                    disabled: s.locked;
                                     toggled => {
                                         root.source-toggled(i);
                                     }

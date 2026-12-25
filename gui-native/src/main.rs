@@ -2361,15 +2361,37 @@ fn setting_models(app: &App) {
 
 fn source_model(app: &App) {
     let on = SOURCE_ON.with(|s| s.borrow().clone());
+    app.set_launchers_line(launchers_line(&on).into());
+    let only_one = on.iter().filter(|on| **on).count() == 1;
     let rows: Vec<SourceRow> = SOURCES
         .iter()
         .zip(on)
         .map(|((_, label), on)| SourceRow {
             label: (*label).into(),
             on,
+            locked: on && only_one,
         })
         .collect();
     app.set_sources(ModelRc::new(VecModel::from(rows)));
+}
+
+/// The launchers that are switched on, for the screens that say where games are looked for.
+fn launchers_line(on: &[bool]) -> String {
+    let names: Vec<&str> = SOURCES
+        .iter()
+        .zip(on)
+        .filter(|(_, on)| **on)
+        .map(|((_, label), _)| *label)
+        .collect();
+    let list = match names.split_last() {
+        None => {
+            return "Every launcher is turned off. Turn one on under Library sources in Settings."
+                .into()
+        }
+        Some((only, [])) => (*only).to_string(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+    };
+    format!("Launchers turned on: {list}. Change this under Library sources in Settings.")
 }
 
 fn rgb(h: &str) -> [f32; 3] {
@@ -5063,6 +5085,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn a_programs_ico_opens() {
+        let file = std::env::temp_dir().join(format!("eax-ico-{}.ico", std::process::id()));
+        image::RgbaImage::new(16, 16).save(&file).unwrap();
+        let opened = super::open_image(&file);
+        let _ = std::fs::remove_file(&file);
+        assert!(opened.is_some());
+    }
+
+    #[test]
     fn the_support_cards_open_the_two_accounts_over_https() {
         assert_eq!(SUPPORT_PAGES[0], "https://ko-fi.com/tanuki2k");
         assert_eq!(SUPPORT_PAGES[1], "https://www.paypal.com/paypalme/tanuki2k");
@@ -5158,6 +5189,10 @@ mod tests {
         assert!(!toggle_source(&file, 0)[0]);
         assert!(!sources_on(&file)[0]);
         assert!(toggle_source(&file, 0)[0]);
+        assert!(launchers_line(&[true, false, false, false, false, false])
+            .starts_with("Launchers turned on: Steam."));
+        assert!(launchers_line(&[true, true, true, false, false, false])
+            .starts_with("Launchers turned on: Steam, Heroic and Irori."));
     }
 
     fn item(fav_key: &str, favourite: bool) -> Item {
