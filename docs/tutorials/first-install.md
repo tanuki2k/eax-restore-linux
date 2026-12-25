@@ -1,6 +1,6 @@
 # Your first install
 
-This walks you through restoring EAX sound in one old game and then taking the fix out again. EAX is the set of reverb and 3D positioning effects those games used on Creative sound cards. The example is a Steam game, and a game from Heroic or Irori goes the same way.
+This walks you through restoring EAX sound in one old game and then taking the fix out again. EAX is the set of reverb and 3D positioning effects those games used on Creative sound cards. The example is a Steam game, and a game from Heroic, Irori, Lutris, Bottles or Faugus goes the same way.
 
 ## Before you start
 
@@ -23,7 +23,7 @@ On a Steam Deck, the [README](https://github.com/tanuki2k/eax-restore-linux#stea
 ./eax-restore-linux.sh
 ```
 
-The script first checks that your tools are there: `curl`, `unzip`, `file`, `grep`, `awk` and `jq`, plus `protontricks` for Steam games or `winetricks` for Heroic or Irori. On apt, pacman and dnf systems it offers to install what's missing. On other distros it tells you what to install.
+The script first checks that your tools are there: `curl`, `unzip`, `file`, `grep`, `awk` and `jq`, plus `protontricks` for Steam games or `winetricks` and `wine` for GOG games. On apt, pacman and dnf systems it offers to install what's missing. On other distros it tells you what to install.
 
 ## 3. Pick your game
 

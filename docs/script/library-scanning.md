@@ -54,7 +54,7 @@ If that doesn't settle it, or you skip it, the script asks you to choose between
 
 ### A folder more than one launcher has
 
-A folder you type in has no scan row to say which launcher runs it. If only one launcher has the folder, the script uses it. If more than one does, say Heroic and Lutris, it lists them and asks which to set the game up through. The desktop app's Add folder screen asks the same way. A Steam folder is always Steam's, so it never asks.
+A folder you type in has no scan row to say which launcher runs it. If only one launcher has the folder, the script uses it. If more than one does, say Heroic and Lutris, it lists them and asks which to set the game up through. A Steam folder is always Steam's, so it never asks.
 
 ## Retail and CD copies
 

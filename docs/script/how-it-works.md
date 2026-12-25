@@ -60,7 +60,7 @@ The main menu has a Tools submenu for after the install.
 
 **Music install** puts Microsoft's DirectMusic into a game's prefix without a full install, for a game whose music is silent without it. Uninstall leaves it in place, since the script can't remove it again.
 
-**Game profiles.** The script doesn't have a game profile browser. Each game's page in the [app](../gui.md) shows its profile. The script's job is setting up a game.
+**Game profiles.** The script doesn't have a game profile browser. Each game's page in [EAXhumed](../gui.md), the desktop app, shows its profile. The script's job is setting up a game.
 
 ## Safety
 

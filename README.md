@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/github/license/tanuki2k/eax-restore-linux)](LICENSE)
 [![Dev build](https://img.shields.io/badge/dev%20build-pre--release-orange)](https://github.com/tanuki2k/eax-restore-linux/releases/tag/nightly)
 
-[What it does](#what-it-does) · [Install](#install) · [Steam Deck](#steam-deck) · [Uninstall](#uninstall) · [Docs](#documentation)
+[What it does](#what-it-does) · [Install](#install) · [Desktop app](#eaxhumed-the-desktop-app) · [Steam Deck](#steam-deck) · [Uninstall](#uninstall) · [Docs](#documentation)
 
 </div>
 
@@ -68,6 +68,14 @@ sha256sum -c eax-restore-linux.sh.sha256
 > [!NOTE]
 > A pre-release of the `dev` branch is built each night it has changed. You can try it at `https://github.com/tanuki2k/eax-restore-linux/releases/download/nightly/eax-restore-linux.sh`. Its startup banner shows a `-dev` version with the build date and commit. It's unstable and unsupported, and the `.desktop` launcher below only ever fetches the stable release.
 
+## EAXhumed, the desktop app
+
+EAXhumed does the same job in a window, with your games shown by their covers. It's an early preview and isn't part of a stable release, so the script above is still the main way to install.
+
+![EAXhumed's Library, showing games as cover cards with their store, release year, audio API and EAX versions](docs/images/app/library.png)
+
+To try it, download the AppImage from the [nightly release](https://github.com/tanuki2k/eax-restore-linux/releases/tag/nightly). The [EAXhumed guide](docs/gui.md) covers running it and what it does.
+
 ## Steam Deck
 
 In Desktop Mode you can skip the terminal. [`eax-restore-linux.desktop`](eax-restore-linux.desktop) is a launcher you double-click.
@@ -114,11 +122,11 @@ Like the install, it asks everything first (which files to remove, whether to cl
 | [Your first install](docs/tutorials/first-install.md) | Install the fix into one game, then undo it |
 | [Add a game](docs/tutorials/add-a-game.md) | Write an entry in the editor, test it with the script and send it in |
 
-**The GUI**
+**The desktop app**
 
 | Page | What's in it |
 | --- | --- |
-| [The GUI](docs/gui.md) | The desktop window: what it does so far and how to run it |
+| [EAXhumed](docs/gui.md) | How to get the app, what it does and how to build it |
 
 The [roadmap](docs/roadmap.md) says where the project is heading.
 

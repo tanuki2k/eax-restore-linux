@@ -16,6 +16,8 @@ The wiki has two short tutorials, one for installing the fix and one for adding 
 
 ## A desktop app alongside the script
 
-A desktop app is being built on the `dev` branch. It has a library of your games, which you can browse as a grid or a list, and a page for each game. From there you can install the fix, change its settings and uninstall it. It also has an Editor mode, off by default, for changing game profiles, with forms for every part of a profile. The screens now share one set of parts and follow the design mockups. The next piece of work is sending a profile in from the app. It's a separate download, and it isn't part of a release yet.
+[EAXhumed](gui.md), the desktop app, is an early preview built from the `dev` branch. You can browse your games, install the fix, change its settings and uninstall it, and write game profiles and send them in. It's a separate download, and it isn't part of a stable release yet.
 
-The script stays, and it keeps getting fixes. The full-screen text interface on `dev` was an experiment. It's likely to be dropped once the app can do everything it does.
+The next steps are testing it against more real installs, redesigning the profile editor's preview of a profile, and giving it its own stable release.
+
+The script stays, and it keeps getting fixes. An earlier terminal app is no longer developed, and it's archived at [eax-restore-tui](https://github.com/tanuki2k/eax-restore-tui).
