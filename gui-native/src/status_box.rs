@@ -255,6 +255,20 @@ pub fn status_box(
     b
 }
 
+/// The "Known issue" card's problem and extra steps, by `GameDetail.svelte`'s rule: nothing when the box already
+/// says what's wrong, and no steps the box already lists. An empty problem means no card.
+pub fn known_issue(b: &Box, game: &GameDetail, on_rollback: bool) -> (String, String) {
+    if b.says_problem || on_rollback || matches!(b.tone, Tone::Blocked | Tone::Warn) {
+        return (String::new(), String::new());
+    }
+    let fix = if b.extra.is_empty() {
+        game.fix.clone()
+    } else {
+        String::new()
+    };
+    (game.problem.clone(), fix)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -431,5 +445,25 @@ mod tests {
             status_box(0, 1, &game(), Some(&s), None).text,
             ["Folder missing."]
         );
+    }
+
+    #[test]
+    fn the_known_issue_card_shows_only_what_the_box_has_not_said() {
+        let game = GameDetail {
+            problem: "No music.".into(),
+            fix: "Restart.".into(),
+            ..Default::default()
+        };
+        let mut b = make(Tone::Ready, "✓", "EAX is set up");
+        b.extra = "Restart.".into();
+        assert_eq!(
+            known_issue(&b, &game, false),
+            ("No music.".into(), "".into())
+        );
+        assert_eq!(known_issue(&b, &game, true), ("".into(), "".into()));
+        b.says_problem = true;
+        assert_eq!(known_issue(&b, &game, false), ("".into(), "".into()));
+        let blocked = make(Tone::Blocked, "✕", "Stopped");
+        assert_eq!(known_issue(&blocked, &game, false), ("".into(), "".into()));
     }
 }

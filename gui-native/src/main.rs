@@ -3089,6 +3089,17 @@ fn show_box(a: &App) {
         let waiting = checked.is_none() && status_box::needs_check(g.rating, g.status);
         a.set_g_box_busy(waiting);
         a.set_g_box_blank(waiting && !g.slow);
+        let on_rollback = checked
+            .and_then(|c| c.as_ref().ok())
+            .is_some_and(|s| s.on_rollback_build);
+        // Not while checking: the answer may say it itself, and the card would come and go.
+        let (problem, fix) = if waiting {
+            Default::default()
+        } else {
+            status_box::known_issue(&b, d, on_rollback)
+        };
+        a.set_g_known_problem(problem.into());
+        a.set_g_known_fix(fix.into());
         a.set_g_box_tone(b.tone as i32);
         a.set_g_box_mark(b.mark.into());
         a.set_g_box_title(b.title.into());
@@ -3434,6 +3445,7 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
         Err(why) => {
             // Nothing of the game before this one may stay under the new name.
             a.set_g_box_shown(false);
+            a.set_g_known_problem("".into());
             a.set_g_chips(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
             a.set_g_fact_rows(ModelRc::new(VecModel::from(Vec::<GameFactRow>::new())));
             a.set_g_tabs(ModelRc::new(VecModel::from(Vec::<GameTab>::new())));
@@ -5410,6 +5422,32 @@ mod tests {
         wait();
         click();
         assert_eq!(later.get(), 1, "the closed bar still answered");
+    }
+
+    /// The offer of newer builds sits inside the status card, and its button must still answer there.
+    #[test]
+    fn update_builds_answers_inside_the_status_card() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 900));
+        let asked = std::rc::Rc::new(Cell::new(false));
+        let a = asked.clone();
+        app.on_g_update_builds(move || a.set(true));
+        app.set_g_box_shown(true);
+        app.set_g_box_title("EAX is set up".into());
+        app.set_g_update("DSOAL r699".into());
+        app.set_g_can_update(true);
+        app.set_g_open(true);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        // Where the button sits in this window: at the right of the card's strip.
+        let position = slint::LogicalPosition::new(760.0, 668.0);
+        let button = PointerEventButton::Left;
+        let w = app.window();
+        w.dispatch_event(WindowEvent::PointerMoved { position });
+        w.dispatch_event(WindowEvent::PointerPressed { position, button });
+        w.dispatch_event(WindowEvent::PointerReleased { position, button });
+        assert!(asked.get(), "Update builds didn't answer");
     }
 
     #[test]

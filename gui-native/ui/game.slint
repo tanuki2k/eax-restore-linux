@@ -233,13 +233,13 @@ component Hero inherits Rectangle {
     in property <string> message;
     callback star-clicked();
     callback cover-clicked();
-    height: max(cover-col.preferred-height, info.preferred-height) + 32px;
+    height: max(cover-col.preferred-height, info.preferred-height) + 40px;
     border-radius: 10px;
     border-width: 1px;
     border-color: Theme.line;
     background: Theme.panel;
     HorizontalLayout {
-        padding: 16px;
+        padding: 20px;
         spacing: 22px;
         cover-col := VerticalLayout {
             alignment: start;
@@ -453,8 +453,44 @@ component Kv inherits VerticalLayout {
     }
 }
 
-// The look of GameDetail.svelte's `.status`: a mark, what the game's state is and what to do about it, and
-// "Check again" when another look could change the answer. Tone: 0 none, 1 ready, 2 catch, 3 warn, 4 blocked.
+// The box's checks link and "Check again": beside the text, or under it in a narrow card.
+component BoxActions inherits HorizontalLayout {
+    in property <string> link;
+    in property <bool> recheck;
+    in property <bool> busy;
+    callback check-again();
+    callback link-clicked();
+    spacing: 12px;
+    if root.link != "": VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: lt.preferred-width;
+            height: lt.preferred-height;
+            lt := Text {
+                text: root.link + " ›";
+                color: lta.has-hover ? Theme.text : Theme.blue;
+                font-size: 13px;
+            }
+            lta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.link-clicked();
+                }
+            }
+        }
+    }
+    if root.recheck: Btn {
+        text: "Check again";
+        disabled: root.busy;
+        clicked => {
+            root.check-again();
+        }
+    }
+}
+
+// The look of GameDetail.svelte's `.status`: a mark, what the game's state is and what to do about it, the actions
+// that could change the answer, and under them the offer of newer builds. Tone: 0 none, 1 ready, 2 catch, 3 warn,
+// 4 blocked.
 component StatusBox inherits Rectangle {
     in property <int> tone;
     in property <string> mark;
@@ -468,120 +504,218 @@ component StatusBox inherits Rectangle {
     in property <bool> blank;
     // The line that opens the Checks tab; empty when there is none to open.
     in property <string> link;
+    // The newer builds on offer; empty when there are none.
+    in property <string> update;
+    in property <bool> can-update;
     callback check-again();
     callback link-clicked();
+    callback update-clicked();
     property <color> c: root.tone == 1 ? Theme.teal : root.tone == 2 ? Theme.brass : root.tone == 3 ? Theme.warn : root.tone == 4 ? Theme.red : Theme.mute;
-    height: max(70px, lay.preferred-height + 24px);
+    // The buttons would squeeze the message, so they go under it. Set by the page: the card's own width depends on
+    // what it holds.
+    in property <bool> narrow;
+    property <bool> acts: root.link != "" || root.recheck;
+    height: max(70px, lay.preferred-height);
     opacity: root.blank ? 0 : 1;
     border-radius: 10px;
     border-width: 1px;
     border-color: root.tone == 0 ? Theme.line-strong : root.c.with-alpha(0.4);
     background: root.tone == 0 ? Theme.panel : root.tone == 1 ? Theme.teal-bg : root.tone == 2 ? Theme.brass-bg : root.c.with-alpha(0.09);
-    lay := HorizontalLayout {
-        x: 0px;
-        y: 12px;
-        height: self.preferred-height;
-        padding-left: 16px;
-        padding-right: 16px;
+    // Not placed by x, y or width: the layout has to be given the card's width to know how tall wrapped text is.
+    lay := VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 16px;
+        padding-bottom: 16px;
         spacing: 12px;
-        Rectangle {
-            width: 24px;
-            height: 24px;
-            y: 0px;
-            border-radius: 12px;
-            border-width: 2px;
-            border-color: root.c;
-            Text {
-                text: root.mark;
-                color: root.c;
-                font-size: 12.5px;
-                font-weight: 700;
-                horizontal-alignment: center;
-                vertical-alignment: center;
+        // A title on its own sits in the middle of the card's least height.
+        alignment: center;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 12px;
+                    border-width: 2px;
+                    border-color: root.c;
+                    Text {
+                        text: root.mark;
+                        color: root.c;
+                        font-size: 12.5px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                alignment: start;
+                Text {
+                    min-height: 24px;
+                    vertical-alignment: center;
+                    text: root.title;
+                    color: Theme.text;
+                    font-size: 15px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                for line in root.lines: Text {
+                    text: line;
+                    color: Theme.mute;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.steps.length > 0: VerticalLayout {
+                    spacing: 8px;
+                    padding-top: 6px;
+                    for step[i] in root.steps: HorizontalLayout {
+                        spacing: 4px;
+                        Text {
+                            width: 22px;
+                            text: (i + 1) + ".";
+                            color: root.c;
+                            font-size: 14px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: step;
+                            color: Theme.text;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                if root.extra != "": Text {
+                    text: "Additional steps";
+                    color: Theme.mute;
+                    font-size: 14px;
+                    font-weight: 600;
+                }
+                if root.extra != "": Text {
+                    text: root.extra;
+                    color: Theme.mute;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.narrow && root.acts: HorizontalLayout {
+                    padding-top: 6px;
+                    alignment: start;
+                    BoxActions {
+                        link: root.link;
+                        recheck: root.recheck;
+                        busy: root.busy;
+                        check-again => {
+                            root.check-again();
+                        }
+                        link-clicked => {
+                            root.link-clicked();
+                        }
+                    }
+                }
+            }
+            if !root.narrow && root.acts: VerticalLayout {
+                alignment: center;
+                BoxActions {
+                    link: root.link;
+                    recheck: root.recheck;
+                    busy: root.busy;
+                    check-again => {
+                        root.check-again();
+                    }
+                    link-clicked => {
+                        root.link-clicked();
+                    }
+                }
             }
         }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 4px;
-            alignment: start;
-            Text {
-                text: root.title;
-                color: Theme.text;
-                font-size: 16px;
-                font-weight: 600;
-                wrap: word-wrap;
-            }
-            for line in root.lines: Text {
-                text: line;
-                color: Theme.mute;
-                font-size: 14px;
-                wrap: word-wrap;
-            }
-            if root.steps.length > 0: VerticalLayout {
+        // GameDetail.svelte's .upd: a brass strip inside the card with the line and its button.
+        if root.update != "": Rectangle {
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.brass.with-alpha(0.4);
+            background: Theme.brass-bg;
+            VerticalLayout {
+                padding: 9px;
+                padding-left: 12px;
                 spacing: 8px;
-                padding-top: 6px;
-                for step[i] in root.steps: HorizontalLayout {
-                    spacing: 4px;
-                    Text {
-                        width: 22px;
-                        text: (i + 1) + ".";
-                        color: root.c;
-                        font-size: 14px;
-                        font-weight: 700;
-                    }
+                HorizontalLayout {
+                    spacing: 12px;
                     Text {
                         horizontal-stretch: 1;
-                        text: step;
+                        text: "Newer builds are available: " + root.update + ". Updating only replaces those files.";
                         color: Theme.text;
                         font-size: 14px;
                         wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
+                    if !root.narrow: Btn {
+                        text: "Update builds";
+                        kind: 1;
+                        disabled: !root.can-update;
+                        clicked => {
+                            root.update-clicked();
+                        }
                     }
                 }
-            }
-            if root.extra != "": Text {
-                text: "Additional steps";
-                color: Theme.mute;
-                font-size: 14px;
-                font-weight: 600;
-            }
-            if root.extra != "": Text {
-                text: root.extra;
-                color: Theme.mute;
-                font-size: 14px;
-                wrap: word-wrap;
+                if root.narrow: HorizontalLayout {
+                    alignment: start;
+                    Btn {
+                        text: "Update builds";
+                        kind: 1;
+                        disabled: !root.can-update;
+                        clicked => {
+                            root.update-clicked();
+                        }
+                    }
+                }
             }
         }
-        // Centred on the text beside it, at the right, as the web box's actions are: the checks link, then the button.
-        VerticalLayout {
-            alignment: center;
-            HorizontalLayout {
-                spacing: 12px;
-                if root.link != "": VerticalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: lt.preferred-width;
-                        height: lt.preferred-height;
-                        lt := Text {
-                            text: root.link + " ›";
-                            color: lta.has-hover ? Theme.text : Theme.blue;
-                            font-size: 13px;
-                        }
-                        lta := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.link-clicked();
-                            }
-                        }
-                    }
-                }
-                if root.recheck: Btn {
-                    text: "Check again";
-                    disabled: root.busy;
-                    clicked => {
-                        root.check-again();
-                    }
-                }
-            }
+    }
+}
+
+// components/KnownIssue.svelte: the database's problem with a game, where the status box doesn't already say it.
+component KnownIssue inherits Rectangle {
+    in property <string> problem;
+    in property <string> fix;
+    height: lay.preferred-height;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.warn.with-alpha(0.4);
+    background: Theme.warn.with-alpha(0.09);
+    lay := VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 4px;
+        Text {
+            text: "Known issue";
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        Text {
+            text: root.problem;
+            color: Theme.text;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+        if root.fix != "": Text {
+            text: "Additional steps";
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        if root.fix != "": Text {
+            text: root.fix;
+            color: Theme.text;
+            font-size: 14px;
+            wrap: word-wrap;
         }
     }
 }
@@ -1846,6 +1980,8 @@ export component GamePage inherits Rectangle {
     // The newest builds, when swapping them in would change this install; empty when it wouldn't.
     in property <string> update;
     in property <bool> can-update;
+    in property <string> known-problem;
+    in property <string> known-fix;
     in property <string> open-error;
     // The install: 0 nothing to choose for, 1 opening, 2 open, 3 couldn't open.
     in property <int> setup-state;
@@ -1965,41 +2101,23 @@ export component GamePage inherits Rectangle {
                         busy: root.box-busy;
                         blank: root.box-blank;
                         link: root.box-link;
+                        // A card under about 700px: beside the rail that is a narrower pop-up than without it.
+                        narrow: root.width < (root.wide ? 1092px : 756px);
+                        update: root.update;
+                        can-update: root.can-update;
                         link-clicked => {
                             root.active = "checks";
                         }
                         check-again => {
                             root.recheck();
                         }
-                    }
-                    if root.update != "": Rectangle {
-                        // GameDetail.svelte's .upd: a brass strip with the line and its button.
-                        height: ulay.preferred-height + 18px;
-                        border-radius: 8px;
-                        border-width: 1px;
-                        border-color: Theme.brass.with-alpha(0.4);
-                        background: Theme.brass-bg;
-                        ulay := HorizontalLayout {
-                            x: 12px;
-                            y: 9px;
-                            width: parent.width - 24px;
-                            spacing: 12px;
-                            Text {
-                                text: "Newer builds are available: " + root.update + ". Updating only replaces those files.";
-                                color: Theme.text;
-                                font-size: 14px;
-                                wrap: word-wrap;
-                                vertical-alignment: center;
-                            }
-                            Btn {
-                                text: "Update builds";
-                                kind: 1;
-                                disabled: !root.can-update;
-                                clicked => {
-                                    root.update-builds-clicked();
-                                }
-                            }
+                        update-clicked => {
+                            root.update-builds-clicked();
                         }
+                    }
+                    if root.known-problem != "": KnownIssue {
+                        problem: root.known-problem;
+                        fix: root.known-fix;
                     }
                     if root.open-error != "": Text {
                         text: root.open-error;

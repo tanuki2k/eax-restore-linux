@@ -1885,6 +1885,8 @@ export component App inherits Window {
     in-out property <bool> g-can-review;
     in-out property <string> g-prefix-note;
     in-out property <string> g-update;
+    in-out property <string> g-known-problem;
+    in-out property <string> g-known-fix;
     in-out property <bool> g-can-update;
     // The Delete prefix dialog.
     in-out property <bool> g-del-open;
@@ -3704,6 +3706,8 @@ export component App inherits Window {
                             can-review: root.g-can-review;
                     prefix-note: root.g-prefix-note;
                     update: root.g-update;
+                    known-problem: root.g-known-problem;
+                    known-fix: root.g-known-fix;
                     can-update: root.g-can-update;
                     can-uninstall: root.g-can-uninstall;
                     rail-lines: root.g-rail-lines;
