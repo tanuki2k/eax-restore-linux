@@ -1,4 +1,4 @@
-import { Theme, Ico, Btn, TextField, ScrollView } from "common.slint";
+import { Theme, Ico, Btn, IconButton, TextField, ScrollView } from "common.slint";
 import { EdModal } from "editor_form.slint";
 
 export struct LaunchRow {
@@ -30,14 +30,10 @@ export component LibAddDialog inherits EdModal {
         spacing: 12px;
         HorizontalLayout {
             spacing: 12px;
-            Btn {
-                text: root.step == 0 ? "Cancel" : "Back";
+            if root.step != 0: Btn {
+                text: "Back";
                 clicked => {
-                    if (root.step == 0) {
-                        root.cancel();
-                    } else {
-                        root.go(0);
-                    }
+                    root.go(0);
                 }
             }
             Text {
@@ -47,6 +43,67 @@ export component LibAddDialog inherits EdModal {
                 font-size: 17px;
                 font-weight: 600;
                 vertical-alignment: center;
+            }
+            IconButton {
+                icon: "M6 6l12 12M18 6L6 18";
+                clicked => {
+                    root.cancel();
+                }
+            }
+        }
+        if root.step == 0: Rectangle {
+            height: card.preferred-height;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.warn.with-alpha(0.4);
+            background: Theme.warn.with-alpha(0.09);
+            card := HorizontalLayout {
+                padding: 16px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: start;
+                    Ico {
+                        d: "M12 3L2 21h20zM12 10v5M12 18h.01";
+                        size: 20px;
+                        color: Theme.warn;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 12px;
+                    Text {
+                        text: "Add your game to a launcher first";
+                        color: Theme.text;
+                        font-size: 15px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+                    for p in [
+                        { q: "Bought it on Steam or GOG?", a: "You don't need to add it here. Install it with Steam, or with Heroic or Irori for GOG games. Then refresh your Library." },
+                        { q: "Not sold on Steam or GOG?", a: "Maybe you own a physical copy or a digital backup. We recommend adding it to a launcher first. It then appears in your Library. If EAXhumed doesn't know the game, use Pick from your launchers." },
+                    ]: VerticalLayout {
+                        spacing: 2px;
+                        Text {
+                            text: p.q;
+                            color: Theme.text;
+                            font-size: 14px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: p.a;
+                            color: Theme.text;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                    }
+                    Text {
+                        text: "Supported launchers: Steam, Heroic, Irori, Faugus, Lutris and Bottles";
+                        color: Theme.mute;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                    }
+                }
             }
         }
         if root.step == 0: Rectangle {
