@@ -443,6 +443,7 @@ fn regroup(app: &App) {
         app.set_n_mine(count(1));
         app.set_n_patched(count(2));
         app.set_n_fav(count(3));
+        app.set_lib_empty(library_view::nothing_installed(&s.items));
         app.set_f_rating_ix(s.rating.map_or(0, |r| r + 1));
         app.set_f_active(filter.active());
         app.set_sort_key(s.sort);

@@ -11,6 +11,7 @@ import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog,
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { LibAddDialog, LaunchRow } from "add_library.slint";
+import { EmptyLibrary } from "empty_library.slint";
 import { SubmitPage, SubRow, SubFinding, SubProg } from "submit.slint";
 import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
@@ -2402,6 +2403,9 @@ export component App inherits Window {
     in-out property <string> query;
     in-out property <string> ed-query;
     in-out property <bool> refreshing;
+    // The scan came back and none of it is on this PC.
+    in property <bool> lib-empty;
+    property <bool> nothing-installed: root.view == 1 && root.lib-empty;
     // The cover download is running. Placeholders pulse while it, or the reload after it, is.
     in-out property <bool> art-busy;
     in-out property <bool> ed-art-busy;
@@ -2738,7 +2742,15 @@ export component App inherits Window {
                     }
                 }
 
-                if root.list-rows.length == 0: Rectangle {
+                if root.nothing-installed: EmptyLibrary {
+                    refresh => {
+                        root.refresh-clicked();
+                    }
+                    add => {
+                        root.lib-add-start();
+                    }
+                }
+                if !root.nothing-installed && root.list-rows.length == 0: Rectangle {
                     height: 40px;
                     Text {
                         x: 28px;
@@ -2767,7 +2779,7 @@ export component App inherits Window {
                     }
                 }
                 // The grid, in rows of whole-pixel columns.
-                if !root.list-layout: Rectangle {
+                if !root.list-layout && !root.nothing-installed: Rectangle {
                     changed width => {
                         root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
                     }

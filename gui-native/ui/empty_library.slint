@@ -1,0 +1,115 @@
+import { Theme, Ico, Btn } from "common.slint";
+
+/// "My library" with nothing installed: what gets a game listed, worded after the Add a game dialog.
+export component EmptyLibrary inherits Rectangle {
+    callback refresh();
+    callback add();
+    VerticalLayout {
+        alignment: center;
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 240px;
+                height: 140px;
+                // A speaker giving off an echo: three arcs a side, fading outwards.
+                for ring in [
+                    { d: "M172.1 25.3A68 68 0 0 1 172.1 112.7M67.9 25.3A68 68 0 0 0 67.9 112.7", a: 0.55 },
+                    { d: "M187.4 12.4A88 88 0 0 1 187.4 125.6M52.6 12.4A88 88 0 0 0 52.6 125.6", a: 0.32 },
+                    { d: "M202.7 -0.4A108 108 0 0 1 202.7 138.4M37.3 -0.4A108 108 0 0 0 37.3 138.4", a: 0.16 },
+                ]: Path {
+                    width: parent.width;
+                    height: parent.height;
+                    viewbox-width: 240;
+                    viewbox-height: 138;
+                    commands: ring.d;
+                    fill: transparent;
+                    stroke: Theme.brass.with-alpha(ring.a);
+                    stroke-width: 3px;
+                    stroke-line-cap: round;
+                }
+                Rectangle {
+                    width: 104px;
+                    height: 104px;
+                    border-radius: 52px;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    background: Theme.panel;
+                    Ico {
+                        d: "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6";
+                        size: 56px;
+                        weight: 1.3;
+                        color: Theme.brass;
+                        // The speaker is drawn from 4 to 17.85 of 24, so centring the box leaves it left of centre.
+                        x: (parent.width - self.width) / 2 + self.width * 1.07 / 24;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+                Rectangle {
+                    x: 141px;
+                    y: 89px;
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 17px;
+                    border-width: 3px;
+                    border-color: Theme.bg;
+                    background: badge.has-hover ? Theme.brass.brighter(0.2) : Theme.brass;
+                    Ico {
+                        d: "M12 5v14M5 12h14";
+                        size: 18px;
+                        weight: 2.5;
+                        color: Theme.on-accent;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    badge := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.add();
+                        }
+                    }
+                }
+            }
+        }
+        Text {
+            text: "Your Library is empty";
+            color: Theme.text;
+            font-size: 20px;
+            font-weight: 600;
+            horizontal-alignment: center;
+        }
+        for line in [
+            "Install a game with Steam, or with Heroic or Irori for GOG games, then refresh your Library.",
+            "To see which games are supported, browse the list under All games.",
+        ]: HorizontalLayout {
+            alignment: center;
+            Text {
+                width: 440px;
+                text: line;
+                color: Theme.mute;
+                font-size: 14px;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+        }
+        Text {
+            text: "Supported launchers: Steam, Heroic, Irori, Faugus, Lutris and Bottles";
+            color: Theme.mute;
+            font-size: 12.5px;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 4px;
+            Btn {
+                kind: 1;
+                tier: 0;
+                text: "Refresh Library";
+                clicked => {
+                    root.refresh();
+                }
+            }
+        }
+    }
+}

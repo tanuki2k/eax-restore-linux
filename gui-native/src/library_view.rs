@@ -45,6 +45,15 @@ pub fn keep(m: &Meta, f: &Filter) -> bool {
         && (f.launcher.is_empty() || f.launcher == m.via)
 }
 
+/// The scan answered and none of its games is on this PC. No games at all means it hasn't answered yet, or failed.
+/// The search and the filters don't count.
+pub fn nothing_installed(items: &[Item]) -> bool {
+    !items.is_empty()
+        && !items
+            .iter()
+            .any(|i| crate::in_view(1, i.meta.status, false))
+}
+
 /// Stable, so games that tie keep the order they came in.
 pub fn sort(items: &mut [&Item], key: i32, descending: bool) {
     // A game with no store or API goes last when ascending.
@@ -142,6 +151,17 @@ mod tests {
         };
         f(&mut meta);
         Item { meta, cover: None }
+    }
+
+    #[test]
+    fn nothing_installed_needs_a_scan_with_no_game_on_this_pc() {
+        assert!(!nothing_installed(&[]));
+        let away = || game("Away", |m| m.status = 3);
+        assert!(nothing_installed(&[away()]));
+        assert!(!nothing_installed(&[
+            away(),
+            game("Here", |m| m.status = 1)
+        ]));
     }
 
     fn names(items: &[&Item]) -> Vec<String> {
