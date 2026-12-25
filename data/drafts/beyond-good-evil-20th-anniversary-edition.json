@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "name": "Beyond Good & Evil: 20th Anniversary Edition",
+  "description": "Beyond Good & Evil: 20th Anniversary Edition is a singleplayer third-person action-adventure game, a remaster of 2003's Beyond Good & Evil.",
+  "released": "2024-06-25",
+  "stores": {
+    "steam": { "id": 2556990 }
+  },
+  "eax": { "api": "directsound3d" },
+  "sources": [
+    {
+      "title": "PCGamingWiki: Beyond Good & Evil: 20th Anniversary Edition",
+      "url": "https://www.pcgamingwiki.com/wiki/Beyond_Good_%26_Evil:_20th_Anniversary_Edition"
+    },
+    {
+      "title": "Steam: Beyond Good & Evil - 20th Anniversary Edition",
+      "url": "https://store.steampowered.com/app/2556990/"
+    }
+  ],
+  "notes": "If you also own the classic 2003 Beyond Good & Evil, it's a separate purchase, and that one has EAX."
+}
