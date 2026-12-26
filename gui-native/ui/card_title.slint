@@ -1,0 +1,50 @@
+import { Theme } from "common.slint";
+
+// A card's name, cut with "…" at rest. While `active`, one that doesn't fit scrolls to its end, fades out, waits and
+// starts over.
+export component CardTitle inherits Rectangle {
+    in property <string> text <=> label.text;
+    in property <bool> active;
+    out property <length> shift: label.x;
+    out property <float> fade: label.opacity;
+
+    // Times in ms, in the order they happen.
+    property <float> hold: 800;
+    property <float> scroll: over / 1px / 40 * 1000; // 40px a second
+    property <float> pause: 1000;
+    property <float> fade-out: 300;
+    property <float> blank: 250;
+    property <float> fade-in: 200;
+    property <float> gone: hold + scroll + pause + fade-out;
+
+    property <length> over: max(0px, label.preferred-width - root.width);
+    property <duration> start;
+    property <bool> running;
+    // animation-tick() redraws every frame for as long as it is read, so it is only read while a long name is active.
+    property <float> t: active && running && over > 0px ? Math.mod((animation-tick() - start) / 1ms, gone + blank + fade-in) : 0;
+
+    function restart() {
+        start = animation-tick();
+        running = active;
+    }
+    // A card scrolled into view by the keyboard is created already active, and gets no `changed`.
+    init => { restart(); }
+    changed active => { restart(); }
+
+    clip: true;
+    label := Text {
+        x: t < gone ? -over * min(1, max(0, (t - hold) / max(1, scroll))) : 0px;
+        // The full width only while moving, so the "…" stays until then; the spare pixel stops rounding cutting it.
+        width: t > hold && t < gone ? self.preferred-width + 1px : root.width;
+        height: parent.height;
+        opacity: t < gone - fade-out ? 1
+            : t < gone ? (gone - t) / fade-out
+            : t < gone + blank ? 0
+            : (t - gone - blank) / fade-in;
+        color: Theme.text;
+        font-size: 14px;
+        font-weight: 500;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+}

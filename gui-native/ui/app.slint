@@ -14,6 +14,7 @@ import { LibAddDialog, LaunchRow } from "add_library.slint";
 import { EmptyLibrary } from "empty_library.slint";
 import { SubmitPage, SubRow, SubFinding, SubProg } from "submit.slint";
 import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
+import { CardTitle } from "card_title.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme } from "common.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
@@ -725,17 +726,13 @@ component CardView inherits Rectangle {
                 }
             }
 
-            Text {
+            CardTitle {
                 x: 13px;
                 y: root.ah + 12px;
                 width: parent.width - 26px;
                 height: 21px;
                 text: card.name;
-                color: Theme.text;
-                font-size: 14px;
-                font-weight: 500;
-                overflow: elide;
-                vertical-alignment: center;
+                active: root.hot;
             }
             Text {
                 x: 13px;

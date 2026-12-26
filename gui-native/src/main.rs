@@ -5487,6 +5487,77 @@ mod tests {
     }
 
     #[test]
+    fn a_long_card_name_scrolls_only_while_active() {
+        slint::slint! {
+            #[edition = "1.19"]
+            import { CardTitle } from "../ui/card_title.slint";
+            export component TitleBench inherits Window {
+                in property <string> name;
+                in property <bool> on;
+                out property <length> shift <=> title.shift;
+                out property <float> fade <=> title.fade;
+                title := CardTitle {
+                    width: 100px;
+                    height: 21px;
+                    text: root.name;
+                    active: root.on;
+                }
+            }
+        }
+        i_slint_backend_testing::init_no_event_loop();
+        let bench = TitleBench::new().unwrap();
+        let wait =
+            |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+        bench.set_name("A game with a name far too long to fit on one card".into());
+        wait(5000);
+        assert_eq!(bench.get_shift(), 0.0, "moved at rest");
+
+        bench.set_on(true);
+        wait(16);
+        wait(500);
+        assert_eq!(bench.get_shift(), 0.0, "didn't hold at the start");
+        wait(1300);
+        let early = bench.get_shift();
+        assert!(early < 0.0, "didn't scroll");
+        wait(500);
+        assert!(bench.get_shift() < early, "didn't scroll on leftwards");
+        assert_eq!(bench.get_fade(), 1.0);
+
+        // Two loops and more: the name only goes back while it can't be seen, rests at its end, and starts again.
+        let (mut last, mut min, mut rest, mut resets, mut again) =
+            (bench.get_shift(), 0.0_f32, 0, 0, false);
+        for _ in 0..2000 {
+            wait(16);
+            let (shift, fade) = (bench.get_shift(), bench.get_fade());
+            if shift > last {
+                assert_eq!(fade, 0.0, "seen going back");
+                resets += 1;
+            }
+            if shift == last && shift < 0.0 && shift <= min && fade == 1.0 {
+                rest += 1;
+            }
+            again |= resets > 0 && shift < 0.0 && fade == 1.0;
+            min = min.min(shift);
+            last = shift;
+        }
+        assert!(rest >= 50, "didn't pause at the end");
+        assert!(again, "didn't repeat");
+
+        bench.set_on(false);
+        wait(16);
+        assert_eq!((bench.get_shift(), bench.get_fade()), (0.0, 1.0));
+        // The frame that saw hover end read the clock once; the next one must not.
+        wait(16);
+        assert!(!bench.window().has_active_animations(), "still redrawing");
+
+        bench.set_name("Doom".into());
+        bench.set_on(true);
+        wait(16);
+        wait(3000);
+        assert_eq!(bench.get_shift(), 0.0, "a name that fits moved");
+    }
+
+    #[test]
     fn release_dates_read_as_the_web_page_writes_them() {
         assert_eq!(format_released("2001-11-07"), "7 November 2001");
         assert_eq!(format_released("1999-01-31"), "31 January 1999");
