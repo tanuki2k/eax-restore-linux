@@ -2782,15 +2782,17 @@ component CoverTile inherits Rectangle {
     }
 }
 
-// A tile's stand-in while the covers are still on their way: a panel the same size, pulsing strongly enough that the
-// search never looks stuck.
+// A tile's stand-in while the covers are still on their way: a panel the same size. A slow, faint swell crosses them,
+// like a gentle wave over sand, so the search never looks stuck (the spinner says so too).
 component CoverGhost inherits Rectangle {
+    // How far behind the first tile this one pulses, as a part of a cycle, so the pulse travels across.
+    in property <float> lag;
     width: 108px;
     height: 162px;
     border-radius: 6px;
     // The text colour, faded: the panel shades sit too close together for a pulse to show.
     background: Theme.mute;
-    opacity: 0.06 + 0.3 * (0.5 + 0.5 * Math.sin(animation-tick() / 1200ms * 1turn));
+    opacity: 0.05 + 0.1 * (0.5 + 0.5 * Math.sin((animation-tick() / 3200ms - root.lag) * 1turn));
 }
 
 // components/form/CoverPicker.svelte: SteamGridDB's best-rated tall covers for the game, to choose from, or the
@@ -2839,31 +2841,24 @@ export component CoverPicker inherits Rectangle {
                     font-size: 17px;
                     font-weight: 600;
                 }
-                if root.state == 2: Text {
-                    text: "Choosing a cover needs a SteamGridDB key. Add one in Settings, then try again.";
-                    color: Theme.text;
-                    font-size: 14px;
-                    wrap: word-wrap;
-                }
-                if root.state != 2: Text {
+                // Hidden rather than removed without a key, so the dialog is one size in every state.
+                Text {
+                    visible: root.state != 2;
                     text: "These are the most popular covers on SteamGridDB. Some are for a console version, so pick one that suits the PC game.";
                     color: Theme.mute;
                     font-size: 14px;
                     wrap: word-wrap;
                 }
-                if root.error != "": Text {
-                    text: root.error;
-                    color: Theme.red;
-                    font-size: 14px;
-                    wrap: word-wrap;
-                }
                 // Twelve places, six across and two down: ghosts while it looks, the covers as they arrive.
-                if root.state == 0 || root.state == 1: Rectangle {
+                // Anything that went wrong is said here too, over the empty space or the covers.
+                Rectangle {
                     height: 2 * 172px + 4px;
                     for i in (root.state == 0 ? 12 : root.items.length): CoverGhost {
                         x: 4px + Math.mod(i, 6) * 116px;
                         y: 4px + Math.floor(i / 6) * 172px;
                         visible: root.state == 0;
+                        // Left to right, the second row a little after the first.
+                        lag: Math.mod(i, 6) * 0.12 + Math.floor(i / 6) * 0.14;
                     }
                     // Over the tiles, so the dialog keeps its height when the covers arrive.
                     if root.state == 0: Rectangle {
@@ -2901,6 +2896,24 @@ export component CoverPicker inherits Rectangle {
                         selected: i == root.selected;
                         clicked => {
                             root.selected = i;
+                        }
+                    }
+                    if root.state == 2 || root.error != "": Rectangle {
+                        width: min(parent.width - 32px, 460px);
+                        height: problem.preferred-height + 28px;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Theme.line-strong;
+                        background: Theme.panel;
+                        problem := Text {
+                            x: 16px;
+                            y: 14px;
+                            width: parent.width - 32px;
+                            text: root.state == 2 ? "Choosing a cover needs a SteamGridDB key. Add one in Settings, then try again." : root.error;
+                            color: root.state == 2 ? Theme.text : Theme.red;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                            horizontal-alignment: center;
                         }
                     }
                 }
