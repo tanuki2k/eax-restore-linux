@@ -20,7 +20,7 @@ The **+** button opens **Add game**, which offers the games installed on your PC
 
 ## Editing a profile
 
-Opening a game shows its profile as a form. The tabs are **General**, **EAX**, **Stores**, **Compatibility**, **OpenAL Soft**, **Game settings** and **Patches**. A panel beside the form shows the game's Library page as players will see it, for each store and each state of its status card, and its **JSON** view shows the file as it will be saved. **Hide panel** closes it; in a narrow window, **Show panel** puts it in place of the form. Problems are listed under the tabs, and picking one jumps to its field.
+Opening a game shows its profile as a form. The tabs are **General**, **EAX**, **Stores**, **Compatibility**, **OpenAL Soft**, **Game settings** and **Patches**. A panel beside the form shows the game's Library page as players will see it, for each store and each state of its status card, and its **JSON** view shows the file as it will be saved. Switch between the two with the eye and braces buttons at the top of the panel. **Hide panel** closes it, and **Show panel** brings it back. Problems are listed under the tabs, and picking one jumps to its field.
 
 ![Quake 4's profile open on its General tab, with its name, description, release date and program file](https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/main/docs/images/profile-editor/editor-profile.png)
 

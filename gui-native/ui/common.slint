@@ -296,6 +296,8 @@ export component Toggle inherits Rectangle {
 export component Segmented inherits Rectangle {
     in property <int> tier: 1;
     in property <[string]> options;
+    // One icon per option, drawn instead of its text; the text is then its hover tip.
+    in property <[string]> icons;
     in property <int> selected;
     callback picked(int);
     height: 32px;
@@ -309,8 +311,10 @@ export component Segmented inherits Rectangle {
         for o[i] in root.options: Rectangle {
             // Sized from the semibold text for every option, so choosing one never changes the
             // control's width (it is right-aligned, so the other labels would shift with it).
-            width: measure.preferred-width + 28px;
+            width: root.icons.length > 0 ? 40px : measure.preferred-width + 28px;
             background: i == root.selected ? Theme.brass : transparent;
+            accessible-role: button;
+            accessible-label: o;
             if i > 0: Rectangle {
                 x: 0px;
                 width: 1px;
@@ -320,6 +324,27 @@ export component Segmented inherits Rectangle {
                 clicked => {
                     root.picked(i);
                 }
+                changed has-hover => {
+                    if (root.icons.length == 0) {
+                        return;
+                    }
+                    if (self.has-hover) {
+                        Tip.text = o;
+                        Tip.wrap = false;
+                        Tip.x = self.absolute-position.x + self.width / 2;
+                        Tip.y = self.absolute-position.y < 44px ? self.absolute-position.y + self.height + 36px : self.absolute-position.y;
+                        Tip.on = true;
+                    } else if (Tip.text == o) {
+                        // Moving straight to the next icon must not take its tip away.
+                        Tip.on = false;
+                    }
+                }
+            }
+            if root.icons.length > 0: Ico {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                d: root.icons[i];
+                color: i == root.selected ? Theme.on-accent : Theme.mute;
             }
             measure := Text {
                 text: o;
@@ -327,7 +352,7 @@ export component Segmented inherits Rectangle {
                 font-weight: 600;
                 opacity: 0;
             }
-            Text {
+            if root.icons.length == 0: Text {
                 text: o;
                 color: i == root.selected ? Theme.on-accent : Theme.mute;
                 font-size: 13px;

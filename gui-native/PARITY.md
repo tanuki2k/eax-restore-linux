@@ -88,8 +88,9 @@ and can move or be removed. Official patches (Sideloaded) are not here yet.
   card, known issue, and the Overview, Game settings, Optional and Sources tabs) built from the unsaved profile, with a
   switch for the stores the profile lists and a State list for each status card the copy can show. The PC's side of those
   states is made up; the wording is the Library's. "JSON" is the file as Save would write it, coloured and read-only, so a profile can
-  no longer be hand-edited in the app (nor its text selected). Beside the form from 1180px of page width, in place of it below that; hiding it is
-  remembered on a wide window (`editor_panel` in `gui-native.json`). Restore EAX, Checks, Files and the install rail are
+  no longer be hand-edited in the app (nor its text selected). The panel is beside the form at every width (40% of the
+  page, 360 to 720px), and the form's tabs wrap onto a second row when they don't fit; hiding it is remembered
+  (`editor_panel` in `gui-native.json`). Restore EAX, Checks, Files and the install rail are
   left out, and Check again and Update builds are drawn greyed out.
 
 ## Update banner

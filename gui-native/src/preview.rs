@@ -285,7 +285,6 @@ pub fn refresh(a: &App, folder: &str, id: &str, profile: &Value) {
             s.state = State::Done;
             s.last = None;
             a.global::<Preview>().set_tab("overview".into());
-            a.global::<Preview>().set_narrow_open(false);
         }
         s.folder = folder.into();
         s.id = id.into();
@@ -528,12 +527,12 @@ fn open_link(patch: bool, index: usize) {
     });
 }
 
-/// Wires the panel's controls. The wide window's choice of showing it is remembered.
+/// Wires the panel's controls. Whether it is shown is remembered.
 pub fn install(a: &App) {
     let file = crate::native_file(&crate::home());
     let p = a.global::<Preview>();
-    p.set_wide_open(crate::read_str(&file, "editor_panel").as_deref() != Some("hidden"));
-    p.on_wide_toggled(move |open| {
+    p.set_shown(crate::read_str(&file, "editor_panel").as_deref() != Some("hidden"));
+    p.on_shown_toggled(move |open| {
         crate::save_str(&file, "editor_panel", if open { "shown" } else { "hidden" });
     });
     let weak = a.as_weak();

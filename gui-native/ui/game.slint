@@ -135,17 +135,18 @@ export component TabBar inherits Rectangle {
     in property <[GameTab]> tabs;
     in property <string> active;
     callback picked(string);
-    height: 41px;
+    height: strip.preferred-height;
     Rectangle {
         y: parent.height - 1px;
         height: 1px;
         background: Theme.line;
     }
-    HorizontalLayout {
-        spacing: 22px;
-        alignment: start;
+    strip := FlexboxLayout {
+        spacing-horizontal: 22px;
+        flex-wrap: wrap;
         for t in root.tabs: tab := Rectangle {
             width: row.preferred-width;
+            height: 41px;
             property <bool> on: t.id == root.active;
             Rectangle {
                 y: parent.height - 2px;
@@ -201,6 +202,7 @@ export component TabBar inherits Rectangle {
 
 component FactView inherits HorizontalLayout {
     in property <GameFact> fact;
+    in property <bool> no-note;
     spacing: 4px;
     alignment: start;
     Text {
@@ -210,10 +212,26 @@ component FactView inherits HorizontalLayout {
         font-weight: 500;
         wrap: word-wrap;
     }
-    if root.fact.note != "": Text {
+    if !root.no-note && root.fact.note != "": Text {
         text: "(" + root.fact.note + ")";
         color: Theme.mute;
         font-size: 14px;
+    }
+}
+
+component Chip inherits Rectangle {
+    in property <string> text;
+    height: 24px;
+    width: chip-text.preferred-width + 20px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.red-line;
+    chip-text := Text {
+        text: root.text;
+        color: Theme.warn;
+        font-size: 12.5px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 }
 
@@ -372,20 +390,16 @@ export component Hero inherits Rectangle {
                     wrap: word-wrap;
                     vertical-alignment: center;
                 }
-                for c in root.chips: Rectangle {
+                for c in (root.compact ? [] : root.chips): Chip {
                     y: 4px;
-                    height: 24px;
-                    width: chip-text.preferred-width + 20px;
-                    border-radius: 6px;
-                    border-width: 1px;
-                    border-color: Theme.red-line;
-                    chip-text := Text {
-                        text: c;
-                        color: Theme.warn;
-                        font-size: 12.5px;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
+                    text: c;
+                }
+            }
+            if root.compact && root.chips.length > 0: HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for c in root.chips: Chip {
+                    text: c;
                 }
             }
             if root.message != "": Text {
@@ -408,6 +422,13 @@ export component Hero inherits Rectangle {
                             }
                             FactView {
                                 fact: row.a;
+                                no-note: true;
+                            }
+                            if row.a.note != "": Text {
+                                text: "(" + row.a.note + ")";
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
                             }
                         }
                         if row.has-b: VerticalLayout {
@@ -418,6 +439,13 @@ export component Hero inherits Rectangle {
                             }
                             FactView {
                                 fact: row.b;
+                                no-note: true;
+                            }
+                            if row.b.note != "": Text {
+                                text: "(" + row.b.note + ")";
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
                             }
                         }
                     }
@@ -470,6 +498,7 @@ component Kv inherits VerticalLayout {
         Text {
             width: root.label-width;
             text: root.label;
+            wrap: word-wrap;
             color: Theme.text;
             font-size: 14px;
             font-weight: 500;

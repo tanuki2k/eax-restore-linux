@@ -14,9 +14,8 @@ export struct JsonLine {
 }
 
 export global Preview {
-    // Shown beside the form on a wide window (remembered), and in place of it on a narrow one.
-    in-out property <bool> wide-open: true;
-    in-out property <bool> narrow-open;
+    // Shown beside the form; the choice is remembered.
+    in-out property <bool> shown: true;
     // 0 the Library's page, 1 the file.
     in-out property <int> view;
     in property <[JsonLine]> json;
@@ -62,7 +61,7 @@ export global Preview {
     in property <bool> has-official;
     in property <bool> has-community;
     in property <[GameLink]> sources;
-    callback wide-toggled(bool);
+    callback shown-toggled(bool);
     callback store-picked(int);
     callback state-picked(int);
     callback patch-clicked(int);
@@ -71,6 +70,9 @@ export global Preview {
 
 export component PreviewPanel inherits Rectangle {
     property <bool> compact: self.width < 600px;
+    // Set by the page: working it out from the width here is a binding loop.
+    in property <bool> roomy;
+    property <string> sample: "Sample results for this PC. Everything else comes from your profile.";
     // 12px outside the card and 20px inside it, each side.
     property <int> columns: floor((self.width - 64px) / (probe.preferred-width / 10));
     changed columns => {
@@ -93,10 +95,16 @@ export component PreviewPanel inherits Rectangle {
         VerticalLayout {
             padding: 12px;
             spacing: 10px;
+            // What the panel shows on the left; which copy it samples on the right.
             HorizontalLayout {
                 spacing: 12px;
                 Segmented {
                     options: ["Preview", "JSON"];
+                    // An eye, and a pair of braces.
+                    icons: [
+                        "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z",
+                        "M8 4c-2 0-3 1-3 3v2c0 2-1 3-2 3 1 0 2 1 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 2 1 3 2 3-1 0-2 1-2 3v2c0 2-1 3-3 3",
+                    ];
                     selected: Preview.view;
                     picked(i) => {
                         Preview.view = i;
@@ -115,7 +123,20 @@ export component PreviewPanel inherits Rectangle {
             }
             if Preview.view == 0 && Preview.ready: HorizontalLayout {
                 spacing: 8px;
-                alignment: start;
+                // The note sits beside State when there is room for it, else underneath.
+                if root.roomy: Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    preferred-width: 0px;
+                    text: root.sample;
+                    color: Theme.mute;
+                    font-size: 12.5px;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+                if !root.roomy: Rectangle {
+                    horizontal-stretch: 1;
+                }
                 Text {
                     text: "State";
                     color: Theme.text;
@@ -131,15 +152,16 @@ export component PreviewPanel inherits Rectangle {
                     }
                 }
             }
+            if !root.roomy && Preview.view == 0 && Preview.ready: Text {
+                text: root.sample;
+                color: Theme.mute;
+                font-size: 12.5px;
+                wrap: word-wrap;
+                horizontal-alignment: right;
+            }
             if Preview.view == 0 && Preview.note != "": Text {
                 text: Preview.note;
                 color: Theme.warn;
-                font-size: 12.5px;
-                wrap: word-wrap;
-            }
-            if Preview.view == 0 && Preview.ready: Text {
-                text: "Sample results for this PC. Everything else comes from your profile.";
-                color: Theme.mute;
                 font-size: 12.5px;
                 wrap: word-wrap;
             }

@@ -556,6 +556,8 @@ component FormRowView inherits Rectangle {
                 tf := TextField {
                     changed: root.r.edited;
                     horizontal-stretch: 1;
+                    // Shrinks in a narrow column, so the button beside it stays inside.
+                    min-width: 0px;
                     text: root.r.value;
                     placeholder: root.r.placeholder;
                     edited(t) => {
@@ -958,9 +960,9 @@ component FormRowView inherits Rectangle {
                             // dot 3 is a page that needs a config file first (the web disables it).
                             opacity: o.dot == 3 ? 0.4 : 1;
                             pick-lay := HorizontalLayout {
-                                padding-left: 16px;
-                                padding-right: 16px;
-                                spacing: 7px;
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 5px;
                                 if root.r.path == "/game": Ico {
                                     y: (parent.height - self.height) / 2;
                                     d: o.id == "files" ? "M6 3h8l4 4v14H6zM14 3v4h4" : o.id == "audio" ? "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" : "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 8v8M8 12h8";
@@ -2483,11 +2485,10 @@ export component EditorFormPage inherits Rectangle {
     callback choose(string, string);
     callback undo(string);
     property <bool> show-problems;
-    // Too narrow for the form and the panel side by side.
-    property <bool> narrow: self.width < 1180px;
-    property <bool> panel: self.narrow ? Preview.narrow-open : Preview.wide-open;
+    // The panel sits beside the form at every width.
+    property <length> panel-width: clamp(self.width * 40%, 360px, 720px);
     // The tabs drop their icons when the form's column can't hold them.
-    property <length> column: self.panel && !self.narrow ? self.width - clamp(self.width * 40%, 440px, 720px) : self.width;
+    property <length> column: Preview.shown ? self.width - self.panel-width : self.width;
     VerticalLayout {
         width: parent.width;
         height: parent.height;
@@ -2553,14 +2554,10 @@ export component EditorFormPage inherits Rectangle {
                 }
                 if root.loaded: Btn {
                     y: (parent.height - self.height) / 2;
-                    text: root.panel ? "Hide panel" : "Show panel";
+                    text: Preview.shown ? "Hide panel" : "Show panel";
                     clicked => {
-                        if (root.narrow) {
-                            Preview.narrow-open = !Preview.narrow-open;
-                        } else {
-                            Preview.wide-open = !Preview.wide-open;
-                            Preview.wide-toggled(Preview.wide-open);
-                        }
+                        Preview.shown = !Preview.shown;
+                        Preview.shown-toggled(Preview.shown);
                     }
                 }
                 Btn {
@@ -2621,25 +2618,23 @@ export component EditorFormPage inherits Rectangle {
         }
         if root.loaded: HorizontalLayout {
             vertical-stretch: 1;
-            // Hidden, not removed: rebuilding the fields would show their text as last drawn, not as typed.
-            form := VerticalLayout {
-                property <bool> hidden: root.narrow && root.panel;
-                visible: !self.hidden;
-                max-width: self.hidden ? 0px : 100000px;
-                horizontal-stretch: self.hidden ? 0 : 1;
+            VerticalLayout {
+                horizontal-stretch: 1;
                 // Takes what the panel leaves, whatever its widest row would like.
                 min-width: 0px;
                 preferred-width: 0px;
                 // The tabs, with a dot where something changed and a red one where something's wrong.
                 Rectangle {
-                    height: 44px;
-                    HorizontalLayout {
+                    height: strip.preferred-height;
+                    // Wraps onto a second row when the panel leaves too little room for all of them.
+                    strip := FlexboxLayout {
                         padding-left: 28px;
                         padding-right: 28px;
-                        spacing: 4px;
-                        alignment: start;
+                        spacing-horizontal: 4px;
+                        flex-wrap: wrap;
                         for t[i] in root.tabs: Rectangle {
                             width: tab-lay.preferred-width;
+                            height: 44px;
                             // The weight is the same on every tab, so choosing one never moves the others.
                             tab-lay := HorizontalLayout {
                                 padding-left: 14px;
@@ -2828,7 +2823,8 @@ export component EditorFormPage inherits Rectangle {
                                 }
                             }
                             for sec[si] in root.sections: sbox := Rectangle {
-                                property <bool> wide: self.width >= 800px - 56px;
+                                // The list and detail picker needs more room than a titled section does.
+                                property <bool> wide: self.width >= (sec.title == "" && sec.aside.length > 0 ? 880px : 800px) - 56px;
                                 // A picker row has no title; it sits close above what it picks between.
                                 property <length> pad-top: sec.title == "" ? (sec.boxed ? 16px : 20px) : 24px;
                                 property <length> pad-bottom: sec.title == "" ? 0px : 24px;
@@ -3015,14 +3011,15 @@ export component EditorFormPage inherits Rectangle {
                         }
                 }
             }
-            if root.panel && !root.narrow: Rectangle {
+            if Preview.shown: Rectangle {
                 width: 1px;
                 background: Theme.line;
             }
-            if root.panel: PreviewPanel {
-                horizontal-stretch: root.narrow ? 1 : 0;
-                min-width: root.narrow ? 0px : clamp(root.width * 40%, 440px, 720px);
-                max-width: root.narrow ? root.width : clamp(root.width * 40%, 440px, 720px);
+            if Preview.shown: PreviewPanel {
+                roomy: root.panel-width >= 520px;
+                horizontal-stretch: 0;
+                min-width: root.panel-width;
+                max-width: root.panel-width;
             }
         }
         if root.loaded: EditorFootBar {
