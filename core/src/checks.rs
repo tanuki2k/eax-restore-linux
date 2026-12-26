@@ -52,16 +52,42 @@ pub fn rollback_lines(facts: &Facts, game: &Game) -> Vec<String> {
 /// EAX already works, or that a patch took EAX out of.
 pub fn eax_caution_text(facts: &Facts, game: &Game, name: &str) -> Option<String> {
     Some(match facts.eax_caution(game)? {
-        prepare::EaxCaution::BuiltIn => format!("{name} already has working EAX reverb through its own OpenAL Soft, so installing is optional: it swaps in a newer OpenAL Soft and adds speaker and headphone settings."),
-        prepare::EaxCaution::RemovedByPatch | prepare::EaxCaution::NotRolledBack => {
-            let fix = match rollback_lines(facts, game).join(" ") {
-                f if f.is_empty() => String::new(),
-                f => format!(" {f}"),
-            };
-            let version = rollback_version_sentence(facts, game);
-            format!("An update removed EAX from the current build of {name}, but you can get it back.{version}{fix}")
-        }
+        prepare::EaxCaution::BuiltIn => built_in_text(name),
+        prepare::EaxCaution::RemovedByPatch | prepare::EaxCaution::NotRolledBack => removed_text(
+            game,
+            facts.store.map(Store::key),
+            facts.launcher_key(),
+            name,
+        ),
     })
+}
+
+pub fn built_in_text(name: &str) -> String {
+    format!("{name} already has working EAX reverb through its own OpenAL Soft, so installing is optional: it swaps in a newer OpenAL Soft and adds speaker and headphone settings.")
+}
+
+/// For a copy an update may have taken EAX out of, when its build can't be told.
+pub fn removed_text(
+    game: &Game,
+    store: Option<&str>,
+    launcher: Option<&str>,
+    name: &str,
+) -> String {
+    let version = match game.rollback_version(store) {
+        "" => String::new(),
+        v => format!(" The version to go back to is {v}."),
+    };
+    let steps: Vec<&str> = game
+        .fix(store, launcher)
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let fix = match steps.join(" ") {
+        f if f.is_empty() => String::new(),
+        f => format!(" {f}"),
+    };
+    format!("An update removed EAX from the current build of {name}, but you can get it back.{version}{fix}")
 }
 
 /// Why the install waits for a rollback, a paragraph per line: the store says
@@ -76,13 +102,89 @@ pub fn not_rolled_back_lines(
     if facts.eax_caution(game)? != prepare::EaxCaution::NotRolledBack {
         return None;
     }
+    let store = facts.store.map(Store::key);
+    Some(rollback_gate_lines(
+        game,
+        store,
+        facts.launcher_key(),
+        name,
+        again,
+    ))
+}
+
+/// The lines themselves, for a store and launcher, so the Profile editor can
+/// show them without an install to read.
+pub fn rollback_gate_lines(
+    game: &Game,
+    store: Option<&str>,
+    launcher: Option<&str>,
+    name: &str,
+    again: &str,
+) -> Vec<String> {
+    let version = match game.rollback_version(store) {
+        "" => String::new(),
+        v => format!(" The version to go back to is {v}."),
+    };
     let mut lines = vec![format!(
-        "The current build of {name} has no EAX, because an update removed it.{}",
-        rollback_version_sentence(facts, game)
+        "The current build of {name} has no EAX, because an update removed it.{version}"
     )];
-    lines.extend(rollback_lines(facts, game));
+    lines.extend(
+        game.fix(store, launcher)
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(str::to_string),
+    );
     lines.push(format!("Then {again}."));
-    Some(lines)
+    lines
+}
+
+pub fn no_prefix_line(name: &str) -> String {
+    format!("{name} doesn't have a Wine prefix yet. Please launch the game at least once, close it, and check again.")
+}
+
+/// Why a Linux install blocks, and the way to the Windows one
+/// (`print_linux_build_note`). A database beta branch wins on Steam: it's the
+/// build with EAX, where forcing Proton would fetch the current one without it.
+pub fn linux_build_lines(
+    game: Option<&Game>,
+    name: &str,
+    store: Option<Store>,
+    launcher: Option<&str>,
+) -> Vec<String> {
+    let mut lines = vec![format!(
+        "{name} is installed as its Linux version, and EAX can only be restored on the Windows version."
+    )];
+    let branch = game
+        .and_then(|g| g.stores.steam.as_ref())
+        .map_or("", |s| s.beta_branch.as_str());
+    // One action a line, so the page can number them.
+    match store {
+        Some(Store::Steam) if !branch.is_empty() => lines.extend([
+            format!("Right-click {name} in Steam and open Properties."),
+            // Steam won't switch branches while the game runs on the Linux runtime.
+            "Under Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\" and pick a Proton version.".into(),
+            format!("Under Betas, pick the '{branch}' branch and let Steam download it."),
+        ]),
+        Some(Store::Steam) => lines.extend([
+            format!("Right-click {name} in Steam and open Properties."),
+            "Under Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\".".into(),
+            "Pick a Proton version and let Steam download it.".into(),
+        ]),
+        Some(Store::Gog) => {
+            let launcher = if launcher == Some("irori") { "Irori" } else { "Heroic" };
+            lines.extend([
+                format!("Uninstall {name} in {launcher}."),
+                "Install it again with Windows as the platform.".into(),
+            ]);
+        }
+        Some(Store::NonStore) | None => {
+            lines.push(format!("Switch {name} to the Windows version in its launcher."));
+        }
+    }
+    // The Windows build has never run, so it has no prefix yet either.
+    lines.push(format!("Launch {name} once, close it, and check again."));
+    lines
 }
 
 /// A folder the install writes to can't be written, and why, as the

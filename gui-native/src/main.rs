@@ -28,6 +28,7 @@ mod bulk_page;
 mod cache_page;
 mod ed_add;
 mod ed_form;
+mod ed_json;
 mod ed_pcgw;
 mod ed_settings;
 mod editor;
@@ -38,6 +39,7 @@ mod lib_add;
 mod library_view;
 mod manage_page;
 mod prefix_dialog;
+mod preview;
 mod run_page;
 mod search;
 mod status_box;
@@ -1932,6 +1934,17 @@ fn edited_ids() -> Vec<(Option<u64>, Option<u64>)> {
     })
 }
 
+/// The cover the editor's grid holds for a profile.
+fn editor_cover(folder: &str, id: &str) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    ED.with(|s| {
+        s.borrow()
+            .items
+            .iter()
+            .find(|i| i.profile.folder == folder && i.profile.id == id)
+            .and_then(|i| i.cover.clone())
+    })
+}
+
 fn load_editor(weak: slint::Weak<App>) {
     std::thread::spawn(move || {
         let home = home();
@@ -2046,6 +2059,8 @@ fn load_editor(weak: slint::Weak<App>) {
                 e.dirty = true;
             });
             regroup_ed(&a);
+            // A new cover shows in the open profile's preview too.
+            preview::draw(&a);
         });
     });
 }
@@ -2424,9 +2439,6 @@ fn system_mono() -> Option<String> {
 
 fn apply_theme(app: &App, t: &T) {
     let g = app.global::<Theme>();
-    if let Some(mono) = system_mono() {
-        g.set_mono(mono.into());
-    }
     g.set_bg(color(t.bg));
     g.set_sidebar(color(t.sidebar));
     g.set_panel(color(t.panel));
@@ -2703,6 +2715,17 @@ fn store_name(store: &str) -> &str {
         "gog" => "GOG",
         "non_store" => "Sideloaded",
         other => other,
+    }
+}
+
+/// What a delisted store copy says in its About card; empty for one still sold.
+fn delisted_line(d: &backend::detail::GameDetail) -> String {
+    match (&d.store, d.delisted) {
+        (Some(store), true) => format!(
+            "Delisted from {}, but existing owners keep access.",
+            store_name(store)
+        ),
+        _ => String::new(),
     }
 }
 
@@ -3496,16 +3519,7 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
     a.set_g_fact_rows(ModelRc::new(VecModel::from(fact_rows(facts))));
     a.set_g_description(d.description.as_str().into());
     a.set_g_store_details(d.store_details.as_str().into());
-    a.set_g_delisted(
-        match (&d.store, d.delisted) {
-            (Some(store), true) => format!(
-                "Delisted from {}, but existing owners keep access.",
-                store_name(store)
-            ),
-            _ => String::new(),
-        }
-        .into(),
-    );
+    a.set_g_delisted(delisted_line(&d).into());
     a.set_g_notes(d.notes.as_str().into());
     a.set_g_no_notes(format!("No notes for {} yet.", d.name).into());
     a.set_g_has_official(d.patches.iter().any(|p| p.official));
@@ -3632,6 +3646,10 @@ fn wire_settings(app: &App, home: &Path) {
     SOURCE_ON.with(|s| *s.borrow_mut() = sources_on(&file));
     setting_models(app);
     source_model(app);
+    // Set whatever the theme: code blocks and the JSON view need it on a first run too.
+    if let Some(mono) = system_mono() {
+        app.global::<Theme>().set_mono(mono.into());
+    }
     // The theme chosen last time.
     if let Some(i) = saved_theme(&native_file(home)) {
         THEME.with(|t| t.set(i));
@@ -4010,6 +4028,7 @@ fn main() {
     });
 
     editor_form::install(&app);
+    preview::install(&app);
     ed_add::install(&app);
     lib_add::install(&app);
     submit_flow::install(&app);

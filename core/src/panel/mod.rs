@@ -740,60 +740,18 @@ impl Panel {
     pub fn gate_lines(&self) -> Option<Vec<String>> {
         let name = &self.name;
         Some(match self.gate? {
-            Gate::NoPrefix => vec![format!(
-                "{name} doesn't have a Wine prefix yet. Please launch the game at least once, close it, and check again."
-            )],
+            Gate::NoPrefix => vec![crate::checks::no_prefix_line(name)],
             Gate::NotRolledBack => {
                 let g = self.game.as_ref()?;
                 crate::checks::not_rolled_back_lines(&self.facts, g, name, "check again")?
             }
-            Gate::LinuxBuild => {
-                let mut lines = vec![format!(
-                    "{name} is installed as its Linux version, and EAX can only be restored on the Windows version."
-                )];
-                lines.extend(self.windows_steps());
-                // The Windows build has never run, so it has no prefix yet either.
-                lines.push(format!("Launch {name} once, close it, and check again."));
-                lines
-            }
+            Gate::LinuxBuild => crate::checks::linux_build_lines(
+                self.game.as_ref(),
+                name,
+                self.facts.store,
+                self.facts.launcher_key(),
+            ),
         })
-    }
-
-    /// The way from a Linux install to the Windows one (`print_linux_build_note`);
-    /// for Psychonauts on Steam, forcing Proton is all it takes.
-    /// A database beta branch wins on Steam: it's the build with EAX, where
-    /// forcing Proton would fetch the current one without it.
-    fn windows_steps(&self) -> Vec<String> {
-        let name = &self.name;
-        let branch = self
-            .game
-            .as_ref()
-            .and_then(|g| g.stores.steam.as_ref())
-            .map_or("", |s| s.beta_branch.as_str());
-        // One action a line, so the page can number them.
-        match self.facts.store {
-            Some(Store::Steam) if !branch.is_empty() => vec![
-                format!("Right-click {name} in Steam and open Properties."),
-                // Steam won't switch branches while the game runs on the Linux runtime.
-                "Under Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\" and pick a Proton version.".into(),
-                format!("Under Betas, pick the '{branch}' branch and let Steam download it."),
-            ],
-            Some(Store::Steam) => vec![
-                format!("Right-click {name} in Steam and open Properties."),
-                "Under Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\".".into(),
-                "Pick a Proton version and let Steam download it.".into(),
-            ],
-            Some(Store::Gog) => {
-                let launcher = if self.facts.launcher_key() == Some("irori") { "Irori" } else { "Heroic" };
-                vec![
-                format!("Uninstall {name} in {launcher}."),
-                "Install it again with Windows as the platform.".into(),
-                ]
-            }
-            Some(Store::NonStore) | None => {
-                vec![format!("Switch {name} to the Windows version in its launcher.")]
-            }
-        }
     }
 
     /// Rebuilds the page from the facts. Public for the drawing tests, which change them.

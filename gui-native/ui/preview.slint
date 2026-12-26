@@ -1,0 +1,242 @@
+// The Profile editor's side panel: a strip of the editor's own controls, above the Library's page for the profile,
+// or the file as Save would write it. Rust fills the global (src/preview.rs).
+import { Theme, ScrollView, Segmented, Select, Card } from "common.slint";
+import { Hero, StatusBox, KnownIssue, TabBar, SettingList, AboutCard, SourcesCard, GameFactRow, GameTab, SettingItem, GamePatch, GameLink } from "game.slint";
+
+// One coloured piece of a line of the file: 0 punctuation, 1 key, 2 string, 3 number, 4 true/false/null.
+export struct JsonPiece {
+    text: string,
+    kind: int,
+}
+
+export struct JsonLine {
+    pieces: [JsonPiece],
+}
+
+export global Preview {
+    // Shown beside the form on a wide window (remembered), and in place of it on a narrow one.
+    in-out property <bool> wide-open: true;
+    in-out property <bool> narrow-open;
+    // 0 the Library's page, 1 the file.
+    in-out property <int> view;
+    in property <[JsonLine]> json;
+    // False while there is nothing to draw.
+    in property <bool> ready;
+    in property <string> note;
+    in property <[string]> stores;
+    in property <int> store;
+    in property <[string]> states;
+    in property <int> state;
+    in property <string> name;
+    in property <string> via;
+    in property <int> rating;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <color> grad-a;
+    in property <color> grad-b;
+    in property <[string]> chips;
+    in property <[GameFactRow]> fact-rows;
+    in property <int> box-tone;
+    in property <string> box-mark;
+    in property <string> box-title;
+    in property <[string]> box-lines;
+    in property <[string]> box-steps;
+    in property <string> box-extra;
+    in property <bool> box-recheck;
+    in property <string> update;
+    in property <string> known-problem;
+    in property <string> known-fix;
+    in property <[GameTab]> tabs;
+    in-out property <string> tab: "overview";
+    in property <[SettingItem]> audio;
+    in property <[SettingItem]> optional;
+    in property <string> description;
+    in property <string> store-details;
+    in property <string> delisted;
+    in property <string> notes;
+    in property <string> no-notes;
+    in property <[GamePatch]> patches;
+    in property <bool> has-official;
+    in property <bool> has-community;
+    in property <[GameLink]> sources;
+    callback wide-toggled(bool);
+    callback store-picked(int);
+    callback state-picked(int);
+    callback patch-clicked(int);
+    callback source-clicked(int);
+}
+
+export component PreviewPanel inherits Rectangle {
+    property <bool> compact: self.width < 600px;
+    background: Theme.sidebar;
+    clip: true;
+    VerticalLayout {
+        VerticalLayout {
+            padding: 12px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 12px;
+                Segmented {
+                    options: ["Preview", "JSON"];
+                    selected: Preview.view;
+                    picked(i) => {
+                        Preview.view = i;
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                if Preview.view == 0 && Preview.stores.length > 0: Segmented {
+                    options: Preview.stores;
+                    selected: Preview.store;
+                    picked(i) => {
+                        Preview.store-picked(i);
+                    }
+                }
+            }
+            if Preview.view == 0 && Preview.ready: HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text {
+                    text: "State";
+                    color: Theme.text;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                Select {
+                    options: Preview.states;
+                    selected: Preview.state;
+                    widest: "Linux version installed";
+                    picked(i) => {
+                        Preview.state-picked(i);
+                    }
+                }
+            }
+            if Preview.view == 0 && Preview.note != "": Text {
+                text: Preview.note;
+                color: Theme.warn;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+            if Preview.view == 0 && Preview.ready: Text {
+                text: "Sample results for this PC. Everything else comes from your profile.";
+                color: Theme.mute;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+        if Preview.view == 0: ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding: 12px;
+                alignment: start;
+                if Preview.ready: Rectangle {
+                    border-radius: 14px;
+                    border-width: 1px;
+                    border-color: Theme.line-strong;
+                    background: Theme.bg;
+                    height: page.preferred-height;
+                    page := VerticalLayout {
+                        padding: 12px;
+                        spacing: 14px;
+                        Hero {
+                            preview: true;
+                            compact: root.compact;
+                            name: Preview.name;
+                            via: Preview.via;
+                            rating: Preview.rating;
+                            cover: Preview.cover;
+                            has-cover: Preview.has-cover;
+                            grad-a: Preview.grad-a;
+                            grad-b: Preview.grad-b;
+                            chips: Preview.chips;
+                            fact-rows: Preview.fact-rows;
+                        }
+                        StatusBox {
+                            tone: Preview.box-tone;
+                            mark: Preview.box-mark;
+                            title: Preview.box-title;
+                            lines: Preview.box-lines;
+                            steps: Preview.box-steps;
+                            extra: Preview.box-extra;
+                            recheck: Preview.box-recheck;
+                            update: Preview.update;
+                            // Drawn as the player sees them, but they do nothing here.
+                            busy: true;
+                            can-update: false;
+                            narrow: root.width < 700px;
+                        }
+                        if Preview.known-problem != "": KnownIssue {
+                            problem: Preview.known-problem;
+                            fix: Preview.known-fix;
+                        }
+                        TabBar {
+                            tabs: Preview.tabs;
+                            active: Preview.tab;
+                            picked(id) => {
+                                Preview.tab = id;
+                            }
+                        }
+                        if Preview.tab == "overview": AboutCard {
+                            compact: root.compact;
+                            description: Preview.description;
+                            store-details: Preview.store-details;
+                            delisted: Preview.delisted;
+                            notes: Preview.notes;
+                            no-notes: Preview.no-notes;
+                            patches: Preview.patches;
+                            has-official: Preview.has-official;
+                            has-community: Preview.has-community;
+                            patch-clicked(i) => {
+                                Preview.patch-clicked(i);
+                            }
+                        }
+                        if Preview.tab == "audio": Card {
+                            SettingList {
+                                items: Preview.audio;
+                            }
+                        }
+                        if Preview.tab == "optional": Card {
+                            SettingList {
+                                items: Preview.optional;
+                            }
+                        }
+                        if Preview.tab == "sources": SourcesCard {
+                            sources: Preview.sources;
+                            source-clicked(i) => {
+                                Preview.source-clicked(i);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Read-only, a row for each line of the file. It scrolls both ways, so nothing wraps.
+        if Preview.view == 1: ScrollView {
+            vertical-stretch: 1;
+            content-width: max(self.width, code.preferred-width);
+            content-height: max(self.height, code.preferred-height);
+            code := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: self.preferred-width;
+                height: self.preferred-height;
+                padding: 12px;
+                alignment: start;
+                for line in Preview.json: HorizontalLayout {
+                    alignment: start;
+                    for piece in line.pieces: Text {
+                        text: piece.text;
+                        color: piece.kind == 1 ? Theme.blue : piece.kind == 2 ? Theme.teal : piece.kind == 3 ? Theme.brass : piece.kind == 4 ? Theme.warn : Theme.mute;
+                        font-family: Theme.mono;
+                        font-size: 12.5px;
+                    }
+                }
+            }
+        }
+    }
+}

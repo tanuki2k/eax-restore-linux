@@ -2,6 +2,8 @@
 // are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
 import { Theme, Ico, RatingIcon, Tip, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented, ScrollView } from "common.slint";
 
+import { Preview, PreviewPanel } from "preview.slint";
+
 export struct DiffLine {
     // 1 added, 2 removed, 3 unchanged, 4 where a group of changes starts ("Line 90").
     kind: int,
@@ -2432,10 +2434,6 @@ export component EditorFormPage inherits Rectangle {
     // The file name under the title, and what the header says about unsaved edits ("3 unsaved").
     in property <string> file;
     in property <string> unsaved-text;
-    // The JSON view: the file's text, editable, and why the form can't open from it yet.
-    in property <bool> view-json;
-    in-out property <string> json;
-    in property <string> json-error;
     // Moving between the database and drafts; empty when the build tools aren't there.
     in property <string> move-label;
     in property <bool> move-disabled;
@@ -2451,8 +2449,6 @@ export component EditorFormPage inherits Rectangle {
     in property <int> diff-widest;
     in property <[DiffLine]> diff;
     pure callback name-matches(string, string) -> bool;
-    callback view-picked(int);
-    callback json-edited(string);
     callback ask-write();
     callback write();
     callback discard();
@@ -2487,6 +2483,11 @@ export component EditorFormPage inherits Rectangle {
     callback choose(string, string);
     callback undo(string);
     property <bool> show-problems;
+    // Too narrow for the form and the panel side by side.
+    property <bool> narrow: self.width < 1180px;
+    property <bool> panel: self.narrow ? Preview.narrow-open : Preview.wide-open;
+    // The tabs drop their icons when the form's column can't hold them.
+    property <length> column: self.panel && !self.narrow ? self.width - clamp(self.width * 40%, 440px, 720px) : self.width;
     VerticalLayout {
         width: parent.width;
         height: parent.height;
@@ -2550,12 +2551,16 @@ export component EditorFormPage inherits Rectangle {
                         root.dialog = 2;
                     }
                 }
-                if root.loaded: Segmented {
+                if root.loaded: Btn {
                     y: (parent.height - self.height) / 2;
-                    options: ["Form", "JSON"];
-                    selected: root.view-json ? 1 : 0;
-                    picked(i) => {
-                        root.view-picked(i);
+                    text: root.panel ? "Hide panel" : "Show panel";
+                    clicked => {
+                        if (root.narrow) {
+                            Preview.narrow-open = !Preview.narrow-open;
+                        } else {
+                            Preview.wide-open = !Preview.wide-open;
+                            Preview.wide-toggled(Preview.wide-open);
+                        }
                     }
                 }
                 Btn {
@@ -2614,338 +2619,176 @@ export component EditorFormPage inherits Rectangle {
                 wrap: word-wrap;
             }
         }
-        if root.loaded && !root.view-json: VerticalLayout {
+        if root.loaded: HorizontalLayout {
             vertical-stretch: 1;
-            // The tabs, with a dot where something changed and a red one where something's wrong.
-            Rectangle {
-                height: 44px;
-                HorizontalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
-                    spacing: 4px;
-                    alignment: start;
-                    for t[i] in root.tabs: Rectangle {
-                        width: tab-lay.preferred-width;
-                        // The weight is the same on every tab, so choosing one never moves the others.
-                        tab-lay := HorizontalLayout {
-                            padding-left: 14px;
-                            padding-right: 14px;
-                            spacing: 6px;
-                            Ico {
-                                y: (parent.height - self.height) / 2;
-                                d: root.tab-icon(i);
-                                size: 15px;
-                                color: i == root.tab ? Theme.text : Theme.mute;
-                            }
-                            Text {
-                                text: t.label;
-                                color: i == root.tab ? Theme.text : Theme.mute;
-                                font-size: 14px;
-                                font-weight: 500;
-                                vertical-alignment: center;
-                            }
-                            if t.count > 0: Text {
-                                text: t.count;
-                                color: Theme.dim;
-                                font-size: 14px;
-                                font-weight: 500;
-                                vertical-alignment: center;
-                            }
-                            if t.edited || t.problem: Rectangle {
-                                width: 7px;
-                                height: 7px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: 3.5px;
-                                background: t.problem ? Theme.red : Theme.brass;
-                            }
-                        }
-                        if i == root.tab: Rectangle {
-                            y: parent.height - 2px;
-                            height: 2px;
-                            background: Theme.brass;
-                        }
-                        TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.tab-clicked(i);
-                            }
-                        }
-                    }
-                }
+            // Hidden, not removed: rebuilding the fields would show their text as last drawn, not as typed.
+            form := VerticalLayout {
+                property <bool> hidden: root.narrow && root.panel;
+                visible: !self.hidden;
+                max-width: self.hidden ? 0px : 100000px;
+                horizontal-stretch: self.hidden ? 0 : 1;
+                // Takes what the panel leaves, whatever its widest row would like.
+                min-width: 0px;
+                preferred-width: 0px;
+                // The tabs, with a dot where something changed and a red one where something's wrong.
                 Rectangle {
-                    y: parent.height - 1px;
-                    height: 1px;
-                    background: Theme.line;
-                }
-            }
-            // Where the profile lives: drafts are kept, but players never get them.
-            if root.problems.length > 0: Rectangle {
-                height: prob.preferred-height + 28px;
-                // The problems sit in a card, inset like the form's other boxes.
-                Rectangle {
-                    x: 28px;
-                    y: 14px;
-                    width: parent.width - 56px;
-                    height: prob.preferred-height;
-                    border-radius: 8px;
-                    border-width: 1px;
-                    border-color: Theme.red.with-alpha(0.5);
-                    background: Theme.red.with-alpha(0.08);
-                }
-                prob := VerticalLayout {
-                    x: 28px;
-                    y: 14px;
-                    width: parent.width - 56px;
-                    padding-left: 14px;
-                    padding-right: 14px;
-                    padding-top: 10px;
-                    padding-bottom: 10px;
-                    spacing: 4px;
+                    height: 44px;
                     HorizontalLayout {
-                        spacing: 10px;
-                        Text {
-                            text: root.problems.length == 1 ? "1 problem" : root.problems.length + " problems";
-                            color: Theme.red;
-                            font-size: 14px;
-                            font-weight: 600;
-                        }
-                        LinkText {
-                            text: root.show-problems ? "Hide" : "Show";
-                            clicked => {
-                                root.show-problems = !root.show-problems;
-                            }
-                        }
-                    }
-                    if root.show-problems: VerticalLayout {
-                        spacing: 4px;
-                        for p[i] in root.problems: Rectangle {
-                            height: pt.preferred-height;
-                            pt := Text {
-                                width: parent.width;
-                                text: p;
-                                color: Theme.red;
-                                font-size: 12.5px;
-                                font-weight: pa.has-hover ? 600 : 400;
-                                wrap: word-wrap;
-                            }
-                            pa := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    root.jump(i);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if root.tab == 0 && root.move-label != "": Rectangle {
-                height: 52px;
-                HorizontalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
-                    spacing: 16px;
-                    Text {
-                        horizontal-stretch: 1;
-                        text: root.move-disabled ? "Write your changes to the file first, or they'll be lost." : "Drafts are kept, but players never get them.";
-                        color: Theme.mute;
-                        font-size: 12.5px;
-                        vertical-alignment: center;
-                    }
-                    Btn {
-                        y: (parent.height - self.height) / 2;
-                        text: root.move-label;
-                        disabled: root.move-disabled;
-                        clicked => {
-                            root.move();
-                        }
-                    }
-                }
-                Rectangle {
-                    y: parent.height - 1px;
-                    height: 1px;
-                    background: Theme.line;
-                }
-            }
-            // The picker row stays put while the page under it scrolls.
-            if root.pinned.length > 0: Rectangle {
-                height: pin.preferred-height + 28px;
-                pin := VerticalLayout {
-                    y: 16px;
-                    padding-left: 28px;
-                    padding-right: 28px;
-                    for r in root.pinned: FormRowView {
-                        r: r;
-                        choose(p, id) => {
-                            root.choose(p, id);
-                        }
-                        undo(p) => {
-                            root.undo(p);
-                        }
-                    }
-                }
-            }
-            ScrollView {
-                vertical-stretch: 1;
-                property <int> jumps: Jump.n;
-                changed jumps => {
-                    self.content-y = min(0px, max(self.height - self.content-height, self.content-y - (Jump.y - self.absolute-position.y - 70px)));
-                }
-                Timer {
-                    running: Jump.path != "";
-                    interval: 1800ms;
-                    triggered => {
-                        Jump.path = "";
-                    }
-                }
-                body := VerticalLayout {
                         padding-left: 28px;
                         padding-right: 28px;
-                        padding-bottom: 20px;
+                        spacing: 4px;
                         alignment: start;
-                        if root.tab-note != "": Rectangle {
-                            height: note-text.preferred-height + 24px;
-                            note-text := Text {
-                                y: 20px;
-                                width: parent.width;
-                                text: root.tab-note;
-                                color: Theme.mute;
-                                font-size: 14px;
-                                wrap: word-wrap;
+                        for t[i] in root.tabs: Rectangle {
+                            width: tab-lay.preferred-width;
+                            // The weight is the same on every tab, so choosing one never moves the others.
+                            tab-lay := HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 6px;
+                                if root.column >= 960px: Ico {
+                                    y: (parent.height - self.height) / 2;
+                                    d: root.tab-icon(i);
+                                    size: 15px;
+                                    color: i == root.tab ? Theme.text : Theme.mute;
+                                }
+                                Text {
+                                    text: t.label;
+                                    color: i == root.tab ? Theme.text : Theme.mute;
+                                    font-size: 14px;
+                                    font-weight: 500;
+                                    vertical-alignment: center;
+                                }
+                                if t.count > 0: Text {
+                                    text: t.count;
+                                    color: Theme.dim;
+                                    font-size: 14px;
+                                    font-weight: 500;
+                                    vertical-alignment: center;
+                                }
+                                if t.edited || t.problem: Rectangle {
+                                    width: 7px;
+                                    height: 7px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 3.5px;
+                                    background: t.problem ? Theme.red : Theme.brass;
+                                }
+                            }
+                            if i == root.tab: Rectangle {
+                                y: parent.height - 2px;
+                                height: 2px;
+                                background: Theme.brass;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.tab-clicked(i);
+                                }
                             }
                         }
-                        for sec[si] in root.sections: sbox := Rectangle {
-                            property <bool> wide: self.width >= 800px - 56px;
-                            // A picker row has no title; it sits close above what it picks between.
-                            property <length> pad-top: sec.title == "" ? (sec.boxed ? 16px : 20px) : 24px;
-                            property <length> pad-bottom: sec.title == "" ? 0px : 24px;
-                            height: sec-lay.preferred-height + self.pad-top + self.pad-bottom;
-                            sec-lay := HorizontalLayout {
-                                y: sbox.pad-top;
-                                height: parent.height - sbox.pad-top - sbox.pad-bottom;
-                                spacing: 36px;
-                                alignment: start;
-                                if sbox.wide && sec.title == "" && sec.aside.length > 0: VerticalLayout {
-                                    width: 280px;
-                                    spacing: 8px;
-                                    alignment: start;
-                                    for r in sec.aside: FormRowView {
-                                        r: r;
-                                        text-edited(p, t) => {
-                                            root.text-edited(p, t);
-                                        }
-                                        choose(p, id) => {
-                                            root.choose(p, id);
-                                        }
-                                        undo(p) => {
-                                            root.undo(p);
-                                        }
+                    }
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.line;
+                    }
+                }
+                // Where the profile lives: drafts are kept, but players never get them.
+                if root.problems.length > 0: Rectangle {
+                    height: prob.preferred-height + 28px;
+                    // The problems sit in a card, inset like the form's other boxes.
+                    Rectangle {
+                        x: 28px;
+                        y: 14px;
+                        width: parent.width - 56px;
+                        height: prob.preferred-height;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Theme.red.with-alpha(0.5);
+                        background: Theme.red.with-alpha(0.08);
+                    }
+                    prob := VerticalLayout {
+                        x: 28px;
+                        y: 14px;
+                        width: parent.width - 56px;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        padding-top: 10px;
+                        padding-bottom: 10px;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text {
+                                text: root.problems.length == 1 ? "1 problem" : root.problems.length + " problems";
+                                color: Theme.red;
+                                font-size: 14px;
+                                font-weight: 600;
+                            }
+                            LinkText {
+                                text: root.show-problems ? "Hide" : "Show";
+                                clicked => {
+                                    root.show-problems = !root.show-problems;
+                                }
+                            }
+                        }
+                        if root.show-problems: VerticalLayout {
+                            spacing: 4px;
+                            for p[i] in root.problems: Rectangle {
+                                height: pt.preferred-height;
+                                pt := Text {
+                                    width: parent.width;
+                                    text: p;
+                                    color: Theme.red;
+                                    font-size: 12.5px;
+                                    font-weight: pa.has-hover ? 600 : 400;
+                                    wrap: word-wrap;
+                                }
+                                pa := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.jump(i);
                                     }
                                 }
-                                if sbox.wide && sec.title != "": VerticalLayout {
-                                    width: 220px;
-                                    spacing: 4px;
-                                    alignment: start;
-                                    Text {
-                                        text: sec.title;
-                                        color: Theme.text;
-                                        font-size: 15px;
-                                        font-weight: 600;
-                                        wrap: word-wrap;
-                                    }
-                                    Text {
-                                        text: sec.why;
-                                        color: Theme.mute;
-                                        font-size: 12.5px;
-                                        wrap: word-wrap;
-                                    }
-                                    VerticalLayout {
-                                        spacing: 14px;
-                                        padding-top: sec.aside.length > 0 ? 14px : 0px;
-                                        for r in sec.aside: FormRowView {
-                                            r: r;
-                                            choose(p, id) => {
-                                                root.choose(p, id);
-                                            }
-                                            undo(p) => {
-                                                root.undo(p);
-                                            }
-                                        }
-                                    }
-                                }
-                                Rectangle {
-                                    horizontal-stretch: 1;
-                                    max-width: sec.title == "" ? (sec.boxed ? 896px : sec.aside.length > 0 ? 660px : 4000px) : 640px;
-                                    preferred-width: sec.title == "" ? (sec.boxed ? 896px : sec.aside.length > 0 ? 660px : 4000px) : 640px;
-                                    min-width: 0px;
-                                    height: fields.preferred-height;
-                                    // A store's own list sits in a panel, as on the web.
-                                    border-radius: 10px;
-                                    border-width: sec.boxed ? 1px : 0px;
-                                    border-color: Theme.line;
-                                    background: sec.boxed && sec.title != "" ? Theme.panel : transparent;
-                                    fields := VerticalLayout {
-                                    padding: sec.boxed ? (sec.title == "" ? 16px : 14px) : 0px;
-                                    spacing: sec.boxed ? (sec.title == "" ? 16px : 6px) : 18px;
-                                    alignment: start;
-                                    if !sbox.wide && sec.title == "" && sec.aside.length > 0: VerticalLayout {
-                                        spacing: 8px;
-                                        for r in sec.aside: FormRowView {
-                                            r: r;
-                                            text-edited(p, t) => {
-                                                root.text-edited(p, t);
-                                            }
-                                            choose(p, id) => {
-                                                root.choose(p, id);
-                                            }
-                                            undo(p) => {
-                                                root.undo(p);
-                                            }
-                                        }
-                                    }
-                                    if !sbox.wide && sec.title != "": VerticalLayout {
-                                        spacing: 4px;
-                                        for r in sec.aside: FormRowView {
-                                            r: r;
-                                            choose(p, id) => {
-                                                root.choose(p, id);
-                                            }
-                                            undo(p) => {
-                                                root.undo(p);
-                                            }
-                                        }
-                                        Text {
-                                            text: sec.title;
-                                            color: Theme.text;
-                                            font-size: 15px;
-                                            font-weight: 600;
-                                        }
-                                        Text {
-                                            text: sec.why;
-                                            color: Theme.mute;
-                                            font-size: 12.5px;
-                                            wrap: word-wrap;
-                                        }
-                                    }
-                                    for r in sec.rows: FormRowView {
+                            }
+                        }
+                    }
+                }
+                if root.tab == 0 && root.move-label != "": Rectangle {
+                    height: 52px;
+                    HorizontalLayout {
+                        padding-left: 28px;
+                        padding-right: 28px;
+                        spacing: 16px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.move-disabled ? "Write your changes to the file first, or they'll be lost." : "Drafts are kept, but players never get them.";
+                            color: Theme.mute;
+                            font-size: 12.5px;
+                            vertical-alignment: center;
+                        }
+                        Btn {
+                            y: (parent.height - self.height) / 2;
+                            text: root.move-label;
+                            disabled: root.move-disabled;
+                            clicked => {
+                                root.move();
+                            }
+                        }
+                    }
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.line;
+                    }
+                }
+                // The picker row stays put while the page under it scrolls.
+                if root.pinned.length > 0: Rectangle {
+                    height: pin.preferred-height + 28px;
+                    pin := VerticalLayout {
+                        y: 16px;
+                        padding-left: 28px;
+                        padding-right: 28px;
+                        for r in root.pinned: FormRowView {
                             r: r;
-                            text-edited(p, t) => {
-                                root.text-edited(p, t);
-                            }
-                            text2-edited(p, t) => {
-                                root.text2-edited(p, t);
-                            }
-                            text3-edited(p, t) => {
-                                root.text3-edited(p, t);
-                            }
-                            add(p) => {
-                                root.add(p);
-                            }
-                            remove(p) => {
-                                root.remove(p);
-                            }
-                            shift(p, d) => {
-                                root.shift(p, d);
-                            }
                             choose(p, id) => {
                                 root.choose(p, id);
                             }
@@ -2953,29 +2796,114 @@ export component EditorFormPage inherits Rectangle {
                                 root.undo(p);
                             }
                         }
-                                    if sec.card.length > 0 && sec.card[0].cols == 6: HorizontalLayout {
-                                        spacing: 16px;
-                                        for r in sec.card: FormRowView {
+                    }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    property <int> jumps: Jump.n;
+                    changed jumps => {
+                        self.content-y = min(0px, max(self.height - self.content-height, self.content-y - (Jump.y - self.absolute-position.y - 70px)));
+                    }
+                    Timer {
+                        running: Jump.path != "";
+                        interval: 1800ms;
+                        triggered => {
+                            Jump.path = "";
+                        }
+                    }
+                    body := VerticalLayout {
+                            padding-left: 28px;
+                            padding-right: 28px;
+                            padding-bottom: 20px;
+                            alignment: start;
+                            if root.tab-note != "": Rectangle {
+                                height: note-text.preferred-height + 24px;
+                                note-text := Text {
+                                    y: 20px;
+                                    width: parent.width;
+                                    text: root.tab-note;
+                                    color: Theme.mute;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            for sec[si] in root.sections: sbox := Rectangle {
+                                property <bool> wide: self.width >= 800px - 56px;
+                                // A picker row has no title; it sits close above what it picks between.
+                                property <length> pad-top: sec.title == "" ? (sec.boxed ? 16px : 20px) : 24px;
+                                property <length> pad-bottom: sec.title == "" ? 0px : 24px;
+                                height: sec-lay.preferred-height + self.pad-top + self.pad-bottom;
+                                sec-lay := HorizontalLayout {
+                                    y: sbox.pad-top;
+                                    height: parent.height - sbox.pad-top - sbox.pad-bottom;
+                                    spacing: 36px;
+                                    alignment: start;
+                                    if sbox.wide && sec.title == "" && sec.aside.length > 0: VerticalLayout {
+                                        width: 280px;
+                                        spacing: 8px;
+                                        alignment: start;
+                                        for r in sec.aside: FormRowView {
                                             r: r;
-                                            horizontal-stretch: 1;
                                             text-edited(p, t) => {
                                                 root.text-edited(p, t);
+                                            }
+                                            choose(p, id) => {
+                                                root.choose(p, id);
                                             }
                                             undo(p) => {
                                                 root.undo(p);
                                             }
                                         }
                                     }
-                                    if sec.card.length > 0 && sec.card[0].cols == 5: Rectangle {
-                                        height: card-lay.preferred-height;
-                                        border-radius: 10px;
-                                        border-width: 1px;
-                                        border-color: Theme.line;
-                                        background: Theme.panel;
-                                        card-lay := VerticalLayout {
-                                            padding: 14px;
+                                    if sbox.wide && sec.title != "": VerticalLayout {
+                                        width: 220px;
+                                        spacing: 4px;
+                                        alignment: start;
+                                        Text {
+                                            text: sec.title;
+                                            color: Theme.text;
+                                            font-size: 15px;
+                                            font-weight: 600;
+                                            wrap: word-wrap;
+                                        }
+                                        Text {
+                                            text: sec.why;
+                                            color: Theme.mute;
+                                            font-size: 12.5px;
+                                            wrap: word-wrap;
+                                        }
+                                        VerticalLayout {
                                             spacing: 14px;
-                                            for r in sec.card: FormRowView {
+                                            padding-top: sec.aside.length > 0 ? 14px : 0px;
+                                            for r in sec.aside: FormRowView {
+                                                r: r;
+                                                choose(p, id) => {
+                                                    root.choose(p, id);
+                                                }
+                                                undo(p) => {
+                                                    root.undo(p);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        max-width: sec.title == "" ? (sec.boxed ? 896px : sec.aside.length > 0 ? 660px : 4000px) : 640px;
+                                        preferred-width: sec.title == "" ? (sec.boxed ? 896px : sec.aside.length > 0 ? 660px : 4000px) : 640px;
+                                        min-width: 0px;
+                                        height: fields.preferred-height;
+                                        // A store's own list sits in a panel, as on the web.
+                                        border-radius: 10px;
+                                        border-width: sec.boxed ? 1px : 0px;
+                                        border-color: Theme.line;
+                                        background: sec.boxed && sec.title != "" ? Theme.panel : transparent;
+                                        fields := VerticalLayout {
+                                        padding: sec.boxed ? (sec.title == "" ? 16px : 14px) : 0px;
+                                        spacing: sec.boxed ? (sec.title == "" ? 16px : 6px) : 18px;
+                                        alignment: start;
+                                        if !sbox.wide && sec.title == "" && sec.aside.length > 0: VerticalLayout {
+                                            spacing: 8px;
+                                            for r in sec.aside: FormRowView {
                                                 r: r;
                                                 text-edited(p, t) => {
                                                     root.text-edited(p, t);
@@ -2988,59 +2916,113 @@ export component EditorFormPage inherits Rectangle {
                                                 }
                                             }
                                         }
-                                    }
-                                    }
+                                        if !sbox.wide && sec.title != "": VerticalLayout {
+                                            spacing: 4px;
+                                            for r in sec.aside: FormRowView {
+                                                r: r;
+                                                choose(p, id) => {
+                                                    root.choose(p, id);
+                                                }
+                                                undo(p) => {
+                                                    root.undo(p);
+                                                }
+                                            }
+                                            Text {
+                                                text: sec.title;
+                                                color: Theme.text;
+                                                font-size: 15px;
+                                                font-weight: 600;
+                                            }
+                                            Text {
+                                                text: sec.why;
+                                                color: Theme.mute;
+                                                font-size: 12.5px;
+                                                wrap: word-wrap;
+                                            }
+                                        }
+                                        for r in sec.rows: FormRowView {
+                                r: r;
+                                text-edited(p, t) => {
+                                    root.text-edited(p, t);
+                                }
+                                text2-edited(p, t) => {
+                                    root.text2-edited(p, t);
+                                }
+                                text3-edited(p, t) => {
+                                    root.text3-edited(p, t);
+                                }
+                                add(p) => {
+                                    root.add(p);
+                                }
+                                remove(p) => {
+                                    root.remove(p);
+                                }
+                                shift(p, d) => {
+                                    root.shift(p, d);
+                                }
+                                choose(p, id) => {
+                                    root.choose(p, id);
+                                }
+                                undo(p) => {
+                                    root.undo(p);
                                 }
                             }
-                            if si < root.sections.length - 1 && sec.title != "": Rectangle {
-                                y: parent.height - 1px;
-                                height: 1px;
-                                background: Theme.line;
+                                        if sec.card.length > 0 && sec.card[0].cols == 6: HorizontalLayout {
+                                            spacing: 16px;
+                                            for r in sec.card: FormRowView {
+                                                r: r;
+                                                horizontal-stretch: 1;
+                                                text-edited(p, t) => {
+                                                    root.text-edited(p, t);
+                                                }
+                                                undo(p) => {
+                                                    root.undo(p);
+                                                }
+                                            }
+                                        }
+                                        if sec.card.length > 0 && sec.card[0].cols == 5: Rectangle {
+                                            height: card-lay.preferred-height;
+                                            border-radius: 10px;
+                                            border-width: 1px;
+                                            border-color: Theme.line;
+                                            background: Theme.panel;
+                                            card-lay := VerticalLayout {
+                                                padding: 14px;
+                                                spacing: 14px;
+                                                for r in sec.card: FormRowView {
+                                                    r: r;
+                                                    text-edited(p, t) => {
+                                                        root.text-edited(p, t);
+                                                    }
+                                                    choose(p, id) => {
+                                                        root.choose(p, id);
+                                                    }
+                                                    undo(p) => {
+                                                        root.undo(p);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        }
+                                    }
+                                }
+                                if si < root.sections.length - 1 && sec.title != "": Rectangle {
+                                    y: parent.height - 1px;
+                                    height: 1px;
+                                    background: Theme.line;
+                                }
                             }
                         }
-                    }
-            }
-        }
-        if root.loaded && root.view-json: VerticalLayout {
-            vertical-stretch: 1;
-            if root.json-error != "": Rectangle {
-                height: je.preferred-height + 52px;
-                Rectangle {
-                    x: 28px;
-                    y: 14px;
-                    width: parent.width - 56px;
-                    height: je.preferred-height + 24px;
-                    border-radius: 8px;
-                    border-width: 1px;
-                    border-color: Theme.red.with-alpha(0.5);
-                    background: Theme.red.with-alpha(0.08);
-                }
-                je := Text {
-                    x: 42px;
-                    y: 26px;
-                    width: parent.width - 84px;
-                    text: root.json-error;
-                    color: Theme.red;
-                    font-size: 13px;
-                    wrap: word-wrap;
                 }
             }
-            ScrollView {
-                vertical-stretch: 1;
-                VerticalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
-                    padding-top: 18px;
-                    padding-bottom: 18px;
-                    alignment: start;
-                    TextArea {
-                        font: Theme.mono;
-                        text <=> root.json;
-                        edited(t) => {
-                            root.json-edited(t);
-                        }
-                    }
-                }
+            if root.panel && !root.narrow: Rectangle {
+                width: 1px;
+                background: Theme.line;
+            }
+            if root.panel: PreviewPanel {
+                horizontal-stretch: root.narrow ? 1 : 0;
+                min-width: root.narrow ? 0px : clamp(root.width * 40%, 440px, 720px);
+                max-width: root.narrow ? root.width : clamp(root.width * 40%, 440px, 720px);
             }
         }
         if root.loaded: EditorFootBar {

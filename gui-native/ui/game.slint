@@ -130,7 +130,7 @@ export struct GameTab {
 }
 
 // components/ui/Tabs.svelte: text tabs with a brass underline under the one you're on.
-component TabBar inherits Rectangle {
+export component TabBar inherits Rectangle {
     in property <int> tier: 1;
     in property <[GameTab]> tabs;
     in property <string> active;
@@ -218,7 +218,7 @@ component FactView inherits HorizontalLayout {
 }
 
 // The first card of a game's page: the cover with its badges, the name, and the facts.
-component Hero inherits Rectangle {
+export component Hero inherits Rectangle {
     in property <string> name;
     in property <string> via;
     in property <int> rating;
@@ -233,6 +233,9 @@ component Hero inherits Rectangle {
     in property <string> message;
     callback star-clicked();
     callback cover-clicked();
+    // The editor's preview: no star or Change cover, and a smaller cover with one fact a row when slim.
+    in property <bool> preview;
+    in property <bool> compact;
     height: max(cover-col.preferred-height, info.preferred-height) + 40px;
     border-radius: 10px;
     border-width: 1px;
@@ -245,8 +248,8 @@ component Hero inherits Rectangle {
             alignment: start;
             spacing: 8px;
             Rectangle {
-                width: 160px;
-                height: 240px;
+                width: root.compact ? 110px : 160px;
+                height: root.compact ? 165px : 240px;
                 border-radius: 10px;
                 clip: true;
                 background: root.grad-a;
@@ -293,7 +296,7 @@ component Hero inherits Rectangle {
                     }
                 }
                 // As the library card's state pill: only while hovered, centred low on the cover.
-                Rectangle {
+                if !root.preview: Rectangle {
                     y: parent.height * 0.8 - 32px;
                     width: parent.width;
                     height: 32px;
@@ -328,7 +331,7 @@ component Hero inherits Rectangle {
                         }
                     }
                 }
-                Rectangle {
+                if !root.preview: Rectangle {
                     x: parent.width - 38px;
                     y: 10px;
                     width: 28px;
@@ -393,7 +396,33 @@ component Hero inherits Rectangle {
             }
             if root.message == "": VerticalLayout {
                 spacing: 12px;
-                for row in root.fact-rows: Rectangle {
+                if root.compact: VerticalLayout {
+                    spacing: 12px;
+                    for row in root.fact-rows: VerticalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            Text {
+                                text: row.a.label;
+                                color: Theme.mute;
+                                font-size: 12.5px;
+                            }
+                            FactView {
+                                fact: row.a;
+                            }
+                        }
+                        if row.has-b: VerticalLayout {
+                            Text {
+                                text: row.b.label;
+                                color: Theme.mute;
+                                font-size: 12.5px;
+                            }
+                            FactView {
+                                fact: row.b;
+                            }
+                        }
+                    }
+                }
+                for row in (root.compact ? [] : root.fact-rows): Rectangle {
                     height: max(cell-a.preferred-height, cell-b.preferred-height);
                     cell-a := VerticalLayout {
                         x: 0px;
@@ -429,6 +458,7 @@ component Hero inherits Rectangle {
 component Kv inherits VerticalLayout {
     in property <string> label;
     in property <bool> first;
+    in property <length> label-width: 150px;
     if !root.first: Rectangle {
         height: 1px;
         background: Theme.line;
@@ -438,7 +468,7 @@ component Kv inherits VerticalLayout {
         padding-bottom: 12px;
         spacing: 28px;
         Text {
-            width: 150px;
+            width: root.label-width;
             text: root.label;
             color: Theme.text;
             font-size: 14px;
@@ -491,7 +521,7 @@ component BoxActions inherits HorizontalLayout {
 // The look of GameDetail.svelte's `.status`: a mark, what the game's state is and what to do about it, the actions
 // that could change the answer, and under them the offer of newer builds. Tone: 0 none, 1 ready, 2 catch, 3 warn,
 // 4 blocked.
-component StatusBox inherits Rectangle {
+export component StatusBox inherits Rectangle {
     in property <int> tone;
     in property <string> mark;
     in property <string> title;
@@ -679,7 +709,7 @@ component StatusBox inherits Rectangle {
 }
 
 // components/KnownIssue.svelte: the database's problem with a game, where the status box doesn't already say it.
-component KnownIssue inherits Rectangle {
+export component KnownIssue inherits Rectangle {
     in property <string> problem;
     in property <string> fix;
     height: lay.preferred-height;
@@ -861,7 +891,7 @@ component SettingView inherits VerticalLayout {
     }
 }
 
-component SettingList inherits VerticalLayout {
+export component SettingList inherits VerticalLayout {
     in property <[SettingItem]> items;
     in property <bool> busy;
     callback toggled(string, bool);
@@ -871,6 +901,147 @@ component SettingList inherits VerticalLayout {
         first: i == 0;
         toggled => {
             root.toggled(it.title, !it.ticked);
+        }
+    }
+}
+
+// The Overview tab's card. Also drawn by the Profile editor's preview.
+export component AboutCard inherits Card {
+    in property <bool> compact;
+    in property <string> description;
+    in property <string> store-details;
+    in property <string> delisted;
+    in property <string> notes;
+    in property <string> no-notes;
+    in property <[GamePatch]> patches;
+    in property <bool> has-official;
+    in property <bool> has-community;
+    callback patch-clicked(int);
+    property <bool> about-empty: root.description == "" && root.store-details == "" && root.delisted == "" && root.notes == "" && !root.has-official && !root.has-community;
+    VerticalLayout {
+        spacing: 4px;
+        Text {
+            text: "About this entry";
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        Text {
+            text: "From the compatibility database";
+            color: Theme.mute;
+            font-size: 13px;
+        }
+        Rectangle {
+            height: 12px;
+        }
+        if root.about-empty: Text {
+            text: root.no-notes;
+            color: Theme.mute;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+        if root.description != "": Kv {
+            label-width: root.compact ? 90px : 150px;
+            first: true;
+            label: "Description";
+            Text {
+                text: root.description;
+                color: Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+        if root.store-details != "" || root.delisted != "": Kv {
+            label-width: root.compact ? 90px : 150px;
+            first: root.description == "";
+            label: "Store details";
+            if root.store-details != "": Text {
+                text: root.store-details;
+                color: Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            if root.delisted != "": Text {
+                text: root.delisted;
+                color: root.store-details != "" ? Theme.mute : Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+        if root.has-official: Kv {
+            label-width: root.compact ? 90px : 150px;
+            first: root.description == "" && root.store-details == "" && root.delisted == "";
+            label: "Official patches";
+            for p[i] in root.patches: VerticalLayout {
+                if p.official: VerticalLayout {
+                    spacing: 2px;
+                    LinkText {
+                        text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
+                        clicked => {
+                            root.patch-clicked(i);
+                        }
+                    }
+                    if p.description != "": Text {
+                        text: p.description;
+                        color: Theme.text;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        if root.has-community: Kv {
+            label-width: root.compact ? 90px : 150px;
+            first: root.description == "" && root.store-details == "" && root.delisted == "" && !root.has-official;
+            label: "Community patches";
+            for p[i] in root.patches: VerticalLayout {
+                if !p.official: VerticalLayout {
+                    spacing: 2px;
+                    LinkText {
+                        text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
+                        clicked => {
+                            root.patch-clicked(i);
+                        }
+                    }
+                    if p.description != "": Text {
+                        text: p.description;
+                        color: Theme.text;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        if root.notes != "": Kv {
+            label-width: root.compact ? 90px : 150px;
+            first: root.description == "" && root.store-details == "" && root.delisted == "" && !root.has-official && !root.has-community;
+            label: "Notes";
+            Text {
+                text: root.notes;
+                color: Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+export component SourcesCard inherits Card {
+    in property <[GameLink]> sources;
+    callback source-clicked(int);
+    VerticalLayout {
+        spacing: 8px;
+        Text {
+            text: "Sources";
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        for s[i] in root.sources: LinkText {
+            text: s.title;
+            clicked => {
+                root.source-clicked(i);
+            }
         }
     }
 }
@@ -2027,7 +2198,6 @@ export component GamePage inherits Rectangle {
 
     // The height that shows the whole rail under the header (0 when the rail sits under the tabs instead), for the pop-up to size itself by.
     in-out property <length> rail-height: 0px;
-    property <bool> about-empty: root.description == "" && root.store-details == "" && root.delisted == "" && root.notes == "" && !root.has-official && !root.has-community;
 
     VerticalLayout {
         // Page header.
@@ -2132,107 +2302,17 @@ export component GamePage inherits Rectangle {
                             root.active = id;
                         }
                     }
-                    if root.tabs.length > 0 && root.active == "overview": Card {
-                        VerticalLayout {
-                            spacing: 4px;
-                            Text {
-                                text: "About this entry";
-                                color: Theme.text;
-                                font-size: 15px;
-                                font-weight: 600;
-                            }
-                            Text {
-                                text: "From the compatibility database";
-                                color: Theme.mute;
-                                font-size: 13px;
-                            }
-                            Rectangle {
-                                height: 12px;
-                            }
-                            if root.about-empty: Text {
-                                text: root.no-notes;
-                                color: Theme.mute;
-                                font-size: 14px;
-                                wrap: word-wrap;
-                            }
-                            if root.description != "": Kv {
-                                first: true;
-                                label: "Description";
-                                Text {
-                                    text: root.description;
-                                    color: Theme.text;
-                                    font-size: 14px;
-                                    wrap: word-wrap;
-                                }
-                            }
-                            if root.store-details != "" || root.delisted != "": Kv {
-                                first: root.description == "";
-                                label: "Store details";
-                                if root.store-details != "": Text {
-                                    text: root.store-details;
-                                    color: Theme.text;
-                                    font-size: 14px;
-                                    wrap: word-wrap;
-                                }
-                                if root.delisted != "": Text {
-                                    text: root.delisted;
-                                    color: root.store-details != "" ? Theme.mute : Theme.text;
-                                    font-size: 14px;
-                                    wrap: word-wrap;
-                                }
-                            }
-                            if root.has-official: Kv {
-                                first: root.description == "" && root.store-details == "" && root.delisted == "";
-                                label: "Official patches";
-                                for p[i] in root.patches: VerticalLayout {
-                                    if p.official: VerticalLayout {
-                                        spacing: 2px;
-                                        LinkText {
-                                            text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
-                                            clicked => {
-                                                root.patch-clicked(i);
-                                            }
-                                        }
-                                        if p.description != "": Text {
-                                            text: p.description;
-                                            color: Theme.text;
-                                            font-size: 14px;
-                                            wrap: word-wrap;
-                                        }
-                                    }
-                                }
-                            }
-                            if root.has-community: Kv {
-                                first: root.description == "" && root.store-details == "" && root.delisted == "" && !root.has-official;
-                                label: "Community patches";
-                                for p[i] in root.patches: VerticalLayout {
-                                    if !p.official: VerticalLayout {
-                                        spacing: 2px;
-                                        LinkText {
-                                            text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
-                                            clicked => {
-                                                root.patch-clicked(i);
-                                            }
-                                        }
-                                        if p.description != "": Text {
-                                            text: p.description;
-                                            color: Theme.text;
-                                            font-size: 14px;
-                                            wrap: word-wrap;
-                                        }
-                                    }
-                                }
-                            }
-                            if root.notes != "": Kv {
-                                first: root.description == "" && root.store-details == "" && root.delisted == "" && !root.has-official && !root.has-community;
-                                label: "Notes";
-                                Text {
-                                    text: root.notes;
-                                    color: Theme.text;
-                                    font-size: 14px;
-                                    wrap: word-wrap;
-                                }
-                            }
+                    if root.tabs.length > 0 && root.active == "overview": AboutCard {
+                        description: root.description;
+                        store-details: root.store-details;
+                        delisted: root.delisted;
+                        notes: root.notes;
+                        no-notes: root.no-notes;
+                        patches: root.patches;
+                        has-official: root.has-official;
+                        has-community: root.has-community;
+                        patch-clicked(i) => {
+                            root.patch-clicked(i);
                         }
                     }
                     if root.tabs.length > 0 && root.active == "restore": VerticalLayout {
@@ -2493,21 +2573,10 @@ export component GamePage inherits Rectangle {
                             }
                         }
                     }
-                    if root.tabs.length > 0 && root.active == "sources": Card {
-                        VerticalLayout {
-                            spacing: 8px;
-                            Text {
-                                text: "Sources";
-                                color: Theme.text;
-                                font-size: 15px;
-                                font-weight: 600;
-                            }
-                            for s[i] in root.sources: LinkText {
-                                text: s.title;
-                                clicked => {
-                                    root.source-clicked(i);
-                                }
-                            }
+                    if root.tabs.length > 0 && root.active == "sources": SourcesCard {
+                        sources: root.sources;
+                        source-clicked(i) => {
+                            root.source-clicked(i);
                         }
                     }
                     if !root.wide: Rail {

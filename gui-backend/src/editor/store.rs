@@ -263,7 +263,7 @@ pub fn load(home: &Home, folder: &str, id: &str) -> Result<Value, String> {
 }
 
 /// The game as it will be written: no `id`, in canonical form.
-fn rendered(game: &Value) -> String {
+pub fn rendered(game: &Value) -> String {
     let mut g = game.clone();
     if let Some(o) = g.as_object_mut() {
         o.shift_remove("id");

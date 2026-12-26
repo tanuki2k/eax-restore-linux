@@ -64,10 +64,6 @@ struct Open {
     adding: String,
     /// Why Browse for marker files couldn't use what was picked.
     browse_error: String,
-    /// The JSON view is showing: its text, and why the form can't open from it yet.
-    json: bool,
-    json_text: String,
-    json_error: String,
     /// The build tools are there to move the profile between the database and drafts.
     can_move: bool,
     /// An OpenAL Soft value changed, so "checked in the game" was cleared.
@@ -224,20 +220,9 @@ fn show(a: &App, rows: bool) {
         );
         a.set_ed_form_draft(o.folder == "drafts");
         a.set_ed_form_file(format!("{}.json", o.id).into());
-        a.set_ed_form_view_json(o.json);
-        a.set_ed_form_json_error(o.json_error.clone().into());
-        let dirty = if o.json {
-            serde_json::from_str::<Value>(&o.json_text)
-                .map_or(true, |v| ed_form::unsaved(&v, &o.saved))
-        } else {
-            ed_form::unsaved(&o.game, &o.saved)
-        };
+        let dirty = ed_form::unsaved(&o.game, &o.saved);
         a.set_ed_form_dirty(dirty);
-        let count = if o.json {
-            0
-        } else {
-            ed_form::unsaved_count(&o.game, &o.saved)
-        };
+        let count = ed_form::unsaved_count(&o.game, &o.saved);
         a.set_ed_form_unsaved(
             if count > 0 {
                 format!("{count} unsaved")
@@ -409,6 +394,7 @@ fn show(a: &App, rows: bool) {
                     .collect::<Vec<_>>(),
             )));
         }
+        crate::preview::refresh(a, &o.folder, &o.id, &o.game);
     });
 }
 
@@ -470,9 +456,6 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         crows_for: String::new(),
                         adding: String::new(),
                         browse_error: String::new(),
-                        json: false,
-                        json_text: String::new(),
-                        json_error: String::new(),
                         can_move,
                         cleared: false,
                         tab: 0,
@@ -1158,14 +1141,8 @@ fn save(weak: slint::Weak<App>, then_leave: bool) {
                 }
                 Ok(saved) => {
                     // Saved either way (a draft may be unfinished); what is still wrong stays listed.
-                    let text = saved.json.clone();
                     with_open(|o| {
                         if let Ok(v) = serde_json::from_str::<Value>(&saved.json) {
-                            // The JSON view's text is what was written, and the form follows it.
-                            if o.json {
-                                o.game = v.clone();
-                                o.json_text = saved.json.clone();
-                            }
                             o.saved = v;
                         }
                         o.problems = saved.errors.clone();
@@ -1191,9 +1168,6 @@ fn save(weak: slint::Weak<App>, then_leave: bool) {
                                 .collect(),
                         );
                     }
-                    if a.get_ed_form_view_json() {
-                        a.set_ed_form_json(text.into());
-                    }
                     a.set_ed_form_note("Saved".into());
                     show(&a, false);
                     let weak = a.as_weak();
@@ -1213,37 +1187,14 @@ fn save(weak: slint::Weak<App>, then_leave: bool) {
     });
 }
 
-/// What would be written now, from whichever view shows; the JSON view has to parse first.
+/// What would be written now.
 fn candidate() -> Option<(String, String, Value)> {
-    with_open(|o| {
-        let game = if o.json {
-            match serde_json::from_str::<Value>(&o.json_text) {
-                Ok(v) if v.is_object() => v,
-                Ok(_) => {
-                    o.json_error = NOT_OBJECT.into();
-                    return None;
-                }
-                Err(e) => {
-                    o.json_error = format!("This isn't valid JSON yet: {e}");
-                    return None;
-                }
-            }
-        } else {
-            ed_form::prune(&o.game)
-        };
-        Some((o.folder.clone(), o.id.clone(), game))
-    })
-    .flatten()
+    with_open(|o| (o.folder.clone(), o.id.clone(), ed_form::prune(&o.game)))
 }
-
-const NOT_OBJECT: &str = "A game profile has to be a JSON object.";
 
 /// Opens the pop-up listing what writing the file would change.
 fn ask_write(weak: slint::Weak<App>) {
     let Some((folder, id, game)) = candidate() else {
-        if let Some(a) = weak.upgrade() {
-            show(&a, false);
-        }
         return;
     };
     std::thread::spawn(move || {
@@ -1294,53 +1245,6 @@ fn ask_write(weak: slint::Weak<App>) {
     });
 }
 
-/// Switching between the form and the JSON view, each starting from the other's current text.
-fn switch_view(a: &App, json: bool) {
-    let blocked = with_open(|o| {
-        if o.json == json {
-            return None;
-        }
-        if json {
-            o.json_text =
-                serde_json::to_string_pretty(&ed_form::prune(&o.game)).unwrap_or_default();
-            o.json_error.clear();
-            o.json = true;
-            return None;
-        }
-        match serde_json::from_str::<Value>(&o.json_text) {
-            Ok(v) if v.is_object() => {
-                o.game = v;
-                o.crows_for.clear();
-                o.json_error.clear();
-                o.json = false;
-                None
-            }
-            Ok(_) => Some(NOT_OBJECT.to_string()),
-            Err(e) => Some(e.to_string()),
-        }
-    })
-    .flatten();
-    if let Some(why) = blocked {
-        let line = if why == NOT_OBJECT {
-            why
-        } else {
-            format!("The JSON has a problem ({why}), so the form can't open until it's fixed.")
-        };
-        with_open(|o| o.json_error = line);
-        show(a, false);
-        return;
-    }
-    if json {
-        if let Some(t) = with_open(|o| o.json_text.clone()) {
-            a.set_ed_form_json(t.into());
-        }
-    }
-    show(a, true);
-    if !json {
-        check(a.as_weak(), 0);
-    }
-}
-
 /// The editor's error pop-up: a title, an optional line above, and one row per problem. A row with a
 /// `folder/id` key gets an Open button, unless that would drop edits that aren't written.
 pub fn alert(a: &App, title: &str, intro: &str, rows: Vec<(String, String)>) {
@@ -1379,30 +1283,6 @@ pub fn install(app: &App) {
             }
         }
     });
-    app.on_ed_form_view_picked({
-        let weak = app.as_weak();
-        move |i| {
-            if let Some(a) = weak.upgrade() {
-                switch_view(&a, i == 1);
-            }
-        }
-    });
-    app.on_ed_form_json_edited({
-        let weak = app.as_weak();
-        move |t| {
-            with_open(|o| {
-                o.json_text = t.to_string();
-                o.json_error = match serde_json::from_str::<Value>(&o.json_text) {
-                    Ok(_) => String::new(),
-                    Err(e) => format!("This isn't valid JSON yet: {e}"),
-                };
-            });
-            if let Some(a) = weak.upgrade() {
-                a.set_ed_form_note("".into());
-                show(&a, false);
-            }
-        }
-    });
     app.on_ed_form_ask_write({
         let weak = app.as_weak();
         move || ask_write(weak.clone())
@@ -1421,14 +1301,9 @@ pub fn install(app: &App) {
         move || {
             with_open(|o| {
                 o.game = o.saved.clone();
-                o.json_text = serde_json::to_string_pretty(&o.saved).unwrap_or_default();
-                o.json_error.clear();
                 o.crows_for.clear();
             });
             if let Some(a) = weak.upgrade() {
-                if let Some(t) = with_open(|o| o.json_text.clone()) {
-                    a.set_ed_form_json(t.into());
-                }
                 show(&a, true);
                 check(a.as_weak(), 0);
             }
