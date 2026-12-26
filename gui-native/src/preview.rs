@@ -56,7 +56,7 @@ impl State {
             State::Rollback => "Rollback needed",
             State::RolledBack => "Rolled back",
             State::Cant => "Can't install",
-            State::Done => "EAX set up",
+            State::Done => "EAX restored",
             State::Newer => "Newer builds available",
             State::Failed => "Check failed",
             State::NoEax => "No EAX",
@@ -151,18 +151,13 @@ pub fn states(c: &Copy) -> Vec<State> {
     .collect()
 }
 
-/// The chosen state if this copy can be in it, else the plain one.
+/// The chosen state if this copy can be in it, else the default.
 pub fn pick(c: &Copy, wanted: State) -> State {
     let all = states(c);
-    if all.contains(&wanted) {
-        wanted
-    } else if all.contains(&State::Ready) {
-        State::Ready
-    } else if all.contains(&State::Rollback) {
-        State::Rollback
-    } else {
-        all[0]
-    }
+    [wanted, State::Done]
+        .into_iter()
+        .find(|x| all.contains(x))
+        .unwrap_or(all[0])
 }
 
 /// The status card for a state, and whether this is the rolled-back build.
@@ -275,7 +270,7 @@ thread_local! {
         id: String::new(),
         profile: Value::Null,
         store: "steam",
-        state: State::Ready,
+        state: State::Done,
         last: None,
         json: (String::new(), 0),
     }) };
@@ -287,7 +282,7 @@ pub fn refresh(a: &App, folder: &str, id: &str, profile: &Value) {
         let mut s = s.borrow_mut();
         if s.folder != folder || s.id != id {
             s.store = "steam";
-            s.state = State::Ready;
+            s.state = State::Done;
             s.last = None;
             a.global::<Preview>().set_tab("overview".into());
             a.global::<Preview>().set_narrow_open(false);
@@ -641,9 +636,9 @@ mod tests {
         assert!(!states(&gog).contains(&State::Rollback));
         assert_eq!(title(&gog, State::Ready), "Ready to install, with a catch");
         assert_eq!(states(&side), [State::NoEax]);
-        assert_eq!(pick(&gog, State::Rollback), State::Ready);
+        assert_eq!(pick(&gog, State::Rollback), State::Done);
         assert!(!states(&steam).contains(&State::Ready));
-        assert_eq!(pick(&steam, State::Ready), State::Rollback);
+        assert_eq!(pick(&steam, State::Ready), State::Done);
         assert_eq!(pick(&side, State::Ready), State::NoEax);
         assert_eq!(side.detail.store.as_deref(), Some("non_store"));
     }
