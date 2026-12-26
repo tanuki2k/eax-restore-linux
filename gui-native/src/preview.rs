@@ -536,6 +536,14 @@ pub fn install(a: &App) {
         crate::save_str(&file, "editor_panel", if open { "shown" } else { "hidden" });
     });
     let weak = a.as_weak();
+    p.on_change_cover(move || {
+        let (folder, id) = SHOWN.with(|s| {
+            let s = s.borrow();
+            (s.folder.clone(), s.id.clone())
+        });
+        crate::open_ed_picker(weak.clone(), folder, id);
+    });
+    let weak = a.as_weak();
     p.on_store_picked(move |i| {
         let Some(a) = weak.upgrade() else { return };
         SHOWN.with(|s| {

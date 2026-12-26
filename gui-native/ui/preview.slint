@@ -22,6 +22,7 @@ export global Preview {
     // How many characters fit across the card; the lines are wrapped to it.
     in-out property <int> json-columns;
     callback json-resized();
+    callback change-cover();
     // False while there is nothing to draw.
     in property <bool> ready;
     in property <string> note;
@@ -186,6 +187,9 @@ export component PreviewPanel inherits Rectangle {
                         spacing: 14px;
                         Hero {
                             preview: true;
+                            cover-clicked => {
+                                Preview.change-cover();
+                            }
                             compact: root.compact;
                             name: Preview.name;
                             via: Preview.via;

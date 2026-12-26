@@ -251,7 +251,7 @@ export component Hero inherits Rectangle {
     in property <string> message;
     callback star-clicked();
     callback cover-clicked();
-    // The editor's preview: no star or Change cover, and a smaller cover with one fact a row when slim.
+    // The editor's preview: no star, and a smaller cover with one fact a row when slim.
     in property <bool> preview;
     in property <bool> compact;
     height: max(cover-col.preferred-height, info.preferred-height) + 40px;
@@ -266,8 +266,8 @@ export component Hero inherits Rectangle {
             alignment: start;
             spacing: 8px;
             Rectangle {
-                width: root.compact ? 110px : 160px;
-                height: root.compact ? 165px : 240px;
+                width: root.compact ? 128px : 160px;
+                height: root.compact ? 192px : 240px;
                 border-radius: 10px;
                 clip: true;
                 background: root.grad-a;
@@ -313,12 +313,13 @@ export component Hero inherits Rectangle {
                         y: (parent.height - self.height) / 2;
                     }
                 }
-                // As the library card's state pill: only while hovered, centred low on the cover.
-                if !root.preview: Rectangle {
+                // As the library card's state pill: only while hovered, centred low on the cover. The editor's
+                // preview draws it as the grid does, with an icon and a brass edge.
+                Rectangle {
                     y: parent.height * 0.8 - 32px;
                     width: parent.width;
                     height: 32px;
-                    opacity: cover-hover.has-hover || pill-ta.has-hover ? 1 : 0;
+                    opacity: cover-hover.has-hover || pill-ta.has-hover || pill-fs.has-focus ? 1 : 0;
                     animate opacity { duration: 160ms; }
                     HorizontalLayout {
                         alignment: center;
@@ -326,11 +327,19 @@ export component Hero inherits Rectangle {
                             height: 32px;
                             border-radius: 16px;
                             border-width: 1px;
-                            border-color: Theme.line-strong;
+                            border-color: root.preview ? Theme.brass-line : Theme.line-strong;
                             background: Theme.overlay.with-alpha(0.92);
                             HorizontalLayout {
-                                padding-left: 14px;
-                                padding-right: 14px;
+                                padding-left: root.preview ? 11px : 14px;
+                                padding-right: root.preview ? 12px : 14px;
+                                spacing: 7px;
+                                if root.preview: Ico {
+                                    d: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01";
+                                    size: 14px;
+                                    weight: 1.8;
+                                    color: Theme.brass;
+                                    y: (parent.height - self.height) / 2;
+                                }
                                 Text {
                                     text: "Change cover";
                                     color: Theme.text;
@@ -345,6 +354,22 @@ export component Hero inherits Rectangle {
                                 clicked => {
                                     root.cover-clicked();
                                 }
+                            }
+                            // The only way to it in the editor, so the keyboard reaches it there too.
+                            pill-fs := FocusScope {
+                                focus-on-click: false;
+                                enabled: root.preview && Locks.top <= 1;
+                                key-pressed(e) => {
+                                    if (e.text == " " || e.text == Key.Return) {
+                                        root.cover-clicked();
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                            }
+                            KeyRing {
+                                shown: pill-fs.has-focus;
+                                radius: 16px;
                             }
                         }
                     }

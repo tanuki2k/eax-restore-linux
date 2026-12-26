@@ -1036,8 +1036,6 @@ pub fn fill_row(busy: bool, error: &str) -> Row {
     let mut r = Row::new(Kind::Action);
     r.path = "/fill".into();
     r.value = "fill".into();
-    // The second button beside it: the profile's cover, chosen from SteamGridDB.
-    r.value2 = "Change cover".into();
     r.label = if busy {
         "Looking on PCGamingWiki…"
     } else {
@@ -3494,15 +3492,6 @@ mod tests {
         assert_eq!(typed(&p(&["stores", "steam", "id"]), " 77 "), json!(77));
         assert_eq!(typed(&p(&["stores", "steam", "id"]), "x7"), json!("x7"));
         assert_eq!(typed(&p(&["name"]), "77"), json!("77"));
-    }
-
-    #[test]
-    fn the_fill_button_carries_the_change_cover_button_beside_it() {
-        let r = fill_row(false, "");
-        assert_eq!(
-            (r.value.as_str(), r.value2.as_str()),
-            ("fill", "Change cover")
-        );
     }
 
     #[test]

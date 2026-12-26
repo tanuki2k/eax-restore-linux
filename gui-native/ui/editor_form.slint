@@ -1031,12 +1031,6 @@ component FormRowView inherits Rectangle {
                         root.choose(root.r.path, root.r.value);
                     }
                 }
-                if root.r.value2 != "": Btn {
-                    text: root.r.value2;
-                    clicked => {
-                        root.choose("/cover", "cover");
-                    }
-                }
             }
             if root.r.error != "": Text {
                 text: root.r.error;
