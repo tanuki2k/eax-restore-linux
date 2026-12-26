@@ -23,7 +23,7 @@
 {/snippet}
 
 <aside>
-  <div class="brand"><i></i><span class="lbl">{strings.app}</span></div>
+  <div class="brand"><Icon name="speaker" size={26} /><span class="lbl">{strings.app}</span></div>
   <nav>
     {#each items as item (item.id)}{@render entry(item)}{/each}
   </nav>
@@ -50,20 +50,7 @@
     font-size: 15px;
     font-weight: 600;
   }
-  .brand i {
-    position: relative;
-    width: 26px;
-    height: 26px;
-    border-radius: var(--r-btn);
-    background: conic-gradient(from 200deg, var(--brass), color-mix(in srgb, var(--brass) 60%, var(--bg)), var(--brass));
-  }
-  .brand i::after {
-    content: "";
-    position: absolute;
-    inset: 8px;
-    border-radius: 50%;
-    background: var(--sidebar);
-  }
+  .brand :global(svg) { color: var(--brass); }
   .bottom { display: grid; gap: 8px; margin-top: auto; }
   .foot { padding: 12px 10px 0; border-top: 1px solid var(--line); color: var(--mute); font-size: var(--fs-small); }
   .foot b { color: var(--text); font-weight: 500; }

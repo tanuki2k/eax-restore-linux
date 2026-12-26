@@ -222,7 +222,7 @@ pub fn install(
         std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))
             .and_then(|()| std::fs::rename(&tmp, &target.path))
             .map_err(|_| {
-                "Couldn't replace EAXhumed's file. Check that its folder isn't read-only, then try again."
+                "Couldn't replace EAX Restore's file. Check that its folder isn't read-only, then try again."
                     .to_string()
             })
     })();

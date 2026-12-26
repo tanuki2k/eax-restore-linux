@@ -31,7 +31,7 @@ These pages cover [eax-restore-linux](https://github.com/tanuki2k/eax-restore-li
 
 | Page | What's in it |
 | --- | --- |
-| [EAXhumed](gui.md) | How to get the app, what it does and how to build it |
+| [EAX Restore desktop app](gui.md) | How to get the app, what it does and how to build it |
 
 ## The project
 

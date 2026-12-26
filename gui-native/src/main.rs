@@ -3311,7 +3311,7 @@ fn apply_editor(a: &App, enabled: bool, clone: &str) {
 
 fn show_welcome(a: &App) {
     let (id, label) = identity();
-    a.set_welcome_title("Welcome to EAXhumed".into());
+    a.set_welcome_title("Welcome to EAX Restore".into());
     a.set_welcome_label(label.into());
     let notes = welcome::lines(include_str!(concat!(env!("OUT_DIR"), "/notes.md")));
     // The release page only exists for a build that has notes, so a development build gets no link.
@@ -3647,8 +3647,8 @@ fn wire_settings(app: &App, home: &Path) {
     app.set_build(build.clone().unwrap_or_default().into());
     app.set_version(
         build
-            .map_or("EAXhumed (native preview)".into(), |b| {
-                format!("EAXhumed {b} (native preview)")
+            .map_or("EAX Restore (native preview)".into(), |b| {
+                format!("EAX Restore {b} (native preview)")
             })
             .into(),
     );
@@ -5129,7 +5129,7 @@ mod tests {
 
     fn scratch(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("eaxhumed-native-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("eax-restore-native-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("gui.json")

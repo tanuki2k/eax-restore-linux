@@ -16,7 +16,7 @@ The wiki has two short tutorials, one for installing the fix and one for adding 
 
 ## A desktop app alongside the script
 
-[EAXhumed](gui.md), the desktop app, is an early preview built from the `dev` branch. You can browse your games, install the fix, change its settings and uninstall it, and write game profiles and send them in. It's a separate download, and it isn't part of a stable release yet.
+[EAX Restore](gui.md), the desktop app, is an early preview built from the `dev` branch. You can browse your games, install the fix, change its settings and uninstall it, and write game profiles and send them in. It's a separate download, and it isn't part of a stable release yet.
 
 The next steps are testing it against more real installs, redesigning the profile editor's preview of a profile, and giving it its own stable release.
 

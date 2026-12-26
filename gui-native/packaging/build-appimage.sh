@@ -14,9 +14,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 appdir=$work/AppDir
-docs=$appdir/usr/share/doc/eaxhumed-native
+docs=$appdir/usr/share/doc/eax-restore-native
 
-install -Dm755 "$bin" "$appdir/usr/bin/eaxhumed-native"
+install -Dm755 "$bin" "$appdir/usr/bin/eax-restore-native"
 install -Dm644 "$here/../../LICENSE" "$docs/LICENSE"
 for f in NOTICE Slint-Royalty-free-2.0.md IBM-Plex-OFL.txt; do
   install -Dm644 "$here/$f" "$docs/$f"
@@ -25,9 +25,9 @@ done
 mkdir -p "$out"
 cd "$out"
 # NO_STRIP: the strip inside linuxdeploy fails on libraries built with RELR sections (newer distros), and only a few small ones are bundled.
-PATH="$TOOLS:$PATH" ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=1 LDAI_OUTPUT=EAXhumed-native-x86_64.AppImage \
+PATH="$TOOLS:$PATH" ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=1 LDAI_OUTPUT=EAX-Restore-native-x86_64.AppImage \
   "$TOOLS/linuxdeploy" --appdir "$appdir" \
-  --executable "$appdir/usr/bin/eaxhumed-native" \
-  --desktop-file "$here/eaxhumed-native.desktop" \
-  --icon-file "$here/eaxhumed-native.png" \
+  --executable "$appdir/usr/bin/eax-restore-native" \
+  --desktop-file "$here/eax-restore-native.desktop" \
+  --icon-file "$here/eax-restore-native.png" \
   --output appimage

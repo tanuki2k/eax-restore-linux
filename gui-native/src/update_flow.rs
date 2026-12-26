@@ -118,7 +118,7 @@ pub fn install(app: &App) {
                             &a,
                             FAILED,
                             "",
-                            "Couldn't restart EAXhumed. Open it again yourself to use the new version.",
+                            "Couldn't restart EAX Restore. Open it again yourself to use the new version.",
                             0.0,
                         );
                     }

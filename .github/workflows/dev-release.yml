@@ -229,7 +229,7 @@ jobs:
         if: needs.plan.outputs.publish == 'true'
         run: |
           mkdir -p dist
-          cp "$RUNNER_TEMP/appimage/EAXhumed-native-x86_64.AppImage" dist/eax-restore-linux-gui-x86_64.AppImage
+          cp "$RUNNER_TEMP/appimage/EAX-Restore-native-x86_64.AppImage" dist/eax-restore-linux-gui-x86_64.AppImage
           (cd dist && sha256sum eax-restore-linux-gui-x86_64.AppImage > eax-restore-linux-gui-x86_64.AppImage.sha256)
           # The same app without the AppImage wrapper, for a PC that already has the libraries it links.
           cp gui-native/target/release/gui-native dist/eax-restore-linux-gui-x86_64

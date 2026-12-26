@@ -704,7 +704,8 @@ pub fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
         .stdin(std::process::Stdio::null())
         .spawn()
         .map_err(|_| {
-            "Couldn't restart EAXhumed. Open it again yourself to use the new version.".to_string()
+            "Couldn't restart EAX Restore. Open it again yourself to use the new version."
+                .to_string()
         })?;
     app.exit(0);
     Ok(())

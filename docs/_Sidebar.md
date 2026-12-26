@@ -17,7 +17,7 @@ Tutorials
 * [Add a game](tutorials/add-a-game.md)
 
 The desktop app
-* [EAXhumed](gui.md)
+* [EAX Restore desktop app](gui.md)
 
 The project
 * [Roadmap](roadmap.md)

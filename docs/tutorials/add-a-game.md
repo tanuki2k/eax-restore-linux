@@ -2,7 +2,7 @@
 
 This tutorial adds a game to the database. You'll write its entry in the desktop app's [profile editor](../database/profile-editor.md), test it with the script, and send it in.
 
-You need [EAXhumed](../gui.md), the desktop app, a clone of this repository, `jq` and `curl`, and the game installed through Steam or Heroic. If you haven't run the script yet, do [Your first install](first-install.md) first so you know what a profile is for.
+You need [EAX Restore](../gui.md), the desktop app, a clone of this repository, `jq` and `curl`, and the game installed through Steam or Heroic. If you haven't run the script yet, do [Your first install](first-install.md) first so you know what a profile is for.
 
 ## 1. Check the game isn't there
 

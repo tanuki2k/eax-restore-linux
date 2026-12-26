@@ -135,7 +135,7 @@ pub fn send(
     let database = raw("game-database.json")?;
     static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "eaxhumed-submit-{}-{}-{}",
+        "eax-restore-submit-{}-{}-{}",
         std::process::id(),
         j.stamp,
         COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)

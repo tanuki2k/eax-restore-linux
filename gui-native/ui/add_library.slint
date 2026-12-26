@@ -60,7 +60,7 @@ export component LibAddDialog inherits EdModal {
                     }
                     for p in [
                         { q: "Bought it on Steam or GOG?", a: "You don't need to add it here. Install it with Steam, or with Heroic or Irori for GOG games. Then refresh your Library." },
-                        { q: "Not sold on Steam or GOG?", a: "Maybe you own a physical copy or a digital backup. Add it to a launcher first. If EAXhumed knows the game, it appears in your Library. If not, select Next." },
+                        { q: "Not sold on Steam or GOG?", a: "Maybe you own a physical copy or a digital backup. Add it to a launcher first. If EAX Restore knows the game, it appears in your Library. If not, select Next." },
                     ]: VerticalLayout {
                         spacing: 2px;
                         Text {
@@ -87,7 +87,7 @@ export component LibAddDialog inherits EdModal {
             }
         }
         if root.step == 1: Text {
-            text: "Select a game to add it. These are your sideloaded games that aren't in EAXhumed's compatibility database.";
+            text: "Select a game to add it. These are your sideloaded games that aren't in EAX Restore's compatibility database.";
             color: Theme.text;
             font-size: 14px;
             wrap: word-wrap;

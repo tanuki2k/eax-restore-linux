@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "EAXhumed",
+  "productName": "EAX Restore",
   "version": "1.0.0",
   "identifier": "io.github.tanuki2k.eax-restore",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "create": false,
-        "title": "EAXhumed",
+        "title": "EAX Restore",
         "width": 1280,
         "height": 800,
         "minWidth": 960,

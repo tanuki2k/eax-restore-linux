@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=EAXhumed (native preview)
+Name=EAX Restore (native preview)
 Comment=Restore EAX 3D audio in classic Windows games on Linux
-Exec=eaxhumed-native
-Icon=eaxhumed-native
+Exec=eax-restore-native
+Icon=eax-restore-native
 Categories=Utility;
 Terminal=false

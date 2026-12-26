@@ -1,6 +1,6 @@
 # The profile editor
 
-The profile editor is part of [EAXhumed](../gui.md), the desktop app. It edits the game files in `data/games/` and `data/drafts/` through forms, so you don't have to type JSON, and it checks what you write as you go. To work through adding a game from start to finish, follow the [Add a game tutorial](../tutorials/add-a-game.md).
+The profile editor is part of [EAX Restore](../gui.md), the desktop app. It edits the game files in `data/games/` and `data/drafts/` through forms, so you don't have to type JSON, and it checks what you write as you go. To work through adding a game from start to finish, follow the [Add a game tutorial](../tutorials/add-a-game.md).
 
 ## Turning it on
 

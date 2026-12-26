@@ -41,7 +41,7 @@ pub fn body(
 ) -> String {
     let name = game.get("name").and_then(Value::as_str).unwrap_or(id);
     let mut out = format!(
-        "{} the profile for **{name}** (`{id}`), sent from EAXhumed.\n\n",
+        "{} the profile for **{name}** (`{id}`), sent from EAX Restore.\n\n",
         if replaced { "Updates" } else { "Adds" }
     );
     let ids = store_ids(game);
@@ -111,7 +111,7 @@ mod tests {
             false,
             false,
         );
-        assert!(b.contains("Adds the profile for **Quake 4** (`quake-4`), sent from EAXhumed."));
+        assert!(b.contains("Adds the profile for **Quake 4** (`quake-4`), sent from EAX Restore."));
         assert!(b.contains("Store IDs: steam 2210, gog 1"));
         assert!(b.contains("Tried it twice."));
         assert!(b.contains("- [x] Checked on my own install"));

@@ -402,9 +402,9 @@ component UpdateBanner inherits Rectangle {
                 color: Theme.text;
                 font-size: 14px;
                 text: root.shown == 2 ? "Downloading " + root.label + "…"
-                    : root.shown == 3 ? root.label + " is installed. Restart EAXhumed to use it."
+                    : root.shown == 3 ? root.label + " is installed. Restart EAX Restore to use it."
                     : root.shown == 4 ? "Couldn't update. Your current version is unchanged."
-                    : "A newer version of EAXhumed is out.";
+                    : "A newer version of EAX Restore is out.";
             }
             Text {
                 vertical-alignment: center;
@@ -1819,7 +1819,7 @@ component EdChips inherits HorizontalLayout {
 }
 
 export component App inherits Window {
-    title: "EAXhumed";
+    title: "EAX Restore";
     preferred-width: 1280px;
     preferred-height: 820px;
     // As tauri.conf.json: the web window can't go below 960 by 600.
@@ -2476,25 +2476,16 @@ export component App inherits Window {
                     padding-left: root.rail ? 0px : 10px;
                     spacing: 10px;
                     alignment: root.rail ? center : start;
-                    Rectangle {
+                    Ico {
                         y: 0px;
-                        width: 26px;
-                        height: 26px;
-                        border-radius: 8px;
-                        background: @conic-gradient(#866f38 0deg, #7e6936 20deg, #c8a24a 200deg, #866f38 360deg);
-                        Rectangle {
-                            x: 8px;
-                            y: 8px;
-                            width: 10px;
-                            height: 10px;
-                            border-radius: 5px;
-                            background: Theme.sidebar;
-                        }
+                        size: 26px;
+                        d: "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11";
+                        color: Theme.brass;
                     }
                     if !root.rail: Text {
                         y: 0px;
                         height: 26px;
-                        text: "EAXhumed";
+                        text: "EAX Restore";
                         color: Theme.text;
                         font-size: 15px;
                         font-weight: 600;

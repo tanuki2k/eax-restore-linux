@@ -2,7 +2,7 @@
 // in one place. Sentence case; Australian spelling.
 
 export const strings = {
-  app: "EAXhumed",
+  app: "EAX Restore",
   nav: { library: "Library", tools: "Tools", editor: "Profile editor", settings: "Settings", build: "Build" },
   rating: {
     verified: "Verified",
@@ -1127,13 +1127,13 @@ export const artwork = {
 } as const;
 
 export const updateBanner = {
-  text: "A newer version of EAXhumed is out.",
+  text: "A newer version of EAX Restore is out.",
   open: "Open the releases page",
   dismiss: "Dismiss",
   install: "Update now",
   cancel: "Cancel",
   downloading: (label: string) => `Downloading ${label}…`,
-  ready: (label: string) => `${label} is installed. Restart EAXhumed to use it.`,
+  ready: (label: string) => `${label} is installed. Restart EAX Restore to use it.`,
   restart: "Restart now",
   later: "Later",
   failed: "Couldn't update. Your current version is unchanged.",

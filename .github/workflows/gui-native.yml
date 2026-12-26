@@ -93,6 +93,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: EAXhumed-native-x86_64.AppImage
-          path: ${{ runner.temp }}/appimage/EAXhumed-native-x86_64.AppImage
+          name: EAX-Restore-native-x86_64.AppImage
+          path: ${{ runner.temp }}/appimage/EAX-Restore-native-x86_64.AppImage
           retention-days: 14
