@@ -40,7 +40,9 @@ for f in sorted(os.listdir(out)):
     for link in re.findall(r"(?<!!)\]\(([^)\s]+)\)", text):
         if re.match(r"(https?:|mailto:|#)", link):
             continue
-        if link.split("#")[0] not in pages:
+        target = link.split("#")[0]
+        # Images are linked too, and only need to have been copied across.
+        if target not in pages and not os.path.isfile(os.path.join(out, target)):
             bad.append(f"{f}: {link}")
 print("\n".join(bad))
 sys.exit(1 if bad else 0)
