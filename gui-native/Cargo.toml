@@ -1,6 +1,6 @@
 [package]
 name = "gui-native"
-version = "0.0.0"
+version = "1.0.0"
 edition = "2021"
 publish = false
 description = "The native Slint front end: Library, Profile editor and Settings so far, on the real core/"
