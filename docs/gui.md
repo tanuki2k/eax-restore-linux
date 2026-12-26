@@ -2,7 +2,7 @@
 
 EAXhumed is the desktop app for this project. It does the script's job in a window: it finds the classic games on your PC and restores their EAX sound. It's an early preview and isn't part of a stable release yet.
 
-![EAXhumed's Library, showing games as cover cards with their store, release year, audio API and EAX versions](https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/main/docs/images/app/library.png)
+![EAXhumed's Library, showing games as cover cards with their store, release year, audio API and EAX versions](images/app/library.png)
 
 ## Get it
 
