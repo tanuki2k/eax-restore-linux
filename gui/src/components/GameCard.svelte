@@ -135,7 +135,8 @@
      before its picture is a blank cover for a frame. A relative offset moves nothing else in the grid. */
   /* The card rises 2px, which would leave the strip under its bottom edge unhovered and make the hover flicker there, so an invisible strip holds it. */
   .card::after { content: ""; position: absolute; right: 0; bottom: -3px; left: 0; height: 3px; }
-  .card:hover { top: -2px; background: var(--brass); box-shadow: 0 0 0 1px var(--brass), 0 10px 22px -10px #000c; }
+  /* The extra pixel is an outline drawn half over the card's own edge (offset -1px), not a ring that starts where the card ends: two antialiased edges that merely touch leave a dark seam on the rounded corners. */
+  .card:hover { top: -2px; background: var(--brass); outline: 2px solid var(--brass); outline-offset: -1px; box-shadow: 0 10px 22px -10px #000c; }
   .row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .open { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; cursor: pointer; }
   /* A column that fills the card, so the Editor's badges sit on the bottom edge whether or not there's a year line above them. */
@@ -187,6 +188,6 @@
   .status.cant_install b { --c: var(--red); --cl: var(--red-line); }
   /* Needs a rebuild: the loudest frame, thicker than the rest, and it keeps its colour under the pointer. */
   .card.attention { background: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
-  .card.attention:hover { background: var(--warn); box-shadow: 0 0 0 1px var(--warn), 0 10px 22px -10px #000c; }
+  .card.attention:hover { background: var(--warn); outline-color: var(--warn); box-shadow: 0 0 0 1px var(--warn), 0 10px 22px -10px #000c; }
   @media (max-width: 1100px) { .wide { display: none; } }
 </style>
