@@ -20,6 +20,9 @@ export global Preview {
     // 0 the Library's page, 1 the file.
     in-out property <int> view;
     in property <[JsonLine]> json;
+    // How many characters fit across the card; the lines are wrapped to it.
+    in-out property <int> json-columns;
+    callback json-resized();
     // False while there is nothing to draw.
     in property <bool> ready;
     in property <string> note;
@@ -68,6 +71,22 @@ export global Preview {
 
 export component PreviewPanel inherits Rectangle {
     property <bool> compact: self.width < 600px;
+    // 12px outside the card and 20px inside it, each side.
+    property <int> columns: floor((self.width - 64px) / (probe.preferred-width / 10));
+    changed columns => {
+        Preview.json-columns = self.columns;
+        Preview.json-resized();
+    }
+    init => {
+        Preview.json-columns = self.columns;
+        Preview.json-resized();
+    }
+    probe := Text {
+        text: "0000000000";
+        font-family: Theme.mono;
+        font-size: 12.5px;
+        visible: false;
+    }
     background: Theme.sidebar;
     clip: true;
     VerticalLayout {
@@ -215,25 +234,30 @@ export component PreviewPanel inherits Rectangle {
                 }
             }
         }
-        // Read-only, a row for each line of the file. It scrolls both ways, so nothing wraps.
+        // Read-only, in a card. Long lines are wrapped (src/ed_json.rs), so it only scrolls down.
         if Preview.view == 1: ScrollView {
             vertical-stretch: 1;
-            content-width: max(self.width, code.preferred-width);
-            content-height: max(self.height, code.preferred-height);
-            code := VerticalLayout {
-                x: 0px;
-                y: 0px;
-                width: self.preferred-width;
-                height: self.preferred-height;
+            VerticalLayout {
                 padding: 12px;
                 alignment: start;
-                for line in Preview.json: HorizontalLayout {
-                    alignment: start;
-                    for piece in line.pieces: Text {
-                        text: piece.text;
-                        color: piece.kind == 1 ? Theme.blue : piece.kind == 2 ? Theme.teal : piece.kind == 3 ? Theme.brass : piece.kind == 4 ? Theme.warn : Theme.mute;
-                        font-family: Theme.mono;
-                        font-size: 12.5px;
+                Rectangle {
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    background: Theme.panel;
+                    height: code.preferred-height;
+                    code := VerticalLayout {
+                        padding: 20px;
+                        spacing: 2px;
+                        for line in Preview.json: HorizontalLayout {
+                            alignment: start;
+                            for piece in line.pieces: Text {
+                                text: piece.text;
+                                color: piece.kind == 1 ? Theme.blue : piece.kind == 2 ? Theme.teal : piece.kind == 3 ? Theme.brass : piece.kind == 4 ? Theme.warn : Theme.mute;
+                                font-family: Theme.mono;
+                                font-size: 12.5px;
+                            }
+                        }
                     }
                 }
             }

@@ -265,8 +265,8 @@ struct Shown {
     state: State,
     /// The last copy that could be read, kept while the profile is half typed.
     last: Option<Copy>,
-    /// The file's text as last coloured, so an edit that doesn't change it redraws nothing.
-    json: String,
+    /// The file's text as last drawn and at what width, so an edit that changes neither redraws nothing.
+    json: (String, i32),
 }
 
 thread_local! {
@@ -277,7 +277,7 @@ thread_local! {
         store: "steam",
         state: State::Ready,
         last: None,
-        json: String::new(),
+        json: (String::new(), 0),
     }) };
 }
 
@@ -335,10 +335,11 @@ fn settings(items: Vec<game_page::SettingItem>) -> ModelRc<SettingItem> {
     )
 }
 
-fn json_lines(text: &str) -> ModelRc<JsonLine> {
+fn json_lines(text: &str, columns: usize) -> ModelRc<JsonLine> {
     model(
         ed_json::lines(text)
             .into_iter()
+            .flat_map(|line| ed_json::wrap(line, columns))
             .map(|pieces| JsonLine {
                 pieces: model(
                     pieces
@@ -363,9 +364,9 @@ pub fn draw(a: &App) {
         if s.profile.is_null() {
             return;
         }
-        let json = rendered(&ed_form::prune(&s.profile));
+        let json = (rendered(&ed_form::prune(&s.profile)), p.get_json_columns());
         if json != s.json {
-            p.set_json(json_lines(&json));
+            p.set_json(json_lines(&json.0, json.1.max(20) as usize));
             s.json = json;
         }
 
@@ -566,6 +567,12 @@ pub fn install(a: &App) {
             }
         });
         draw(&a);
+    });
+    let weak = a.as_weak();
+    p.on_json_resized(move || {
+        if let Some(a) = weak.upgrade() {
+            draw(&a);
+        }
     });
     p.on_patch_clicked(|i| open_link(true, i as usize));
     p.on_source_clicked(|i| open_link(false, i as usize));

@@ -64,6 +64,49 @@ pub fn lines(text: &str) -> Vec<Vec<(Kind, String)>> {
     out
 }
 
+type Row = Vec<(Kind, String)>;
+
+/// A line of the file cut into rows of at most `columns` characters (the view is monospace), at a space where
+/// there is one. Rows after the first are indented past the line's own indent.
+pub fn wrap(line: Row, columns: usize) -> Vec<Row> {
+    let chars: Vec<(Kind, char)> = line
+        .iter()
+        .flat_map(|(k, t)| t.chars().map(move |c| (*k, c)))
+        .collect();
+    let lead = chars.iter().take_while(|(_, c)| *c == ' ').count();
+    let indent = (lead + 4).min(columns / 2);
+    let mut rows = Vec::new();
+    let mut at = 0;
+    loop {
+        let pad = if at == 0 { 0 } else { indent };
+        let room = columns.saturating_sub(pad).max(1);
+        let mut end = chars.len();
+        if end - at > room {
+            // Never at the indent itself, which would leave a blank row.
+            let from = if at == 0 { lead + 1 } else { at + 1 };
+            end = (from..=at + room)
+                .rev()
+                .find(|i| chars[i - 1].1 == ' ')
+                .unwrap_or(at + room);
+        }
+        let mut row: Row = Vec::new();
+        if pad > 0 {
+            row.push((Kind::Plain, " ".repeat(pad)));
+        }
+        for (i, (kind, c)) in chars[at..end].iter().enumerate() {
+            match row.last_mut() {
+                Some((k, t)) if i > 0 && k == kind => t.push(*c),
+                _ => row.push((*kind, c.to_string())),
+            }
+        }
+        rows.push(row);
+        at = end;
+        if at >= chars.len() {
+            return rows;
+        }
+    }
+}
+
 /// Where a string that starts at `i` ends (after its closing quote), if it closes on the same line.
 fn string_end(b: &[u8], i: usize) -> Option<usize> {
     let mut j = i + 1;
@@ -127,6 +170,29 @@ mod tests {
         assert!(kinds.contains(&Kind::Number) && kinds.contains(&Kind::Word));
         assert_eq!(l[1].iter().filter(|p| p.0 == Kind::Str).count(), 1);
         assert!(l[1].contains(&(Kind::Number, "-2.5e3".into())));
+    }
+
+    #[test]
+    fn a_long_line_wraps_at_spaces_and_keeps_every_character() {
+        let line = "  \"note\": \"one two three four five six seven\",";
+        let rows = wrap(lines(line).remove(0), 20);
+        let text: Vec<String> = rows
+            .iter()
+            .map(|r| r.iter().map(|p| p.1.as_str()).collect())
+            .collect();
+        assert!(
+            text.len() > 1 && text.iter().all(|t| t.len() <= 20),
+            "{text:?}"
+        );
+        let joined: String = text
+            .iter()
+            .enumerate()
+            .map(|(i, t)| if i == 0 { &t[..] } else { &t[6..] })
+            .collect();
+        assert_eq!(joined, line);
+        // A word longer than the view is cut rather than run off the edge.
+        let rows = wrap(lines(&"x".repeat(50)).remove(0), 20);
+        assert!(rows.len() == 3 && rows.iter().all(|r| !r.is_empty()));
     }
 
     #[test]
