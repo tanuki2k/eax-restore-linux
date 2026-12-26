@@ -2705,10 +2705,14 @@ export struct CoverChoice {
 component CoverTile inherits Rectangle {
     in property <CoverChoice> choice;
     in property <bool> disabled;
+    in property <bool> selected;
     in property <int> tier: 2;
     callback clicked();
     width: 108px;
     height: 162px;
+    accessible-role: button;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
     opacity: 0;
     init => {
         self.opacity = 1;
@@ -2746,21 +2750,47 @@ component CoverTile inherits Rectangle {
             return reject;
         }
     }
+    // The chosen cover: a brass outline and tint all round, and a tick. The pointer only gets a quiet outline, so the
+    // two can't be mistaken.
+    Rectangle {
+        border-radius: 6px;
+        border-width: root.selected ? 3px : ta.has-hover && !root.disabled ? 2px : 0px;
+        border-color: root.selected ? Theme.brass : Theme.text.with-alpha(0.5);
+        background: root.selected ? Theme.brass.with-alpha(0.18) : transparent;
+    }
+    if root.selected: Rectangle {
+        x: parent.width - 32px;
+        y: 6px;
+        width: 26px;
+        height: 26px;
+        border-radius: 13px;
+        background: Theme.brass;
+        Ico {
+            d: "M5 12l5 5 9-10";
+            size: 16px;
+            weight: 2.4;
+            color: Theme.on-accent;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+    }
     KeyRing {
         y: 0px;
         height: 162px;
         radius: 6px;
-        shown: fs.has-focus || (ta.has-hover && !root.disabled);
+        shown: fs.has-focus;
     }
 }
 
-// A tile's stand-in while the covers are still on their way: a slowly breathing panel the same size.
+// A tile's stand-in while the covers are still on their way: a panel the same size, pulsing strongly enough that the
+// search never looks stuck.
 component CoverGhost inherits Rectangle {
     width: 108px;
     height: 162px;
     border-radius: 6px;
-    background: Theme.panel2;
-    opacity: 0.55 + 0.35 * (0.5 + 0.5 * Math.sin(animation-tick() / 1s * 2.6 * 1rad));
+    // The text colour, faded: the panel shades sit too close together for a pulse to show.
+    background: Theme.mute;
+    opacity: 0.06 + 0.3 * (0.5 + 0.5 * Math.sin(animation-tick() / 1200ms * 1turn));
 }
 
 // components/form/CoverPicker.svelte: SteamGridDB's best-rated tall covers for the game, to choose from, or the
@@ -2774,6 +2804,8 @@ export component CoverPicker inherits Rectangle {
     callback pick(int);
     callback automatic();
     callback cancel();
+    // The tile clicked, waiting for Apply. The dialog is made afresh each time it opens.
+    property <int> selected: -1;
     background: #000000a0;
     TouchArea {
         scroll-event(e) => {
@@ -2833,13 +2865,42 @@ export component CoverPicker inherits Rectangle {
                         y: 4px + Math.floor(i / 6) * 172px;
                         visible: root.state == 0;
                     }
+                    // Over the tiles, so the dialog keeps its height when the covers arrive.
+                    if root.state == 0: Rectangle {
+                        width: looking.preferred-width;
+                        height: 40px;
+                        border-radius: 20px;
+                        border-width: 1px;
+                        border-color: Theme.line-strong;
+                        background: Theme.panel;
+                        looking := HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 18px;
+                            spacing: 10px;
+                            Image {
+                                source: @image-url("icons/refresh.svg");
+                                colorize: Theme.brass;
+                                width: 16px;
+                                height: 16px;
+                                y: (parent.height - self.height) / 2;
+                                transform-rotation: Math.mod(animation-tick() / 900ms, 1) * 360deg;
+                            }
+                            Text {
+                                text: "Looking for covers…";
+                                color: Theme.text;
+                                font-size: 14px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
                     for c[i] in root.items: CoverTile {
                         x: 4px + Math.mod(i, 6) * 116px;
                         y: 4px + Math.floor(i / 6) * 172px;
                         choice: c;
                         disabled: root.busy;
+                        selected: i == root.selected;
                         clicked => {
-                            root.pick(i);
+                            root.selected = i;
                         }
                     }
                 }
@@ -2859,6 +2920,15 @@ export component CoverPicker inherits Rectangle {
                         text: "Cancel";
                         clicked => {
                             root.cancel();
+                        }
+                    }
+                    if root.state != 2: Btn {
+                        tier: 2;
+                        kind: 1;
+                        text: "Apply";
+                        disabled: root.busy || root.selected < 0;
+                        clicked => {
+                            root.pick(root.selected);
                         }
                     }
                 }
