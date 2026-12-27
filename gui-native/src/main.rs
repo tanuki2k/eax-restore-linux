@@ -1927,7 +1927,8 @@ fn editor_cover(folder: &str, id: &str) -> Option<SharedPixelBuffer<Rgba8Pixel>>
             .items
             .iter()
             .find(|i| i.profile.folder == folder && i.profile.id == id)
-            .and_then(|i| i.cover.clone())
+            // A draft's is muted, so two pictures in one: the preview has no fade and shows the colour one.
+            .and_then(|i| Some(colour_half(i.cover.clone()?, i.profile.draft)))
     })
 }
 
@@ -6263,6 +6264,25 @@ mod tests {
             starred.iter().all(|p| !opened.contains(p)),
             "a click on the star also opened the page"
         );
+    }
+
+    #[test]
+    fn a_drafts_preview_gets_one_cover_not_the_colour_and_grey_pair() {
+        let red = image::DynamicImage::ImageRgba8(image::RgbaImage::new(2, 3));
+        let profile = super::editor::Profile {
+            id: "g".into(),
+            draft: true,
+            ..Default::default()
+        };
+        super::ED.with(|s| {
+            s.borrow_mut().items.push(super::EdItem {
+                profile: std::rc::Rc::new(profile),
+                cover: Some(super::cover_buffer(red, true)),
+                hue: 0.0,
+            })
+        });
+        let cover = super::editor_cover("", "g").unwrap();
+        assert_eq!((cover.width(), cover.height()), (2, 3));
     }
 
     #[test]
