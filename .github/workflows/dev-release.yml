@@ -177,8 +177,17 @@ jobs:
           rustup toolchain install stable --profile minimal --component clippy --component rustfmt
           rustup default stable
 
+      # fontconfig's build script reruns when /usr/lib changes, which apt-get does on every
+      # run, rebuilding all of Slint on top of a good cache. Give Cargo its answer instead.
+      - name: Stop fontconfig rebuilding on every run
+        run: |
+          mkdir -p ~/.cargo
+          printf '[target.x86_64-unknown-linux-gnu.fontconfig]\nrustc-link-lib = ["fontconfig"]\n' >> ~/.cargo/config.toml
+
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
+          # Bump when the build changes in a way the key can't see.
+          prefix-key: v1-rust
           # A push builds no release app. Sharing a key, its cache would be saved first and
           # the publishing run would get an exact hit, never saving the release build.
           key: publish-${{ needs.plan.outputs.publish }}
