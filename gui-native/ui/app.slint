@@ -2506,6 +2506,8 @@ export component App inherits Window {
     in-out property <bool> g-star-on;
     in-out property <image> g-cover;
     in-out property <bool> g-has-cover;
+    in property <image> g-backdrop;
+    in property <bool> g-has-backdrop;
     in-out property <color> g-grad-a;
     in-out property <color> g-grad-b;
     in-out property <[string]> g-chips;
@@ -3852,6 +3854,8 @@ export component App inherits Window {
                             star-enabled: root.g-fav-key != "";
                             cover: root.g-cover;
                             has-cover: root.g-has-cover;
+                            backdrop: root.g-backdrop;
+                            has-backdrop: root.g-has-backdrop;
                             grad-a: root.g-grad-a;
                             grad-b: root.g-grad-b;
                             chips: root.g-chips;

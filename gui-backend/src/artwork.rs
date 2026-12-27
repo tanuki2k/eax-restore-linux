@@ -11,7 +11,7 @@
 //! The Library and the Profile Editor share all of it, so both decide the same
 //! way what needs a download.
 
-use crate::heroic::{heroic_cover, heroic_poster_url};
+use crate::heroic::{heroic_background, heroic_cover, heroic_poster_url};
 use eax_restore::games::Entry;
 use eax_restore::library::StoreKind;
 use serde_json::Value;
@@ -29,6 +29,7 @@ pub const STEAM_ROOTS: [&str; 3] = [
     ".var/app/com.valvesoftware.Steam/.local/share/Steam",
 ];
 const STEAM_ART: &str = "library_600x900.jpg";
+const STEAM_HERO: &str = "library_hero.jpg";
 
 /// A file that exists and has something in it.
 pub fn usable(p: &Path) -> bool {
@@ -118,12 +119,17 @@ fn is_stand_in(p: &Path) -> bool {
 }
 
 fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
+    steam_local(home, app_id, STEAM_ART)
+}
+
+/// A picture Steam saved for a game, in its art folder or one below it.
+fn steam_local(home: &Path, app_id: u64, file: &str) -> Option<PathBuf> {
     for root in STEAM_ROOTS {
         let dir = home
             .join(root)
             .join("appcache/librarycache")
             .join(app_id.to_string());
-        let direct = dir.join(STEAM_ART);
+        let direct = dir.join(file);
         if usable(&direct) {
             return Some(direct);
         }
@@ -131,7 +137,7 @@ fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
             continue;
         };
         for sub in entries.flatten() {
-            let nested = sub.path().join(STEAM_ART);
+            let nested = sub.path().join(file);
             if usable(&nested) {
                 return Some(nested);
             }
@@ -505,13 +511,14 @@ fn curl_config(url: &str, key: &str) -> Option<String> {
         .then(|| format!("header = \"Authorization: Bearer {key}\"\nurl = \"{url}\"\n"))
 }
 
-/// GOG's catalogue says where a game's tall cover is.
-fn gog_url(id: u64, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
+/// GOG's catalogue says where a game's pictures are: `kind` is `vertical_cover`
+/// (tall) or `background` (wide).
+fn gog_url(id: u64, kind: &str, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
     let body = get(&format!(
         "https://gamesdb.gog.com/platforms/gog/external_releases/{id}"
     ))?;
     let json: Value = serde_json::from_slice(&body).ok()?;
-    let format = json["game"]["vertical_cover"]["url_format"].as_str()?;
+    let format = json["game"][kind]["url_format"].as_str()?;
     // An empty formatter is the image at its full size.
     Some(format.replace("{formatter}", "").replace("{ext}", "jpg"))
 }
@@ -545,7 +552,7 @@ fn download(
                 .and_then(|id| image(&steam_url(id, "library_600x900.jpg")))
         })
         .or_else(|| {
-            let url = gog_url(w.gog?, &body)?;
+            let url = gog_url(w.gog?, "vertical_cover", &body)?;
             image(&url)
         })
         .or_else(|| {
@@ -704,6 +711,84 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
             };
             let _ = fs::write(folder.join(format!("{stem}.none")), marker);
             false
+        }
+    }
+}
+
+const SGDB_HERO_QUERY: &str =
+    "?mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
+
+/// The wide art for behind a game's page, downloading it the first time: Steam's
+/// own, one kept from before, Steam's or GOG's by store id, Heroic's, and last
+/// SteamGridDB's (`sgdb` is None without a key or while it is switched off).
+pub fn hero(e: &Entry, home: &Path, get: Get, sgdb: Option<(&str, GetAuth)>) -> Option<PathBuf> {
+    let mut w = Want::of(e, home);
+    // A GOG copy takes GOG's art, as its cover does.
+    if e.store == Some(StoreKind::Gog) && w.gog.is_some() {
+        w.steam = None;
+    }
+    if let Some(local) = w.steam.and_then(|id| steam_local(home, id, STEAM_HERO)) {
+        return Some(local);
+    }
+    let stem = w.stem()?;
+    let folder = dir(home);
+    let kept = folder.join(format!("hero-{stem}.jpg"));
+    // Kept apart, so switching SteamGridDB off takes its art away too.
+    let theirs = folder.join(format!("hero-sgdb-{stem}.jpg"));
+    let none = folder.join(format!("hero-{stem}.none"));
+    if usable(&kept) {
+        return Some(kept);
+    }
+    let heroic = || {
+        e.path
+            .as_deref()
+            .and_then(|p| heroic_background(home, p))
+            .filter(|p| fs::read(p).is_ok_and(|b| is_image(&b)))
+    };
+    let missed = fs::metadata(&none)
+        .and_then(|m| m.modified())
+        .ok()
+        .is_some_and(|t| SystemTime::now().duration_since(t).unwrap_or_default() < w.retry_after());
+    fs::create_dir_all(&folder).ok()?;
+    let failed = Cell::new(false);
+    let body = |u: &str| match get(u) {
+        Ok(b) => Some(b),
+        Err(Lost::Gone) => None,
+        Err(Lost::Failed) => {
+            failed.set(true);
+            None
+        }
+    };
+    let image = |u: &str| body(u).filter(|b| is_image(b));
+    if !missed {
+        let found = w
+            .steam
+            .and_then(|id| image(&steam_url(id, STEAM_HERO)))
+            .or_else(|| image(&gog_url(w.gog?, "background", &body)?));
+        if let Some(bytes) = found {
+            return write_whole(&kept, &bytes).then_some(kept);
+        }
+    }
+    if let Some(saved) = heroic() {
+        return Some(saved);
+    }
+    let (key, auth) = sgdb?;
+    if usable(&theirs) {
+        return Some(theirs);
+    }
+    if missed {
+        return None;
+    }
+    let found = sgdb_list(&w, key, auth, &failed, "heroes", SGDB_HERO_QUERY)
+        .and_then(|heroes| heroes.into_iter().next())
+        .and_then(|best| image(&best.url));
+    match found {
+        Some(bytes) => write_whole(&theirs, &bytes).then_some(theirs),
+        None => {
+            if !failed.get() {
+                let _ = fs::write(&none, b"");
+            }
+            None
         }
     }
 }
@@ -2050,5 +2135,38 @@ mod tests {
         let kept = dir(home.path()).join("steam-7670.jpg");
         put(&kept, b"jpg");
         assert_eq!(cover_for(&entry, home.path()), Some(kept));
+    }
+
+    #[test]
+    fn hero_art_comes_by_store_id_and_steamgriddbs_only_while_it_is_used() {
+        const HERO: &str = "https://cdn.cloudflare.steamstatic.com/steam/apps/7/library_hero.jpg";
+        const HEROES: &str = "https://www.steamgriddb.com/api/v2/heroes/steam/8?mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
+        let home = tempfile::tempdir().unwrap();
+        let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
+        let game = |id: u64| {
+            let mut e = Entry::database_only(
+                serde_json::from_value(serde_json::json!({
+                    "name": "Game", "stores": { "steam": { "id": id } }
+                }))
+                .unwrap(),
+            );
+            e.store = None;
+            e
+        };
+        let known = [(HERO, JPEG)];
+        let get = net(&known, &a);
+        let kept = hero(&game(7), home.path(), &get, None).unwrap();
+        assert!(kept.ends_with("hero-steam-7.jpg"));
+
+        let heroes: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
+        let (grids, pictures) = ([(HEROES, heroes)], [(GRID_JPG, JPEG)]);
+        let (auth, get) = (api(&grids, &b), net(&pictures, &a));
+        let sgdb: Option<(&str, GetAuth)> = Some(("K", &auth));
+        // Off: not asked. The miss it leaves is cleared when it is switched on.
+        assert_eq!(hero(&game(8), home.path(), &get, None), None);
+        assert!(b.borrow().is_empty());
+        let theirs = hero(&game(8), home.path(), &get, sgdb).unwrap();
+        assert!(theirs.ends_with("hero-sgdb-steam-8.jpg"));
+        assert_eq!(hero(&game(8), home.path(), &get, None), None);
     }
 }

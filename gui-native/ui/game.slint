@@ -287,6 +287,9 @@ export component Hero inherits Rectangle {
     in property <bool> star-enabled;
     in property <image> cover;
     in property <bool> has-cover;
+    // Wide art behind the whole card, when the game has any.
+    in property <image> backdrop;
+    in property <bool> has-backdrop;
     in property <color> grad-a;
     in property <color> grad-b;
     in property <[string]> chips;
@@ -302,6 +305,26 @@ export component Hero inherits Rectangle {
     border-width: 1px;
     border-color: Theme.line;
     background: Theme.panel;
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: 9px;
+        clip: true;
+        opacity: root.has-backdrop ? 1 : 0;
+        animate opacity { duration: Motion.on ? 250ms : 0ms; }
+        Image {
+            source: root.backdrop;
+            width: parent.width;
+            height: parent.height;
+            image-fit: ImageFit.cover;
+        }
+        // Fades into the card's own colour, which also keeps the text readable.
+        Rectangle {
+            background: @linear-gradient(180deg, Theme.panel.with-alpha(0.65) 0%, Theme.panel 100%);
+        }
+    }
     HorizontalLayout {
         padding: 20px;
         spacing: 22px;
@@ -2253,6 +2276,8 @@ export component GamePage inherits Rectangle {
     in property <bool> star-enabled;
     in property <image> cover;
     in property <bool> has-cover;
+    in property <image> backdrop;
+    in property <bool> has-backdrop;
     in property <color> grad-a;
     in property <color> grad-b;
     in property <[string]> chips;
@@ -2389,6 +2414,8 @@ export component GamePage inherits Rectangle {
                         star-enabled: root.star-enabled;
                         cover: root.cover;
                         has-cover: root.has-cover;
+                        backdrop: root.backdrop;
+                        has-backdrop: root.has-backdrop;
                         grad-a: root.grad-a;
                         grad-b: root.grad-b;
                         chips: root.chips;

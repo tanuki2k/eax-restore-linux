@@ -400,8 +400,32 @@ fn colour_half(buf: SharedPixelBuffer<Rgba8Pixel>, muted: bool) -> SharedPixelBu
     SharedPixelBuffer::clone_from_slice(&buf.as_bytes()[..half], buf.width(), buf.height() / 2)
 }
 
+/// A cover at the card's size. A wide banner (all a game with no tall art has) is shown whole, over a blurred and
+/// darkened copy of itself that fills the card, as Steam draws its own stand-ins.
+fn poster(img: image::DynamicImage) -> image::DynamicImage {
+    use image::imageops::{self, FilterType};
+    let (w, h) = THUMB;
+    if img.width() <= img.height() {
+        return img.thumbnail(w, h);
+    }
+    // Shrunk to a few pixels and enlarged again: a soft blur that costs little.
+    let mut card = img
+        .resize_to_fill(w / 12, h / 12, FilterType::Triangle)
+        .resize_exact(w, h, FilterType::CatmullRom)
+        .to_rgba8();
+    for p in card.pixels_mut() {
+        for c in &mut p.0[..3] {
+            *c = (u16::from(*c) * 3 / 5) as u8;
+        }
+    }
+    let banner = img.resize(w, h, FilterType::Triangle).to_rgba8();
+    let top = (h - banner.height()) / 2;
+    imageops::overlay(&mut card, &banner, 0, i64::from(top));
+    image::DynamicImage::ImageRgba8(card)
+}
+
 fn decode(m: &Meta) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
-    let img = open_image(m.art.as_ref()?)?.thumbnail(THUMB.0, THUMB.1);
+    let img = poster(open_image(m.art.as_ref()?)?);
     Some(cover_buffer(img, m.status == 3))
 }
 
@@ -1722,7 +1746,7 @@ fn pick_cover(weak: slint::Weak<App>, i: usize) {
         let done = backend::artwork::pick(&home, &want, &url, &backend::artwork::curl);
         let kept = backend::artwork::cached(&home, &want)
             .and_then(|p| open_image(&p))
-            .map(|img| cover_buffer(img.thumbnail(THUMB.0, THUMB.1), false));
+            .map(|img| cover_buffer(poster(img), false));
         let _ = weak.upgrade_in_event_loop(move |a| {
             a.set_cp_busy(false);
             if let Err(why) = done {
@@ -1799,16 +1823,17 @@ static ED_COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 /// The web editor's cover download (`fetchEditorCovers`): once a session, for the profiles with no cover on disk.
 /// The list reloads when any arrive, and the placeholders pulse until then.
 fn check_ed_covers(weak: slint::Weak<App>) {
-    if !cover_check_due(&ED_COVERS_CHECKED, false) {
+    // Editor mode off has no profiles to look for, and mustn't use up the session's one look.
+    let enabled = {
+        let home = home();
+        backend::editor_commands::get_editor(&prefs_file(&home), &home).enabled
+    };
+    if !enabled || !cover_check_due(&ED_COVERS_CHECKED, false) {
         return;
     }
     std::thread::spawn(move || {
         let home = home();
         let cfg = prefs_file(&home);
-        // Editor mode off (or no folder) has no profiles to look for.
-        if !backend::editor_commands::get_editor(&cfg, &home).enabled {
-            return;
-        }
         let _ = weak.upgrade_in_event_loop(|a| {
             a.set_ed_art_busy(true);
             a.set_ed_art_state(1);
@@ -2242,7 +2267,7 @@ fn ed_cover(i: &EdItem, list: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
 
 /// The editor's cover, resized once; a draft's is muted (the web card's `muted`).
 fn ed_thumb(path: &Path, grey: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
-    let img = open_image(path)?.thumbnail(THUMB.0, THUMB.1);
+    let img = poster(open_image(path)?);
     Some(cover_buffer(img, grey))
 }
 
@@ -2678,6 +2703,33 @@ fn delisted_line(d: &backend::detail::GameDetail) -> String {
 }
 
 /// Opens a game's page at once from what the card knows, then fills in the rest when the details are read.
+/// The wide art behind the open game's hero card, found (or downloaded) off the window's thread.
+fn load_backdrop(weak: slint::Weak<App>, key: String) {
+    std::thread::spawn(move || {
+        let home = home();
+        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let Ok(entry) = SCAN.entry(&home, db.as_deref(), &key) else {
+            return;
+        };
+        let sgdb = backend::artkey::load_in_use(&prefs_file(&home));
+        let sgdb = sgdb
+            .as_deref()
+            .map(|k| (k, &backend::artwork::curl_auth as backend::artwork::GetAuth));
+        let Some(img) = backend::artwork::hero(&entry, &home, &backend::artwork::curl, sgdb)
+            .and_then(|p| open_image(&p))
+        else {
+            return;
+        };
+        let buf = cover_buffer(img.thumbnail(1280, 720), false);
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            if GAME.with(|g| g.borrow().key == key) {
+                a.set_g_backdrop(Image::from_rgba8(buf));
+                a.set_g_has_backdrop(true);
+            }
+        });
+    });
+}
+
 fn open_game(weak: slint::Weak<App>, key: String) {
     let Some(a) = weak.upgrade() else { return };
     let Some((meta, cover)) = STATE
@@ -2718,6 +2770,9 @@ fn open_game(weak: slint::Weak<App>, key: String) {
             .map(|c| Image::from_rgba8(colour_half(c, meta.status == 3)))
             .unwrap_or_default(),
     );
+    a.set_g_has_backdrop(false);
+    a.set_g_backdrop(Image::default());
+    load_backdrop(weak.clone(), key.clone());
     a.set_g_grad_a(hsl(meta.hue, 0.30, 0.22));
     a.set_g_grad_b(hsl(meta.hue, 0.35, 0.09));
     a.set_g_active("overview".into());
@@ -3230,6 +3285,12 @@ fn apply_editor(a: &App, enabled: bool, clone: &str) {
             a.set_clone_path(dto.clone.unwrap_or_default().into());
             if !dto.enabled && a.get_screen() == 2 {
                 a.set_screen(0);
+            }
+            // The page was read with the old setting, at start-up or for another folder.
+            if dto.enabled {
+                EDITOR_READY.store(false, std::sync::atomic::Ordering::Relaxed);
+                load_editor(a.as_weak());
+                check_ed_covers(a.as_weak());
             }
         }
         Err(why) => a.set_editor_error(why.into()),
@@ -5020,6 +5081,18 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_wide_banner_is_shown_whole_in_the_middle_of_a_card() {
+        let white = image::Rgba([255, 255, 255, 255]);
+        let banner = image::RgbaImage::from_pixel(460, 215, white);
+        let card = super::poster(image::DynamicImage::ImageRgba8(banner)).to_rgba8();
+        assert_eq!(card.dimensions(), super::THUMB);
+        // Its full width, sharp in the middle; above it, the darkened fill.
+        assert_eq!(*card.get_pixel(0, 214), white);
+        assert_eq!(*card.get_pixel(284, 214), white);
+        assert!(card.get_pixel(142, 10).0[0] < 200);
+    }
+
     #[test]
     fn a_programs_ico_opens() {
         let file = std::env::temp_dir().join(format!("eax-ico-{}.ico", std::process::id()));

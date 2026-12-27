@@ -40,6 +40,11 @@ fn cached_art(root: &Path, entry: &Value, banner: bool) -> Option<PathBuf> {
     } else {
         &["art_square"]
     };
+    first_cached(root, entry, keys)
+}
+
+/// The first of these pictures of a library entry that Heroic has saved.
+fn first_cached(root: &Path, entry: &Value, keys: &[&str]) -> Option<PathBuf> {
     keys.iter().find_map(|key| {
         let url = entry[*key].as_str()?;
         let name: String = Sha256::digest(url.as_bytes())
@@ -164,6 +169,13 @@ pub fn heroic_cover(home: &Path, game_folder: &Path, banner: bool) -> Option<Pat
 #[cfg(test)]
 fn heroic_poster(home: &Path, game_folder: &Path) -> Option<PathBuf> {
     heroic_cover(home, game_folder, false)
+}
+
+/// The wide picture Heroic saved for behind the game's page, else its banner.
+pub fn heroic_background(home: &Path, game_folder: &Path) -> Option<PathBuf> {
+    heroic_entry(home, game_folder)
+        .into_iter()
+        .find_map(|(root, entry)| first_cached(&root, &entry, &["art_background", "art_cover"]))
 }
 
 /// The address of the poster Heroic shows for the game, for when its image
