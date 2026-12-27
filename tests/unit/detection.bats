@@ -92,3 +92,28 @@ setup() {
     prompt_installed_game > /dev/null
     [ "$(cat "$BATS_TEST_TMPDIR/details")" == "(GOG)" ]
 }
+
+@test "identify_game_dir: games sharing a Steam folder are told apart by their exe" {
+    local apps="$HOME/Steam/steamapps" id
+    mkdir -p "$apps/common/Shared/XP"
+    touch "$apps/common/Shared/base.exe" "$apps/common/Shared/XP/XP.EXE"
+    for id in 1 2; do
+        write_file "$apps/appmanifest_$id.acf" "\"name\" \"Game $id\"\n\"installdir\" \"shared\"\n"
+    done
+    write_db <<'JSON'
+{"games":[{"exe":"base.exe","stores":{"steam":{"id":1}}},{"exe":"xp.exe","stores":{"steam":{"id":2}}}]}
+JSON
+    identify_game_dir "$apps/common/Shared/XP"
+    [ "$GAME_ID" == "2" ]
+    [ "$GAME_ID_NAME" == "Game 2" ]
+    identify_game_dir "$apps/common/Shared"
+    [ "$GAME_ID" == "1" ]
+    # No exe to go by: the first one, as before.
+    identify_game_dir "$apps/common/Shared/Other"
+    [ "$GAME_ID" == "1" ]
+    # The typed-path install asks about the same AppID.
+    confirm() { return 0; }
+    GAME_DIR="$apps/common/Shared/XP"; SCANNED_APPID=""; attempt_auto_detect=1
+    _env_find_steam_appid > /dev/null
+    [ "$APPID" == "2" ]
+}

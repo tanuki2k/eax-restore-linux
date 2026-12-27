@@ -47,7 +47,7 @@ pub fn acf_value(text: &str, key: &str) -> Option<String> {
     })
 }
 
-fn steam(dir: &str) -> Option<Identified> {
+fn steam(dir: &str, prefer: Option<u64>) -> Option<Identified> {
     const COMMON: &str = "/steamapps/common/";
     let at = dir.find(COMMON)?;
     let want = dir[at + COMMON.len()..].split('/').next()?;
@@ -66,9 +66,12 @@ fn steam(dir: &str) -> Option<Identified> {
         .collect();
     // The order the shell's glob lists them in.
     manifests.sort();
+    // Several apps can share one folder; the caller's comes first.
+    let preferred = prefer.map(|id| format!("appmanifest_{id}.acf"));
+    manifests.sort_by_key(|p| p.file_name().and_then(|n| n.to_str()) != preferred.as_deref());
     manifests.into_iter().find_map(|acf| {
         let text = std::fs::read_to_string(&acf).ok()?;
-        if acf_value(&text, "installdir")? != want {
+        if !acf_value(&text, "installdir")?.eq_ignore_ascii_case(want) {
             return None;
         }
         let file = acf.file_name()?.to_string_lossy().into_owned();
@@ -212,10 +215,17 @@ fn gog(dir: &str, home: &Path) -> Option<Identified> {
 /// The game in `dir` (an exe folder), looking up to three folders above it
 /// for a GOG install. `home` is where Heroic's config lives.
 pub fn identify_game_dir(dir: &Path, home: &Path) -> Option<Identified> {
+    identify_game_dir_as(dir, home, None)
+}
+
+/// [`identify_game_dir`] for a caller that knows the game: where several Steam
+/// apps share the folder, `appid` wins. (The script, which isn't told the game,
+/// picks by the database's exe.)
+pub fn identify_game_dir_as(dir: &Path, home: &Path, appid: Option<u64>) -> Option<Identified> {
     let text = dir.to_string_lossy();
     let dir = text.strip_suffix('/').unwrap_or(&text);
     if dir.contains("/steamapps/common/") {
-        if let Some(found) = steam(dir) {
+        if let Some(found) = steam(dir, appid) {
             return Some(found);
         }
     }

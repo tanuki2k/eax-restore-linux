@@ -911,7 +911,10 @@ impl Worker {
                     let mut h = host(facts, game, &mut net, &mut close, &mut on_step, &cache, log);
                     uninstall::execute(&survey, &choices, &mut h, &when)
                 };
-                if r.fully_uninstalled {
+                if r.unchanged {
+                    self.title = Some("Nothing removed");
+                    lines.push("Nothing to change, so the uninstall is finished.".into());
+                } else if r.fully_uninstalled {
                     lines.push(format!("EAX is no longer restored in {name}."));
                 } else if r.partly_uninstalled {
                     self.title = Some("Partly uninstalled");

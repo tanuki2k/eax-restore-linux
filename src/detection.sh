@@ -1754,20 +1754,31 @@ launcher_exe_for_root() {
 # game ID), GAME_ID_NAME (the store's name for it) and GAME_ID_ROOT (the
 # game's install folder). Returns 1 when neither is found.
 identify_game_dir() {
-    local dir="${1%/}" acf want installdir name info level id
+    local dir="${1%/}" acf want installdir name info level id match exe
     GAME_ID_STORE=""; GAME_ID=""; GAME_ID_NAME=""; GAME_ID_ROOT=""
     if [[ "$dir" == */steamapps/common/* ]]; then
         want="${dir#*/steamapps/common/}"; want="${want%%/*}"
+        # Steam puts several apps in one folder (F.E.A.R. and its expansions):
+        # the one whose exe the database has in $dir wins, else the first.
+        match=""
         for acf in "${dir%%/steamapps/common/*}/steamapps"/appmanifest_*.acf; do
             [ -f "$acf" ] || continue
             installdir=$(acf_value "$acf" installdir)
-            [ "$installdir" == "$want" ] || continue
+            [ "${installdir,,}" == "${want,,}" ] || continue
+            match="${match:-$acf}"
+            id="$(basename "$acf" | tr -dc '0-9')"
+            exe="$(gdb_field "$id" steam '.exe // empty')"
+            if [ -n "$exe" ] && [ -n "$(find "$dir" -maxdepth 1 -iname "$exe" 2>/dev/null)" ]; then
+                match="$acf"; break
+            fi
+        done
+        if [ -n "$match" ]; then
             GAME_ID_STORE="steam"
-            GAME_ID="$(basename "$acf" | tr -dc '0-9')"
-            GAME_ID_NAME=$(acf_value "$acf" name)
+            GAME_ID="$(basename "$match" | tr -dc '0-9')"
+            GAME_ID_NAME=$(acf_value "$match" name)
             GAME_ID_ROOT="${dir%%/steamapps/common/*}/steamapps/common/$want"
             return 0
-        done
+        fi
     fi
     for ((level = 0; level <= 3; level++)); do
         [ -n "$dir" ] && [ "$dir" != "$HOME" ] && [ "$dir" != "/" ] || break
@@ -2782,15 +2793,11 @@ _env_find_steam_appid() {
             INSTALL_DIR="${GAME_DIR#*/steamapps/common/}"
             INSTALL_DIR="${INSTALL_DIR%%/*}"
             print_status "Scanning local appmanifest files for folder: $INSTALL_DIR" ""
-            # Escape BRE metacharacters (folder names with brackets, dots, etc.
-            # are common — e.g. "[Definitive Edition]") since this pattern
-            # also relies on \s as a wildcard, which -F would otherwise take
-            # away by disabling regex interpretation entirely.
-            INSTALL_DIR_ESCAPED=$(printf '%s' "$INSTALL_DIR" | sed 's/[][\.*^$]/\\&/g')
-            MANIFEST_FILE=$(grep -il "\"installdir\"\s*\"$INSTALL_DIR_ESCAPED\"" "${GAME_DIR%%/steamapps/common/*}/steamapps"/appmanifest_*.acf 2>/dev/null | head -n 1)
+            local GAME_ID_STORE GAME_ID GAME_ID_NAME GAME_ID_ROOT
+            AUTO_APPID=""
+            identify_game_dir "$GAME_DIR" && [ "$GAME_ID_STORE" == "steam" ] && AUTO_APPID="$GAME_ID"
 
-            if [ -n "$MANIFEST_FILE" ]; then
-                AUTO_APPID=$(basename "$MANIFEST_FILE" | tr -dc '0-9')
+            if [ -n "$AUTO_APPID" ]; then
                 print_status "Found AppID: ${BOLD}$AUTO_APPID${NC}" ""
                 if confirm "Use this detected Steam AppID?"; then APPID="$AUTO_APPID"; fi
             else

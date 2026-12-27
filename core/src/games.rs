@@ -218,7 +218,20 @@ pub fn build_from(
             e.via = Some(f.via);
             e.path = Some(f.path.clone());
             e.status = Status::OnThisPc;
-            for d in live.iter().filter(|d| d.starts_with(&f.path)) {
+            // Steam puts several apps in one folder (F.E.A.R. and its expansions): an
+            // install there belongs to the game whose exe it sits beside.
+            let anothers = |d: &Path| {
+                !dir_has_file(d, &g.exe)
+                    && found.iter().filter(|o| o.path == f.path).any(|o| {
+                        db.games
+                            .iter()
+                            .any(|x| is_match(x, o) && dir_has_file(d, &x.exe))
+                    })
+            };
+            for d in live
+                .iter()
+                .filter(|d| d.starts_with(&f.path) && !anothers(d))
+            {
                 if e.status != Status::Installed {
                     e.status = Status::Installed;
                     e.path = Some(d.clone());
@@ -815,5 +828,29 @@ mod tests {
         assert_eq!(later[0].status, Status::Installed);
         assert!(later[0].path.as_ref().unwrap().ends_with("mnt/games/Later"));
         assert!(entries.iter().all(|e| e.status != Status::Manual));
+    }
+
+    #[test]
+    fn an_install_in_a_shared_steam_folder_belongs_to_the_game_whose_exe_it_holds() {
+        // F.E.A.R. and its expansions: three Steam apps in one folder.
+        let db = Database::parse(
+            r#"{"games":[
+            {"name":"Base","exe":"base.exe","stores":{"steam":{"id":1}}},
+            {"name":"Expansion","exe":"xp.exe","stores":{"steam":{"id":2}}}]}"#,
+        )
+        .unwrap();
+        for (fixed, installed, other) in [("", "Base", "Expansion"), ("XP/", "Expansion", "Base")] {
+            let w = World::new();
+            w.steam_game(".local/share/Steam", 1, "Shared");
+            w.steam_game(".local/share/Steam", 2, "Shared");
+            let root = ".local/share/Steam/steamapps/common/Shared";
+            w.write(&format!("{root}/base.exe"), "");
+            w.write(&format!("{root}/XP/xp.exe"), "");
+            w.write(&format!("{root}/{fixed}.eax-restore-manifest.txt"), "/x\n");
+            let entries = build(&db, w.home.path(), &w.state_file());
+            assert_eq!(by_name(&entries, installed).status, Status::Installed);
+            assert_eq!(by_name(&entries, other).status, Status::OnThisPc);
+            assert_eq!(entries.len(), 2);
+        }
     }
 }

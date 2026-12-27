@@ -7,7 +7,7 @@ use super::config::paths::game_install_root;
 use super::detect::{self, Api, ApiEvidence, CompanionApp, HeroicGame};
 use super::eax_unified;
 use super::files;
-use super::identify::{identify_game_dir, Identified, Store};
+use super::identify::{identify_game_dir_as, Identified, Store};
 use super::install::{self, Engine, Override, Plan, Vcrun};
 use super::irori::{self, IroriGame};
 use super::launcher::target::Target;
@@ -181,7 +181,11 @@ pub fn gather_via(
     protontricks: &[String],
     launcher: Option<&str>,
 ) -> Facts {
-    let identified = identify_game_dir(game_dir, home);
+    let identified = identify_game_dir_as(
+        game_dir,
+        home,
+        game.and_then(|g| g.stores.steam.as_ref()).map(|s| s.id),
+    );
     let install_root = game_install_root(
         game_dir,
         identified.as_ref().map(|i| i.root.as_path()),
@@ -1019,5 +1023,29 @@ mod tests {
                 wineserver: None,
             })
         );
+    }
+
+    #[test]
+    fn games_sharing_a_steam_folder_keep_their_own_app_id() {
+        let tmp = tempfile::tempdir().unwrap();
+        let apps = tmp.path().join(".local/share/Steam/steamapps");
+        let dir = apps.join("common/Shared/XP");
+        std::fs::create_dir_all(&dir).unwrap();
+        for id in [1, 2] {
+            std::fs::write(
+                apps.join(format!("appmanifest_{id}.acf")),
+                format!("\"name\" \"Game {id}\"\n\"installdir\" \"shared\"\n"),
+            )
+            .unwrap();
+        }
+        let game = crate::db::Database::parse(
+            r#"{"games":[{"name":"XP","exe":"xp.exe","stores":{"steam":{"id":2}}}]}"#,
+        )
+        .unwrap()
+        .games
+        .remove(0);
+        let f = gather(&dir, Some(&game), tmp.path(), &[]);
+        assert_eq!(f.id, "2");
+        assert_eq!(f.identified.unwrap().name, "Game 2");
     }
 }

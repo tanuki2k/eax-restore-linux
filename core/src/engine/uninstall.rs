@@ -351,6 +351,8 @@ pub struct Report {
     pub settings_not_restored: Vec<(String, String, Reverted)>,
     /// The manifest now reads as uninstalled.
     pub fully_uninstalled: bool,
+    /// The choices left nothing to do, so nothing was touched.
+    pub unchanged: bool,
     /// Not fully uninstalled, but only because of what the player chose to
     /// keep: everything else came out. A partial uninstall, not a failure.
     pub partly_uninstalled: bool,
@@ -373,6 +375,7 @@ pub fn utc_now() -> String {
 pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str) -> Report {
     let mut r = Report::default();
     if !s.has_work(c) {
+        r.unchanged = true;
         return r;
     }
 
@@ -690,6 +693,12 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
             when,
         );
         r.partly_uninstalled = !r.fully_uninstalled && only_these_left(&s.manifest, &by_choice);
+    } else if !s.manifest_found {
+        // No record to rewrite: done unless something couldn't be undone.
+        r.fully_uninstalled = r.not_removed.is_empty()
+            && r.restore_failed.is_empty()
+            && r.launcher_left.is_empty()
+            && r.registry_cleaned != Some(false);
     }
     r
 }
@@ -1003,7 +1012,13 @@ mod tests {
             }
         }
         let r = execute(&s, &Choices::default(), &mut Never, "now");
-        assert_eq!(r, Report::default());
+        assert_eq!(
+            r,
+            Report {
+                unchanged: true,
+                ..Default::default()
+            }
+        );
         // Not even the stale line is dropped, as in the script.
         assert_eq!(
             std::fs::read_to_string(manifest::path_in(&game)).unwrap(),
@@ -1333,5 +1348,48 @@ mod tests {
         assert!(!r.fully_uninstalled);
         assert!(!r.partly_uninstalled);
         assert!(r.launcher_kept.is_empty());
+    }
+
+    #[test]
+    fn an_uninstall_with_no_install_record_that_removes_everything_succeeds() {
+        let tmp = tempfile::tempdir().unwrap();
+        let game = tmp.path().join("G");
+        touch(&game.join("dsound.dll"), "DSOAL");
+        let s = found(survey(&Location {
+            game_dir: &game,
+            install_root: &game,
+            prefix: None,
+            extra_dirs: &[],
+            installed_dirs: &[],
+            has_app_id: false,
+            launcher: None,
+        }));
+        struct Quiet;
+        impl Host for Quiet {
+            fn game_running(&mut self) -> bool {
+                false
+            }
+            fn registry_quiet(&mut self) -> bool {
+                true
+            }
+        }
+        impl UninstallHost for Quiet {
+            fn launcher_closed(&mut self, _: &Target) -> bool {
+                true
+            }
+            fn remove_registry(&mut self, _: &RegistryWork) -> bool {
+                true
+            }
+            fn remove_vcrun(&mut self) {}
+            fn remove_eax_unified(&mut self) -> bool {
+                true
+            }
+            fn clean_companion(&mut self, _: &Companion, _: bool) {}
+        }
+        let c = Choices {
+            remove: vec![game.join("dsound.dll")],
+            ..Default::default()
+        };
+        assert!(execute(&s, &c, &mut Quiet, "x").fully_uninstalled);
     }
 }
