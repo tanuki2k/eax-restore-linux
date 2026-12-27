@@ -164,7 +164,7 @@ pub fn linux_build_lines(
             format!("Right-click {name} in Steam and open Properties."),
             // Steam won't switch branches while the game runs on the Linux runtime.
             "Under Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\" and pick a Proton version.".into(),
-            format!("Under Betas, pick the '{branch}' branch and let Steam download it."),
+            format!("Under Game Versions & Betas, pick the '{branch}' branch and let Steam download it."),
         ]),
         Some(Store::Steam) => lines.extend([
             format!("Right-click {name} in Steam and open Properties."),

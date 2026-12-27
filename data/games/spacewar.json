@@ -15,7 +15,7 @@
       "problem": "Some menus in the Steam copy of Spacewar have no music until the game has been restarted once.",
       "api": "openal",
       "beta_branch": "spacewar_legacy",
-      "rollback_steps": "Right-click Spacewar in Steam and open Properties. Under Betas, pick the spacewar_legacy branch and let Steam download it.",
+      "rollback_steps": "Right-click Spacewar in Steam and open Properties. Under Game Versions & Betas, pick the spacewar_legacy branch and let Steam download it.",
       "extra_exe_folders": ["Bin", "game_root:Expansion"],
       "companion_apps": [9000002, 9000003],
       "store_details": "Spacewar is the free sample app Valve gives developers to test Steam features. Most of this entry is made up.",

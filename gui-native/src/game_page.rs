@@ -254,7 +254,8 @@ pub fn can_review(s: Option<&SetupDto>, box_blocked: bool) -> bool {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SettingItem {
     pub title: String,
-    pub badges: Vec<String>,
+    /// Label and tone: 0 verified, 1 unverified, 2 a limit on who it's for.
+    pub badges: Vec<(String, i32)>,
     pub reason: String,
     pub follow_up: String,
     /// Lines shown as they are, in a box (OpenAL Soft's values).
@@ -265,6 +266,14 @@ pub struct SettingItem {
     pub ticked: bool,
     pub tickable: bool,
     pub status: String,
+}
+
+fn verified_badge(verified: bool) -> (String, i32) {
+    if verified {
+        ("Verified".into(), 0)
+    } else {
+        ("Unverified".into(), 1)
+    }
 }
 
 fn setting_status(s: &str) -> &'static str {
@@ -294,15 +303,12 @@ pub fn setting_items(
                     .iter()
                     .find(|x| x.category == category && x.title == i.title)
             });
-            let mut badges = Vec::new();
+            let mut badges = vec![verified_badge(i.verified)];
             if !i.speakers.is_empty() {
-                badges.push(format!("Only for {}", i.speakers.join(" or ")));
+                badges.push((format!("Only for {}", i.speakers.join(" or ")), 2));
             }
             if i.store_only {
-                badges.push(format!("Only on {store}"));
-            }
-            if !i.verified {
-                badges.push("Unverified".into());
+                badges.push((format!("Only on {store}"), 2));
             }
             SettingItem {
                 title: i.title.clone(),
@@ -334,11 +340,7 @@ pub fn audio_extras(d: &GameDetail) -> Vec<SettingItem> {
     if !d.openal.is_empty() {
         items.push(SettingItem {
             title: "OpenAL Soft settings".into(),
-            badges: if d.openal_verified {
-                vec![]
-            } else {
-                vec!["Unverified".into()]
-            },
+            badges: vec![verified_badge(d.openal_verified)],
             reason: d
                 .openal
                 .iter()
@@ -696,13 +698,13 @@ mod tests {
         ];
         let none = setting_items(&infos, None, "audio", "Steam");
         assert!(none.iter().all(|i| !i.switch));
-        assert_eq!(none[0].badges, Vec::<String>::new());
+        assert_eq!(none[0].badges, [("Verified".to_string(), 0)]);
         assert_eq!(
             none[1].badges,
             [
-                "Only for Stereo or Headphones",
-                "Only on Steam",
-                "Unverified"
+                ("Unverified".to_string(), 1),
+                ("Only for Stereo or Headphones".to_string(), 2),
+                ("Only on Steam".to_string(), 2)
             ]
         );
         let mut s = setup(vec![]);

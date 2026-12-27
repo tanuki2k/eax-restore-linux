@@ -41,7 +41,7 @@ elf() { mkdir -p "$(dirname "$1")"; printf '\x7fELF\x02\x01\x01' > "$1"; chmod +
     elf "$ROOT/KOTOR2"
     confirm() { [[ "$1" == Find* ]]; }
     run resolve_exe_folder "$ROOT" "legacypc" "" steam
-    [[ "$output" == *"Force the use"*"'legacypc' beta branch"* ]]
+    [[ "$output" == *"Force the use"*"'legacypc' beta branch (Properties -> Game Versions & Betas)"* ]]
 }
 
 @test "a Heroic Linux build says to reinstall with Windows" {

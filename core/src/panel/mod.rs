@@ -2471,7 +2471,7 @@ mod tests {
         // Steam only switches branches once a Proton version is forced.
         assert!(lines[2].contains("Compatibility"), "{}", lines[2]);
         assert!(
-            lines[3].contains("Betas") && lines[3].contains("'legacypc'"),
+            lines[3].contains("Game Versions & Betas") && lines[3].contains("'legacypc'"),
             "{}",
             lines[3]
         );

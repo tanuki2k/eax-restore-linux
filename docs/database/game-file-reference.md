@@ -124,7 +124,7 @@ Thief Gold and Thief II are an example. Their `eax.api` is `"directsound3d"`, bu
 
 ### `stores.*.beta_branch`
 
-Steam only. The exact `BetaKey` name of a beta branch that restores EAX on this store's build (right-click the game, then Properties → Betas). Set it only when the store's rollback steps name such a branch.
+Steam only. The exact `BetaKey` name of a beta branch that restores EAX on this store's build (right-click the game, then Properties → Game Versions & Betas). Set it only when the store's rollback steps name such a branch.
 
 It also tells the install that the current build has no EAX: the install waits until the game is on the branch, and the profile shows how to get there. With it, the install can tell whether the user's Steam manifest already has the branch selected.
 

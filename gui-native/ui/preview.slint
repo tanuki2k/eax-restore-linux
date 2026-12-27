@@ -242,11 +242,13 @@ export component PreviewPanel inherits Rectangle {
                         }
                         if Preview.tab == "audio": Card {
                             SettingList {
+                                compact: root.compact;
                                 items: Preview.audio;
                             }
                         }
                         if Preview.tab == "optional": Card {
                             SettingList {
+                                compact: root.compact;
                                 items: Preview.optional;
                             }
                         }

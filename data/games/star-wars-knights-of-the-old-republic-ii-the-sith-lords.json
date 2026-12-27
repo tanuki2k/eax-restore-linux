@@ -10,7 +10,7 @@
     "steam": {
       "id": 208580,
       "beta_branch": "legacypc",
-      "rollback_steps": "Steam beta branch 'legacypc' reverts to the pre-patch build with EAX intact (right-click the game -> Properties -> Betas).",
+      "rollback_steps": "Steam beta branch 'legacypc' reverts to the pre-patch build with EAX intact (right-click the game -> Properties -> Game Versions & Betas).",
       "store_details": "Steam installs Aspyr's 2015 update by default, which has no EAX. The original is on the 'legacypc' beta branch."
     },
     "gog": {

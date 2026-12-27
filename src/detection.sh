@@ -1879,7 +1879,7 @@ print_linux_build_note() {
         # Steam won't switch branches while the game runs on the Linux runtime.
         print_note "To get the Windows version, first right-click the game in Steam -> Properties ->" \
             "Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\" and" \
-            "choose a Proton version. Then opt into the '$2' beta branch (Properties -> Betas) and" \
+            "choose a Proton version. Then opt into the '$2' beta branch (Properties -> Game Versions & Betas) and" \
             "let Steam download it."
     else
         print_note "To get the Windows version, right-click the game in Steam -> Properties ->" \

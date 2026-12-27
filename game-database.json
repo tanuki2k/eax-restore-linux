@@ -7769,7 +7769,7 @@
           "problem": "Some menus in the Steam copy of Spacewar have no music until the game has been restarted once.",
           "api": "openal",
           "beta_branch": "spacewar_legacy",
-          "rollback_steps": "Right-click Spacewar in Steam and open Properties. Under Betas, pick the spacewar_legacy branch and let Steam download it.",
+          "rollback_steps": "Right-click Spacewar in Steam and open Properties. Under Game Versions & Betas, pick the spacewar_legacy branch and let Steam download it.",
           "extra_exe_folders": [
             "Bin",
             "game_root:Expansion"
@@ -8716,7 +8716,7 @@
         "steam": {
           "id": 208580,
           "beta_branch": "legacypc",
-          "rollback_steps": "Steam beta branch 'legacypc' reverts to the pre-patch build with EAX intact (right-click the game -> Properties -> Betas).",
+          "rollback_steps": "Steam beta branch 'legacypc' reverts to the pre-patch build with EAX intact (right-click the game -> Properties -> Game Versions & Betas).",
           "store_details": "Steam installs Aspyr's 2015 update by default, which has no EAX. The original is on the 'legacypc' beta branch.",
           "compatibility": "verified",
           "problem": "The original release used DirectSound3D. An update replaced it with a newer audio engine that has no EAX."

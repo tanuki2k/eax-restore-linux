@@ -3093,7 +3093,7 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
                 .into_iter()
                 .map(|i| SettingItem {
                     title: i.title.into(),
-                    badges: strs(i.badges),
+                    badges: preview::badges(i.badges),
                     reason: i.reason.into(),
                     follow_up: i.follow_up.into(),
                     code: i.code.into(),

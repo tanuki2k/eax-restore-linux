@@ -8,7 +8,7 @@ use crate::backend::model::{self, Rating};
 use crate::backend::status::{Concern, StatusDto};
 use crate::{ed_form, ed_json, game_page, status_box};
 use crate::{App, GameLink, GamePatch, GameTab, JsonLine, JsonPiece, Preview};
-use crate::{SettingFile, SettingItem};
+use crate::{SettingBadge, SettingFile, SettingItem};
 use eax_restore::checks;
 use eax_restore::db::{Database, Game};
 use eax_restore::engine::identify::Store;
@@ -303,13 +303,24 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
 
+pub fn badges(v: Vec<(String, i32)>) -> ModelRc<SettingBadge> {
+    model(
+        v.into_iter()
+            .map(|(label, tone)| SettingBadge {
+                label: label.into(),
+                tone,
+            })
+            .collect(),
+    )
+}
+
 fn settings(items: Vec<game_page::SettingItem>) -> ModelRc<SettingItem> {
     model(
         items
             .into_iter()
             .map(|i| SettingItem {
                 title: i.title.into(),
-                badges: strings(i.badges),
+                badges: badges(i.badges),
                 reason: i.reason.into(),
                 follow_up: i.follow_up.into(),
                 code: i.code.into(),

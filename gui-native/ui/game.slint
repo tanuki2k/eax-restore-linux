@@ -65,11 +65,17 @@ export struct SettingFile {
     lines: string,
 }
 
+// A setting's badge: 0 verified, 1 unverified, 2 a limit on who it's for.
+export struct SettingBadge {
+    label: string,
+    tone: int,
+}
+
 // One setting on the Game settings or Optional tab. `switch` is whether the install knows it (it has a
 // toggle); `status` says why the toggle is off limits when it is.
 export struct SettingItem {
     title: string,
-    badges: [string],
+    badges: [SettingBadge],
     reason: string,
     follow-up: string,
     code: string,
@@ -818,11 +824,31 @@ export component KnownIssue inherits Rectangle {
 }
 
 // The install card beside the page: what the install will use, and the button that starts it.
+component SettingTag inherits Rectangle {
+    in property <SettingBadge> badge;
+    property <color> c: root.badge.tone == 0 ? Theme.teal : root.badge.tone == 1 ? Theme.warn : Theme.blue;
+    height: 22px;
+    width: bt.preferred-width + 16px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: c.with-alpha(0.4);
+    background: c.with-alpha(0.09);
+    bt := Text {
+        text: root.badge.label;
+        color: root.c;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
 // components/SettingList.svelte: one setting, with its badges, why, what to do before playing, what it edits
 // and (when the install knows it) a switch.
 component SettingView inherits VerticalLayout {
     in property <SettingItem> item;
     in property <bool> first;
+    // A narrow card: the badges get their own line, as the title row hasn't room for them.
+    in property <bool> compact;
     // A change is being made: the switch waits, as the web's does.
     in property <bool> busy;
     callback toggled();
@@ -838,7 +864,7 @@ component SettingView inherits VerticalLayout {
     HorizontalLayout {
         spacing: 10px;
         Text {
-            horizontal-stretch: 1;
+            horizontal-stretch: 0;
             text: root.item.title;
             color: Theme.text;
             font-size: 14px;
@@ -846,11 +872,14 @@ component SettingView inherits VerticalLayout {
             wrap: word-wrap;
             vertical-alignment: center;
         }
-        if root.item.switch && !root.item.tickable: Text {
-            text: root.item.status;
-            color: Theme.mute;
-            font-size: 13px;
-            vertical-alignment: center;
+        for b in root.compact ? [] : root.item.badges: VerticalLayout {
+            alignment: center;
+            SettingTag {
+                badge: b;
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
         }
         if root.item.switch: Rectangle {
             width: sw.width;
@@ -866,22 +895,19 @@ component SettingView inherits VerticalLayout {
             }
         }
     }
-    if root.item.badges.length > 0: HorizontalLayout {
+    // Under the switch, not beside it: with the badges in the title row there is no room for both.
+    if root.item.switch && !root.item.tickable: Text {
+        text: root.item.status;
+        color: Theme.mute;
+        font-size: 13px;
+        horizontal-alignment: right;
+        wrap: word-wrap;
+    }
+    if root.compact && root.item.badges.length > 0: HorizontalLayout {
         alignment: start;
         spacing: 6px;
-        for b in root.item.badges: Rectangle {
-            height: 22px;
-            width: bt.preferred-width + 16px;
-            border-radius: 6px;
-            border-width: 1px;
-            border-color: Theme.line;
-            bt := Text {
-                text: b;
-                color: Theme.mute;
-                font-size: 12px;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
+        for b in root.item.badges: SettingTag {
+            badge: b;
         }
     }
     if root.item.reason != "": Text {
@@ -962,8 +988,10 @@ component SettingView inherits VerticalLayout {
 export component SettingList inherits VerticalLayout {
     in property <[SettingItem]> items;
     in property <bool> busy;
+    in property <bool> compact;
     callback toggled(string, bool);
     for it[i] in root.items: SettingView {
+        compact: root.compact;
         item: it;
         busy: root.busy;
         first: i == 0;
@@ -2257,6 +2285,8 @@ export component GamePage inherits Rectangle {
     // The page's width, from the window: wide enough, the rail sits beside it; otherwise under the tabs.
     in property <length> page-width: 1000px;
     property <bool> wide: root.page-width > 900px;
+    // A card under about 700px: beside the rail that is a narrower pop-up than without it.
+    property <bool> narrow-card: root.width < (root.wide ? 1092px : 756px);
     // The rail row just clicked, until its field has been scrolled to.
     property <string> jump-to;
     // The same row's title, kept so its field stays highlighted.
@@ -2352,8 +2382,7 @@ export component GamePage inherits Rectangle {
                         busy: root.box-busy;
                         blank: root.box-blank;
                         link: root.box-link;
-                        // A card under about 700px: beside the rail that is a narrower pop-up than without it.
-                        narrow: root.width < (root.wide ? 1092px : 756px);
+                        narrow: root.narrow-card;
                         update: root.update;
                         can-update: root.can-update;
                         link-clicked => {
@@ -2501,6 +2530,7 @@ export component GamePage inherits Rectangle {
                     }
                     if root.tabs.length > 0 && root.active == "audio": Card {
                         SettingList {
+                            compact: root.narrow-card;
                             busy: root.busy;
                             items: root.audio;
                             toggled(title, on) => {
@@ -2510,6 +2540,7 @@ export component GamePage inherits Rectangle {
                     }
                     if root.tabs.length > 0 && root.active == "optional": Card {
                         SettingList {
+                            compact: root.narrow-card;
                             busy: root.busy;
                             items: root.optional;
                             toggled(title, on) => {
