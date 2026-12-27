@@ -209,11 +209,18 @@ pub fn install_is_linux_build(root: &Path) -> bool {
     if !files_at(root, 1, 4, &|p| has_ext(p, "exe")).is_empty() {
         return false;
     }
-    let candidates = files_at(root, 1, 4, &|p| {
+    let is_so = |p: &Path| {
+        let name = file_name_of(p);
+        name.ends_with(".so") || name.contains(".so.")
+    };
+    let mut candidates = files_at(root, 1, 4, &|p| {
         let exec = std::fs::metadata(p).is_ok_and(|m| m.permissions().mode() & 0o100 != 0);
-        exec || file_name_of(p).contains(".so")
+        exec || is_so(p)
     });
-    candidates.iter().take(200).any(|(_, p)| {
+    // Libraries first: there are few, and Steam can mark every data file
+    // runnable. No cap, as the order a filesystem lists files in varies.
+    candidates.sort_by_key(|(_, p)| !is_so(p));
+    candidates.iter().any(|(_, p)| {
         let mut head = [0u8; 4];
         std::fs::File::open(p)
             .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))

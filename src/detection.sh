@@ -1850,10 +1850,15 @@ install_is_linux_build() {
     local root="$1" f magic
     [ -d "$root" ] || return 1
     find "$root" -maxdepth 4 -type f -iname "*.exe" -print -quit 2>/dev/null | grep -q . && return 1
+    # Libraries first: there are few, and Steam can mark every data file
+    # runnable. No cap, as the order a filesystem lists files in varies.
     while IFS= read -r -d '' f; do
         magic=$(head -c4 "$f" 2>/dev/null | od -An -tx1 | tr -d ' \n')
         [ "$magic" == "7f454c46" ] && return 0
-    done < <(find "$root" -maxdepth 4 -type f \( -perm -u+x -o -name "*.so*" \) -print0 2>/dev/null | head -z -n 200)
+    done < <(
+        find "$root" -maxdepth 4 -type f \( -name "*.so" -o -name "*.so.*" \) -print0 2>/dev/null
+        find "$root" -maxdepth 4 -type f -perm -u+x -print0 2>/dev/null
+    )
     return 1
 }
 

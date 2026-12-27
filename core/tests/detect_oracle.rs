@@ -989,3 +989,39 @@ fn an_irori_game_is_listed_by_both() {
     assert_eq!(listed.lines().collect::<Vec<_>>(), engine);
     assert_eq!(engine, vec!["Irori"]);
 }
+
+/// A Linux install with far more runnable files than programs, as Steam
+/// leaves KOTOR II. Directory order can't be controlled, so the program sits
+/// among thousands of data files where a capped search would rarely reach it.
+#[test]
+fn a_linux_build_is_found_among_thousands_of_runnable_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    // With a .so file, and with only a program that has no extension.
+    for program in ["libMiles.so", "KOTOR2"] {
+        let root = tmp.path().join(format!("with {program}"));
+        let data = root.join("steamassets");
+        std::fs::create_dir_all(&data).unwrap();
+        let runnable = |name: &str, bytes: &[u8]| {
+            let p = data.join(name);
+            std::fs::write(&p, bytes).unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        // Made halfway through, so it's far down the list whether the
+        // filesystem gives the oldest files first or the newest.
+        for i in 0..3000 {
+            if i == 1500 {
+                runnable(program, b"\x7fELF");
+            }
+            runnable(&format!("{i}.dat"), b"data");
+        }
+
+        assert!(detect::install_is_linux_build(&root), "{program}");
+        let d = shell_quote(&root.display().to_string());
+        let out = bash(
+            &format!("install_is_linux_build {d} && echo linux || echo windows\n"),
+            tmp.path(),
+            &[],
+        );
+        assert_eq!(out, "linux\n", "{program}");
+    }
+}
