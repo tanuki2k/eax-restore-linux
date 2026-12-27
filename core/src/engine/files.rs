@@ -403,7 +403,14 @@ fn unescape(field: &str) -> String {
 
 /// `check_target_writable`'s probe: a file can be made and removed in `dir`.
 pub fn writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".eax-restore-write-test.{}", std::process::id()));
+    // Numbered too: checks run on several threads, and two sharing a name delete each other's file,
+    // which then reads as a folder that can't be written.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let probe = dir.join(format!(
+        ".eax-restore-write-test.{}.{}",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
     std::fs::File::create(&probe).is_ok() && std::fs::remove_file(&probe).is_ok()
 }
 
@@ -418,6 +425,17 @@ mod tests {
         assert_eq!((m.fs.as_str(), m.read_only), ("btrfs", false));
         let m = super::mount_in(text, std::path::Path::new("/home/me")).unwrap();
         assert_eq!(m.fs, "ext4");
+    }
+
+    #[test]
+    fn checks_running_at_once_agree_a_folder_is_writable() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::thread::scope(|s| {
+            let threads: Vec<_> = (0..4)
+                .map(|_| s.spawn(|| (0..500).all(|_| super::writable(tmp.path()))))
+                .collect();
+            assert!(threads.into_iter().all(|t| t.join().unwrap()));
+        });
     }
 
     #[test]
