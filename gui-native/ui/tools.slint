@@ -551,7 +551,57 @@ component ManageRowView inherits Rectangle {
     }
 }
 
-component ManagePage inherits HorizontalLayout {
+// A tool's table with its cards beside it, or under it in a narrow page, where the whole page scrolls to reach them.
+component ToolSplit inherits Rectangle {
+    in property <[BulkCard]> cards;
+    property <bool> wide: self.width >= 980px;
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+        content-width: self.visible-width;
+        content-height: root.wide ? self.visible-height : main.height + side.height + 66px;
+        main := VerticalLayout {
+            x: 28px;
+            y: 24px;
+            width: root.wide ? root.width - 374px : root.width - 56px;
+            height: root.wide ? root.height - 48px : max(360px, root.height - 48px);
+            spacing: 12px;
+            @children
+        }
+        side := VerticalLayout {
+            x: root.wide ? root.width - 328px : 28px;
+            y: root.wide ? 24px : main.height + 42px;
+            width: root.wide ? 300px : root.width - 56px;
+            height: self.preferred-height;
+            spacing: 14px;
+            for c in root.cards: Rectangle {
+                height: cardlay.preferred-height + 36px;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.line;
+                background: Theme.panel;
+                cardlay := VerticalLayout {
+                    padding: 18px;
+                    spacing: 8px;
+                    Text {
+                        text: c.title;
+                        color: Theme.text;
+                        font-size: 15px;
+                        font-weight: 600;
+                    }
+                    for line in c.items: Text {
+                        text: c.plain ? line : "• " + line;
+                        color: Theme.mute;
+                        font-size: 13.5px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component ManagePage inherits ToolSplit {
     in property <[ManageRow]> rows;
     in property <string> empty;
     in property <string> note;
@@ -595,13 +645,33 @@ component ManagePage inherits HorizontalLayout {
             mlist.content-y = -((root.fr + 1) * root.row-h - mlist.height);
         }
     }
-    padding: 24px;
-    padding-left: 28px;
-    padding-right: 28px;
-    spacing: 18px;
-    VerticalLayout {
-        horizontal-stretch: 1;
-        spacing: 12px;
+    cards: [{ title: "Good to know", items: root.tips, plain: false }];
+    // The confirmation strip fades in and out, as the web's did; it keeps its words while it goes.
+    property <string> shown-note;
+    property <bool> lit;
+    init => {
+        root.shown-note = root.note;
+        root.lit = root.note != "";
+    }
+    changed note => {
+        if (root.note != "") {
+            root.shown-note = root.note;
+        }
+    }
+    Timer {
+        interval: 16ms;
+        running: (root.note != "") != root.lit;
+        triggered => {
+            root.lit = root.note != "";
+        }
+    }
+    Timer {
+        interval: 200ms;
+        running: root.note == "" && root.shown-note != "";
+        triggered => {
+            root.shown-note = "";
+        }
+    }
         HorizontalLayout {
             spacing: 10px;
             TextField {
@@ -635,7 +705,9 @@ component ManagePage inherits HorizontalLayout {
                 }
             }
         }
-        if root.note != "": Rectangle {
+        if root.shown-note != "": Rectangle {
+            opacity: root.lit ? 1 : 0;
+            animate opacity { duration: Motion.on ? 180ms : 0ms; }
             height: 40px;
             border-radius: 8px;
             background: #2dd4bf22;
@@ -643,7 +715,7 @@ component ManagePage inherits HorizontalLayout {
                 x: 14px;
                 width: parent.width - 120px;
                 height: parent.height;
-                text: root.note;
+                text: root.shown-note;
                 color: Theme.text;
                 font-size: 14px;
                 vertical-alignment: center;
@@ -840,34 +912,6 @@ Rectangle {
                 }
             }
         }
-    }
-    if root.width >= 980px: VerticalLayout {
-        width: 300px;
-        alignment: start;
-        Rectangle {
-            height: tipslay.preferred-height + 36px;
-            border-radius: 10px;
-            border-width: 1px;
-            border-color: Theme.line;
-            background: Theme.panel;
-            tipslay := VerticalLayout {
-                padding: 18px;
-                spacing: 8px;
-                Text {
-                    text: "Good to know";
-                    color: Theme.text;
-                    font-size: 15px;
-                    font-weight: 600;
-                }
-                for line in root.tips: Text {
-                    text: "• " + line;
-                    color: Theme.mute;
-                    font-size: 13.5px;
-                    wrap: word-wrap;
-                }
-            }
-        }
-    }
 }
 
 export component ToolsPage inherits Rectangle {
@@ -1002,14 +1046,8 @@ export component ToolsPage inherits Rectangle {
                 }
             }
         }
-        if root.tool >= 0 && (root.tool <= 4): HorizontalLayout {
-            padding: 24px;
-            padding-left: 28px;
-            padding-right: 28px;
-            spacing: 18px;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 12px;
+        if root.tool >= 0 && (root.tool <= 4): ToolSplit {
+            cards: root.bulk-cards;
                 Text {
                     text: root.bulk-lead;
                     color: Theme.mute;
@@ -1255,35 +1293,6 @@ Rectangle {
                         }
                     }
                 }
-            }
-            if root.width >= 980px: VerticalLayout {
-                width: 300px;
-                spacing: 14px;
-                alignment: start;
-                for c in root.bulk-cards: Rectangle {
-                    height: cardlay.preferred-height + 36px;
-                    border-radius: 10px;
-                    border-width: 1px;
-                    border-color: Theme.line;
-                    background: Theme.panel;
-                    cardlay := VerticalLayout {
-                        padding: 18px;
-                        spacing: 8px;
-                        Text {
-                            text: c.title;
-                            color: Theme.text;
-                            font-size: 15px;
-                            font-weight: 600;
-                        }
-                        for line in c.items: Text {
-                            text: c.plain ? line : "• " + line;
-                            color: Theme.mute;
-                            font-size: 13.5px;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-            }
         }
         if root.tool == 5: ManagePage {
             rows: root.mg-rows;

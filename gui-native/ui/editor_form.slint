@@ -1403,6 +1403,7 @@ component FormRowView inherits Rectangle {
                 changed: root.r.edited;
                 preferred-width: 320px;
                 max-width: 320px;
+                mono: true;
                 text: root.r.value;
                 committed(t) => {
                     root.text2-edited(root.r.path, t);

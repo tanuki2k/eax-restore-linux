@@ -15,6 +15,8 @@ slint = "1"
 serde_json = "1"
 # Already built as part of Slint; used to read the desktop's theme and motion settings.
 zbus = "5"
+# For the time zone of the Profile editor's dates.
+libc = "0.2"
 image = { version = "0.25", default-features = false, features = ["ico", "jpeg", "png"] }
 
 [dev-dependencies]

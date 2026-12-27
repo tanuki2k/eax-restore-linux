@@ -2235,7 +2235,7 @@ fn regroup_ed(app: &App) {
             search::narrow(kept, &filter.query, |i: &&EdItem| i.profile.name.clone());
         chosen.sort_by(|a, b| editor::compare(&a.profile, &b.profile, e.sort, e.descending));
         let dash = |s: String| if s.is_empty() { "–".into() } else { s };
-        let day = |d: Option<u64>| d.map_or_else(|| "–".to_string(), editor::format_day);
+        let day = |d: Option<u64>| d.map_or_else(|| "–".to_string(), editor::local_day);
         let shown: Vec<Card> = chosen
             .iter()
             .map(|i| {
@@ -2299,6 +2299,7 @@ fn regroup_ed(app: &App) {
                     draft: p.state == 4,
                     changed: p.state == 2,
                     not_built: p.state == 3,
+                    tip: p.build_tip.as_str().into(),
                     has_cover: ed_cover(i, true).is_some(),
                     muted: p.draft,
                     cover: ed_cover(i, true).map(Image::from_rgba8).unwrap_or_default(),
@@ -5773,6 +5774,32 @@ mod tests {
         w.dispatch_event(WindowEvent::PointerPressed { position, button });
         w.dispatch_event(WindowEvent::PointerReleased { position, button });
         assert!(asked.get(), "Update builds didn't answer");
+    }
+
+    #[test]
+    fn a_narrow_tools_page_keeps_its_cards() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(960, 600));
+        app.set_bulk_cards(ModelRc::new(VecModel::from(vec![BulkCard {
+            title: "Before you apply".into(),
+            ..Default::default()
+        }])));
+        app.set_screen(5);
+        app.set_tools_tool(0);
+        // The cards sit under the table, so they come into view by scrolling the page.
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+                position: slint::LogicalPosition::new(400.0, 90.0),
+                delta_x: 0.0,
+                delta_y: -2000.0,
+            });
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        let card = i_slint_backend_testing::ElementHandle::find_by_accessible_label(
+            &app,
+            "Before you apply",
+        );
+        assert_eq!(card.count(), 1);
     }
 
     #[test]

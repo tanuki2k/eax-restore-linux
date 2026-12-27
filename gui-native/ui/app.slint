@@ -78,6 +78,8 @@ export struct EdListRow {
     draft: bool,
     changed: bool,
     not-built: bool,
+    // What the Changed and Not built tags say on hover.
+    tip: string,
     has-cover: bool,
     muted: bool,
     cover: image,
@@ -1508,8 +1510,10 @@ component EdListRowView inherits Rectangle {
     in property <bool> first;
     property <color> rate: item.rating == 0 ? Theme.teal : item.rating == 1 ? Theme.yellow : item.rating == 2 ? Theme.red : Theme.mute;
     property <string> rate-text: item.rating == 0 ? "Verified" : item.rating == 1 ? "Playable" : item.rating == 2 ? "Unsupported" : "Unknown";
+    // A tag's own TouchArea covers the row's.
+    property <bool> tag-over;
     height: 45px;
-    background: ta.has-hover || root.kb ? Theme.text.with-alpha(0.04) : transparent;
+    background: ta.has-hover || root.tag-over || root.kb ? Theme.text.with-alpha(0.04) : transparent;
     if root.kb: KeyRing {
         radius: 4px;
         shown: true;
@@ -1631,7 +1635,7 @@ component EdListRowView inherits Rectangle {
                     horizontal-alignment: center;
                 }
             }
-            if root.item.changed: Rectangle {
+            if root.item.changed: changed-tag := Rectangle {
                 y: (parent.height - self.height) / 2;
                 width: changed-t.preferred-width + 18px;
                 height: 22px;
@@ -1645,8 +1649,23 @@ component EdListRowView inherits Rectangle {
                     vertical-alignment: center;
                     horizontal-alignment: center;
                 }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    changed has-hover => {
+                        root.tag-over = self.has-hover;
+                        if (self.has-hover) {
+                            Tip.text = root.item.tip;
+                            Tip.x = changed-tag.absolute-position.x + changed-tag.width / 2;
+                            Tip.y = changed-tag.absolute-position.y;
+                        }
+                        Tip.on = self.has-hover;
+                    }
+                    clicked => {
+                        root.clicked(root.item.key);
+                    }
+                }
             }
-            if root.item.not-built: Rectangle {
+            if root.item.not-built: built-tag := Rectangle {
                 y: (parent.height - self.height) / 2;
                 width: built-t.preferred-width + 18px;
                 height: 22px;
@@ -1659,6 +1678,21 @@ component EdListRowView inherits Rectangle {
                     font-size: 12.5px;
                     vertical-alignment: center;
                     horizontal-alignment: center;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    changed has-hover => {
+                        root.tag-over = self.has-hover;
+                        if (self.has-hover) {
+                            Tip.text = root.item.tip;
+                            Tip.x = built-tag.absolute-position.x + built-tag.width / 2;
+                            Tip.y = built-tag.absolute-position.y;
+                        }
+                        Tip.on = self.has-hover;
+                    }
+                    clicked => {
+                        root.clicked(root.item.key);
+                    }
                 }
             }
         }

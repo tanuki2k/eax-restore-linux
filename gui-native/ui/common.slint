@@ -610,6 +610,8 @@ export component TextField inherits Rectangle {
     in property <string> placeholder;
     in property <length> placeholder-size: 14px;
     in property <bool> password;
+    // For a file name, which reads better in a monospace face.
+    in property <bool> mono;
     in-out property <string> text <=> ti.text;
     callback edited(string);
     callback accepted(string);
@@ -634,6 +636,7 @@ export component TextField inherits Rectangle {
             vertical-alignment: center;
             // Slint draws a password's dots as a big solid ●, which looks huge beside 14px text.
             font-size: root.password ? 6px : 14px;
+            font-family: root.mono ? Theme.mono : "";
             color: Theme.text;
             input-type: root.password ? InputType.password : InputType.text;
             selection-background-color: #c8a24a59;

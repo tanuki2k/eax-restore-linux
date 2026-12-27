@@ -432,8 +432,25 @@ pub fn click_sort(now: (i32, bool), key: i32) -> (i32, bool) {
     )
 }
 
-/// "7 Nov 2026" from seconds since 1970 (in UTC; the web shows the PC's own time zone).
-pub fn format_day(seconds: u64) -> String {
+/// The date at `seconds` since 1970 in the PC's own time zone.
+pub fn local_day(seconds: u64) -> String {
+    let at = seconds as libc::time_t;
+    // SAFETY: localtime_r only writes into the struct passed to it, and all zeroes is a valid `tm`.
+    let offset = unsafe {
+        let mut tm: libc::tm = std::mem::zeroed();
+        libc::localtime_r(&at, &mut tm);
+        tm.tm_gmtoff
+    };
+    day_at(seconds, offset)
+}
+
+/// The date `offset` seconds east of UTC.
+fn day_at(seconds: u64, offset: i64) -> String {
+    format_day(seconds.saturating_add_signed(offset))
+}
+
+/// "7 Nov 2026" from seconds since 1970, in UTC.
+fn format_day(seconds: u64) -> String {
     // Howard Hinnant's days-to-civil conversion.
     let z = (seconds / 86_400) as i64 + 719_468;
     let era = z.div_euclid(146_097);
@@ -610,6 +627,14 @@ mod tests {
             tag_title(&f(&["eax", "stores", "patches"])),
             "Differs from the last build in eax, stores and patches"
         );
+    }
+
+    #[test]
+    fn a_date_is_the_one_where_the_pc_is() {
+        // 05:00 on 27 December in Brisbane is still the 26th in UTC.
+        let at = 1_798_311_600;
+        assert_eq!(day_at(at, 0), "26 Dec 2026");
+        assert_eq!(day_at(at, 10 * 3600), "27 Dec 2026");
     }
 
     #[test]
