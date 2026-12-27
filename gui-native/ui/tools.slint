@@ -16,7 +16,6 @@ export struct BulkRow {
     can-tick: bool,
     on: bool,
     can-flip: bool,
-    add-one: bool,
     fail: string,
     // Sound logging: the level picker (shown while the log is on), and the size of the game's log files.
     levels: bool,
@@ -261,11 +260,9 @@ component BulkRowView inherits Rectangle {
     background: root.kb ? Theme.text.with-alpha(0.06) : transparent;
     in property <int> mode;
     in property <bool> busy;
-    in property <string> add-text;
     in property <bool> has-levels;
     callback ticked(bool);
     callback flipped();
-    callback added();
     callback level-picked(int);
     callback delete-logs();
     height: lay.preferred-height;
@@ -280,7 +277,7 @@ component BulkRowView inherits Rectangle {
             padding-left: 14px;
             padding-right: 14px;
             spacing: 12px;
-            if root.mode == 2: Rectangle {
+            if root.mode == 1: Rectangle {
                 width: 16px;
                 Check {
                     label: "Select " + root.item.name;
@@ -418,18 +415,6 @@ component BulkRowView inherits Rectangle {
                         if (root.item.can-flip && !root.busy) {
                             root.flipped();
                         }
-                    }
-                }
-            }
-            if root.mode == 1: Rectangle {
-                width: 76px;
-                if root.item.add-one: Btn {
-                    x: parent.width - self.width;
-                    y: (parent.height - self.height) / 2;
-                    text: root.add-text;
-                    disabled: root.busy;
-                    clicked => {
-                        root.added();
                     }
                 }
             }
@@ -921,14 +906,13 @@ export component ToolsPage inherits Rectangle {
     in property <string> bulk-error;
     in property <[BulkRow]> bulk-rows;
     in property <[BulkCard]> bulk-cards;
-    // 0 switches, 1 add-only, 2 ticks.
+    // 0 switches, 1 ticks.
     in property <int> bulk-mode;
     in property <bool> bulk-busy;
     in property <string> bulk-summary;
     in property <string> bulk-apply;
     in property <bool> bulk-can-apply;
     in property <string> bulk-switch-all;
-    in property <string> bulk-add-text;
     in property <bool> bulk-has-levels;
     in property <string> bulk-game-header;
     in property <[string]> bulk-filter-options;
@@ -947,7 +931,6 @@ export component ToolsPage inherits Rectangle {
     callback bulk-refresh();
     callback bulk-tick(int, bool);
     callback bulk-flip(int);
-    callback bulk-add(int);
     callback bulk-pick-all(bool);
     callback bulk-switch-all-clicked();
     callback bulk-apply-clicked();
@@ -1069,7 +1052,7 @@ export component ToolsPage inherits Rectangle {
                             padding-left: 14px;
                             padding-right: 14px;
                             spacing: 12px;
-                            if root.bulk-mode == 2: Rectangle {
+                            if root.bulk-mode == 1: Rectangle {
                                 width: 16px;
                                 Check {
                                     label: "Select all games";
@@ -1118,7 +1101,7 @@ export component ToolsPage inherits Rectangle {
                                     }
                                 }
                             }
-                            if root.bulk-mode != 2: Rectangle {
+                            if root.bulk-mode == 0: Rectangle {
                                 width: 76px;
                             }
                         }
@@ -1171,12 +1154,10 @@ Rectangle {
                     root.fr = root.bulk-rows.length - 1;
                 } else if (e.text == " " || e.text == Key.Return) {
                     if (!root.bulk-busy) {
-                        if (root.bulk-mode == 2 && root.bulk-rows[root.fr].can-tick) {
+                        if (root.bulk-mode == 1 && root.bulk-rows[root.fr].can-tick) {
                             root.bulk-tick(root.fr, !root.bulk-rows[root.fr].checked);
                         } else if (root.bulk-mode == 0 && root.bulk-rows[root.fr].can-flip) {
                             root.bulk-flip(root.fr);
-                        } else if (root.bulk-mode == 1 && root.bulk-rows[root.fr].add-one) {
-                            root.bulk-add(root.fr);
                         }
                     }
                     return accept;
@@ -1197,16 +1178,12 @@ Rectangle {
                                     item: item;
                                     mode: root.bulk-mode;
                                     busy: root.bulk-busy;
-                                    add-text: root.bulk-add-text;
                                     has-levels: root.bulk-has-levels;
                                     ticked(on) => {
                                         root.bulk-tick(i, on);
                                     }
                                     flipped => {
                                         root.bulk-flip(i);
-                                    }
-                                    added => {
-                                        root.bulk-add(i);
                                     }
                                     level-picked(l) => {
                                         root.bulk-level(i, l);

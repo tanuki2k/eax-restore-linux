@@ -726,25 +726,17 @@ fn bulk_open(weak: slint::Weak<App>, tool: i32) {
         a.set_bulk_lead(text.lead.into());
         a.set_bulk_mode(match text.mode {
             bulk_page::Mode::Switches => 0,
-            bulk_page::Mode::AddOnly => 1,
-            bulk_page::Mode::Ticks => 2,
+            bulk_page::Mode::Ticks => 1,
         });
         a.set_bulk_switch_all(text.switch_all.into());
         a.set_bulk_has_levels(text.logs);
         a.set_bulk_game_header(text.game.into());
         a.set_bulk_note("".into());
         a.set_bulk_filter_options(bulk_models(
-            if text.mode == bulk_page::Mode::Ticks {
-                ["All", "Update available", "Up to date"]
-            } else if text.logs {
-                ["All", "Off", "On"]
-            } else {
-                ["All", "Not installed", "Installed"]
-            }
-            .map(SharedString::from)
-            .to_vec(),
+            ["All", text.lack, text.have]
+                .map(SharedString::from)
+                .to_vec(),
         ));
-        a.set_bulk_add_text(text.add_one.into());
         a.set_bulk_filter(0);
         a.set_bulk_cards(bulk_models(
             text.cards
@@ -892,16 +884,8 @@ fn bulk_load(weak: slint::Weak<App>) {
             }
             BULK.with(|b| {
                 let mut b = b.borrow_mut();
-                // Ticks start on every game that needs the tool, except where the player chooses (Update builds).
-                b.ticked = if text.mode == bulk_page::Mode::Ticks && tool != 4 {
-                    lines
-                        .iter()
-                        .filter(|l| l.state == bulk_page::State::Lack)
-                        .map(|l| l.key.clone())
-                        .collect()
-                } else {
-                    Default::default()
-                };
+                // Nothing starts ticked, so a reload after a run can't pick up the games the player left out.
+                b.ticked.clear();
                 b.want.clear();
                 b.picks.clear();
                 b.lines = lines;
@@ -923,7 +907,7 @@ fn bulk_load(weak: slint::Weak<App>) {
                     BulkCard {
                         title: "Good to know".into(),
                         items: bulk_models(vec![
-                            "DirectMusic can't be removed once it's installed, so uninstalling from a game leaves it in the prefix.".into(),
+                            "DirectMusic can't be removed once it's added. It stays in the game's prefix even if you uninstall the EAX restore.".into(),
                         ]),
                         plain: false,
                     },
@@ -1012,8 +996,6 @@ fn bulk_show(weak: &slint::Weak<App>) {
                     can_tick: l.state == bulk_page::State::Lack,
                     on,
                     can_flip: l.state != bulk_page::State::Blocked,
-                    add_one: text.mode == bulk_page::Mode::AddOnly
-                        && l.state == bulk_page::State::Lack,
                     fail: fail.into(),
                     levels: text.logs && l.has_levels && on,
                     level: i32::from(level == backend::bulk::Level::Full),
@@ -2397,6 +2379,12 @@ fn apply_theme(app: &App, t: &T) {
     g.set_red(color(t.red));
     g.set_warn(color(t.warn));
     g.set_on_accent(color(t.on_accent));
+    // Slint's own widgets (the About card's attribution) draw from its palette, not from ours.
+    app.global::<Palette>().set_color_scheme(if t.dark {
+        slint::language::ColorScheme::Dark
+    } else {
+        slint::language::ColorScheme::Light
+    });
     g.set_line_strong(mix(t.text, t.bg, 0.18));
     g.set_dim(mix(t.mute, t.bg, 0.70));
     g.set_brass_line(mix(t.brass, t.bg, 0.38));
@@ -3532,8 +3520,9 @@ fn wire_settings(app: &App, home: &Path) {
     // The theme chosen last time.
     if let Some(i) = saved_theme(&prefs_file(home)) {
         THEME.with(|t| t.set(i));
-        apply_theme(app, theme_for(i, DESKTOP_DARK.get()));
     }
+    // Applied even with none saved, or Slint's palette would follow the desktop while ours stays dark.
+    apply_theme(app, theme_for(THEME.get(), DESKTOP_DARK.get()));
     swatch_models(app);
     cache_models(app, home);
     // The release's number, or the commit count marked "(local)", as the web window shows it.
@@ -4251,12 +4240,6 @@ fn main() {
             }
         });
         bulk_show(&weak);
-    });
-    let weak = app.as_weak();
-    app.on_bulk_add(move |i| {
-        if let Some(k) = bulk_key(i) {
-            bulk_go(weak.clone(), vec![(k, backend::bulk::Action::Add, None)]);
-        }
     });
     let weak = app.as_weak();
     app.on_bulk_apply_clicked(move || {

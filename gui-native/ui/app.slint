@@ -1,7 +1,7 @@
 // A look-alike of the web app's Library screen (gui/src/screens/Library.svelte and the
 // components it uses). Colours are tokens.css's dark theme; the tints that file builds with
 // color-mix() are worked out here as plain hex.
-import { ListView } from "std-widgets.slint";
+import { ListView, Palette } from "std-widgets.slint";
 import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
@@ -20,6 +20,7 @@ import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
 import { CardTitle } from "card_title.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme, Motion } from "common.slint";
+export { Palette }
 export { Preview, JsonLine, JsonPiece } from "preview.slint";
 import { Preview } from "preview.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
@@ -2058,7 +2059,6 @@ export component App inherits Window {
     in property <string> bulk-apply;
     in property <bool> bulk-can-apply;
     in property <string> bulk-switch-all;
-    in property <string> bulk-add-text;
     in property <bool> bulk-has-levels;
     in property <string> bulk-game-header;
     in property <[string]> bulk-filter-options;
@@ -2121,7 +2121,6 @@ export component App inherits Window {
     callback bulk-refresh();
     callback bulk-tick(int, bool);
     callback bulk-flip(int);
-    callback bulk-add(int);
     callback bulk-pick-all(bool);
     callback bulk-switch-all-clicked();
     callback bulk-apply-clicked();
@@ -3476,7 +3475,6 @@ export component App inherits Window {
                 bulk-apply: root.bulk-apply;
                 bulk-can-apply: root.bulk-can-apply;
                 bulk-switch-all: root.bulk-switch-all;
-                bulk-add-text: root.bulk-add-text;
                 bulk-has-levels: root.bulk-has-levels;
                 bulk-game-header: root.bulk-game-header;
                 bulk-filter-options: root.bulk-filter-options;
@@ -3516,9 +3514,6 @@ export component App inherits Window {
                 }
                 bulk-flip(i) => {
                     root.bulk-flip(i);
-                }
-                bulk-add(i) => {
-                    root.bulk-add(i);
                 }
                 bulk-pick-all(on) => {
                     root.bulk-pick-all(on);

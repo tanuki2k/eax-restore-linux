@@ -51,7 +51,7 @@ Steam, Heroic, Irori and Faugus have to be closed while the sound log changes. T
 ## Settings
 
 * **Library** chooses which launchers to read, and holds the artwork key described below.
-* **Installs** sets the defaults for new installs.
+* **Install defaults** sets the defaults for new installs.
 * **Appearance** picks a colour theme. The default is Brass.
 * **Cache** shows what the app has downloaded and clears it.
 * **Advanced** opens the log and settings folders, and turns on Editor mode.

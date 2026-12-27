@@ -4,12 +4,11 @@
 
 use eax_restore_gui_backend::bulk::{Action, Level, Tool};
 
-/// How a table lets the player choose: a switch per game and an Apply button, a plain Install button per game, or
-/// ticks and one button for the ticked games.
+/// How a table lets the player choose: a switch per game and an Apply button, or ticks and one button for the
+/// ticked games.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
     Switches,
-    AddOnly,
     Ticks,
 }
 
@@ -25,7 +24,6 @@ pub struct Text {
     pub lack: &'static str,
     pub will_do: &'static str,
     pub working: &'static str,
-    pub add_one: &'static str,
     pub switch_all: &'static str,
     pub will_on: &'static str,
     pub will_off: &'static str,
@@ -61,7 +59,6 @@ pub const VCRUN: Text = Text {
     lack: "Not installed",
     will_do: "Will install",
     working: "Working…",
-    add_one: "",
     switch_all: "Switch on all that need it",
     will_on: "Will install",
     will_off: "Will remove",
@@ -79,7 +76,7 @@ pub const VCRUN: Text = Text {
 
 pub const EAX_UNIFIED: Text = Text {
     tool: Some(Tool::EaxUnified),
-    mode: Mode::AddOnly,
+    mode: Mode::Ticks,
     game: "Game",
     lead: "Some games look for Creative's eax.dll, which Wine doesn't provide. This puts Creative's EAX Unified in the Wine prefix of each game that asks for it and has EAX restored.",
     none: "None of your games with EAX restored ask for EAX Unified.",
@@ -87,7 +84,6 @@ pub const EAX_UNIFIED: Text = Text {
     lack: "Not installed",
     will_do: "Will install",
     working: "Installing…",
-    add_one: "Install",
     switch_all: "",
     will_on: "",
     will_off: "",
@@ -112,7 +108,6 @@ pub const UPDATE_BUILDS: Text = Text {
     lack: "Update available",
     will_do: "Will update",
     working: "Updating…",
-    add_one: "",
     switch_all: "",
     will_on: "",
     will_off: "",
@@ -138,7 +133,6 @@ pub const SOUND_LOG: Text = Text {
     lack: "Off",
     will_do: "Will turn on",
     working: "Working…",
-    add_one: "",
     switch_all: "",
     will_on: "Will turn on",
     will_off: "Will turn off",
@@ -165,7 +159,7 @@ pub const SOUND_LOG: Text = Text {
 
 pub const DIRECT_MUSIC: Text = Text {
     tool: None,
-    mode: Mode::AddOnly,
+    mode: Mode::Ticks,
     game: "Games that need it",
     lead: "Some games play their menu and level music through Microsoft's DirectMusic, which Wine doesn't fully provide, so the music is silent. This adds it to a game's Wine prefix. You don't need to restore EAX first.",
     none: "None of the games on this PC need DirectMusic.",
@@ -173,7 +167,6 @@ pub const DIRECT_MUSIC: Text = Text {
     lack: "Not installed",
     will_do: "",
     working: "Installing…",
-    add_one: "Add",
     switch_all: "",
     will_on: "",
     will_off: "",
@@ -210,10 +203,6 @@ impl Text {
     /// The bar's summary: what pressing the button would do.
     pub fn changes(&self, n: usize) -> String {
         match (self.mode, n) {
-            (Mode::AddOnly, 0) if self.tool.is_none() => "Nothing to add".into(),
-            (Mode::AddOnly, n) if self.tool.is_none() => format!("{} to add", games(n)),
-            (Mode::AddOnly, 0) => "Nothing to install".into(),
-            (Mode::AddOnly, n) => format!("{} to install", games(n)),
             (Mode::Switches, 0) => "No changes".into(),
             (Mode::Switches, 1) => "1 change".into(),
             (Mode::Switches, n) => format!("{n} changes"),
@@ -318,7 +307,7 @@ pub fn shown(
 }
 
 /// The games the bottom button acts on, and what it does to each. In switch mode that's the games whose switch has
-/// been flipped; add-only, every shown game that lacks the tool; with ticks, the ticked games that lack it.
+/// been flipped; with ticks, the ticked games that lack it.
 pub fn work(
     mode: Mode,
     lines: &[Line],
@@ -345,7 +334,6 @@ pub fn work(
                     )
                 })
             }
-            Mode::AddOnly => (l.state == State::Lack).then(|| (l.key.clone(), Action::Add, None)),
             Mode::Ticks => (l.state == State::Lack && ticked.contains(&l.key))
                 .then(|| (l.key.clone(), Action::Add, None)),
         })
@@ -421,22 +409,9 @@ mod tests {
     }
 
     #[test]
-    fn add_only_and_ticks_take_games_that_lack_the_tool() {
+    fn ticks_take_only_shown_games_that_lack_the_tool() {
         let l = sample();
         let all = shown(&l, "", 0, false, false);
-        let none = HashSet::new();
-        let w = work(
-            Mode::AddOnly,
-            &l,
-            &all,
-            &none,
-            &HashMap::new(),
-            &HashMap::new(),
-        );
-        assert_eq!(
-            w.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
-            ["a", "d"]
-        );
         let ticked: HashSet<String> = ["d", "b", "c"].map(String::from).into();
         let w = work(
             Mode::Ticks,
@@ -447,20 +422,35 @@ mod tests {
             &HashMap::new(),
         );
         assert_eq!(w, [("d".to_string(), Action::Add, None)]);
-        // A game the search hides isn't acted on.
+        // A game the search hides isn't acted on, ticked or not.
         let some = shown(&l, "alpha", 0, false, false);
-        assert_eq!(
-            work(
-                Mode::AddOnly,
-                &l,
-                &some,
-                &none,
-                &HashMap::new(),
-                &HashMap::new()
-            )
-            .len(),
-            1
+        let w = work(
+            Mode::Ticks,
+            &l,
+            &some,
+            &ticked,
+            &HashMap::new(),
+            &HashMap::new(),
         );
+        assert!(w.is_empty());
+    }
+
+    #[test]
+    fn add_only_tools_act_only_on_the_ticked_games() {
+        let l = sample();
+        let all = shown(&l, "", 0, false, false);
+        let ticked: HashSet<String> = ["d".to_string()].into();
+        for text in [&EAX_UNIFIED, &DIRECT_MUSIC] {
+            let w = work(
+                text.mode,
+                &l,
+                &all,
+                &ticked,
+                &HashMap::new(),
+                &HashMap::new(),
+            );
+            assert_eq!(w, [("d".to_string(), Action::Add, None)]);
+        }
     }
 
     #[test]
@@ -494,6 +484,6 @@ mod tests {
         assert_eq!(UPDATE_BUILDS.changes(1), "1 game selected");
         assert_eq!(VCRUN.changes(0), "No changes");
         assert_eq!(DIRECT_MUSIC.apply(2), "Add DirectMusic to 2 games");
-        assert_eq!(DIRECT_MUSIC.changes(1), "1 game to add");
+        assert_eq!(DIRECT_MUSIC.changes(1), "1 game selected");
     }
 }
