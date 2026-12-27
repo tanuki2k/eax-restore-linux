@@ -213,14 +213,23 @@ component SortHead inherits Rectangle {
     in property <bool> right;
     callback clicked();
     height: 28px;
-    Text {
-        x: root.right ? parent.width - self.width : 0px;
-        height: parent.height;
-        text: root.text + (root.active ? (root.descending ? " ↓" : " ↑") : "");
-        color: root.active ? Theme.text : Theme.mute;
-        font-size: 12.5px;
-        font-weight: 600;
-        vertical-alignment: center;
+    HorizontalLayout {
+        alignment: root.right ? end : start;
+        spacing: 5px;
+        Text {
+            text: root.text;
+            color: root.active ? Theme.text : Theme.mute;
+            font-size: 12.5px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        // The same arrow as the Library's and the Profile editor's lists.
+        if root.active: Text {
+            text: root.descending ? "▼" : "▲";
+            color: Theme.text;
+            font-size: 9px;
+            vertical-alignment: center;
+        }
     }
     TouchArea {
         mouse-cursor: pointer;
@@ -607,8 +616,6 @@ component ManagePage inherits ToolSplit {
     in property <string> note;
     in property <bool> busy;
     in property <string> summary;
-    in property <bool> confirming;
-    in property <string> confirm-text;
     in property <string> uninstall-text;
     in property <bool> can-uninstall;
     in property <bool> all-ticked;
@@ -629,8 +636,6 @@ component ManagePage inherits ToolSplit {
     callback uninstall-row(int);
     callback prefix-row(int);
     callback go();
-    callback confirm();
-    callback cancel();
     callback dismiss();
     property <int> fr;
     property <length> row-h: 62px;
@@ -646,32 +651,19 @@ component ManagePage inherits ToolSplit {
         }
     }
     cards: [{ title: "Good to know", items: root.tips, plain: false }];
-    // The confirmation strip fades in and out, as the web's did; it keeps its words while it goes.
+    // The confirmation strip slides open and shut, and keeps its words while it shuts.
     property <string> shown-note;
-    property <bool> lit;
     init => {
         root.shown-note = root.note;
-        root.lit = root.note != "";
     }
     changed note => {
         if (root.note != "") {
             root.shown-note = root.note;
         }
     }
-    Timer {
-        interval: 16ms;
-        running: (root.note != "") != root.lit;
-        triggered => {
-            root.lit = root.note != "";
-        }
-    }
-    Timer {
-        interval: 200ms;
-        running: root.note == "" && root.shown-note != "";
-        triggered => {
-            root.shown-note = "";
-        }
-    }
+    // The strip sits with the toolbar, so the main column's spacing isn't left behind when it's shut.
+    VerticalLayout {
+        vertical-stretch: 0;
         HorizontalLayout {
             spacing: 10px;
             TextField {
@@ -705,42 +697,50 @@ component ManagePage inherits ToolSplit {
                 }
             }
         }
-        if root.shown-note != "": Rectangle {
-            opacity: root.lit ? 1 : 0;
-            animate opacity { duration: Motion.on ? 180ms : 0ms; }
-            height: 40px;
-            border-radius: 8px;
-            background: #2dd4bf22;
-            Text {
-                x: 14px;
-                width: parent.width - 120px;
-                height: parent.height;
-                text: root.shown-note;
-                color: Theme.text;
-                font-size: 14px;
-                vertical-alignment: center;
-                overflow: elide;
-            }
+        // Its height covers the 12px gap above the strip; the strip rides its bottom edge under the clip.
+        Rectangle {
+            // Drawn while it slides shut; gone after, so Dismiss can't be clicked or read out.
+            visible: self.height > 0px;
+            height: root.note != "" ? 52px : 0px;
+            clip: true;
+            animate height { duration: Motion.on ? 220ms : 0ms; easing: ease-in-out; }
             Rectangle {
-                x: parent.width - 96px;
-                width: 84px;
+                y: parent.height - 40px;
+                height: 40px;
+                border-radius: 8px;
+                background: #2dd4bf22;
                 Text {
+                    x: 14px;
+                    width: parent.width - 120px;
                     height: parent.height;
-                    width: parent.width;
-                    text: "Dismiss";
-                    color: Theme.mute;
-                    font-size: 13px;
-                    horizontal-alignment: right;
+                    text: root.shown-note;
+                    color: Theme.text;
+                    font-size: 14px;
                     vertical-alignment: center;
+                    overflow: elide;
                 }
-                TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        root.dismiss();
+                Rectangle {
+                    x: parent.width - 96px;
+                    width: 84px;
+                    Text {
+                        height: parent.height;
+                        width: parent.width;
+                        text: "Dismiss";
+                        color: Theme.mute;
+                        font-size: 13px;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.dismiss();
+                        }
                     }
                 }
             }
         }
+    }
         Rectangle {
             vertical-stretch: 1;
             border-radius: 10px;
@@ -885,26 +885,13 @@ Rectangle {
             spacing: 8px;
             Text {
                 horizontal-stretch: 1;
-                text: root.confirming ? root.confirm-text : root.summary;
-                color: root.confirming ? Theme.text : Theme.mute;
+                text: root.summary;
+                color: Theme.mute;
                 font-size: 14px;
                 wrap: word-wrap;
                 vertical-alignment: center;
             }
-            if root.confirming: Btn {
-                text: "Cancel";
-                clicked => {
-                    root.cancel();
-                }
-            }
-            if root.confirming: Btn {
-                kind: 1;
-                text: "Uninstall";
-                clicked => {
-                    root.confirm();
-                }
-            }
-            if !root.confirming: Btn {
+            Btn {
                 text: root.uninstall-text;
                 disabled: root.busy || !root.can-uninstall;
                 clicked => {
@@ -922,8 +909,6 @@ export component ToolsPage inherits Rectangle {
     in property <string> mg-note;
     in property <bool> mg-busy;
     in property <string> mg-summary;
-    in property <bool> mg-confirming;
-    in property <string> mg-confirm-text;
     in property <string> mg-uninstall-text;
     in property <bool> mg-can-uninstall;
     in property <bool> mg-all-ticked;
@@ -944,8 +929,6 @@ export component ToolsPage inherits Rectangle {
     callback mg-uninstall-row(int);
     callback mg-prefix-row(int);
     callback mg-go();
-    callback mg-confirm();
-    callback mg-cancel();
     callback mg-dismiss();
     callback tool-opened(int);
     callback tool-closed();
@@ -1300,8 +1283,6 @@ Rectangle {
             note: root.mg-note;
             busy: root.mg-busy;
             summary: root.mg-summary;
-            confirming: root.mg-confirming;
-            confirm-text: root.mg-confirm-text;
             uninstall-text: root.mg-uninstall-text;
             can-uninstall: root.mg-can-uninstall;
             all-ticked: root.mg-all-ticked;
@@ -1341,12 +1322,6 @@ Rectangle {
             }
             go => {
                 root.mg-go();
-            }
-            confirm => {
-                root.mg-confirm();
-            }
-            cancel => {
-                root.mg-cancel();
             }
             dismiss => {
                 root.mg-dismiss();

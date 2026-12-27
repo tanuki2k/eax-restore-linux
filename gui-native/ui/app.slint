@@ -8,8 +8,11 @@ import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar, Motion } from "common.slint";
 import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
-import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, UnData, RunData, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
+import { UninstallSummary, UninstallBatch, SumGame, BatchGame } from "uninstall.slint";
+export { UnData, RunData } from "game.slint";
+export { SumGame, BatchGame } from "uninstall.slint";
 import { LibAddDialog, LaunchRow } from "add_library.slint";
 import { EmptyLibrary } from "empty_library.slint";
 import { SubmitPage, SubRow, SubFinding, SubProg } from "submit.slint";
@@ -2073,8 +2076,6 @@ export component App inherits Window {
     in property <string> mg-note;
     in property <bool> mg-busy;
     in property <string> mg-summary;
-    in property <bool> mg-confirming;
-    in property <string> mg-confirm-text;
     in property <string> mg-uninstall-text;
     in property <bool> mg-can-uninstall;
     in property <bool> mg-all-ticked;
@@ -2095,8 +2096,22 @@ export component App inherits Window {
     callback mg-uninstall-row(int);
     callback mg-prefix-row(int);
     callback mg-go();
-    callback mg-confirm();
-    callback mg-cancel();
+    // Uninstalling inside the Tools page: 0 the list, 1 one game's review, 2 its run, 3 several games' summary, 4 their run.
+    in property <int> mg-view;
+    in property <UnData> mg-un;
+    in property <RunData> mg-run;
+    in property <string> mg-error;
+    in property <[SumGame]> mg-sum;
+    in property <bool> mg-sum-loading;
+    in property <string> mg-sum-action;
+    in property <string> mg-batch-title;
+    in property <float> mg-batch-progress;
+    in property <bool> mg-batch-done;
+    in property <[BatchGame]> mg-batch;
+    callback mg-back();
+    callback mg-option(string, bool);
+    callback mg-start-one();
+    callback mg-start-several();
     callback mg-dismiss();
     callback tool-opened(int);
     callback tool-closed();
@@ -2173,12 +2188,7 @@ export component App inherits Window {
     in-out property <bool> welcome-more;
     in-out property <string> g-del-typed;
     in-out property <bool> g-can-uninstall;
-    in-out property <int> g-un-state;
-    in-out property <string> g-un-error;
-    in-out property <[UninstallFile]> g-un-files;
-    in-out property <[string]> g-un-replaced;
-    in-out property <string> g-un-shared;
-    in-out property <[UninstallOpt]> g-un-options;
+    in-out property <UnData> g-un;
     in-out property <int> g-review-state;
     in-out property <string> g-review-error;
     in-out property <string> g-review-heading;
@@ -2188,16 +2198,7 @@ export component App inherits Window {
     in-out property <string> g-review-action;
     in-out property <[ReviewLine]> g-review-lines;
     in-out property <string> g-review-error-action;
-    in-out property <bool> g-run-done;
-    in-out property <bool> g-run-ok;
-    in-out property <string> g-run-title;
-    in-out property <[string]> g-run-lines;
-    in-out property <[string]> g-run-next;
-    in-out property <string> g-run-log;
-    in-out property <[RunStep]> g-run-steps;
-    in-out property <float> g-run-progress;
-    in-out property <[string]> g-run-notes;
-    in-out property <[LogLine]> g-run-log-lines;
+    in-out property <RunData> g-run;
     // The run's question to the player, when it has one: seconds to its own answer (-1 for none).
     in-out property <bool> g-q-open;
     in-out property <string> g-q-text;
@@ -3414,15 +3415,16 @@ export component App inherits Window {
                     }
                 }
             }
-            if root.screen == 5: ToolsPage {
+            if root.screen == 5: Rectangle {
+                ToolsPage {
+                // Hidden rather than gone, so the list keeps its search and scroll while an uninstall is on show.
+                visible: root.mg-view == 0;
                 tool <=> root.tools-tool;
                 mg-rows: root.mg-rows;
                 mg-empty: root.mg-empty;
                 mg-note: root.mg-note;
                 mg-busy: root.mg-busy;
                 mg-summary: root.mg-summary;
-                mg-confirming: root.mg-confirming;
-                mg-confirm-text: root.mg-confirm-text;
                 mg-uninstall-text: root.mg-uninstall-text;
                 mg-can-uninstall: root.mg-can-uninstall;
                 mg-all-ticked: root.mg-all-ticked;
@@ -3462,12 +3464,6 @@ export component App inherits Window {
                 }
                 mg-go => {
                     root.mg-go();
-                }
-                mg-confirm => {
-                    root.mg-confirm();
-                }
-                mg-cancel => {
-                    root.mg-cancel();
                 }
                 mg-dismiss => {
                     root.mg-dismiss();
@@ -3535,6 +3531,48 @@ export component App inherits Window {
                 }
                 bulk-apply-clicked => {
                     root.bulk-apply-clicked();
+                }
+            }
+                if root.mg-view == 1: UninstallPage {
+                    data: root.mg-un;
+                    action-error: root.mg-error;
+                    page-width: self.width;
+                    back => {
+                        root.mg-back();
+                    }
+                    confirm => {
+                        root.mg-start-one();
+                    }
+                    option-toggled(id, on) => {
+                        root.mg-option(id, on);
+                    }
+                }
+                if root.mg-view == 2: RunPage {
+                    data: root.mg-run;
+                    page-width: self.width;
+                    back => {
+                        root.mg-back();
+                    }
+                }
+                if root.mg-view == 3: UninstallSummary {
+                    games: root.mg-sum;
+                    loading: root.mg-sum-loading;
+                    action: root.mg-sum-action;
+                    back => {
+                        root.mg-back();
+                    }
+                    confirm => {
+                        root.mg-start-several();
+                    }
+                }
+                if root.mg-view == 4: UninstallBatch {
+                    title: root.mg-batch-title;
+                    progress: root.mg-batch-progress;
+                    done: root.mg-batch-done;
+                    games: root.mg-batch;
+                    back => {
+                        root.mg-back();
+                    }
                 }
             }
             if root.screen == 1: SettingsPage {
@@ -3935,12 +3973,7 @@ export component App inherits Window {
                     }
                 }
                 if root.g-view == 3: UninstallPage {
-                    state: root.g-un-state;
-                    error: root.g-un-error;
-                    files: root.g-un-files;
-                    replaced: root.g-un-replaced;
-                    shared: root.g-un-shared;
-                    options: root.g-un-options;
+                    data: root.g-un;
                     action-error: root.g-review-error-action;
                     page-width: dlg.width;
                     back => {
@@ -3954,138 +3987,10 @@ export component App inherits Window {
                     }
                 }
                 if root.g-view == 2: RunPage {
-                    done: root.g-run-done;
-                    ok: root.g-run-ok;
-                    title: root.g-run-title;
-                    lines: root.g-run-lines;
-                    next: root.g-run-next;
-                    log-path: root.g-run-log;
-                    steps: root.g-run-steps;
-                    progress: root.g-run-progress;
-                    notes: root.g-run-notes;
-                    log: root.g-run-log-lines;
+                    data: root.g-run;
                     page-width: dlg.width;
                     back => {
                         root.g-run-back();
-                    }
-                }
-            }
-        }
-        if root.g-q-open: Rectangle {
-            background: #000000a0;
-            TouchArea {
-                scroll-event(e) => {
-                    return accept;
-                }
-            }
-            FocusScope {
-                init => {
-                    self.focus();
-                }
-            }
-            Rectangle {
-                width: min(500px, root.width * 0.92);
-                height: ql.preferred-height;
-                border-radius: 12px;
-                border-width: 1px;
-                border-color: Theme.line-strong;
-                background: Theme.panel;
-                ql := VerticalLayout {
-                    padding: 24px;
-                    spacing: 10px;
-                    Text {
-                        text: root.g-q-text;
-                        color: Theme.text;
-                        font-size: 14px;
-                        wrap: word-wrap;
-                    }
-                    Text {
-                        text: root.g-q-ask;
-                        color: Theme.text;
-                        font-size: 14px;
-                        font-weight: 600;
-                        wrap: word-wrap;
-                    }
-                    if root.g-q-secs >= 0: Text {
-                        text: "Carries on in " + root.g-q-secs + " s";
-                        color: Theme.mute;
-                        font-size: 14px;
-                    }
-                    HorizontalLayout {
-                        alignment: end;
-                        spacing: 8px;
-                        if root.g-q-waiting: Btn {
-                            tier: 2;
-                            text: "Skip";
-                            clicked => {
-                                root.g-answer("no");
-                            }
-                        }
-                        if !root.g-q-waiting: Btn {
-                            tier: 2;
-                            text: "No";
-                            clicked => {
-                                root.g-answer("no");
-                            }
-                        }
-                        if !root.g-q-waiting: Btn {
-                            tier: 2;
-                            text: "Yes";
-                            kind: 1;
-                            clicked => {
-                                root.g-answer("yes");
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if root.g-close-blocked: Rectangle {
-            background: #000000a0;
-            TouchArea {
-                scroll-event(e) => {
-                    return accept;
-                }
-            }
-            FocusScope {
-                init => {
-                    self.focus();
-                }
-            }
-            Rectangle {
-                width: min(500px, root.width * 0.92);
-                height: cl.preferred-height;
-                border-radius: 12px;
-                border-width: 1px;
-                border-color: Theme.line-strong;
-                background: Theme.panel;
-                cl := VerticalLayout {
-                    padding: 24px;
-                    spacing: 14px;
-                    Text {
-                        text: "An install is still running. Closing now can leave this game half set up. Wait for it to finish, or quit anyway.";
-                        color: Theme.text;
-                        font-size: 14px;
-                        wrap: word-wrap;
-                    }
-                    HorizontalLayout {
-                        alignment: end;
-                        spacing: 8px;
-                        Btn {
-                            tier: 2;
-                            text: "Quit anyway";
-                            clicked => {
-                                root.g-quit-now();
-                            }
-                        }
-                        Btn {
-                            tier: 2;
-                            text: "Keep waiting";
-                            kind: 1;
-                            clicked => {
-                                root.g-close-blocked = false;
-                            }
-                        }
                     }
                 }
             }
@@ -4353,6 +4258,126 @@ export component App inherits Window {
         }
         open-notes => {
             root.welcome-notes();
+        }
+    }
+    // A run's question and the close warning are the window's own, not the game pop-up's: Tools runs have no pop-up.
+    if root.g-q-open: Rectangle {
+        background: #000000a0;
+        TouchArea {
+            scroll-event(e) => {
+                return accept;
+            }
+        }
+        FocusScope {
+            init => {
+                self.focus();
+            }
+        }
+        Rectangle {
+            width: min(500px, root.width * 0.92);
+            height: ql.preferred-height;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            background: Theme.panel;
+            ql := VerticalLayout {
+                padding: 24px;
+                spacing: 10px;
+                Text {
+                    text: root.g-q-text;
+                    color: Theme.text;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.g-q-ask;
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                if root.g-q-secs >= 0: Text {
+                    text: "Carries on in " + root.g-q-secs + " s";
+                    color: Theme.mute;
+                    font-size: 14px;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    if root.g-q-waiting: Btn {
+                        tier: 2;
+                        text: "Skip";
+                        clicked => {
+                            root.g-answer("no");
+                        }
+                    }
+                    if !root.g-q-waiting: Btn {
+                        tier: 2;
+                        text: "No";
+                        clicked => {
+                            root.g-answer("no");
+                        }
+                    }
+                    if !root.g-q-waiting: Btn {
+                        tier: 2;
+                        text: "Yes";
+                        kind: 1;
+                        clicked => {
+                            root.g-answer("yes");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if root.g-close-blocked: Rectangle {
+        background: #000000a0;
+        TouchArea {
+            scroll-event(e) => {
+                return accept;
+            }
+        }
+        FocusScope {
+            init => {
+                self.focus();
+            }
+        }
+        Rectangle {
+            width: min(500px, root.width * 0.92);
+            height: cl.preferred-height;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            background: Theme.panel;
+            cl := VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Text {
+                    text: "EAX Restore is still working on your games. Closing now can leave a game half set up or half removed. Wait for it to finish, or quit anyway.";
+                    color: Theme.text;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Btn {
+                        tier: 2;
+                        text: "Quit anyway";
+                        clicked => {
+                            root.g-quit-now();
+                        }
+                    }
+                    Btn {
+                        tier: 2;
+                        text: "Keep waiting";
+                        kind: 1;
+                        clicked => {
+                            root.g-close-blocked = false;
+                        }
+                    }
+                }
+            }
         }
     }
 

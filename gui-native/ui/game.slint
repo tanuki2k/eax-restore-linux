@@ -117,6 +117,33 @@ export struct UninstallOpt {
     on: bool,
 }
 
+// The review screen of an uninstall.
+export struct UnData {
+    // 0 looking, 1 ready, 2 couldn't.
+    state: int,
+    error: string,
+    name: string,
+    files: [UninstallFile],
+    replaced: [string],
+    shared: string,
+    options: [UninstallOpt],
+}
+
+// The progress screen of an install or uninstall.
+export struct RunData {
+    removing: bool,
+    done: bool,
+    ok: bool,
+    title: string,
+    lines: [string],
+    next: [string],
+    log-path: string,
+    steps: [RunStep],
+    progress: float,
+    notes: [string],
+    log: [LogLine],
+}
+
 // One line of the Delete prefix dialog's second step, and whether it is a warning.
 export struct DelNote {
     text: string,
@@ -1185,11 +1212,12 @@ component Stepper inherits HorizontalLayout {
 }
 
 component RunLog inherits Card {
+    in property <bool> removing;
     in property <[LogLine]> log;
     VerticalLayout {
         spacing: 6px;
         Text {
-            text: "Install log";
+            text: root.removing ? "Uninstall log" : "Install log";
             color: Theme.text;
             font-size: 15px;
             font-weight: 600;
@@ -1206,7 +1234,7 @@ component RunLog inherits Card {
     }
 }
 
-component StepList inherits VerticalLayout {
+export component StepList inherits VerticalLayout {
     in property <[RunStep]> steps;
     spacing: 10px;
     for st in root.steps: HorizontalLayout {
@@ -1258,16 +1286,7 @@ component StepList inherits VerticalLayout {
 
 // screens/InstallRun.svelte: the work as it goes, then how it went.
 export component RunPage inherits Rectangle {
-    in property <bool> done;
-    in property <bool> ok;
-    in property <string> title;
-    in property <[string]> lines;
-    in property <[string]> next;
-    in property <string> log-path;
-    in property <[RunStep]> steps;
-    in property <float> progress;
-    in property <[string]> notes;
-    in property <[LogLine]> log;
+    in property <RunData> data;
     in property <length> page-width: 1000px;
     property <bool> wide: root.page-width > 900px;
     callback back();
@@ -1284,7 +1303,7 @@ export component RunPage inherits Rectangle {
                 padding-right: 28px;
                 spacing: 14px;
                 // Only once it's over: there's no leaving a run halfway.
-                if root.done: Rectangle {
+                if root.data.done: Rectangle {
                     width: bk.width;
                     bk := Btn {
                         text: "←  Back";
@@ -1294,7 +1313,7 @@ export component RunPage inherits Rectangle {
                     }
                 }
                 Text {
-                    text: root.done ? (root.ok ? root.title : "That didn't finish") : "Working on it…";
+                    text: root.data.done ? (root.data.ok ? root.data.title : "That didn't finish") : "Working on it…";
                     color: Theme.text;
                     font-size: 20px;
                     font-weight: 600;
@@ -1309,8 +1328,8 @@ export component RunPage inherits Rectangle {
                 padding-right: 28px;
                 spacing: 18px;
                 Stepper {
-                    steps: ["Choose", "Review", "Install"];
-                    current: root.done ? 3 : 2;
+                    steps: root.data.removing ? ["Review", "Uninstall"] : ["Choose", "Review", "Install"];
+                    current: root.data.removing ? (root.data.done ? 2 : 1) : root.data.done ? 3 : 2;
                 }
                 HorizontalLayout {
                     spacing: 18px;
@@ -1318,7 +1337,7 @@ export component RunPage inherits Rectangle {
                         horizontal-stretch: 1;
                         spacing: 14px;
                         alignment: start;
-                        if root.done && root.ok: Rectangle {
+                        if root.data.done && root.data.ok: Rectangle {
                             background: Theme.teal-bg;
                             border-width: 1px;
                             border-color: Theme.teal-line;
@@ -1327,24 +1346,24 @@ export component RunPage inherits Rectangle {
                                 padding: 16px;
                                 spacing: 8px;
                                 Text {
-                                    text: "✓  " + root.title;
+                                    text: "✓  " + root.data.title;
                                     color: Theme.text;
                                     font-size: 15px;
                                     font-weight: 600;
                                     wrap: word-wrap;
                                 }
-                                for l in root.lines: Text {
+                                for l in root.data.lines: Text {
                                     text: l;
                                     color: Theme.text;
                                     font-size: 14px;
                                     wrap: word-wrap;
                                 }
-                                if root.next.length > 0: Text {
+                                if root.data.next.length > 0: Text {
                                     text: "What to do next";
                                     color: Theme.mute;
                                     font-size: 14px;
                                 }
-                                for n in root.next: Text {
+                                for n in root.data.next: Text {
                                     text: "•  " + n;
                                     color: Theme.text;
                                     font-size: 14px;
@@ -1352,7 +1371,7 @@ export component RunPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.done && !root.ok: Card {
+                        if root.data.done && !root.data.ok: Card {
                             VerticalLayout {
                                 spacing: 8px;
                                 Text {
@@ -1365,12 +1384,12 @@ export component RunPage inherits Rectangle {
                                     height: 4px;
                                 }
                                 Text {
-                                    text: root.title;
+                                    text: root.data.title;
                                     color: Theme.red;
                                     font-size: 14px;
                                     wrap: word-wrap;
                                 }
-                                for l in root.lines: Text {
+                                for l in root.data.lines: Text {
                                     text: l;
                                     color: Theme.text;
                                     font-size: 14px;
@@ -1378,7 +1397,7 @@ export component RunPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.done && root.steps.length > 0: Card {
+                        if root.data.done && root.data.steps.length > 0: Card {
                             VerticalLayout {
                                 spacing: 12px;
                                 Text {
@@ -1388,21 +1407,21 @@ export component RunPage inherits Rectangle {
                                     font-weight: 600;
                                 }
                                 StepList {
-                                    steps: root.steps;
+                                    steps: root.data.steps;
                                 }
                             }
                         }
-                        if root.done && root.log-path != "": Text {
-                            text: "Full log: " + root.log-path;
+                        if root.data.done && root.data.log-path != "": Text {
+                            text: "Full log: " + root.data.log-path;
                             color: Theme.mute;
                             font-size: 13px;
                             wrap: word-wrap;
                         }
-                        if !root.done: Card {
+                        if !root.data.done: Card {
                             VerticalLayout {
                                 spacing: 12px;
                                 Text {
-                                    text: "Installing";
+                                    text: root.data.removing ? "Uninstalling" : "Installing";
                                     color: Theme.text;
                                     font-size: 15px;
                                     font-weight: 600;
@@ -1419,17 +1438,17 @@ export component RunPage inherits Rectangle {
                                     clip: true;
                                     Rectangle {
                                         x: 0px;
-                                        width: parent.width * root.progress;
+                                        width: parent.width * root.data.progress;
                                         background: Theme.brass;
                                         animate width { duration: Motion.on ? 200ms : 0ms; }
                                     }
                                 }
                                 StepList {
-                                    steps: root.steps;
+                                    steps: root.data.steps;
                                 }
                             }
                         }
-                        if root.notes.length > 0: Card {
+                        if root.data.notes.length > 0: Card {
                             VerticalLayout {
                                 spacing: 8px;
                                 Text {
@@ -1441,7 +1460,7 @@ export component RunPage inherits Rectangle {
                                 Rectangle {
                                     height: 4px;
                                 }
-                                for n in root.notes: Text {
+                                for n in root.data.notes: Text {
                                     text: "•  " + n;
                                     color: Theme.text;
                                     font-size: 14px;
@@ -1450,12 +1469,12 @@ export component RunPage inherits Rectangle {
                             }
                         }
                         if !root.wide: RunLog {
-                            log: root.log;
+                            removing: root.data.removing; log: root.data.log;
                         }
                     }
                     if root.wide: RunLog {
                         width: 320px;
-                        log: root.log;
+                        removing: root.data.removing; log: root.data.log;
                     }
                 }
             }
@@ -1728,13 +1747,7 @@ component Check inherits Rectangle {
 
 // screens/Uninstall.svelte: what the uninstall would take out, read before anything is removed.
 export component UninstallPage inherits Rectangle {
-    // 0 looking, 1 ready, 2 couldn't.
-    in property <int> state;
-    in property <string> error;
-    in property <[UninstallFile]> files;
-    in property <[string]> replaced;
-    in property <string> shared;
-    in property <[UninstallOpt]> options;
+    in property <UnData> data;
     in property <string> action-error;
     in property <length> page-width: 1000px;
     property <bool> wide: root.page-width > 900px;
@@ -1763,7 +1776,7 @@ export component UninstallPage inherits Rectangle {
                     }
                 }
                 Text {
-                    text: "Undo restoring EAX";
+                    text: "Undo restoring EAX  ·  " + root.data.name;
                     color: Theme.text;
                     font-size: 20px;
                     font-weight: 600;
@@ -1783,18 +1796,18 @@ export component UninstallPage inherits Rectangle {
                         horizontal-stretch: 1;
                         spacing: 14px;
                         alignment: start;
-                        if root.state == 2: Text {
-                            text: root.error;
+                        if root.data.state == 2: Text {
+                            text: root.data.error;
                             color: Theme.red;
                             font-size: 14px;
                             wrap: word-wrap;
                         }
-                        if root.state == 0: Text {
+                        if root.data.state == 0: Text {
                             text: "Looking for what the install left…";
                             color: Theme.mute;
                             font-size: 14px;
                         }
-                        if root.state == 1: Card {
+                        if root.data.state == 1: Card {
                             VerticalLayout {
                                 spacing: 6px;
                                 Text {
@@ -1806,7 +1819,7 @@ export component UninstallPage inherits Rectangle {
                                 Rectangle {
                                     height: 6px;
                                 }
-                                for f in root.files: Text {
+                                for f in root.data.files: Text {
                                     text: f.restores ? f.path + "  ·  the original is put back" : f.path;
                                     color: Theme.text;
                                     font-family: Theme.mono;
@@ -1815,7 +1828,7 @@ export component UninstallPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.state == 1 && root.replaced.length > 0: Card {
+                        if root.data.state == 1 && root.data.replaced.length > 0: Card {
                             VerticalLayout {
                                 spacing: 6px;
                                 Text {
@@ -1827,7 +1840,7 @@ export component UninstallPage inherits Rectangle {
                                 Rectangle {
                                     height: 6px;
                                 }
-                                for p in root.replaced: Text {
+                                for p in root.data.replaced: Text {
                                     text: p;
                                     color: Theme.text;
                                     font-family: Theme.mono;
@@ -1836,13 +1849,13 @@ export component UninstallPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.state == 1 && root.shared != "": Text {
-                            text: root.shared;
+                        if root.data.state == 1 && root.data.shared != "": Text {
+                            text: root.data.shared;
                             color: Theme.mute;
                             font-size: 14px;
                             wrap: word-wrap;
                         }
-                        if root.state == 1 && root.options.length > 0: Card {
+                        if root.data.state == 1 && root.data.options.length > 0: Card {
                             VerticalLayout {
                                 Text {
                                     text: "Choices";
@@ -1853,7 +1866,7 @@ export component UninstallPage inherits Rectangle {
                                 Rectangle {
                                     height: 12px;
                                 }
-                                for o in root.options: Row {
+                                for o in root.data.options: Row {
                                     first: false;
                                     label: o.label;
                                     Check {
@@ -1866,7 +1879,7 @@ export component UninstallPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.state == 1: Rectangle {
+                        if root.data.state == 1: Rectangle {
                             border-width: 1px;
                             border-color: Theme.line;
                             border-radius: 12px;

@@ -45,6 +45,7 @@ mod search;
 mod status_box;
 mod submit_flow;
 mod themes;
+mod uninstall_flow;
 mod update_flow;
 mod welcome;
 use themes::{T, THEMES};
@@ -850,18 +851,6 @@ fn bulk_load(weak: slint::Weak<App>) {
                         continue;
                     };
                     let state = bulk_page::State::of(g.state);
-                    let detail = match (state, g.why) {
-                        (bulk_page::State::Blocked, Some("no_launcher")) => {
-                            bulk_page::NO_LAUNCHER_HINT.to_string()
-                        }
-                        (bulk_page::State::Blocked, _) => bulk_page::NO_PREFIX_HINT.to_string(),
-                        _ => [Some(via.as_str()), g.installed.as_deref()]
-                            .into_iter()
-                            .flatten()
-                            .filter(|x| !x.is_empty())
-                            .collect::<Vec<_>>()
-                            .join(" · "),
-                    };
                     let next = if state == bulk_page::State::Lack {
                         match (&g.newest, text.mode) {
                             _ if own_next.is_some() => own_next.clone().unwrap_or_default(),
@@ -872,6 +861,8 @@ fn bulk_load(weak: slint::Weak<App>) {
                     } else {
                         String::new()
                     };
+                    let (detail, next) =
+                        bulk_lines(state, g.why, via, g.installed.as_deref(), next);
                     let thumb = art
                         .as_ref()
                         .and_then(|p| open_image(p))
@@ -977,7 +968,7 @@ fn bulk_show(weak: &slint::Weak<App>) {
                     Some(BulkProgress::Running) => (2, text.working, String::new()),
                     None if l.state == bulk_page::State::Blocked => (
                         4,
-                        if x.detail == bulk_page::NO_LAUNCHER_HINT {
+                        if x.next == bulk_page::NO_LAUNCHER_HINT {
                             bulk_page::NO_LAUNCHER
                         } else {
                             bulk_page::NO_PREFIX
@@ -1091,6 +1082,28 @@ fn bulk_key(i: i32) -> Option<String> {
     })
 }
 
+/// A tool row's second and third lines: the launcher stays put, and why a row can't be changed goes under it.
+fn bulk_lines(
+    state: bulk_page::State,
+    why: Option<&str>,
+    via: &str,
+    installed: Option<&str>,
+    next: String,
+) -> (String, String) {
+    let detail = [Some(via), installed]
+        .into_iter()
+        .flatten()
+        .filter(|x| !x.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ");
+    let next = match (state, why) {
+        (bulk_page::State::Blocked, Some("no_launcher")) => bulk_page::NO_LAUNCHER_HINT.into(),
+        (bulk_page::State::Blocked, _) => bulk_page::NO_PREFIX_HINT.into(),
+        _ => next,
+    };
+    (detail, next)
+}
+
 /// Runs the tool for each game in turn: one run per game, so each has its own log and a failure doesn't stop the rest.
 type BulkItem = (String, backend::bulk::Action, Option<backend::bulk::Level>);
 
@@ -1176,7 +1189,7 @@ fn bulk_one(
         ),
         None => backend::music::queue_in(&entries, &home, prefs, &SESSIONS, key),
     }?;
-    run_and_wait(weak, key)
+    run_and_wait(weak, key, |_, _| {})
 }
 
 /// Starts the job lined up for a game and waits for how it went: whether it went well, what to tell the player if
@@ -1184,7 +1197,9 @@ fn bulk_one(
 fn run_and_wait(
     weak: &slint::Weak<App>,
     key: &str,
+    on_step: impl Fn(&App, &backend::runner::RunSnapshot) + Send + Sync + 'static,
 ) -> Result<(bool, Vec<String>, Option<String>), String> {
+    let on_step = std::sync::Arc::new(on_step);
     let last = std::sync::Arc::new(std::sync::Mutex::new(None::<backend::runner::RunSnapshot>));
     let (tx, rx) = std::sync::mpsc::channel::<()>();
     let (w, keep) = (weak.clone(), last.clone());
@@ -1193,11 +1208,14 @@ fn run_and_wait(
         &RUN,
         key,
         move |snap| {
-            let q = snap.question.clone();
             if snap.result.is_some() {
-                *lock(&keep) = Some(snap);
+                *lock(&keep) = Some(snap.clone());
             }
-            let _ = w.upgrade_in_event_loop(move |a| show_question(&a, q.as_ref()));
+            let on_step = on_step.clone();
+            let _ = w.upgrade_in_event_loop(move |a| {
+                on_step(&a, &snap);
+                show_question(&a, snap.question.as_ref());
+            });
         },
         move || {
             let _ = tx.send(());
@@ -1299,12 +1317,6 @@ fn bulk_resize(weak: slint::Weak<App>) {
     });
 }
 
-enum MgProgress {
-    Waiting,
-    Running,
-    Failed,
-}
-
 #[derive(Default)]
 struct Manage {
     open: bool,
@@ -1320,10 +1332,23 @@ struct Manage {
     sort: i32,
     descending: bool,
     picked: std::collections::HashSet<String>,
-    progress: std::collections::HashMap<String, MgProgress>,
     busy: bool,
-    confirming: bool,
     note: String,
+}
+
+/// The Uninstall tool opened afresh, unless it is still uninstalling; says whether it was reset.
+fn open_manage(m: &mut Manage) -> bool {
+    if m.busy {
+        m.open = true;
+        return false;
+    }
+    *m = Manage {
+        open: true,
+        // By EAX, so the games there is something to uninstall from come first.
+        sort: 2,
+        ..Manage::default()
+    };
+    true
 }
 
 thread_local! {
@@ -1415,13 +1440,7 @@ fn manage_show(weak: &slint::Weak<App>) {
             .map(|&i| {
                 let l = &m.lines[i];
                 let thumb = m.thumbs.get(i).cloned().flatten();
-                let (tone, chip) = match m.progress.get(&l.key) {
-                    Some(MgProgress::Failed) => (3, "Didn't finish"),
-                    Some(MgProgress::Waiting) => (2, "Waiting"),
-                    Some(MgProgress::Running) => (2, "Working"),
-                    None if l.has => (1, "EAX installed"),
-                    None => (0, ""),
-                };
+                let (tone, chip) = if l.has { (1, "EAX installed") } else { (0, "") };
                 ManageRow {
                     name: l.name.as_str().into(),
                     via: l.via.as_str().into(),
@@ -1462,8 +1481,6 @@ fn manage_show(weak: &slint::Weak<App>) {
         a.set_mg_note(m.note.as_str().into());
         a.set_mg_busy(m.busy);
         a.set_mg_summary(manage_page::selected(chosen).into());
-        a.set_mg_confirming(m.confirming && chosen > 0);
-        a.set_mg_confirm_text(manage_page::confirm(chosen).into());
         a.set_mg_uninstall_text(manage_page::uninstall_selected(chosen).into());
         a.set_mg_can_uninstall(chosen > 0);
         a.set_mg_can_pick_all(!with.is_empty());
@@ -1491,116 +1508,6 @@ fn manage_key(i: i32) -> Option<String> {
             .get(usize::try_from(i).ok()?)
             .map(|&n| m.lines[n].key.clone())
     })
-}
-
-/// Uninstalls EAX from each ticked game in turn, each with the choices its own Uninstall page starts with. One run per
-/// game, so a failure doesn't stop the rest.
-fn manage_go(weak: slint::Weak<App>) {
-    let keys: Vec<String> = MANAGE.with(|m| {
-        let m = m.borrow();
-        m.shown
-            .iter()
-            .map(|&i| &m.lines[i])
-            .filter(|l| l.has && m.picked.contains(&l.key))
-            .map(|l| l.key.clone())
-            .collect()
-    });
-    if keys.is_empty() || MANAGE.with(|m| m.borrow().busy) {
-        return;
-    }
-    MANAGE.with(|m| {
-        let mut m = m.borrow_mut();
-        m.busy = true;
-        m.confirming = false;
-        m.note.clear();
-        m.progress = keys
-            .iter()
-            .map(|k| (k.clone(), MgProgress::Waiting))
-            .collect();
-    });
-    manage_show(&weak);
-    let prefs = PREFS.with(|p| p.borrow().clone());
-    std::thread::spawn(move || {
-        eax_restore::panel::run::hold_launchers();
-        let (mut ok, mut bad) = (0usize, vec![]);
-        for key in keys {
-            let k = key.clone();
-            let _ = weak.upgrade_in_event_loop(move |a| {
-                MANAGE.with(|m| m.borrow_mut().progress.insert(k, MgProgress::Running));
-                manage_show(&a.as_weak());
-            });
-            let result = (|| {
-                let home = home();
-                let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
-                backend::install::open_install(
-                    &home,
-                    db.as_deref(),
-                    prefs.clone(),
-                    builds().as_ref(),
-                    &SESSIONS,
-                    &key,
-                )?;
-                let reviewed = backend::review::review_uninstall(&SESSIONS, &key, &home);
-                let ran = reviewed.and_then(|_| run_and_wait(&weak, &key));
-                backend::runner::dismiss(&RUN);
-                backend::install::close_install(&SESSIONS, &key);
-                ran
-            })();
-            let went = matches!(result, Ok((true, ..)));
-            if went {
-                ok += 1;
-            } else {
-                bad.push(key.clone());
-            }
-            let k = key;
-            let _ = weak.upgrade_in_event_loop(move |a| {
-                MANAGE.with(|m| {
-                    let mut m = m.borrow_mut();
-                    if went {
-                        m.progress.remove(&k);
-                    } else {
-                        m.progress.insert(k, MgProgress::Failed);
-                    }
-                });
-                manage_show(&a.as_weak());
-            });
-        }
-        eax_restore::panel::run::release_launchers();
-        SCAN.forget();
-        let _ = weak.upgrade_in_event_loop(move |a| {
-            MANAGE.with(|m| {
-                let mut m = m.borrow_mut();
-                m.busy = false;
-                m.picked = bad.iter().cloned().collect();
-                m.note = if bad.is_empty() {
-                    manage_page::all_done(ok)
-                } else {
-                    manage_page::some_failed(ok, bad.len())
-                };
-            });
-            load_library(a.as_weak());
-        });
-    });
-}
-
-/// Opens the open game's Uninstall page once its install page has loaded (the page reads it), for up to `tries` tenths
-/// of a second; a game that has no install page gets the page's own error.
-fn uninstall_when_ready(weak: slint::Weak<App>, key: String, tries: u32) {
-    let ready = GAME.with(|g| {
-        let g = g.borrow();
-        g.key != key || g.setup.is_some() || !g.session
-    });
-    if ready || tries == 0 {
-        if GAME.with(|g| g.borrow().key == key) {
-            if let Some(a) = weak.upgrade() {
-                a.invoke_g_uninstall();
-            }
-        }
-        return;
-    }
-    slint::Timer::single_shot(Duration::from_millis(100), move || {
-        uninstall_when_ready(weak, key, tries - 1)
-    });
 }
 
 /// What the cover picker is choosing for: the game's lookup and the full-size address behind each tile.
@@ -3257,52 +3164,8 @@ fn show_run(a: &App, s: &backend::runner::RunSnapshot) {
     if GAME.with(|g| g.borrow().key != s.key) {
         return;
     }
-    let strs = |v: Vec<String>| {
-        ModelRc::new(VecModel::from(
-            v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
-        ))
-    };
-    a.set_g_run_steps(ModelRc::new(VecModel::from(
-        run_page::step_rows(s)
-            .into_iter()
-            .map(|r| RunStep {
-                title: r.title.into(),
-                detail: r.detail.into(),
-                state: r.state,
-            })
-            .collect::<Vec<_>>(),
-    )));
-    a.set_g_run_progress(run_page::progress(s));
-    a.set_g_run_notes(strs(s.notes.clone()));
-    a.set_g_run_log_lines(ModelRc::new(VecModel::from(
-        run_page::log_lines(s)
-            .into_iter()
-            .map(|(text, warned)| LogLine {
-                text: text.into(),
-                warned,
-            })
-            .collect::<Vec<_>>(),
-    )));
-    match &s.result {
-        Some(r) => {
-            // A setting the run turned on is already listed under what changed; only one with something left to do
-            // belongs under what to do next.
-            let mut next = r.next.clone();
-            next.extend(
-                r.settings
-                    .iter()
-                    .filter(|x| !x.follow_up.is_empty())
-                    .map(|x| x.follow_up.clone()),
-            );
-            a.set_g_run_ok(r.ok);
-            a.set_g_run_title(r.title.as_str().into());
-            a.set_g_run_lines(strs(r.lines.clone()));
-            a.set_g_run_next(strs(next));
-            a.set_g_run_log(r.log.clone().unwrap_or_default().into());
-            a.set_g_run_done(true);
-        }
-        None => a.set_g_run_done(false),
-    }
+    let removing = a.get_g_run().removing;
+    a.set_g_run(uninstall_flow::run_data(s, removing));
     show_question(a, s.question.as_ref());
 }
 
@@ -3484,41 +3347,6 @@ fn fetch_plan(weak: slint::Weak<App>, key: String) {
             }
         });
     });
-}
-
-/// Draws what an uninstall would take out.
-fn show_uninstall(a: &App, u: &backend::review::UninstallDto) {
-    let strs = |v: Vec<String>| {
-        ModelRc::new(VecModel::from(
-            v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
-        ))
-    };
-    a.set_g_un_files(ModelRc::new(VecModel::from(
-        u.files
-            .iter()
-            .map(|f| UninstallFile {
-                path: f.path.as_str().into(),
-                restores: f.restores,
-            })
-            .collect::<Vec<_>>(),
-    )));
-    a.set_g_un_replaced(strs(u.replaced.clone()));
-    a.set_g_un_shared(if u.shared_with > 0 {
-        game_page::shared_text(u.shared_with).into()
-    } else {
-        "".into()
-    });
-    a.set_g_un_options(ModelRc::new(VecModel::from(
-        u.options
-            .iter()
-            .map(|o| UninstallOpt {
-                id: o.id.into(),
-                label: o.label.as_str().into(),
-                on: o.on,
-            })
-            .collect::<Vec<_>>(),
-    )));
-    a.set_g_un_state(1);
 }
 
 fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, String>) {
@@ -4126,14 +3954,9 @@ fn main() {
     app.on_tool_opened(move |t| {
         MANAGE.with(|m| m.borrow_mut().open = t == 5);
         if t == 5 {
-            MANAGE.with(|m| {
-                let mut m = m.borrow_mut();
-                *m = Manage {
-                    open: true,
-                    ..Manage::default()
-                };
-            });
-            if let Some(a) = weak.upgrade() {
+            let reset = MANAGE.with(|m| open_manage(&mut m.borrow_mut()));
+            if let Some(a) = weak.upgrade().filter(|_| reset) {
+                a.set_mg_view(uninstall_flow::LIST);
                 a.set_mg_filter(0);
                 a.set_mg_launcher(0);
             }
@@ -4255,7 +4078,6 @@ fn main() {
                 } else {
                     m.picked.remove(&k)
                 };
-                m.confirming = false;
             });
             manage_show(&weak);
         }
@@ -4278,33 +4100,35 @@ fn main() {
                     m.picked.remove(&k)
                 };
             }
-            m.confirming = false;
         });
         manage_show(&weak);
     });
-    let weak = app.as_weak();
-    app.on_mg_go(move || {
-        MANAGE.with(|m| m.borrow_mut().confirming = true);
-        manage_show(&weak);
+    macro_rules! mg {
+        ($on:ident, |$a:ident $(, $arg:ident)*| $body:expr) => {{
+            let weak = app.as_weak();
+            app.$on(move |$($arg),*| {
+                if let Some($a) = weak.upgrade() {
+                    $body
+                }
+            });
+        }};
+    }
+    mg!(on_mg_go, |a| uninstall_flow::open_several(&a));
+    mg!(on_mg_uninstall_row, |a, i| if let Some(k) = manage_key(i) {
+        uninstall_flow::open_one(&a, &k)
     });
-    let weak = app.as_weak();
-    app.on_mg_cancel(move || {
-        MANAGE.with(|m| m.borrow_mut().confirming = false);
-        manage_show(&weak);
-    });
-    let weak = app.as_weak();
-    app.on_mg_confirm(move || manage_go(weak.clone()));
+    mg!(on_mg_back, |a| uninstall_flow::back(&a));
+    mg!(on_mg_option, |a, id, on| uninstall_flow::option(
+        &a,
+        id.into(),
+        on
+    ));
+    mg!(on_mg_start_one, |a| uninstall_flow::start_one(&a));
+    mg!(on_mg_start_several, |a| uninstall_flow::start_several(&a));
     let weak = app.as_weak();
     app.on_mg_dismiss(move || {
         MANAGE.with(|m| m.borrow_mut().note.clear());
         manage_show(&weak);
-    });
-    let weak = app.as_weak();
-    app.on_mg_uninstall_row(move |i| {
-        if let Some(k) = manage_key(i) {
-            open_game(weak.clone(), k.clone());
-            uninstall_when_ready(weak.clone(), k, 50);
-        }
     });
     let weak = app.as_weak();
     app.on_mg_prefix_row(move |i| {
@@ -4604,11 +4428,10 @@ fn main() {
         let Some(a) = weak.upgrade() else { return };
         let key = GAME.with(|g| g.borrow().key.clone());
         a.set_g_review_error_action("".into());
-        a.set_g_run_done(false);
-        a.set_g_run_steps(ModelRc::new(VecModel::from(Vec::<RunStep>::new())));
-        a.set_g_run_progress(0.0);
-        a.set_g_run_notes(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
-        a.set_g_run_log_lines(ModelRc::new(VecModel::from(Vec::<LogLine>::new())));
+        a.set_g_run(RunData {
+            removing: a.get_g_view() == 3,
+            ..Default::default()
+        });
         a.set_g_q_open(false);
         let (w_snap, w_done) = (weak.clone(), weak.clone());
         let started = backend::runner::start_run(
@@ -4647,12 +4470,7 @@ fn main() {
     let weak = app.as_weak();
     app.on_g_run_back(move || {
         let key = GAME.with(|g| g.borrow().key.clone());
-        backend::runner::dismiss(&RUN);
-        backend::install::close_install(&SESSIONS, &key);
-        lock(&SETUPS).remove(&key);
-        lock(&CHECKS).remove(&key);
-        // A run changes what is in the prefix.
-        lock(&PLANS).forget(&key);
+        uninstall_flow::finished(&key);
         if let Some(a) = weak.upgrade() {
             a.set_g_view(0);
         }
@@ -4668,7 +4486,11 @@ fn main() {
     let weak = app.as_weak();
     // An install cut off half way can leave a game's folder or prefix in a mixed state, so the window asks first.
     app.window().on_close_requested(move || {
-        if backend::runner::run_in_progress(&RUN) {
+        // Between a batch's games nothing is running, but closing then would leave its launchers shut.
+        if backend::runner::run_in_progress(&RUN)
+            || MANAGE.with(|m| m.borrow().busy)
+            || BULK.with(|b| b.borrow().busy)
+        {
             if let Some(a) = weak.upgrade() {
                 a.set_g_close_blocked(true);
             }
@@ -4681,7 +4503,11 @@ fn main() {
     app.on_g_uninstall(move || {
         let Some(a) = weak.upgrade() else { return };
         let key = GAME.with(|g| g.borrow().key.clone());
-        a.set_g_un_state(0);
+        let name = game_name(&key);
+        a.set_g_un(UnData {
+            name: name.as_str().into(),
+            ..Default::default()
+        });
         a.set_g_review_error_action("".into());
         a.set_g_view(3);
         std::thread::spawn({
@@ -4692,13 +4518,10 @@ fn main() {
                     if GAME.with(|g| g.borrow().key != key) {
                         return;
                     }
-                    match r {
-                        Ok(u) => show_uninstall(&a, &u),
-                        Err(why) => {
-                            a.set_g_un_error(why.into());
-                            a.set_g_un_state(2);
-                        }
-                    }
+                    a.set_g_un(uninstall_flow::un_data(
+                        &name,
+                        r.as_ref().map_err(String::as_str),
+                    ));
                 });
             }
         });
@@ -4715,7 +4538,7 @@ fn main() {
                     return;
                 }
                 match r {
-                    Ok(u) => show_uninstall(&a, &u),
+                    Ok(u) => a.set_g_un(uninstall_flow::un_data(&game_name(&key), Ok(&u))),
                     Err(why) => a.set_g_review_error_action(why.into()),
                 }
             });
@@ -5800,6 +5623,180 @@ mod tests {
             "Before you apply",
         );
         assert_eq!(card.count(), 1);
+    }
+
+    #[test]
+    fn the_uninstall_banner_slides_the_list_rather_than_jumping() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        app.set_screen(5);
+        app.set_tools_tool(5);
+        let wait =
+            |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+        let list_top = || {
+            i_slint_backend_testing::ElementHandle::find_by_accessible_label(
+                &app,
+                "Select all games",
+            )
+            .next()
+            .expect("the list's header")
+            .absolute_position()
+            .y
+        };
+        wait(500);
+        let shut = list_top();
+        app.set_mg_note("Deleted.".into());
+        list_top();
+        wait(100);
+        let part = list_top();
+        assert!(part > shut && part < shut + 52.0, "{shut} {part}");
+        wait(500);
+        assert_eq!(list_top(), shut + 52.0);
+        app.set_mg_note("".into());
+        list_top();
+        wait(100);
+        let part = list_top();
+        assert!(part > shut && part < shut + 52.0, "{shut} {part}");
+        wait(500);
+        assert_eq!(list_top(), shut);
+    }
+
+    #[test]
+    fn a_runs_question_shows_with_no_game_open() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        app.set_screen(5);
+        let asked = std::rc::Rc::new(RefCell::new(String::new()));
+        let a = asked.clone();
+        app.on_g_answer(move |v| *a.borrow_mut() = v.into());
+        app.set_g_q_text("Steam is running.".into());
+        app.set_g_q_open(true);
+        i_slint_backend_testing::ElementHandle::find_by_accessible_label(&app, "Yes")
+            .next()
+            .expect("the question's Yes")
+            .invoke_accessible_default_action();
+        assert_eq!(*asked.borrow(), "yes");
+    }
+
+    #[test]
+    fn closing_during_a_run_is_questioned_with_no_game_open() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        app.set_screen(5);
+        app.set_g_close_blocked(true);
+        let quit =
+            i_slint_backend_testing::ElementHandle::find_by_accessible_label(&app, "Quit anyway");
+        assert!(quit.into_iter().next().is_some(), "no Quit anyway");
+    }
+
+    #[test]
+    fn a_blocked_tool_row_keeps_its_launcher() {
+        let (detail, next) = bulk_lines(
+            bulk_page::State::Blocked,
+            None,
+            "Heroic",
+            None,
+            "Will get r1".into(),
+        );
+        assert_eq!(detail, "Heroic");
+        assert_eq!(next, bulk_page::NO_PREFIX_HINT);
+        let (detail, next) = bulk_lines(
+            bulk_page::State::Blocked,
+            Some("no_launcher"),
+            "Steam",
+            None,
+            String::new(),
+        );
+        assert_eq!(
+            (detail.as_str(), next.as_str()),
+            ("Steam", bulk_page::NO_LAUNCHER_HINT)
+        );
+        let (detail, next) = bulk_lines(
+            bulk_page::State::Lack,
+            None,
+            "Steam",
+            Some("r2"),
+            "Will get r3".into(),
+        );
+        assert_eq!(
+            (detail.as_str(), next.as_str()),
+            ("Steam · r2", "Will get r3")
+        );
+    }
+
+    #[test]
+    fn reopening_the_uninstall_tool_keeps_a_run_under_way() {
+        let mut m = Manage {
+            busy: true,
+            note: "x".into(),
+            ..Manage::default()
+        };
+        assert!(!open_manage(&mut m) && m.open && m.busy && m.note == "x");
+        m.busy = false;
+        assert!(open_manage(&mut m) && m.note.is_empty() && m.sort == 2);
+    }
+
+    #[test]
+    fn one_games_uninstall_review_stays_inside_the_tools_page() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        app.set_screen(5);
+        app.set_tools_tool(5);
+        app.set_mg_un(UnData {
+            state: 1,
+            name: "TRON 2.0".into(),
+            ..Default::default()
+        });
+        app.set_mg_view(1);
+        let asked = std::rc::Rc::new(Cell::new(false));
+        let a = asked.clone();
+        app.on_mg_start_one(move || a.set(true));
+        ElementHandle::find_by_accessible_label(&app, "Uninstall")
+            .next()
+            .expect("the review's Uninstall")
+            .invoke_accessible_default_action();
+        assert!(asked.get());
+        assert!(!app.get_g_open());
+        assert!(
+            ElementHandle::find_by_accessible_label(&app, "← Back to the tools")
+                .next()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn several_games_show_each_ones_steps() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        app.set_screen(5);
+        app.set_tools_tool(5);
+        app.set_mg_batch(ModelRc::new(VecModel::from(vec![BatchGame {
+            name: "TRON 2.0".into(),
+            state: 1,
+            chip: "Working".into(),
+            steps: ModelRc::new(VecModel::from(vec![RunStep {
+                title: "Removing the files".into(),
+                state: 1,
+                ..Default::default()
+            }])),
+            ..Default::default()
+        }])));
+        app.set_mg_view(4);
+        for text in ["Working", "Removing the files"] {
+            assert!(
+                ElementHandle::find_by_accessible_label(&app, text)
+                    .next()
+                    .is_some(),
+                "{text}"
+            );
+        }
     }
 
     #[test]

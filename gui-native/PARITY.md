@@ -46,7 +46,7 @@ afterwards:
 ## Phase 2: cosmetic fixes
 
 Each was checked on 27 December 2026, in the code and, except the last, on screen. The "Good to know" cards in a
-narrow page, the config file name's face, local dates, the list tags' hover text and the banner's fade are done.
+narrow page, the config file name's face, local dates, the list tags' hover text and the banner's animation are done (it slides, where the web's faded).
 
 - The Checks list keeps its two columns in a narrow card, where the old web app stacked them. Minor: at a 985px
   window it still reads cleanly.
@@ -157,6 +157,14 @@ The `+` in the editor header opens the web's Add game dialog: installed games th
 ## Add a game (Library)
 
 The Library header's `+` opens Add a game: a note to add the game to a launcher first, then Next, which lists the games your launchers have that the Library doesn't, each with its launcher, and a search box. Picking one opens its install page, or its game page if the Library already lists it. Unlike the web, you can't add a game by choosing a folder. A game added this way isn't in the Library's list afterwards, as in the web.
+
+## Uninstalling
+
+The game pop-up and Tools → Uninstall share one flow (`src/uninstall_flow.rs`): the same review and progress
+screens, inside the pop-up or inside the Tools page. Several ticked games get one summary (the usual choices, not
+editable), then every game's steps on one screen. The web opened the pop-up from a Tools row and showed only a
+chip per row for several games. No real uninstall has been run through the Tools screens yet: their tests and
+screenshots stop at the review and the summary, with made-up data for the progress screens.
 
 ## Uninstall list columns
 

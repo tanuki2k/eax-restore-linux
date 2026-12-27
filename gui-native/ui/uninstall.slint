@@ -1,0 +1,213 @@
+// Uninstalling several games from the Tools page: one summary of all of them, then every game's steps as it goes.
+// One game uses the pop-up's own screens (`UninstallPage` and `RunPage` in game.slint).
+
+import { Theme, Card, Btn, ScrollView, Motion } from "common.slint";
+import { UninstallFile, RunStep, StepList } from "game.slint";
+
+export struct SumGame {
+    name: string,
+    via: string,
+    // Why it couldn't be read; it is still tried when the rest run.
+    error: string,
+    files: [UninstallFile],
+    // The usual choices that will apply.
+    choices: [string],
+}
+
+export struct BatchGame {
+    name: string,
+    via: string,
+    // 0 waiting, 1 working, 2 done, 3 didn't finish.
+    state: int,
+    chip: string,
+    steps: [RunStep],
+    note: string,
+}
+
+// The top strip the one-game screens have; Back only shows when there is somewhere to go.
+component Head inherits Rectangle {
+    in property <string> title;
+    in property <bool> can-back;
+    callback back();
+    height: 62px;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: 28px;
+        padding-right: 28px;
+        spacing: 14px;
+        alignment: start;
+        if root.can-back: VerticalLayout {
+            alignment: center;
+            Btn {
+                text: "←  Back";
+                clicked => {
+                    root.back();
+                }
+            }
+        }
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: 20px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component UninstallSummary inherits Rectangle {
+    in property <[SumGame]> games;
+    in property <bool> loading;
+    in property <string> action;
+    callback back();
+    callback confirm();
+    VerticalLayout {
+        Head {
+            title: "Undo restoring EAX";
+            can-back: true;
+            back => {
+                root.back();
+            }
+        }
+        ScrollView {
+            VerticalLayout {
+                padding: 24px;
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 14px;
+                alignment: start;
+                Text {
+                    text: "Nothing is removed until you press Uninstall. Where the install replaced a file, the original is put back.";
+                    color: Theme.mute;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                for g in root.games: Card {
+                    VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: g.name + "  ·  " + g.via;
+                            color: Theme.text;
+                            font-size: 15px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                        if g.error != "": Text {
+                            text: g.error;
+                            color: Theme.red;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                        for f in g.files: Text {
+                            text: f.restores ? f.path + "  ·  the original is put back" : f.path;
+                            color: Theme.text;
+                            font-family: Theme.mono;
+                            font-size: 12.5px;
+                            wrap: word-wrap;
+                        }
+                        for c in g.choices: Text {
+                            text: "✓  " + c;
+                            color: Theme.mute;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                if root.loading: Text {
+                    text: "Looking for what each install left behind…";
+                    color: Theme.mute;
+                    font-size: 14px;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    Btn {
+                        text: root.action;
+                        kind: 2;
+                        disabled: root.loading;
+                        clicked => {
+                            root.confirm();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component UninstallBatch inherits Rectangle {
+    in property <string> title;
+    in property <float> progress;
+    in property <bool> done;
+    in property <[BatchGame]> games;
+    callback back();
+    VerticalLayout {
+        Head {
+            title: root.title;
+            can-back: root.done;
+            back => {
+                root.back();
+            }
+        }
+        ScrollView {
+            VerticalLayout {
+                padding: 24px;
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 14px;
+                alignment: start;
+                if !root.done: Text {
+                    text: "Don't close the app until this finishes.";
+                    color: Theme.mute;
+                    font-size: 14px;
+                }
+                Rectangle {
+                    height: 8px;
+                    border-radius: 4px;
+                    background: Theme.line;
+                    clip: true;
+                    Rectangle {
+                        x: 0px;
+                        width: parent.width * root.progress;
+                        background: Theme.brass;
+                        animate width { duration: Motion.on ? 200ms : 0ms; }
+                    }
+                }
+                for g in root.games: Card {
+                    VerticalLayout {
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: g.name + "  ·  " + g.via;
+                                color: Theme.text;
+                                font-size: 15px;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: g.chip;
+                                color: g.state == 2 ? Theme.teal : g.state == 3 ? Theme.red : g.state == 1 ? Theme.brass : Theme.mute;
+                                font-size: 13px;
+                                font-weight: 600;
+                            }
+                        }
+                        if g.steps.length > 0: StepList {
+                            steps: g.steps;
+                        }
+                        if g.note != "": Text {
+                            text: g.note;
+                            color: Theme.red;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

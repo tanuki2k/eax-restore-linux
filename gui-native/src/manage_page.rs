@@ -35,13 +35,23 @@ pub fn uninstall_selected(n: usize) -> String {
     }
 }
 
-pub fn confirm(n: usize) -> String {
-    if n == 1 {
-        "Remove the EAX files from this game? Settings are put back and the rest of the usual uninstall choices apply.".into()
+pub fn batch_title(n: usize, done: bool) -> String {
+    if done {
+        "Uninstall finished".into()
+    } else if n == 1 {
+        "Uninstalling 1 game…".into()
     } else {
-        format!(
-            "Remove the EAX files from these {n} games? Each one gets the usual uninstall choices."
-        )
+        format!("Uninstalling {n} games…")
+    }
+}
+
+/// How one game of a batch stands: 0 waiting, 1 working, 2 done, 3 didn't finish.
+pub fn batch_chip(state: i32) -> &'static str {
+    match state {
+        0 => "Waiting",
+        1 => "Working",
+        2 => "Done",
+        _ => "Didn't finish",
     }
 }
 
