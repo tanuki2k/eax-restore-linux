@@ -142,8 +142,7 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut found = Vec::new();
         look(&root.join("core/src"), &mut found);
-        look(&root.join("gui/src-tauri/src"), &mut found);
-        // Where the window's own work lives now, so the check still covers it.
+        look(&root.join("gui-native/src"), &mut found);
         look(&root.join("gui-backend/src"), &mut found);
         assert!(found.is_empty(), "use host_env::command in {found:?}");
     }

@@ -65,7 +65,8 @@ supported release older than 0.30 is left in use (a release or two after 0.30).
 0.30's release notes should say games now show a compatibility rating and settings
 are tagged "(verified)"/"(unverified)" (a feature, not game data).
 
-**A stable GUI release** (none yet; the first is 1.0.0). Bump the version in `gui/src-tauri/tauri.conf.json`, add
+**A stable GUI release** (none yet; the first is 1.0.0). Bump the version in `gui-native/Cargo.toml` (and run `cargo build` there so
+`Cargo.lock` follows), add
 `.github/release-notes/gui-v<version>.md` (player terms, through humanizer and copy-editor, shown to the user before pushing),
 and tag `gui-v<version>`. The app bundles that file at build time for its welcome dialog, so the notes must be in the commit
 that is built. A nightly has `EAX_GUI_BUILD` and so no notes.

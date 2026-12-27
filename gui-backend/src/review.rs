@@ -104,21 +104,6 @@ pub fn review_apply(sessions: &Sessions, key: &str) -> Result<ReviewDto, String>
     review(sessions, key, Panel::review_apply)
 }
 
-/// Lines up the job that turns the game's sound log on, or off if it's on.
-/// The window follows it with `start_run`.
-pub fn queue_sound_log(sessions: &Sessions, key: &str) -> Result<(), String> {
-    with_session(sessions, key, |s| {
-        let job = s.panel.sound_log_job().ok_or_else(|| {
-            format!(
-                "{} has no launcher settings to add the log to.",
-                s.panel.name
-            )
-        })?;
-        s.pending = Some(Pending::Jobs(vec![job]));
-        Ok(())
-    })
-}
-
 /// Lines up the job that swaps the game's DSOAL and OpenAL Soft files for the
 /// newest builds. The window follows it with `start_run`.
 pub fn queue_update_builds(sessions: &Sessions, key: &str) -> Result<(), String> {
@@ -461,20 +446,6 @@ mod tests {
     }
 
     #[test]
-    fn queue_sound_log_parks_the_job() {
-        let w = world();
-        w.mark_installed();
-        let ss = sessions();
-        open(&w, &ss);
-        give_a_launcher(&ss, &w);
-        queue_sound_log(&ss, &w.key).unwrap();
-        assert!(matches!(
-            &ss.lock().unwrap()[&w.key].pending,
-            Some(Pending::Jobs(j)) if j.len() == 1
-        ));
-    }
-
-    #[test]
     fn queue_update_builds_parks_the_job_only_for_an_installed_game() {
         let w = world();
         let ss = sessions();
@@ -490,16 +461,6 @@ mod tests {
             &ss.lock().unwrap()[&w.key].pending,
             Some(Pending::Jobs(j)) if matches!(j.as_slice(), [eax_restore::panel::Job::UpdateBuilds(_)])
         ));
-    }
-
-    #[test]
-    fn queue_sound_log_without_a_launcher_is_a_readable_error() {
-        let w = world();
-        w.mark_installed();
-        let ss = sessions();
-        open(&w, &ss);
-        let err = queue_sound_log(&ss, &w.key).unwrap_err();
-        assert_eq!(err, "Test Game has no launcher settings to add the log to.");
     }
 
     #[test]

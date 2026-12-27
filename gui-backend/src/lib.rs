@@ -1,6 +1,5 @@
 //! Everything the GUI does that isn't drawing: the library scan, install sessions, covers, the
-//! profile editor and submit. No window toolkit in here, so the Tauri shell and the native one
-//! both build on it, and its tests run without a web view or a display.
+//! profile editor and submit. No window toolkit in here, so its tests run without a display.
 
 pub mod artkey;
 pub mod artwork;

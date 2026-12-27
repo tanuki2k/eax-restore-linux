@@ -34,9 +34,6 @@ edit the eleven config formats (`ini`, `ini_braces`, `set_commands`, `key_value`
 - Run: `./dist/eax-restore-linux.sh`. Handy while iterating:
   `EAX_RESTORE_SKIP_PREFLIGHT=1`, `EAX_RESTORE_SKIP_CACHE_CHECK=1`,
   `EAX_RESTORE_GAME_DATABASE_FILE=/path/to/file.json`.
-- GUI (`gui/`): `cd gui && npm ci && npm run check && npm test && npm run build`, then
-  `cd src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
-  && cargo test --locked`; run with `cargo tauri dev`.
 - Backend (`gui-backend/`, what the window does besides drawing) and the native GUI (`gui-native/`, Slint):
   the same three Rust gates in each directory (`cargo fmt --check && cargo clippy --locked --all-targets
   -- -D warnings && cargo test --locked`).
@@ -75,5 +72,5 @@ when `dev` has changed.
 | Any `src/*.sh` file, the manifest, uninstall, caching | `.claude/context/architecture.md` |
 | Output helpers, colours, menus, tick lists, prompts | `.claude/context/output-style.md` |
 | The shared Rust crate or the engine port (`core/`) | `.claude/context/core.md` |
-| The GUI (`gui/`) | `.claude/context/gui.md` |
+| The GUI (`gui-native/`, `gui-backend/`) | `.claude/context/gui.md` |
 | Database fields and workflow | `docs/database/game-file-reference.md`, `docs/database/contributing.md` |

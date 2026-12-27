@@ -7,10 +7,10 @@ the interface got here, what worked, what didn't, and how to work on it. Commit 
 
 - The app is `gui-native/` (Slint), on `gui-backend/` and `core/`. It is called **EAX Restore** (it was EAXhumed)
   and its icon is a brass speaker (`8bd6e33`).
-- The Tauri and Svelte app in `gui/` is deprecated. Don't port changes to it.
+- The old Tauri and Svelte app in `gui/` has been removed. `git show f5b7d2d:gui/<path>` shows any of its files;
+  comments and `PARITY.md` that name a `.svelte` or `.ts` file mean that commit's copy.
 - The nightly publishes the native app under the same file names the web app used.
 - No stable GUI release has been made. `.github/release-notes/gui-v1.0.0.md` was written for the web app.
-- `b774179` (cover picker wave and dialog size) is committed but not pushed.
 
 ## How the interface got here
 
@@ -117,10 +117,7 @@ cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo
 
 ## Open items
 
-- Push `b774179`.
-- Retiring `gui/`: nothing ships it. Delete the folder, drop it from the `Command::new` check in
-  `core/src/host_env.rs`, from `core.yml` and `.gitignore`, and update `CLAUDE.md`, `release.md` and `context/gui.md`.
-- The stable GUI release steps in `release.md` still describe the web app, and no workflow builds a stable release.
+- No workflow builds a stable release, and `gui-v1.0.0.md` still describes the web app.
 - Install and uninstall have run on a real game. `PARITY.md` lists what hasn't.
 - Nobody has listened to a game installed from the native app.
 - The Library's "Change cover" pill has no icon or brass edge, unlike the preview's.

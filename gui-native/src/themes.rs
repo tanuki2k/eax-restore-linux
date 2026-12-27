@@ -1,4 +1,4 @@
-// Generated from gui/src/lib/themes.ts by a throwaway script; the web app stays the source of truth.
+// The themes, first generated from the old web app. This file is now the source.
 pub struct T {
     pub id: &'static str,
     pub name: &'static str,

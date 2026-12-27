@@ -1,5 +1,5 @@
 fn main() {
-    // A build CI didn't number still says which commit it's near, as gui/src-tauri/build.rs does.
+    // A build CI didn't number still says which commit it's near.
     let commits = std::process::Command::new("git")
         .args(["rev-list", "--count", "HEAD"])
         .output()

@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 description = "The native Slint front end: Library, Profile editor and Settings so far, on the real core/"
 
-# Its own workspace root, so cargo never merges it with core/ or gui/src-tauri.
+# Its own workspace root, so cargo never merges it with core/.
 [workspace]
 
 [dependencies]
