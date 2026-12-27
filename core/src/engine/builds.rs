@@ -72,7 +72,7 @@ pub struct Cache {
 impl Cache {
     pub fn new(home: &Path) -> Self {
         Cache {
-            root: home.join(".local/share/eax-restore-linux"),
+            root: crate::engine::roots::data_base(home).join("eax-restore-linux"),
         }
     }
     pub fn dsoal(&self) -> PathBuf {

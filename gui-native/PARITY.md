@@ -127,7 +127,7 @@ and can move or be removed. Official patches (Sideloaded) are not here yet.
   states is made up; the wording is the Library's. "JSON" is the file as Save would write it, coloured and read-only, so a profile can
   no longer be hand-edited in the app (nor its text selected). The panel is beside the form at every width (40% of the
   page, 360 to 720px), and the form's tabs wrap onto a second row when they don't fit; hiding it is remembered
-  (`editor_panel` in `gui-native.json`). Restore EAX, Checks, Files and the install rail are
+  (`editor_panel` in `gui.json`). Restore EAX, Checks, Files and the install rail are
   left out, and Check again and Update builds are drawn greyed out.
 
 ## Update banner

@@ -3,6 +3,7 @@
 //! `src/detection.sh`. Every function takes `home` so tests can use a fake one.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// `$XDG_DATA_HOME` (`data`) or `$XDG_CONFIG_HOME`, else its default under
 /// `home`. A relative value is ignored, as the XDG spec says. The variables
@@ -19,6 +20,44 @@ pub fn xdg_home(home: &Path, data: bool) -> PathBuf {
 /// `$XDG_STATE_HOME`, else `~/.local/state`, on the same terms as `xdg_home`.
 pub fn xdg_state(home: &Path) -> PathBuf {
     xdg_dir(home, "XDG_STATE_HOME", ".local/state")
+}
+
+/// The AppImage's own folders, laid out as a Flatpak's are, so it and the plain program never touch each other's
+/// files. Turned on once, before anything is read.
+static OWN_DIRS: AtomicBool = AtomicBool::new(false);
+
+pub fn use_own_dirs() {
+    OWN_DIRS.store(true, Ordering::Relaxed);
+}
+
+/// What the app keeps, by the folder it would otherwise go in.
+#[derive(Clone, Copy, Debug)]
+pub enum OwnDir {
+    Config,
+    Data,
+    State,
+}
+
+/// The app's own stand-in for `~/.config`, `~/.local/share` or `~/.local/state`, when it has one. Only the app's
+/// files go there: launchers are still found through the usual folders, so the `XDG_*` variables aren't touched.
+pub fn own_dir(home: &Path, kind: OwnDir) -> Option<PathBuf> {
+    OWN_DIRS
+        .load(Ordering::Relaxed)
+        .then(|| own_dir_at(home, kind))
+}
+
+fn own_dir_at(home: &Path, kind: OwnDir) -> PathBuf {
+    home.join(".var/app/io.github.tanuki2k.eax-restore")
+        .join(match kind {
+            OwnDir::Config => "config",
+            OwnDir::Data => "data",
+            OwnDir::State => ".local/state",
+        })
+}
+
+/// `~/.local/share`, or the AppImage's own.
+pub fn data_base(home: &Path) -> PathBuf {
+    own_dir(home, OwnDir::Data).unwrap_or_else(|| home.join(".local/share"))
 }
 
 fn xdg_dir(home: &Path, var: &str, default: &str) -> PathBuf {
@@ -142,6 +181,16 @@ mod tests {
                 home.join("snap/steam/common/.local/share/Steam")
             ]
         );
+    }
+
+    #[test]
+    fn the_appimages_folders_sit_under_var_app() {
+        let home = Path::new("/h");
+        let root = home.join(".var/app/io.github.tanuki2k.eax-restore");
+        assert_eq!(own_dir_at(home, OwnDir::Config), root.join("config"));
+        assert_eq!(own_dir_at(home, OwnDir::Data), root.join("data"));
+        assert_eq!(own_dir_at(home, OwnDir::State), root.join(".local/state"));
+        assert_eq!(data_base(home), home.join(".local/share"));
     }
 
     #[test]

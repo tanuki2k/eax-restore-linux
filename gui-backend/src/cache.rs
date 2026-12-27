@@ -1,4 +1,4 @@
-//! What the app downloads and keeps under `~/.local/share/eax-restore-linux`,
+//! What the app downloads and keeps in its data folder (`roots::data_base`),
 //! so the Settings page can show it, open it and empty it. Everything listed
 //! here is fetched again when it is needed. Never listed: `editor/`, which holds
 //! the player's own profile edits, and the script's database copy.

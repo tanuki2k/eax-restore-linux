@@ -580,7 +580,7 @@ pub fn cover(
     if let Some(found) = p.steam.and_then(&steam_cover) {
         return Some(found);
     }
-    let kept = home.join(".local/share/eax-restore-linux/covers");
+    let kept = crate::backend::artwork::dir(home);
     [("steam", p.steam), ("gog", p.gog)]
         .into_iter()
         .filter_map(|(store, id)| Some((store, id?)))

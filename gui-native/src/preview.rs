@@ -540,7 +540,7 @@ fn open_link(patch: bool, index: usize) {
 
 /// Wires the panel's controls. Whether it is shown is remembered.
 pub fn install(a: &App) {
-    let file = crate::native_file(&crate::home());
+    let file = crate::prefs_file(&crate::home());
     let p = a.global::<Preview>();
     p.set_shown(crate::read_str(&file, "editor_panel").as_deref() != Some("hidden"));
     p.on_shown_toggled(move |open| {

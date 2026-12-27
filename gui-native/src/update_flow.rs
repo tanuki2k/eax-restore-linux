@@ -1,7 +1,7 @@
 //! The update banner and the self-update, ported from `UpdateBanner.svelte` and `lib/update.ts`. The check, the
 //! download and the swap are `gui-backend`'s `update`; this holds the banner's state and its few words.
 
-use crate::{backend, native_file, read_str, save_str, App};
+use crate::{backend, prefs_file, read_str, save_str, App};
 use slint::ComponentHandle;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -72,7 +72,7 @@ pub fn install(app: &App) {
     std::thread::spawn(move || {
         let Some(offer) = find() else { return };
         let dismissed =
-            read_str(&native_file(&crate::home()), "update_dismissed").unwrap_or_default();
+            read_str(&prefs_file(&crate::home()), "update_dismissed").unwrap_or_default();
         if !offered(&offer.id, &dismissed) {
             return;
         }
@@ -88,7 +88,7 @@ pub fn install(app: &App) {
         let weak = app.as_weak();
         move || {
             if let Some(offer) = OFFER.lock().unwrap().as_ref() {
-                save_str(&native_file(&crate::home()), "update_dismissed", &offer.id);
+                save_str(&prefs_file(&crate::home()), "update_dismissed", &offer.id);
             }
             if let Some(a) = weak.upgrade() {
                 a.set_upd_phase(HIDDEN);

@@ -34,6 +34,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   window mid-run asks first. **A change to what
   the panel does goes in `core/src/panel/` only**; the GUI never adds its own install logic.
 - **Settings file:** `~/.config/eax-restore-linux/gui.json` (an old `tui.json` is moved to it the first time).
+- **AppImage folders:** the AppImage alone keeps its files under `~/.var/app/io.github.tanuki2k.eax-restore/` (`roots::use_own_dirs`, turned on in `main`), starting empty. Build any new app path with `roots::data_base` or `roots::own_dir`, never `home.join(".local/share…")`; never set `XDG_*` for it, as launchers are found through those.
   `state::update_prefs` re-reads it, changes one field and writes it back, so anything else
   that wrote to it is kept. A file it can't parse is left alone.
 - **Library sources:** `library::SOURCES` (Steam, Heroic, Lutris, Bottles, Faugus) is the list; `Prefs::skipped_sources` holds what's off, so a new source starts on. `games::build_from` skips a scan for each; `Scan::library` reads the choice at every list load, and `set_source` forgets the kept scan. A game with a live install still lists, found by its manifest.

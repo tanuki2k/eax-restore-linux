@@ -17,10 +17,10 @@ pub const CHANNEL: &str = match option_env!("EAX_RESTORE_CHANNEL") {
 const DATABASE_URL: &str =
     "https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/dev/game-database.json";
 
-/// The app's own cache file, beside the script's: [`DATABASE_URL`] is dev's
+/// The app's own cache file, never the script's: [`DATABASE_URL`] is dev's
 /// copy, which a stable script mustn't fall back to when it's offline.
 pub fn database_cache(home: &Path) -> PathBuf {
-    let dir = home.join(".local/share/eax-restore-linux");
+    let dir = crate::engine::roots::data_base(home).join("eax-restore-linux");
     // Named for the terminal app in older versions.
     crate::engine::roots::move_old(
         &dir.join("game-database.tui.v3.json"),
@@ -38,7 +38,8 @@ fn refresh_cached(
 ) -> Result<(PathBuf, bool)> {
     let cache = database_cache(home);
     refresh_database(download, DATABASE_URL, &cache).or_else(|e| {
-        let scripts = cache.with_file_name("game-database.v3.json");
+        // The script's own folder, which the AppImage's `cache` isn't in.
+        let scripts = home.join(".local/share/eax-restore-linux/game-database.v3.json");
         match fs::read(&scripts) {
             Ok(b) if is_usable_database(&b) => Ok((scripts, false)),
             _ => Err(e),

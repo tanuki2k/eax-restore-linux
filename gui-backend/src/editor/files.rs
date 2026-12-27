@@ -35,7 +35,7 @@ pub const OFFLINE: &str =
 
 /// Where the app keeps its own copy of the game files.
 pub fn own_dir(home: &Path) -> PathBuf {
-    home.join(".local/share/eax-restore-linux/editor")
+    eax_restore::engine::roots::data_base(home).join("eax-restore-linux/editor")
 }
 
 pub fn is_ready(own: &Path) -> bool {

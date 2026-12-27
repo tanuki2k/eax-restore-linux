@@ -234,7 +234,7 @@ fn why(e: &std::io::Error) -> String {
 /// Re-reads the file, changes what `edit` changes and writes it back beside
 /// itself, so anything else that wrote to it
 /// since is kept. A file that can't be read is left alone.
-fn update_prefs(file: &Path, edit: impl FnOnce(&mut Map<String, Value>)) -> Result<(), String> {
+pub fn update_prefs(file: &Path, edit: impl FnOnce(&mut Map<String, Value>)) -> Result<(), String> {
     let mut map = match fs::read_to_string(file) {
         Ok(text) => match serde_json::from_str::<Value>(&text) {
             Ok(Value::Object(m)) => m,
@@ -255,6 +255,11 @@ fn update_prefs(file: &Path, edit: impl FnOnce(&mut Map<String, Value>)) -> Resu
             fs::create_dir_all(dir)?;
         }
         let tmp = file.with_extension("json.tmp");
+        // The file is owner-only when it holds an artwork key; the new one must be too, before anything is in it.
+        fs::write(&tmp, "")?;
+        if let Ok(meta) = fs::metadata(file) {
+            fs::set_permissions(&tmp, meta.permissions())?;
+        }
         fs::write(&tmp, text)?;
         fs::rename(&tmp, file)
     };

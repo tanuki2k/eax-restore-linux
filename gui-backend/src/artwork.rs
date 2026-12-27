@@ -214,7 +214,7 @@ impl Want {
 }
 
 pub fn dir(home: &Path) -> PathBuf {
-    home.join(".local/share/eax-restore-linux/covers")
+    eax_restore::engine::roots::data_base(home).join("eax-restore-linux/covers")
 }
 
 /// A cover the player chose, which no later lookup replaces.

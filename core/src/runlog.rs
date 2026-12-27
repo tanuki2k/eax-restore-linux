@@ -27,10 +27,12 @@ const PREFIX: &str = "eax-restore-gui-";
 const OLD_PREFIX: &str = "eax-restore-tui-";
 const KEEP: usize = 10;
 
-/// `~/.local/state/eax-restore-linux/gui-logs`, with `dev/` for a dev build.
+/// `~/.local/state/eax-restore-linux/gui-logs` (under the AppImage's own folder for the AppImage), with `dev/`
+/// for a dev build.
 /// Logs an older version wrote under `tui-logs` are moved here, files and all.
 pub fn dir(home: &Path) -> PathBuf {
-    dir_in(&roots::xdg_state(home))
+    let state = roots::own_dir(home, roots::OwnDir::State);
+    dir_in(&state.unwrap_or_else(|| roots::xdg_state(home)))
 }
 
 fn dir_in(state: &Path) -> PathBuf {

@@ -18,9 +18,13 @@ pub struct EditorConfig {
 
 /// `$XDG_CONFIG_HOME/eax-restore-linux/gui.json`, else under `~/.config`.
 pub fn path(home: &Path) -> PathBuf {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
+    use eax_restore::engine::roots::{own_dir, OwnDir};
+    own_dir(home, OwnDir::Config)
+        .or_else(|| {
+            std::env::var_os("XDG_CONFIG_HOME")
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+        })
         .unwrap_or_else(|| home.join(".config"))
         .join("eax-restore-linux/gui.json")
 }
@@ -57,6 +61,12 @@ pub fn save(file: &Path, cfg: &EditorConfig) -> Result<(), String> {
     }
     let text = serde_json::to_string_pretty(&all).map_err(|_| SAVE_FAILED.to_string())?;
     let part = file.with_extension("json.part");
+    // Kept owner-only if it was: it may hold an artwork key.
+    std::fs::write(&part, "").map_err(|e| plain::io(SAVE_FAILED, &e))?;
+    if let Ok(meta) = std::fs::metadata(file) {
+        std::fs::set_permissions(&part, meta.permissions())
+            .map_err(|e| plain::io(SAVE_FAILED, &e))?;
+    }
     std::fs::write(&part, text + "\n").map_err(|e| plain::io(SAVE_FAILED, &e))?;
     std::fs::rename(&part, file).map_err(|e| plain::io(SAVE_FAILED, &e))
 }
@@ -100,6 +110,24 @@ mod tests {
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
         assert_eq!(v["theme"], "dark");
         assert_eq!(v["editor"]["later"], 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_owner_only_settings_file_stays_that_way() {
+        use std::os::unix::fs::PermissionsExt;
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("gui.json");
+        std::fs::write(&f, "{}").unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let mode = || std::fs::metadata(&f).unwrap().permissions().mode() & 0o777;
+        save(&f, &EditorConfig::default()).unwrap();
+        assert_eq!(mode(), 0o600);
+        crate::state::update_prefs(&f, |m| {
+            m.insert("theme".into(), "brass".into());
+        })
+        .unwrap();
+        assert_eq!(mode(), 0o600);
     }
 
     #[test]

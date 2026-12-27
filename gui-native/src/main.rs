@@ -3447,10 +3447,34 @@ fn view_index(v: eax_restore::prefs::ViewPref) -> i32 {
     }
 }
 
-/// The native window's own settings, beside `gui.json`. The theme lives here, not in `gui.json`, which the
-/// web window and the script read; a stray key there is kept but isn't theirs to know about.
-fn native_file(home: &Path) -> PathBuf {
-    prefs_file(home).with_file_name("gui-native.json")
+/// Older builds kept the window's own settings in `gui-native.json`; they move into `gui.json`, whose own values
+/// win. Anything that goes wrong leaves both files as they were.
+fn merge_native(file: &Path) {
+    let old = file.with_file_name("gui-native.json");
+    let Some(map) = std::fs::read_to_string(&old)
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&t).ok())
+    else {
+        return;
+    };
+    let saved = backend::state::update_prefs(file, |m| {
+        for (key, value) in map {
+            m.entry(key).or_insert(value);
+        }
+    });
+    if saved.is_ok() {
+        let _ = std::fs::remove_file(old);
+    }
+}
+
+/// Whether this program is the AppImage's own, and not merely one started from inside some other AppImage.
+fn is_appimage(appimage: bool, appdir: Option<PathBuf>, exe: Option<PathBuf>) -> bool {
+    // Both resolved: `current_exe` follows links, and `APPDIR` may hold one.
+    let real = |p: PathBuf| std::fs::canonicalize(&p).unwrap_or(p);
+    appimage
+        && appdir
+            .zip(exe)
+            .is_some_and(|(d, e)| real(e).starts_with(real(d)))
 }
 
 /// What `THEME` holds, as it is written to the file.
@@ -3472,23 +3496,11 @@ fn saved_theme(file: &Path) -> Option<usize> {
     }
 }
 
-/// Saves one string under `key` and keeps whatever else the file holds. Written to a new file and renamed over
-/// the old one, so a crash can't leave half a file.
+/// Saves one string under `key` and keeps whatever else the file holds. A file that can't be read is left alone.
 fn save_str(file: &Path, key: &str, value: &str) {
-    let mut map = std::fs::read_to_string(file)
-        .ok()
-        .and_then(|t| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&t).ok())
-        .unwrap_or_default();
-    map.insert(key.into(), value.into());
-    let write = || -> std::io::Result<()> {
-        if let Some(dir) = file.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let tmp = file.with_extension("json.tmp");
-        std::fs::write(&tmp, serde_json::to_string_pretty(&map)?)?;
-        std::fs::rename(&tmp, file)
-    };
-    if let Err(why) = write() {
+    if let Err(why) = backend::state::update_prefs(file, |m| {
+        m.insert(key.into(), value.into());
+    }) {
         eprintln!("{key} couldn't be saved: {why}");
     }
 }
@@ -3519,7 +3531,7 @@ fn wire_settings(app: &App, home: &Path) {
         app.global::<Theme>().set_mono(mono.into());
     }
     // The theme chosen last time.
-    if let Some(i) = saved_theme(&native_file(home)) {
+    if let Some(i) = saved_theme(&prefs_file(home)) {
         THEME.with(|t| t.set(i));
         apply_theme(app, theme_for(i, DESKTOP_DARK.get()));
     }
@@ -3565,7 +3577,7 @@ fn wire_settings(app: &App, home: &Path) {
         // The list on screen was scanned with the old choice.
         load_library(weak.clone());
     });
-    let theme_file = native_file(home);
+    let theme_file = prefs_file(home);
     let weak = app.as_weak();
     app.on_theme_picked(move |id| {
         let id = id as usize;
@@ -3721,6 +3733,16 @@ fn main() {
     if let Some(i) = args.iter().position(|a| a == "--layers") {
         return layers(args.get(i + 1).map(String::as_str));
     }
+    // Before anything reads or writes a file.
+    let env = |name: &str| std::env::var_os(name).map(PathBuf::from);
+    if is_appimage(
+        std::env::var_os("APPIMAGE").is_some(),
+        env("APPDIR"),
+        std::env::current_exe().ok(),
+    ) {
+        eax_restore::engine::roots::use_own_dirs();
+    }
+    merge_native(&prefs_file(&home()));
     let app = App::new().expect("a window opens");
     wire_settings(&app, &home());
     follow_desktop(&app);
@@ -3901,7 +3923,7 @@ fn main() {
 
     // The first run, and the first run of each new build, open on the Welcome dialog.
     if welcome::due(
-        read_str(&native_file(&home()), "welcome_seen").as_deref(),
+        read_str(&prefs_file(&home()), "welcome_seen").as_deref(),
         &identity().0.key,
     ) {
         show_welcome(&app);
@@ -3918,7 +3940,7 @@ fn main() {
             if let Some(a) = weak.upgrade() {
                 a.set_welcome_open(false);
             }
-            save_str(&native_file(&home()), "welcome_seen", &identity().0.key);
+            save_str(&prefs_file(&home()), "welcome_seen", &identity().0.key);
         });
         app.on_welcome_notes(|| {
             let _ = backend::folder::open_target(std::ffi::OsStr::new(&welcome::notes_page(env!(
@@ -5797,6 +5819,44 @@ mod tests {
                 "{text}"
             );
         }
+    }
+
+    #[test]
+    fn the_old_settings_file_moves_into_the_one() {
+        let tmp = std::env::temp_dir().join(format!("eax-merge-{}", std::process::id()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let (file, old) = (tmp.join("gui.json"), tmp.join("gui-native.json"));
+        std::fs::write(&file, r#"{"view":"all","theme":"kept"}"#).unwrap();
+        std::fs::write(&old, r#"{"theme":"old","welcome_seen":"v:1"}"#).unwrap();
+        merge_native(&file);
+        assert!(!old.exists());
+        assert_eq!(read_str(&file, "theme").as_deref(), Some("kept"));
+        assert_eq!(read_str(&file, "welcome_seen").as_deref(), Some("v:1"));
+        assert_eq!(read_str(&file, "view").as_deref(), Some("all"));
+        // A settings file that can't be read is never written over.
+        std::fs::write(&file, "{nope").unwrap();
+        std::fs::write(&old, r#"{"theme":"old"}"#).unwrap();
+        merge_native(&file);
+        save_str(&file, "theme", "new");
+        assert!(old.exists());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{nope");
+        std::fs::remove_dir_all(&tmp).unwrap();
+    }
+
+    #[test]
+    fn only_the_appimages_own_program_counts_as_it() {
+        let at = |p: &str| Some(PathBuf::from(p));
+        assert!(is_appimage(
+            true,
+            at("/tmp/.mount_a"),
+            at("/tmp/.mount_a/usr/bin/x")
+        ));
+        assert!(!is_appimage(true, at("/tmp/.mount_a"), at("/usr/bin/x")));
+        assert!(!is_appimage(
+            false,
+            at("/tmp/.mount_a"),
+            at("/tmp/.mount_a/usr/bin/x")
+        ));
     }
 
     #[test]

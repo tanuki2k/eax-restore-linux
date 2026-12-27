@@ -66,9 +66,21 @@ Covers come from the art Steam and Heroic have saved on your PC. For a game neit
 ~/.local/share/eax-restore-linux/covers
 ```
 
+The AppImage keeps its covers in its own folder instead (see [Where your files are kept](#where-your-files-are-kept)).
+
 For games with only a wide banner, or no art, you can add a free [SteamGridDB](https://www.steamgriddb.com) key in Settings. The app then looks up a tall cover by the game's Steam ID, or by its name if it has none. **Change cover** on a game's page picks a different one. Without a key, nothing is sent to SteamGridDB.
 
 The key is kept in your desktop's wallet (the system secret store). With no wallet running, it goes in `gui.json`, which only your user can read.
+
+## Where your files are kept
+
+The AppImage keeps its settings, profile edits, covers, downloads and logs in its own folder:
+
+```
+~/.var/app/io.github.tanuki2k.eax-restore
+```
+
+The non-AppImage version uses the usual folders under `~/.config`, `~/.local/share` and `~/.local/state`, so if you have both, they don't share settings or profile edits. Your games are shared: EAX restored by one shows in the other, and either can uninstall it. They also share the SteamGridDB key in your desktop's wallet.
 
 ## The profile editor
 
