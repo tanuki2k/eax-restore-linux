@@ -1454,7 +1454,6 @@ fn manage_show(weak: &slint::Weak<App>) {
                         .map(|c| c.to_uppercase().to_string())
                         .unwrap_or_default()
                         .into(),
-                    has: l.has,
                     chip: chip.into(),
                     tone,
                     checked: l.has && m.picked.contains(&l.key),
@@ -4136,9 +4135,6 @@ fn main() {
         }};
     }
     mg!(on_mg_go, |a| uninstall_flow::open_several(&a));
-    mg!(on_mg_uninstall_row, |a, i| if let Some(k) = manage_key(i) {
-        uninstall_flow::open_one(&a, &k)
-    });
     mg!(on_mg_back, |a| uninstall_flow::back(&a));
     mg!(on_mg_option, |a, id, on| uninstall_flow::option(
         &a,
@@ -5341,7 +5337,6 @@ mod tests {
         let row = |name: &str| ManageRow {
             name: name.into(),
             can_tick: true,
-            has: true,
             ..Default::default()
         };
         app.set_screen(5);
@@ -5789,6 +5784,60 @@ mod tests {
                 .next()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn several_games_review_and_log_sit_beside_their_rails() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        app.set_screen(5);
+        app.set_tools_tool(5);
+        app.set_mg_batch_log(ModelRc::new(VecModel::from(vec![LogLine {
+            text: "Removed dsound.dll".into(),
+            ..Default::default()
+        }])));
+        for (view, text) in [
+            (3, "•  Nothing is removed until you press Uninstall."),
+            (4, "Removed dsound.dll"),
+        ] {
+            app.set_mg_view(view);
+            assert!(
+                ElementHandle::find_by_accessible_label(&app, text)
+                    .next()
+                    .is_some(),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn one_ticked_game_gets_its_own_review_and_several_get_the_summary() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        // A folder that isn't there, so the review behind each screen fails at once and reads no library.
+        let keys = ["folder:/nonexistent/eax-a", "folder:/nonexistent/eax-b"];
+        for (ticked, view) in [(1, 1), (2, 3)] {
+            MANAGE.with(|m| {
+                *m.borrow_mut() = Manage {
+                    lines: keys
+                        .iter()
+                        .map(|k| manage_page::Line {
+                            key: k.to_string(),
+                            name: k.to_string(),
+                            via: "Steam".into(),
+                            has: true,
+                        })
+                        .collect(),
+                    shown: vec![0, 1],
+                    picked: keys[..ticked].iter().map(|k| k.to_string()).collect(),
+                    ..Manage::default()
+                };
+            });
+            uninstall_flow::open_several(&app);
+            assert_eq!(app.get_mg_view(), view, "{ticked} ticked");
+        }
     }
 
     #[test]

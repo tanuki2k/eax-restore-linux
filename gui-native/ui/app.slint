@@ -2093,7 +2093,6 @@ export component App inherits Window {
     callback mg-refresh();
     callback mg-tick(int, bool);
     callback mg-pick-all(bool);
-    callback mg-uninstall-row(int);
     callback mg-prefix-row(int);
     callback mg-go();
     // Uninstalling inside the Tools page: 0 the list, 1 one game's review, 2 its run, 3 several games' summary, 4 their run.
@@ -2108,6 +2107,7 @@ export component App inherits Window {
     in property <float> mg-batch-progress;
     in property <bool> mg-batch-done;
     in property <[BatchGame]> mg-batch;
+    in property <[LogLine]> mg-batch-log;
     callback mg-back();
     callback mg-option(string, bool);
     callback mg-start-one();
@@ -3456,9 +3456,6 @@ export component App inherits Window {
                 mg-pick-all(a0) => {
                     root.mg-pick-all(a0);
                 }
-                mg-uninstall-row(a0) => {
-                    root.mg-uninstall-row(a0);
-                }
                 mg-prefix-row(a0) => {
                     root.mg-prefix-row(a0);
                 }
@@ -3555,6 +3552,7 @@ export component App inherits Window {
                     }
                 }
                 if root.mg-view == 3: UninstallSummary {
+                    page-width: self.width;
                     games: root.mg-sum;
                     loading: root.mg-sum-loading;
                     action: root.mg-sum-action;
@@ -3566,9 +3564,11 @@ export component App inherits Window {
                     }
                 }
                 if root.mg-view == 4: UninstallBatch {
+                    page-width: self.width;
                     title: root.mg-batch-title;
                     progress: root.mg-batch-progress;
                     done: root.mg-batch-done;
+                    log: root.mg-batch-log;
                     games: root.mg-batch;
                     back => {
                         root.mg-back();

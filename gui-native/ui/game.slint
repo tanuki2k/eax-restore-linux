@@ -102,6 +102,8 @@ export struct RunStep {
 export struct LogLine {
     text: string,
     warned: bool,
+    // A game's name over its lines, in a log of several games.
+    head: bool,
 }
 
 // What an uninstall takes out, and whether the game's own file comes back.
@@ -1170,7 +1172,7 @@ export component SourcesCard inherits Card {
 }
 
 // components/ui/Stepper.svelte: Choose, Review, Install, with the current one filled and earlier ones ticked.
-component Stepper inherits HorizontalLayout {
+export component Stepper inherits HorizontalLayout {
     in property <[string]> steps;
     in property <int> current;
     spacing: 10px;
@@ -1211,7 +1213,7 @@ component Stepper inherits HorizontalLayout {
     }
 }
 
-component RunLog inherits Card {
+export component RunLog inherits Card {
     in property <bool> removing;
     in property <[LogLine]> log;
     VerticalLayout {
@@ -1227,7 +1229,8 @@ component RunLog inherits Card {
         }
         for l in root.log: Text {
             text: l.text;
-            color: l.warned ? Theme.yellow : Theme.mute;
+            color: l.warned ? Theme.yellow : l.head ? Theme.text : Theme.mute;
+            font-weight: l.head ? 600 : 400;
             font-size: 13px;
             wrap: word-wrap;
         }
@@ -1693,6 +1696,49 @@ component GoodToKnow inherits Card {
     }
 }
 
+export component UninstallTips inherits GoodToKnow {
+    tips: ["Nothing is removed until you press Uninstall.", "Where the install replaced a file, the original is put back.", "A file that has changed since the install is kept, so its changes aren't lost."];
+}
+
+// The bar under an uninstall's review: why it couldn't start, and the button.
+export component UninstallBar inherits Rectangle {
+    in property <string> text: "Uninstall";
+    in property <string> error;
+    in property <bool> off;
+    callback clicked();
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: 12px;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 12px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.error;
+            color: Theme.red;
+            font-size: 13px;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        Rectangle {
+            width: go.width;
+            height: go.height;
+            go := Btn {
+                text: root.text;
+                kind: 2;
+                disabled: root.off;
+                clicked => {
+                    root.clicked();
+                }
+            }
+        }
+    }
+}
+
 // A checkbox, drawn in the app's colours.
 component Check inherits Rectangle {
     in property <string> label;
@@ -1879,45 +1925,16 @@ export component UninstallPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.data.state == 1: Rectangle {
-                            border-width: 1px;
-                            border-color: Theme.line;
-                            border-radius: 12px;
-                            background: Theme.panel;
-                            HorizontalLayout {
-                                padding-left: 18px;
-                                padding-right: 18px;
-                                padding-top: 14px;
-                                padding-bottom: 14px;
-                                spacing: 12px;
-                                Text {
-                                    horizontal-stretch: 1;
-                                    text: root.action-error;
-                                    color: Theme.red;
-                                    font-size: 13px;
-                                    vertical-alignment: center;
-                                    wrap: word-wrap;
-                                }
-                                Rectangle {
-                                    width: go.width;
-                                    height: go.height;
-                                    go := Btn {
-                                        text: "Uninstall";
-                                        kind: 2;
-                                        clicked => {
-                                            root.confirm();
-                                        }
-                                    }
-                                }
+                        if root.data.state == 1: UninstallBar {
+                            error: root.action-error;
+                            clicked => {
+                                root.confirm();
                             }
                         }
-                        if !root.wide: GoodToKnow {
-                            tips: ["Nothing is removed until you press Uninstall.", "Where the install replaced a file, the original is put back.", "A file that has changed since the install is kept, so its changes aren't lost."];
-                        }
+                        if !root.wide: UninstallTips { }
                     }
-                    if root.wide: GoodToKnow {
+                    if root.wide: UninstallTips {
                         width: 320px;
-                        tips: ["Nothing is removed until you press Uninstall.", "Where the install replaced a file, the original is put back.", "A file that has changed since the install is kept, so its changes aren't lost."];
                     }
                 }
             }

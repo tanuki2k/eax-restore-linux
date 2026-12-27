@@ -6,7 +6,7 @@ pub const NONE: &str = "No games were found on this PC.";
 pub const NO_MATCH: &str = "No games match.";
 pub const GOOD_TO_KNOW: &[&str] = &[
     "Uninstall removes the sound files EAX Restore put in the game and its prefix, and puts back the settings it changed.",
-    "Each game is uninstalled with the choices its own Uninstall page starts with.",
+    "With more than one game ticked, each is uninstalled with the default choices. To change a game's choices, tick only that game.",
     "Delete prefix removes the game's whole Wine prefix, including any saves and settings kept inside it. The game folder isn't touched.",
     "A new prefix is made the next time you launch the game.",
 ];

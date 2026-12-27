@@ -40,6 +40,7 @@ struct Batch {
     game: Game,
     state: i32,
     steps: Vec<run_page::StepRow>,
+    log: Vec<(String, bool)>,
     note: String,
 }
 
@@ -129,6 +130,29 @@ fn steps(rows: Vec<run_page::StepRow>) -> ModelRc<RunStep> {
     )
 }
 
+fn log_line((text, warned): (String, bool)) -> LogLine {
+    LogLine {
+        text: text.into(),
+        warned,
+        head: false,
+    }
+}
+
+/// Several games' logs as one, each under its game's name. A game with nothing logged yet isn't named.
+fn batch_log(games: &[Batch]) -> Vec<LogLine> {
+    games
+        .iter()
+        .filter(|b| !b.log.is_empty())
+        .flat_map(|b| {
+            let head = LogLine {
+                head: true,
+                ..log_line((format!("{}  ·  {}", b.game.name, b.game.via), false))
+            };
+            std::iter::once(head).chain(b.log.iter().cloned().map(log_line))
+        })
+        .collect()
+}
+
 /// The progress screen for a run's latest snapshot: the steps and bar while it works, the outcome once it's over.
 pub fn run_data(s: &RunSnapshot, removing: bool) -> RunData {
     let mut data = RunData {
@@ -136,15 +160,7 @@ pub fn run_data(s: &RunSnapshot, removing: bool) -> RunData {
         steps: steps(run_page::step_rows(s)),
         progress: run_page::progress(s),
         notes: strs(s.notes.clone()),
-        log: model(
-            run_page::log_lines(s)
-                .into_iter()
-                .map(|(text, warned)| LogLine {
-                    text: text.into(),
-                    warned,
-                })
-                .collect(),
-        ),
+        log: model(run_page::log_lines(s).into_iter().map(log_line).collect()),
         ..Default::default()
     };
     if let Some(r) = &s.result {
@@ -209,7 +225,7 @@ fn set_busy(a: &App, busy: bool) {
     manage_show(&a.as_weak());
 }
 
-/// A row's Uninstall: the review screen, inside the Tools page.
+/// One game ticked: its own review screen, as the game page has it, inside the Tools page.
 pub fn open_one(a: &App, key: &str) {
     let Some(g) = game(key) else { return };
     if MANAGE.with(|m| m.borrow().busy) {
@@ -273,9 +289,12 @@ pub fn start_one(a: &App) {
         finished(&g.key);
         let _ = weak.upgrade_in_event_loop(move |a| {
             match ran {
-                Ok((true, ..)) => {
-                    MANAGE.with(|m| m.borrow_mut().note = manage_page::all_done(1));
-                }
+                Ok((true, ..)) => MANAGE.with(|m| {
+                    let mut m = m.borrow_mut();
+                    // Or it comes back ticked if EAX is installed again.
+                    m.picked.remove(&g.key);
+                    m.note = manage_page::all_done(1);
+                }),
                 // The progress screen says what went wrong.
                 Ok(_) => {}
                 // It never started: back to the review, which says why.
@@ -306,7 +325,7 @@ pub fn back(a: &App) {
     manage_show(&a.as_weak());
 }
 
-/// "Uninstall N games": one summary of what every ticked game will lose.
+/// The list's Uninstall button: the one ticked game's review, or one summary of what every ticked game will lose.
 pub fn open_several(a: &App) {
     let games: Vec<Game> = MANAGE.with(|m| {
         let m = m.borrow();
@@ -324,6 +343,9 @@ pub fn open_several(a: &App) {
     if games.is_empty() || MANAGE.with(|m| m.borrow().busy) {
         return;
     }
+    if let [only] = games.as_slice() {
+        return open_one(a, &only.key);
+    }
     let n = turn();
     SEVERAL.with(|s| {
         *s.borrow_mut() = games
@@ -332,6 +354,7 @@ pub fn open_several(a: &App) {
                 game: g.clone(),
                 state: WAITING,
                 steps: vec![],
+                log: vec![],
                 note: String::new(),
             })
             .collect()
@@ -373,6 +396,12 @@ fn sum_game(name: &str, via: &str, found: Result<UninstallDto, String>) -> SumGa
         },
         Ok(u) => SumGame {
             files: files(&u),
+            replaced: strs(u.replaced.clone()),
+            shared: if u.shared_with > 0 {
+                game_page::shared_text(u.shared_with).into()
+            } else {
+                "".into()
+            },
             choices: strs(
                 u.options
                     .iter()
@@ -409,7 +438,12 @@ pub fn start_several(a: &App) {
             });
             let ran = review(key, prefs.clone()).and_then(|_| {
                 run_and_wait(&weak, key, move |a, snap| {
-                    SEVERAL.with(|s| s.borrow_mut()[i].steps = run_page::step_rows(snap));
+                    SEVERAL.with(|s| {
+                        let b = &mut s.borrow_mut()[i];
+                        b.steps = run_page::step_rows(snap);
+                        // Each snapshot carries the whole log so far.
+                        b.log = run_page::log_lines(snap);
+                    });
                     draw_several(a);
                 })
             });
@@ -488,12 +522,33 @@ fn draw_several(a: &App) {
                 })
                 .collect(),
         ));
+        a.set_mg_batch_log(model(batch_log(&s)));
     });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn several_games_share_one_log_each_under_its_name() {
+        let game = |name: &str, log: &[&str]| Batch {
+            game: Game {
+                key: name.into(),
+                name: name.into(),
+                via: "Steam".into(),
+            },
+            state: WAITING,
+            steps: vec![],
+            log: log.iter().map(|l| (l.to_string(), false)).collect(),
+            note: String::new(),
+        };
+        let lines: Vec<(String, bool)> = batch_log(&[game("A", &["x"]), game("B", &[])])
+            .iter()
+            .map(|l| (l.text.to_string(), l.head))
+            .collect();
+        assert_eq!(lines, [("A  ·  Steam".into(), true), ("x".into(), false)]);
+    }
 
     #[test]
     fn a_game_that_went_well_has_no_reason_and_the_others_say_why() {

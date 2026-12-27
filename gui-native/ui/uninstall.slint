@@ -1,8 +1,9 @@
 // Uninstalling several games from the Tools page: one summary of all of them, then every game's steps as it goes.
-// One game uses the pop-up's own screens (`UninstallPage` and `RunPage` in game.slint).
+// One game uses the pop-up's own screens (`UninstallPage` and `RunPage` in game.slint), and these follow their
+// layout: the work on the left, the rail on the right, under it in a narrow page.
 
 import { Theme, Card, Btn, ScrollView, Motion } from "common.slint";
-import { UninstallFile, RunStep, StepList } from "game.slint";
+import { UninstallFile, RunStep, StepList, Stepper, RunLog, LogLine, UninstallTips, UninstallBar } from "game.slint";
 
 export struct SumGame {
     name: string,
@@ -10,6 +11,9 @@ export struct SumGame {
     // Why it couldn't be read; it is still tried when the rest run.
     error: string,
     files: [UninstallFile],
+    // Files replaced since the install, which stay, and the note on a prefix other games use.
+    replaced: [string],
+    shared: string,
     // The usual choices that will apply.
     choices: [string],
 }
@@ -63,6 +67,8 @@ export component UninstallSummary inherits Rectangle {
     in property <[SumGame]> games;
     in property <bool> loading;
     in property <string> action;
+    in property <length> page-width: 1000px;
+    property <bool> wide: root.page-width > 900px;
     callback back();
     callback confirm();
     VerticalLayout {
@@ -78,59 +84,79 @@ export component UninstallSummary inherits Rectangle {
                 padding: 24px;
                 padding-left: 28px;
                 padding-right: 28px;
-                spacing: 14px;
-                alignment: start;
-                Text {
-                    text: "Nothing is removed until you press Uninstall. Where the install replaced a file, the original is put back.";
-                    color: Theme.mute;
-                    font-size: 14px;
-                    wrap: word-wrap;
-                }
-                for g in root.games: Card {
-                    VerticalLayout {
-                        spacing: 6px;
-                        Text {
-                            text: g.name + "  ·  " + g.via;
-                            color: Theme.text;
-                            font-size: 15px;
-                            font-weight: 600;
-                            wrap: word-wrap;
-                        }
-                        if g.error != "": Text {
-                            text: g.error;
-                            color: Theme.red;
-                            font-size: 14px;
-                            wrap: word-wrap;
-                        }
-                        for f in g.files: Text {
-                            text: f.restores ? f.path + "  ·  the original is put back" : f.path;
-                            color: Theme.text;
-                            font-family: Theme.mono;
-                            font-size: 12.5px;
-                            wrap: word-wrap;
-                        }
-                        for c in g.choices: Text {
-                            text: "✓  " + c;
-                            color: Theme.mute;
-                            font-size: 13px;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-                if root.loading: Text {
-                    text: "Looking for what each install left behind…";
-                    color: Theme.mute;
-                    font-size: 14px;
-                }
                 HorizontalLayout {
-                    alignment: end;
-                    Btn {
-                        text: root.action;
-                        kind: 2;
-                        disabled: root.loading;
-                        clicked => {
-                            root.confirm();
+                    spacing: 18px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 14px;
+                        alignment: start;
+                        for g in root.games: Card {
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: g.name + "  ·  " + g.via;
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                    wrap: word-wrap;
+                                }
+                                if g.error != "": Text {
+                                    text: g.error;
+                                    color: Theme.red;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                                for f in g.files: Text {
+                                    text: f.restores ? f.path + "  ·  the original is put back" : f.path;
+                                    color: Theme.text;
+                                    font-family: Theme.mono;
+                                    font-size: 12.5px;
+                                    wrap: word-wrap;
+                                }
+                                if g.replaced.length > 0: Text {
+                                    text: "Replaced since the install, so they stay";
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    wrap: word-wrap;
+                                }
+                                for p in g.replaced: Text {
+                                    text: p;
+                                    color: Theme.text;
+                                    font-family: Theme.mono;
+                                    font-size: 12.5px;
+                                    wrap: word-wrap;
+                                }
+                                if g.shared != "": Text {
+                                    text: g.shared;
+                                    color: Theme.mute;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                                for c in g.choices: Text {
+                                    text: "✓  " + c;
+                                    color: Theme.mute;
+                                    font-size: 13px;
+                                    wrap: word-wrap;
+                                }
+                            }
                         }
+                        if root.loading: Text {
+                            text: "Looking for what each install left behind…";
+                            color: Theme.mute;
+                            font-size: 14px;
+                        }
+                        UninstallBar {
+                            text: root.action;
+                            off: root.loading;
+                            clicked => {
+                                root.confirm();
+                            }
+                        }
+                        if !root.wide: UninstallTips { }
+                    }
+                    if root.wide: UninstallTips {
+                        width: 320px;
                     }
                 }
             }
@@ -143,6 +169,9 @@ export component UninstallBatch inherits Rectangle {
     in property <float> progress;
     in property <bool> done;
     in property <[BatchGame]> games;
+    in property <[LogLine]> log;
+    in property <length> page-width: 1000px;
+    property <bool> wide: root.page-width > 900px;
     callback back();
     VerticalLayout {
         Head {
@@ -157,54 +186,79 @@ export component UninstallBatch inherits Rectangle {
                 padding: 24px;
                 padding-left: 28px;
                 padding-right: 28px;
-                spacing: 14px;
-                alignment: start;
-                if !root.done: Text {
-                    text: "Don't close the app until this finishes.";
-                    color: Theme.mute;
-                    font-size: 14px;
+                spacing: 18px;
+                Stepper {
+                    steps: ["Review", "Uninstall"];
+                    current: root.done ? 2 : 1;
                 }
-                Rectangle {
-                    height: 8px;
-                    border-radius: 4px;
-                    background: Theme.line;
-                    clip: true;
-                    Rectangle {
-                        x: 0px;
-                        width: parent.width * root.progress;
-                        background: Theme.brass;
-                        animate width { duration: Motion.on ? 200ms : 0ms; }
-                    }
-                }
-                for g in root.games: Card {
+                HorizontalLayout {
+                    spacing: 18px;
                     VerticalLayout {
-                        spacing: 10px;
-                        HorizontalLayout {
-                            spacing: 12px;
-                            Text {
-                                horizontal-stretch: 1;
-                                text: g.name + "  ·  " + g.via;
-                                color: Theme.text;
-                                font-size: 15px;
-                                font-weight: 600;
-                                overflow: elide;
+                        horizontal-stretch: 1;
+                        spacing: 14px;
+                        alignment: start;
+                        Card {
+                            VerticalLayout {
+                                spacing: 12px;
+                                if !root.done: Text {
+                                    text: "Don't close the app until this finishes.";
+                                    color: Theme.mute;
+                                    font-size: 14px;
+                                }
+                                Rectangle {
+                                    height: 8px;
+                                    border-radius: 4px;
+                                    background: Theme.line;
+                                    clip: true;
+                                    Rectangle {
+                                        x: 0px;
+                                        width: parent.width * root.progress;
+                                        background: Theme.brass;
+                                        animate width { duration: Motion.on ? 200ms : 0ms; }
+                                    }
+                                }
                             }
-                            Text {
-                                text: g.chip;
-                                color: g.state == 2 ? Theme.teal : g.state == 3 ? Theme.red : g.state == 1 ? Theme.brass : Theme.mute;
-                                font-size: 13px;
-                                font-weight: 600;
+                        }
+                        for g in root.games: Card {
+                            VerticalLayout {
+                                spacing: 10px;
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: g.name + "  ·  " + g.via;
+                                        color: Theme.text;
+                                        font-size: 15px;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: g.chip;
+                                        color: g.state == 2 ? Theme.teal : g.state == 3 ? Theme.red : g.state == 1 ? Theme.brass : Theme.mute;
+                                        font-size: 13px;
+                                        font-weight: 600;
+                                    }
+                                }
+                                if g.steps.length > 0: StepList {
+                                    steps: g.steps;
+                                }
+                                if g.note != "": Text {
+                                    text: g.note;
+                                    color: Theme.red;
+                                    font-size: 13px;
+                                    wrap: word-wrap;
+                                }
                             }
                         }
-                        if g.steps.length > 0: StepList {
-                            steps: g.steps;
+                        if !root.wide: RunLog {
+                            removing: true;
+                            log: root.log;
                         }
-                        if g.note != "": Text {
-                            text: g.note;
-                            color: Theme.red;
-                            font-size: 13px;
-                            wrap: word-wrap;
-                        }
+                    }
+                    if root.wide: RunLog {
+                        width: 320px;
+                        removing: true;
+                        log: root.log;
                     }
                 }
             }
