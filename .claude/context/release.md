@@ -47,7 +47,8 @@ with `dist/eax-restore-linux.sh` and its `.sha256` attached, but only after `bas
 `releases/latest` keeps resolving to the stable `vX.Y`, and the workflow fails if that
 ever stops holding. The `dev` prerelease never carries the `.desktop` launcher (the
 launcher hardcodes `releases/latest`). Its `dev-gui` job (on `ubuntu-22.04`, for the older glibc) checks
-the native GUI (`gui-native/`) and the shared backend (`gui-backend/`), then adds `eax-restore-linux-gui-x86_64.AppImage`
+the native GUI (`gui-native/`) and the shared backend (`gui-backend/`) and builds it; `publish-gui`, which
+also waits for the script to be published, then adds `eax-restore-linux-gui-x86_64.AppImage`
 (built by `gui-native/packaging/build-appimage.sh`), the plain `eax-restore-linux-gui-x86_64` program (the release binary
 itself), their `.sha256` files and the `.build` file
 (the commit count the app's update banner compares).

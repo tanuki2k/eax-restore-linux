@@ -20,6 +20,10 @@ concurrency:
   group: dev-release-${{ github.event_name }}
   cancel-in-progress: true
 
+env:
+  # Nobody debugs a CI build, and leaving debuginfo out keeps the cache small.
+  CARGO_PROFILE_DEV_DEBUG: 0
+
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -135,14 +139,9 @@ jobs:
           rustup toolchain install stable --profile minimal --component clippy --component rustfmt
           rustup default stable
 
-      - uses: actions/cache@v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            core/target
-          key: core-dev-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}
-          restore-keys: core-dev-${{ runner.os }}-
+          workspaces: core
 
       - name: Shared crate
         working-directory: core
@@ -151,12 +150,13 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
 
-  # The desktop app goes on the same rolling prerelease once the script is
-  # published. It is its own job so a problem with it can't hold back the
-  # script, which is what the dev update channel installs. gui-native.yml skips
-  # pushes to dev, so its checks run here too.
+  # The desktop app is its own job so a problem with it can't hold back the
+  # script, which is what the dev update channel installs. It doesn't wait for
+  # the script either; publish-gui does that. gui-native.yml skips pushes to dev,
+  # so its checks run here too.
   dev-gui:
-    needs: [plan, dev-release]
+    needs: plan
+    if: github.event_name == 'push' || needs.plan.outputs.publish == 'true'
     # An AppImage needs at least the glibc it was built against, so build on the
     # oldest runner available.
     runs-on: ubuntu-22.04
@@ -177,15 +177,14 @@ jobs:
           rustup toolchain install stable --profile minimal --component clippy --component rustfmt
           rustup default stable
 
-      - uses: actions/cache@v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            gui-native/target
-            gui-backend/target
-          key: gui-native-dev-${{ runner.os }}-2204-${{ hashFiles('gui-native/Cargo.lock', 'gui-backend/Cargo.lock', 'core/Cargo.lock') }}
-          restore-keys: gui-native-dev-${{ runner.os }}-2204-
+          # A push builds no release app. Sharing a key, its cache would be saved first and
+          # the publishing run would get an exact hit, never saving the release build.
+          key: publish-${{ needs.plan.outputs.publish }}
+          workspaces: |
+            gui-native
+            gui-backend
 
       - name: Format, Clippy and tests
         working-directory: gui-native
@@ -238,9 +237,27 @@ jobs:
           # no window offers an update that isn't there.
           git rev-list --count HEAD > dist/eax-restore-linux-gui-x86_64.build
 
-      - name: Add to the dev prerelease
+      - uses: actions/upload-artifact@v4
         if: needs.plan.outputs.publish == 'true'
+        with:
+          name: dev-gui
+          path: dist/
+          retention-days: 1
+
+  # The app goes on the same rolling prerelease, once the script is published.
+  publish-gui:
+    needs: [plan, dev-release, dev-gui]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dev-gui
+          path: dist
+
+      - name: Add to the dev prerelease
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release upload nightly dist/eax-restore-linux-gui-x86_64.AppImage dist/eax-restore-linux-gui-x86_64.AppImage.sha256 dist/eax-restore-linux-gui-x86_64 dist/eax-restore-linux-gui-x86_64.sha256 dist/eax-restore-linux-gui-x86_64.build --clobber
