@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -711,6 +711,17 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
 // Icons are small and square, so no size is asked for; still pictures only, without the adult, joke or flashing ones.
 const SGDB_ICON_QUERY: &str =
     "?mimes=image/png,image/vnd.microsoft.icon&types=static&nsfw=false&humor=false&epilepsy=false";
+
+static ICONS_HIDDEN: AtomicBool = AtomicBool::new(false);
+
+/// Keeps the downloaded icons out of the lists while SteamGridDB is switched off.
+pub fn set_icons_hidden(hidden: bool) {
+    ICONS_HIDDEN.store(hidden, Ordering::Relaxed);
+}
+
+pub fn icons_hidden() -> bool {
+    ICONS_HIDDEN.load(Ordering::Relaxed)
+}
 
 /// Where a game's SteamGridDB icon is kept, when it has been fetched.
 pub fn cached_icon(home: &Path, w: &Want) -> Option<PathBuf> {

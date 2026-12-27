@@ -627,7 +627,7 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
             a.set_art_state(1);
         });
         let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
-        let key = backend::artkey::load(&prefs_file(&home()));
+        let key = backend::artkey::load_in_use(&prefs_file(&home()));
         let auth = key
             .as_deref()
             .map(|k| (k, &backend::artwork::curl_auth as backend::artwork::GetAuth));
@@ -1527,6 +1527,13 @@ fn open_picker(weak: slint::Weak<App>) {
                 a.set_cp_error(why.into());
             });
         };
+        if !backend::artkey::sgdb_on(&prefs_file(&home)) {
+            return fail(
+                3,
+                "Choosing a cover needs SteamGridDB, which is switched off. Turn on Use SteamGridDB in Settings, then try again."
+                    .into(),
+            );
+        }
         let Some(key) = backend::artkey::load(&prefs_file(&home)) else {
             return fail(2, String::new());
         };
@@ -1615,6 +1622,13 @@ pub(crate) fn open_ed_picker(weak: slint::Weak<App>, folder: String, id: String)
                 a.set_cp_error(why.into());
             });
         };
+        if !backend::artkey::sgdb_on(&cfg) {
+            return fail(
+                3,
+                "Choosing a cover needs SteamGridDB, which is switched off. Turn on Use SteamGridDB in Settings, then try again."
+                    .into(),
+            );
+        }
         let Some(key) = backend::artkey::load(&cfg) else {
             return fail(2, String::new());
         };
@@ -1799,7 +1813,7 @@ fn check_ed_covers(weak: slint::Weak<App>) {
             a.set_ed_art_busy(true);
             a.set_ed_art_state(1);
         });
-        let key = backend::artkey::load(&cfg);
+        let key = backend::artkey::load_in_use(&cfg);
         let auth = key
             .as_deref()
             .map(|k| (k, &backend::artwork::curl_auth as backend::artwork::GetAuth));
@@ -4700,6 +4714,29 @@ fn main() {
         a.set_place_error(result.err().unwrap_or_default().into());
     });
     app.set_art_key_saved(backend::artkey::load(&prefs_file(&home())).is_some());
+    let on = backend::artkey::sgdb_on(&prefs_file(&home()));
+    app.set_art_on(on);
+    backend::artwork::set_icons_hidden(!on);
+    let weak = app.as_weak();
+    app.on_art_toggled(move |on| {
+        let Some(a) = weak.upgrade() else { return };
+        a.set_art_note("".into());
+        if let Err(why) = backend::artkey::set_sgdb_on(&prefs_file(&home()), on) {
+            return a.set_art_error(why.into());
+        }
+        a.set_art_error("".into());
+        a.set_art_on(on);
+        backend::artwork::set_icons_hidden(!on);
+        // Both lists look again for each game's icon.
+        ICON_PATHS.with(|c| c.borrow_mut().clear());
+        load_library(a.as_weak());
+        load_editor(a.as_weak());
+        if on {
+            backend::artwork::forget_misses(&home());
+            a.set_art_note("Looking for covers…".into());
+            check_covers(weak.clone(), true, true);
+        }
+    });
     let weak = app.as_weak();
     app.on_save_art_key(move |key| {
         let Some(a) = weak.upgrade() else { return };
@@ -4715,6 +4752,12 @@ fn main() {
                 if key.trim().is_empty() {
                     return;
                 }
+                // A newly saved key is meant to be used.
+                if let Err(why) = backend::artkey::set_sgdb_on(&file, true) {
+                    return a.set_art_error(why.into());
+                }
+                a.set_art_on(true);
+                backend::artwork::set_icons_hidden(false);
                 // Covers a past search found nothing for may turn up with the key.
                 backend::artwork::forget_misses(&home());
                 a.set_art_note("Key saved. Looking for covers…".into());

@@ -3,7 +3,7 @@
 
 use crate::artwork::{usable, STEAM_ROOTS};
 use crate::heroic::heroic_icon;
-use eax_restore::engine::detect::exe_folder;
+use eax_restore::engine::detect::{exe_folder, exe_is_junk};
 use eax_restore::games::Entry;
 use eax_restore::library::heroic_roots;
 use sha2::{Digest, Sha256};
@@ -40,8 +40,22 @@ pub fn icon_for(e: &Entry, home: &Path) -> Option<PathBuf> {
     store_icon(e, home).or_else(|| {
         let hint = e.game.as_ref().map_or("", |g| g.exe.as_str());
         let (folder, exe) = exe_folder(e.path.as_deref()?, hint);
-        exe_icon(home, &folder.join(exe?))
+        exe_icon(home, &folder.join(exe?)).or_else(|| neighbour_icon(home, &folder))
     })
+}
+
+/// The icon of another program beside the game's, for a game whose own has none.
+/// Baldur's Gate's launcher has the picture its game program lacks.
+/// shortcut: first by name, so a bundled tool's icon can win; rank them if one does.
+fn neighbour_icon(home: &Path, folder: &Path) -> Option<PathBuf> {
+    let mut exes: Vec<PathBuf> = fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .map(|f| f.path())
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) && !exe_is_junk(p))
+        .collect();
+    exes.sort_by_key(|p| p.as_os_str().to_ascii_lowercase());
+    exes.iter().find_map(|p| exe_icon(home, p))
 }
 
 /// [`icon_for`] without the program's own, which is what decides whether
@@ -52,8 +66,26 @@ pub fn store_icon(e: &Entry, home: &Path) -> Option<PathBuf> {
         .and_then(|g| g.stores.steam.as_ref())
         .and_then(|s| steam_icon(home, s.id))
         .or_else(|| e.path.as_deref().and_then(|p| heroic_icon(home, p)))
+        .or_else(|| gog_icon(e))
         // Last, the one SteamGridDB gave for it, kept by `artwork::fetch_icons`.
-        .or_else(|| crate::artwork::cached_icon(home, &crate::artwork::Want::of(e, home)))
+        .or_else(|| {
+            let want = crate::artwork::Want::of(e, home);
+            crate::artwork::cached_icon(home, &want).filter(|_| !crate::artwork::icons_hidden())
+        })
+}
+
+/// The icon GOG's installer leaves in a game's folder, which Heroic uses where
+/// it is and keeps no copy of. The folder found for a game can be a level or two
+/// below where it was installed.
+fn gog_icon(e: &Entry) -> Option<PathBuf> {
+    let id = e.game.as_ref()?.stores.gog.as_ref()?.id;
+    let name = format!("goggame-{id}.ico");
+    e.path
+        .as_deref()?
+        .ancestors()
+        .take(3)
+        .map(|folder| folder.join(&name))
+        .find(|p| usable(p))
 }
 
 /// The icon built into a Windows program, saved as an .ico the window can
@@ -65,7 +97,7 @@ pub fn exe_icon(home: &Path, exe: &Path) -> Option<PathBuf> {
         return None;
     }
     let key = format!(
-        "{}\n{}\n{:?}",
+        "2\n{}\n{}\n{:?}",
         exe.display(),
         meta.len(),
         meta.modified().ok()
@@ -83,6 +115,14 @@ pub fn exe_icon(home: &Path, exe: &Path) -> Option<PathBuf> {
         fs::write(&file, ico).ok()?;
     }
     usable(&file).then_some(file)
+}
+
+/// Whether an icon image is the stock Windows "program" picture, which says less
+/// than the game's cover does.
+fn is_stock(image: &[u8]) -> bool {
+    // The SHA-256 of its 32x32 16-colour image.
+    const STOCK: [u8; 8] = [0xe2, 0xb3, 0x46, 0x3e, 0x25, 0x69, 0xfd, 0xc8];
+    Sha256::digest(image)[..8] == STOCK
 }
 
 /// The first icon group in a program's resources, as the bytes of an .ico.
@@ -155,7 +195,7 @@ fn ico_from_pe(pe: &[u8]) -> Option<Vec<u8>> {
         })
         .take(32)
         .collect();
-    if images.is_empty() {
+    if images.is_empty() || images.iter().any(|(_, image)| is_stock(image)) {
         return None;
     }
     let mut ico = vec![0, 0, 1, 0, images.len() as u8, 0];
@@ -195,7 +235,10 @@ pub fn icon_for_profile(
                 .flat_map(|root| ["png", "jpg"].map(|x| root.join(format!("icons/{id}.{x}"))))
                 .find(|p| usable(p))
         })
-        .or_else(|| crate::artwork::cached_icon_ids(home, steam, gog, name))
+        .or_else(|| {
+            crate::artwork::cached_icon_ids(home, steam, gog, name)
+                .filter(|_| !crate::artwork::icons_hidden())
+        })
 }
 
 #[cfg(test)]
@@ -293,6 +336,34 @@ mod tests {
         assert!(icon_for(&e, home.path()).is_some());
         // SteamGridDB is still asked for one.
         assert_eq!(store_icon(&e, home.path()), None);
+    }
+
+    #[test]
+    fn a_program_beside_one_with_no_icon_lends_it_its_own() {
+        let home = tempfile::tempdir().unwrap();
+        let game = home.path().join("game");
+        put(&game.join("BGMain.exe"), b"MZ");
+        put(&game.join("unins000.exe"), &program_with_icon());
+        assert_eq!(neighbour_icon(home.path(), &game), None);
+        put(&game.join("Baldur.exe"), &program_with_icon());
+        assert!(neighbour_icon(home.path(), &game).is_some());
+    }
+
+    #[test]
+    fn gogs_own_icon_file_is_found_from_a_folder_inside_the_install() {
+        let home = tempfile::tempdir().unwrap();
+        let game = home.path().join("game");
+        put(&game.join("goggame-555.ico"), b"ico");
+        let profile = serde_json::from_value(serde_json::json!({
+            "name": "Game", "stores": { "gog": { "id": 555 } }
+        }))
+        .unwrap();
+        let mut e = Entry::database_only(profile);
+        e.path = Some(game.join("system"));
+        assert_eq!(
+            store_icon(&e, home.path()),
+            Some(game.join("goggame-555.ico"))
+        );
     }
 
     #[test]

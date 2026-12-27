@@ -497,6 +497,8 @@ export component SettingsPage inherits Rectangle {
     in-out property <bool> key-saved;
     callback save-key(string);
     callback remove-key();
+    in property <bool> art-on;
+    callback art-toggled(bool);
     callback open-key-page();
     // The width of the page, from the window (the page's own width follows its content).
     in property <length> page-width: 900px;
@@ -675,11 +677,22 @@ export component SettingsPage inherits Rectangle {
                                     }
                                 }
                             }
+                            if root.key-saved: Row {
+                                label: "Use SteamGridDB";
+                                hint: "Downloads covers and icons from SteamGridDB. Turning this off keeps your key.";
+                                Toggle {
+                                    label: "Use SteamGridDB";
+                                    checked: root.art-on;
+                                    toggled => {
+                                        root.art-toggled(!root.art-on);
+                                    }
+                                }
+                            }
                             Rectangle {
                                 height: 10px;
                             }
                             Text {
-                                text: "With a key saved, a game that has no tall cover is looked up on SteamGridDB by its Steam ID, or by its name if it has no Steam ID.";
+                                text: "With a key saved and Use SteamGridDB on, a game that has no tall cover is looked up on SteamGridDB by its Steam ID, or by its name if it has no Steam ID.";
                                 color: Theme.mute;
                                 font-size: 12.5px;
                                 wrap: word-wrap;

@@ -104,6 +104,24 @@ pub fn load_with(vault: &dyn Vault, file: &Path, slot: &Slot) -> Option<String> 
     Some(stored)
 }
 
+/// Set in the settings file while SteamGridDB is switched off; the key stays saved.
+const SGDB_OFF: &str = "steamgriddb_off";
+
+pub fn sgdb_on(file: &Path) -> bool {
+    read(file)[SGDB_OFF] != true
+}
+
+pub fn set_sgdb_on(file: &Path, on: bool) -> Result<(), String> {
+    let mut all = read(file);
+    all[SGDB_OFF] = serde_json::Value::Bool(!on);
+    write(file, &all)
+}
+
+/// [`load`] for anything that would ask SteamGridDB: None while it is switched off.
+pub fn load_in_use(file: &Path) -> Option<String> {
+    sgdb_on(file).then(|| load(file)).flatten()
+}
+
 /// Saves the secret, or removes it when it's blank, keeping everything else in
 /// the file. One that could end a line in curl's config is refused.
 pub fn save_with(vault: &dyn Vault, file: &Path, slot: &Slot, key: &str) -> Result<(), String> {
@@ -281,5 +299,20 @@ mod tests {
         assert!(save_with(&secret, &f, &IGDB, "a\nb")
             .unwrap_err()
             .contains("IGDB client secret"));
+    }
+
+    #[test]
+    fn switching_steamgriddb_off_keeps_the_key_and_hands_none_out() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("gui.json");
+        std::fs::write(&f, r#"{"steamgriddb_key":"abc","theme":1}"#).unwrap();
+        assert!(sgdb_on(&f));
+        set_sgdb_on(&f, false).unwrap();
+        assert!(!sgdb_on(&f));
+        assert_eq!(load_in_use(&f), None);
+        assert_eq!(read(&f)["steamgriddb_key"], "abc");
+        assert_eq!(read(&f)["theme"], 1);
+        set_sgdb_on(&f, true).unwrap();
+        assert!(sgdb_on(&f));
     }
 }

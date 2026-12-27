@@ -143,7 +143,7 @@ A strip over every screen, ported from `UpdateBanner.svelte`: a newer build is o
 
 ## List-view icons
 
-Every list (the Library list, the editor's list and the Tools tables) shows the game's own small icon and falls back to its poster. Where no launcher or SteamGridDB has one, the Library list and the Tools tables use the icon built into the game's program (the editor's list has no game folder, so it doesn't). With a SteamGridDB key, the cover download also asks SteamGridDB for a small icon for each game that has none from Steam or Heroic (best-scored still picture, kept under `covers/icon-…`, asked again after a week if it had none). This lives in `gui-backend`, so the web app gets it too. A "covers found" note counts these icons with the covers.
+Every list (the Library list, the editor's list and the Tools tables) shows the game's own small icon and falls back to its poster. **Use SteamGridDB** in Settings turns its requests and icons off and keeps the key (native only). GOG's own `goggame-<id>.ico` in the game's folder is read too. Where no launcher, GOG file or SteamGridDB has one, the Library list and the Tools tables use the icon built into the game's program (the editor's list has no game folder, so it doesn't). With a SteamGridDB key, the cover download also asks SteamGridDB for a small icon for each game that has none from Steam or Heroic (best-scored still picture, kept under `covers/icon-…`, asked again after a week if it had none). This lives in `gui-backend`, so the web app gets it too. A "covers found" note counts these icons with the covers.
 
 ## Search and tooltips
 

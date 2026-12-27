@@ -1186,7 +1186,8 @@ component ListRowView inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 border-radius: 4px;
                 clip: true;
-                background: @linear-gradient(135deg, root.card.grad-a, root.card.grad-b);
+                // Only without a picture, or it shows through an icon's transparent parts.
+                background: root.card.has-cover ? transparent : @linear-gradient(135deg, root.card.grad-a, root.card.grad-b);
                 if root.card.has-cover: CoverImage {
                     source: root.card.cover;
                     muted: root.card.muted;
@@ -1543,7 +1544,8 @@ component EdListRowView inherits Rectangle {
             y: (parent.height - self.height) / 2;
             border-radius: 4px;
             clip: true;
-            background: @linear-gradient(135deg, root.item.grad-a, root.item.grad-b);
+            // Only without a picture, or it shows through an icon's transparent parts.
+            background: root.item.has-cover ? transparent : @linear-gradient(135deg, root.item.grad-a, root.item.grad-b);
             if root.item.has-cover: CoverImage {
                 source: root.item.cover;
                 muted: root.item.muted;
@@ -2165,6 +2167,8 @@ export component App inherits Window {
     callback update-profiles();
     in-out property <string> art-error;
     in-out property <bool> art-key-saved;
+    in property <bool> art-on;
+    callback art-toggled(bool);
     callback save-art-key(string);
     callback remove-art-key();
     callback open-key-page();
@@ -3608,6 +3612,10 @@ export component App inherits Window {
                 }
                 art-error: root.art-error;
                 key-saved <=> root.art-key-saved;
+                art-on: root.art-on;
+                art-toggled(on) => {
+                    root.art-toggled(on);
+                }
                 save-key(k) => {
                     root.save-art-key(k);
                 }

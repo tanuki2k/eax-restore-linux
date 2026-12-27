@@ -50,7 +50,7 @@ Steam, Heroic, Irori and Faugus have to be closed while the sound log changes. T
 
 ## Settings
 
-* **Library** chooses which launchers to read, and holds the artwork key described below.
+* **Library** chooses which launchers to read, and holds the artwork key described below, with a switch that turns SteamGridDB off without removing the key.
 * **Install defaults** sets the defaults for new installs.
 * **Appearance** picks a colour theme. The default is Brass.
 * **Cache** shows what the app has downloaded and clears it.

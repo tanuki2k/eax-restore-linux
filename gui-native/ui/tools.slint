@@ -293,7 +293,7 @@ component BulkRowView inherits Rectangle {
                 height: 34px;
                 border-radius: 6px;
                 clip: true;
-                background: Theme.panel2;
+                background: root.item.has-thumb ? transparent : Theme.panel2;
                 if root.item.has-thumb: Image {
                     source: root.item.thumb;
                     image-fit: cover;
@@ -470,7 +470,7 @@ component ManageRowView inherits Rectangle {
                 height: 34px;
                 border-radius: 6px;
                 clip: true;
-                background: Theme.panel2;
+                background: root.item.has-thumb ? transparent : Theme.panel2;
                 if root.item.has-thumb: Image {
                     source: root.item.thumb;
                     image-fit: cover;
