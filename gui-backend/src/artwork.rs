@@ -735,7 +735,9 @@ pub fn hero(e: &Entry, home: &Path, get: Get, sgdb: Option<(&str, GetAuth)>) -> 
     let kept = folder.join(format!("hero-{stem}.jpg"));
     // Kept apart, so switching SteamGridDB off takes its art away too.
     let theirs = folder.join(format!("hero-sgdb-{stem}.jpg"));
+    // Apart too: a key added after the stores came up empty must still be asked.
     let none = folder.join(format!("hero-{stem}.none"));
+    let no_sgdb = folder.join(format!("hero-sgdb-{stem}.none"));
     if usable(&kept) {
         return Some(kept);
     }
@@ -745,10 +747,14 @@ pub fn hero(e: &Entry, home: &Path, get: Get, sgdb: Option<(&str, GetAuth)>) -> 
             .and_then(|p| heroic_background(home, p))
             .filter(|p| fs::read(p).is_ok_and(|b| is_image(&b)))
     };
-    let missed = fs::metadata(&none)
-        .and_then(|m| m.modified())
-        .ok()
-        .is_some_and(|t| SystemTime::now().duration_since(t).unwrap_or_default() < w.retry_after());
+    let missed = |marker: &Path| {
+        fs::metadata(marker)
+            .and_then(|m| m.modified())
+            .ok()
+            .is_some_and(|t| {
+                SystemTime::now().duration_since(t).unwrap_or_default() < w.retry_after()
+            })
+    };
     fs::create_dir_all(&folder).ok()?;
     let failed = Cell::new(false);
     let body = |u: &str| match get(u) {
@@ -760,13 +766,16 @@ pub fn hero(e: &Entry, home: &Path, get: Get, sgdb: Option<(&str, GetAuth)>) -> 
         }
     };
     let image = |u: &str| body(u).filter(|b| is_image(b));
-    if !missed {
+    if !missed(&none) {
         let found = w
             .steam
             .and_then(|id| image(&steam_url(id, STEAM_HERO)))
             .or_else(|| image(&gog_url(w.gog?, "background", &body)?));
         if let Some(bytes) = found {
             return write_whole(&kept, &bytes).then_some(kept);
+        }
+        if !failed.get() {
+            let _ = fs::write(&none, b"");
         }
     }
     if let Some(saved) = heroic() {
@@ -776,9 +785,11 @@ pub fn hero(e: &Entry, home: &Path, get: Get, sgdb: Option<(&str, GetAuth)>) -> 
     if usable(&theirs) {
         return Some(theirs);
     }
-    if missed {
+    if missed(&no_sgdb) {
         return None;
     }
+    // A store that didn't answer says nothing about SteamGridDB's art.
+    failed.set(false);
     let found = sgdb_list(&w, key, auth, &failed, "heroes", SGDB_HERO_QUERY)
         .and_then(|heroes| heroes.into_iter().next())
         .and_then(|best| image(&best.url));
@@ -786,7 +797,7 @@ pub fn hero(e: &Entry, home: &Path, get: Get, sgdb: Option<(&str, GetAuth)>) -> 
         Some(bytes) => write_whole(&theirs, &bytes).then_some(theirs),
         None => {
             if !failed.get() {
-                let _ = fs::write(&none, b"");
+                let _ = fs::write(&no_sgdb, b"");
             }
             None
         }
@@ -2162,11 +2173,86 @@ mod tests {
         let (grids, pictures) = ([(HEROES, heroes)], [(GRID_JPG, JPEG)]);
         let (auth, get) = (api(&grids, &b), net(&pictures, &a));
         let sgdb: Option<(&str, GetAuth)> = Some(("K", &auth));
-        // Off: not asked. The miss it leaves is cleared when it is switched on.
+        // Off: not asked. The stores' miss doesn't stop it being asked once it is on.
         assert_eq!(hero(&game(8), home.path(), &get, None), None);
         assert!(b.borrow().is_empty());
         let theirs = hero(&game(8), home.path(), &get, sgdb).unwrap();
         assert!(theirs.ends_with("hero-sgdb-steam-8.jpg"));
         assert_eq!(hero(&game(8), home.path(), &get, None), None);
+    }
+
+    /// A Steam game the database knows, with no launcher of its own.
+    fn steam_game(id: u64) -> Entry {
+        let mut e = Entry::database_only(
+            serde_json::from_value(serde_json::json!({
+                "name": "Game", "stores": { "steam": { "id": id } }
+            }))
+            .unwrap(),
+        );
+        e.store = None;
+        e
+    }
+
+    #[test]
+    fn heroics_hero_is_not_waited_on_by_the_stores_a_second_time() {
+        let home = tempfile::tempdir().unwrap();
+        let heroic = home.path().join(".config/heroic");
+        let url = "https://x/back";
+        put(
+            &heroic.join("sideload_apps/library.json"),
+            format!(r#"{{"games":[{{"folder_name":"/games/g","art_background":"{url}"}}]}}"#)
+                .as_bytes(),
+        );
+        let hash: String = Sha256::digest(url.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let saved = heroic.join("images-cache").join(hash);
+        put(&saved, JPEG);
+        let mut e = steam_game(7);
+        e.path = Some(PathBuf::from("/games/g"));
+        let asked = RefCell::new(vec![]);
+        let get = net(&[], &asked);
+        assert_eq!(hero(&e, home.path(), &get, None), Some(saved.clone()));
+        let first = asked.borrow().len();
+        assert!(first > 0);
+        assert_eq!(hero(&e, home.path(), &get, None), Some(saved));
+        assert_eq!(asked.borrow().len(), first);
+    }
+
+    #[test]
+    fn a_hero_miss_is_remembered_for_the_stores_and_steamgriddb_apart() {
+        const HEROES: &str = "https://www.steamgriddb.com/api/v2/heroes/steam/8?mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
+        let home = tempfile::tempdir().unwrap();
+        let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
+        let get = net(&[], &a);
+        assert_eq!(hero(&steam_game(8), home.path(), &get, None), None);
+        let first = a.borrow().len();
+        assert_eq!(hero(&steam_game(8), home.path(), &get, None), None);
+        assert_eq!(a.borrow().len(), first, "no key");
+        // A key added after that miss is still asked.
+        let heroes: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
+        let (grids, pictures) = ([(HEROES, heroes)], [(GRID_JPG, JPEG)]);
+        let (auth, get) = (api(&grids, &b), net(&pictures, &a));
+        let sgdb: Option<(&str, GetAuth)> = Some(("K", &auth));
+        let theirs = hero(&steam_game(8), home.path(), &get, sgdb);
+        assert!(theirs.is_some());
+        let (stores, keyed) = (a.borrow().len(), b.borrow().len());
+        assert_eq!(hero(&steam_game(8), home.path(), &get, sgdb), theirs);
+        assert_eq!((a.borrow().len(), b.borrow().len()), (stores, keyed));
+    }
+
+    #[test]
+    fn a_hero_request_with_no_answer_is_tried_again() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = AtomicUsize::new(0);
+        let get = |_: &str| -> Got {
+            asked.fetch_add(1, Ordering::SeqCst);
+            Err(Lost::Failed)
+        };
+        assert_eq!(hero(&steam_game(9), home.path(), &get, None), None);
+        let first = asked.load(Ordering::SeqCst);
+        assert_eq!(hero(&steam_game(9), home.path(), &get, None), None);
+        assert_eq!(asked.load(Ordering::SeqCst), first * 2);
     }
 }

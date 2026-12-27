@@ -2723,21 +2723,41 @@ fn delisted_line(d: &backend::detail::GameDetail) -> String {
 }
 
 /// Opens a game's page at once from what the card knows, then fills in the rest when the details are read.
-/// The wide art behind the open game's hero card, found (or downloaded) off the window's thread.
-fn load_backdrop(weak: slint::Weak<App>, key: String) {
-    std::thread::spawn(move || {
+/// Runs one job per key at a time. Other keys don't wait.
+fn one_at_a_time<T>(key: &str, job: impl FnOnce() -> T) -> T {
+    static KEYS: std::sync::LazyLock<
+        std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<std::sync::Mutex<()>>>>,
+    > = std::sync::LazyLock::new(Default::default);
+    let one = lock(&KEYS).entry(key.to_string()).or_default().clone();
+    let _held = lock(&one);
+    job()
+}
+
+/// The file of a game's wide art, downloaded if need be. Not for the window's thread. A click during a hover's
+/// download waits for that file rather than fetching (and writing) it a second time.
+fn hero_file(key: &str) -> Option<PathBuf> {
+    one_at_a_time(key, || {
         let home = home();
         let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
-        let Ok(entry) = SCAN.entry(&home, db.as_deref(), &key) else {
-            return;
+        let entry = SCAN.entry(&home, db.as_deref(), key).ok()?;
+        let find = |sgdb: Option<(&str, backend::artwork::GetAuth)>| {
+            backend::artwork::hero(&entry, &home, &backend::artwork::curl, sgdb)
         };
-        let sgdb = backend::artkey::load_in_use(&prefs_file(&home));
-        let sgdb = sgdb
-            .as_deref()
-            .map(|k| (k, &backend::artwork::curl_auth as backend::artwork::GetAuth));
-        let Some(img) = backend::artwork::hero(&entry, &home, &backend::artwork::curl, sgdb)
-            .and_then(|p| open_image(&p))
-        else {
+        // The wallet is read only when there's no art without it: a hover mustn't bring up its prompt again and again.
+        find(None).or_else(|| {
+            let key = backend::artkey::load_in_use(&prefs_file(&home))?;
+            find(Some((
+                &key,
+                &backend::artwork::curl_auth as backend::artwork::GetAuth,
+            )))
+        })
+    })
+}
+
+/// The wide art behind the open game's hero card, loaded off the window's thread.
+fn load_backdrop(weak: slint::Weak<App>, key: String) {
+    std::thread::spawn(move || {
+        let Some(img) = hero_file(&key).and_then(|p| open_image(&p)) else {
             return;
         };
         let buf = cover_buffer(img.thumbnail(1280, 720), false);
@@ -2969,8 +2989,11 @@ fn fetch_check(weak: slint::Weak<App>, key: String, prefs: Prefs, again: bool) {
     });
 }
 
-/// Starts reading a game's checks before its page is asked for, if they'd be used and aren't known yet.
+/// Starts reading a game's checks before its page is asked for, if they'd be used and aren't known yet, and
+/// downloads its wide art.
 fn prefetch(weak: slint::Weak<App>, key: String) {
+    let art = key.clone();
+    std::thread::spawn(move || hero_file(&art));
     let wanted = STATE.with(|s| {
         s.borrow()
             .items
@@ -5101,6 +5124,29 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn one_job_at_a_time_for_a_game_and_other_games_do_not_wait() {
+        use std::sync::mpsc::channel;
+        use std::time::Duration;
+        let (held, holding) = channel();
+        let (release, released) = channel::<()>();
+        let (done, finished) = channel();
+        std::thread::scope(|s| {
+            s.spawn(move || {
+                super::one_at_a_time("a", || {
+                    held.send(()).unwrap();
+                    let _ = released.recv();
+                })
+            });
+            holding.recv().unwrap();
+            super::one_at_a_time("b", || ());
+            s.spawn(move || super::one_at_a_time("a", || done.send(()).unwrap()));
+            assert!(finished.recv_timeout(Duration::from_millis(100)).is_err());
+            release.send(()).unwrap();
+            assert!(finished.recv_timeout(Duration::from_secs(5)).is_ok());
+        });
+    }
+
     #[test]
     fn a_wide_banner_is_shown_whole_near_the_top_of_a_card() {
         let red = image::Rgba([200, 0, 0, 255]);
