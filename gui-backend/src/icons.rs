@@ -3,6 +3,7 @@
 
 use crate::artwork::{usable, STEAM_ROOTS};
 use crate::heroic::heroic_icon;
+use eax_restore::engine::detect::exe_folder;
 use eax_restore::games::Entry;
 use eax_restore::library::heroic_roots;
 use sha2::{Digest, Sha256};
@@ -33,8 +34,19 @@ fn steam_icon(home: &Path, app_id: u64) -> Option<PathBuf> {
     None
 }
 
-/// The small icon the list view shows beside a game's name, when Steam has one.
+/// The small icon the list view shows beside a game's name: a launcher's or
+/// SteamGridDB's, else the one built into the game's program.
 pub fn icon_for(e: &Entry, home: &Path) -> Option<PathBuf> {
+    store_icon(e, home).or_else(|| {
+        let hint = e.game.as_ref().map_or("", |g| g.exe.as_str());
+        let (folder, exe) = exe_folder(e.path.as_deref()?, hint);
+        exe_icon(home, &folder.join(exe?))
+    })
+}
+
+/// [`icon_for`] without the program's own, which is what decides whether
+/// SteamGridDB is still asked.
+pub fn store_icon(e: &Entry, home: &Path) -> Option<PathBuf> {
     e.game
         .as_ref()
         .and_then(|g| g.stores.steam.as_ref())
@@ -64,13 +76,13 @@ pub fn exe_icon(home: &Path, exe: &Path) -> Option<PathBuf> {
         .map(|b| format!("{b:02x}"))
         .collect();
     let file = crate::artwork::dir(home).join(format!("exe-{hash}.ico"));
-    if usable(&file) {
-        return Some(file);
+    // An empty file is a program with no icon, so it isn't read again.
+    if !file.exists() {
+        let ico = ico_from_pe(&fs::read(exe).ok()?).unwrap_or_default();
+        fs::create_dir_all(file.parent()?).ok()?;
+        fs::write(&file, ico).ok()?;
     }
-    let ico = ico_from_pe(&fs::read(exe).ok()?)?;
-    fs::create_dir_all(file.parent()?).ok()?;
-    fs::write(&file, ico).ok()?;
-    Some(file)
+    usable(&file).then_some(file)
 }
 
 /// The first icon group in a program's resources, as the bytes of an .ico.
@@ -262,6 +274,25 @@ mod tests {
         assert_eq!(&ico[22..], &0xdead_beefu32.to_le_bytes());
         assert_eq!(ico_from_pe(b"MZ"), None);
         assert_eq!(ico_from_pe(b"not a program"), None);
+    }
+
+    #[test]
+    fn a_game_with_no_store_icon_gets_its_programs_own() {
+        let home = tempfile::tempdir().unwrap();
+        let game = home.path().join("game");
+        put(&game.join("Game.exe"), &program_with_icon());
+        let e = Entry {
+            name: "Game".into(),
+            status: eax_restore::games::Status::OnThisPc,
+            game: None,
+            store: None,
+            via: None,
+            path: Some(game),
+            engine: None,
+        };
+        assert!(icon_for(&e, home.path()).is_some());
+        // SteamGridDB is still asked for one.
+        assert_eq!(store_icon(&e, home.path()), None);
     }
 
     #[test]

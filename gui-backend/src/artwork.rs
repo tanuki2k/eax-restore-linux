@@ -297,7 +297,9 @@ pub fn is_wide(home: &Path, w: &Want) -> bool {
 }
 
 fn is_image(b: &[u8]) -> bool {
-    b.starts_with(&[0xFF, 0xD8, 0xFF]) || b.starts_with(&[0x89, b'P', b'N', b'G'])
+    b.starts_with(&[0xFF, 0xD8, 0xFF])
+        || b.starts_with(&[0x89, b'P', b'N', b'G'])
+        || b.starts_with(&[0, 0, 1, 0])
 }
 
 fn steam_url(id: u64, file: &str) -> String {
@@ -371,9 +373,9 @@ fn ranked_grids(body: &[u8]) -> Vec<Grid> {
         .flatten()
         .filter_map(|g| {
             let url = g["url"].as_str()?;
-            // Only jpg and png are kept as covers; the app can't show anything else.
+            // Covers ask for jpg and png, icons for png and ico; the app can't show anything else.
             let lower = url.to_ascii_lowercase();
-            [".jpg", ".jpeg", ".png"]
+            [".jpg", ".jpeg", ".png", ".ico"]
                 .iter()
                 .any(|e| lower.ends_with(e))
                 .then_some(())?;
@@ -708,12 +710,12 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
 
 // Icons are small and square, so no size is asked for; still pictures only, without the adult, joke or flashing ones.
 const SGDB_ICON_QUERY: &str =
-    "?mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
+    "?mimes=image/png,image/vnd.microsoft.icon&types=static&nsfw=false&humor=false&epilepsy=false";
 
 /// Where a game's SteamGridDB icon is kept, when it has been fetched.
 pub fn cached_icon(home: &Path, w: &Want) -> Option<PathBuf> {
     let stem = w.stem()?;
-    ["png", "jpg"]
+    ["png", "ico", "jpg"]
         .iter()
         .map(|x| dir(home).join(format!("icon-{stem}.{x}")))
         .find(|p| usable(p))
@@ -790,6 +792,8 @@ fn save_icon(home: &Path, w: &Want, get: Get, key: &str, auth: GetAuth) -> bool 
         Some(bytes) => {
             let ext = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
                 "png"
+            } else if bytes.starts_with(&[0, 0, 1, 0]) {
+                "ico"
             } else {
                 "jpg"
             };
@@ -1006,7 +1010,7 @@ mod tests {
     fn a_small_icon_is_fetched_from_steamgriddb_only_with_a_key_and_kept_for_the_list_view() {
         let home = tempfile::tempdir().unwrap();
         let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
-        const ICONS_7: &str = "https://www.steamgriddb.com/api/v2/icons/steam/7?mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
+        const ICONS_7: &str = "https://www.steamgriddb.com/api/v2/icons/steam/7?mimes=image/png,image/vnd.microsoft.icon&types=static&nsfw=false&humor=false&epilepsy=false";
         const ICON_PNG: &str = "https://cdn.steamgriddb.com/icon/a.png";
         const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 1, 2, 3];
         let icons: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/icon/low.png","score":1},{"url":"https://cdn.steamgriddb.com/icon/a.png","score":5}]}"#;
@@ -1041,7 +1045,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let (a, b) = (RefCell::new(vec![]), RefCell::new(vec![]));
         const SEARCH: &str = "https://www.steamgriddb.com/api/v2/search/autocomplete/Halo";
-        const ICONS: &str = "https://www.steamgriddb.com/api/v2/icons/game/5?mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
+        const ICONS: &str = "https://www.steamgriddb.com/api/v2/icons/game/5?mimes=image/png,image/vnd.microsoft.icon&types=static&nsfw=false&humor=false&epilepsy=false";
         const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 1, 2, 3];
         let w = Want {
             steam: None,

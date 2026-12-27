@@ -381,7 +381,7 @@ pub fn fetch_covers(
     // The list view's small icons: SteamGridDB's, for the games no launcher has an icon for.
     let icons: Vec<_> = entries(home, own_db)?
         .iter()
-        .filter(|e| icons::icon_for(e, home).is_none())
+        .filter(|e| icons::store_icon(e, home).is_none())
         .map(|e| artwork::Want::of(e, home))
         .collect();
     Ok(covers + artwork::fetch_icons(home, &icons, get, sgdb))
