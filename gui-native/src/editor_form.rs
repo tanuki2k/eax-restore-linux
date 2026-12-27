@@ -205,6 +205,32 @@ fn tab_flags(o: &Open) -> Vec<(bool, bool)> {
 /// A section's heading, its fields, its aside rows and its card rows.
 type Parts = (Row, Vec<Row>, Vec<Row>, Vec<Row>);
 
+/// The options already on screen, changed in place where there are as many: a new model rebuilds the
+/// cards and chips, and the keyboard loses the one it is on.
+fn keep(old: &ModelRc<FormOpt>, new: ModelRc<FormOpt>) -> ModelRc<FormOpt> {
+    if old.row_count() != new.row_count() {
+        return new;
+    }
+    for (i, opt) in new.iter().enumerate() {
+        if old.row_data(i).as_ref() != Some(&opt) {
+            old.set_row_data(i, opt);
+        }
+    }
+    old.clone()
+}
+
+/// Whether the row at `path` is radio cards or chips, whose pick shows without rebuilding the page.
+fn is_picker(a: &App, path: &str) -> bool {
+    a.get_ed_form_sections().iter().any(|section| {
+        [section.rows, section.aside, section.card]
+            .iter()
+            .any(|rows| {
+                rows.iter()
+                    .any(|r| r.path == path && matches!(r.kind, 5 | 6))
+            })
+    })
+}
+
 fn show(a: &App, rows: bool) {
     with_open(sync_crows);
     OPEN.with(|c| {
@@ -249,18 +275,25 @@ fn show(a: &App, rows: bool) {
                 .collect::<Vec<_>>(),
         )));
         let flags = tab_flags(o);
-        a.set_ed_form_tabs(ModelRc::new(VecModel::from(
-            SECTIONS
-                .iter()
-                .zip(flags)
-                .map(|((sec, label), (edited, problem))| FormTab {
-                    count: ed_form::tab_count(&o.game, *sec) as i32,
-                    label: (*label).into(),
-                    edited,
-                    problem,
-                })
-                .collect::<Vec<_>>(),
-        )));
+        let tabs: Vec<FormTab> = SECTIONS
+            .iter()
+            .zip(flags)
+            .map(|((sec, label), (edited, problem))| FormTab {
+                count: ed_form::tab_count(&o.game, *sec) as i32,
+                label: (*label).into(),
+                edited,
+                problem,
+            })
+            .collect();
+        // Changed in place: a new model rebuilds the tabs, and the keyboard loses the one it is on.
+        let shown = a.get_ed_form_tabs();
+        if shown.row_count() == tabs.len() {
+            for (i, tab) in tabs.into_iter().enumerate() {
+                shown.set_row_data(i, tab);
+            }
+        } else {
+            a.set_ed_form_tabs(ModelRc::new(VecModel::from(tabs)));
+        }
         a.set_ed_form_tab(o.tab as i32);
         let (ask, ask_path) = setting_ask(o);
         a.set_ed_ask_message(ask.into());
@@ -324,8 +357,11 @@ fn show(a: &App, rows: bool) {
                     let fresh_row = to_slint(r);
                     // What's typed in a table of keys is already in its boxes; replacing them would drop the cursor.
                     if r.kind != Kind::KvGroup {
-                        row.options = fresh_row.options;
+                        row.options = keep(&row.options, fresh_row.options);
                         row.selected = fresh_row.selected;
+                    }
+                    if matches!(r.kind, Kind::Choice | Kind::Chips | Kind::Switch) {
+                        row.value = fresh_row.value;
                     }
                     if r.kind == Kind::SettingItem {
                         row.label = fresh_row.label;
@@ -349,6 +385,8 @@ fn show(a: &App, rows: bool) {
                             if r.kind == Kind::AddFile {
                                 row.value = am.row_data(k).expect("the row is there").value;
                             }
+                            let old = am.row_data(k).expect("the row is there");
+                            row.options = keep(&old.options, row.options);
                             am.set_row_data(k, row);
                         }
                     } else {
@@ -366,7 +404,10 @@ fn show(a: &App, rows: bool) {
                         });
                     if steady {
                         for (k, r) in card.iter().enumerate() {
-                            cm.set_row_data(k, to_slint(r));
+                            let old = cm.row_data(k).expect("the row is there");
+                            let mut row = to_slint(r);
+                            row.options = keep(&old.options, row.options);
+                            cm.set_row_data(k, row);
                         }
                     } else {
                         cm.set_vec(card.iter().map(to_slint).collect::<Vec<_>>());
@@ -1689,7 +1730,9 @@ pub fn install(app: &App) {
             }
         });
         if let Some(a) = weak.upgrade() {
-            edited(&a, true);
+            // Rows that come or go with the pick are still rebuilt: `show` compares them.
+            let rebuild = !is_picker(&a, &p);
+            edited(&a, rebuild);
         }
     });
     let weak = app.as_weak();

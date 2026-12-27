@@ -5452,6 +5452,34 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_keyboard_reaches_the_profile_editors_tabs() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let tab = |label: &str| FormTab {
+            label: label.into(),
+            ..Default::default()
+        };
+        app.set_screen(2);
+        app.set_ed_form_open(true);
+        app.set_ed_form_loaded(true);
+        app.set_ed_form_tabs(ModelRc::new(VecModel::from(vec![
+            tab("General"),
+            tab("EAX"),
+        ])));
+        let picked = std::rc::Rc::new(Cell::new(0));
+        let p = picked.clone();
+        app.on_ed_form_tab_clicked(move |i| p.set(i));
+        // Backwards, from the foot of the page: forwards goes through the sidebar first, where Return
+        // leaves the editor.
+        assert!((0..80).any(|_| {
+            press(&app, slint::platform::Key::Backtab);
+            press(&app, slint::platform::Key::Return);
+            picked.get() == 1
+        }));
+    }
+
     fn list_is_on(app: &App, label: &str) -> bool {
         use i_slint_backend_testing::{AccessibleRole, ElementHandle};
         ElementHandle::find_by_accessible_label(app, label)

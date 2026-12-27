@@ -1,6 +1,6 @@
 // A look-alike of screens/EditorGame.svelte and components/form/*: one profile open for editing. The rows each tab shows
 // are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
-import { Theme, Ico, RatingIcon, Tip, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented, ScrollView, Motion } from "common.slint";
+import { KeyRing, Locks, Theme, Ico, RatingIcon, Tip, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented, ScrollView, Motion } from "common.slint";
 
 import { Preview, PreviewPanel } from "preview.slint";
 
@@ -63,6 +63,40 @@ export struct FillRow {
     wiki: string,
     state: int,
     ticked: bool,
+}
+
+// Makes the thing it fills, which the mouse clicks, a Tab stop as well: Space or Enter does what a click does.
+component KeyHit inherits Rectangle {
+    in property <string> label;
+    in property <int> tier: 1;
+    in property <bool> enabled: true;
+    in property <length> radius: 8px;
+    // Off for what draws its own focus.
+    in property <bool> ring: true;
+    out property <bool> focused: fs.has-focus;
+    callback activate();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        if (root.enabled && root.tier >= Locks.top) {
+            root.activate();
+        }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled && root.tier >= Locks.top;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.activate();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: root.radius;
+        shown: root.ring && fs.has-focus;
+    }
 }
 
 export component PcgwDialog inherits Rectangle {
@@ -230,6 +264,13 @@ export component PcgwDialog inherits Rectangle {
                                             root.tick(i);
                                         }
                                     }
+                                    KeyHit {
+                                        label: r.label;
+                                        tier: 2;
+                                        activate => {
+                                            root.tick(i);
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -336,7 +377,19 @@ export struct FormTab {
 // The "?" beside a label: hover it for the schema's full description, as the web's title attribute does.
 component HelpMark inherits Rectangle {
     in property <string> text;
-    property <bool> over: ta.has-hover;
+    property <bool> over: ta.has-hover || key.focused;
+    function tip(on: bool) {
+        if (on) {
+            Tip.text = root.text;
+            Tip.wrap = true;
+            Tip.x = root.absolute-position.x + root.width / 2;
+            Tip.y = root.absolute-position.y;
+            Tip.on = true;
+        } else {
+            Tip.on = false;
+            Tip.wrap = false;
+        }
+    }
     width: 16px;
     height: 16px;
     border-radius: 8px;
@@ -359,16 +412,26 @@ component HelpMark inherits Rectangle {
         height: root.height + 8px;
         mouse-cursor: MouseCursor.help;
         changed has-hover => {
-            if (self.has-hover) {
-                Tip.text = root.text;
-                Tip.wrap = true;
-                Tip.x = root.absolute-position.x + root.width / 2;
-                Tip.y = root.absolute-position.y;
-                Tip.on = true;
-            } else {
-                Tip.on = false;
-                Tip.wrap = false;
-            }
+            root.tip(self.has-hover);
+        }
+    }
+    key := KeyHit {
+        radius: 8px;
+        label: root.text;
+    }
+    // The page scrolls to a disc the keyboard reaches after it takes focus, so the tip follows it.
+    Timer {
+        interval: 60ms;
+        running: key.focused;
+        triggered => {
+            root.tip(true);
+        }
+    }
+    changed over => {
+        if (key.focused) {
+            root.tip(true);
+        } else if (!ta.has-hover) {
+            root.tip(false);
         }
     }
 }
@@ -408,6 +471,13 @@ component FieldHead inherits Rectangle {
             undo-ta := TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
+                    root.undo();
+                }
+            }
+            KeyHit {
+                label: "Undo";
+                radius: 4px;
+                activate => {
                     root.undo();
                 }
             }
@@ -494,6 +564,12 @@ component OptCard inherits Rectangle {
     opt-ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
+            root.picked();
+        }
+    }
+    KeyHit {
+        label: root.o.title;
+        activate => {
             root.picked();
         }
     }
@@ -785,6 +861,13 @@ component FormRowView inherits Rectangle {
                             root.choose(root.r.path, o.id);
                         }
                     }
+                    KeyHit {
+                        label: o.title;
+                        radius: 15px;
+                        activate => {
+                            root.choose(root.r.path, o.id);
+                        }
+                    }
                 }
             }
             FieldFoot {
@@ -832,6 +915,13 @@ component FormRowView inherits Rectangle {
                         sw-undo-ta := TouchArea {
                             mouse-cursor: pointer;
                             clicked => {
+                                root.undo(root.r.path);
+                            }
+                        }
+                        KeyHit {
+                            label: "Undo";
+                            radius: 4px;
+                            activate => {
                                 root.undo(root.r.path);
                             }
                         }
@@ -999,6 +1089,14 @@ component FormRowView inherits Rectangle {
                                 enabled: o.dot != 3;
                                 mouse-cursor: o.dot == 3 ? MouseCursor.not-allowed : pointer;
                                 clicked => {
+                                    root.choose(root.r.path, o.id);
+                                }
+                            }
+                            KeyHit {
+                                label: o.title;
+                                radius: 6px;
+                                enabled: o.dot != 3;
+                                activate => {
                                     root.choose(root.r.path, o.id);
                                 }
                             }
@@ -1256,6 +1354,13 @@ component FormRowView inherits Rectangle {
                     }
                 }
             }
+            KeyHit {
+                label: root.r.label;
+                enabled: !parent.off;
+                activate => {
+                    root.choose(root.r.path, "toggle");
+                }
+            }
             // Sits over the "Undo" drawn beside the title.
             if root.r.edited: Rectangle {
                 x: 36px + tick-title.preferred-width + 4px;
@@ -1265,6 +1370,13 @@ component FormRowView inherits Rectangle {
                 TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
+                        root.undo(root.r.path);
+                    }
+                }
+                KeyHit {
+                    label: "Undo";
+                    radius: 4px;
+                    activate => {
                         root.undo(root.r.path);
                     }
                 }
@@ -1383,6 +1495,13 @@ component FormRowView inherits Rectangle {
                     root.choose(root.r.path, root.r.value == "open" ? "hide" : "reveal");
                 }
             }
+            KeyHit {
+                label: root.r.label;
+                radius: 4px;
+                activate => {
+                    root.choose(root.r.path, root.r.value == "open" ? "hide" : "reveal");
+                }
+            }
         }
         if root.r.kind == 22: Rectangle {
             height: 56px;
@@ -1440,6 +1559,12 @@ component FormRowView inherits Rectangle {
                     root.choose("/sitem", "" + root.r.index);
                 }
             }
+            KeyHit {
+                label: root.r.label;
+                activate => {
+                    root.choose("/sitem", "" + root.r.index);
+                }
+            }
         }
         if root.r.kind == 23: VerticalLayout {
             spacing: 14px;
@@ -1479,6 +1604,13 @@ component FormRowView inherits Rectangle {
                     TouchArea {
                         mouse-cursor: pointer;
                         clicked => {
+                            root.undo(root.r.path);
+                        }
+                    }
+                    KeyHit {
+                        label: "Undo";
+                        radius: 4px;
+                        activate => {
                             root.undo(root.r.path);
                         }
                     }
@@ -1654,6 +1786,12 @@ component FormRowView inherits Rectangle {
             TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
+                    root.choose("/gfile", root.r.label);
+                }
+            }
+            KeyHit {
+                label: root.r.label;
+                activate => {
                     root.choose("/gfile", root.r.label);
                 }
             }
@@ -2040,6 +2178,13 @@ export component AddDialog inherits EdModal {
                             row-ta := TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => {
+                                    root.pick(r.index);
+                                }
+                            }
+                            KeyHit {
+                                label: r.name;
+                                tier: 2;
+                                activate => {
                                     root.pick(r.index);
                                 }
                             }
@@ -2647,7 +2792,7 @@ export component EditorFormPage inherits Rectangle {
                         for t[i] in root.tabs: Rectangle {
                             width: tab-lay.preferred-width;
                             height: 44px;
-                            property <bool> lit: tab-ta.has-hover;
+                            property <bool> lit: tab-ta.has-hover || key.focused;
                             // The weight is the same on every tab, so choosing one never moves the others.
                             tab-lay := HorizontalLayout {
                                 padding-left: 14px;
@@ -2664,7 +2809,7 @@ export component EditorFormPage inherits Rectangle {
                                     text: t.label;
                                     color: i == root.tab || lit ? Theme.text : Theme.mute;
                                     font-size: 14px;
-                                    font-weight: lit ? 700 : 500;
+                                    font-weight: key.focused ? 700 : 500;
                                     vertical-alignment: center;
                                 }
                                 if t.count > 0: Text {
@@ -2696,6 +2841,14 @@ export component EditorFormPage inherits Rectangle {
                             tab-ta := TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => {
+                                    Tip.on = false;
+                                    root.tab-clicked(i);
+                                }
+                            }
+                            key := KeyHit {
+                                label: t.label;
+                                ring: false;
+                                activate => {
                                     root.tab-clicked(i);
                                 }
                             }
@@ -2760,6 +2913,13 @@ export component EditorFormPage inherits Rectangle {
                                 pa := TouchArea {
                                     mouse-cursor: pointer;
                                     clicked => {
+                                        root.jump(i);
+                                    }
+                                }
+                                KeyHit {
+                                    label: p;
+                                    radius: 4px;
+                                    activate => {
                                         root.jump(i);
                                     }
                                 }

@@ -148,7 +148,7 @@ export component TabBar inherits Rectangle {
             width: row.preferred-width;
             height: 41px;
             property <bool> on: t.id == root.active;
-            // The pointer and the keyboard draw a tab the same way.
+            // The pointer and the keyboard light a tab alike; only the keyboard also bolds it.
             property <bool> lit: fs.has-focus || tab-ta.has-hover;
             accessible-role: AccessibleRole.tab;
             accessible-label: t.label;
@@ -171,13 +171,13 @@ export component TabBar inherits Rectangle {
             row := HorizontalLayout {
                 spacing: 6px;
                 alignment: start;
-                // Bold while hovered or on the keyboard. The label keeps its bold width, so the tabs beside it don't move.
+                // Bold on the keyboard only: on hover it read as the label widening. The label keeps its bold width, so the tabs beside it don't move.
                 Text {
                     width: bold.preferred-width;
                     text: t.label;
                     color: tab.on || tab.lit ? Theme.text : Theme.mute;
                     font-size: 14px;
-                    font-weight: tab.lit ? 700 : 500;
+                    font-weight: fs.has-focus ? 700 : 500;
                     vertical-alignment: center;
                 }
                 if t.count > 0: Text {

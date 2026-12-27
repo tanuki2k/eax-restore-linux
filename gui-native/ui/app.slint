@@ -357,12 +357,13 @@ component ToggleButton inherits Rectangle {
     height: 34px;
     border-width: 1px;
     border-color: Theme.line;
-    background: on ? Theme.panel2 : Theme.panel;
+    background: on || (ta.has-hover && root.tier >= Locks.top) ? Theme.panel2 : Theme.panel;
+    animate background { duration: Motion.on ? 120ms : 0ms; }
     border-top-left-radius: first ? 8px : 0px;
     border-bottom-left-radius: first ? 8px : 0px;
     border-top-right-radius: first ? 0px : 8px;
     border-bottom-right-radius: first ? 0px : 8px;
-    TouchArea {
+    ta := TouchArea {
         clicked => {
             root.clicked();
         }
@@ -465,6 +466,7 @@ component UpdateBanner inherits Rectangle {
             if root.shown == 1 && root.can-install: VerticalLayout {
                 alignment: center;
                 Btn {
+                    width: 104px;
                     kind: 1;
                     text: "Update now";
                     clicked => {
@@ -484,6 +486,7 @@ component UpdateBanner inherits Rectangle {
             if root.shown == 4 && root.can-install: VerticalLayout {
                 alignment: center;
                 Btn {
+                    width: 104px;
                     text: "Try again";
                     clicked => {
                         root.install();
@@ -493,6 +496,7 @@ component UpdateBanner inherits Rectangle {
             if root.shown == 1: VerticalLayout {
                 alignment: center;
                 Btn {
+                    width: 104px;
                     text: "Dismiss";
                     clicked => {
                         root.later();
@@ -502,6 +506,7 @@ component UpdateBanner inherits Rectangle {
             if root.shown == 2: VerticalLayout {
                 alignment: center;
                 Btn {
+                    width: 104px;
                     text: "Cancel";
                     clicked => {
                         root.cancel();
@@ -511,6 +516,7 @@ component UpdateBanner inherits Rectangle {
             if root.shown == 3: VerticalLayout {
                 alignment: center;
                 Btn {
+                    width: 104px;
                     kind: 1;
                     text: "Restart now";
                     clicked => {
@@ -521,6 +527,7 @@ component UpdateBanner inherits Rectangle {
             if root.shown == 3: VerticalLayout {
                 alignment: center;
                 Btn {
+                    width: 104px;
                     text: "Later";
                     clicked => {
                         root.later();
