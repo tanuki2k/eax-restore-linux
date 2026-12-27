@@ -1,20 +1,28 @@
 {
   "$schema": "../schema.json",
   "name": "Star Wars: Battlefront",
-  "description": "Star Wars: Battlefront is a singleplayer and multiplayer first-person and third-person shooter game set in the Star Wars universe.",
-  "released": "2004-09-21",
+  "description": "Star Wars: Battlefront is a singleplayer and multiplayer first-person and third-person shooter game in the Star Wars: Battlefront series.",
+  "released": "2015-11-17",
+  "compatibility": "unsupported",
   "stores": {
-    "steam": { "id": 1237980 }
+    "steam": {
+      "id": 1237980,
+      "store_details": "Steam sells this as the Ultimate Edition, which includes the Deluxe Edition and the Season Pass."
+    }
   },
-  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0", "4.0"] },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is DICE's 2015 game, not the classic Battlefront from 2004, and it doesn't have EAX."
+  },
   "sources": [
-    {
-      "title": "Vogons Wiki: List of games with EAX support",
-      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
-    },
     {
       "title": "PCGamingWiki: Star Wars Battlefront (2015)",
       "url": "https://www.pcgamingwiki.com/wiki/Star_Wars_Battlefront_(2015)"
+    },
+    {
+      "title": "Steam: STAR WARS Battlefront",
+      "url": "https://store.steampowered.com/app/1237980/"
     }
-  ]
+  ],
+  "notes": "If you also own Star Wars: Battlefront (Classic, 2004), that one has EAX."
 }

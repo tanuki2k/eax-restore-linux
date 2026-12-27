@@ -8547,11 +8547,46 @@
     {
       "id": "star-wars-battlefront",
       "name": "Star Wars: Battlefront",
-      "description": "Star Wars: Battlefront is a singleplayer and multiplayer first-person and third-person shooter game set in the Star Wars universe.",
-      "released": "2004-09-21",
+      "description": "Star Wars: Battlefront is a singleplayer and multiplayer first-person and third-person shooter game in the Star Wars: Battlefront series.",
+      "released": "2015-11-17",
+      "compatibility": "unsupported",
       "stores": {
         "steam": {
           "id": 1237980,
+          "store_details": "Steam sells this as the Ultimate Edition, which includes the Deluxe Edition and the Season Pass.",
+          "compatibility": "unsupported",
+          "problem": "This is DICE's 2015 game, not the classic Battlefront from 2004, and it doesn't have EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is DICE's 2015 game, not the classic Battlefront from 2004, and it doesn't have EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "PCGamingWiki: Star Wars Battlefront (2015)",
+          "url": "https://www.pcgamingwiki.com/wiki/Star_Wars_Battlefront_(2015)"
+        },
+        {
+          "title": "Steam: STAR WARS Battlefront",
+          "url": "https://store.steampowered.com/app/1237980/"
+        }
+      ],
+      "notes": "If you also own Star Wars: Battlefront (Classic, 2004), that one has EAX."
+    },
+    {
+      "id": "star-wars-battlefront-classic-2004",
+      "name": "Star Wars: Battlefront (Classic, 2004)",
+      "description": "Star Wars: Battlefront (Classic, 2004) is a singleplayer and multiplayer first- and third-person shooter game and the first in the Star Wars: Battlefront series.",
+      "released": "2004-09-21",
+      "stores": {
+        "steam": {
+          "id": 1058020,
+          "compatibility": "unknown"
+        },
+        "gog": {
+          "id": 1668107107,
           "compatibility": "unknown"
         }
       },
@@ -8570,11 +8605,42 @@
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         },
         {
-          "title": "PCGamingWiki: Star Wars Battlefront (2015)",
-          "url": "https://www.pcgamingwiki.com/wiki/Star_Wars_Battlefront_(2015)"
+          "title": "PCGamingWiki: Star Wars: Battlefront",
+          "url": "https://www.pcgamingwiki.com/wiki/Star_Wars:_Battlefront"
         }
       ],
       "tested": false
+    },
+    {
+      "id": "star-wars-battlefront-ii",
+      "name": "Star Wars: Battlefront II",
+      "description": "Star Wars: Battlefront II is a singleplayer and multiplayer first-person and third-person shooter game in the Star Wars: Battlefront series.",
+      "released": "2017-11-17",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 1237950,
+          "store_details": "Steam sells this as the Celebration Edition.",
+          "compatibility": "unsupported",
+          "problem": "This is DICE's 2017 game, not the classic Battlefront II from 2005, and it doesn't have EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is DICE's 2017 game, not the classic Battlefront II from 2005, and it doesn't have EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "PCGamingWiki: Star Wars Battlefront II (2017)",
+          "url": "https://www.pcgamingwiki.com/wiki/Star_Wars_Battlefront_II_(2017)"
+        },
+        {
+          "title": "Steam: STAR WARS Battlefront II",
+          "url": "https://store.steampowered.com/app/1237950/"
+        }
+      ],
+      "notes": "If you also own Star Wars: Battlefront II (Classic, 2005), that one has EAX."
     },
     {
       "id": "star-wars-battlefront-ii-classic-2005",

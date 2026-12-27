@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "name": "Star Wars: Battlefront II",
+  "description": "Star Wars: Battlefront II is a singleplayer and multiplayer first-person and third-person shooter game in the Star Wars: Battlefront series.",
+  "released": "2017-11-17",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 1237950, "store_details": "Steam sells this as the Celebration Edition." }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is DICE's 2017 game, not the classic Battlefront II from 2005, and it doesn't have EAX."
+  },
+  "sources": [
+    {
+      "title": "PCGamingWiki: Star Wars Battlefront II (2017)",
+      "url": "https://www.pcgamingwiki.com/wiki/Star_Wars_Battlefront_II_(2017)"
+    },
+    {
+      "title": "Steam: STAR WARS Battlefront II",
+      "url": "https://store.steampowered.com/app/1237950/"
+    }
+  ],
+  "notes": "If you also own Star Wars: Battlefront II (Classic, 2005), that one has EAX."
+}

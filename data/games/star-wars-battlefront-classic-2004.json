@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "name": "Star Wars: Battlefront (Classic, 2004)",
+  "description": "Star Wars: Battlefront (Classic, 2004) is a singleplayer and multiplayer first- and third-person shooter game and the first in the Star Wars: Battlefront series.",
+  "released": "2004-09-21",
+  "stores": {
+    "steam": { "id": 1058020 },
+    "gog": { "id": 1668107107 }
+  },
+  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0", "4.0"] },
+  "sources": [
+    {
+      "title": "Vogons Wiki: List of games with EAX support",
+      "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "PCGamingWiki: Star Wars: Battlefront",
+      "url": "https://www.pcgamingwiki.com/wiki/Star_Wars:_Battlefront"
+    }
+  ]
+}
