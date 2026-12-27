@@ -1882,6 +1882,16 @@ const SUPPORT_PAGES: [&str; 3] = [
     "https://github.com/tanuki2k/eax-restore-linux",
 ];
 
+/// The About tab's addresses, in the order of its cards.
+const CREDIT_PAGES: [&str; 6] = [
+    "https://github.com/kcat/dsoal",
+    "https://openal-soft.org/",
+    "https://www.pcgamingwiki.com/",
+    "https://www.steamgriddb.com/",
+    "https://github.com/IBM/plex",
+    "https://slint.dev/",
+];
+
 static ED_COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The web editor's cover download (`fetchEditorCovers`): once a session, for the profiles with no cover on disk.
@@ -5050,6 +5060,22 @@ fn main() {
         }
     });
     let weak = app.as_weak();
+    app.on_open_credit(move |i| {
+        let Some(a) = weak.upgrade() else { return };
+        let Some(url) = CREDIT_PAGES.get(i.max(0) as usize) else {
+            return;
+        };
+        let result = backend::folder::open_target(std::ffi::OsStr::new(url));
+        a.set_credit_error(
+            if result.is_err() {
+                "Couldn't open the page. Is a web browser installed?"
+            } else {
+                ""
+            }
+            .into(),
+        );
+    });
+    let weak = app.as_weak();
     app.on_open_releases(move || {
         let Some(a) = weak.upgrade() else { return };
         let result =
@@ -5346,6 +5372,84 @@ mod tests {
             press(&app, slint::platform::Key::RightArrow);
             list_is_on(&app, "Second")
         }));
+    }
+
+    /// The search box's input sits inside the area that lights it on hover, which mustn't keep its clicks.
+    #[test]
+    fn a_click_reaches_the_search_box_through_its_hover_area() {
+        use i_slint_backend_testing::ElementHandle;
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let input = ElementHandle::find_by_element_id(&app, "SearchBox::ti")
+            .next()
+            .expect("the Library has a search box");
+        let (at, size) = (input.absolute_position(), input.size());
+        let position =
+            slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+        let button = PointerEventButton::Left;
+        for event in [
+            WindowEvent::PointerMoved { position },
+            WindowEvent::PointerPressed { position, button },
+            WindowEvent::PointerReleased { position, button },
+        ] {
+            app.window().dispatch_event(event);
+        }
+        for key in ["q", "u", "a"] {
+            press(&app, key);
+        }
+        assert_eq!(input.accessible_value().as_deref(), Some("qua"));
+        // Dragging across the text selects it, so the next letter replaces it.
+        let from = slint::LogicalPosition::new(at.x + 1.0, position.y);
+        let to = slint::LogicalPosition::new(at.x + size.width - 1.0, position.y);
+        for event in [
+            WindowEvent::PointerMoved { position: from },
+            WindowEvent::PointerPressed {
+                position: from,
+                button,
+            },
+            WindowEvent::PointerMoved { position: to },
+            WindowEvent::PointerReleased {
+                position: to,
+                button,
+            },
+        ] {
+            app.window().dispatch_event(event);
+        }
+        press(&app, "x");
+        assert_eq!(input.accessible_value().as_deref(), Some("x"));
+        // The clear cross: `size` is the empty input's, which ran 10px short of the box's right edge.
+        let cross = slint::LogicalPosition::new(at.x + size.width - 12.0, position.y);
+        for event in [
+            WindowEvent::PointerMoved { position: cross },
+            WindowEvent::PointerPressed {
+                position: cross,
+                button,
+            },
+            WindowEvent::PointerReleased {
+                position: cross,
+                button,
+            },
+        ] {
+            app.window().dispatch_event(event);
+        }
+        assert_eq!(input.accessible_value().as_deref(), Some(""));
+    }
+
+    #[test]
+    fn the_about_tab_shows_a_link_that_would_not_open() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 1600));
+        app.set_screen(1);
+        app.set_settings_section(6);
+        app.set_credit_error("No browser".into());
+        assert_eq!(
+            ElementHandle::find_by_accessible_label(&app, "No browser").count(),
+            1
+        );
     }
 
     fn list_is_on(app: &App, label: &str) -> bool {

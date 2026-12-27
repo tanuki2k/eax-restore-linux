@@ -334,7 +334,8 @@ export component Segmented inherits Rectangle {
             // Sized from the semibold text for every option, so choosing one never changes the
             // control's width (it is right-aligned, so the other labels would shift with it).
             width: root.icons.length > 0 ? 40px : measure.preferred-width + 28px;
-            background: i == root.selected ? Theme.brass : transparent;
+            background: i == root.selected ? (seg-ta.has-hover ? Theme.brass.brighter(0.2) : Theme.brass) : seg-ta.has-hover ? Theme.panel2 : transparent;
+            animate background { duration: Motion.on ? 120ms : 0ms; }
             accessible-role: button;
             accessible-label: o;
             if i > 0: Rectangle {
@@ -342,7 +343,7 @@ export component Segmented inherits Rectangle {
                 width: 1px;
                 background: Theme.line;
             }
-            TouchArea {
+            seg-ta := TouchArea {
                 clicked => {
                     root.picked(i);
                 }
@@ -509,7 +510,8 @@ export component Select inherits Rectangle {
     border-radius: 8px;
     border-width: 1px;
     border-color: root.changed ? Theme.brass : ta.has-hover ? Theme.line-strong : Theme.line;
-    background: root.changed ? Theme.brass-bg : Theme.panel;
+    background: ta.has-hover ? (root.changed ? Theme.brass-bg.brighter(0.2) : Theme.panel2) : root.changed ? Theme.brass-bg : Theme.panel;
+    animate background { duration: Motion.on ? 120ms : 0ms; }
     function open() {
         popup.show();
     }
@@ -619,29 +621,33 @@ export component TextField inherits Rectangle {
     border-radius: 8px;
     border-width: ti.has-focus ? 2px : 1px;
     border-color: ti.has-focus || root.changed ? Theme.brass : Theme.line;
-    background: root.changed ? Theme.brass-bg : Theme.panel;
-    ti := TextInput {
-        accessible-label: root.placeholder;
-        enabled: root.tier >= Locks.top;
-        x: 10px;
-        width: parent.width - 20px;
-        height: parent.height;
-        vertical-alignment: center;
-        // Slint draws a password's dots as a big solid ●, which looks huge beside 14px text.
-        font-size: root.password ? 6px : 14px;
-        color: Theme.text;
-        input-type: root.password ? InputType.password : InputType.text;
-        selection-background-color: #c8a24a59;
-        edited => {
-            root.edited(self.text);
-        }
-        accepted => {
-            root.accepted(self.text);
-            root.committed(self.text);
-        }
-        changed has-focus => {
-            if (!self.has-focus) {
+    background: hover.has-hover && root.tier >= Locks.top ? (root.changed ? Theme.brass-bg.brighter(0.2) : Theme.panel2) : root.changed ? Theme.brass-bg : Theme.panel;
+    animate background { duration: Motion.on ? 120ms : 0ms; }
+    // Around the input, not over it: TextInput can't say it is hovered, and an area on top would take its clicks.
+    hover := TouchArea {
+        ti := TextInput {
+            accessible-label: root.placeholder;
+            enabled: root.tier >= Locks.top;
+            x: 10px;
+            width: parent.width - 20px;
+            height: parent.height;
+            vertical-alignment: center;
+            // Slint draws a password's dots as a big solid ●, which looks huge beside 14px text.
+            font-size: root.password ? 6px : 14px;
+            color: Theme.text;
+            input-type: root.password ? InputType.password : InputType.text;
+            selection-background-color: #c8a24a59;
+            edited => {
+                root.edited(self.text);
+            }
+            accepted => {
+                root.accepted(self.text);
                 root.committed(self.text);
+            }
+            changed has-focus => {
+                if (!self.has-focus) {
+                    root.committed(self.text);
+                }
             }
         }
     }
@@ -670,19 +676,23 @@ export component TextArea inherits Rectangle {
     border-radius: 8px;
     border-width: ti.has-focus ? 2px : 1px;
     border-color: ti.has-focus || root.changed ? Theme.brass : Theme.line;
-    background: root.changed ? Theme.brass-bg : Theme.panel;
-    ti := TextInput {
-        enabled: root.tier >= Locks.top;
-        x: 10px;
-        y: 10px;
-        width: parent.width - 20px;
-        wrap: word-wrap;
-        font-family: root.font;
-        font-size: root.font == "" ? 14px : 13px;
-        color: Theme.text;
-        selection-background-color: #c8a24a59;
-        edited => {
-            root.edited(self.text);
+    background: hover.has-hover && root.tier >= Locks.top ? (root.changed ? Theme.brass-bg.brighter(0.2) : Theme.panel2) : root.changed ? Theme.brass-bg : Theme.panel;
+    animate background { duration: Motion.on ? 120ms : 0ms; }
+    // Around the input, not over it: TextInput can't say it is hovered, and an area on top would take its clicks.
+    hover := TouchArea {
+        ti := TextInput {
+            enabled: root.tier >= Locks.top;
+            x: 10px;
+            y: 10px;
+            width: parent.width - 20px;
+            wrap: word-wrap;
+            font-family: root.font;
+            font-size: root.font == "" ? 14px : 13px;
+            color: Theme.text;
+            selection-background-color: #c8a24a59;
+            edited => {
+                root.edited(self.text);
+            }
         }
     }
     if ti.text == "": Text {

@@ -148,6 +148,8 @@ export component TabBar inherits Rectangle {
             width: row.preferred-width;
             height: 41px;
             property <bool> on: t.id == root.active;
+            // The pointer and the keyboard draw a tab the same way.
+            property <bool> lit: fs.has-focus || tab-ta.has-hover;
             accessible-role: AccessibleRole.tab;
             accessible-label: t.label;
             accessible-item-selected: tab.on;
@@ -157,8 +159,8 @@ export component TabBar inherits Rectangle {
             Rectangle {
                 y: parent.height - 2px;
                 height: 2px;
-                // Brass for the open tab; the keyboard's tab gets the same bar in a quieter colour.
-                background: tab.on ? Theme.brass : fs.has-focus ? Theme.mute : transparent;
+                // Brass for the open tab; a hovered or keyboard tab gets the same bar in a quieter colour.
+                background: tab.on ? Theme.brass : tab.lit ? Theme.mute : transparent;
             }
             bold := Text {
                 text: t.label;
@@ -169,13 +171,13 @@ export component TabBar inherits Rectangle {
             row := HorizontalLayout {
                 spacing: 6px;
                 alignment: start;
-                // Bold while the keyboard is on it. The label keeps its bold width, so the tabs beside it don't move.
+                // Bold while hovered or on the keyboard. The label keeps its bold width, so the tabs beside it don't move.
                 Text {
                     width: bold.preferred-width;
                     text: t.label;
-                    color: tab.on || fs.has-focus ? Theme.text : Theme.mute;
+                    color: tab.on || tab.lit ? Theme.text : Theme.mute;
                     font-size: 14px;
-                    font-weight: fs.has-focus ? 700 : 500;
+                    font-weight: tab.lit ? 700 : 500;
                     vertical-alignment: center;
                 }
                 if t.count > 0: Text {
@@ -185,7 +187,7 @@ export component TabBar inherits Rectangle {
                     vertical-alignment: center;
                 }
             }
-            TouchArea {
+            tab-ta := TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
                     root.picked(t.id);

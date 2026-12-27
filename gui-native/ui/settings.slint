@@ -199,6 +199,66 @@ component SideNav inherits Rectangle {
     }
 }
 
+// Slint's own attribution, which its Royalty-free licence asks for in an About screen, as a card that
+// looks like its neighbours. The widget opens the page itself, but shows no hand cursor or hover, so this
+// card's own area sits on top and opens it.
+component SlintCard inherits Rectangle {
+    in property <int> tier: 1;
+    callback open();
+    horizontal-stretch: 1;
+    preferred-width: 100px;
+    min-width: 0px;
+    min-height: 144px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    // Dark in every theme: the widget's text colour comes from Slint's palette, which stays dark.
+    background: ta.has-hover ? #1b232b : #161c22;
+    animate background { duration: Motion.on ? 120ms : 0ms; }
+    accessible-role: button;
+    accessible-label: "Made with Slint";
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.open();
+        }
+    }
+    // AboutSlint grows to whatever size it's given, so it gets one of its own.
+    AboutSlint {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 180px;
+        height: 120px;
+    }
+    Rectangle {
+        border-radius: 10px;
+        border-width: 2px;
+        border-color: Theme.brass;
+        opacity: ta.has-hover ? 1 : 0;
+        animate opacity { duration: Motion.on ? 140ms : 0ms; }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.open();
+        }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: root.tier >= Locks.top;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.open();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 10px;
+        shown: fs.has-focus;
+    }
+}
+
 // The web grid: `repeat(auto-fill, minmax(140px, 1fr))` with a 12px gap, so the swatches share the width.
 component SwatchGrid inherits Rectangle {
     in property <[Swatch]> swatches;
@@ -255,6 +315,7 @@ component SettingsNav inherits Rectangle {
         { label: "Cache", icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" },
         { label: "Advanced", icon: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4h4v6h-4zM7 14h4v6H7z" },
         { label: "Support", icon: "M12 20s-7-4.6-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.4-7 10-7 10z" },
+        { label: "About", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5" },
     ];
     if !root.horizontal: VerticalLayout {
         spacing: 4px;
@@ -287,6 +348,8 @@ component SupportCard inherits Rectangle {
     in property <string> tag;
     in property <string> title;
     in property <string> blurb;
+    // The address the card opens, shown under the blurb; none on the Support cards.
+    in property <string> address;
     in property <string> icon;
     callback open();
     horizontal-stretch: 1;
@@ -348,6 +411,11 @@ component SupportCard inherits Rectangle {
             font-size: 13.5px;
             wrap: word-wrap;
         }
+        if root.address != "": Text {
+            text: root.address;
+            color: Theme.mute;
+            font-size: 12.5px;
+        }
         // Pushes the button to the foot, so cards of different heights still line their buttons up.
         Rectangle {
             vertical-stretch: 1;
@@ -394,10 +462,13 @@ export component SettingsPage inherits Rectangle {
     // What the last Clear cache did, and what the last Open folder couldn't do.
     in property <string> cache-note;
     in property <string> place-error;
+    in property <string> credit-error;
     callback open-place(string);
     callback open-releases();
     // 0 Ko-fi, 1 PayPal, 2 GitHub; the addresses live in Rust, so the page can't send the app anywhere else.
     callback open-support(int);
+    // One of the About tab's projects; the addresses live in Rust too.
+    callback open-credit(int);
     callback show-welcome();
     callback clear-cache();
     in property <[CacheRow]> cache-items;
@@ -812,6 +883,131 @@ export component SettingsPage inherits Rectangle {
                             wrap: word-wrap;
                         }
                     }
+                    if root.section == 6: Section {
+                        title: "About";
+                        Card {
+                            Row {
+                                first: true;
+                                label: "Version";
+                                Text {
+                                    text: root.version;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            Row {
+                                label: "Welcome screen";
+                                hint: "Shows the first-run notice and what's new in this version.";
+                                Btn {
+                                    text: "Show it again";
+                                    clicked => {
+                                        root.show-welcome();
+                                    }
+                                }
+                            }
+                            Row {
+                                label: "Releases";
+                                hint: "Download or read about newer builds.";
+                                Btn {
+                                    text: "Open the releases page";
+                                    clicked => {
+                                        root.open-releases();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if root.place-error != "" && root.section == 6: Text {
+                        text: root.place-error;
+                        color: Theme.red;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                    if root.section == 6: Section {
+                        title: "Acknowledgements";
+                        Text {
+                            text: "EAX Restore is built on the work of these projects.";
+                            color: Theme.mute;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                        VerticalLayout {
+                            spacing: 16px;
+                            preferred-width: 720px;
+                            HorizontalLayout {
+                                spacing: 16px;
+                                SupportCard {
+                                    tag: "Audio";
+                                    title: "DSOAL";
+                                    blurb: "Turns a game's DirectSound3D and EAX sound into OpenAL. Made by kcat, with build packaging from ThreeDeeJay.";
+                                    address: "github.com/kcat/dsoal";
+                                    icon: "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 010 6";
+                                    open => {
+                                        root.open-credit(0);
+                                    }
+                                }
+                                SupportCard {
+                                    tag: "Audio";
+                                    title: "OpenAL Soft";
+                                    blurb: "Creates 3D sound and reverb on your processor, taking over from the old sound card. Made by kcat.";
+                                    address: "openal-soft.org";
+                                    icon: "M3 12h2M8 7v10M12 4v16M16 8v8M20 11v2";
+                                    open => {
+                                        root.open-credit(1);
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                SupportCard {
+                                    tag: "Game information";
+                                    title: "PCGamingWiki";
+                                    blurb: "A community wiki of PC game fixes and details, used in writing game profiles.";
+                                    address: "pcgamingwiki.com";
+                                    icon: "M4 5h7v15H4zM13 5h7v15h-7zM11 7h2";
+                                    open => {
+                                        root.open-credit(2);
+                                    }
+                                }
+                                SupportCard {
+                                    tag: "Cover art";
+                                    title: "SteamGridDB";
+                                    blurb: "Community-made cover art for the games in your Library.";
+                                    address: "steamgriddb.com";
+                                    icon: "M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 8h.01";
+                                    open => {
+                                        root.open-credit(3);
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                SupportCard {
+                                    tag: "Font";
+                                    title: "IBM Plex Sans";
+                                    blurb: "The font used throughout the app. Made by IBM, under the SIL Open Font License.";
+                                    address: "github.com/IBM/plex";
+                                    icon: "M5 7V5h14v2M12 5v14M9 19h6";
+                                    open => {
+                                        root.open-credit(4);
+                                    }
+                                }
+                                SlintCard {
+                                    open => {
+                                        root.open-credit(5);
+                                    }
+                                }
+                            }
+                        }
+                        // A failed link says so here, under the cards, where the click was.
+                        if root.credit-error != "": Text {
+                            text: root.credit-error;
+                            color: Theme.red;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                    }
                     if root.section == 5: Section {
                         title: "Support the project";
                         Text {
@@ -850,51 +1046,6 @@ export component SettingsPage inherits Rectangle {
                                 open => {
                                     root.open-support(2);
                                 }
-                            }
-                        }
-                    }
-                    if root.section == 4: Section {
-                        title: "About";
-                        Card {
-                            Row {
-                                first: true;
-                                label: "Version";
-                                Text {
-                                    text: root.version;
-                                    color: Theme.text;
-                                    font-size: 14px;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            Row {
-                                label: "Welcome screen";
-                                hint: "Shows the first-run notice and what's new in this version.";
-                                Btn {
-                                    text: "Show it again";
-                                    clicked => {
-                                        root.show-welcome();
-                                    }
-                                }
-                            }
-                            Row {
-                                label: "Releases";
-                                hint: "Download or read about newer builds.";
-                                Btn {
-                                    text: "Open the releases page";
-                                    clicked => {
-                                        root.open-releases();
-                                    }
-                                }
-                            }
-                        }
-                        // Slint's own attribution, which its Royalty-free licence asks for in an About screen.
-                        HorizontalLayout {
-                            alignment: start;
-                            padding-top: 14px;
-                            // AboutSlint grows to whatever height it's given, so it gets a size of its own.
-                            AboutSlint {
-                                width: 140px;
-                                height: 96px;
                             }
                         }
                     }

@@ -209,7 +209,8 @@ component Chip inherits Rectangle {
     border-radius: 16px;
     border-width: 1px;
     border-color: on ? Theme.line-strong : Theme.line;
-    background: on ? Theme.panel2 : transparent;
+    background: on || (ta.has-hover && root.tier >= Locks.top) ? Theme.panel2 : transparent;
+    animate background { duration: Motion.on ? 120ms : 0ms; }
     ta := TouchArea {
         clicked => {
             root.clicked();
@@ -227,7 +228,7 @@ component Chip inherits Rectangle {
         }
         Text {
             text: root.label;
-            color: on || ta.has-hover ? Theme.text : Theme.mute;
+            color: on ? Theme.text : Theme.mute;
             font-size: 13px;
             vertical-alignment: center;
         }
@@ -260,27 +261,31 @@ component SearchBox inherits Rectangle {
     border-radius: 8px;
     border-width: 1px;
     border-color: ti.has-focus ? Theme.brass : Theme.line;
-    background: Theme.panel;
-    ti := TextInput {
-        enabled: root.tier >= Locks.top;
-        x: 10px;
-        width: parent.width - (root.text != "" ? 42px : 20px);
-        height: parent.height;
-        vertical-alignment: center;
-        font-size: 14px;
-        color: Theme.text;
-        selection-background-color: #c8a24a59;
-        text <=> root.text;
-        edited => {
-            root.edited(self.text);
-        }
-        key-pressed(e) => {
-            if e.text == Key.Escape && root.text != "" {
-                root.text = "";
-                root.edited("");
-                return accept;
+    background: hover.has-hover && root.tier >= Locks.top ? Theme.panel2 : Theme.panel;
+    animate background { duration: Motion.on ? 120ms : 0ms; }
+    // Around the input, not over it: TextInput can't say it is hovered, and an area on top would take its clicks.
+    hover := TouchArea {
+        ti := TextInput {
+            enabled: root.tier >= Locks.top;
+            x: 10px;
+            width: parent.width - (root.text != "" ? 42px : 20px);
+            height: parent.height;
+            vertical-alignment: center;
+            font-size: 14px;
+            color: Theme.text;
+            selection-background-color: #c8a24a59;
+            text <=> root.text;
+            edited => {
+                root.edited(self.text);
             }
-            return reject;
+            key-pressed(e) => {
+                if e.text == Key.Escape && root.text != "" {
+                    root.text = "";
+                    root.edited("");
+                    return accept;
+                }
+                return reject;
+            }
         }
     }
     if root.text == "": Text {
@@ -314,7 +319,7 @@ component SearchBox inherits Rectangle {
             viewbox-height: 262;
             commands: "M 140 67 L 268 195 M 268 67 L 140 195";
             fill: transparent;
-            stroke: Theme.panel;
+            stroke: root.background;
             stroke-width: 1.4px;
             stroke-line-cap: round;
         }
@@ -2109,9 +2114,11 @@ export component App inherits Window {
     callback remove-art-key();
     callback open-key-page();
     in-out property <string> place-error;
+    in-out property <string> credit-error;
     callback open-place(string);
     callback open-releases();
     callback open-support(int);
+    callback open-credit(int);
     callback clear-cache();
     // The Cache section was opened: its sizes are counted afresh, since downloads change them while the app runs.
     callback cache-opened();
@@ -3537,11 +3544,15 @@ export component App inherits Window {
                     root.open-key-page();
                 }
                 place-error: root.place-error;
+                credit-error: root.credit-error;
                 open-place(p) => {
                     root.open-place(p);
                 }
                 open-support(i) => {
                     root.open-support(i);
+                }
+                open-credit(i) => {
+                    root.open-credit(i);
                 }
                 open-releases => {
                     root.open-releases();

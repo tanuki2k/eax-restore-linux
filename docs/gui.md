@@ -54,8 +54,9 @@ Steam, Heroic, Irori and Faugus have to be closed while the sound log changes. T
 * **Installs** sets the defaults for new installs.
 * **Appearance** picks a colour theme. The default is Brass.
 * **Cache** shows what the app has downloaded and clears it.
-* **Advanced** opens the log and settings folders, shows the welcome window again, and turns on Editor mode.
+* **Advanced** opens the log and settings folders, and turns on Editor mode.
 * **Support** links to Ko-fi, PayPal and the project on GitHub.
+* **About** shows the version, shows the welcome window again, opens the releases page, and credits the projects the app is built on.
 
 ## Artwork and what's sent online
 

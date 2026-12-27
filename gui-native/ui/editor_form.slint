@@ -448,7 +448,8 @@ component OptCard inherits Rectangle {
     border-radius: 8px;
     border-width: 1px;
     border-color: o.on ? Theme.brass : Theme.line;
-    background: o.on ? Theme.brass-bg : Theme.panel;
+    background: opt-ta.has-hover ? (o.on ? Theme.brass-bg.brighter(0.2) : Theme.panel2) : o.on ? Theme.brass-bg : Theme.panel;
+    animate background { duration: Motion.on ? 120ms : 0ms; }
     opt-lay := VerticalLayout {
         padding-top: 10px;
         padding-bottom: 10px;
@@ -490,7 +491,7 @@ component OptCard inherits Rectangle {
         border-width: root.o.on ? 5px : 1px;
         border-color: root.o.on ? Theme.brass : Theme.line-strong;
     }
-    TouchArea {
+    opt-ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
             root.picked();
@@ -960,7 +961,8 @@ component FormRowView inherits Rectangle {
                             border-radius: 6px;
                             border-width: o.on ? 1px : 0px;
                             border-color: Theme.line-strong;
-                            background: o.on ? Theme.panel2 : transparent;
+                            background: o.on || (pick-ta.has-hover && o.dot != 3) ? Theme.panel2 : transparent;
+                            animate background { duration: Motion.on ? 120ms : 0ms; }
                             // dot 3 is a page that needs a config file first (the web disables it).
                             opacity: o.dot == 3 ? 0.4 : 1;
                             pick-lay := HorizontalLayout {
@@ -993,7 +995,7 @@ component FormRowView inherits Rectangle {
                                     background: o.dot == 2 ? Theme.red : Theme.brass;
                                 }
                             }
-                            TouchArea {
+                            pick-ta := TouchArea {
                                 enabled: o.dot != 3;
                                 mouse-cursor: o.dot == 3 ? MouseCursor.not-allowed : pointer;
                                 clicked => {
@@ -2645,6 +2647,7 @@ export component EditorFormPage inherits Rectangle {
                         for t[i] in root.tabs: Rectangle {
                             width: tab-lay.preferred-width;
                             height: 44px;
+                            property <bool> lit: tab-ta.has-hover;
                             // The weight is the same on every tab, so choosing one never moves the others.
                             tab-lay := HorizontalLayout {
                                 padding-left: 14px;
@@ -2657,10 +2660,11 @@ export component EditorFormPage inherits Rectangle {
                                     color: i == root.tab ? Theme.text : Theme.mute;
                                 }
                                 Text {
+                                    width: bold.preferred-width;
                                     text: t.label;
-                                    color: i == root.tab ? Theme.text : Theme.mute;
+                                    color: i == root.tab || lit ? Theme.text : Theme.mute;
                                     font-size: 14px;
-                                    font-weight: 500;
+                                    font-weight: lit ? 700 : 500;
                                     vertical-alignment: center;
                                 }
                                 if t.count > 0: Text {
@@ -2678,12 +2682,18 @@ export component EditorFormPage inherits Rectangle {
                                     background: t.problem ? Theme.red : Theme.brass;
                                 }
                             }
-                            if i == root.tab: Rectangle {
+                            if i == root.tab || lit: Rectangle {
                                 y: parent.height - 2px;
                                 height: 2px;
-                                background: Theme.brass;
+                                background: i == root.tab ? Theme.brass : Theme.mute;
                             }
-                            TouchArea {
+                            bold := Text {
+                                text: t.label;
+                                font-size: 14px;
+                                font-weight: 700;
+                                opacity: 0;
+                            }
+                            tab-ta := TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => {
                                     root.tab-clicked(i);
