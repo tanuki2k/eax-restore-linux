@@ -400,26 +400,46 @@ fn colour_half(buf: SharedPixelBuffer<Rgba8Pixel>, muted: bool) -> SharedPixelBu
     SharedPixelBuffer::clone_from_slice(&buf.as_bytes()[..half], buf.width(), buf.height() / 2)
 }
 
-/// A cover at the card's size. A wide banner (all a game with no tall art has) is shown whole, over a blurred and
-/// darkened copy of itself that fills the card, as Steam draws its own stand-ins.
+/// A cover at the card's size. A wide banner (all a game with no tall art has) is laid out as Steam lays out its own
+/// stand-ins: whole and near the top, with the gaps above and below smeared from its top and bottom fifths. The numbers
+/// were fitted against the covers in Steam's cache.
 fn poster(img: image::DynamicImage) -> image::DynamicImage {
     use image::imageops::{self, FilterType};
     let (w, h) = THUMB;
     if img.width() <= img.height() {
         return img.thumbnail(w, h);
     }
-    // Shrunk to a few pixels and enlarged again: a soft blur that costs little.
-    let mut card = img
-        .resize_to_fill(w / 12, h / 12, FilterType::Triangle)
-        .resize_exact(w, h, FilterType::CatmullRom)
-        .to_rgba8();
-    for p in card.pixels_mut() {
+    let banner = img.resize(w, h, FilterType::Triangle).to_rgba8();
+    let top = (h * 132 + 450) / 900;
+    let bottom = top + banner.height();
+    let fifth = (img.height() / 5).max(1);
+    // Shrunk to a few rows, blurred and stretched: soft across, long streaks down.
+    let smear = |from: u32, rows: u32, sigma: f32, height: u32| {
+        let strip = img.crop_imm(0, from, img.width(), fifth);
+        let small = strip.resize_exact(100, rows, FilterType::Triangle);
+        imageops::resize(
+            &imageops::blur(&small.to_rgba8(), sigma),
+            w,
+            height,
+            FilterType::Triangle,
+        )
+    };
+    let mut card = image::RgbaImage::new(w, h);
+    imageops::overlay(&mut card, &smear(0, 7, 3.9, top), 0, 0);
+    let mut under = smear(img.height() - fifth, 9, 6.7, h - bottom);
+    // Below the banner Steam also deepens the colours, more the further down.
+    for (_, y, p) in under.enumerate_pixels_mut() {
+        let t = y as f32 / (h - bottom) as f32;
+        let gain = match t {
+            t if t < 0.27 => 0.97,
+            t if t < 0.74 => 0.97 - 0.27 * (t - 0.27) / 0.47,
+            t => 0.70 - 0.05 * (t - 0.74) / 0.26,
+        };
         for c in &mut p.0[..3] {
-            *c = (u16::from(*c) * 3 / 5) as u8;
+            *c = ((f32::from(*c) / 255.0).powf(1.2) * gain * 255.0) as u8;
         }
     }
-    let banner = img.resize(w, h, FilterType::Triangle).to_rgba8();
-    let top = (h - banner.height()) / 2;
+    imageops::overlay(&mut card, &under, 0, i64::from(bottom));
     imageops::overlay(&mut card, &banner, 0, i64::from(top));
     image::DynamicImage::ImageRgba8(card)
 }
@@ -5082,15 +5102,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn a_wide_banner_is_shown_whole_in_the_middle_of_a_card() {
-        let white = image::Rgba([255, 255, 255, 255]);
-        let banner = image::RgbaImage::from_pixel(460, 215, white);
+    fn a_wide_banner_is_shown_whole_near_the_top_of_a_card() {
+        let red = image::Rgba([200, 0, 0, 255]);
+        let blue = image::Rgba([0, 0, 200, 255]);
+        let banner = image::RgbaImage::from_fn(460, 215, |_, y| if y < 107 { red } else { blue });
         let card = super::poster(image::DynamicImage::ImageRgba8(banner)).to_rgba8();
         assert_eq!(card.dimensions(), super::THUMB);
-        // Its full width, sharp in the middle; above it, the darkened fill.
-        assert_eq!(*card.get_pixel(0, 214), white);
-        assert_eq!(*card.get_pixel(284, 214), white);
-        assert!(card.get_pixel(142, 10).0[0] < 200);
+        // Full width and sharp from row 63; its top colour above it, its bottom colour below, fading.
+        assert_eq!(*card.get_pixel(0, 63), red);
+        assert_eq!(*card.get_pixel(284, 195), blue);
+        assert_eq!(*card.get_pixel(142, 10), red);
+        let (high, low) = (card.get_pixel(142, 200).0, card.get_pixel(142, 427).0);
+        assert!(high[0] == 0 && high[2] > low[2] && low[2] > 80);
     }
 
     #[test]
