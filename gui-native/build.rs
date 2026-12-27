@@ -25,7 +25,10 @@ fn main() {
     // fluent-dark so the scrollbars and the like draw dark, as the web app's color-scheme does.
     slint_build::compile_with_config(
         "ui/app.slint",
-        slint_build::CompilerConfiguration::new().with_style("fluent-dark".into()),
+        slint_build::CompilerConfiguration::new()
+            .with_style("fluent-dark".into())
+            // Lets the tests find controls by what a screen reader would call them.
+            .with_debug_info(std::env::var("PROFILE").is_ok_and(|p| p == "debug")),
     )
     .expect("the Slint UI compiles");
 }

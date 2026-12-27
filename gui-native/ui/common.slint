@@ -3,6 +3,11 @@ import { ScrollView as StdScrollView } from "std-widgets.slint";
 // Tokens and the small controls both screens use. Every colour is an in-out property, so a
 // theme is applied by Rust setting them (see apply_theme in main.rs), as themes.css does
 // by swapping the variables.
+// Off when the desktop asks for less motion. Spinners still turn: they say work is going on.
+export global Motion {
+    in-out property <bool> on: true;
+}
+
 export global Theme {
     // The system's monospace family, set at startup: Slint doesn't resolve the generic name itself.
     in-out property <string> mono: "monospace";
@@ -110,7 +115,7 @@ export component ThemedBar inherits Rectangle {
         y: root.range > 0px ? (parent.height - self.height) * (-root.pos / root.range) : 0px;
         border-radius: self.width / 2;
         background: ta.pressed ? Theme.brass : ta.has-hover ? Theme.dim : Theme.line-strong;
-        animate width, background { duration: 120ms; }
+        animate width, background { duration: Motion.on ? 120ms : 0ms; }
     }
     ta := TouchArea {
         pointer-event(e) => {
@@ -168,6 +173,13 @@ export component ScrollView inherits Rectangle {
 }
 
 export component Btn inherits Rectangle {
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        if (!root.disabled && root.tier >= Locks.top) {
+            root.clicked();
+        }
+    }
     in property <int> tier: 1;
     in property <string> text;
     in property <int> kind: 0;
@@ -186,7 +198,7 @@ export component Btn inherits Rectangle {
     border-width: 1px;
     border-color: kind == 1 ? Theme.brass : kind == 3 ? Theme.red.with-alpha(0.55) : Theme.line;
     background: kind == 1 ? (lit ? Theme.brass.brighter(0.2) : Theme.brass) : kind == 2 ? (lit ? Theme.warn.with-alpha(0.16) : Theme.panel) : kind == 3 ? (lit ? Theme.red.with-alpha(0.16) : Theme.panel) : lit ? Theme.panel2 : Theme.panel;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.on ? 120ms : 0ms; }
     opacity: disabled ? 0.5 : 1;
     ta := TouchArea {
         enabled: !root.disabled && root.tier >= Locks.top;
@@ -250,6 +262,16 @@ export component Btn inherits Rectangle {
 
 // components/ui/Toggle.svelte
 export component Toggle inherits Rectangle {
+    in property <string> label;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => {
+        if (!root.disabled && root.tier >= Locks.top) {
+            root.toggled();
+        }
+    }
     in property <int> tier: 1;
     in property <bool> checked;
     in property <bool> disabled;
@@ -259,7 +281,7 @@ export component Toggle inherits Rectangle {
     height: 20px;
     border-radius: 10px;
     background: checked ? Theme.teal : Theme.line-strong;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.on ? 120ms : 0ms; }
     TouchArea {
         enabled: !root.disabled;
         clicked => {
@@ -273,7 +295,7 @@ export component Toggle inherits Rectangle {
         height: 14px;
         border-radius: 7px;
         background: root.checked ? Theme.on-accent : Theme.mute;
-        animate x { duration: 120ms; }
+        animate x { duration: Motion.on ? 120ms : 0ms; }
     }
     fs := FocusScope {
         focus-on-click: false;
@@ -466,6 +488,14 @@ component SelectMenu inherits Rectangle {
 
 // components/ui/Select.svelte: a dropdown drawn in the theme's colours.
 export component Select inherits Rectangle {
+    accessible-role: combobox;
+    accessible-label: root.options[root.selected];
+    accessible-value: root.options[root.selected];
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.open();
+        }
+    }
     in property <int> tier: 1;
     in property <[string]> options;
     in property <int> selected;
@@ -591,6 +621,7 @@ export component TextField inherits Rectangle {
     border-color: ti.has-focus || root.changed ? Theme.brass : Theme.line;
     background: root.changed ? Theme.brass-bg : Theme.panel;
     ti := TextInput {
+        accessible-label: root.placeholder;
         enabled: root.tier >= Locks.top;
         x: 10px;
         width: parent.width - 20px;
@@ -789,6 +820,15 @@ export component Row inherits Rectangle {
 }
 
 export component IconButton inherits Rectangle {
+    // What it does, for a screen reader: the button draws only an icon.
+    in property <string> label;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.clicked();
+        }
+    }
     in property <int> tier: 1;
     in property <string> icon;
     in property <length> size: 18px;
@@ -841,6 +881,13 @@ export component IconButton inherits Rectangle {
 }
 
 export component LinkText inherits Rectangle {
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.clicked();
+        }
+    }
     in property <int> tier: 1;
     in property <string> text;
     callback clicked();

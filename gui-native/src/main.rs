@@ -49,9 +49,38 @@ mod update_flow;
 mod welcome;
 use themes::{T, THEMES};
 
+mod desktop;
+
 slint::include_modules!();
 
 const SYSTEM: usize = 1000;
+
+thread_local! {
+    /// What the desktop last asked for; dark until it answers.
+    static DESKTOP_DARK: Cell<bool> = const { Cell::new(true) };
+}
+
+/// The theme a saved choice stands for. "Match my system" is the pair its swatch draws.
+fn theme_for(index: usize, desktop_dark: bool) -> &'static T {
+    if index != SYSTEM {
+        return &THEMES[index];
+    }
+    let light = THEMES.iter().find(|t| t.id == "profiler-light");
+    light.filter(|_| !desktop_dark).unwrap_or(&THEMES[0])
+}
+
+fn follow_desktop(app: &App) {
+    let weak = app.as_weak();
+    desktop::watch(move |d| {
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            DESKTOP_DARK.set(d.dark);
+            a.global::<Motion>().set_on(!d.reduced_motion);
+            if THEME.with(Cell::get) == SYSTEM {
+                apply_theme(&a, theme_for(SYSTEM, d.dark));
+            }
+        });
+    });
+}
 
 const THUMB: (u32, u32) = (285, 428);
 
@@ -3653,7 +3682,7 @@ fn wire_settings(app: &App, home: &Path) {
     // The theme chosen last time.
     if let Some(i) = saved_theme(&native_file(home)) {
         THEME.with(|t| t.set(i));
-        apply_theme(app, if i == SYSTEM { &THEMES[0] } else { &THEMES[i] });
+        apply_theme(app, theme_for(i, DESKTOP_DARK.get()));
     }
     swatch_models(app);
     cache_models(app, home);
@@ -3704,14 +3733,7 @@ fn wire_settings(app: &App, home: &Path) {
         THEME.with(|t| t.set(id));
         save_theme(&theme_file, id);
         if let Some(a) = weak.upgrade() {
-            apply_theme(
-                &a,
-                if id == SYSTEM {
-                    &THEMES[0]
-                } else {
-                    &THEMES[id]
-                },
-            );
+            apply_theme(&a, theme_for(id, DESKTOP_DARK.get()));
             swatch_models(&a);
         }
     });
@@ -3862,6 +3884,7 @@ fn main() {
     }
     let app = App::new().expect("a window opens");
     wire_settings(&app, &home());
+    follow_desktop(&app);
     theme_from_env(&app);
     // For screenshots: EAX_NATIVE_SHOT=<screen>:<settings section> opens straight onto it.
     if let Ok(v) = std::env::var("EAX_NATIVE_SHOT") {
@@ -5250,6 +5273,121 @@ mod tests {
             [All, MyLibrary, Patched, Favorites].map(view_index),
             [0, 1, 2, 3]
         );
+    }
+
+    #[test]
+    fn match_my_system_follows_the_desktop_and_a_named_theme_does_not() {
+        use super::{theme_for, SYSTEM, THEMES};
+        assert_eq!(theme_for(SYSTEM, true).id, "brass");
+        assert_eq!(theme_for(SYSTEM, false).id, "profiler-light");
+        assert_eq!(theme_for(1, true).id, THEMES[1].id);
+        assert_eq!(theme_for(1, false).id, THEMES[1].id);
+    }
+
+    /// Presses Tab until `done`, for as many stops as a screen could have.
+    fn tab_until(app: &App, mut done: impl FnMut() -> bool) -> bool {
+        (0..80).any(|_| {
+            press(app, slint::platform::Key::Tab);
+            done()
+        })
+    }
+
+    fn press(app: &App, key: impl Into<slint::SharedString>) {
+        use slint::platform::WindowEvent;
+        let text = key.into();
+        app.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        app.window()
+            .dispatch_event(WindowEvent::KeyReleased { text });
+    }
+
+    #[test]
+    fn the_keyboard_reaches_a_row_of_the_editors_list_and_opens_it() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let row = |name: &str| EdListRow {
+            key: name.into(),
+            name: name.into(),
+            ..Default::default()
+        };
+        app.set_screen(2);
+        app.set_ed_phase(0);
+        app.set_ed_list_layout(true);
+        app.set_ed_list_rows(ModelRc::new(VecModel::from(vec![
+            row("First"),
+            row("Second"),
+        ])));
+        let opened = std::rc::Rc::new(RefCell::new(String::new()));
+        let o = opened.clone();
+        app.on_ed_open(move |key| *o.borrow_mut() = key.into());
+        // The list is one stop, labelled with the row the arrows are on.
+        assert!(tab_until(&app, || {
+            press(&app, slint::platform::Key::DownArrow);
+            list_is_on(&app, "Second")
+        }));
+        press(&app, slint::platform::Key::Return);
+        assert_eq!(*opened.borrow(), "Second");
+    }
+
+    #[test]
+    fn the_library_grid_is_named_by_the_game_the_arrows_are_on() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let card = |name: &str| Card {
+            name: name.into(),
+            ..Default::default()
+        };
+        app.set_rows(ModelRc::new(VecModel::from(vec![CardRow {
+            items: ModelRc::new(VecModel::from(vec![card("First"), card("Second")])),
+        }])));
+        assert!(tab_until(&app, || {
+            press(&app, slint::platform::Key::RightArrow);
+            list_is_on(&app, "Second")
+        }));
+    }
+
+    fn list_is_on(app: &App, label: &str) -> bool {
+        use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+        ElementHandle::find_by_accessible_label(app, label)
+            .any(|e| e.accessible_role() == Some(AccessibleRole::List))
+    }
+
+    #[test]
+    fn a_tools_row_can_be_ticked_from_the_keyboard_and_by_a_screen_reader() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let row = |name: &str| ManageRow {
+            name: name.into(),
+            can_tick: true,
+            has: true,
+            ..Default::default()
+        };
+        app.set_screen(5);
+        app.set_tools_tool(5);
+        app.set_mg_rows(ModelRc::new(VecModel::from(vec![
+            row("First"),
+            row("Second"),
+        ])));
+        let ticked = std::rc::Rc::new(RefCell::new(Vec::new()));
+        let t = ticked.clone();
+        app.on_mg_tick(move |i, on| t.borrow_mut().push((i, on)));
+        let boxes: Vec<_> =
+            ElementHandle::find_by_accessible_label(&app, "Select Second").collect();
+        assert_eq!(boxes.len(), 1);
+        assert_eq!(boxes[0].accessible_checked(), Some(false));
+        boxes[0].invoke_accessible_default_action();
+        assert_eq!(ticked.borrow().as_slice(), [(1, true)]);
+        ticked.borrow_mut().clear();
+        assert!(tab_until(&app, || {
+            press(&app, slint::platform::Key::DownArrow);
+            list_is_on(&app, "Second")
+        }));
+        press(&app, " ");
+        assert_eq!(ticked.borrow().as_slice(), [(1, true)]);
     }
 
     /// The star sits under the card's own hover area, which once took its clicks. Sweeps real pointer

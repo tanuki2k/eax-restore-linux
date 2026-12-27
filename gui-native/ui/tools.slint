@@ -1,6 +1,6 @@
 // A look-alike of screens/Tools.svelte: the tiles that open each tool. The tools' own tables come next.
 import { ListView } from "std-widgets.slint";
-import { Theme, Ico, Btn, Toggle, Select, TextField, Locks, Segmented, LinkText, ScrollView, ThemedBar } from "common.slint";
+import { Theme, Ico, Btn, Toggle, Select, TextField, Locks, Segmented, LinkText, ScrollView, ThemedBar, Motion, KeyRing } from "common.slint";
 
 export struct BulkRow {
     name: string,
@@ -52,6 +52,13 @@ struct ToolTile {
 
 // One tool: an icon, its name, a line about it, and the Open button along the bottom.
 component Tile inherits Rectangle {
+    accessible-role: button;
+    accessible-label: root.data.title;
+    accessible-action-default => {
+        if (true) {
+            root.open();
+        }
+    }
     in property <ToolTile> data;
     callback open();
     height: 232px;
@@ -111,7 +118,7 @@ component Tile inherits Rectangle {
         border-width: 2px;
         border-color: Theme.brass;
         opacity: ta.has-hover ? 1 : 0;
-        animate opacity { duration: 140ms; }
+        animate opacity { duration: Motion.on ? 140ms : 0ms; }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -123,6 +130,17 @@ component Tile inherits Rectangle {
 
 
 component Check inherits Rectangle {
+    in property <int> tier: 1;
+    in property <string> label;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => {
+        if (root.enabled && root.tier >= Locks.top) {
+            root.toggled();
+        }
+    }
     in property <bool> checked;
     in property <bool> enabled: true;
     callback toggled();
@@ -147,6 +165,21 @@ component Check inherits Rectangle {
             root.toggled();
         }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled && root.tier >= Locks.top;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.toggled();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 4px;
+        shown: fs.has-focus;
+    }
 }
 
 component Pill inherits Rectangle {
@@ -167,6 +200,13 @@ component Pill inherits Rectangle {
 
 // A column header that sorts: the arrow shows on the column in use.
 component SortHead inherits Rectangle {
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        if (Locks.top == 0) {
+            root.clicked();
+        }
+    }
     in property <string> text;
     in property <bool> active;
     in property <bool> descending;
@@ -188,10 +228,29 @@ component SortHead inherits Rectangle {
             root.clicked();
         }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: Locks.top == 0;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 4px;
+        shown: fs.has-focus;
+    }
 }
 
 component BulkRowView inherits Rectangle {
     in property <BulkRow> item;
+    in property <bool> kb;
+    accessible-role: list-item;
+    accessible-label: root.item.name;
+    background: root.kb ? Theme.text.with-alpha(0.06) : transparent;
     in property <int> mode;
     in property <bool> busy;
     in property <string> add-text;
@@ -216,6 +275,7 @@ component BulkRowView inherits Rectangle {
             if root.mode == 2: Rectangle {
                 width: 16px;
                 Check {
+                    label: "Select " + root.item.name;
                     checked: root.item.checked;
                     enabled: root.item.can-tick && !root.busy;
                     toggled => {
@@ -280,6 +340,30 @@ component BulkRowView inherits Rectangle {
                             color: del-ta.has-hover ? Theme.text : Theme.blue;
                             font-size: 12.5px;
                         }
+                        accessible-role: button;
+                        accessible-label: "Delete " + root.item.name + "'s log file";
+                        accessible-action-default => {
+                            if (!root.busy) {
+                                root.delete-logs();
+                            }
+                        }
+                        del-fs := FocusScope {
+                            focus-on-click: false;
+                            enabled: Locks.top == 0;
+                            key-pressed(e) => {
+                                if (e.text == " " || e.text == Key.Return) {
+                                    if (!root.busy) {
+                                        root.delete-logs();
+                                    }
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                        }
+                        KeyRing {
+                            radius: 3px;
+                            shown: del-fs.has-focus;
+                        }
                         del-ta := TouchArea {
                             mouse-cursor: pointer;
                             clicked => {
@@ -317,6 +401,7 @@ component BulkRowView inherits Rectangle {
             if root.mode == 0: Rectangle {
                 width: 76px;
                 Toggle {
+                    label: root.item.name;
                     x: parent.width - self.width;
                     y: (parent.height - self.height) / 2;
                     checked: root.item.on;
@@ -357,6 +442,10 @@ component BulkRowView inherits Rectangle {
 
 component ManageRowView inherits Rectangle {
     in property <ManageRow> item;
+    in property <bool> kb;
+    accessible-role: list-item;
+    accessible-label: root.item.name;
+    background: root.kb ? Theme.text.with-alpha(0.06) : transparent;
     in property <bool> busy;
     callback ticked(bool);
     callback uninstall();
@@ -374,6 +463,7 @@ component ManageRowView inherits Rectangle {
         Rectangle {
             width: 16px;
             Check {
+                label: "Select " + root.item.name;
                 checked: root.item.checked;
                 enabled: root.item.can-tick && !root.busy;
                 toggled => {
@@ -492,6 +582,19 @@ component ManagePage inherits HorizontalLayout {
     callback confirm();
     callback cancel();
     callback dismiss();
+    property <int> fr;
+    property <length> row-h: 62px;
+    property <int> page: max(1, Math.floor(mlist.height / root.row-h));
+    function clamp() {
+        root.fr = max(0, min(root.fr, root.rows.length - 1));
+    }
+    function reveal() {
+        if (root.fr * root.row-h < -mlist.content-y) {
+            mlist.content-y = -root.fr * root.row-h;
+        } else if ((root.fr + 1) * root.row-h > -mlist.content-y + mlist.height) {
+            mlist.content-y = -((root.fr + 1) * root.row-h - mlist.height);
+        }
+    }
     padding: 24px;
     padding-left: 28px;
     padding-right: 28px;
@@ -582,6 +685,7 @@ component ManagePage inherits HorizontalLayout {
                     Rectangle {
                         width: 16px;
                         Check {
+                            label: "Select all games";
                             y: (parent.height - self.height) / 2;
                             checked: root.all-ticked;
                             enabled: root.can-pick-all && !root.busy;
@@ -637,11 +741,51 @@ component ManagePage inherits HorizontalLayout {
                 }
 Rectangle {
     vertical-stretch: 1;
+    fs := FocusScope {
+            focus-on-click: false;
+            enabled: Locks.top == 0;
+            accessible-role: list;
+            accessible-label: root.rows.length == 0 ? "" : root.rows[min(root.fr, root.rows.length - 1)].name;
+            focus-gained => {
+                root.clamp();
+                root.reveal();
+            }
+            key-pressed(e) => {
+                if (root.rows.length == 0) {
+                    return reject;
+                }
+                root.clamp();
+                if (e.text == Key.UpArrow) {
+                    root.fr = root.fr - 1;
+                } else if (e.text == Key.DownArrow) {
+                    root.fr = root.fr + 1;
+                } else if (e.text == Key.PageUp) {
+                    root.fr = root.fr - root.page;
+                } else if (e.text == Key.PageDown) {
+                    root.fr = root.fr + root.page;
+                } else if (e.text == Key.Home) {
+                    root.fr = 0;
+                } else if (e.text == Key.End) {
+                    root.fr = root.rows.length - 1;
+                } else if (e.text == " " || e.text == Key.Return) {
+                    if (root.rows[root.fr].can-tick && !root.busy) {
+                        root.tick(root.fr, !root.rows[root.fr].checked);
+                    }
+                    return accept;
+                } else {
+                    return reject;
+                }
+                root.clamp();
+                root.reveal();
+                return accept;
+            }
+    }
     mlist :=                 ListView {
         vertical-scrollbar-policy: ScrollBarPolicy.always-off;
         width: parent.width;
         height: parent.height;
                         for item[i] in root.rows: ManageRowView {
+                            kb: fs.has-focus && i == root.fr;
                             item: item;
                             busy: root.busy;
                             ticked(on) => {
@@ -798,6 +942,9 @@ export component ToolsPage inherits Rectangle {
     callback bulk-pick-all(bool);
     callback bulk-switch-all-clicked();
     callback bulk-apply-clicked();
+    property <int> fr;
+    property <length> row-h: 56px;
+    property <int> page: 6;
     property <[ToolTile]> tiles: [
         { icon: "M4 6h16M4 12h10M4 18h14", title: "Sound logging", blurb: "Turn the sound log on or off for a game. It's mainly for bug reports." },
         { icon: "M12 4v10M8 10l4 4 4-4M5 19h14", title: "VC++ runtime", blurb: "Install the VC++ runtime into a game's prefix on its own, without the rest of the install." },
@@ -922,6 +1069,7 @@ export component ToolsPage inherits Rectangle {
                             if root.bulk-mode == 2: Rectangle {
                                 width: 16px;
                                 Check {
+                                    label: "Select all games";
                                     y: (parent.height - self.height) / 2;
                                     checked: root.bulk-all-ticked;
                                     enabled: root.bulk-can-pick-all && !root.bulk-busy;
@@ -979,11 +1127,70 @@ export component ToolsPage inherits Rectangle {
                         }
 Rectangle {
     vertical-stretch: 1;
+    fs := FocusScope {
+            focus-on-click: false;
+            enabled: Locks.top == 0;
+            accessible-role: list;
+            accessible-label: root.bulk-rows.length == 0 ? "" : root.bulk-rows[min(root.fr, root.bulk-rows.length - 1)].name;
+            function clamp() {
+                root.fr = max(0, min(root.fr, root.bulk-rows.length - 1));
+            }
+            function reveal() {
+                // shortcut: rows vary in height, so this scrolls by their average; measure each row if one gets lost.
+                root.row-h = blist.content-height / max(1, root.bulk-rows.length);
+                root.page = max(1, Math.floor(blist.height / max(1px, root.row-h)));
+                if (root.fr * root.row-h < -blist.content-y) {
+                    blist.content-y = -root.fr * root.row-h;
+                } else if ((root.fr + 1) * root.row-h > -blist.content-y + blist.height) {
+                    blist.content-y = -((root.fr + 1) * root.row-h - blist.height);
+                }
+            }
+            focus-gained => {
+                self.clamp();
+                self.reveal();
+            }
+            key-pressed(e) => {
+                if (root.bulk-rows.length == 0) {
+                    return reject;
+                }
+                self.clamp();
+                if (e.text == Key.UpArrow) {
+                    root.fr = root.fr - 1;
+                } else if (e.text == Key.DownArrow) {
+                    root.fr = root.fr + 1;
+                } else if (e.text == Key.PageUp) {
+                    root.fr = root.fr - root.page;
+                } else if (e.text == Key.PageDown) {
+                    root.fr = root.fr + root.page;
+                } else if (e.text == Key.Home) {
+                    root.fr = 0;
+                } else if (e.text == Key.End) {
+                    root.fr = root.bulk-rows.length - 1;
+                } else if (e.text == " " || e.text == Key.Return) {
+                    if (!root.bulk-busy) {
+                        if (root.bulk-mode == 2 && root.bulk-rows[root.fr].can-tick) {
+                            root.bulk-tick(root.fr, !root.bulk-rows[root.fr].checked);
+                        } else if (root.bulk-mode == 0 && root.bulk-rows[root.fr].can-flip) {
+                            root.bulk-flip(root.fr);
+                        } else if (root.bulk-mode == 1 && root.bulk-rows[root.fr].add-one) {
+                            root.bulk-add(root.fr);
+                        }
+                    }
+                    return accept;
+                } else {
+                    return reject;
+                }
+                self.clamp();
+                self.reveal();
+                return accept;
+            }
+    }
     blist :=                         ListView {
         vertical-scrollbar-policy: ScrollBarPolicy.always-off;
         width: parent.width;
         height: parent.height;
                                 for item[i] in root.bulk-rows: BulkRowView {
+                                    kb: fs.has-focus && i == root.fr;
                                     item: item;
                                     mode: root.bulk-mode;
                                     busy: root.bulk-busy;

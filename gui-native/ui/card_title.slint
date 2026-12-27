@@ -1,4 +1,4 @@
-import { Theme } from "common.slint";
+import { Theme, Motion } from "common.slint";
 
 // A card's name, cut with "…" at rest. While `active`, one that doesn't fit scrolls to its end, fades out, waits and
 // starts over.
@@ -21,7 +21,7 @@ export component CardTitle inherits Rectangle {
     property <duration> start;
     property <bool> running;
     // animation-tick() redraws every frame for as long as it is read, so it is only read while a long name is active.
-    property <float> t: active && running && over > 0px ? Math.mod((animation-tick() - start) / 1ms, gone + blank + fade-in) : 0;
+    property <float> t: Motion.on && active && running && over > 0px ? Math.mod((animation-tick() - start) / 1ms, gone + blank + fade-in) : 0;
 
     function restart() {
         start = animation-tick();

@@ -1,6 +1,6 @@
 // A look-alike of screens/Settings.svelte and the setting components it holds.
 import { AboutSlint } from "std-widgets.slint";
-import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row, KeyRing, Locks, LinkText, ScrollView } from "common.slint";
+import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row, KeyRing, Locks, LinkText, ScrollView, Motion } from "common.slint";
 
 export struct SettingRow {
     title: string,
@@ -117,6 +117,11 @@ component SwatchView inherits Rectangle {
         font-weight: 500;
         overflow: elide;
     }
+    accessible-role: button;
+    accessible-label: s.name;
+    accessible-action-default => {
+        root.clicked();
+    }
     fs := FocusScope {
         focus-on-click: false;
         enabled: Locks.top == 0;
@@ -135,6 +140,13 @@ component SwatchView inherits Rectangle {
 }
 
 component SideNav inherits Rectangle {
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.clicked();
+        }
+    }
     in property <int> tier: 1;
     in property <string> label;
     in property <string> icon;
@@ -359,7 +371,7 @@ component SupportCard inherits Rectangle {
         border-width: 2px;
         border-color: Theme.brass;
         opacity: ta.has-hover ? 1 : 0;
-        animate opacity { duration: 140ms; }
+        animate opacity { duration: Motion.on ? 140ms : 0ms; }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -553,6 +565,7 @@ export component SettingsPage inherits Rectangle {
                                     vertical-alignment: center;
                                 }
                                 Toggle {
+                                    label: s.label;
                                     checked: s.on;
                                     disabled: s.locked;
                                     toggled => {
@@ -893,6 +906,7 @@ export component SettingsPage inherits Rectangle {
                                 label: "Editor mode";
                                 hint: "Turns on the Profile editor page, a development tool for editing the compatibility database and contributing your changes to the project.";
                                 Toggle {
+                                    label: "Editor mode";
                                     checked: root.editor-on;
                                     toggled => {
                                         root.editor-toggled(!root.editor-on);
@@ -903,6 +917,7 @@ export component SettingsPage inherits Rectangle {
                                 label: "Use a local repository";
                                 hint: "Edit the profiles in your local eax-restore-linux repository instead of the ones the app downloads.";
                                 Toggle {
+                                    label: "Use a local repository";
                                     checked: root.use-clone;
                                     toggled => {
                                         root.use-clone = !root.use-clone;

@@ -6,7 +6,7 @@ import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
-import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar } from "common.slint";
+import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar, Motion } from "common.slint";
 import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
@@ -16,7 +16,7 @@ import { SubmitPage, SubRow, SubFinding, SubProg } from "submit.slint";
 import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
 import { CardTitle } from "card_title.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
-export { Theme } from "common.slint";
+export { Theme, Motion } from "common.slint";
 export { Preview, JsonLine, JsonPiece } from "preview.slint";
 import { Preview } from "preview.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
@@ -123,11 +123,18 @@ component CoverImage inherits Rectangle {
         source-clip-width: root.source.width;
         source-clip-height: root.hh;
         opacity: root.lit ? 1 : 0;
-        animate opacity { duration: 300ms; easing: ease-out; }
+        animate opacity { duration: Motion.on ? 300ms : 0ms; easing: ease-out; }
     }
 }
 
 component NavItem inherits Rectangle {
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.clicked();
+        }
+    }
     in property <int> tier: 0;
     in property <string> label;
     in property <string> icon;
@@ -138,7 +145,7 @@ component NavItem inherits Rectangle {
     border-radius: 8px;
     // Only the current page is filled; hover brightens the label and icon.
     background: active ? Theme.panel2 : transparent;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.on ? 120ms : 0ms; }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -181,6 +188,15 @@ component NavItem inherits Rectangle {
 }
 
 component Chip inherits Rectangle {
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.clicked();
+        }
+    }
+    accessible-checkable: true;
+    accessible-checked: root.on;
     in property <int> tier: 0;
     in property <string> label;
     in property <string> icon;
@@ -317,6 +333,16 @@ component SearchBox inherits Rectangle {
 }
 
 component ToggleButton inherits Rectangle {
+    in property <string> label;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.clicked();
+        }
+    }
+    accessible-checkable: true;
+    accessible-checked: root.on;
     in property <int> tier: 0;
     in property <string> icon;
     in property <bool> on;
@@ -548,8 +574,8 @@ component CardView inherits Rectangle {
         height: parent.height;
         border-radius: 10px;
         background: !root.show-frame ? transparent : root.card.attention ? Theme.warn : root.hot ? Theme.brass : Theme.line;
-        animate y { duration: 140ms; easing: ease-out; }
-        animate background { duration: 140ms; }
+        animate y { duration: Motion.on ? 140ms : 0ms; easing: ease-out; }
+        animate background { duration: Motion.on ? 140ms : 0ms; }
 
         face := Rectangle {
             x: 2px;
@@ -614,7 +640,7 @@ component CardView inherits Rectangle {
                 border-radius: 8px;
                 background: Theme.overlay;
                 opacity: root.hot || card.favourite ? 1 : 0;
-                animate opacity { duration: 160ms; }
+                animate opacity { duration: Motion.on ? 160ms : 0ms; }
                 Text {
                     text: card.favourite ? "★" : "☆";
                     color: card.favourite ? Theme.brass : Theme.mute;
@@ -832,7 +858,7 @@ component CardView inherits Rectangle {
             border-width: 2px;
             border-color: root.card.attention ? Theme.warn : Theme.brass;
             opacity: root.show-ring && root.hot ? 1 : 0;
-            animate opacity { duration: 140ms; }
+            animate opacity { duration: Motion.on ? 140ms : 0ms; }
         }
     }
 }
@@ -865,6 +891,13 @@ component LayerCell inherits Rectangle {
 // screenful, and Space or Enter opens the card. The list scrolls only as far as the card needs.
 // components/ui/FilterBar.svelte's button: the funnel, "Filters" and how many choices are off their default.
 component FiltersButton inherits Rectangle {
+    accessible-role: button;
+    accessible-label: "Filters";
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.clicked();
+        }
+    }
     in property <int> tier: 0;
     in property <int> active;
     in property <bool> open;
@@ -942,6 +975,13 @@ component FilterField inherits VerticalLayout {
 
 // components/ui/SortButton.svelte: a column header that sorts by its column, with an arrow on the one in use.
 component SortHead inherits Rectangle {
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.clicked();
+        }
+    }
     in property <int> tier: 0;
     in property <string> label;
     in property <bool> active;
@@ -1270,6 +1310,8 @@ component GameList inherits Rectangle {
         background: Theme.panel;
         clip: true;
         fs := FocusScope {
+            accessible-role: AccessibleRole.list;
+            accessible-label: root.rows.length == 0 ? "" : root.rows[min(root.fr, root.rows.length - 1)].name;
             focus-on-click: false;
             enabled: root.tier >= Locks.top;
             focus-gained => {
@@ -1442,13 +1484,24 @@ component EdListHeader inherits Rectangle {
 
 component EdListRowView inherits Rectangle {
     in property <EdListRow> item;
+    // The keyboard is on this row.
+    in property <bool> kb;
+    accessible-role: list-item;
+    accessible-label: root.item.name;
+    accessible-action-default => {
+        root.clicked(root.item.key);
+    }
     callback clicked(string);
     in property <int> cols;
     in property <bool> first;
     property <color> rate: item.rating == 0 ? Theme.teal : item.rating == 1 ? Theme.yellow : item.rating == 2 ? Theme.red : Theme.mute;
     property <string> rate-text: item.rating == 0 ? "Verified" : item.rating == 1 ? "Playable" : item.rating == 2 ? "Unsupported" : "Unknown";
     height: 45px;
-    background: ta.has-hover ? Theme.text.with-alpha(0.04) : transparent;
+    background: ta.has-hover || root.kb ? Theme.text.with-alpha(0.04) : transparent;
+    if root.kb: KeyRing {
+        radius: 4px;
+        shown: true;
+    }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -1609,6 +1662,19 @@ component EdGameList inherits Rectangle {
     callback sort-clicked(int);
     callback row-clicked(string);
     property <int> cols: (root.width - 56px) >= 1060px ? 2 : (root.width - 56px) >= 780px ? 1 : 0;
+    property <int> fr;
+    property <length> row-h: 45px;
+    property <int> page: max(1, Math.floor(edlist.height / root.row-h));
+    function clamp() {
+        root.fr = max(0, min(root.fr, root.rows.length - 1));
+    }
+    function reveal() {
+        if (root.fr * root.row-h < -edlist.content-y) {
+            edlist.content-y = -root.fr * root.row-h;
+        } else if ((root.fr + 1) * root.row-h > -edlist.content-y + edlist.height) {
+            edlist.content-y = -((root.fr + 1) * root.row-h - edlist.height);
+        }
+    }
     EdListHeader {
         x: 28px;
         y: 0px;
@@ -1632,6 +1698,43 @@ component EdGameList inherits Rectangle {
         border-color: Theme.line;
         background: Theme.panel;
         clip: true;
+        fs := FocusScope {
+            focus-on-click: false;
+            enabled: root.tier >= Locks.top;
+            accessible-role: AccessibleRole.list;
+            accessible-label: root.rows.length == 0 ? "" : root.rows[min(root.fr, root.rows.length - 1)].name;
+            focus-gained => {
+                root.clamp();
+                root.reveal();
+            }
+            key-pressed(e) => {
+                if (root.rows.length == 0) {
+                    return reject;
+                }
+                root.clamp();
+                if (e.text == Key.UpArrow) {
+                    root.fr = root.fr - 1;
+                } else if (e.text == Key.DownArrow) {
+                    root.fr = root.fr + 1;
+                } else if (e.text == Key.PageUp) {
+                    root.fr = root.fr - root.page;
+                } else if (e.text == Key.PageDown) {
+                    root.fr = root.fr + root.page;
+                } else if (e.text == Key.Home) {
+                    root.fr = 0;
+                } else if (e.text == Key.End) {
+                    root.fr = root.rows.length - 1;
+                } else if (e.text == " " || e.text == Key.Return) {
+                    root.row-clicked(root.rows[root.fr].key);
+                    return accept;
+                } else {
+                    return reject;
+                }
+                root.clamp();
+                root.reveal();
+                return accept;
+            }
+        }
         edlist := ListView {
             vertical-scrollbar-policy: ScrollBarPolicy.always-off;
             x: 1px;
@@ -1639,6 +1742,7 @@ component EdGameList inherits Rectangle {
             width: parent.width - 2px;
             height: parent.height - 2px;
             for it[i] in root.rows: EdListRowView {
+                kb: fs.has-focus && i == root.fr;
                 item: it;
                 cols: root.cols;
                 first: i == 0;
@@ -1686,6 +1790,8 @@ component CardGrid inherits Rectangle {
         }
     }
     fs := FocusScope {
+        accessible-role: AccessibleRole.list;
+        accessible-label: root.rows.length == 0 ? "" : root.rows[min(root.fr, root.rows.length - 1)].items[min(root.fc, root.rows[min(root.fr, root.rows.length - 1)].items.length - 1)].name;
         focus-on-click: false;
         enabled: root.tier >= Locks.top;
         focus-gained => {
@@ -1853,12 +1959,12 @@ export component App inherits Window {
     // below over 280ms and drops 16px on the way out. The overlay stays until the backdrop is gone.
     property <float> g-bd: root.g-open ? 1 : 0;
     animate g-bd {
-        duration: 180ms;
+        duration: Motion.on ? 180ms : 0ms;
         easing: ease-out;
     }
     property <float> g-t: root.g-open ? 1 : 0;
     animate g-t {
-        duration: root.g-open ? 280ms : 180ms;
+        duration: !Motion.on ? 0ms : root.g-open ? 280ms : 180ms;
         easing: cubic-bezier(0.215, 0.61, 0.355, 1);
     }
     property <length> filters-right: 900px;
@@ -2423,7 +2529,7 @@ export component App inherits Window {
     property <int> pulse-tick;
     Timer {
         interval: 40ms;
-        running: root.any-loading;
+        running: root.any-loading && Motion.on;
         triggered => {
             root.pulse-tick += 1;
             Pulse.v = 0.8 + 0.2 * Math.cos(root.pulse-tick * 40 / 2400 * 1turn);
@@ -2570,7 +2676,7 @@ export component App inherits Window {
                 // Drawn while it slides shut; gone after, so its buttons can't be reached by Tab.
                 visible: self.height > 0px;
                 height: root.upd-phase != 0 ? 46px : 0px;
-                animate height { duration: 220ms; easing: ease-in-out; }
+                animate height { duration: Motion.on ? 220ms : 0ms; easing: ease-in-out; }
                 phase: root.upd-phase;
                 label: root.upd-label;
                 small: root.upd-small;
@@ -2625,6 +2731,7 @@ export component App inherits Window {
                             }
                         }
                         IconButton {
+                            label: "Refresh";
                             tier: 0;
                             icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
                             y: (parent.height - self.height) / 2;
@@ -2634,6 +2741,7 @@ export component App inherits Window {
                             }
                         }
                         IconButton {
+                            label: "Add a game";
                             tier: 0;
                             icon: "M12 5v14M5 12h14";
                             y: (parent.height - self.height) / 2;
@@ -2704,6 +2812,7 @@ export component App inherits Window {
                         HorizontalLayout {
                             height: 34px;
                             ToggleButton {
+                                label: "Grid view";
                                 icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
                                 on: !root.list-layout;
                                 first: true;
@@ -2712,6 +2821,7 @@ export component App inherits Window {
                                 }
                             }
                             ToggleButton {
+                                label: "List view";
                                 icon: "M4 6h16M4 12h16M4 18h16";
                                 on: root.list-layout;
                                 clicked => {
@@ -2886,7 +2996,7 @@ export component App inherits Window {
                 Rectangle {
                     height: root.ed-banner-hidden ? 0px : 46px;
                     clip: true;
-                    animate height { duration: 220ms; easing: ease-in-out; }
+                    animate height { duration: Motion.on ? 220ms : 0ms; easing: ease-in-out; }
                     background: Theme.blue-bg;
                   banner-body := Rectangle {
                     y: parent.height - 46px;
@@ -2909,7 +3019,7 @@ export component App inherits Window {
                         }
                         Text {
                             horizontal-stretch: 1;
-                            text: "Changes here edit profiles in the compatibility database. Your installed games aren't touched.";
+                            text: "You're editing game profiles. Your installed games don't change.";
                             color: Theme.text;
                             font-size: 14px;
                             vertical-alignment: center;
@@ -2971,6 +3081,7 @@ export component App inherits Window {
                             }
                         }
                         IconButton {
+                            label: "Refresh";
                             tier: 0;
                             icon: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6";
                             y: (parent.height - self.height) / 2;
@@ -2980,6 +3091,7 @@ export component App inherits Window {
                             }
                         }
                         IconButton {
+                            label: "Add a game";
                             tier: 0;
                             icon: "M12 5v14M5 12h14";
                             y: (parent.height - self.height) / 2;
@@ -3037,6 +3149,7 @@ export component App inherits Window {
                         HorizontalLayout {
                             height: 34px;
                             ToggleButton {
+                                label: "Grid view";
                                 icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
                                 on: !root.ed-list-layout;
                                 first: true;
@@ -3045,6 +3158,7 @@ export component App inherits Window {
                                 }
                             }
                             ToggleButton {
+                                label: "List view";
                                 icon: "M4 6h16M4 12h16M4 18h16";
                                 on: root.ed-list-layout;
                                 clicked => {

@@ -150,7 +150,7 @@ export component SubmitPage inherits Rectangle {
                 padding-right: 28px;
                 Text {
                     horizontal-stretch: 1;
-                    text: "Send to the project";
+                    text: "Send to project";
                     color: Theme.text;
                     font-size: 20px;
                     font-weight: 600;
@@ -213,7 +213,7 @@ export component SubmitPage inherits Rectangle {
                             font-size: 13px;
                         }
                         if !root.loading && root.rows.length == 0: Text {
-                            text: "No profiles have changed since the project's copy.";
+                            text: "Your profiles match the project's, so there's nothing to send.";
                             color: Theme.mute;
                             font-size: 13px;
                             wrap: word-wrap;
@@ -283,7 +283,7 @@ export component SubmitPage inherits Rectangle {
                         if root.findings.length > 0: VerticalLayout {
                             spacing: 8px;
                             Text {
-                                text: "These look like they came from your computer";
+                                text: "These may be personal details from your computer";
                                 color: Theme.warn;
                                 font-size: 13px;
                                 font-weight: 600;

@@ -1,6 +1,6 @@
 // A look-alike of screens/EditorGame.svelte and components/form/*: one profile open for editing. The rows each tab shows
 // are built in Rust (ed_form.rs) from the profile's JSON; this file only draws them and reports what was typed.
-import { Theme, Ico, RatingIcon, Tip, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented, ScrollView } from "common.slint";
+import { Theme, Ico, RatingIcon, Tip, Select, Btn, IconButton, TextField, TextArea, LinkText, Toggle, Segmented, ScrollView, Motion } from "common.slint";
 
 import { Preview, PreviewPanel } from "preview.slint";
 
@@ -254,7 +254,7 @@ export component PcgwDialog inherits Rectangle {
                                     x: 0px;
                                     width: parent.width - 2px;
                                     horizontal-alignment: right;
-                                    text: r.state == 1 ? "Already the same" : "Nothing listed";
+                                    text: r.state == 1 ? "No change" : "Nothing listed";
                                     color: Theme.dim;
                                     font-size: 13px;
                                     vertical-alignment: center;
@@ -654,6 +654,7 @@ component FormRowView inherits Rectangle {
                     }
                 }
                 if (root.r.cols == 2 || root.r.cols == 4) && !(root.r.index == 0 && root.r.last): IconButton {
+                    label: "Move up";
                     icon: "M12 19V5M6 11l6-6 6 6";
                     size: 15px;
                     opacity: root.r.index == 0 ? 0.35 : 1;
@@ -664,6 +665,7 @@ component FormRowView inherits Rectangle {
                     }
                 }
                 if (root.r.cols == 2 || root.r.cols == 4) && !(root.r.index == 0 && root.r.last): IconButton {
+                    label: "Move down";
                     icon: "M12 5v14M6 13l6 6 6-6";
                     size: 15px;
                     opacity: root.r.last ? 0.35 : 1;
@@ -674,6 +676,7 @@ component FormRowView inherits Rectangle {
                     }
                 }
                 IconButton {
+                    label: "Remove";
                     icon: "M6 6l12 12M18 6L6 18";
                     size: 15px;
                     clicked => {
@@ -791,6 +794,7 @@ component FormRowView inherits Rectangle {
         if root.r.kind == 7: HorizontalLayout {
             spacing: 12px;
             Toggle {
+                label: root.r.label;
                 y: 2px;
                 checked: root.r.value != "";
                 opacity: root.r.placeholder == "disabled" ? 0.45 : 1;
@@ -1117,6 +1121,7 @@ component FormRowView inherits Rectangle {
                         HorizontalLayout {
                             spacing: 6px;
                             if root.r.value2 != "" && root.r.error == "": IconButton {
+                                label: "Open the link";
                                 icon: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5";
                                 size: 15px;
                                 clicked => {
@@ -1124,6 +1129,7 @@ component FormRowView inherits Rectangle {
                                 }
                             }
                             if !(root.r.index == 0 && root.r.last): IconButton {
+                                label: "Move up";
                                 icon: "M12 19V5M6 11l6-6 6 6";
                                 size: 15px;
                                 opacity: root.r.index == 0 ? 0.35 : 1;
@@ -1134,6 +1140,7 @@ component FormRowView inherits Rectangle {
                                 }
                             }
                             if !(root.r.index == 0 && root.r.last): IconButton {
+                                label: "Move down";
                                 icon: "M12 5v14M6 13l6 6 6-6";
                                 size: 15px;
                                 opacity: root.r.last ? 0.35 : 1;
@@ -1144,6 +1151,7 @@ component FormRowView inherits Rectangle {
                                 }
                             }
                             IconButton {
+                                label: "Remove";
                                 icon: "M6 6l12 12M18 6L6 18";
                                 size: 15px;
                                 clicked => {
@@ -1319,6 +1327,7 @@ component FormRowView inherits Rectangle {
                     }
                 }
                 if !(root.r.index == 0 && root.r.last): IconButton {
+                    label: "Move up";
                     icon: "M12 19V5M6 11l6-6 6 6";
                     size: 15px;
                     opacity: root.r.index == 0 ? 0.35 : 1;
@@ -1329,6 +1338,7 @@ component FormRowView inherits Rectangle {
                     }
                 }
                 if !(root.r.index == 0 && root.r.last): IconButton {
+                    label: "Move down";
                     icon: "M12 5v14M6 13l6 6 6-6";
                     size: 15px;
                     opacity: root.r.last ? 0.35 : 1;
@@ -1339,6 +1349,7 @@ component FormRowView inherits Rectangle {
                     }
                 }
                 IconButton {
+                    label: "Remove";
                     icon: "M6 6l12 12M18 6L6 18";
                     size: 15px;
                     clicked => {
@@ -1433,6 +1444,7 @@ component FormRowView inherits Rectangle {
             HorizontalLayout {
                 spacing: 10px;
                 Toggle {
+                    label: root.r.label;
                     y: 2px;
                     checked: root.r.value != "";
                     toggled => {
@@ -1470,6 +1482,7 @@ component FormRowView inherits Rectangle {
                     }
                 }
                 IconButton {
+                    label: "Move up";
                     icon: "M12 19V5M6 11l6-6 6 6";
                     size: 15px;
                     opacity: root.r.index == 0 ? 0.35 : 1;
@@ -1480,6 +1493,7 @@ component FormRowView inherits Rectangle {
                     }
                 }
                 IconButton {
+                    label: "Move down";
                     icon: "M12 5v14M6 13l6 6 6-6";
                     size: 15px;
                     opacity: root.r.last ? 0.35 : 1;
@@ -1594,6 +1608,7 @@ component FormRowView inherits Rectangle {
                         }
                     }
                     IconButton {
+                        label: "Remove";
                         icon: "M6 6l12 12M18 6L6 18";
                         size: 15px;
                         clicked => {
@@ -1695,7 +1710,7 @@ component FormRowView inherits Rectangle {
         border-color: Theme.brass;
         background: Theme.brass.with-alpha(0.14);
         opacity: 0.9;
-        animate opacity { duration: 600ms; }
+        animate opacity { duration: Motion.on ? 600ms : 0ms; }
     }
 }
 
@@ -1742,7 +1757,7 @@ export component DiscardDialog inherits EdModal {
     VerticalLayout {
         spacing: 14px;
         Text {
-            text: "Throw away every change since the last save?";
+            text: "Discard your unsaved changes?";
             color: Theme.text;
             font-size: 17px;
             font-weight: 600;
@@ -1752,14 +1767,14 @@ export component DiscardDialog inherits EdModal {
             spacing: 8px;
             alignment: end;
             Btn {
-                text: "Keep it";
+                text: "Keep editing";
                 clicked => {
                     root.cancel();
                 }
             }
             Btn {
                 kind: 3;
-                text: "Throw them away";
+                text: "Discard changes";
                 clicked => {
                     root.confirm();
                 }
@@ -1850,7 +1865,7 @@ export component LeaveDialog inherits EdModal {
     VerticalLayout {
         spacing: 14px;
         Text {
-            text: "This profile has changes that haven't been saved.";
+            text: "Save your changes before leaving?";
             color: Theme.text;
             font-size: 17px;
             font-weight: 600;
@@ -1860,7 +1875,7 @@ export component LeaveDialog inherits EdModal {
             spacing: 8px;
             alignment: end;
             Btn {
-                text: "Stay";
+                text: "Keep editing";
                 clicked => {
                     root.cancel();
                 }
@@ -2050,7 +2065,7 @@ export component AddDialog inherits EdModal {
             }
             LinkText {
                 width: 90px;
-                text: "Leave it out";
+                text: "Don't fill it in";
                 clicked => {
                     root.clear();
                 }
@@ -2087,7 +2102,7 @@ export component AddDialog inherits EdModal {
             }
         }
         Text {
-            text: "Lowercase letters, numbers and dashes.";
+            text: "Use lowercase letters, numbers and dashes.";
             color: Theme.mute;
             font-size: 12.5px;
         }
@@ -2108,7 +2123,7 @@ export component AddDialog inherits EdModal {
             }
             Btn {
                 kind: 1;
-                text: "Create";
+                text: "Create profile";
                 disabled: root.name == "" || root.id == "" || root.busy;
                 clicked => {
                     root.create();
@@ -2139,13 +2154,13 @@ export component DeleteDialog inherits EdModal {
             wrap: word-wrap;
         }
         if root.step == 1: Text {
-            text: "This deletes " + root.path + " from your game files. If git tracks the file you can get it back from there. If it doesn't, it is gone for good.";
+            text: "This deletes " + root.path + ". You can only get it back if git tracks it.";
             color: Theme.mute;
             font-size: 14px;
             wrap: word-wrap;
         }
         if root.step == 2: Text {
-            text: "If this game is already in the built database, it stays there until you rebuild the database.";
+            text: "If the game is already in the database, it stays there until you rebuild.";
             color: Theme.mute;
             font-size: 14px;
             wrap: word-wrap;
@@ -2201,14 +2216,14 @@ export component DeleteDialog inherits EdModal {
             }
             if root.step == 1: Btn {
                 kind: 3;
-                text: "I want to delete this profile";
+                text: "Continue";
                 clicked => {
                     root.step = 2;
                 }
             }
             if root.step == 2: Btn {
                 kind: 3;
-                text: "I understand it will be deleted";
+                text: "I understand, continue";
                 clicked => {
                     root.step = 3;
                 }
@@ -2225,7 +2240,7 @@ export component DeleteDialog inherits EdModal {
     }
 }
 
-/// What writing the file would change, as the web's "Write these changes?" shows it.
+/// What writing the file would change, as the web's "Save these changes?" shows it.
 export component WriteDialog inherits EdModal {
     in property <bool> same;
     in property <bool> new-file;
@@ -2246,7 +2261,7 @@ export component WriteDialog inherits EdModal {
                 horizontal-stretch: 1;
                 spacing: 2px;
                 Text {
-                    text: "Write these changes?";
+                    text: "Save these changes?";
                     color: Theme.text;
                     font-size: 17px;
                     font-weight: 600;
@@ -2330,7 +2345,7 @@ export component WriteDialog inherits EdModal {
             }
             Btn {
                 kind: 1;
-                text: root.busy ? "Writing…" : "Write file";
+                text: root.busy ? "Saving…" : "Save file";
                 disabled: root.busy;
                 clicked => {
                     root.write();
@@ -2398,7 +2413,7 @@ export component EditorFootBar inherits VerticalLayout {
             Btn {
                 y: (parent.height - self.height) / 2;
                 kind: root.changed > 0 && !root.stale ? 1 : 0;
-                text: "Submit changes";
+                text: "Send changes";
                 hint: root.submit-disabled ? "Save your changes first." : "";
                 disabled: root.submit-disabled;
                 clicked => {
@@ -2494,6 +2509,7 @@ export component EditorFormPage inherits Rectangle {
                 padding-right: 28px;
                 spacing: 12px;
                 IconButton {
+                    label: "Back";
                     y: (parent.height - self.height) / 2;
                     icon: "M15 5l-7 7 7 7";
                     clicked => {
@@ -2541,7 +2557,7 @@ export component EditorFormPage inherits Rectangle {
                 }
                 if root.dirty: Btn {
                     y: (parent.height - self.height) / 2;
-                    text: "Discard";
+                    text: "Discard changes";
                     clicked => {
                         root.dialog = 2;
                     }
@@ -2565,7 +2581,7 @@ export component EditorFormPage inherits Rectangle {
                 }
                 if !root.draft: Btn {
                     y: (parent.height - self.height) / 2;
-                    text: "Submit";
+                    text: "Send";
                     hint: root.loaded && root.dirty ? "Save your changes first." : "";
                     disabled: !root.loaded || root.dirty;
                     clicked => {
@@ -2749,7 +2765,7 @@ export component EditorFormPage inherits Rectangle {
                         spacing: 16px;
                         Text {
                             horizontal-stretch: 1;
-                            text: root.move-disabled ? "Write your changes to the file first, or they'll be lost." : "Drafts are kept, but players never get them.";
+                            text: root.move-disabled ? "Save your changes first, or you'll lose them." : "Drafts are kept, but users never get them.";
                             color: Theme.mute;
                             font-size: 12.5px;
                             vertical-alignment: center;

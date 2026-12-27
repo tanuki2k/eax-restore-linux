@@ -1,6 +1,6 @@
 // A look-alike of screens/GameDetail.svelte, GameHero.svelte and AboutCard.svelte. So far: the
 // header, the hero with its facts, the tab row, and the Overview and Sources tabs.
-import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing, Locks, LinkText, ScrollView } from "common.slint";
+import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing, Locks, LinkText, ScrollView, Motion } from "common.slint";
 
 // One line of the hero's facts: its label, its value, a quieter note after the value, and the
 // rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
@@ -148,6 +148,12 @@ export component TabBar inherits Rectangle {
             width: row.preferred-width;
             height: 41px;
             property <bool> on: t.id == root.active;
+            accessible-role: AccessibleRole.tab;
+            accessible-label: t.label;
+            accessible-item-selected: tab.on;
+            accessible-action-default => {
+                root.picked(t.id);
+            }
             Rectangle {
                 y: parent.height - 2px;
                 height: 2px;
@@ -320,7 +326,7 @@ export component Hero inherits Rectangle {
                     width: parent.width;
                     height: 32px;
                     opacity: cover-hover.has-hover || pill-ta.has-hover || pill-fs.has-focus ? 1 : 0;
-                    animate opacity { duration: 160ms; }
+                    animate opacity { duration: Motion.on ? 160ms : 0ms; }
                     HorizontalLayout {
                         alignment: center;
                         Rectangle {
@@ -328,6 +334,11 @@ export component Hero inherits Rectangle {
                             border-radius: 16px;
                             border-width: 1px;
                             border-color: root.preview ? Theme.brass-line : Theme.line-strong;
+                            accessible-role: button;
+                            accessible-label: "Change cover";
+                            accessible-action-default => {
+                                root.cover-clicked();
+                            }
                             background: Theme.overlay.with-alpha(0.92);
                             HorizontalLayout {
                                 padding-left: root.preview ? 11px : 14px;
@@ -382,7 +393,7 @@ export component Hero inherits Rectangle {
                     border-radius: 8px;
                     background: Theme.overlay;
                     opacity: root.star-on || cover-hover.has-hover || star-ta.has-hover ? (root.star-enabled || root.star-on ? 1 : 0.3) : 0;
-                    animate opacity { duration: 160ms; }
+                    animate opacity { duration: Motion.on ? 160ms : 0ms; }
                     Text {
                         text: root.star-on ? "★" : "☆";
                         color: root.star-on ? Theme.brass : Theme.mute;
@@ -843,6 +854,7 @@ component SettingView inherits VerticalLayout {
             width: sw.width;
             opacity: root.item.tickable && !root.busy ? 1 : 0.45;
             sw := Toggle {
+                label: root.item.title;
                 checked: root.item.ticked;
                 toggled => {
                     if (root.item.tickable && !root.busy) {
@@ -1379,7 +1391,7 @@ export component RunPage inherits Rectangle {
                                         x: 0px;
                                         width: parent.width * root.progress;
                                         background: Theme.brass;
-                                        animate width { duration: 200ms; }
+                                        animate width { duration: Motion.on ? 200ms : 0ms; }
                                     }
                                 }
                                 StepList {
@@ -1634,6 +1646,16 @@ component GoodToKnow inherits Card {
 
 // A checkbox, drawn in the app's colours.
 component Check inherits Rectangle {
+    in property <string> label;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => {
+        if (root.tier >= Locks.top) {
+            root.toggled();
+        }
+    }
     in property <int> tier: 1;
     in property <bool> checked;
     callback toggled();
@@ -1805,6 +1827,7 @@ export component UninstallPage inherits Rectangle {
                                     first: false;
                                     label: o.label;
                                     Check {
+                                        label: o.label;
                                         checked: o.on;
                                         toggled => {
                                             root.option-toggled(o.id, !o.on);
@@ -1909,6 +1932,7 @@ export component ReviewPage inherits Rectangle {
                     horizontal-stretch: 1;
                 }
                 IconButton {
+                    label: "Close";
                     icon: "M6 6l12 12M18 6L6 18";
                     y: (parent.height - self.height) / 2;
                     clicked => {
@@ -2275,6 +2299,7 @@ export component GamePage inherits Rectangle {
                 padding-right: 28px;
                 alignment: end;
                 IconButton {
+                    label: "Close";
                     icon: "M6 6l12 12M18 6L6 18";
                     y: (parent.height - self.height) / 2;
                     clicked => {
@@ -2445,6 +2470,7 @@ export component GamePage inherits Rectangle {
                                         hint: "The sound log, dsoal.log, is written to the game's folder each time the game starts. It's mainly for bug reports.";
                                         hint-longest: "The sound log, dsoal.log, is written to the game's folder each time the game starts. It's mainly for bug reports.";
                                         Toggle {
+                                            label: "Sound log";
                                             opacity: root.busy ? 0.45 : 1;
                                             checked: root.sound-log == 1;
                                             toggled => {
@@ -2717,7 +2743,7 @@ component CoverTile inherits Rectangle {
     init => {
         self.opacity = 1;
     }
-    animate opacity { duration: 220ms; easing: ease-out; }
+    animate opacity { duration: Motion.on ? 220ms : 0ms; easing: ease-out; }
     ta := TouchArea {
         enabled: !root.disabled;
         mouse-cursor: pointer;
@@ -2792,7 +2818,7 @@ component CoverGhost inherits Rectangle {
     border-radius: 6px;
     // The text colour, faded: the panel shades sit too close together for a pulse to show.
     background: Theme.mute;
-    opacity: 0.05 + 0.1 * (0.5 + 0.5 * Math.sin((animation-tick() / 3200ms - root.lag) * 1turn));
+    opacity: Motion.on ? 0.05 + 0.1 * (0.5 + 0.5 * Math.sin((animation-tick() / 3200ms - root.lag) * 1turn)) : 0.1;
 }
 
 // components/form/CoverPicker.svelte: SteamGridDB's best-rated tall covers for the game, to choose from, or the
