@@ -66,7 +66,7 @@ How well EAX works with the script. Leave it out until someone has played the ga
 
 | Value | Meaning |
 | --- | --- |
-| `"verified"` | Checked on a real install, and EAX works without problems. |
+| `"verified"` | Verified on a real install, and EAX works without problems. |
 | `"playable"` | EAX works with the script, but something sounds wrong with it restored that sounds right without it. Say what in [`eax.problem`](#eaxproblem). |
 | `"unsupported"` | The script can't restore EAX on this build: a remaster that never had EAX, or an update removed it and no rollback brings it back. Say why in `eax.problem`. The install stops. |
 
@@ -126,17 +126,17 @@ Thief Gold and Thief II are an example. Their `eax.api` is `"directsound3d"`, bu
 
 Steam only. The exact `BetaKey` name of a beta branch that restores EAX on this store's build (right-click the game, then Properties → Betas). Set it only when the store's rollback steps name such a branch.
 
-It also tells the install that the current build has no EAX: the install waits until the game is on the branch, and the profile shows how to get there. With it, the install can tell whether the player's Steam manifest already has the branch selected.
+It also tells the install that the current build has no EAX: the install waits until the game is on the branch, and the profile shows how to get there. With it, the install can tell whether the user's Steam manifest already has the branch selected.
 
 ### `stores.*.rollback_builds`
 
 GOG only. The build IDs that keep EAX, as the `buildId` in the game folder's `goggame-<id>.info`. GOG Galaxy and Heroic can roll a game back to one of them. List every such build GOG still offers. GOG's builds list for a game is at `https://content-system.gog.com/products/<id>/os/windows/builds?generation=2`.
 
-Like `beta_branch` on Steam, it tells the install that the current build has no EAX, and lets it see that the player has already rolled back. When the install's `goggame-<id>.info` has no `buildId`, the install can't tell, so it warns and asks.
+Like `beta_branch` on Steam, it tells the install that the current build has no EAX, and lets it see that the user has already rolled back. When the install's `goggame-<id>.info` has no `buildId`, the install can't tell, so it warns and asks.
 
 ### `stores.*.rollback_version`
 
-GOG only. The version to go back to, written as the launcher's version list shows it. When several builds share a name, add the date: Star Wars: Knights of the Old Republic II has three builds called 1.0b, so its entry is `1.0b · 2019-05-29`, copied from Irori's list. The install says "Roll <game> back to version …" ahead of the steps on every launcher, so a player on Faugus or Lutris still learns which version they need.
+GOG only. The version to go back to, written as the launcher's version list shows it. When several builds share a name, add the date: Star Wars: Knights of the Old Republic II has three builds called 1.0b, so its entry is `1.0b · 2019-05-29`, copied from Irori's list. The install says "Roll <game> back to version …" ahead of the steps on every launcher, so a user on Faugus or Lutris still learns which version they need.
 
 It is display text. The install checks the build against `rollback_builds`, never this field. Irori's `installed.json` has no date, so the date comes from you.
 
@@ -182,7 +182,7 @@ A few rules apply:
 
 * A game that isn't an Enhanced Edition, remaster or remake never mentions one. That goes for `store_details`, `notes` and every other field, even to say it isn't one. Only the Enhanced Edition's or remaster's own `notes` may point back to the classic ("If you also own the classic...").
 * The exception is a store that sells them together. Its `store_details` may name everything in the bundle, remaster included: "DOOM 3 is sold as a bundle with Resurrection of Evil and DOOM 3: BFG Edition."
-* If a fact applies to more than one store, repeat the text in each store's block. Write each copy so it stands on its own and never refers to "the other store" or "the Steam version", because a player only sees one store's block.
+* If a fact applies to more than one store, repeat the text in each store's block. Write each copy so it stands on its own and never refers to "the other store" or "the Steam version", because a user only sees one store's block.
 * Don't name the script's own parts (DSOAL, OpenAL Soft) or talk about "paths" or "intercepting". State the fact and let the script say what it will use. A `problem` may name DSOAL when the problem is something that goes wrong with it.
 
 ### `stores.*.patches`
@@ -257,11 +257,11 @@ For a game with quiet reverb that's `{ "reverb": { "boost": "6" } }`. Listen for
 
 ### `install.alsoft_verified`
 
-Set it to `true` once the `alsoft_ini` values are checked on a real install. Without it they count as unverified and are treated like an unverified setting: hidden unless `EAX_RESTORE_UNVERIFIED_SETTINGS=1`, and tagged "(unverified)" when shown.
+Set it to `true` once the `alsoft_ini` values are verified on a real install. Without it they count as unverified and are treated like an unverified setting: hidden unless `EAX_RESTORE_UNVERIFIED_SETTINGS=1`, and tagged "(unverified)" when shown.
 
 ## `game_config`
 
-Changes to the game's own config files, or to its registry settings, offered in the Game Settings step. The player sees each file, each setting and its current and new values, and confirms. Uninstall puts the original values back and leaves alone anything the player has changed since.
+Changes to the game's own config files, or to its registry settings, offered in the Game Settings step. The user sees each file, each setting and its current and new values, and confirms. Uninstall puts the original values back and leaves alone anything the user has changed since.
 
 ### `game_config.files`
 
@@ -279,7 +279,7 @@ The config files, each keyed by file name. A file has the fields below.
 | `"quoted_pairs"` | `"key" "value"` lines, both in quotes | Shogo's `autoexec.cfg` |
 | `"xml_attributes"` | A tag with its attributes in double quotes on one line, like `<Sound UseEAX="1" />`. The section is the tag's name and the key an attribute's name. The script only changes a tag the file already has, and adds the attribute to that tag if it isn't there. | Hitman: Codename 47's `Hitman.cfg` |
 | `"binary_offset"` | A binary file with no key names. The key is a byte position counted from 0 (decimal, or hex like `0x1b2`) and the value is that byte as a number from 0 to 255. The script only changes a byte the file already has. | Messiah's `Messiah.cfg` |
-| `"binary_text"` | A binary file that stores text as a 4-byte length followed by the characters. The key is the hex bytes just before that length, like `0000803f`, and the value is the new text, up to 64 characters of letters, digits, spaces and `. _ ( ) -`. The text can change length, and the script fixes the length in front of it. It uses the first match with a length of 1 to 64 and printable text after it, and only changes text the file already has. A key like `0000803f+46` is instead the single byte that many bytes past the end of that text, with a value from 0 to 255, for settings stored after a text that can change length. Pick bytes that don't change with the player's other options. | Freedom Force's `options.dat` |
+| `"binary_text"` | A binary file that stores text as a 4-byte length followed by the characters. The key is the hex bytes just before that length, like `0000803f`, and the value is the new text, up to 64 characters of letters, digits, spaces and `. _ ( ) -`. The text can change length, and the script fixes the length in front of it. It uses the first match with a length of 1 to 64 and printable text after it, and only changes text the file already has. A key like `0000803f+46` is instead the single byte that many bytes past the end of that text, with a value from 0 to 255, for settings stored after a text that can change length. Pick bytes that don't change with the user's other options. | Freedom Force's `options.dat` |
 | `"binary_switches"` | A binary file of named on/off settings. The key is the setting's name. The script can only switch a setting the file already has, so the values are `"0"` or `"1"`. | F.E.A.R.'s `Profile000.gdb` |
 | `"registry"` | For a game that keeps its options in the registry | Descent 3 |
 
@@ -314,7 +314,7 @@ What to do when the file doesn't exist.
 
 | Value | What happens |
 | --- | --- |
-| Omitted | For files the game writes on first launch. The script asks the player to launch the game once, then looks again. |
+| Omitted | For files the game writes on first launch. The script asks the user to launch the game once, then looks again. |
 | `"skip"` | For files only some builds have. NewDark's `cam_ext.cfg` isn't in the stock Steam Thief games, for instance. Only that file's part of a setting is left out, and the Game Settings step and the closing summary say so ("left out: Thief Gold has no cam_ext.cfg"). |
 | `"create"` | Creates the file in the first location whose folder exists, like Quake 4's `autoexec.cfg`. |
 
@@ -324,11 +324,11 @@ Optional. The name of a file the game keeps next to this config file while it ru
 
 ### `game_config.audio_settings`
 
-Settings that turn on EAX and 3D sound, or make them sound right, so the player doesn't have to. They're confirmed together with one prompt that defaults to yes.
+Settings that turn on EAX and 3D sound, or make them sound right, so the user doesn't have to. They're confirmed together with one prompt that defaults to yes.
 
 ### `game_config.optional_settings`
 
-Quality-of-life settings that EAX doesn't need, like Quake 4's low-resolution textures fix. They're offered separately, and the player picks which to apply.
+Quality-of-life settings that EAX doesn't need, like Quake 4's low-resolution textures fix. They're offered separately, and the user picks which to apply.
 
 ### A setting
 
@@ -336,7 +336,7 @@ Each entry in `audio_settings` and `optional_settings` has the fields below.
 
 #### `title` and `reason`
 
-The `title` starts with Enable, Fix, Remove or Raise, followed by the result the player gets, like `"Enable EAX"`. Reuse the same title for the same result across games. It can be at most 60 characters.
+The `title` starts with Enable, Fix, Remove or Raise, followed by the result the user gets, like `"Enable EAX"`. Reuse the same title for the same result across games. It can be at most 60 characters.
 
 The `reason` is one or two short sentences. It starts with the game's name and says what the game does out of the box. It doesn't repeat the settings that the rows beneath it already show.
 
@@ -350,7 +350,7 @@ Two kinds of setting have fixed wording instead, and the reason never says what 
 | Pro Logic (`"matrix"`) | `"Enable Pro Logic surround sound"` | `"Sets Quake 4's mixer to Pro Logic surround sound."` |
 | 4.0, 5.1, 7.1 | `"Enable 4.0 surround sound"`, `"Enable 5.1 surround sound"`, `"Enable 7.1 surround sound"` | `"Sets Quake 4's mixer to 5.1 surround sound."` |
 
-Use the game's own word instead of "mixer" where it has one, and a bare apostrophe after a name ending in "s" ("Neverwinter Nights' mixer"). A Pro Logic setting also needs the `follow_up` `"Don't forget to set your AV receiver or Soundbar to Dolby Pro Logic."`. An EAX reason may add one more sentence for something the player would be surprised by, like the game having no sound without the change. An expansion with its own setting inside another game's entry keeps its name in the title: `"Enable EAX in Resurrection of Evil"`.
+Use the game's own word instead of "mixer" where it has one, and a bare apostrophe after a name ending in "s" ("Neverwinter Nights' mixer"). A Pro Logic setting also needs the `follow_up` `"Don't forget to set your AV receiver or Soundbar to Dolby Pro Logic."`. An EAX reason may add one more sentence for something the user would be surprised by, like the game having no sound without the change. An expansion with its own setting inside another game's entry keeps its name in the title: `"Enable EAX in Resurrection of Evil"`.
 
 #### `changes`
 
@@ -381,17 +381,17 @@ If a setting depends on a file that only some builds have, use `if_missing: "ski
 
 #### `follow_up`
 
-Optional. Something the player should do after the install. It appears in the final summary's "Before you play" box: `"Open Options -> Video and click Autodetect."`
+Optional. Something the user should do after the install. It appears in the final summary's "Before you play" box: `"Open Options -> Video and click Autodetect."`
 
 #### `verified`
 
-Optional. Set it to `true` once the setting is checked on a real install, and it shows "(verified)". A setting without it, or with `false`, is unverified. It stays hidden unless the player sets `EAX_RESTORE_UNVERIFIED_SETTINGS=1`, and shows "(unverified)" when it appears.
+Optional. Set it to `true` once the setting is verified on a real install, and it shows "(verified)". A setting without it, or with `false`, is unverified. It stays hidden unless the user sets `EAX_RESTORE_UNVERIFIED_SETTINGS=1`, and shows "(unverified)" when it appears.
 
 ## `patches`
 
 Community patches and mods worth knowing about, shown under "Suggested community patches:" with a link to each. They apply to every copy that has no list of its own, including a sideloaded copy. A store or sideloaded block whose build needs different patches sets its own [`stores.*.patches`](#storespatches) instead, and an empty one hides this list for that block.
 
-Each patch is `{ "title": "TFix", "description": "Bundles the NewDark engine with a range of modern-system fixes.", "url": "https://www.moddb.com/mods/tfix" }`. The `title` and `url` are required. The `description` is optional, one or two sentences on what it does for the player, with no line breaks.
+Each patch is `{ "title": "TFix", "description": "Bundles the NewDark engine with a range of modern-system fixes.", "url": "https://www.moddb.com/mods/tfix" }`. The `title` and `url` are required. The `description` is optional, one or two sentences on what it does for the user, with no line breaks.
 
 Include patches that are also the practical way to get a legitimate copy of a delisted game, like OldUnreal's patches. Present a community OpenAL reimplementation as a good alternative to this script's approach, not as a second-best fallback. Don't use `patches` to suggest buying the game from another retailer. That goes in `notes`. Link the patch's own page, such as its GitHub repository or release thread, never a mirror, and leave the patch out until you have one.
 

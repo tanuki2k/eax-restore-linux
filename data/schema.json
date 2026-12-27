@@ -26,12 +26,12 @@
       "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?(?!\\n)$"
     },
     "exe": {
-      "description": "The game's main program file, with its exact capitalisation and no folders, e.g. \"DeusEx.exe\". The script uses it to recognise the right folder.",
+      "description": "The game's main .exe, with its exact capitals and no folders, such as \"DeusEx.exe\". It's how the install recognises the right folder.",
       "type": "string",
       "pattern": "^[^/\\\\]+\\.[eE][xX][eE](?!\\n)$"
     },
     "marker_files": {
-      "description": "Files that tell this game apart, as paths from the folder that holds the exe, e.g. [\"DS9.u\", \"Maps/M01.unr\"]. All must exist. Required for a game with no steam or gog block, which a copy outside a store is found by. Pick files only this game has, not engine files.",
+      "description": "Files that only this game has, not engine files, with paths from the exe's folder. All must exist. Required for a game with no Steam or GOG entry.",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
@@ -68,12 +68,12 @@
           "default": []
         },
         "built_in": {
-          "description": "EAX already works in this build without the script, for example because the game ships its own OpenAL32.dll with EAX. The install is still offered, but the script asks first.",
+          "description": "EAX already works in this build, for example because the game ships an OpenAL32.dll with EAX. Users can still install, but the app asks first.",
           "type": "boolean",
           "default": false
         },
         "problem": {
-          "description": "In plain words, what's wrong: for a playable game, what sounds wrong with EAX restored; for an unsupported one, why the script can't restore EAX. A verified game can use it for a known limitation that isn't the fix's fault, for example maps with no environmental audio. Shown in the game profile.",
+          "description": "What's wrong, in plain words. Playable: what sounds wrong with EAX. Unsupported: why EAX can't be restored. Verified: a limitation EAX Restore didn't cause. Shown on the game's page.",
           "type": "string",
           "maxLength": 300
         },
@@ -90,7 +90,7 @@
       "additionalProperties": false,
       "properties": {
         "tweaks": {
-          "description": "Advanced Compatibility Tweaks the script recommends for this game.\nEach is asked as a Yes/No question that defaults to Yes.",
+          "description": "Advanced Compatibility Tweaks the install recommends for this game.\nEach is asked as a Yes/No question that defaults to Yes.",
           "type": "array",
           "uniqueItems": true,
           "items": { "enum": ["eax_unified", "expand_audio_limits", "com_registry_routing", "limit_cpu_threads", "directmusic"] },
@@ -123,14 +123,14 @@
           }
         },
         "alsoft_verified": {
-          "description": "True once these alsoft.ini values are checked on a real install. Without it, or while false, they're unverified: they're left out unless the player asks for unverified settings, and tagged \"(unverified)\" when shown.",
+          "description": "Tick once you've verified these values on a real install. Until then, only users who ask for unverified settings get them.",
           "type": "boolean",
           "default": false
         }
       }
     },
     "game_config": {
-      "description": "Changes to the game's own config files, offered to the player in the Game Settings step.",
+      "description": "Changes to the game's own config files, offered to the user in the Game Settings step.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -141,12 +141,12 @@
           "additionalProperties": { "$ref": "#/$defs/config_file" }
         },
         "audio_settings": {
-          "description": "Settings that turn on EAX and 3D sound, or make them sound right, so the player doesn't have to change them by hand.",
+          "description": "Settings that turn on EAX and 3D sound, or make them sound right, so users don't have to change them by hand.",
           "type": "array",
           "items": { "$ref": "#/$defs/setting" }
         },
         "optional_settings": {
-          "description": "Extras that aren't needed for EAX, such as sharper textures. The player picks which to apply.",
+          "description": "Extras that aren't needed for EAX, such as sharper textures. Users pick which to apply.",
           "type": "array",
           "items": { "$ref": "#/$defs/setting" }
         }
@@ -154,7 +154,7 @@
       "required": ["files"]
     },
     "sources": {
-      "description": "Pages that back up this profile's claims. They're listed as links at the bottom of the game's profile screen. Each is a web address, or a title with an address to show a name instead of the address.",
+      "description": "Pages that back up this profile, listed at the bottom of the game's page. Enter a web address, or a title and an address.",
       "type": "array",
       "uniqueItems": true,
       "items": {
@@ -177,7 +177,7 @@
       "$ref": "#/$defs/patches"
     },
     "notes": {
-      "description": "Anything worth telling the player that the other fields don't cover.",
+      "description": "Anything worth telling users that the other fields don't cover.",
       "type": "string",
       "maxLength": 350
     }
@@ -192,13 +192,13 @@
         "additionalProperties": false,
         "properties": {
           "title": { "type": "string", "minLength": 1, "maxLength": 80, "description": "The patch's name, as its own page calls it." },
-          "description": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^[^\\n]+$", "description": "What it does for the player, in a sentence or two." },
+          "description": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^[^\\n]+$", "description": "What it does for users, in a sentence or two." },
           "url": { "type": "string", "pattern": "^https?://[^\\s]+(?!\\n)$", "description": "The page to get it from." }
         }
       }
     },
     "compatibility": {
-      "description": "How well EAX works with this script. Leave it out until someone has checked the game (unknown).\nverified: checked on a real install; EAX works without problems.\nplayable: works with the script, but something sounds wrong with EAX restored that sounds right without it. Say what in eax.problem.\nunsupported: the script can't restore EAX on this build (a remaster that never had EAX, or an update removed it with no way back). Say why in eax.problem; the install is blocked.\nA bug the game has without the script, or a step the script does for the player, doesn't make a game playable.",
+      "description": "How well EAX works with the fix installed. Leave it unset until someone has verified the game. Verified: EAX works. Playable: something sounds wrong that sounds right without EAX. Unsupported: EAX can't be restored, so give the reason. A bug the game has without EAX Restore, or a step the install does for the user, doesn't make a game playable.",
       "enum": ["verified", "playable", "unsupported"]
     },
     "speaker_choice": {
@@ -214,7 +214,7 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "description": "The store's ID for the game (Steam AppID or GOG game ID), checked against the store. For GOG, use the ID Heroic installs it under (its appName, the same as the gameId in the game's goggame-<id>.info). For a game sold inside a pack or collection, use the game's own ID, never the pack's.",
+          "description": "The Steam AppID or GOG game ID, checked on the store. For GOG, use the ID Heroic installs it under. For a game sold in a pack, use the game's own ID.",
           "type": "integer"
         },
         "delisted": {
@@ -227,7 +227,7 @@
           "default": "storefront_verified"
         },
         "api": {
-          "description": "Set only when this store's build uses a different audio API from the one on the EAX card (Overview tab).",
+          "description": "Set only if this store's build uses a different audio API from the EAX tab.",
           "$ref": "#/$defs/api"
         },
         "beta_branch": {
@@ -242,7 +242,7 @@
           "default": []
         },
         "rollback_version": {
-          "description": "GOG only: the version to roll back to, written as the launcher's version list shows it, with the date when several builds share a name (for example \"1.0b · 2019-05-29\"). Shown to the player on every launcher. The install is checked against rollback_builds, never this text.",
+          "description": "GOG only: the version to roll back to, as the launcher's version list shows it. Add the date when versions share a name. Users see this text; the install checks the build IDs.",
           "type": "string"
         },
         "rollback_steps": {
@@ -275,7 +275,7 @@
           "items": { "type": "integer" },
           "default": []
         },
-        "compatibility": { "$ref": "#/$defs/compatibility", "description": "Set only when this store's copy rates differently from the game's compatibility, for example when only one store's copy was checked." },
+        "compatibility": { "$ref": "#/$defs/compatibility", "description": "Set only when this store's copy rates differently from the game's compatibility, for example when only one store's copy was verified." },
         "problem": { "type": "string", "maxLength": 300, "description": "This store's own problem text, shown in place of eax.problem for this store. Set it with a store compatibility of playable or unsupported when the problem differs." },
         "store_details": { "type": "string", "maxLength": 300, "description": "What's different about this store's listing.\nDon't mention an Enhanced Edition, remaster or remake of a game that isn't one, unless the store sells them together. Then name every game in it." },
         "patches": { "$ref": "#/$defs/patches", "description": "This store's own community patches, shown in place of the game's patches for this store. Set it when the stores' builds need different patches. An empty list hides the game's patches for this store." }
@@ -363,11 +363,11 @@
           "default": false
         },
         "if_missing": {
-          "description": "What to do when none of the locations exist:\nLeave empty: ask the player to launch the game once and check again.\nskip: leave this file's part out of each setting and tell the player.\ncreate: create the file.",
+          "description": "What to do when no location has the file. Empty: ask users to start the game once, then look again. skip: leave this file out and tell them. create: create it.",
           "enum": ["skip", "create"]
         },
         "crash_marker": {
-          "description": "A file in the same folder that the game creates while it runs and deletes when it quits normally. If it's left behind, the game resets this config file the next time it starts, so the script removes it (when the game isn't running) before changing this file. It isn't put back on uninstall.",
+          "description": "A file in the same folder that the game creates while it runs and deletes when it quits normally. If it's left behind, the game resets this config file the next time it starts, so the install removes it (when the game isn't running) before changing this file. It isn't put back on uninstall.",
           "type": "string",
           "pattern": "^[A-Za-z0-9._ -]+(?!\\n)$",
           "not": { "enum": [".", ".."] }
@@ -395,7 +395,7 @@
           "minLength": 1
         },
         "only_if": {
-          "description": "When to offer the setting. If the conditions aren't met it's skipped without a message.",
+          "description": "When to offer the setting. If the conditions aren't met, users don't see it.",
           "type": "object",
           "minProperties": 1,
           "additionalProperties": false,
@@ -438,12 +438,12 @@
           }
         },
         "follow_up": {
-          "description": "Something the player should do after installing. It's shown in the final summary.",
+          "description": "Something users should do after installing. It's shown in the final summary.",
           "type": "string",
           "maxLength": 300
         },
         "verified": {
-          "description": "True once this setting is checked on a real install. Without it, or while false, it's unverified: it's hidden unless the player asks for unverified settings, and tagged \"(unverified)\" when shown.",
+          "description": "Tick once you've verified this setting on a real install. Until then, only users who ask for unverified settings see it.",
           "type": "boolean",
           "default": false
         }

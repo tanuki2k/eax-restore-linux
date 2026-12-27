@@ -3016,7 +3016,7 @@ _pick_typed_launcher() {
         read_answer choice || return 1
         if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#found[@]}" ]; then
             SCANNED_LAUNCHER="${found[$((10#$choice - 1))]}"
-            log_cmd "typed folder: $GAME_DIR is in ${found[*]}; the player chose $SCANNED_LAUNCHER"
+            log_cmd "typed folder: $GAME_DIR is in ${found[*]}; the user chose $SCANNED_LAUNCHER"
             return 0
         fi
         print_result "That's not a valid option — please enter a number from 1-${#found[@]}." "$YELLOW"

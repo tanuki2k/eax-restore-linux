@@ -223,18 +223,18 @@ fn patches_tip(n: usize) -> String {
 
 fn rollback_tip(on: bool) -> String {
     if on {
-        "Rollback to a version with EAX is set".into()
+        "Has steps to roll back to EAX".into()
     } else {
-        "No rollback set".into()
+        "No rollback steps".into()
     }
 }
 
 /// `finds`: 0 none, 1 an exe, 2 marker files.
 fn finds_tip(finds: usize) -> String {
     match finds {
-        0 => "No exe or marker files yet",
+        0 => "No program file or marker files yet",
         2 => "Found by its marker files",
-        _ => "Found by its exe",
+        _ => "Found by its program file",
     }
     .into()
 }

@@ -27,8 +27,7 @@ pub struct Request<'a> {
     pub sent_file: Option<&'a std::path::Path>,
 }
 
-pub const NOT_ACKNOWLEDGED: &str =
-    "These look like they came from your computer. Tick that you've checked them.";
+pub const NOT_ACKNOWLEDGED: &str = "Check the details listed, then tick the box.";
 
 /// Why this profile can't go yet, if it can't. The window shows the same
 /// checks, but only this one counts.

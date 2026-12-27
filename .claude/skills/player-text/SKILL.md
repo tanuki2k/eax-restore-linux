@@ -1,13 +1,18 @@
 ---
 name: player-text
-description: Wording rules and past corrections for any text a player reads in eax-restore-linux. Load BEFORE writing or changing any string passed to print_banner, print_step, print_status, print_detected, print_task, print_result, print_subheading, print_final_step, print_key_option, print_phase_task, print_titled_box, print_link, print_run_summary, print_note, print_warning, print_error, print_paragraph, print_option, confirm, confirm_countdown, prompt, run_with_spinner, or a raw echo -e/printf in src/ or tools/, and before writing a game database prose field (notes, store_details, patches, eax.problem, eax.fix, description, or a setting's title, reason, follow_up) in data/games/*.json. Also load it when reviewing or rewording such text.
+description: Wording rules and past corrections for any text a user reads in eax-restore-linux. Load BEFORE writing or changing any string passed to print_banner, print_step, print_status, print_detected, print_task, print_result, print_subheading, print_final_step, print_key_option, print_phase_task, print_titled_box, print_link, print_run_summary, print_note, print_warning, print_error, print_paragraph, print_option, confirm, confirm_countdown, prompt, run_with_spinner, or a raw echo -e/printf in src/ or tools/, and before writing a game database prose field (notes, store_details, patches, eax.problem, eax.fix, description, or a setting's title, reason, follow_up) in data/games/*.json. Also load it when reviewing or rewording such text.
 ---
 
-# Player-facing text
+# User-facing text
 
 Text written in the middle of a code edit comes out describing what the code
 does. Write the text as its own step, after the logic is settled, and read it
-the way a player sees it.
+the way a user sees it.
+
+## Words to use
+
+- The people using EAX Restore are **users**, never "players". ("Single-player" as a game mode stays.)
+- A game setting or rating that has been tried on a real install is **verified**, never "checked".
 
 ## Before writing a string
 
@@ -16,30 +21,30 @@ the way a player sees it.
    installed.json, gog_id, "fixes" vs "settings"), and don't know which steps
    come later.
 2. **Picture the screen.** Work out what's printed just above this line and
-   what the player is being asked to do next. Fill in the variables (the real
+   what the user is being asked to do next. Fill in the variables (the real
    game name, the real file) and read the line in that context.
 3. **Write it the way you'd say it.** Would a person say this out loud to a
    friend sitting next to them? If it reads like a log line, a label with a
    colon, or a comment from the code, rewrite it.
 4. **Check it against the rules and the corrections below.** The corrections
-   are the user's own rewrites of text like yours, so they're the closest
+   are the maintainer's own rewrites of text like yours, so they're the closest
    thing to the target. Match their shape.
 5. **Get a cold read.** Before handing over, run the `copy-editor` agent on
    every new or changed string (the PostToolUse hook lists them for you).
-   Give it each string as the player sees it: variables filled in, the screen
+   Give it each string as the user sees it: variables filled in, the screen
    lines around it, and no code.
 
 ## When handing over
 
-Along with the usual hand-over for testing, add a **"Text the player will see"**
+Along with the usual hand-over for testing, add a **"Text the user will see"**
 list: every new or changed string, after the copy-editor pass, as plain text
-with sample values filled in (not a diff). The user reviews the wording there
+with sample values filled in (not a diff). The maintainer reviews the wording there
 rather than finding it while testing.
 
 ## The install log is the exception
 
 The step and detail lines an install streams to the desktop app's run screen (from
-`core/src/panel/run.rs`) are short, terminal-style lines on purpose, and the user agreed they
+`core/src/panel/run.rs`) are short, terminal-style lines on purpose, and the maintainer agreed they
 don't follow the full-sentence rules below. Brief the copy-editor to judge them as short,
 consistent and unambiguous, not as sentences. Everything else still follows the rules.
 
@@ -76,7 +81,7 @@ for what belongs in which field):
   game setting's `title`, `reason` or `follow_up` (see below).
 - A game that isn't itself an Enhanced Edition, remaster or remake never
   mentions one (or a same-named remake on another store) in any field, not even
-  "not the Enhanced Edition" — the player is looking at the classic. Only an
+  "not the Enhanced Edition" — the user is looking at the classic. Only an
   EE/remaster entry's `notes` may point back to the classic build. The
   exception is a store that sells them as one bundle: its `store_details` may
   name every game in it, the EE/remaster included ("DOOM 3 is sold as a
@@ -106,7 +111,7 @@ for what belongs in which field):
   expected, not a fault."
 
 **Game setting `title` and `reason`** (`game_config.audio_settings` / `optional_settings`).
-They automate a change the player would otherwise make by hand. Players
+They automate a change the user would otherwise make by hand. Users
 see these in the Game Settings step, directly above rows showing each file, setting,
 and its current → new value, read live from their own install.
 
@@ -114,7 +119,7 @@ and its current → new value, read live from their own install.
 - A fixed verb + the result: **Enable** for a feature that's off, **Fix** for a bug,
   **Remove** for something unwanted, **Raise** for a quality level. Sentence case, no
   full stop, about 5 words at most.
-- Name the result the player gets, not the setting (`Enable EAX`, not
+- Name the result the user gets, not the setting (`Enable EAX`, not
   `Set UseEAX to True`), even when the setting changes several keys — the rows list
   them.
 - Reuse the same title for the same result across games.
@@ -122,7 +127,7 @@ and its current → new value, read live from their own install.
 
 `reason`:
 - One sentence, or two short ones: what the game does out of the box, and what that
-  costs the player where it isn't obvious.
+  costs the user where it isn't obvious.
 - Start with the game's name. Name concrete files the game itself uses (e.g.
   `DefOpenAL32.dll`). When the game passes over a file the script installs, name
   that file and say the script installs it ("the OpenAL32.dll this script
@@ -132,11 +137,11 @@ and its current → new value, read live from their own install.
   installs").
 - Don't restate setting names, values or paths already shown in the rows, and don't
   cite where a default was checked — the row's current value proves it. Never cite a
-  source in a reason ("(per PCGamingWiki)" and the like): players read it at the
+  source in a reason ("(per PCGamingWiki)" and the like): users read it at the
   Game Settings step, where they can't see or check it. A claim that needs a source
   gets its page in `sources`, which the game profile screen lists.
 - Plain English for effects ("muffling of sounds through walls", not "occlusion").
-  Game menu labels may be quoted when they help a player find the same option in-game.
+  Game menu labels may be quoted when they help a user find the same option in-game.
 - Only state what's verified by a real install, the game's own docs, or a source in
   `sources`.
 
@@ -172,7 +177,7 @@ before; it says what the setting sets.
   EAX 3 sound". An expansion with its own setting inside another game's entry
   keeps its name ("Enable EAX in Resurrection of Evil", reason "…in Resurrection
   of Evil's configuration.").
-- An EAX reason may add one more sentence for something the player would
+- An EAX reason may add one more sentence for something the user would
   otherwise be surprised by: no sound without the change, another thing the
   setting changes (a sample rate), no in-game option for it, or the matching
   in-game menu wording. Never the prior state.
@@ -203,7 +208,7 @@ prompts — see CLAUDE.md's "Text/output style conventions" for which helper/col
   steps?"` → `"Use the same Wine version Heroic launches $GAME_NAME with?"`.
 - When something the script needs doesn't exist yet — a Wine/Proton prefix, the
   launcher's saved settings for the game, a game config file it writes on first
-  launch — never tell the player to finish and run the script again. Do what the
+  launch — never tell the user to finish and run the script again. Do what the
   prefix step (`src/detection.sh`) does: say what's missing and why ("If you just
   installed …, it creates … the first time it runs."), ask them to launch the game
   at least once and close it, then `confirm "Check … again?"` — Yes looks again,
@@ -220,9 +225,9 @@ prompts — see CLAUDE.md's "Text/output style conventions" for which helper/col
   `"Deus Ex's reverb is quiet at the default level."` + `"Raise the reverb boost to
   +6 dB? (Y/n)"`, not a paragraph about why an unboosted reverb goes unnoticed.
 
-## The user's corrections
+## The maintainer's corrections
 
-Each pair below is text that was written first, followed by the user's
+Each pair below is text that was written first, followed by the maintainer's
 rewrite, taken from git history. Some "before" lines came from rules that no
 longer apply; the "after" lines all follow the current rules. When writing
 something similar, copy the shape of the "after".
@@ -241,7 +246,7 @@ something similar, copy the shape of the "after".
 - Before: `Conflict: alsoft.ini already exists at ~/…` then `Action - [o]verwrite, [B]ackup & overwrite (default), [s]kip:`
 - After: `alsoft.ini already exists at ~/…` then `What would you like to do? [o]verwrite, [b]ackup & overwrite (default), [s]kip:`
 
-**Internal file names in status lines → what the player knows**
+**Internal file names in status lines → what the user knows**
 - Before: `Searching installed.json for matching game path (native Heroic)...`
 - After: `Looking for the game in native Heroic's library...`
 - Before: `Parsing GamesConfig/abc123.json for custom prefix paths...`
@@ -277,7 +282,7 @@ something similar, copy the shape of the "after".
 - Before: `Note: the game database is a small, hand-verified, work-in-progress set — it doesn't cover every EAX game. A game you own may still support EAX even if it's not (yet) listed.` / `Understood — it's a work in progress? (Y/n)`
 - Then: `Note: the scan only finds games in the game database, which is still growing. If your game isn't listed, it may still have EAX — choose [M] under the list to type its path yourself.` / `Press Enter to scan your libraries, or type B to go back:`
 - After: `Note: the game database is a work in progress, so the scan only finds the games added so far. If your game isn't listed, it may still have EAX — choose [M] under the list to type its path yourself.` / `Scan your libraries, knowing the game database is a work in progress? (Y/n)`
-  The player has to agree that the database is a work in progress before the
+  The user has to agree that the database is a work in progress before the
   scan, so keep it a Y/n with those words in it, not "press Enter to carry on".
 
 **One long sentence listing every answer → a short question and one row per answer**
@@ -293,7 +298,7 @@ something similar, copy the shape of the "after".
 - Before: `This NTFS drive is mounted read-only. That usually means Windows didn't fully shut down (Fast Startup or hibernation left the drive marked as in use), so Linux refuses to write to it. Boot into Windows and use Shut Down while holding Shift (or turn off Fast Startup in Power Options), then remount the drive and re-run.`
 - After: `Windows didn't fully shut down (Fast Startup or hibernation), so Linux mounted this drive read-only.`
 
-**Internal terms in headers → the player's terms**
+**Internal terms in headers → the user's terms**
 - Before: `Recommended audio settings for Quake 4:` / `Optional fixes for Quake 4 — not needed for EAX:`
 - After: `Audio settings for Quake 4:` / `Optional settings for Quake 4 — not needed for EAX:`
 
@@ -307,7 +312,7 @@ something similar, copy the shape of the "after".
 - Before: `The Enhanced Edition runs on a from-scratch OpenAL engine, built for its native Linux and macOS ports — it never had DirectSound3D EAX to begin with.`
 - After: `This is the Enhanced Edition, not the classic Baldur's Gate, and it has no EAX.`
 
-**`notes`: database internals → what the player can buy**
+**`notes`: database internals → what the user can buy**
 - Before: `If you also own the classic build, it's a separate GOG product the scanner detects on its own — see the 'Baldur's Gate: The Original Saga' entry (gog_id 1207658886), which has real DirectSound3D EAX.`
 - After: `If you also own the classic Baldur's Gate, it's a separate GOG purchase, 'Baldur's Gate: The Original Saga', and that one has EAX.`
 
@@ -315,7 +320,7 @@ something similar, copy the shape of the "after".
 - Before: `The original 2007 game, not 2016's 'BioShock Remastered'. GOG sells only the Remastered version, so no gog id is set here.`
 - After: `This is the original 2007 BioShock, an ideal candidate for restoring EAX sound.`
 
-**`store_details`: store mechanics → what the player is looking at**
+**`store_details`: store mechanics → what the user is looking at**
 - Before: `The classic pre-2017 build, sold by GOG as a standalone product separate from 'Planescape: Torment: Enhanced Edition'. GOG's catalogue search doesn't surface it, but the product page and existing owners' libraries resolve normally.`
 - After: `This is the original 1999 Planescape: Torment. GOG stopped selling it on its own in April 2017 (per GOG's forums), but it's still an ideal candidate for restoring EAX sound.`
 
@@ -343,13 +348,13 @@ something similar, copy the shape of the "after".
 - Before: `Enable headphone sound` / `Sets Freedom Force's mixer to headphone sound.`
 - After: `Enable headphones` / `Sets Freedom Force's mixer to headphones.`
 
-**The user's preferred `reason` style: name the files** (for fixes and other settings, not the fixed EAX and speaker wording)
+**The maintainer's preferred `reason` style: name the files** (for fixes and other settings, not the fixed EAX and speaker wording)
 - `Brothers in Arms ships with EAX and 3D sound off and loads its bundled DefOpenAL32.dll instead of the OpenAL32.dll this script installs.`
   Concrete file names are wanted. Don't swap them for a vague plain-language
   version ("uses its own audio library").
 
 ## Adding to this list
 
-When the user rewords text, add the before → after pair here under the
+When the maintainer rewords text, add the before → after pair here under the
 matching heading (or a new one), with a one-line heading saying what was
 wrong.

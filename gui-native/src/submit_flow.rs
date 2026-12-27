@@ -92,7 +92,7 @@ fn names(list: &[String]) -> String {
 pub fn later_text(names_left: &[String]) -> String {
     let many = names_left.len() > 1;
     format!(
-        "{} still {} sending. Open Submit again for {}.",
+        "{} still {} sending. Choose Send again for {}.",
         names(names_left),
         if many { "need" } else { "needs" },
         if many { "each one" } else { "it" }
@@ -845,11 +845,11 @@ mod tests {
     fn the_browser_names_the_profiles_still_waiting() {
         assert_eq!(
             later_text(&["A".into()]),
-            "A still needs sending. Open Submit again for it."
+            "A still needs sending. Choose Send again for it."
         );
         assert_eq!(
             later_text(&["A".into(), "B".into(), "C".into()]),
-            "A, B and C still need sending. Open Submit again for each one."
+            "A, B and C still need sending. Choose Send again for each one."
         );
     }
 

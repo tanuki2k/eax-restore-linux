@@ -51,8 +51,8 @@ when `dev` has changed.
 
 ## Conventions that apply to most changes
 
-- **Player-facing text:** load the `player-text` skill before writing or changing
-  any string a player reads (script output or database prose), and run the
+- **User-facing text:** load the `player-text` skill before writing or changing
+  any string a user reads (script output or database prose), and run the
   `copy-editor` agent on it before handing over.
 - **Output:** use the `src/ui.sh` helpers (`print_banner`, `print_step`,
   `print_status`, `print_note`/`print_warning`/`print_error`, `confirm`,

@@ -8,7 +8,7 @@ Each game is one JSON file named after the game, like `quake-4.json`, under `dat
 
 ## Where a game file lives
 
-| Folder | What it holds | Shipped to players? |
+| Folder | What it holds | Shipped to users? |
 | --- | --- | --- |
 | `data/games/` | Every game in the database, whatever its compatibility. | Yes |
 | `data/drafts/` | Incomplete or doubtful entries. They are validated against the schema and formatted, nothing more. | No |
@@ -24,17 +24,17 @@ Each game says how well EAX works with the script, in its `compatibility` field.
 | Unsupported | The script can't restore EAX on this build: a remaster that never had EAX, or an update removed it with no way back. The install stops and says why. |
 | Unknown | Nobody has checked it yet. This is a game with no `compatibility`. |
 
-To choose one, ask in order: does the script refuse to install it (Unsupported)? Has anyone played it with the fix (if not, Unknown)? Does anything sound wrong with the fix that sounds right without it (Playable), or not (Verified)? A bug the game has anyway doesn't count, and nor does a step the script does for the player, like a setting it changes or EAX Unified. How bad a problem is doesn't change the rating. The problem text says that.
+To choose one, ask in order: does the script refuse to install it (Unsupported)? Has anyone played it with the fix (if not, Unknown)? Does anything sound wrong with the fix that sounds right without it (Playable), or not (Verified)? A bug the game has anyway doesn't count, and nor does a step the script does for the user, like a setting it changes or EAX Unified. How bad a problem is doesn't change the rating. The problem text says that.
 
 A store's copy can rate differently from the game, for example when only the GOG copy was checked. See [`stores.*.compatibility`](game-file-reference.md#storescompatibility).
 
-The script hides Unknown games unless the player sets `EAX_RESTORE_UNKNOWN_GAMES=1`.
+The script hides Unknown games unless the user sets `EAX_RESTORE_UNKNOWN_GAMES=1`.
 
-Single settings carry their own `verified` flag, whatever the game's compatibility. The script hides unverified ones unless the player sets `EAX_RESTORE_UNVERIFIED_SETTINGS=1`. See [Environment variables](../script/environment-variables.md).
+Single settings carry their own `verified` flag, whatever the game's compatibility. The script hides unverified ones unless the user sets `EAX_RESTORE_UNVERIFIED_SETTINGS=1`. See [Environment variables](../script/environment-variables.md).
 
 ## How the script gets it
 
-The script downloads `game-database.json` on every run, so a fix to a game's entry reaches players straight away. A stable release reads it from the `main` branch and a dev build reads it from `dev`. It keeps a local copy as `game-database.v3.json` and falls back to that copy when you're offline. To try an edit before it's pushed, point `EAX_RESTORE_GAME_DATABASE_FILE` at your own copy.
+The script downloads `game-database.json` on every run, so a fix to a game's entry reaches users straight away. A stable release reads it from the `main` branch and a dev build reads it from `dev`. It keeps a local copy as `game-database.v3.json` and falls back to that copy when you're offline. To try an edit before it's pushed, point `EAX_RESTORE_GAME_DATABASE_FILE` at your own copy.
 
 ## Where to go next
 

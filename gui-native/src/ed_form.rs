@@ -359,7 +359,7 @@ fn label_of(key: &str) -> String {
         "compatibility" => "Compatibility",
         "alsoft_ini" => "alsoft.ini settings",
         "only_if" => "Only offer when…",
-        "follow_up" => "Follow-up for the player",
+        "follow_up" => "Follow-up for the user",
         "eax" => "EAX",
         "default_reverb" | "default-reverb" => "Default reverb",
         "versions" => "EAX versions",
@@ -897,11 +897,11 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
         &["compatibility"],
         "",
         &[
-            ("", "Unknown", "Nobody has checked it yet."),
+            ("", "Unknown", "Nobody has verified it yet."),
             (
                 "verified",
                 "Verified",
-                "Checked on a real install. EAX works.",
+                "Verified on a real install. EAX works.",
             ),
             (
                 "playable",
@@ -911,7 +911,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
             (
                 "unsupported",
                 "Unsupported",
-                "EAX can't be restored, so the install is blocked.",
+                "EAX can't be restored, so users can't install.",
             ),
         ],
     );
@@ -947,7 +947,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
             "A workaround, or how to get a build where EAX works.",
         ));
     } else {
-        rows.push(v.reveal(&["eax", "fix"], "Add a way to fix it"));
+        rows.push(v.reveal(&["eax", "fix"], "Add how to fix it"));
     }
     if bad {
         for r in &mut rows[first..] {
@@ -996,7 +996,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
         Kind::Switch,
         &["eax", "built_in"],
         "EAX already works without the install",
-        "The install is still offered, but asks first.",
+        "Users can still install, but the app asks first.",
     );
     built_in.value = if get_at(v.game, &path_of(&["eax", "built_in"])) == Some(&Value::Bool(true)) {
         "true".into()
@@ -1007,7 +1007,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
     rows.push(built_in);
     let mut middleware = v.choice(
         &["eax", "sound_system"],
-        "Audio middleware",
+        "Sound system",
         &[("", "Unknown", ""), ("miles", "Miles Sound System", "")],
     );
     middleware.kind = Kind::Dropdown;
@@ -1037,7 +1037,7 @@ pub fn fill_row(busy: bool, error: &str) -> Row {
     r.path = "/fill".into();
     r.value = "fill".into();
     r.label = if busy {
-        "Looking on PCGamingWiki…"
+        "Searching PCGamingWiki…"
     } else {
         "Fill from PCGamingWiki"
     }
@@ -1138,14 +1138,14 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
     let key = |k: &'static str| -> [&str; 3] { ["stores", store, k] };
     if store == "non_store" {
         rows.push(heading(
-            "Finding the copy",
-            "A copy no store sold is recognised by these files, and by the game's program file on the Overview tab.",
+            "Recognising this copy",
+            "A copy no store sold is recognised by these files, and by the game's program file on the General tab.",
         ));
         rows.extend(list_rows(
             v,
             &["marker_files"],
             "Files only this game has",
-            "Needed for a game no store sells. Give each path relative to the program's folder.",
+            "Required for a game no store sells. Start each path from the program's folder.",
             "folder/file.dat",
             "Add",
             ListKind::Plain,
@@ -1208,7 +1208,7 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
                     (
                         "verified",
                         "Verified",
-                        "Checked on a real install. EAX works.",
+                        "Verified on a real install. EAX works.",
                     ),
                     (
                         "playable",
@@ -1218,7 +1218,7 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
                     (
                         "unsupported",
                         "Unsupported",
-                        "EAX can't be restored, so the install is blocked.",
+                        "EAX can't be restored, so users can't install.",
                     ),
                 ]
             };
@@ -1432,7 +1432,7 @@ fn rollback_rows(v: &View, store: &str) -> Vec<Row> {
         v,
         &key("rollback_steps"),
         "Steps to roll back",
-        "One action a step, and the game page numbers them. Shown instead of the steps on the EAX tab.",
+        "One action per step. The game page numbers them and shows them instead of the EAX tab's steps.",
         "",
         "Add a step",
         ListKind::Steps,
@@ -1450,7 +1450,7 @@ fn rollback_rows(v: &View, store: &str) -> Vec<Row> {
     }
     if store_has(store, "rollback_steps_by_launcher") {
         rows.push(note(
-            "For a launcher whose steps differ from the ones above. Released scripts only show the steps above, so those must make sense alone.",
+            "For launchers that need different steps. Older scripts only show the steps above, so those must make sense on their own.",
         ));
         for (l, name) in LAUNCHERS {
             let keys = ["stores", store, "rollback_steps_by_launcher", l];
@@ -1484,7 +1484,7 @@ fn rare_rows(v: &View, store: &str) -> Vec<Row> {
         "Rarely needed",
         "Extra programs, and how the ID was checked.",
     )];
-    let (fold, open) = fold_row(v, store, "rare", "Extra programs and ID source", set);
+    let (fold, open) = fold_row(v, store, "rare", "Extra programs and ID check", set);
     rows.push(fold);
     if !open {
         return rows;
@@ -1553,7 +1553,8 @@ fn patch_rows(v: &View, list: &[&str]) -> Vec<Row> {
             .collect::<Vec<_>>()
             .join(" ");
         if r.error.is_empty() && !url.is_empty() && !is_url(&url) {
-            r.error = "Start with http:// or https:// and leave out spaces.".into();
+            r.error =
+                "Enter a web address that starts with http:// or https://, without spaces.".into();
         }
         r.value = title;
         r.value2 = url;
@@ -1602,7 +1603,8 @@ fn official_rows(v: &View, list: &[&str]) -> Vec<Row> {
             .collect::<Vec<_>>()
             .join(" ");
         if r.error.is_empty() && !url.is_empty() && !is_url(&url) {
-            r.error = "Start with http:// or https:// and leave out spaces.".into();
+            r.error =
+                "Enter a web address that starts with http:// or https://, without spaces.".into();
         }
         r.value = title;
         r.value2 = url;
@@ -2063,7 +2065,7 @@ pub fn game_rows(v: &View) -> Vec<Row> {
         let mut fold = Row::new(Kind::Fold);
         fold.path = more;
         fold.label = if set {
-            "More options (some set)"
+            "More options (some in use)"
         } else {
             "More options"
         }
@@ -2075,7 +2077,7 @@ pub fn game_rows(v: &View) -> Vec<Row> {
                 &[base[0], base[1], base[2], "if_missing"],
                 "If the file isn't there",
                 &[
-                    ("", "Ask the player to start the game once", ""),
+                    ("", "Ask the user to start the game once", ""),
                     ("skip", "Leave this file out", ""),
                     ("create", "Create the file", ""),
                 ],
@@ -2103,8 +2105,8 @@ pub fn game_rows(v: &View) -> Vec<Row> {
             let mut marker = v.text(
                 Kind::Text,
                 &[base[0], base[1], base[2], "crash_marker"],
-                "Crash marker file",
-                "A crash leaves it behind, so the install removes it before editing.",
+                "File left by a crash",
+                "The install removes it before editing the config file.",
             );
             marker.max = 0;
             rows.push(marker);
@@ -2131,9 +2133,9 @@ fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
     if items.is_empty() {
         return vec![
             note(if audio {
-                "No audio settings yet. These turn on EAX and 3D sound for the player."
+                "No audio settings yet. These turn on EAX and 3D sound for the user."
             } else {
-                "No optional settings yet. These are extras the player can pick, such as sharper textures."
+                "No optional settings yet. These are extras the user can pick, such as sharper textures."
             }),
             add(),
         ];
@@ -2212,15 +2214,15 @@ fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
     bar.path = ptr_s.clone();
     bar.value = if verified { "on".into() } else { String::new() };
     bar.label = if verified {
-        "Checked in the game"
+        "Verified in the game"
     } else {
-        "Not checked yet"
+        "Not verified yet"
     }
     .into();
     bar.hint = if verified {
         "Changing what it edits unticks this."
     } else {
-        "Only offered to players who ask for unchecked settings."
+        "Until you tick this, only users who ask for unverified settings see it."
     }
     .into();
     bar.placeholder = if audio {
@@ -2236,7 +2238,7 @@ fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
     rows.push(bar);
     if v.revealed.contains(&format!("{ptr_s}/cleared")) {
         rows.push(note(
-            "Marked not verified, because its changes are different now.",
+            "Marked not verified because you changed what it edits.",
         ));
     }
 
@@ -2245,7 +2247,7 @@ fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
         b.label = title.into();
         b
     };
-    rows.push(block("What the player reads"));
+    rows.push(block("What the user reads"));
     let text = |kind: Kind, k: &str, label: &str, hint: &str, max: i32| {
         let p = at(shown, k);
         let keys: Vec<&str> = p.iter().map(String::as_str).collect();
@@ -2289,7 +2291,7 @@ fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
     when.cols = 2;
     when.edited = differs(v.game, v.saved, &only_if);
     when.options = [
-        ("s-always", "Always", "Every player gets it.", !sometimes),
+        ("s-always", "Always", "Every user gets it.", !sometimes),
         (
             "s-sometimes",
             "Only sometimes",
@@ -2332,7 +2334,7 @@ fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
         };
         rows.push(chips(
             "speakers",
-            "Speakers the player picked",
+            "Speakers the user picked",
             ed_settings::SPEAKERS
                 .iter()
                 .map(|(i, n)| ((*i).to_string(), (*n).to_string()))
@@ -2607,7 +2609,7 @@ fn tweak_differs(game: &Value, saved: &Value, name: &str) -> bool {
 /// The Compatibility tab: extra Windows components, and workarounds.
 pub fn compat_rows(v: &View) -> Vec<Row> {
     let mut rows = vec![heading(
-        "Dependencies",
+        "Windows components",
         "Extra Windows components added for the game.",
     )];
     rows.push(tweak_row(v, "eax_unified"));
@@ -2621,7 +2623,7 @@ pub fn compat_rows(v: &View) -> Vec<Row> {
     // Its own untitled section, so the note spans the page under a divider, as on the web.
     rows.push(heading("", ""));
     rows.push(note(
-        "Ticked ones are offered to the player with Yes already chosen.",
+        "Ticked ones are offered to the user with Yes already chosen.",
     ));
     rows
 }
@@ -2681,8 +2683,8 @@ pub fn openal_rows(v: &View, cleared: bool) -> Vec<Row> {
     )];
     rows.push(tweak_row(v, "expand_audio_limits"));
     rows.push(heading(
-        "Overrides",
-        "Changes to alsoft.ini. Leave a row on Default unless this game needs it.",
+        "alsoft.ini changes",
+        "Leave each row on Default unless this game needs a change.",
     ));
     let mut any = false;
     for (group, key, title, help) in [
@@ -2757,9 +2759,9 @@ pub fn openal_rows(v: &View, cleared: bool) -> Vec<Row> {
     let mut checked = v.text(
         Kind::Switch,
         &keys,
-        "Checked in the game",
+        "Verified in the game",
         if any {
-            "Unchecked values are only offered to players who ask for them."
+            "Only users who ask for unverified settings get unverified values."
         } else {
             "Change a value above first."
         },
@@ -2778,7 +2780,7 @@ pub fn openal_rows(v: &View, cleared: bool) -> Vec<Row> {
     checked.cols = 3;
     rows.push(checked);
     if cleared {
-        let mut n = note("The alsoft.ini values changed, so they're marked not verified.");
+        let mut n = note("Marked not verified because you changed the alsoft.ini values.");
         n.cols = 3;
         rows.push(n);
     }
@@ -3110,7 +3112,7 @@ pub fn general_rows(
     let mut rows = vec![];
     rows.push(heading(
         "The game",
-        "How it's listed, and how the install finds it on a player's computer.",
+        "How it's listed, and how the install finds it on a user's computer.",
     ));
     let field = |kind: Kind, key: &str, label: &str, hint: &str, placeholder: &str| {
         text_row(
@@ -3150,7 +3152,7 @@ pub fn general_rows(
         (
             "exe",
             "Program file",
-            "Exact capitals, no folders.",
+            "The .exe's name with its exact capitals, without folders.",
             "Game.exe",
         ),
     ] {
@@ -3163,7 +3165,7 @@ pub fn general_rows(
         rows.push(r);
     }
     rows.push(heading(
-        "For the player",
+        "For the user",
         "Anything the other tabs don't cover.",
     ));
     rows.push(field(Kind::Long, "notes", "Notes", "", ""));
@@ -3198,7 +3200,8 @@ pub fn general_rows(
         .collect::<Vec<_>>()
         .join(" ");
         if r.error.is_empty() && !url.is_empty() && !is_url(&url) {
-            r.error = "Start with http:// or https:// and leave out spaces.".into();
+            r.error =
+                "Enter a web address that starts with http:// or https://, without spaces.".into();
         }
         r.value = title;
         r.value2 = url;
@@ -3347,7 +3350,7 @@ mod tests {
             (sources[0].value.as_str(), sources[0].value2.as_str()),
             ("PCGW", "https://x.y")
         );
-        assert!(sources[1].last && sources[1].error.starts_with("Start with"));
+        assert!(sources[1].last && sources[1].error.starts_with("Enter a web address"));
         assert_eq!(rows.last().unwrap().kind, Kind::Add);
     }
 
@@ -3418,10 +3421,7 @@ mod tests {
         let game = json!({"name": "A"});
         let g = sections(general_rows(&game, &game, &json!({}), &HashMap::new()));
         let titles: Vec<_> = g.iter().map(|(h, _)| h.label.as_str()).collect();
-        assert_eq!(
-            titles,
-            ["The game", "For the player", "Where this came from"]
-        );
+        assert_eq!(titles, ["The game", "For the user", "Where this came from"]);
         assert_eq!(g[0].1.len(), 4);
         assert_eq!(g[2].1.last().unwrap().kind, Kind::Add);
     }
@@ -3680,7 +3680,7 @@ mod tests {
         assert!(resampler.options.iter().any(|o| o.id == "mine" && o.on));
         let checked = rows
             .iter()
-            .find(|r| r.label == "Checked in the game")
+            .find(|r| r.label == "Verified in the game")
             .unwrap();
         assert_ne!(checked.placeholder, "disabled");
         let empty = json!({});
@@ -3705,7 +3705,7 @@ mod tests {
         );
         assert_eq!(
             rows.iter()
-                .find(|r| r.label == "Checked in the game")
+                .find(|r| r.label == "Verified in the game")
                 .unwrap()
                 .placeholder,
             "disabled"

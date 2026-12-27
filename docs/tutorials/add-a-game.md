@@ -28,7 +28,7 @@ The Game settings tab holds the changes to the game's own config files, such as 
 
 ## 5. Save and rebuild
 
-Press **Save**. The editor shows the exact change to the file, and you press **Write file** to confirm. Then press **Rebuild database** at the bottom of the page. That regenerates `game-database.json` from your game file.
+Press **Save**. The editor shows the exact change to the file, and you press **Save file** to confirm. Then press **Rebuild database** at the bottom of the page. That regenerates `game-database.json` from your game file.
 
 ## 6. Test it with the script
 
@@ -43,8 +43,8 @@ Press `S` to scan, pick your game, and read the profile on screen. It should say
 
 ## 7. Mark what you verified
 
-Back in the editor, switch on **Checked in the game** for each setting you confirmed in the game. Leave a new game's compatibility empty (Unknown). A maintainer rates it after checking every store ID and setting on a real install. If you're correcting a game that already has a rating, leave it as it is unless your change affects how EAX sounds.
+Back in the editor, switch on **Verified in the game** for each setting you confirmed in the game. Leave a new game's compatibility empty (Unknown). A maintainer rates it after checking every store ID and setting on a real install. If you're correcting a game that already has a rating, leave it as it is unless your change affects how EAX sounds.
 
 ## 8. Send it in
 
-Press **Submit** on the game's page. The app checks the entry and lists anything that looks personal, such as your home folder or user name, and you tick each one that's fine to share. With the GitHub CLI (`gh`, logged in) and `jq` installed, it opens a pull request against `dev` for you. Without them, it opens GitHub in your browser with the entry filled in. [Contributing a game](../database/contributing.md) lists what reviewers look for.
+Press **Send** on the game's page. The app checks the entry and lists anything that looks personal, such as your home folder or user name, and you tick each one that's fine to share. With the GitHub CLI (`gh`, logged in) and `jq` installed, it opens a pull request against `dev` for you. Without them, it opens GitHub in your browser with the entry filled in. [Contributing a game](../database/contributing.md) lists what reviewers look for.
