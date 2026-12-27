@@ -4,7 +4,8 @@
 //! it's the PNG stand-in Steam makes for a game with none), Heroic's poster, then
 //! one kept in `covers/`. A game with none is downloaded once and kept, by its
 //! store ids: Steam's image server, GOG's catalogue, then SteamGridDB (with a key,
-//! by Steam id or exact name), and last Steam's wide header. A game that comes up
+//! by Steam id or exact name), and last Steam's wide header. A GOG copy goes by
+//! its GOG id, not its Steam one. A game that comes up
 //! empty is left alone for a week. Every failure is `None`: a game without art
 //! gets the gradient cover.
 //!
@@ -174,7 +175,7 @@ pub struct Want {
 impl Want {
     pub fn of(e: &Entry, home: &Path) -> Want {
         let stores = e.game.as_ref().map(|g| &g.stores);
-        Want {
+        let mut want = Want {
             steam: stores.and_then(|s| s.steam.as_ref()).map(|s| s.id),
             gog: stores.and_then(|s| s.gog.as_ref()).map(|s| s.id),
             url: e.path.as_deref().and_then(|p| heroic_poster_url(home, p)),
@@ -184,7 +185,12 @@ impl Want {
                 .as_ref()
                 .and_then(|g| g.released.get(..4))
                 .and_then(|y| y.parse().ok()),
+        };
+        // A GOG copy takes GOG's art, unless a cover was chosen under its Steam id.
+        if e.store == Some(StoreKind::Gog) && want.gog.is_some() && !pinned(home, &want) {
+            want.steam = None;
         }
+        want
     }
 
     fn retry_after(&self) -> Duration {
@@ -236,11 +242,13 @@ pub fn cached(home: &Path, w: &Want) -> Option<PathBuf> {
         .then_some(path)
 }
 
-/// Whether a game's cover is worth fetching: it has none, or, with a SteamGridDB
-/// key, only the wide header or Steam's generated stand-in. The Library and the
+/// Whether a game's cover is worth fetching: it has none, or only Steam's generated
+/// stand-in and GOG to ask, or, with a SteamGridDB key, only the wide header or stand-in. The Library and the
 /// Profile Editor both ask this, with the cover each is showing.
 pub fn needs_cover(home: &Path, shown: Option<&Path>, w: &Want, has_key: bool) -> bool {
-    shown.is_none_or(|p| has_key && (is_stand_in(p) || is_wide(home, w)))
+    shown.is_none_or(|p| {
+        is_stand_in(p) && (has_key || w.gog.is_some()) || has_key && is_wide(home, w)
+    })
 }
 
 /// Has an id to ask by and no recent empty answer, and either no cover yet or,
@@ -723,7 +731,7 @@ const SGDB_HERO_QUERY: &str =
 /// SteamGridDB's (`sgdb` is None without a key or while it is switched off).
 pub fn hero(e: &Entry, home: &Path, get: Get, sgdb: Option<(&str, GetAuth)>) -> Option<PathBuf> {
     let mut w = Want::of(e, home);
-    // A GOG copy takes GOG's art, as its cover does.
+    // A GOG copy takes GOG's art even with a Steam cover chosen.
     if e.store == Some(StoreKind::Gog) && w.gog.is_some() {
         w.steam = None;
     }
@@ -2041,6 +2049,9 @@ mod tests {
             &want(Some(8), None),
             false
         ));
+        // GOG has tall art of its own, which needs no key.
+        let both = want(Some(8), Some(9));
+        assert!(needs_cover(h, Some(&stand_in), &both, false));
     }
 
     #[test]
@@ -2146,6 +2157,15 @@ mod tests {
         let kept = dir(home.path()).join("steam-7670.jpg");
         put(&kept, b"jpg");
         assert_eq!(cover_for(&entry, home.path()), Some(kept));
+        // With a GOG id, a GOG copy is kept under it, so Steam's art is neither asked for nor shown.
+        entry.game.as_mut().unwrap().stores.gog =
+            serde_json::from_value(serde_json::json!({ "id": 7 })).unwrap();
+        let w = Want::of(&entry, home.path());
+        assert_eq!((w.steam, w.gog), (None, Some(7)));
+        assert_eq!(cover_for(&entry, home.path()), None);
+        // A cover chosen for the Steam id still counts.
+        put(&dir(home.path()).join("steam-7670.pinned"), b"");
+        assert_eq!(Want::of(&entry, home.path()).steam, Some(7670));
     }
 
     #[test]
