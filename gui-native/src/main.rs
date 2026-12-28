@@ -97,6 +97,8 @@ struct Meta {
     year: String,
     /// The store's id (`steam`, `gog`), empty for a game from none.
     store: String,
+    /// The stores that sell a game that isn't on this PC.
+    sold_on: Vec<String>,
     api: String,
     /// A game added by hand.
     manual: bool,
@@ -400,6 +402,7 @@ fn scan(home: &Path) -> Vec<Meta> {
                 },
                 year: g.year.clone(),
                 store: g.store.clone().unwrap_or_default(),
+                sold_on: g.sold_on,
                 api: g.api.clone().unwrap_or_default(),
                 manual: g.manual,
                 via: g.via.unwrap_or_default(),
@@ -637,7 +640,7 @@ fn regroup(app: &App) {
                 meta: SharedString::from(i.meta.meta.as_str()),
                 eax: SharedString::from(i.meta.eax.as_str()),
                 eax_quiet: i.meta.eax_quiet,
-                via: SharedString::from(i.meta.via.as_str()),
+                via: via_pill(&i.meta).into(),
                 year: SharedString::from(i.meta.year.as_str()),
                 api: SharedString::from(match i.meta.api.as_str() {
                     "directsound3d" => "DirectSound3D",
@@ -669,6 +672,23 @@ fn regroup(app: &App) {
         app.set_list_rows(ModelRc::new(VecModel::from(shown)));
         s.dirty = false;
     });
+}
+
+/// The pill on a card: the launcher that runs the game, or for one not on this PC the stores that sell it.
+fn via_pill(m: &Meta) -> String {
+    if m.via.is_empty() {
+        store_names(&m.sold_on)
+    } else {
+        m.via.clone()
+    }
+}
+
+fn store_names(stores: &[String]) -> String {
+    stores
+        .iter()
+        .map(|s| store_name(s))
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 /// What a card asks `Fade` about.
@@ -2877,6 +2897,9 @@ fn game_facts(rating: i32, d: &backend::detail::GameDetail) -> Vec<GameFact> {
     let mut list = vec![fact("Compatibility", rating_name.into(), "", rating)];
     if !d.released.is_empty() {
         list.push(fact("Released", format_released(&d.released), "", -1));
+    }
+    if !d.sold_on.is_empty() {
+        list.push(fact("Stores", store_names(&d.sold_on), "", -1));
     }
     if d.store.is_some() && !d.store_id.is_empty() {
         list.push(fact("ID", d.store_id.clone(), "", -1));

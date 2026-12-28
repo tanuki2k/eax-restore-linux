@@ -47,6 +47,8 @@ pub struct GameCard {
     pub name: String,
     pub year: String,
     pub store: Option<String>,
+    /// The stores that sell it, only for a game that isn't on this PC.
+    pub sold_on: Vec<String>,
     pub via: Option<String>,
     /// `directsound3d` or `openal`, for the list view's column.
     pub api: Option<String>,
@@ -99,6 +101,7 @@ pub fn card(
             .map(|g| g.released.chars().take(4).collect())
             .unwrap_or_default(),
         store,
+        sold_on: crate::detail::sold_on(e),
         via: e.via.map(String::from),
         api: crate::detail::copy_api(e),
         eax_versions: e
@@ -230,6 +233,16 @@ mod tests {
             .collect();
         assert_eq!(keys.len(), 3);
         assert!(keys.contains("deus-ex|gog|Heroic"));
+    }
+
+    #[test]
+    fn only_a_game_that_isnt_on_this_pc_lists_the_stores_that_sell_it() {
+        let both = r#"{"id":"a","name":"A","exe":"a.exe",
+            "stores":{"steam":{"id":1},"gog":{"id":2}}}"#;
+        let away = card(&entry(both, Status::NotOnThisPc), &none(), None, None);
+        assert_eq!(away.sold_on, ["steam", "gog"]);
+        let here = card(&entry(both, Status::OnThisPc), &none(), None, None);
+        assert!(here.sold_on.is_empty());
     }
 
     #[test]

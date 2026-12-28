@@ -70,6 +70,8 @@ pub struct GameDetail {
     pub restore_with: Option<String>,
     /// "steam" or "gog": the store the copy came from, else the first that sells it.
     pub store: Option<String>,
+    /// [`sold_on`] for this game.
+    pub sold_on: Vec<String>,
     pub store_id: String,
     pub delisted: bool,
     pub store_details: String,
@@ -168,6 +170,19 @@ fn web_page(url: Option<&str>) -> Result<&str, String> {
         .ok_or_else(|| "The page couldn't be opened.".to_string())
 }
 
+/// The stores that sell a game that isn't on this PC, "steam" before "gog".
+/// Empty for one that is: it shows the store its copy came from.
+pub(crate) fn sold_on(e: &Entry) -> Vec<String> {
+    if e.status != eax_restore::games::Status::NotOnThisPc {
+        return Vec::new();
+    }
+    e.game
+        .iter()
+        .flat_map(|g| g.store_list())
+        .map(|(key, _)| key.to_string())
+        .collect()
+}
+
 /// The store whose listing describes this copy: its own, or the first the game
 /// is sold on when it isn't on this PC.
 fn shown_store<'a>(e: &Entry, g: &'a Game) -> Option<&'a str> {
@@ -225,6 +240,7 @@ pub fn detail(e: &Entry) -> GameDetail {
         eax_versions: g.eax.versions.clone(),
         sound_system: g.eax.sound_system.clone(),
         store: shown.map(str::to_string),
+        sold_on: sold_on(e),
         store_id: store
             .filter(|_| shown != Some("non_store"))
             .map(|s| s.id.to_string())

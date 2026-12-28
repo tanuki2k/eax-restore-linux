@@ -26,14 +26,17 @@ impl Filter {
     }
 }
 
-/// What the Store filter matches on: a game added by hand is its own kind, and one with no store is sideloaded.
-pub fn store_key(m: &Meta) -> String {
+/// What the Store filter matches on: a game added by hand is its own kind, one not on this PC is under every
+/// store that sells it, and any other with no store is sideloaded.
+pub fn store_keys(m: &Meta) -> Vec<&str> {
     if m.manual {
-        "manual".into()
-    } else if m.store.is_empty() {
-        "non_store".into()
+        vec!["manual"]
+    } else if !m.store.is_empty() {
+        vec![&m.store]
+    } else if !m.sold_on.is_empty() {
+        m.sold_on.iter().map(String::as_str).collect()
     } else {
-        m.store.clone()
+        vec!["non_store"]
     }
 }
 
@@ -41,7 +44,7 @@ pub fn store_key(m: &Meta) -> String {
 pub fn keep(m: &Meta, f: &Filter) -> bool {
     crate::in_view(f.view, m.status, m.favourite)
         && f.rating.is_none_or(|r| r == m.rating)
-        && (f.store.is_empty() || f.store == store_key(m))
+        && (f.store.is_empty() || store_keys(m).contains(&f.store.as_str()))
         && (f.launcher.is_empty() || f.launcher == m.via)
 }
 
@@ -52,6 +55,15 @@ pub fn nothing_installed(items: &[Item]) -> bool {
         && !items
             .iter()
             .any(|i| crate::in_view(1, i.meta.status, false))
+}
+
+/// What sorting by Store compares.
+fn store_column(m: &Meta) -> String {
+    if m.store.is_empty() {
+        m.sold_on.join(" ")
+    } else {
+        m.store.clone()
+    }
 }
 
 /// Stable, so games that tie keep the order they came in.
@@ -70,7 +82,7 @@ pub fn sort(items: &mut [&Item], key: i32, descending: bool) {
             1 => a.rating.cmp(&b.rating),
             2 => a.year.cmp(&b.year),
             3 => a.status.cmp(&b.status),
-            4 => last(&a.store).cmp(&last(&b.store)),
+            4 => last(&store_column(a)).cmp(&last(&store_column(b))),
             5 => last(&a.api).cmp(&last(&b.api)),
             _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
         };
@@ -103,18 +115,12 @@ pub fn store_label(id: &str) -> String {
 
 /// The Store choices (an id and its label) for the games listed, with "Added manually" last when any were added by hand.
 pub fn store_options(items: &[Item]) -> Vec<(String, String)> {
+    // "Added manually" is appended below, so it isn't sorted in with the stores.
     let mut ids: Vec<String> = items
         .iter()
-        .filter_map(|i| {
-            let m = &i.meta;
-            if !m.store.is_empty() {
-                Some(m.store.clone())
-            } else if m.manual {
-                None
-            } else {
-                Some("non_store".into())
-            }
-        })
+        .filter(|i| !i.meta.manual)
+        .flat_map(|i| store_keys(&i.meta))
+        .map(String::from)
         .collect();
     ids.sort();
     ids.dedup();
@@ -151,6 +157,28 @@ mod tests {
         };
         f(&mut meta);
         Item { meta, cover: None }
+    }
+
+    #[test]
+    fn a_game_not_on_this_pc_is_under_every_store_that_sells_it() {
+        let away = Meta {
+            sold_on: vec!["steam".into(), "gog".into()],
+            ..Default::default()
+        };
+        let under = |store: &str| {
+            keep(
+                &away,
+                &Filter {
+                    view: 0,
+                    query: String::new(),
+                    rating: None,
+                    store: store.into(),
+                    launcher: String::new(),
+                },
+            )
+        };
+        assert!(under("steam") && under("gog"));
+        assert!(!under("non_store"));
     }
 
     #[test]
