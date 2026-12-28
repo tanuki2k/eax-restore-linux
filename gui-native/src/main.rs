@@ -2574,7 +2574,7 @@ fn pick(file: &Path, field: usize, opt: usize) -> Prefs {
 }
 
 fn reset_prefs(file: &Path) -> Prefs {
-    if let Err(why) = backend::state::apply_patch(file, &backend::settings::reset_patch()) {
+    if let Err(why) = backend::state::reset_settings(file) {
         eprintln!("{why}");
     }
     Prefs::load_from(file)
@@ -3361,6 +3361,16 @@ fn apply_editor(a: &App, enabled: bool, clone: &str) {
     }
 }
 
+/// Puts the saved Editor mode settings on the Settings page.
+fn show_editor_settings(a: &App) {
+    let dto = backend::editor_commands::get_editor(&prefs_file(&home()), &home());
+    a.set_editor_on(dto.enabled);
+    a.set_editor_in_library(dto.in_library);
+    a.set_library_own(editor_db().is_some());
+    a.set_use_clone(dto.clone.is_some());
+    a.set_clone_path(dto.clone.unwrap_or_default().into());
+}
+
 /// Reads the Library again after the database it reads may have changed.
 fn reload_for_database(a: &App) {
     a.set_library_own(editor_db().is_some());
@@ -3693,13 +3703,27 @@ fn wire_settings(app: &App, home: &Path) {
             setting_models(&a);
         }
     });
+    app.set_ed_banner_hidden(read_str(&file, "editor_strip").as_deref() == Some("hidden"));
+    let f = file.clone();
+    app.on_ed_banner_dismissed(move || save_str(&f, "editor_strip", "hidden"));
     let weak = app.as_weak();
     let f = file.clone();
     app.on_settings_reset(move || {
         PREFS.with(|p| *p.borrow_mut() = reset_prefs(&f));
-        if let Some(a) = weak.upgrade() {
-            setting_models(&a);
-        }
+        SOURCE_ON.with(|s| *s.borrow_mut() = sources_on(&f));
+        THEME.with(|t| t.set(saved_theme(&f).unwrap_or_default()));
+        let Some(a) = weak.upgrade() else { return };
+        let view = PREFS.with(|p| view_index(p.borrow().view));
+        STATE.with(|s| s.borrow_mut().view = view);
+        a.set_view(view);
+        setting_models(&a);
+        source_model(&a);
+        apply_theme(&a, theme_for(THEME.get(), DESKTOP_DARK.get()));
+        swatch_models(&a);
+        show_editor_settings(&a);
+        a.global::<Preview>().set_shown(true);
+        a.set_ed_banner_hidden(false);
+        reload_for_database(&a);
     });
     let weak = app.as_weak();
     let f = file.clone();
@@ -4925,15 +4949,7 @@ fn main() {
         );
     });
     // Profile editor card: the same backend calls the web's Settings makes.
-    {
-        let cfg = prefs_file(&home());
-        let dto = backend::editor_commands::get_editor(&cfg, &home());
-        app.set_editor_on(dto.enabled);
-        app.set_editor_in_library(dto.in_library);
-        app.set_library_own(editor_db().is_some());
-        app.set_use_clone(dto.clone.is_some());
-        app.set_clone_path(dto.clone.unwrap_or_default().into());
-    }
+    show_editor_settings(&app);
     let weak = app.as_weak();
     app.on_editor_toggled(move |on| {
         let Some(a) = weak.upgrade() else { return };
@@ -5303,6 +5319,16 @@ mod tests {
         let back = reset_prefs(&file);
         assert_eq!(back.speakers, Prefs::default().speakers);
         assert!(back.favorites.contains("half-life"));
+        for key in ["theme", "editor_panel", "editor_strip", "welcome_seen"] {
+            save_str(&file, key, "x");
+        }
+        assert!(!toggle_source(&file, 0)[0]);
+        reset_prefs(&file);
+        assert!(sources_on(&file).iter().all(|on| *on));
+        assert_eq!(read_str(&file, "theme"), None);
+        assert_eq!(read_str(&file, "editor_panel"), None);
+        assert_eq!(read_str(&file, "editor_strip"), None);
+        assert_eq!(read_str(&file, "welcome_seen").as_deref(), Some("x"));
     }
 
     #[test]

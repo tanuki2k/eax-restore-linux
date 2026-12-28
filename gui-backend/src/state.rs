@@ -313,6 +313,31 @@ pub fn apply_patch(prefs_file: &Path, patch: &PrefsPatch) -> Result<(), String> 
     })
 }
 
+/// The keys Reset to defaults removes: a missing one reads as its default. Favourites, the artwork key,
+/// dismissed notices and anything unknown are the user's data and stay, so a new setting goes here.
+const SETTINGS_KEYS: [&str; 12] = [
+    "view",
+    "show", // what `view` was once saved as
+    "dsoal_build",
+    "openal_build",
+    "over",
+    "vcrun",
+    "speakers",
+    "skipped_sources",
+    "theme",
+    "editor_panel",
+    "editor_strip",
+    "editor",
+];
+
+pub fn reset_settings(prefs_file: &Path) -> Result<(), String> {
+    update_prefs(prefs_file, |map| {
+        for key in SETTINGS_KEYS {
+            map.remove(key);
+        }
+    })
+}
+
 /// One place the library looks for games, and whether it is on.
 #[derive(Serialize, Debug, PartialEq, Eq)]
 pub struct SourceRow {

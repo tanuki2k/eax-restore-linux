@@ -133,6 +133,64 @@ component CoverImage inherits Rectangle {
     }
 }
 
+// The blue strip over a page header: the Profile editor's tip, and the Library's note that it reads those profiles.
+component EditorStrip inherits Rectangle {
+    in property <string> text;
+    in property <bool> dismissible;
+    callback dismissed();
+    height: 46px;
+    background: Theme.blue-bg;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.blue-line;
+    }
+    HorizontalLayout {
+        padding-left: 28px;
+        padding-right: 20px;
+        spacing: 8px;
+        Text {
+            text: "Profile editor";
+            color: Theme.blue;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: Theme.text;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        // The slot stretches to the strip's height; the square inside it has a height of its own, so it sits in the
+        // middle at 28px instead of filling the strip.
+        if root.dismissible: Rectangle {
+            width: 28px;
+            Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: 6px;
+                background: dismiss.has-hover ? Theme.panel2.with-alpha(0.8) : transparent;
+                Text {
+                    text: "✕";
+                    color: dismiss.has-hover ? Theme.text : Theme.mute;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                dismiss := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.dismissed();
+                    }
+                }
+            }
+        }
+    }
+}
+
 component NavItem inherits Rectangle {
     accessible-role: button;
     accessible-label: root.label;
@@ -2439,6 +2497,7 @@ export component App inherits Window {
     in property <[string]> layer-captions;
     in-out property <int> ed-group: 0;
     in-out property <bool> ed-banner-hidden: false;
+    callback ed-banner-dismissed();
     callback ed-filter-changed(string);
     callback ed-group-changed(int);
     callback ed-filter-store(int);
@@ -2739,6 +2798,9 @@ export component App inherits Window {
             Rectangle {
                 vertical-stretch: 1;
             if root.screen == 0: VerticalLayout {
+                if root.library-own: EditorStrip {
+                    text: "You're using your own game profiles. You can turn this off in Settings.";
+                }
                 // Page header.
                 Rectangle {
                     height: 62px;
@@ -2867,26 +2929,6 @@ export component App inherits Window {
                                 }
                             }
                         }
-                    }
-                }
-
-                if root.library-own: Rectangle {
-                    height: 36px;
-                    background: Theme.blue-bg;
-                    Rectangle {
-                        y: parent.height - 1px;
-                        height: 1px;
-                        background: Theme.blue-line;
-                    }
-                    Text {
-                        x: 28px;
-                        width: parent.width - 56px;
-                        height: parent.height;
-                        text: "You're using your own game profiles. You can turn this off in Settings.";
-                        color: Theme.text;
-                        font-size: 14px;
-                        vertical-alignment: center;
-                        overflow: elide;
                     }
                 }
 
@@ -3049,66 +3091,21 @@ export component App inherits Window {
             }
             if root.screen == 2 && !root.ed-form-open: VerticalLayout {
                 // The tip strip: Banner tone="blue" over the page header, dismissed for good.
-                // Closing slides it up: the strip's height runs to nothing under a clip, and the content stays on its
-                // bottom edge so it rides up with it.
+                // Closing slides it up: the height runs to nothing under a clip, and the strip stays on its bottom
+                // edge so it rides up with it.
                 Rectangle {
                     height: root.ed-banner-hidden ? 0px : 46px;
                     clip: true;
                     animate height { duration: Motion.on ? 220ms : 0ms; easing: ease-in-out; }
-                    background: Theme.blue-bg;
-                  banner-body := Rectangle {
-                    y: parent.height - 46px;
-                    height: 46px;
-                    Rectangle {
-                        y: parent.height - 1px;
-                        height: 1px;
-                        background: Theme.blue-line;
-                    }
-                    HorizontalLayout {
-                        padding-left: 28px;
-                        padding-right: 20px;
-                        spacing: 8px;
-                        Text {
-                            text: "Profile editor";
-                            color: Theme.blue;
-                            font-size: 14px;
-                            font-weight: 600;
-                            vertical-alignment: center;
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: root.library-own ? "You're editing game profiles. Your Library and new installs use your changes once you rebuild the database." : "You're editing game profiles. Your changes don't affect your Library or installed games.";
-                            color: Theme.text;
-                            font-size: 14px;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        // The slot stretches to the strip's height; the square inside it has a height of its own, so it
-                        // sits in the middle at 28px instead of filling the strip.
-                        Rectangle {
-                            width: 28px;
-                            Rectangle {
-                                width: 28px;
-                                height: 28px;
-                                border-radius: 6px;
-                                background: dismiss.has-hover ? Theme.panel2.with-alpha(0.8) : transparent;
-                                Text {
-                                    text: "✕";
-                                    color: dismiss.has-hover ? Theme.text : Theme.mute;
-                                    font-size: 13px;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                }
-                                dismiss := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
-                                        root.ed-banner-hidden = true;
-                                    }
-                                }
-                            }
+                    EditorStrip {
+                        y: parent.height - 46px;
+                        dismissible: true;
+                        text: root.library-own ? "You're editing game profiles. Your Library and new installs use your changes once you rebuild the database." : "You're editing game profiles. Your changes don't affect your Library or installed games.";
+                        dismissed => {
+                            root.ed-banner-hidden = true;
+                            root.ed-banner-dismissed();
                         }
                     }
-                  }
                 }
                 Rectangle {
                     height: 62px;

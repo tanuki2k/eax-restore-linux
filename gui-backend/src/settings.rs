@@ -79,19 +79,6 @@ pub fn choose(
     Ok(patch)
 }
 
-/// Every row back to how it came. Favourites aren't a row, so they stay.
-pub fn reset_patch() -> PrefsPatch {
-    let d = Prefs::default();
-    PrefsPatch {
-        view: Some(d.view),
-        dsoal_build: Some(d.dsoal_build),
-        openal_build: Some(d.openal_build),
-        over: Some(d.over),
-        vcrun: Some(d.vcrun),
-        speakers: Some(d.speakers),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,17 +142,5 @@ mod tests {
     fn an_unknown_row_is_an_error() {
         let err = choose(&Prefs::default(), "colour", 0, None).unwrap_err();
         assert!(!err.contains("colour"), "{err}");
-    }
-
-    #[test]
-    fn reset_sets_all_six_back_to_their_defaults() {
-        let d = Prefs::default();
-        let p = reset_patch();
-        assert_eq!(p.view, Some(d.view));
-        assert_eq!(p.dsoal_build, Some(d.dsoal_build));
-        assert_eq!(p.openal_build, Some(d.openal_build));
-        assert_eq!(p.over, Some(d.over));
-        assert_eq!(p.vcrun, Some(d.vcrun));
-        assert_eq!(p.speakers, Some(d.speakers));
     }
 }
