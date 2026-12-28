@@ -2171,6 +2171,36 @@
       "notes": "Reverb is quiet by default, so the install offers to boost it. Stay on the default Galaxy driver: the community ALAudio mod doesn't pass the game's EAX reverb through."
     },
     {
+      "id": "diablo-ii-resurrected",
+      "name": "Diablo II: Resurrected",
+      "description": "Diablo II: Resurrected is a singleplayer and multiplayer bird's-eye view action role-playing game in the Diablo series, a remaster of 2000's Diablo II.",
+      "released": "2021-09-23",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 2536520,
+          "compatibility": "unsupported",
+          "problem": "This is the remaster, not the original Diablo II, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the remaster, not the original Diablo II, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Diablo II: Resurrected",
+          "url": "https://store.steampowered.com/app/2536520/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Diablo_II:_Resurrected"
+        }
+      ],
+      "notes": "If you also own the original Diablo II, that one has EAX."
+    },
+    {
       "id": "doom-3",
       "name": "DOOM 3",
       "description": "DOOM 3 is a singleplayer and multiplayer first-person shooter and survival horror game and the third main game in the Doom series.",
@@ -3799,6 +3829,41 @@
       "tested": false
     },
     {
+      "id": "ghost-master-resurrection",
+      "name": "Ghost Master: Resurrection",
+      "description": "Ghost Master: Resurrection is a singleplayer bird's-eye view puzzle strategy game, a remake of 2003's Ghost Master.",
+      "released": "2026-03-20",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 3289090,
+          "compatibility": "unsupported",
+          "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX."
+        },
+        "gog": {
+          "id": 1862870011,
+          "compatibility": "unsupported",
+          "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Ghost Master: Resurrection",
+          "url": "https://store.steampowered.com/app/3289090/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Ghost_Master:_Resurrection"
+        }
+      ],
+      "notes": "If you also own the original Ghost Master, that one has EAX."
+    },
+    {
       "id": "giants-citizen-kabuto",
       "name": "Giants: Citizen Kabuto",
       "description": "Giants: Citizen Kabuto is a singleplayer and multiplayer third-person shooter and real-time strategy game.",
@@ -3994,6 +4059,36 @@
       "tested": false
     },
     {
+      "id": "grand-theft-auto-san-andreas-the-definitive-edition",
+      "name": "Grand Theft Auto: San Andreas – The Definitive Edition",
+      "description": "Grand Theft Auto: San Andreas – The Definitive Edition is a singleplayer third-person open-world action game, a remaster of 2005's Grand Theft Auto: San Andreas.",
+      "released": "2021-11-11",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 1547000,
+          "compatibility": "unsupported",
+          "problem": "This is the Definitive Edition, not the original Grand Theft Auto: San Andreas, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the Definitive Edition, not the original Grand Theft Auto: San Andreas, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Grand Theft Auto: San Andreas – The Definitive Edition",
+          "url": "https://store.steampowered.com/app/1547000/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Grand_Theft_Auto:_San_Andreas_–_The_Definitive_Edition"
+        }
+      ],
+      "notes": "If you also own the original Grand Theft Auto: San Andreas, that one has EAX."
+    },
+    {
       "id": "half-life",
       "name": "Half-Life",
       "description": "Half-Life is a singleplayer and multiplayer first-person shooter game and the first in the Half-Life series.",
@@ -4105,6 +4200,36 @@
       ]
     },
     {
+      "id": "halo-campaign-evolved",
+      "name": "Halo: Campaign Evolved",
+      "description": "Halo: Campaign Evolved is a singleplayer and multiplayer first-person shooter game in the Halo series, a remake of 2003's Halo: Combat Evolved.",
+      "released": "2026-07-28",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 2806050,
+          "compatibility": "unsupported",
+          "problem": "This is the 2026 remake, not the original Halo: Combat Evolved, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the 2026 remake, not the original Halo: Combat Evolved, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Halo: Campaign Evolved",
+          "url": "https://store.steampowered.com/app/2806050/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Halo:_Campaign_Evolved"
+        }
+      ],
+      "notes": "If you also own the original Halo: Combat Evolved, that one has EAX."
+    },
+    {
       "id": "halo-combat-evolved",
       "name": "Halo: Combat Evolved",
       "description": "Halo: Combat Evolved is a singleplayer and multiplayer first-person shooter game in the Halo series.",
@@ -4138,6 +4263,36 @@
         "compatibility": "unknown"
       },
       "tested": false
+    },
+    {
+      "id": "halo-the-master-chief-collection",
+      "name": "Halo: The Master Chief Collection",
+      "description": "Halo: The Master Chief Collection is a singleplayer and multiplayer first-person shooter collection in the Halo series.",
+      "released": "2019-12-03",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 976730,
+          "compatibility": "unsupported",
+          "problem": "The Master Chief Collection has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "The Master Chief Collection has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Halo: The Master Chief Collection",
+          "url": "https://store.steampowered.com/app/976730/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Halo:_The_Master_Chief_Collection"
+        }
+      ],
+      "notes": "If you also own the original Halo: Combat Evolved, that one has EAX."
     },
     {
       "id": "hellgate-london",
@@ -5134,6 +5289,36 @@
       "tested": false
     },
     {
+      "id": "mdk2-hd",
+      "name": "MDK2 HD",
+      "description": "MDK2 HD is a singleplayer third-person shooter game in the MDK series, a remaster of 2000's MDK2.",
+      "released": "2011-10-12",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 213350,
+          "compatibility": "unsupported",
+          "problem": "This is the remaster, not the original MDK2, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the remaster, not the original MDK2, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: MDK2 HD",
+          "url": "https://store.steampowered.com/app/213350/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/MDK2_HD"
+        }
+      ],
+      "notes": "If you also own the original MDK2, that one has EAX."
+    },
+    {
       "id": "medal-of-honor-allied-assault",
       "name": "Medal of Honor: Allied Assault",
       "description": "Medal of Honor: Allied Assault is a singleplayer and multiplayer first-person shooter game and the third in the Medal of Honor series.",
@@ -5791,6 +5976,36 @@
         }
       ],
       "tested": false
+    },
+    {
+      "id": "painkiller-hell-and-damnation",
+      "name": "Painkiller: Hell & Damnation",
+      "description": "Painkiller: Hell & Damnation is a singleplayer and multiplayer first-person shooter game in the Painkiller series, a remake of 2004's Painkiller.",
+      "released": "2012-10-31",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 214870,
+          "compatibility": "unsupported",
+          "problem": "This is the 2012 remake, not the original Painkiller, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the 2012 remake, not the original Painkiller, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Painkiller: Hell & Damnation",
+          "url": "https://store.steampowered.com/app/214870/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Painkiller:_Hell_%26_Damnation"
+        }
+      ],
+      "notes": "If you also own Painkiller: Gold Edition, that one has EAX."
     },
     {
       "id": "painkiller-overdose",
@@ -7357,6 +7572,66 @@
       "tested": false
     },
     {
+      "id": "serious-sam-hd-the-first-encounter",
+      "name": "Serious Sam HD: The First Encounter",
+      "description": "Serious Sam HD: The First Encounter is a singleplayer and multiplayer first-person shooter game in the Serious Sam series, a remake of 2001's Serious Sam: The First Encounter.",
+      "released": "2009-11-24",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 41000,
+          "compatibility": "unsupported",
+          "problem": "This is the HD remake, not the original Serious Sam: The First Encounter, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "openal",
+        "problem": "This is the HD remake, not the original Serious Sam: The First Encounter, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Serious Sam HD: The First Encounter",
+          "url": "https://store.steampowered.com/app/41000/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Serious_Sam_HD:_The_First_Encounter"
+        }
+      ],
+      "notes": "If you also own the original Serious Sam: The First Encounter, that one has EAX."
+    },
+    {
+      "id": "serious-sam-hd-the-second-encounter",
+      "name": "Serious Sam HD: The Second Encounter",
+      "description": "Serious Sam HD: The Second Encounter is a singleplayer and multiplayer first-person shooter game in the Serious Sam series, a remake of 2002's Serious Sam: The Second Encounter.",
+      "released": "2010-04-28",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 41014,
+          "compatibility": "unsupported",
+          "problem": "This is the HD remake, not the original Serious Sam: The Second Encounter, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "openal",
+        "problem": "This is the HD remake, not the original Serious Sam: The Second Encounter, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Serious Sam HD: The Second Encounter",
+          "url": "https://store.steampowered.com/app/41014/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Serious_Sam_HD:_The_Second_Encounter"
+        }
+      ],
+      "notes": "If you also own the original Serious Sam: The Second Encounter, that one has EAX."
+    },
+    {
       "id": "shadow-ops-red-mercury",
       "name": "Shadow Ops: Red Mercury",
       "description": "Shadow Ops: Red Mercury is a singleplayer first-person shooter game.",
@@ -7592,6 +7867,41 @@
         }
       ],
       "tested": false
+    },
+    {
+      "id": "sin-reloaded",
+      "name": "SiN Reloaded",
+      "description": "SiN Reloaded is a singleplayer and multiplayer first-person shooter game in the SiN series, a remaster of 1998's SiN.",
+      "released": "2026-09-24",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 632950,
+          "compatibility": "unsupported",
+          "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX."
+        },
+        "gog": {
+          "id": 1627068096,
+          "compatibility": "unsupported",
+          "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: SiN Reloaded",
+          "url": "https://store.steampowered.com/app/632950/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/SiN_Reloaded"
+        }
+      ],
+      "notes": "If you also own the original SiN, that one has EAX."
     },
     {
       "id": "sniper-art-of-victory",
@@ -8612,6 +8922,36 @@
       "tested": false
     },
     {
+      "id": "star-wars-battlefront-classic-collection",
+      "name": "Star Wars: Battlefront Classic Collection",
+      "description": "Star Wars: Battlefront Classic Collection is a singleplayer and multiplayer first-person and third-person shooter collection in the Star Wars: Battlefront series.",
+      "released": "2024-03-14",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 2446550,
+          "compatibility": "unsupported",
+          "problem": "This is Aspyr's 2024 collection, not the original 2004 and 2005 Battlefront games, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is Aspyr's 2024 collection, not the original 2004 and 2005 Battlefront games, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Star Wars: Battlefront Classic Collection",
+          "url": "https://store.steampowered.com/app/2446550/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Star_Wars:_Battlefront_Classic_Collection"
+        }
+      ],
+      "notes": "If you also own Star Wars: Battlefront (Classic, 2004) or Star Wars: Battlefront II (Classic, 2005), those have EAX."
+    },
+    {
       "id": "star-wars-battlefront-ii",
       "name": "Star Wars: Battlefront II",
       "description": "Star Wars: Battlefront II is a singleplayer and multiplayer first-person and third-person shooter game in the Star Wars: Battlefront series.",
@@ -9027,6 +9367,36 @@
         }
       ],
       "tested": false
+    },
+    {
+      "id": "stronghold-definitive-edition",
+      "name": "Stronghold: Definitive Edition",
+      "description": "Stronghold: Definitive Edition is a singleplayer and multiplayer bird's-eye view real-time strategy and building game, a remaster of 2001's Stronghold.",
+      "released": "2023-11-07",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 2140020,
+          "compatibility": "unsupported",
+          "problem": "This is the 2023 remaster, not the original Stronghold, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the 2023 remaster, not the original Stronghold, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Stronghold: Definitive Edition",
+          "url": "https://store.steampowered.com/app/2140020/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Stronghold:_Definitive_Edition"
+        }
+      ],
+      "notes": "If you also own the original Stronghold, that one has EAX."
     },
     {
       "id": "stubbs-the-zombie-in-rebel-without-a-pulse",
@@ -10528,6 +10898,41 @@
       "tested": false
     },
     {
+      "id": "tomb-raider-iv-vi-remastered",
+      "name": "Tomb Raider IV-VI Remastered",
+      "description": "Tomb Raider IV-VI Remastered is a singleplayer third-person action-adventure collection in the Tomb Raider series.",
+      "released": "2025-02-14",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 2525380,
+          "compatibility": "unsupported",
+          "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX."
+        },
+        "gog": {
+          "id": 1288534304,
+          "compatibility": "unsupported",
+          "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Tomb Raider IV-VI Remastered",
+          "url": "https://store.steampowered.com/app/2525380/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Tomb_Raider_IV-VI_Remastered"
+        }
+      ],
+      "notes": "If you also own the original Tomb Raider: The Angel of Darkness, that one has EAX."
+    },
+    {
       "id": "tomb-raider-the-angel-of-darkness",
       "name": "Tomb Raider: The Angel of Darkness",
       "description": "Tomb Raider: The Angel of Darkness is a singleplayer third-person action-adventure game and the sixth in the Tomb Raider series.",
@@ -11541,6 +11946,40 @@
         }
       ],
       "tested": false
+    },
+    {
+      "id": "warhammer-40-000-dawn-of-war-definitive-edition",
+      "name": "Warhammer 40,000: Dawn of War - Definitive Edition",
+      "description": "Warhammer 40,000: Dawn of War - Definitive Edition is a singleplayer and multiplayer real-time strategy game, a remaster of 2004's Warhammer 40,000: Dawn of War.",
+      "released": "2025-08-14",
+      "compatibility": "unsupported",
+      "stores": {
+        "steam": {
+          "id": 3556750,
+          "compatibility": "unsupported",
+          "problem": "This is the 2025 remaster, not the original Warhammer 40,000: Dawn of War, and it has no EAX."
+        },
+        "gog": {
+          "id": 1296823600,
+          "compatibility": "unsupported",
+          "problem": "This is the 2025 remaster, not the original Warhammer 40,000: Dawn of War, and it has no EAX."
+        }
+      },
+      "eax": {
+        "api": "directsound3d",
+        "problem": "This is the 2025 remaster, not the original Warhammer 40,000: Dawn of War, and it has no EAX.",
+        "status": "not_implemented"
+      },
+      "sources": [
+        {
+          "title": "Steam: Warhammer 40,000: Dawn of War - Definitive Edition",
+          "url": "https://store.steampowered.com/app/3556750/"
+        },
+        {
+          "title": "PCGamingWiki",
+          "url": "https://www.pcgamingwiki.com/wiki/Warhammer_40,000:_Dawn_of_War_-_Definitive_Edition"
+        }
+      ]
     },
     {
       "id": "warhammer-40-000-fire-warrior",
