@@ -136,7 +136,7 @@ A strip over every screen, ported from `UpdateBanner.svelte`: a newer build is o
 
 ## Profile editor: build state
 
-- A grid card for a profile that is changed or not built yet has the web's orange frame, at rest and under the pointer; hovering says how it differs ("Differs from the last build in eax and stores", "Not in the last build yet", or "Draft") in a caption on the cover's foot, where the web uses the browser's own tooltip. The list rows' Changed and Not built tags say the same.
+- A grid card for a profile that is changed or not built yet has the web's orange frame, at rest and under the pointer; hovering shows a "Changed" (blue) or "Not built" (orange) pill on the cover, like the Library's state pill, where the web uses the browser's own tooltip. The list rows' Changed and Not built tags also say how it differs on hover.
 - **Rebuild database** lights orange with a count ("Rebuild database (3)") whenever profiles are changed or not built, or the database lists games with no file, as the original profiler's did. The web app lights it only for the dropped-games case.
 - The two banners over the grid: the dropped-games one with its own Rebuild button, and "Rebuilt game-database.json." with Dismiss.
 - The first open says "Getting the game files…" while the app's own copy is fetched, and "Couldn't get the game files." with Try again when it fails; the footer is hidden meanwhile. The refresh button reloads the list. The add button opens the Add game dialog (see Add game (Editor)).

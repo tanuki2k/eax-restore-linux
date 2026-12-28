@@ -2193,7 +2193,12 @@ fn regroup_ed(app: &App) {
                     editor: true,
                     draft: p.draft,
                     attention: p.state == 2 || p.state == 3,
-                    tip: p.build_tip.as_str().into(),
+                    tag: match p.state {
+                        2 => "Changed",
+                        3 => "Not built",
+                        _ => "",
+                    }
+                    .into(),
                     badges: ModelRc::new(VecModel::from(
                         p.badges
                             .iter()
