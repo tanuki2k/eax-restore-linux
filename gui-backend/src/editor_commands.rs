@@ -123,8 +123,10 @@ pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
     let h = open(cfg, home)?;
     let mut rows = store::list(&h);
     dates::fill(&h, &mut rows);
+    let titles = eax_restore::library::installed_titles(home);
     for r in &mut rows {
-        r.art = crate::artwork::cover_for_ids(home, r.steam, r.gog, Some(&r.name))
+        let (want, folder) = row_want(r).installed(home, &titles);
+        r.art = crate::artwork::cover_for_want(home, &want, folder)
             .map(|p| p.to_string_lossy().into_owned());
     }
     if build::available(&h) {
@@ -149,33 +151,36 @@ pub fn fetch_covers(
     get: crate::artwork::Get,
     sgdb: Option<(&str, crate::artwork::GetAuth)>,
 ) -> Result<usize, String> {
-    let all: Vec<_> = games(cfg, home)?
-        .into_iter()
-        .map(|r| crate::artwork::Want {
-            steam: r.steam,
-            gog: r.gog,
-            url: None,
-            name: Some(r.name),
-            year: r.year.parse().ok(),
-        })
-        .collect();
-    let wants: Vec<_> = all
+    let rows = games(cfg, home)?;
+    let titles = eax_restore::library::installed_titles(home);
+    let wants: Vec<_> = rows
         .iter()
-        .filter(|w| {
-            let shown = crate::artwork::cover_for_ids(home, w.steam, w.gog, w.name.as_deref());
-            crate::artwork::needs_cover(home, shown.as_deref(), w, sgdb.is_some())
+        .filter_map(|r| {
+            let (w, folder) = row_want(r).installed(home, &titles);
+            let shown = crate::artwork::poster_for_want(home, &w, folder);
+            crate::artwork::needs_cover(home, shown.as_deref(), &w, sgdb.is_some()).then_some(w)
         })
-        .cloned()
         .collect();
     let covers = crate::artwork::fetch(home, &wants, get, sgdb);
     // The list view's small icons, for the profiles no launcher has an icon for.
-    let icons: Vec<_> = all
-        .into_iter()
+    let icons: Vec<_> = rows
+        .iter()
+        .map(row_want)
         .filter(|w| {
             crate::icons::icon_for_profile(home, w.steam, w.gog, w.name.as_deref()).is_none()
         })
         .collect();
     Ok(covers + crate::artwork::fetch_icons(home, &icons, get, sgdb))
+}
+
+fn row_want(r: &Row) -> crate::artwork::Want {
+    crate::artwork::Want {
+        steam: r.steam,
+        gog: r.gog,
+        url: None,
+        name: Some(r.name.clone()),
+        year: r.year.parse().ok(),
+    }
 }
 
 /// What a profile's cover is looked up by.
@@ -189,13 +194,8 @@ fn want_of(
         .into_iter()
         .find(|r| r.folder == folder && r.id == id)
         .ok_or("That profile isn't in the list any more. Refresh the list and try again.")?;
-    Ok(crate::artwork::Want {
-        steam: r.steam,
-        gog: r.gog,
-        url: None,
-        name: Some(r.name),
-        year: r.year.parse().ok(),
-    })
+    let titles = eax_restore::library::installed_titles(home);
+    Ok(row_want(&r).installed(home, &titles).0)
 }
 
 /// The grids SteamGridDB rates best for a profile, previews already saved.
@@ -523,6 +523,111 @@ mod tests {
         let asked = asked.into_inner().unwrap();
         assert!(asked.iter().any(|u| u.contains("/8/")), "{asked:?}");
         assert!(!asked.iter().any(|u| u.contains("/7/")), "{asked:?}");
+    }
+
+    #[test]
+    fn an_installed_gog_copy_takes_the_librarys_cover() {
+        use sha2::{Digest, Sha256};
+        let (t, cfg, home) = setup();
+        let clone = t.path().join("clone");
+        a_clone(&clone);
+        std::fs::write(
+            clone.join("data/games/both.json"),
+            r#"{"name": "Both", "stores": {"steam": {"id": 7}, "gog": {"id": 42}}}"#,
+        )
+        .unwrap();
+        set_editor(
+            &cfg,
+            &home,
+            true,
+            Some(clone.to_string_lossy().into_owned()),
+        )
+        .unwrap();
+        let put = |p: std::path::PathBuf, b: &str| {
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b).unwrap();
+        };
+        let covers = home.join(".local/share/eax-restore-linux/covers");
+        let steam = covers.join("steam-7.jpg");
+        put(steam.clone(), "jpg");
+        let art = || {
+            let rows = games(&cfg, &home).unwrap();
+            let row = rows.iter().find(|r| r.id == "both").unwrap();
+            std::path::PathBuf::from(row.art.clone().unwrap())
+        };
+        assert_eq!(art(), steam);
+
+        let heroic = home.join(".config/heroic");
+        let game = home.join("Games/Both");
+        std::fs::create_dir_all(&game).unwrap();
+        put(
+            heroic.join("gog_store/installed.json"),
+            &format!(
+                r#"{{"installed":[{{"appName":"42","install_path":"{}"}}]}}"#,
+                game.display()
+            ),
+        );
+        put(
+            heroic.join("store_cache/gog_library.json"),
+            r#"{"games":[{"app_name":"42","title":"Both","art_square":"https://x/poster"}]}"#,
+        );
+        let hash: String = Sha256::digest(b"https://x/poster")
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let poster = heroic.join("images-cache").join(hash);
+        put(poster.clone(), "jpg");
+        assert_eq!(art(), poster);
+
+        // A chosen cover is kept where the card reads it, and reset gives the poster back.
+        let pick = |_: &str| Ok(b"\xFF\xD8\xFFpicked".to_vec());
+        pick_cover(
+            &cfg,
+            &home,
+            "games",
+            "both",
+            "https://cdn.steamgriddb.com/grid/a.jpg",
+            &pick,
+        )
+        .unwrap();
+        assert!(art().starts_with(&covers) && art() != steam, "{:?}", art());
+        reset_cover(&cfg, &home, "games", "both").unwrap();
+        assert_eq!(art(), poster);
+
+        // A saved banner is shown, but the poster is still downloaded and replaces it.
+        std::fs::remove_file(&poster).unwrap();
+        let library = r#"{"games":[{"app_name":"42","title":"Both","art_square":"https://x/poster","art_cover":"https://x/banner"}]}"#;
+        put(heroic.join("store_cache/gog_library.json"), library);
+        let hash: String = Sha256::digest(b"https://x/banner")
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let banner = heroic.join("images-cache").join(hash);
+        put(banner.clone(), "jpg");
+        assert_eq!(art(), banner);
+        let get = |url: &str| {
+            if url == "https://x/poster" {
+                Ok(b"\xFF\xD8\xFFposter".to_vec())
+            } else {
+                Err(crate::artwork::Lost::Gone)
+            }
+        };
+        fetch_covers(&cfg, &home, &get, None).unwrap();
+        assert!(art().starts_with(&covers) && art() != steam, "{:?}", art());
+
+        // With the Steam copy installed too, the profile keeps Steam's.
+        let apps = home.join(".steam/steam/steamapps");
+        put(
+            apps.join("appmanifest_7.acf"),
+            "\"name\"\t\t\"Both\"\n\"installdir\"\t\t\"Both\"\n",
+        );
+        put(apps.join("common/Both/both.exe"), "MZ");
+        assert_eq!(art(), steam);
+        std::fs::remove_file(apps.join("appmanifest_7.acf")).unwrap();
+
+        // One chosen before, under the Steam id, still counts.
+        put(covers.join("steam-7.pinned"), "");
+        assert_eq!(art(), steam);
     }
 
     #[test]

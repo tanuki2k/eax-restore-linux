@@ -14,7 +14,7 @@
 
 use crate::heroic::{heroic_background, heroic_cover, heroic_poster_url};
 use eax_restore::games::Entry;
-use eax_restore::library::StoreKind;
+use eax_restore::library::{StoreKind, Title};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::cell::Cell;
@@ -88,11 +88,21 @@ pub fn cover_for_ids(
         name: name.map(str::to_string),
         year: None,
     };
+    cover_for_want(home, &want, None)
+}
+
+/// [`cover_for_ids`] for a [`Want`] already built, with the folder [`Want::installed`] gave.
+pub fn cover_for_want(home: &Path, w: &Want, folder: Option<&Path>) -> Option<PathBuf> {
+    poster_for_want(home, w, folder).or_else(|| folder.and_then(|p| heroic_cover(home, p, true)))
+}
+
+/// Without the banner fallback, as [`poster_for`]: what says whether to download.
+pub fn poster_for_want(home: &Path, w: &Want, folder: Option<&Path>) -> Option<PathBuf> {
     best(
-        steam.and_then(|id| steam_cover(home, id)),
-        None,
-        cached(home, &want),
-        pinned(home, &want),
+        w.steam.and_then(|id| steam_cover(home, id)),
+        folder.and_then(|p| heroic_cover(home, p, false)),
+        cached(home, w),
+        pinned(home, w),
     )
 }
 
@@ -198,6 +208,22 @@ impl Want {
             RETRY_STEAM
         } else {
             RETRY_OTHER
+        }
+    }
+
+    /// A profile's lookup, made the Library's way when only its GOG copy is installed
+    /// here; the folder is that copy's. A cover already chosen by id is left as it is.
+    pub fn installed<'a>(mut self, home: &Path, titles: &'a [Title]) -> (Want, Option<&'a Path>) {
+        let find =
+            |store, id: Option<u64>| titles.iter().find(|t| t.store == store && Some(t.id) == id);
+        let copy = find(StoreKind::Gog, self.gog);
+        match copy {
+            Some(t) if find(StoreKind::Steam, self.steam).is_none() && !pinned(home, &self) => {
+                self.url = heroic_poster_url(home, &t.path);
+                self.steam = None;
+                (self, Some(&t.path))
+            }
+            _ => (self, None),
         }
     }
 
