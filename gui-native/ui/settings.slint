@@ -312,8 +312,8 @@ component SettingsNav inherits Rectangle {
         { label: "Library", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" },
         { label: "Install defaults", icon: "M12 3v12M7 10l5 5 5-5M4 20h16" },
         { label: "Appearance", icon: "M12 3a9 9 0 100 18c1.4 0 2-1 2-2 0-1.5-1-1.6-1-3 0-1 1-2 2.5-2H18a3 3 0 003-3c0-4.4-4-8-9-8zM7.5 11a.5.5 0 100 1 .5.5 0 000-1zM10 7a.5.5 0 100 1 .5.5 0 000-1zM15 7a.5.5 0 100 1 .5.5 0 000-1z" },
-        { label: "Cache", icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" },
-        { label: "Advanced", icon: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4h4v6h-4zM7 14h4v6H7z" },
+        { label: "Storage", icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" },
+        { label: "Developer", icon: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4h4v6h-4zM7 14h4v6H7z" },
         { label: "Support", icon: "M12 20s-7-4.6-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.4-7 10-7 10z" },
         { label: "About", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5" },
     ];
@@ -723,14 +723,14 @@ export component SettingsPage inherits Rectangle {
                     }
 
                     // Installs
-                    if root.section == 1: Text {
-                        text: "These are your defaults for new installs. A game that already has EAX set up keeps its current settings.";
-                        color: Theme.mute;
-                        font-size: 14px;
-                        wrap: word-wrap;
-                    }
                     if root.section == 1: Section {
                         title: "Builds";
+                        Text {
+                            text: "These are your defaults for new installs. A game that already has EAX set up keeps its current settings.";
+                            color: Theme.mute;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
                         SettingsCard {
                             rows: root.build-rows;
                             picked(r, o) => {
@@ -757,15 +757,6 @@ export component SettingsPage inherits Rectangle {
                     if root.section == 2: Section {
                         title: "Appearance";
                         Card {
-                            Text {
-                                text: "Themes apply straight away.";
-                                color: Theme.mute;
-                                font-size: 14px;
-                                wrap: word-wrap;
-                            }
-                            Rectangle {
-                                height: 8px;
-                            }
                             Text {
                                 text: "Dark";
                                 color: Theme.mute;
@@ -851,16 +842,9 @@ export component SettingsPage inherits Rectangle {
                             font-size: 14px;
                             wrap: word-wrap;
                         }
-                        if root.place-error != "" && root.section == 3: Text {
-                            text: root.place-error;
-                            color: Theme.red;
-                            font-size: 14px;
-                            wrap: word-wrap;
-                        }
                     }
 
-                    // Advanced
-                    if root.section == 4: Section {
+                    if root.section == 3: Section {
                         title: "Files";
                         Card {
                             Text {
@@ -894,7 +878,7 @@ export component SettingsPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.place-error != "" && root.section == 4: Text {
+                        if root.place-error != "" && root.section == 3: Text {
                             text: root.place-error;
                             color: Theme.red;
                             font-size: 14px;
