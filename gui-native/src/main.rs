@@ -267,11 +267,22 @@ fn icon_buffer(path: &Path, muted: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>
     })
 }
 
+/// The database the Library reads: the file `EAX_NATIVE_DB` names, else the one rebuilt in the Profile
+/// editor when the user asked for that. None is the downloaded or saved one.
+pub(crate) fn library_db() -> Option<PathBuf> {
+    std::env::var_os("EAX_NATIVE_DB")
+        .map(PathBuf::from)
+        .or_else(editor_db)
+}
+
+fn editor_db() -> Option<PathBuf> {
+    backend::editor::config::library_database(&prefs_file(&home()), &home())
+}
+
 /// The Library's games, from the same scan the web window uses (`gui-backend`), so the list, the
-/// favourites and the cover each game gets match it. `EAX_NATIVE_DB` names a database file instead of
-/// the saved or downloaded one.
+/// favourites and the cover each game gets match it.
 fn scan(home: &Path) -> Vec<Meta> {
-    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+    let db = crate::library_db();
     let prefs = eax_restore::prefs::path()
         .unwrap_or_else(|| home.join(".config/eax-restore-linux/gui.json"));
     lock(&CHECKS).clear();
@@ -670,7 +681,7 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
             a.set_art_busy(true);
             a.set_art_state(1);
         });
-        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let db = crate::library_db();
         let key = backend::artkey::load_in_use(&prefs_file(&home()));
         let auth = key
             .as_deref()
@@ -828,7 +839,7 @@ fn bulk_load(weak: slint::Weak<App>) {
         });
     std::thread::spawn(move || {
         let home = home();
-        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let db = crate::library_db();
         let found = (|| {
             let entries = SCAN.all(&home, db.as_deref())?;
             // DirectMusic has its own survey: what it would add comes with each game.
@@ -1197,7 +1208,7 @@ fn bulk_one(
     level: Option<backend::bulk::Level>,
 ) -> Result<(bool, Vec<String>, Option<String>), String> {
     let home = home();
-    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+    let db = crate::library_db();
     let entries = SCAN.all(&home, db.as_deref())?;
     let prefs = Prefs::load_from(&prefs_file(&home));
     match tool {
@@ -1269,7 +1280,7 @@ fn confirm_delete_logs(weak: slint::Weak<App>, a: &App) {
     let keys = BULK.with(|b| b.borrow().log_keys.clone());
     std::thread::spawn(move || {
         let home = home();
-        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let db = crate::library_db();
         let result = if backend::runner::run_in_progress(&RUN) {
             Err("Wait for the install to finish before deleting logs.".to_string())
         } else {
@@ -1319,7 +1330,7 @@ fn bulk_resize(weak: slint::Weak<App>) {
     };
     std::thread::spawn(move || {
         let home = home();
-        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let db = crate::library_db();
         let Ok(entries) = SCAN.all(&home, db.as_deref()) else {
             return;
         };
@@ -1581,7 +1592,7 @@ fn open_picker(weak: slint::Weak<App>) {
         let Some(key) = backend::artkey::load(&prefs_file(&home)) else {
             return fail(2, String::new());
         };
-        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let db = crate::library_db();
         let want = match SCAN.entry(&home, db.as_deref(), &game) {
             Ok(e) => backend::artwork::Want::of(&e, &home),
             Err(why) => return fail(3, why),
@@ -2744,7 +2755,7 @@ fn one_at_a_time<T>(key: &str, job: impl FnOnce() -> T) -> T {
 fn hero_file(key: &str) -> Option<PathBuf> {
     one_at_a_time(key, || {
         let home = home();
-        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let db = crate::library_db();
         let entry = SCAN.entry(&home, db.as_deref(), key).ok()?;
         let find = |sgdb: Option<(&str, backend::artwork::GetAuth)>| {
             backend::artwork::hero(&entry, &home, &backend::artwork::curl, sgdb)
@@ -2836,7 +2847,7 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     }
     // The database's side is a lookup in what the scan already holds (microseconds), so it is read here and
     // the page opens complete. Only the engine's checks, which look at the disk, are waited for.
-    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+    let db = crate::library_db();
     let detail = SCAN
         .entry(&home(), db.as_deref(), &key)
         .map(|e| backend::detail::detail(&e));
@@ -2856,7 +2867,7 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     if session && ahead.is_none() && !lock(&OPENING).contains(&key) {
         let (w, k, p) = (weak.clone(), key.clone(), prefs.clone());
         run_setup(w, key.clone(), move || {
-            let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+            let db = crate::library_db();
             backend::install::open_install(
                 &home(),
                 db.as_deref(),
@@ -2947,7 +2958,7 @@ fn prefetch_setup(weak: slint::Weak<App>, key: String) {
     }
     let prefs = PREFS.with(|p| p.borrow().clone());
     std::thread::spawn(move || {
-        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let db = crate::library_db();
         let setup = backend::install::open_install(
             &home(),
             db.as_deref(),
@@ -2976,7 +2987,7 @@ fn fetch_check(weak: slint::Weak<App>, key: String, prefs: Prefs, again: bool) {
     if !lock(&READING).insert(key.clone()) {
         return;
     }
-    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+    let db = crate::library_db();
     // "Check again" may follow a game being moved or reinstalled.
     if again {
         SCAN.forget();
@@ -3332,6 +3343,10 @@ fn apply_editor(a: &App, enabled: bool, clone: &str) {
             a.set_editor_error("".into());
             a.set_editor_on(dto.enabled);
             a.set_clone_path(dto.clone.unwrap_or_default().into());
+            // Turning the mode off, or naming another folder, can change which database the Library reads.
+            if dto.in_library {
+                reload_for_database(a);
+            }
             if !dto.enabled && a.get_screen() == 2 {
                 a.set_screen(0);
             }
@@ -3344,6 +3359,13 @@ fn apply_editor(a: &App, enabled: bool, clone: &str) {
         }
         Err(why) => a.set_editor_error(why.into()),
     }
+}
+
+/// Reads the Library again after the database it reads may have changed.
+fn reload_for_database(a: &App) {
+    a.set_library_own(editor_db().is_some());
+    load_library(a.as_weak());
+    check_covers(a.as_weak(), true, false);
 }
 
 fn show_welcome(a: &App) {
@@ -3442,7 +3464,7 @@ fn fetch_plan(weak: slint::Weak<App>, key: String) {
         return;
     }
     std::thread::spawn(move || {
-        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let db = crate::library_db();
         let plan = SCAN.entry(&home(), db.as_deref(), &key).and_then(|entry| {
             let all = SCAN.all(&home(), db.as_deref())?;
             Ok(backend::prefix_reset::plan(&home(), &entry, &all))
@@ -4415,7 +4437,7 @@ fn main() {
                 if opened {
                     backend::install::check_again(&SESSIONS, &k)
                 } else {
-                    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+                    let db = crate::library_db();
                     backend::install::open_install(
                         &home(),
                         db.as_deref(),
@@ -4437,7 +4459,7 @@ fn main() {
             a.set_g_open_error("".into());
         }
         std::thread::spawn(move || {
-            let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+            let db = crate::library_db();
             let path = if which == game_page::OPEN_PREFIX {
                 backend::status::prefix_of(&home(), db.as_deref(), &key)
             } else {
@@ -4725,7 +4747,7 @@ fn main() {
         a.set_g_del_error("".into());
         let weak = weak.clone();
         std::thread::spawn(move || {
-            let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+            let db = crate::library_db();
             // An install or removal under way is writing into a prefix.
             let result = if backend::runner::run_in_progress(&RUN) {
                 Err("An install or removal is still running. Wait for it to finish, then try again.".to_string())
@@ -4907,6 +4929,8 @@ fn main() {
         let cfg = prefs_file(&home());
         let dto = backend::editor_commands::get_editor(&cfg, &home());
         app.set_editor_on(dto.enabled);
+        app.set_editor_in_library(dto.in_library);
+        app.set_library_own(editor_db().is_some());
         app.set_use_clone(dto.clone.is_some());
         app.set_clone_path(dto.clone.unwrap_or_default().into());
     }
@@ -4915,6 +4939,18 @@ fn main() {
         let Some(a) = weak.upgrade() else { return };
         let path = a.get_clone_path().to_string();
         apply_editor(&a, on, if a.get_use_clone() { &path } else { "" });
+    });
+    let weak = app.as_weak();
+    app.on_in_library_toggled(move |on| {
+        let Some(a) = weak.upgrade() else { return };
+        match backend::editor_commands::set_in_library(&prefs_file(&home()), &home(), on) {
+            Ok(dto) => {
+                a.set_editor_error("".into());
+                a.set_editor_in_library(dto.in_library);
+                reload_for_database(&a);
+            }
+            Err(why) => a.set_editor_error(why.into()),
+        }
     });
     let weak = app.as_weak();
     app.on_clone_toggled(move |on| {
@@ -4955,6 +4991,9 @@ fn main() {
             let _ = weak.upgrade_in_event_loop(move |a| {
                 a.set_ed_foot_rebuilding(false);
                 a.set_ed_rebuilt(done.is_ok());
+                if done.is_ok() && a.get_editor_in_library() {
+                    reload_for_database(&a);
+                }
                 if let Err(problems) = done {
                     let files = problems.iter().filter(|p| !p.id.is_empty()).count();
                     let intro = match files {

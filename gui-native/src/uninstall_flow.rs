@@ -3,7 +3,6 @@
 //! for several games at once (`ui/uninstall.slint`).
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
 
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -194,7 +193,7 @@ pub fn finished(key: &str) {
 /// Opens a session for the game and reads what its uninstall would take out, with the usual choices.
 fn review(key: &str, prefs: eax_restore::prefs::Prefs) -> Result<UninstallDto, String> {
     let home = home();
-    let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+    let db = crate::library_db();
     backend::install::open_install(
         &home,
         db.as_deref(),

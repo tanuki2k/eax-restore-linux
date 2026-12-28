@@ -61,7 +61,7 @@ fn set_up(weak: slint::Weak<App>, path: String, launcher: String) {
     a.set_lib_add_error("".into());
     let prefs = PREFS.with(|p| p.borrow().clone());
     std::thread::spawn(move || {
-        let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+        let db = crate::library_db();
         let result = backend::install::open_folder(
             &home(),
             db.as_deref(),
@@ -127,7 +127,7 @@ pub fn install(app: &App) {
         show(&a);
         let weak = weak.clone();
         std::thread::spawn(move || {
-            let db = std::env::var_os("EAX_NATIVE_DB").map(PathBuf::from);
+            let db = crate::library_db();
             let found = backend::install::launcher_games(&home(), db.as_deref(), &prefs_file(&home()));
             let _ = weak.upgrade_in_event_loop(move |a| {
                 let games = match found {

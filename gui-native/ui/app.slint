@@ -2135,6 +2135,9 @@ export component App inherits Window {
     in-out property <string> cache-note;
     in-out property <string> art-note;
     in-out property <bool> editor-on;
+    in-out property <bool> editor-in-library;
+    // The Library is reading the editor's rebuilt database.
+    in-out property <bool> library-own;
     in-out property <bool> use-clone;
     in-out property <string> clone-path;
     in-out property <string> editor-note;
@@ -2142,6 +2145,7 @@ export component App inherits Window {
     in-out property <bool> editor-updating;
     callback editor-toggled(bool);
     callback clone-toggled(bool);
+    callback in-library-toggled(bool);
     callback clone-set(string);
     callback browse-clone();
     callback update-profiles();
@@ -2866,6 +2870,26 @@ export component App inherits Window {
                     }
                 }
 
+                if root.library-own: Rectangle {
+                    height: 36px;
+                    background: Theme.blue-bg;
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.blue-line;
+                    }
+                    Text {
+                        x: 28px;
+                        width: parent.width - 56px;
+                        height: parent.height;
+                        text: "You're using your own game profiles. You can turn this off in Settings.";
+                        color: Theme.text;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
                 if root.nothing-installed: EmptyLibrary {
                     launchers: root.launchers-line;
                     refresh => {
@@ -3053,7 +3077,7 @@ export component App inherits Window {
                         }
                         Text {
                             horizontal-stretch: 1;
-                            text: "You're editing game profiles. Your installed games don't change.";
+                            text: root.library-own ? "You're editing game profiles. Your Library and new installs use your changes once you rebuild the database." : "You're editing game profiles. Your changes don't affect your Library or installed games.";
                             color: Theme.text;
                             font-size: 14px;
                             vertical-alignment: center;
@@ -3579,6 +3603,10 @@ export component App inherits Window {
                 updating: root.editor-updating;
                 editor-toggled(on) => {
                     root.editor-toggled(on);
+                }
+                in-library: root.editor-in-library;
+                in-library-toggled(on) => {
+                    root.in-library-toggled(on);
                 }
                 clone-toggled(on) => {
                     root.clone-toggled(on);

@@ -14,6 +14,8 @@ pub struct EditorConfig {
     pub enabled: bool,
     /// A clone of the project to edit instead of the app's own copy.
     pub clone: Option<PathBuf>,
+    /// The Library reads the database rebuilt here instead of the downloaded one.
+    pub in_library: bool,
 }
 
 /// `$XDG_CONFIG_HOME/eax-restore-linux/gui.json`, else under `~/.config`.
@@ -79,6 +81,17 @@ pub fn home(cfg: &EditorConfig, data_home: &Path) -> Home {
     }
 }
 
+/// The database the Library should read instead of the downloaded one, when the user asked for it in
+/// Editor mode. None until one has been built there.
+pub fn library_database(file: &Path, data_home: &Path) -> Option<PathBuf> {
+    let cfg = load(file);
+    if !(cfg.enabled && cfg.in_library) {
+        return None;
+    }
+    let built = home(&cfg, data_home).root().join("game-database.json");
+    built.is_file().then_some(built)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,6 +117,7 @@ mod tests {
         let cfg = EditorConfig {
             enabled: true,
             clone: Some("/x/clone".into()),
+            in_library: false,
         };
         save(&f, &cfg).unwrap();
         assert_eq!(load(&f), cfg);
@@ -131,6 +145,31 @@ mod tests {
     }
 
     #[test]
+    fn the_library_reads_a_built_database_only_when_asked() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("gui.json");
+        let clone = t.path().join("clone");
+        std::fs::create_dir(&clone).unwrap();
+        let mut cfg = EditorConfig {
+            enabled: true,
+            clone: Some(clone.clone()),
+            in_library: true,
+        };
+        let asked = |cfg: &EditorConfig| {
+            save(&f, cfg).unwrap();
+            library_database(&f, t.path())
+        };
+        assert_eq!(asked(&cfg), None, "nothing built yet");
+        std::fs::write(clone.join("game-database.json"), "{}").unwrap();
+        assert_eq!(asked(&cfg), Some(clone.join("game-database.json")));
+        cfg.in_library = false;
+        assert_eq!(asked(&cfg), None);
+        cfg.in_library = true;
+        cfg.enabled = false;
+        assert_eq!(asked(&cfg), None);
+    }
+
+    #[test]
     fn save_creates_the_folder() {
         let tmp = tempfile::tempdir().unwrap();
         let f = tmp.path().join("new/dir/gui.json");
@@ -139,6 +178,7 @@ mod tests {
             &EditorConfig {
                 enabled: true,
                 clone: None,
+                in_library: false,
             },
         )
         .unwrap();
@@ -154,6 +194,7 @@ mod tests {
             &EditorConfig {
                 enabled: true,
                 clone: Some("/c".into()),
+                in_library: false,
             },
             Path::new("/h"),
         );

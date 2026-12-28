@@ -23,6 +23,8 @@ pub struct EditorDto {
     pub tools: bool,
     /// The clone's checked-out branch, for the editor's footer.
     pub branch: Option<String>,
+    /// The Library reads the database rebuilt here.
+    pub in_library: bool,
 }
 
 /// The branch a clone has checked out, read from `.git/HEAD`; None for a
@@ -46,6 +48,7 @@ fn dto(cfg: &EditorConfig, home: &Path) -> EditorDto {
         ready,
         tools: ready && build::available(&h),
         branch: cfg.clone.as_deref().and_then(branch_of),
+        in_library: cfg.in_library,
     }
 }
 
@@ -69,7 +72,21 @@ pub fn set_editor(
     if let (Some(c), true) = (&clone, enabled) {
         files::check_clone(c)?;
     }
-    let new = EditorConfig { enabled, clone };
+    let new = EditorConfig {
+        enabled,
+        clone,
+        ..config::load(cfg)
+    };
+    config::save(cfg, &new)?;
+    Ok(dto(&new, home))
+}
+
+/// Saves whether the Library reads the editor's rebuilt database.
+pub fn set_in_library(cfg: &Path, home: &Path, on: bool) -> Result<EditorDto, String> {
+    let new = EditorConfig {
+        in_library: on,
+        ..config::load(cfg)
+    };
     config::save(cfg, &new)?;
     Ok(dto(&new, home))
 }
@@ -636,6 +653,7 @@ mod tests {
         assert_eq!(
             get_editor(&cfg, &home),
             EditorDto {
+                in_library: false,
                 enabled: false,
                 clone: None,
                 ready: false,

@@ -317,12 +317,14 @@ component SettingsNav inherits Rectangle {
         { label: "Support", icon: "M12 20s-7-4.6-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.4-7 10-7 10z" },
         { label: "About", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5" },
     ];
+    // What is listed where, so About sits above Support while each keeps its section number.
+    property <[int]> order: [0, 1, 2, 3, 4, 6, 5];
     if !root.horizontal: VerticalLayout {
         spacing: 4px;
         alignment: start;
-        for n[i] in root.items: SideNav {
-            label: n.label;
-            icon: n.icon;
+        for i in root.order: SideNav {
+            label: root.items[i].label;
+            icon: root.items[i].icon;
             on: root.section == i;
             clicked => {
                 root.section = i;
@@ -332,9 +334,9 @@ component SettingsNav inherits Rectangle {
     if root.horizontal: HorizontalLayout {
         spacing: 6px;
         alignment: start;
-        for n[i] in root.items: SideNav {
-            label: n.label;
-            icon: n.icon;
+        for i in root.order: SideNav {
+            label: root.items[i].label;
+            icon: root.items[i].icon;
             on: root.section == i;
             clicked => {
                 root.section = i;
@@ -482,6 +484,8 @@ export component SettingsPage inherits Rectangle {
     in-out property <int> section: 0;
     property <bool> asking: false;
     in-out property <bool> editor-on;
+    in property <bool> in-library;
+    callback in-library-toggled(bool);
     in-out property <bool> use-clone;
     in-out property <string> clone-path;
     in property <string> editor-note;
@@ -1117,6 +1121,17 @@ export component SettingsPage inherits Rectangle {
                                     disabled: root.updating;
                                     clicked => {
                                         root.update-profiles();
+                                    }
+                                }
+                            }
+                            if root.editor-on: Row {
+                                label: "Use my profiles in the Library";
+                                hint: "The Library and installs use your rebuilt database instead of the downloaded one. Nothing changes until you press Rebuild database in the Profile editor.";
+                                Toggle {
+                                    label: "Use my profiles in the Library";
+                                    checked: root.in-library;
+                                    toggled => {
+                                        root.in-library-toggled(!root.in-library);
                                     }
                                 }
                             }
