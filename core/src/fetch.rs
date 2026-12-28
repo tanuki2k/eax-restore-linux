@@ -6,6 +6,7 @@ use crate::db::Database;
 use anyhow::{bail, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// "dev" for the rolling prerelease build, set by CI; otherwise "stable".
 pub const CHANNEL: &str = match option_env!("EAX_RESTORE_CHANNEL") {
@@ -81,7 +82,11 @@ pub fn refresh_database(
     let mut fresh = false;
     if let Some(bytes) = download(url).ok().filter(|b| is_usable_database(b)) {
         let saved = cache.parent().map(fs::create_dir_all).transpose().is_ok() && {
-            let tmp = cache.with_extension(format!("part{}", std::process::id()));
+            // A file of this call's own: threads sharing one could truncate it
+            // while another renames it into place.
+            static CALLS: AtomicU64 = AtomicU64::new(0);
+            let call = CALLS.fetch_add(1, Ordering::Relaxed);
+            let tmp = cache.with_extension(format!("part{}-{call}", std::process::id()));
             let ok = fs::write(&tmp, &bytes).is_ok() && fs::rename(&tmp, cache).is_ok();
             if !ok {
                 let _ = fs::remove_file(&tmp);
@@ -158,6 +163,32 @@ mod tests {
 
     fn serve_db(body: &'static str) -> impl Fn(&str) -> Result<Vec<u8>> {
         move |_: &str| Ok(body.as_bytes().to_vec())
+    }
+
+    /// The window asks for the database from several threads at once, and after
+    /// Clear cache none of them has a saved copy to fall back on.
+    #[test]
+    fn downloads_at_the_same_time_dont_spoil_each_others_copy() {
+        const THREADS: usize = 8;
+        let d = tempfile::tempdir().unwrap();
+        let cache = d.path().join("game-database.v3.json");
+        // As large as the real one, so writing it takes long enough to overlap.
+        let body = DB_NEW.to_string() + &" ".repeat(400_000);
+        for round in 0..100 {
+            let _ = fs::remove_file(&cache);
+            let start = std::sync::Barrier::new(THREADS);
+            std::thread::scope(|s| {
+                for _ in 0..THREADS {
+                    s.spawn(|| {
+                        let get = |_: &str| Ok(body.clone().into_bytes());
+                        start.wait();
+                        let got = refresh_database(&get, "u", &cache);
+                        assert!(got.is_ok(), "round {round}: {:?}", got.err());
+                    });
+                }
+            });
+        }
+        assert_eq!(leftovers(d.path()), ["game-database.v3.json"]);
     }
 
     #[test]

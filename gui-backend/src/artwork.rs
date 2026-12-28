@@ -766,7 +766,10 @@ pub fn forget_misses(home: &Path) {
 
 /// Saves a cover whole or not at all, so a window reading it never sees half.
 fn write_whole(path: &Path, bytes: &[u8]) -> bool {
-    let part = path.with_extension("part");
+    // The Library and the Profile editor can fetch one game's art at once, so each write has a file of its own.
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    let write = WRITES.fetch_add(1, Ordering::Relaxed);
+    let part = path.with_extension(format!("part{write}"));
     fs::write(&part, bytes).is_ok() && fs::rename(&part, path).is_ok()
 }
 

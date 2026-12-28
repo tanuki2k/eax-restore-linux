@@ -358,7 +358,7 @@ fn editor_db() -> Option<PathBuf> {
 
 /// The Library's games, from the same scan the web window uses (`gui-backend`), so the list, the
 /// favourites and the cover each game gets match it.
-fn scan(home: &Path) -> Vec<Meta> {
+fn scan(home: &Path) -> Result<Vec<Meta>, String> {
     let db = crate::library_db();
     let prefs = eax_restore::prefs::path()
         .unwrap_or_else(|| home.join(".config/eax-restore-linux/gui.json"));
@@ -367,7 +367,7 @@ fn scan(home: &Path) -> Vec<Meta> {
         Ok(l) => l,
         Err(why) => {
             eprintln!("{why}");
-            return Vec::new();
+            return Err(why);
         }
     };
     let mut metas: Vec<Meta> = library
@@ -427,7 +427,7 @@ fn scan(home: &Path) -> Vec<Meta> {
         })
         .collect();
     metas.sort_by_key(|m| m.name.to_lowercase());
-    metas
+    Ok(metas)
 }
 
 /// Opens an image by what is in the file, not its name: Heroic keeps its covers without an extension.
@@ -2186,7 +2186,10 @@ fn load_library(weak: slint::Weak<App>) {
     std::thread::spawn(move || {
         let home = home();
         let t = Instant::now();
-        let metas = scan(&home);
+        let (metas, failed) = match scan(&home) {
+            Ok(metas) => (metas, None),
+            Err(why) => (Vec::new(), Some(why)),
+        };
         eprintln!("scan: {} games in {:?}", metas.len(), t.elapsed());
         let items: Vec<Item> = metas
             .iter()
@@ -2202,13 +2205,18 @@ fn load_library(weak: slint::Weak<App>) {
         let todo: Vec<usize> = (0..items.len())
             .filter(|&i| items[i].cover.is_none())
             .collect();
+        if failed.is_some() && fresh {
+            // The covers still need decoding again, by whichever load succeeds.
+            REDECODE.store(true, SeqCst);
+        }
+        let loaded = match failed {
+            Some(why) => Err(why),
+            None => Ok(items),
+        };
         let _ = weak.upgrade_in_event_loop(move |a| {
-            if LOAD.load(SeqCst) != mine {
-                return;
+            if LOAD.load(SeqCst) == mine {
+                show_loaded(&a, loaded);
             }
-            STATE.with(|s| s.borrow_mut().items = items);
-            regroup(&a);
-            manage_load(a.as_weak());
         });
         let n = decode_all(&metas, &todo, |i, buf| {
             let _ = weak.upgrade_in_event_loop(move |_| {
@@ -2235,6 +2243,19 @@ fn load_library(weak: slint::Weak<App>) {
             }
         });
     });
+}
+
+/// Puts a finished load on screen. A failed one leaves the games already listed, and says why when there are none.
+fn show_loaded(a: &App, loaded: Result<Vec<Item>, String>) {
+    match loaded {
+        Ok(items) => {
+            a.set_load_error("".into());
+            STATE.with(|s| s.borrow_mut().items = items);
+            regroup(a);
+            manage_load(a.as_weak());
+        }
+        Err(why) => a.set_load_error(why.into()),
+    }
 }
 
 static ART_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -4037,7 +4058,7 @@ fn theme_from_env(app: &App) {
 fn bench() {
     let home = home();
     let t = Instant::now();
-    let metas = scan(&home);
+    let metas = scan(&home).unwrap_or_default();
     println!("scan: {} games in {:?}", metas.len(), t.elapsed());
     let t = Instant::now();
     let all: Vec<usize> = (0..metas.len()).collect();
@@ -5777,6 +5798,28 @@ mod tests {
         let asked = asked.borrow();
         assert!(asked.iter().any(|a| a == "0.jpg"), "{asked:?}");
         assert!(!asked.iter().any(|a| a == "39.jpg"), "{asked:?}");
+    }
+
+    #[test]
+    fn a_failed_load_says_why_and_keeps_any_games_listed() {
+        use slint::Model;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        show_loaded(&app, Err("No database.".into()));
+        assert_eq!(app.get_load_error(), "No database.");
+
+        let item = Item {
+            meta: Meta {
+                name: "Thief".into(),
+                ..Default::default()
+            },
+            cover: None,
+        };
+        show_loaded(&app, Ok(vec![item]));
+        assert_eq!(app.get_load_error(), "");
+        show_loaded(&app, Err("No database.".into()));
+        assert_eq!(app.get_list_rows().row_count(), 1);
+        assert_eq!(STATE.with(|s| s.borrow().items.len()), 1);
     }
 
     /// The search box's input sits inside the area that lights it on hover, which mustn't keep its clicks.

@@ -2635,6 +2635,8 @@ export component App inherits Window {
     in-out property <string> query;
     in-out property <string> ed-query;
     in-out property <bool> refreshing;
+    // Why the Library couldn't be loaded; empty when it was.
+    in-out property <string> load-error;
     // The scan came back and none of it is on this PC.
     in property <bool> lib-empty;
     property <bool> nothing-installed: root.view == 1 && root.lib-empty;
@@ -2986,7 +2988,9 @@ export component App inherits Window {
                     height: 40px;
                     Text {
                         x: 28px;
-                        text: root.refreshing ? "Loading your games…" : "No games match.";
+                        width: parent.width - 56px;
+                        wrap: word-wrap;
+                        text: root.refreshing ? "Loading your games…" : root.load-error != "" ? root.load-error : "No games match.";
                         color: Theme.mute;
                         font-size: 14px;
                         vertical-alignment: center;
