@@ -561,7 +561,8 @@ export component Select inherits Rectangle {
         width: root.width;
         close-policy: close-on-click-outside;
         // Select.svelte's menu is 280px at most and scrolls.
-        height: min(280px, root.options.length * 32px + 8px);
+        // The list sits 1px inside the border, so 8px of padding plus 2px; less and a scroll bar always shows.
+        height: min(280px, root.options.length * 32px + 10px);
         SelectMenu {
             options: root.options;
             selected: root.selected;

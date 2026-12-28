@@ -22,6 +22,7 @@ use slint::{
 };
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 mod bulk_page;
@@ -255,13 +256,85 @@ thread_local! {
     static ICON_PATHS: RefCell<IconPaths> = RefCell::new(Default::default());
 }
 
+/// A picture at 16px over black, which is how Steam flattens a transparent icon into its JPEG. Small, so that the
+/// JPEG's noise and the resizing don't count.
+fn flat16(img: &image::DynamicImage) -> Vec<u8> {
+    let small = img
+        .resize_exact(16, 16, image::imageops::FilterType::Triangle)
+        .to_rgba8();
+    small
+        .pixels()
+        .flat_map(|p| [0, 1, 2].map(|c| (u16::from(p[c]) * u16::from(p[3]) / 255) as u8))
+        .collect()
+}
+
+/// How far apart two of those are, per channel on average.
+fn difference(a: &[u8], b: &[u8]) -> u32 {
+    let sum: u32 = a
+        .iter()
+        .zip(b)
+        .map(|(x, y)| u32::from(x.abs_diff(*y)))
+        .sum();
+    sum / a.len().max(1) as u32
+}
+
+fn see_through(img: &image::DynamicImage) -> bool {
+    img.to_rgba8().pixels().any(|p| p[3] < 255)
+}
+
+type Icos = Rc<Vec<(Vec<u8>, image::DynamicImage)>>;
+
+/// Steam's list icon is a JPEG, so a round one sits on a black square. For some games Steam also keeps the `.ico`
+/// it was made from, under a name only its app cache knows, so it is found by looking like the JPEG.
+/// shortcut: matched by likeness; read the name from Steam's app cache if two games' icons get mixed up.
+fn transparent_twin(path: &Path, jpeg: &image::DynamicImage) -> Option<image::DynamicImage> {
+    thread_local!(static ICOS: RefCell<std::collections::HashMap<PathBuf, Icos>> = Default::default());
+    // <steam>/appcache/librarycache/<app id>/<hash>.jpg
+    let cache = path.parent()?.parent()?;
+    if !cache.ends_with("appcache/librarycache") || path.extension()? != "jpg" {
+        return None;
+    }
+    let games = cache.parent()?.parent()?.join("steam/games");
+    let icos = ICOS.with(|c| {
+        c.borrow_mut()
+            .entry(games.clone())
+            .or_insert_with(|| {
+                let found = std::fs::read_dir(&games).into_iter().flatten().flatten();
+                Rc::new(
+                    found
+                        .map(|f| f.path())
+                        .filter(|p| p.extension().is_some_and(|x| x == "ico"))
+                        .filter_map(|p| {
+                            let best = open_image(&p)?;
+                            // Steam makes its JPEG from the 32px picture, which can differ from the large one.
+                            let small = std::fs::read(&p)
+                                .ok()
+                                .and_then(|b| ico_entry(&b, |size, bits| (size == 32, bits, size)));
+                            Some((flat16(small.as_ref().unwrap_or(&best)), best))
+                        })
+                        .collect(),
+                )
+            })
+            .clone()
+    });
+    let want = flat16(jpeg);
+    let (apart, best) = icos
+        .iter()
+        .map(|(flat, img)| (difference(&want, flat), img))
+        .min_by_key(|(apart, _)| *apart)?;
+    (apart < 15 && see_through(best)).then(|| best.clone())
+}
+
 /// A game's icon for a list row, decoded once (muted ones are the grey-over-colour pair the fade needs).
 fn icon_buffer(path: &Path, muted: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
     ICONS.with(|c| {
         c.borrow_mut()
             .entry((path.to_path_buf(), muted))
             .or_insert_with(|| {
-                open_image(path).map(|img| cover_buffer(img.thumbnail(64, 64), muted))
+                open_image(path).map(|img| {
+                    let img = transparent_twin(path, &img).unwrap_or(img);
+                    cover_buffer(img.thumbnail(64, 64), muted)
+                })
             })
             .clone()
     })
@@ -381,6 +454,37 @@ fn open_image(path: &Path) -> Option<image::DynamicImage> {
         .ok()?
         .decode()
         .ok()
+        // Some `.ico`s hold a PNG with no alpha channel, which the `.ico` reader refuses; read it on its own.
+        .or_else(|| ico_entry(&std::fs::read(path).ok()?, |size, bits| (size, bits)))
+}
+
+/// One picture out of an `.ico`: the entry `rank` puts highest, told each one's width and bit depth.
+fn ico_entry<K: Ord>(ico: &[u8], rank: impl Fn(u32, u16) -> K) -> Option<image::DynamicImage> {
+    if ico.get(..4)? != [0, 0, 1, 0] {
+        return None;
+    }
+    let count = usize::from(u16::from_le_bytes([*ico.get(4)?, *ico.get(5)?]));
+    let entry = ico
+        .get(6..6 + 16 * count)?
+        .as_chunks::<16>()
+        .0
+        .iter()
+        .max_by_key(|e| {
+            let size = if e[0] == 0 { 256 } else { u32::from(e[0]) };
+            rank(size, u16::from_le_bytes([e[6], e[7]]))
+        })?;
+    let number = |at: usize| Some(u32::from_le_bytes(entry[at..at + 4].try_into().ok()?) as usize);
+    let (length, start) = (number(8)?, number(12)?);
+    let data = ico.get(start..start.checked_add(length)?)?;
+    if data.starts_with(b"\x89PNG") {
+        return image::load_from_memory(data).ok();
+    }
+    // A bitmap entry only reads as part of an `.ico`, so give it one of its own.
+    let mut one = vec![0, 0, 1, 0, 1, 0];
+    one.extend_from_slice(&entry[..12]);
+    one.extend_from_slice(&22u32.to_le_bytes());
+    one.extend_from_slice(data);
+    image::load_from_memory_with_format(&one, image::ImageFormat::Ico).ok()
 }
 
 /// A cover as the window takes it. A muted one (a game that isn't on this PC, a draft) is the colour picture over a
@@ -5263,6 +5367,31 @@ mod tests {
         assert_eq!((img.width(), img.height()), (4, 6));
         assert!(open_image(&dir.join("missing")).is_none());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_steam_jpeg_takes_its_transparent_icon_and_no_other() {
+        let root = scratch("twin").parent().unwrap().join("steam");
+        let jpg = root.join("appcache/librarycache/5/abc.jpg");
+        std::fs::create_dir_all(jpg.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(root.join("steam/games")).unwrap();
+        // A red square with a see-through border, and the same flattened onto black.
+        let icon = image::RgbaImage::from_fn(32, 32, |x, _| {
+            image::Rgba([200, 0, 0, if x < 8 { 0 } else { 255 }])
+        });
+        icon.save(root.join("steam/games/a.ico")).unwrap();
+        let flattened = image::RgbImage::from_fn(32, 32, |x, _| {
+            image::Rgb([if x < 8 { 0 } else { 200 }, 0, 0])
+        });
+        let same = image::DynamicImage::ImageRgb8(flattened);
+        let twin = transparent_twin(&jpg, &same).unwrap();
+        assert!(see_through(&twin));
+        let other = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            32,
+            32,
+            image::Rgb([0, 200, 0]),
+        ));
+        assert!(transparent_twin(&jpg, &other).is_none());
     }
 
     #[test]

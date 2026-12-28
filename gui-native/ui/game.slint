@@ -171,6 +171,15 @@ export component TabBar inherits Rectangle {
     in property <string> active;
     callback picked(string);
     height: strip.preferred-height;
+    pure function tab-icon(id: string) -> string {
+        return id == "overview" ? "M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5"
+            : id == "restore" ? "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"
+            : id == "audio" ? "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"
+            : id == "optional" ? "M12 3a9 9 0 100 18 9 9 0 000-18zM12 8v8M8 12h8"
+            : id == "sources" ? "M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.6 1.6M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.6-1.6"
+            : id == "checks" ? "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4"
+            : "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
+    }
     Rectangle {
         y: parent.height - 1px;
         height: 1px;
@@ -206,6 +215,12 @@ export component TabBar inherits Rectangle {
             row := HorizontalLayout {
                 spacing: 6px;
                 alignment: start;
+                Ico {
+                    y: (parent.height - self.height) / 2;
+                    d: root.tab-icon(t.id);
+                    size: 15px;
+                    color: tab.on || tab.lit ? Theme.text : Theme.mute;
+                }
                 // Bold on the keyboard only: on hover it read as the label widening. The label keeps its bold width, so the tabs beside it don't move.
                 Text {
                     width: bold.preferred-width;

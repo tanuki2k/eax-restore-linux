@@ -146,14 +146,14 @@ component Check inherits Rectangle {
     height: 16px;
     border-radius: 4px;
     border-width: 1px;
-    border-color: root.checked ? Theme.brass : Theme.line-strong;
-    background: root.checked ? Theme.brass : transparent;
-    opacity: root.enabled ? 1 : 0.45;
+    // Disabled is grey, never a faded brass, which read as ticked and usable.
+    border-color: !root.enabled ? Theme.line : root.checked ? Theme.brass : Theme.line-strong;
+    background: !root.enabled ? Theme.line : root.checked ? Theme.brass : transparent;
     if root.checked: Ico {
         d: "M5 12l5 5 9-10";
         size: 12px;
         weight: 2.4;
-        color: Theme.on-accent;
+        color: root.enabled ? Theme.on-accent : Theme.dim;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
     }
@@ -981,7 +981,7 @@ export component ToolsPage inherits Rectangle {
             Rectangle {
                 y: 0px;
                 width: parent.width;
-                height: Math.ceil(root.tiles.length / root.cols) * (232px + root.gap) + 64px;
+                height: Math.ceil(root.tiles.length / root.cols) * (232px + root.gap) - root.gap + 48px;
                 // Sound logging sits just before Uninstall; each tile keeps its tool number.
                 for i[pos] in [1, 2, 3, 4, 0, 5]: Tile {
                     x: 28px + Math.mod(pos, root.cols) * (root.tile-w + root.gap);

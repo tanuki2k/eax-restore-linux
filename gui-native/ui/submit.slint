@@ -37,12 +37,11 @@ component TickBox inherits Rectangle {
     height: 18px;
     border-radius: 5px;
     border-width: 1px;
-    border-color: root.on ? Theme.brass : Theme.line-strong;
-    background: root.on ? Theme.brass : Theme.panel2;
-    opacity: root.enabled ? 1 : 0.45;
+    border-color: !root.enabled ? Theme.line : root.on ? Theme.brass : Theme.line-strong;
+    background: !root.enabled ? Theme.line : root.on ? Theme.brass : Theme.panel2;
     if root.on: Text {
         text: "✓";
-        color: Theme.on-accent;
+        color: root.enabled ? Theme.on-accent : Theme.dim;
         font-size: 13px;
         font-weight: 700;
         horizontal-alignment: center;
