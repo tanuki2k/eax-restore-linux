@@ -3841,8 +3841,18 @@ export component App inherits Window {
             }
             dlg := Rectangle {
                 width: min(1240px, root.width * 0.92);
-                // The game page is as tall as its rail, so the rail shows whole; the review and run keep a fixed share.
-                height: root.g-view == 0 && gp.rail-height > 0px ? min(root.height * 0.96, max(gp.rail-height, 480px)) : root.height * 0.9;
+                // The game page sets the height (as tall as its rail, so the rail shows whole); the review, run and
+                // uninstall screens keep it, though the page behind them may reload.
+                property <length> held;
+                property <length> fit: root.g-view == 0 ? gp.rail-height : self.held;
+                // Both, as the rail may be measured before changes are tracked.
+                init => {
+                    self.held = gp.rail-height;
+                }
+                changed fit => {
+                    self.held = self.fit;
+                }
+                height: self.fit > 0px ? min(root.height * 0.96, max(self.fit, 480px)) : root.height * 0.9;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2 + (1 - root.g-t) * (root.g-open ? 40px : 16px);
                 opacity: root.g-t;
