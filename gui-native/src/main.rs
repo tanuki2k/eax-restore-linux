@@ -131,7 +131,6 @@ struct State {
     // What the panel's dropdowns offered last, to map a choice back to its id.
     store_ids: Vec<String>,
     launcher_ids: Vec<String>,
-    columns: usize,
     dirty: bool,
 }
 
@@ -157,7 +156,7 @@ struct EdState {
 
 thread_local! {
     static ED: RefCell<EdState> = RefCell::new(EdState::default());
-    static STATE: RefCell<State> = RefCell::new(State { columns: 4, ..State::default() });
+    static STATE: RefCell<State> = RefCell::new(State::default());
     // What the settings screen shows: the prefs file as last read, which every change below writes back.
     static PREFS: RefCell<Prefs> = RefCell::new(Prefs::default());
     static SOURCE_ON: RefCell<Vec<bool>> = RefCell::new(vec![true; SOURCES.len()]);
@@ -679,7 +678,7 @@ fn regroup(app: &App) {
             })
             .collect();
         let rows: Vec<CardRow> = shown
-            .chunks(s.columns.max(1))
+            .chunks(app.get_columns().max(1) as usize)
             .map(|c| CardRow {
                 items: ModelRc::new(VecModel::from(c.to_vec())),
             })
@@ -2233,7 +2232,7 @@ fn load_library(weak: slint::Weak<App>) {
 
 /// The Profile editor's cards for the chip and search in force, in rows of `columns`.
 fn regroup_ed(app: &App) {
-    let columns = STATE.with(|s| s.borrow().columns.max(1));
+    let columns = app.get_columns().max(1) as usize;
     ED.with(|e| {
         let mut e = e.borrow_mut();
         // Each chip counts what picking it would show: the search and the Store choice apply, the group is its own.
@@ -4088,8 +4087,7 @@ fn main() {
         }
     });
     let weak = app.as_weak();
-    app.on_columns_changed(move |n| {
-        STATE.with(|s| s.borrow_mut().columns = n.max(1) as usize);
+    app.on_columns_changed(move |_| {
         if let Some(a) = weak.upgrade() {
             regroup(&a);
             regroup_ed(&a);
@@ -5690,6 +5688,29 @@ mod tests {
             .next()
             .expect("the message shows");
         assert!(text.absolute_position().y < 300.0);
+    }
+
+    /// `changed columns` doesn't fire for the width the window opens at, which left rows of four in a grid of three
+    /// and the fourth card off the side.
+    #[test]
+    fn a_window_that_opens_narrow_gets_rows_that_fit() {
+        use slint::Model;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1110, 820));
+        let _ = shown(&app, "x"); // lays the window out
+        STATE.with(|s| {
+            s.borrow_mut().items = (0..4)
+                .map(|_| super::Item {
+                    meta: Default::default(),
+                    cover: None,
+                })
+                .collect();
+        });
+        super::regroup(&app);
+        assert_eq!(app.get_columns(), 3);
+        let first = app.get_rows().row_data(0).unwrap();
+        assert_eq!(first.items.row_count(), 3);
     }
 
     fn shown(app: &App, label: &str) -> usize {
