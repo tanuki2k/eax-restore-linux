@@ -2,6 +2,8 @@
   "$schema": "../schema.json",
   "name": "SpellForce 2: Shadow Wars",
   "stores": {
+    "steam": { "id": 39550 },
+    "gog": { "id": 1123662938 },
     "non_store": {}
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
@@ -9,6 +11,10 @@
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
+    },
+    {
+      "title": "Steam: SpellForce 2 - Anniversary Edition",
+      "url": "https://store.steampowered.com/app/39550/"
     }
   ]
 }

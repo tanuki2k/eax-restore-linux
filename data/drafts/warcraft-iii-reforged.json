@@ -1,0 +1,14 @@
+{
+  "$schema": "../schema.json",
+  "name": "Warcraft III: Reforged",
+  "stores": {
+    "non_store": {}
+  },
+  "eax": { "api": "directsound3d" },
+  "sources": [
+    {
+      "title": "Battle.net: Warcraft III: Reforged",
+      "url": "https://shop.battle.net/product/warcraft-3-reforged"
+    }
+  ]
+}
