@@ -1,0 +1,26 @@
+{
+  "$schema": "../schema.json",
+  "name": "Ghost Master: Resurrection",
+  "description": "Ghost Master: Resurrection is a singleplayer bird's-eye view puzzle strategy game, a remake of 2003's Ghost Master.",
+  "released": "2026-03-20",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 3289090 },
+    "gog": { "id": 1862870011 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Ghost Master: Resurrection",
+      "url": "https://store.steampowered.com/app/3289090/"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Ghost_Master:_Resurrection"
+    }
+  ],
+  "notes": "If you also own the original Ghost Master, that one has EAX."
+}

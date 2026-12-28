@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "name": "Stronghold: Definitive Edition",
+  "description": "Stronghold: Definitive Edition is a singleplayer and multiplayer bird's-eye view real-time strategy and building game, a remaster of 2001's Stronghold.",
+  "released": "2023-11-07",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 2140020 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the 2023 remaster, not the original Stronghold, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Stronghold: Definitive Edition",
+      "url": "https://store.steampowered.com/app/2140020/"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Stronghold:_Definitive_Edition"
+    }
+  ],
+  "notes": "If you also own the original Stronghold, that one has EAX."
+}

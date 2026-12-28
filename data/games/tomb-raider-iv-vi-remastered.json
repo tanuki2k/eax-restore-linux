@@ -1,0 +1,26 @@
+{
+  "$schema": "../schema.json",
+  "name": "Tomb Raider IV-VI Remastered",
+  "description": "Tomb Raider IV-VI Remastered is a singleplayer third-person action-adventure collection in the Tomb Raider series.",
+  "released": "2025-02-14",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 2525380 },
+    "gog": { "id": 1288534304 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Tomb Raider IV-VI Remastered",
+      "url": "https://store.steampowered.com/app/2525380/"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Tomb_Raider_IV-VI_Remastered"
+    }
+  ],
+  "notes": "If you also own the original Tomb Raider: The Angel of Darkness, that one has EAX."
+}

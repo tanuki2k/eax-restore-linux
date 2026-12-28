@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "name": "Warhammer 40,000: Dawn of War - Definitive Edition",
+  "description": "Warhammer 40,000: Dawn of War - Definitive Edition is a singleplayer and multiplayer real-time strategy game, a remaster of 2004's Warhammer 40,000: Dawn of War.",
+  "released": "2025-08-14",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 3556750 },
+    "gog": { "id": 1296823600 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the 2025 remaster, not the original Warhammer 40,000: Dawn of War, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Warhammer 40,000: Dawn of War - Definitive Edition",
+      "url": "https://store.steampowered.com/app/3556750/"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Warhammer_40,000:_Dawn_of_War_-_Definitive_Edition"
+    }
+  ]
+}

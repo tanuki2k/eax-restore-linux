@@ -1,0 +1,22 @@
+{
+  "$schema": "../schema.json",
+  "name": "Halo: Campaign Evolved",
+  "description": "Halo: Campaign Evolved is a singleplayer and multiplayer first-person shooter game in the Halo series, a remake of 2003's Halo: Combat Evolved.",
+  "released": "2026-07-28",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 2806050 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the 2026 remake, not the original Halo: Combat Evolved, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Halo: Campaign Evolved",
+      "url": "https://store.steampowered.com/app/2806050/"
+    },
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Halo:_Campaign_Evolved" }
+  ],
+  "notes": "If you also own the original Halo: Combat Evolved, that one has EAX."
+}

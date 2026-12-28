@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "name": "Grand Theft Auto: San Andreas – The Definitive Edition",
+  "description": "Grand Theft Auto: San Andreas – The Definitive Edition is a singleplayer third-person open-world action game, a remaster of 2005's Grand Theft Auto: San Andreas.",
+  "released": "2021-11-11",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 1547000 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the Definitive Edition, not the original Grand Theft Auto: San Andreas, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Grand Theft Auto: San Andreas – The Definitive Edition",
+      "url": "https://store.steampowered.com/app/1547000/"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Grand_Theft_Auto:_San_Andreas_–_The_Definitive_Edition"
+    }
+  ],
+  "notes": "If you also own the original Grand Theft Auto: San Andreas, that one has EAX."
+}

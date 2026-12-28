@@ -1,0 +1,22 @@
+{
+  "$schema": "../schema.json",
+  "name": "Halo: The Master Chief Collection",
+  "description": "Halo: The Master Chief Collection is a singleplayer and multiplayer first-person shooter collection in the Halo series.",
+  "released": "2019-12-03",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 976730 }
+  },
+  "eax": { "api": "directsound3d", "problem": "The Master Chief Collection has no EAX." },
+  "sources": [
+    {
+      "title": "Steam: Halo: The Master Chief Collection",
+      "url": "https://store.steampowered.com/app/976730/"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Halo:_The_Master_Chief_Collection"
+    }
+  ],
+  "notes": "If you also own the original Halo: Combat Evolved, that one has EAX."
+}

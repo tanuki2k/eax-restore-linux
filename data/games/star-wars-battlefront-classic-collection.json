@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "name": "Star Wars: Battlefront Classic Collection",
+  "description": "Star Wars: Battlefront Classic Collection is a singleplayer and multiplayer first-person and third-person shooter collection in the Star Wars: Battlefront series.",
+  "released": "2024-03-14",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 2446550 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is Aspyr's 2024 collection, not the original 2004 and 2005 Battlefront games, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Star Wars: Battlefront Classic Collection",
+      "url": "https://store.steampowered.com/app/2446550/"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Star_Wars:_Battlefront_Classic_Collection"
+    }
+  ],
+  "notes": "If you also own Star Wars: Battlefront (Classic, 2004) or Star Wars: Battlefront II (Classic, 2005), those have EAX."
+}

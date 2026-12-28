@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "name": "Painkiller: Hell & Damnation",
+  "description": "Painkiller: Hell & Damnation is a singleplayer and multiplayer first-person shooter game in the Painkiller series, a remake of 2004's Painkiller.",
+  "released": "2012-10-31",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 214870 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the 2012 remake, not the original Painkiller, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Painkiller: Hell & Damnation",
+      "url": "https://store.steampowered.com/app/214870/"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Painkiller:_Hell_%26_Damnation"
+    }
+  ],
+  "notes": "If you also own Painkiller: Gold Edition, that one has EAX."
+}

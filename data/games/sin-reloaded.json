@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "name": "SiN Reloaded",
+  "description": "SiN Reloaded is a singleplayer and multiplayer first-person shooter game in the SiN series, a remaster of 1998's SiN.",
+  "released": "2026-09-24",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 632950 },
+    "gog": { "id": 1627068096 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX."
+  },
+  "sources": [
+    { "title": "Steam: SiN Reloaded", "url": "https://store.steampowered.com/app/632950/" },
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/SiN_Reloaded" }
+  ],
+  "notes": "If you also own the original SiN, that one has EAX."
+}

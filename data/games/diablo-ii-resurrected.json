@@ -1,0 +1,22 @@
+{
+  "$schema": "../schema.json",
+  "name": "Diablo II: Resurrected",
+  "description": "Diablo II: Resurrected is a singleplayer and multiplayer bird's-eye view action role-playing game in the Diablo series, a remaster of 2000's Diablo II.",
+  "released": "2021-09-23",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 2536520 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the remaster, not the original Diablo II, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Diablo II: Resurrected",
+      "url": "https://store.steampowered.com/app/2536520/"
+    },
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Diablo_II:_Resurrected" }
+  ],
+  "notes": "If you also own the original Diablo II, that one has EAX."
+}

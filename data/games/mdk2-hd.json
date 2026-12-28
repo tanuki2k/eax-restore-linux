@@ -1,0 +1,19 @@
+{
+  "$schema": "../schema.json",
+  "name": "MDK2 HD",
+  "description": "MDK2 HD is a singleplayer third-person shooter game in the MDK series, a remaster of 2000's MDK2.",
+  "released": "2011-10-12",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 213350 }
+  },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "This is the remaster, not the original MDK2, and it has no EAX."
+  },
+  "sources": [
+    { "title": "Steam: MDK2 HD", "url": "https://store.steampowered.com/app/213350/" },
+    { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/MDK2_HD" }
+  ],
+  "notes": "If you also own the original MDK2, that one has EAX."
+}

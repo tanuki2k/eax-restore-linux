@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "name": "Serious Sam HD: The First Encounter",
+  "description": "Serious Sam HD: The First Encounter is a singleplayer and multiplayer first-person shooter game in the Serious Sam series, a remake of 2001's Serious Sam: The First Encounter.",
+  "released": "2009-11-24",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 41000 }
+  },
+  "eax": {
+    "api": "openal",
+    "problem": "This is the HD remake, not the original Serious Sam: The First Encounter, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Serious Sam HD: The First Encounter",
+      "url": "https://store.steampowered.com/app/41000/"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Serious_Sam_HD:_The_First_Encounter"
+    }
+  ],
+  "notes": "If you also own the original Serious Sam: The First Encounter, that one has EAX."
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "name": "Serious Sam HD: The Second Encounter",
+  "description": "Serious Sam HD: The Second Encounter is a singleplayer and multiplayer first-person shooter game in the Serious Sam series, a remake of 2002's Serious Sam: The Second Encounter.",
+  "released": "2010-04-28",
+  "compatibility": "unsupported",
+  "stores": {
+    "steam": { "id": 41014 }
+  },
+  "eax": {
+    "api": "openal",
+    "problem": "This is the HD remake, not the original Serious Sam: The Second Encounter, and it has no EAX."
+  },
+  "sources": [
+    {
+      "title": "Steam: Serious Sam HD: The Second Encounter",
+      "url": "https://store.steampowered.com/app/41014/"
+    },
+    {
+      "title": "PCGamingWiki",
+      "url": "https://www.pcgamingwiki.com/wiki/Serious_Sam_HD:_The_Second_Encounter"
+    }
+  ],
+  "notes": "If you also own the original Serious Sam: The Second Encounter, that one has EAX."
+}
