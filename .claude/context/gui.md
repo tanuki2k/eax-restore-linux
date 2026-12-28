@@ -88,6 +88,7 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   `exe` (where it came from, written once when it is the id's own store: `cover-steam-13500.jpg`); storeid
   `steam-<id>`, `gog-<id>` or a short hash of the name. Markers (`.none`, `.nosgdb`, `.wide`, `.pinned`) have no location.
   **The SteamGridDB switch only stops new SteamGridDB downloads.** It never hides a cover, icon or hero already saved.
+  A game's first downloaded cover fades in when its card is first in view (`artwork::fade_progress`, kept in memory, so cached covers appear at once).
   Art shows as it is saved: a 1s timer (`refresh_art`) watches `artwork::saved()` and updates only what changed.
 - **Submit** (`gui-backend/src/submit/`, `gui-native/ui/submit.slint`): the
   port of the old Python editor's submit. `gh.rs` is the GitHub CLI behind an injected `Run` (tests never reach GitHub), `send.rs` makes one

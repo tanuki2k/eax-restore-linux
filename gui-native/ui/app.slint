@@ -60,6 +60,7 @@ export struct Card {
     fav-key: string,   // what it's starred under; empty when it can't be starred
     cover: image,
     has-cover: bool,
+    art: string,   // the cover's file, to ask `Fade` about it
     // The cover holds the colour picture over a grey copy; it fades from one to the other.
     muted: bool,
     grad-a: color,
@@ -89,6 +90,13 @@ export struct EdListRow {
     cover: image,
     grad-a: color,
     grad-b: color,
+}
+
+// Fades in a cover that was just downloaded. A card asks when it is created, which in a ListView is when it comes
+// into view. The answer is how far through its fade the cover is: 1 for one that doesn't fade.
+export global Fade {
+    callback progress(string) -> float;
+    out property <duration> time: 400ms;   // `artwork::FADE`
 }
 
 // Where the placeholders' slow pulse has got to, shared so every card breathes together (Cover.svelte's `breathe`:
@@ -631,6 +639,29 @@ component CardView inherits Rectangle {
     width: cw;
     height: ah + 110px;
 
+    // A new cover starts at `fade-from` and, a frame later, animates the rest of the way.
+    property <float> fade-from: 1;
+    property <bool> faded-in: true;
+    // Empty until there is a picture to show, so the clock doesn't start early.
+    property <string> fade-key: card.has-cover && root.show-cover ? card.art : "";
+    function start-fade() {
+        root.fade-from = root.fade-key != "" && Motion.on ? Fade.progress(root.fade-key) : 1;
+        root.faded-in = root.fade-from >= 1;
+    }
+    changed fade-key => {
+        root.start-fade();
+    }
+    init => {
+        root.start-fade();
+    }
+    Timer {
+        interval: 16ms;
+        running: !root.faded-in;
+        triggered => {
+            root.faded-in = true;
+        }
+    }
+
     // First, so it is the lowest layer: the star's own TouchArea above it gets the click, and the
     // card still sees the pointer through the plain rectangles drawn over it.
     ta := TouchArea {
@@ -663,24 +694,18 @@ component CardView inherits Rectangle {
             background: root.show-face ? Theme.panel : transparent;
             clip: true;
 
-            if card.has-cover && root.show-cover: CoverImage {
-                source: card.cover;
-                muted: card.muted;
-                lit: root.hot;
+            if root.show-cover && (!card.has-cover || root.fade-from < 1): Rectangle {
                 x: 0px;
                 y: 0px;
                 width: parent.width;
                 height: root.ah;
-            }
-            if !card.has-cover && root.show-cover: Rectangle {
-                x: 0px;
-                y: 0px;
-                width: parent.width;
-                height: root.ah;
-                background: @linear-gradient(160deg, card.grad-a, card.grad-b);
-                opacity: (card.editor ? Pulse.ed-busy : Pulse.busy) ? Pulse.v : 1;
+                // Only the background breathes; the line over it stays steady.
+                Rectangle {
+                    background: @linear-gradient(160deg, card.grad-a, card.grad-b);
+                    opacity: (card.editor ? Pulse.ed-busy : Pulse.busy) ? Pulse.v : 1;
+                }
                 // The web's `Cover` fallback: a small line saying where the lookup has got to.
-                Text {
+                if !card.has-cover: Text {
                     property <int> st: card.editor ? Pulse.ed-state : Pulse.state;
                     text: self.st == 1 ? "Finding artwork…" : self.st == 2 ? "No artwork found" : "";
                     color: Theme.text.with-alpha(0.7);
@@ -692,7 +717,17 @@ component CardView inherits Rectangle {
                     wrap: word-wrap;
                 }
             }
-
+            if card.has-cover && root.show-cover: CoverImage {
+                opacity: root.faded-in ? 1 : root.fade-from;
+                animate opacity { duration: root.faded-in ? (1 - root.fade-from) * Fade.time : 0ms; }
+                source: card.cover;
+                muted: card.muted;
+                lit: root.hot;
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: root.ah;
+            }
             if card.via != "": Rectangle {
                 x: 10px;
                 y: 10px;

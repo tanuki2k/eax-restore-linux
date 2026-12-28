@@ -649,6 +649,7 @@ fn regroup(app: &App) {
                 favourite: i.meta.favourite,
                 fav_key: SharedString::from(i.meta.fav_key.as_str()),
                 has_cover: shown_cover(i, s.list).is_some(),
+                art: art_key(i.meta.art.as_deref()),
                 muted: i.meta.status == 3,
                 cover: shown_cover(i, s.list)
                     .map(Image::from_rgba8)
@@ -668,6 +669,18 @@ fn regroup(app: &App) {
         app.set_list_rows(ModelRc::new(VecModel::from(shown)));
         s.dirty = false;
     });
+}
+
+/// What a card asks `Fade` about.
+fn art_key(path: Option<&Path>) -> SharedString {
+    path.map(|p| SharedString::from(p.to_string_lossy().as_ref()))
+        .unwrap_or_default()
+}
+
+/// Lets the cards ask whether their cover fades in.
+fn wire_fade(app: &App) {
+    app.global::<Fade>()
+        .on_progress(|art| backend::artwork::fade_progress(Path::new(art.as_str())));
 }
 
 /// What a card draws: the poster, or in a list the game's icon when it has one.
@@ -2448,6 +2461,7 @@ fn regroup_ed(app: &App) {
                     via: SharedString::from(p.via.as_str()),
                     rating: p.rating,
                     has_cover: ed_cover(i, false).is_some(),
+                    art: art_key(i.art.as_deref()),
                     muted: p.draft,
                     cover: ed_cover(i, false)
                         .map(Image::from_rgba8)
@@ -4126,6 +4140,7 @@ fn main() {
     backend::artwork::migrate(&home());
     let app = App::new().expect("a window opens");
     wire_settings(&app, &home());
+    wire_fade(&app);
     follow_desktop(&app);
     theme_from_env(&app);
     // For screenshots: EAX_NATIVE_SHOT=<screen>:<settings section> opens straight onto it.
@@ -5707,6 +5722,38 @@ mod tests {
             press(&app, slint::platform::Key::RightArrow);
             list_is_on(&app, "Second")
         }));
+    }
+
+    /// A ListView creates only the rows in view, which is what holds a fade back until its card is scrolled to.
+    #[test]
+    fn a_new_cover_fades_when_its_card_comes_into_view() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let asked = Rc::new(RefCell::new(Vec::<String>::new()));
+        let log = asked.clone();
+        app.global::<Fade>().on_progress(move |art| {
+            log.borrow_mut().push(art.into());
+            0.0
+        });
+        let rows: Vec<CardRow> = (0..40)
+            .map(|i| CardRow {
+                items: ModelRc::new(VecModel::from(vec![Card {
+                    has_cover: true,
+                    art: format!("{i}.jpg").into(),
+                    ..Default::default()
+                }])),
+            })
+            .collect();
+        app.set_rows(ModelRc::new(VecModel::from(rows)));
+        app.show().unwrap();
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(100));
+        // Lays the window out, which is what creates the rows.
+        let _ = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&app, "0").count();
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(100));
+        let asked = asked.borrow();
+        assert!(asked.iter().any(|a| a == "0.jpg"), "{asked:?}");
+        assert!(!asked.iter().any(|a| a == "39.jpg"), "{asked:?}");
     }
 
     /// The search box's input sits inside the area that lights it on hover, which mustn't keep its clicks.

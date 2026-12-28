@@ -16,6 +16,7 @@ use eax_restore::library::{StoreKind, Title};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -178,6 +179,29 @@ static SAVED: AtomicU64 = AtomicU64::new(0);
 
 pub fn saved() -> u64 {
     SAVED.load(Ordering::Relaxed)
+}
+
+/// Covers downloaded for a game that had none, until the window has faded them in.
+/// The time is when one was first shown. Kept in memory only: by the next start
+/// they are cached covers, which appear at once.
+static FADES: Mutex<BTreeMap<PathBuf, Option<Instant>>> = Mutex::new(BTreeMap::new());
+
+pub const FADE: Duration = Duration::from_millis(400);
+
+/// How far through its fade the cover at `path` is, from 0 to 1. The first call
+/// starts the clock, so ask only when the cover is on screen. 1 for a cover
+/// that doesn't fade.
+pub fn fade_progress(path: &Path) -> f32 {
+    let mut fades = FADES.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(shown) = fades.get_mut(path) else {
+        return 1.0;
+    };
+    let gone = shown.get_or_insert_with(Instant::now).elapsed();
+    if gone >= FADE {
+        fades.remove(path);
+        return 1.0;
+    }
+    gone.as_secs_f32() / FADE.as_secs_f32()
 }
 
 /// Whether a file was saved under the names used before `type-location-storeid`.
@@ -759,6 +783,21 @@ fn keep_cover(home: &Path, stem: &str, location: &str, bytes: &[u8]) -> bool {
     true
 }
 
+/// [`keep_cover`] for a download. A game's `first` cover is noted to fade in,
+/// before it is saved so the window can't draw it sooner.
+fn keep_download(home: &Path, stem: &str, location: &str, bytes: &[u8], first: bool) -> bool {
+    let path = dir(home).join(format!("{}.jpg", art_name("cover", location, stem)));
+    let fades = || FADES.lock().unwrap_or_else(|e| e.into_inner());
+    if first {
+        fades().insert(path.clone(), None);
+    }
+    let kept = keep_cover(home, stem, location, bytes);
+    if !kept {
+        fades().remove(&path);
+    }
+    kept
+}
+
 /// Downloads one game's cover and keeps it. True when a cover was saved.
 fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> bool {
     let Some(stem) = w.stem() else { return false };
@@ -766,7 +805,9 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
     let upgrading = cached(home, w).is_some();
     let (found, failed) = download(w, get, sgdb, !upgrading);
     match found {
-        Some((bytes, location, wide)) if keep_cover(home, &stem, location, &bytes) => {
+        Some((bytes, location, wide))
+            if keep_download(home, &stem, location, &bytes, !upgrading) =>
+        {
             let _ = fs::remove_file(folder.join(format!("cover-{stem}.none")));
             let marker = folder.join(format!("cover-{stem}.wide"));
             if wide {
@@ -2002,6 +2043,44 @@ mod tests {
             &net(&[(STEAM_COVER, JPEG)], &RefCell::new(vec![])),
         );
         assert!(!needs_download(home.path(), &w, false));
+    }
+
+    #[test]
+    fn a_first_download_fades_in_once() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        let asked = RefCell::new(vec![]);
+        fetch(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(STEAM_COVER, JPEG)], &asked),
+        );
+        let path = cached(home.path(), &w).unwrap();
+        assert!(fade_progress(&path) < 0.1);
+        std::thread::sleep(FADE / 4);
+        // A card rebuilt mid-fade carries on from where it was.
+        let part = fade_progress(&path);
+        assert!(part > 0.0 && part < 1.0, "{part}");
+        std::thread::sleep(FADE);
+        assert_eq!(fade_progress(&path), 1.0);
+        assert_eq!(fade_progress(&path), 1.0);
+    }
+
+    #[test]
+    fn only_a_games_first_download_fades() {
+        let home = tempfile::tempdir().unwrap();
+        // A cover already on disk, as after a restart.
+        let cached_before = dir(home.path()).join("cover-steam-8.jpg");
+        assert_eq!(fade_progress(&cached_before), 1.0);
+        fs::create_dir_all(dir(home.path())).unwrap();
+        // A download that replaces the one a game has.
+        assert!(keep_download(home.path(), "steam-7", "steam", JPEG, false));
+        let path = cached(home.path(), &want(Some(7), None)).unwrap();
+        assert_eq!(fade_progress(&path), 1.0);
+        // A cover the player picks goes through `keep_cover` alone.
+        assert!(keep_cover(home.path(), "steam-9", "steamgriddb", JPEG));
+        let picked = cached(home.path(), &want(Some(9), None)).unwrap();
+        assert_eq!(fade_progress(&picked), 1.0);
     }
 
     #[test]
