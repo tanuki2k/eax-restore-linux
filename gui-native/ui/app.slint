@@ -2489,6 +2489,8 @@ export component App inherits Window {
     callback ed-fill-apply();
     callback ed-fill-open-page();
     in-out property <int> ed-f-store-ix;
+    in-out property <int> ed-f-database-ix;
+    in property <bool> ed-has-builds;
     in property <int> ed-f-active;
     in-out property <int> ed-sort-key;
     in-out property <bool> ed-sort-desc;
@@ -2501,6 +2503,7 @@ export component App inherits Window {
     callback ed-filter-changed(string);
     callback ed-group-changed(int);
     callback ed-filter-store(int);
+    callback ed-filter-database(int);
     callback ed-filter-reset();
     callback ed-sort-picked(int);
     callback ed-sort-clicked(int);
@@ -3776,6 +3779,17 @@ export component App inherits Window {
                             selected: root.ed-f-store-ix;
                             picked(i) => {
                                 root.ed-filter-store(i);
+                            }
+                        }
+                    }
+                    if root.screen == 2 && root.ed-has-builds: FilterField {
+                        label: "Database";
+                        Select {
+                            width: 230px;
+                            options: ["All", "Built", "Needs rebuild"];
+                            selected: root.ed-f-database-ix;
+                            picked(i) => {
+                                root.ed-filter-database(i);
                             }
                         }
                     }

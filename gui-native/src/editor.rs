@@ -340,7 +340,7 @@ pub fn from_rows(rows: Vec<crate::backend::editor::store::Row>) -> Vec<Profile> 
     out
 }
 
-/// What the editor's Filters panel keeps: a chip's group, the search and a Store choice.
+/// What the editor's Filters panel keeps: a chip's group, the search and the Filters panel's choices.
 #[derive(Clone, Default)]
 pub struct Filter {
     /// 0 all, 1 verified, 2 playable, 3 unknown, 4 unsupported, 5 draft.
@@ -348,12 +348,19 @@ pub struct Filter {
     pub query: String,
     /// "", "digital", "steam", "gog" or "non_store".
     pub store: String,
+    /// 0 all, 1 built into the game database, 2 needs a rebuild (changed or not built). Drafts are neither.
+    pub database: i32,
 }
 
-/// A chip's group and the Store choice; the search is applied after, over what these leave (`search::narrow`).
+/// A chip's group and the panel's choices; the search is applied after, over what these leave (`search::narrow`).
 pub fn keep(p: &Profile, f: &Filter) -> bool {
     let digital = p.steam.is_some() || p.gog.is_some();
     (f.group == 0 || p.group == f.group)
+        && match f.database {
+            1 => p.state == 1,
+            2 => p.state == 2 || p.state == 3,
+            _ => true,
+        }
         && match f.store.as_str() {
             "digital" => digital,
             "non_store" => !digital,
@@ -661,6 +668,22 @@ mod tests {
         assert_eq!(on("steam"), [true, false, false]);
         assert_eq!(on("gog"), [false, true, false]);
         assert_eq!(on("non_store"), [false, false, true]);
+    }
+
+    #[test]
+    fn the_database_choice_splits_built_profiles_from_those_needing_a_rebuild() {
+        // Unknown, built, changed, not built, draft.
+        let all = [0, 1, 2, 3, 4].map(|state| p("a", |p| p.state = state));
+        let on = |database: i32| {
+            let f = Filter {
+                database,
+                ..Filter::default()
+            };
+            all.each_ref().map(|x| keep(x, &f))
+        };
+        assert_eq!(on(0), [true; 5]);
+        assert_eq!(on(1), [false, true, false, false, false]);
+        assert_eq!(on(2), [false, false, true, true, false]);
     }
 
     #[test]

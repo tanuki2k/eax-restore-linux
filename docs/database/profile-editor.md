@@ -10,7 +10,7 @@ The app downloads the project's game files once and edits that copy. If you have
 
 ## Finding a game
 
-The page lists every game as a card, or as a list. You can search, narrow by rating or to drafts with the buttons above the list, and use **Filters** to narrow by store. A card with an orange frame has changed since the database was last built, or isn't in it yet. The list view also shows how many settings are still to verify.
+The page lists every game as a card or as a list. You can search, or use the buttons above the list to narrow by rating or show only drafts. Use **Filters** to narrow by store, or by whether a profile is built into the database or needs a rebuild. A card with an orange frame has changed since the database was last built, or isn't in it yet. The list view also shows how many settings are still to verify.
 
 Before you add a game, search for it. If an entry exists but is wrong, open that one instead.
 

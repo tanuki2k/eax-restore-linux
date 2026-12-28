@@ -148,6 +148,7 @@ struct EdState {
     filter: String,
     group: i32,
     store: String,
+    database: i32,
     sort: i32,
     descending: bool,
     list: bool,
@@ -2241,6 +2242,7 @@ fn regroup_ed(app: &App) {
                 group: g,
                 query: e.filter.clone(),
                 store: e.store.clone(),
+                database: e.database,
             };
             let kept = e
                 .items
@@ -2262,7 +2264,10 @@ fn regroup_ed(app: &App) {
                 .position(|s| *s == e.store)
                 .unwrap_or(0) as i32,
         );
-        app.set_ed_f_active(i32::from(!e.store.is_empty()));
+        // Build states come from a local repository; without them there's nothing to choose between.
+        app.set_ed_has_builds(e.items.iter().any(|i| matches!(i.profile.state, 1..=3)));
+        app.set_ed_f_database_ix(e.database);
+        app.set_ed_f_active(i32::from(!e.store.is_empty()) + i32::from(e.database != 0));
         app.set_ed_sort_key(e.sort);
         app.set_ed_sort_desc(e.descending);
         app.set_ed_list_layout(e.list);
@@ -2270,6 +2275,7 @@ fn regroup_ed(app: &App) {
             group: e.group,
             query: e.filter.clone(),
             store: e.store.clone(),
+            database: e.database,
         };
         let kept = e
             .items
@@ -4112,8 +4118,19 @@ fn main() {
         }
     });
     let weak = app.as_weak();
+    app.on_ed_filter_database(move |ix| {
+        ED.with(|e| e.borrow_mut().database = ix);
+        if let Some(a) = weak.upgrade() {
+            regroup_ed(&a);
+        }
+    });
+    let weak = app.as_weak();
     app.on_ed_filter_reset(move || {
-        ED.with(|e| e.borrow_mut().store.clear());
+        ED.with(|e| {
+            let mut e = e.borrow_mut();
+            e.store.clear();
+            e.database = 0;
+        });
         if let Some(a) = weak.upgrade() {
             regroup_ed(&a);
         }
