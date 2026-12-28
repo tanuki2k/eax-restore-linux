@@ -135,6 +135,7 @@ component CoverImage inherits Rectangle {
 
 // The blue strip over a page header: the Profile editor's tip, and the Library's note that it reads those profiles.
 component EditorStrip inherits Rectangle {
+    in property <string> label;
     in property <string> text;
     in property <bool> dismissible;
     callback dismissed();
@@ -150,7 +151,7 @@ component EditorStrip inherits Rectangle {
         padding-right: 20px;
         spacing: 8px;
         Text {
-            text: "Profile editor";
+            text: root.label;
             color: Theme.blue;
             font-size: 14px;
             font-weight: 600;
@@ -2191,7 +2192,6 @@ export component App inherits Window {
     in-out property <string> g-del-working: "Deleting…";
     in-out property <[DelRow]> g-del-rows;
     in-out property <string> cache-note;
-    in-out property <string> art-note;
     in-out property <bool> editor-on;
     in-out property <bool> editor-in-library;
     // The Library is reading the editor's rebuilt database.
@@ -2799,7 +2799,8 @@ export component App inherits Window {
                 vertical-stretch: 1;
             if root.screen == 0: VerticalLayout {
                 if root.library-own: EditorStrip {
-                    text: "You're using your own game profiles. You can turn this off in Settings.";
+                    label: "Your profiles";
+                    text: "The Library and installs use your database. Turn this off in Settings.";
                 }
                 // Page header.
                 Rectangle {
@@ -3100,6 +3101,7 @@ export component App inherits Window {
                     EditorStrip {
                         y: parent.height - 46px;
                         dismissible: true;
+                        label: "Profile editor";
                         text: root.library-own ? "You're editing game profiles. Your Library and new installs use your changes once you rebuild the database." : "You're editing game profiles. Your changes don't affect your Library or installed games.";
                         dismissed => {
                             root.ed-banner-hidden = true;
@@ -3591,7 +3593,6 @@ export component App inherits Window {
                 cache-items: root.cache-items;
                 cache-total: root.cache-total;
                 cache-note: root.cache-note;
-                art-note <=> root.art-note;
                 editor-on <=> root.editor-on;
                 use-clone <=> root.use-clone;
                 clone-path <=> root.clone-path;

@@ -496,7 +496,6 @@ export component SettingsPage inherits Rectangle {
     callback clone-set(string);
     callback browse-clone();
     callback update-profiles();
-    in-out property <string> art-note;
     in property <string> art-error;
     in-out property <bool> key-saved;
     callback save-key(string);
@@ -539,7 +538,7 @@ export component SettingsPage inherits Rectangle {
                 spacing: 10px;
                 alignment: end;
                 if root.asking: Text {
-                    text: "Reset all settings to their defaults?";
+                    text: "Reset all settings? Your favourites and SteamGridDB key are kept.";
                     color: Theme.mute;
                     vertical-alignment: center;
                 }
@@ -655,33 +654,8 @@ export component SettingsPage inherits Rectangle {
                     if root.section == 0: Section {
                         title: "Artwork";
                         Card {
-                            Row {
-                                first: true;
-                                label: "SteamGridDB key";
-                                hint: "Finds tall covers for games that only have a wide banner.";
-                                key := TextField {
-                                    width: 240px;
-                                    placeholder: root.key-saved ? "••••••••••••••••" : "Paste your key";
-                                    // The saved key's dots are small at the hint's size.
-                                    placeholder-size: root.key-saved ? 20px : 14px;
-                                }
-                                Btn {
-                                    // Fixed, so the label beside it doesn't shift when "Save key" becomes "Remove key".
-                                    width: 104px;
-                                    text: root.key-saved && key.text == "" ? "Remove key" : "Save key";
-                                    kind: root.key-saved && key.text == "" ? 2 : 1;
-                                    disabled: !root.key-saved && key.text == "";
-                                    clicked => {
-                                        if (root.key-saved && key.text == "") {
-                                            root.remove-key();
-                                        } else {
-                                            root.save-key(key.text);
-                                            key.text = "";
-                                        }
-                                    }
-                                }
-                            }
                             if root.key-saved: Row {
+                                first: true;
                                 label: "Use SteamGridDB";
                                 hint: "Downloads covers and icons from SteamGridDB. Turning this off keeps your key.";
                                 Toggle {
@@ -692,29 +666,53 @@ export component SettingsPage inherits Rectangle {
                                     }
                                 }
                             }
-                            Rectangle {
-                                height: 10px;
-                            }
-                            Text {
-                                text: "With a key saved and Use SteamGridDB on, a game that has no tall cover is looked up on SteamGridDB by its Steam ID, or by its name if it has no Steam ID.";
-                                color: Theme.mute;
-                                font-size: 12.5px;
-                                wrap: word-wrap;
-                            }
-                            Rectangle {
-                                height: 6px;
-                            }
-                            LinkText {
-                                text: "Get a free key from SteamGridDB";
-                                clicked => {
-                                    root.open-key-page();
+                            // Switched off, only the switch is left, to turn it back on.
+                            if !root.key-saved || root.art-on: VerticalLayout {
+                                Row {
+                                    first: !root.key-saved;
+                                    label: "SteamGridDB key";
+                                    hint: "Finds tall covers for games that only have a wide banner.";
+                                    key := TextField {
+                                        width: 240px;
+                                        placeholder: root.key-saved ? "••••••••••••••••" : "Paste your key";
+                                        // The saved key's dots are small at the hint's size.
+                                        placeholder-size: root.key-saved ? 20px : 14px;
+                                    }
+                                    Btn {
+                                        // Fixed, so the label beside it doesn't shift when "Save key" becomes "Remove key".
+                                        width: 104px;
+                                        text: root.key-saved && key.text == "" ? "Remove key" : "Save key";
+                                        kind: root.key-saved && key.text == "" ? 2 : 1;
+                                        disabled: !root.key-saved && key.text == "";
+                                        clicked => {
+                                            if (root.key-saved && key.text == "") {
+                                                root.remove-key();
+                                            } else {
+                                                root.save-key(key.text);
+                                                key.text = "";
+                                            }
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    height: 10px;
+                                }
+                                Text {
+                                    text: "If a game has no tall cover, the app looks for one on SteamGridDB.";
+                                    color: Theme.mute;
+                                    font-size: 12.5px;
+                                    wrap: word-wrap;
+                                }
+                                Rectangle {
+                                    height: 6px;
+                                }
+                                LinkText {
+                                    text: "Get a free key from SteamGridDB";
+                                    clicked => {
+                                        root.open-key-page();
+                                    }
                                 }
                             }
-                        }
-                        if root.art-note != "": Text {
-                            text: root.art-note;
-                            color: Theme.mute;
-                            font-size: 14px;
                         }
                         if root.art-error != "": Text {
                             text: root.art-error;
@@ -760,7 +758,7 @@ export component SettingsPage inherits Rectangle {
                         title: "Appearance";
                         Card {
                             Text {
-                                text: "Pick the colours the app uses. A theme applies straight away and is kept on this computer.";
+                                text: "Themes apply straight away.";
                                 color: Theme.mute;
                                 font-size: 14px;
                                 wrap: word-wrap;
@@ -814,6 +812,7 @@ export component SettingsPage inherits Rectangle {
                                 hint: root.cache-path;
                                 Btn {
                                     text: "Open folder";
+                                    accessible-label: "Open cache folder";
                                     clicked => {
                                         root.open-place("cache");
                                     }
@@ -878,6 +877,7 @@ export component SettingsPage inherits Rectangle {
                                 label: "Install logs";
                                 Btn {
                                     text: "Open folder";
+                                    accessible-label: "Open install logs";
                                     clicked => {
                                         root.open-place("logs");
                                     }
@@ -887,6 +887,7 @@ export component SettingsPage inherits Rectangle {
                                 label: "Settings folder";
                                 Btn {
                                     text: "Open folder";
+                                    accessible-label: "Open settings folder";
                                     clicked => {
                                         root.open-place("settings");
                                     }
@@ -1072,7 +1073,7 @@ export component SettingsPage inherits Rectangle {
                             Row {
                                 first: true;
                                 label: "Editor mode";
-                                hint: "Turns on the Profile editor page, a development tool for editing the compatibility database and contributing your changes to the project.";
+                                hint: "Adds the Profile editor page, for editing game profiles and sharing your changes.";
                                 Toggle {
                                     label: "Editor mode";
                                     checked: root.editor-on;
@@ -1126,7 +1127,7 @@ export component SettingsPage inherits Rectangle {
                             }
                             if root.editor-on: Row {
                                 label: "Use my profiles in the Library";
-                                hint: "The Library and installs use your rebuilt database instead of the downloaded one. Nothing changes until you press Rebuild database in the Profile editor.";
+                                hint: "The Library and installs use your database once you've pressed Rebuild database.";
                                 Toggle {
                                     label: "Use my profiles in the Library";
                                     checked: root.in-library;

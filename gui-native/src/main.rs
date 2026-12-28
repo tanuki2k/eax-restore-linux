@@ -652,18 +652,9 @@ static COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 /// the pictures it has (it keeps a cover whose path hasn't changed).
 static REDECODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// "Found 2 covers.", as the web window words it after a key is saved.
-fn covers_found(n: usize) -> String {
-    match n {
-        0 => "No covers found.".into(),
-        1 => "Found 1 cover.".into(),
-        n => format!("Found {n} covers."),
-    }
-}
-
 /// Downloads covers for games no launcher has art for (a game Heroic or GOG lists, or one not on this PC), as the
 /// web window does once its list is up, then redraws the grid if any arrived. Uses the saved SteamGridDB key.
-/// `report` says how many it found in Settings' Artwork card, for a key the player just saved.
+/// `report` shows a failure in Settings' Artwork card, for a key the user just saved.
 fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
     if !cover_check_due(&COVERS_CHECKED, forced) {
         return;
@@ -672,9 +663,6 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
         // One download job at a time: a second would repeat the first's downloads.
         static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let Ok(_one) = BUSY.try_lock() else {
-            if report {
-                let _ = weak.upgrade_in_event_loop(|a| a.set_art_note(covers_found(0).into()));
-            }
             return;
         };
         let _ = weak.upgrade_in_event_loop(|a| {
@@ -689,14 +677,8 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
         let result =
             backend::state::fetch_covers(&home(), db.as_deref(), &backend::artwork::curl, auth);
         if report {
-            let (note, error) = match &result {
-                Ok(n) => (covers_found(*n), String::new()),
-                Err(why) => (String::new(), why.clone()),
-            };
-            let _ = weak.upgrade_in_event_loop(move |a| {
-                a.set_art_note(note.into());
-                a.set_art_error(error.into());
-            });
+            let error = result.as_ref().err().cloned().unwrap_or_default();
+            let _ = weak.upgrade_in_event_loop(move |a| a.set_art_error(error.into()));
         }
         let fetched = matches!(result, Ok(n) if n > 0);
         if let Err(why) = &result {
@@ -4876,7 +4858,6 @@ fn main() {
     let weak = app.as_weak();
     app.on_art_toggled(move |on| {
         let Some(a) = weak.upgrade() else { return };
-        a.set_art_note("".into());
         if let Err(why) = backend::artkey::set_sgdb_on(&prefs_file(&home()), on) {
             return a.set_art_error(why.into());
         }
@@ -4889,7 +4870,6 @@ fn main() {
         load_editor(a.as_weak());
         if on {
             backend::artwork::forget_misses(&home());
-            a.set_art_note("Looking for covers…".into());
             check_covers(weak.clone(), true, true);
         }
     });
@@ -4900,7 +4880,6 @@ fn main() {
         let file = prefs_file(&home());
         match backend::artkey::save(&file, &key) {
             Err(why) => {
-                a.set_art_note("".into());
                 a.set_art_error(why.into());
             }
             Ok(()) => {
@@ -4916,7 +4895,6 @@ fn main() {
                 backend::artwork::set_icons_hidden(false);
                 // Covers a past search found nothing for may turn up with the key.
                 backend::artwork::forget_misses(&home());
-                a.set_art_note("Key saved. Looking for covers…".into());
                 check_covers(weak.clone(), true, true);
             }
         }
@@ -4929,7 +4907,6 @@ fn main() {
             Ok(()) => {
                 a.set_art_error("".into());
                 a.set_art_key_saved(false);
-                a.set_art_note("Key removed.".into());
             }
         }
     });
@@ -5286,13 +5263,6 @@ mod tests {
         assert_eq!((img.width(), img.height()), (4, 6));
         assert!(open_image(&dir.join("missing")).is_none());
         std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn covers_found_reads_as_the_web_says_it() {
-        assert_eq!(covers_found(0), "No covers found.");
-        assert_eq!(covers_found(1), "Found 1 cover.");
-        assert_eq!(covers_found(7), "Found 7 covers.");
     }
 
     #[test]
