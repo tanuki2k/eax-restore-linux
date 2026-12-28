@@ -2584,6 +2584,8 @@ export component App inherits Window {
     callback g-uninstall-option(string, bool);
     callback g-run-start();
     callback g-run-back();
+    // A finished run closed with the pop-up rather than gone back from.
+    callback g-run-done();
     callback g-answer(string);
     callback g-quit-now();
     callback g-tick(string, bool);
@@ -3831,15 +3833,22 @@ export component App inherits Window {
                     }
                     return accept;
                 }
-                if (e.text == Key.Escape && root.g-view != 2) {
-                    root.g-open = false;
-                    root.g-view = 0;
-                    root.g-close();
+                if (e.text == Key.Escape && (root.g-view != 2 || root.g-run.done)) {
+                    dlg.dismiss();
                     return accept;
                 }
                 return reject;
             }
             dlg := Rectangle {
+                function dismiss() {
+                    // A finished run is put away first, or the next game opened would still show it.
+                    if (root.g-view == 2) {
+                        root.g-run-done();
+                    }
+                    root.g-open = false;
+                    root.g-view = 0;
+                    root.g-close();
+                }
                 width: min(1240px, root.width * 0.92);
                 // The game page sets the height (as tall as its rail, so the rail shows whole); the review, run and
                 // uninstall screens keep it, though the page behind them may reload.
@@ -3958,10 +3967,6 @@ export component App inherits Window {
                             recheck => {
                                 root.g-recheck();
                             }
-                            close => {
-                                root.g-open = false;
-                                root.g-close();
-                            }
                             star-clicked => {
                                 root.star-clicked(root.g-fav-key);
                             }
@@ -3989,13 +3994,9 @@ export component App inherits Window {
                     confirm => {
                         root.g-run-start();
                     }
-                    close => {
-                        root.g-open = false;
-                        root.g-view = 0;
-                        root.g-close();
-                    }
                 }
                 if root.g-view == 3: UninstallPage {
+                    popup: true;
                     data: root.g-un;
                     action-error: root.g-review-error-action;
                     page-width: dlg.width;
@@ -4010,10 +4011,22 @@ export component App inherits Window {
                     }
                 }
                 if root.g-view == 2: RunPage {
+                    popup: true;
                     data: root.g-run;
                     page-width: dlg.width;
                     back => {
                         root.g-run-back();
+                    }
+                }
+                // Over everything on the page, in one place, so it doesn't scroll with the rail under it. The
+                // uninstall review has Back, and a run can't be left halfway.
+                if root.g-view == 0 || root.g-view == 1 || (root.g-view == 2 && root.g-run.done): IconButton {
+                    x: parent.width - self.width - (gp.wide ? 38px : 8px);
+                    y: gp.wide ? 35px : 8px;
+                    label: "Close";
+                    icon: "M6 6l12 12M18 6L6 18";
+                    clicked => {
+                        dlg.dismiss();
                     }
                 }
             }

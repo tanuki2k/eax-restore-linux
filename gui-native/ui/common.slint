@@ -150,6 +150,8 @@ export component ScrollView inherits Rectangle {
     in-out property <length> content-width <=> sv.content-width;
     out property <length> visible-height <=> sv.visible-height;
     out property <length> visible-width <=> sv.visible-width;
+    // Holds the scroll bar off the top and bottom; the content still runs the full height.
+    in property <length> inset;
     min-height: 50px;
     min-width: 50px;
     horizontal-stretch: 1;
@@ -165,7 +167,8 @@ export component ScrollView inherits Rectangle {
     }
     ThemedBar {
         x: parent.width - self.width;
-        height: parent.height;
+        y: root.inset;
+        height: parent.height - 2 * root.inset;
         view: sv.visible-height;
         total: sv.content-height;
         pos <=> sv.content-y;
@@ -754,6 +757,8 @@ export component Row inherits Rectangle {
     in property <bool> first;
     // The row the install rail sent the player to. Drawn here: a Row's children go into its control slot.
     in property <bool> marked;
+    // Moves the label in from the left, under a card heading that starts after its icon.
+    in property <length> indent;
     // The web label wants 280px (flex: 1 1 280px) beside a 16px gap; a control that doesn't fit with it wraps
     // underneath, still at the right.
     property <bool> stacked: ctl.preferred-width + 296px > Responsive.row-width;
@@ -771,6 +776,7 @@ export component Row inherits Rectangle {
     lay := VerticalLayout {
         padding-top: 9px;
         padding-bottom: 9px;
+        padding-left: root.indent;
         top := HorizontalLayout {
             spacing: 16px;
             VerticalLayout {
@@ -905,10 +911,19 @@ export component LinkText inherits Rectangle {
     in property <int> tier: 1;
     in property <string> text;
     callback clicked();
+    // The arrow a link out of the app wears, in the link's own colour.
+    in property <bool> arrow;
     height: t.preferred-height;
-    t := Text {
+    if root.arrow: Ico {
         x: 0px;
-        width: parent.width;
+        y: 2px;
+        d: "M7 17L17 7M8 7h9v9";
+        size: 14px;
+        color: t.color;
+    }
+    t := Text {
+        x: root.arrow ? 22px : 0px;
+        width: parent.width - self.x;
         horizontal-alignment: left;
         text: root.text;
         color: ta.has-hover ? Theme.text : Theme.blue;

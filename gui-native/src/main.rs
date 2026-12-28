@@ -4734,6 +4734,7 @@ fn main() {
         // The page opens again, from what this PC says now.
         open_game(weak.clone(), key);
     });
+    app.on_g_run_done(|| uninstall_flow::finished(&GAME.with(|g| g.borrow().key.clone())));
     app.on_g_answer(|answer| {
         let _ = backend::runner::answer_question(&RUN, answer.as_str());
     });
@@ -5944,14 +5945,70 @@ mod tests {
         app.set_g_can_update(true);
         app.set_g_open(true);
         i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
-        // Where the button sits in this window: at the right of the card's strip.
-        let position = slint::LogicalPosition::new(760.0, 668.0);
+        let found =
+            i_slint_backend_testing::ElementHandle::find_by_accessible_label(&app, "Update builds")
+                .next()
+                .expect("no Update builds button");
+        let (at, size) = (found.absolute_position(), found.size());
+        let position =
+            slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
         let button = PointerEventButton::Left;
         let w = app.window();
         w.dispatch_event(WindowEvent::PointerMoved { position });
         w.dispatch_event(WindowEvent::PointerPressed { position, button });
         w.dispatch_event(WindowEvent::PointerReleased { position, button });
         assert!(asked.get(), "Update builds didn't answer");
+    }
+
+    /// A run can't be left halfway; once it's over, Close puts it away with the pop-up.
+    #[test]
+    fn the_pop_up_closes_only_once_a_run_is_over() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 900));
+        let put_away = std::rc::Rc::new(Cell::new(false));
+        let p = put_away.clone();
+        app.on_g_run_done(move || p.set(true));
+        app.set_g_open(true);
+        app.set_g_view(2);
+        let wait =
+            || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        wait();
+        assert!(ElementHandle::find_by_accessible_label(&app, "Close")
+            .next()
+            .is_none());
+        app.set_g_run(RunData {
+            done: true,
+            ok: true,
+            ..Default::default()
+        });
+        wait();
+        assert!(ElementHandle::find_by_accessible_label(&app, "OK")
+            .next()
+            .is_some());
+        ElementHandle::find_by_accessible_label(&app, "Close")
+            .next()
+            .expect("no Close button")
+            .invoke_accessible_default_action();
+        assert!(put_away.get(), "the finished run wasn't put away");
+        assert!(!app.get_g_open());
+    }
+
+    /// The pop-up is usually taller than the review, and the spare height mustn't open a gap under its title.
+    #[test]
+    fn the_review_steps_sit_under_the_title() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 900));
+        app.set_g_open(true);
+        app.set_g_view(1);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        let step = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&app, "Choose")
+            .next()
+            .expect("no steps");
+        let y = step.absolute_position().y;
+        assert!(y < 160.0, "the steps are at {y}");
     }
 
     #[test]
