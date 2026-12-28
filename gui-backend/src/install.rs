@@ -342,7 +342,8 @@ pub fn launcher_games(
         } else {
             title
         };
-        let icon = crate::icons::exe_icon(home, &exe)
+        let stem = crate::artwork::name_stem(&name);
+        let icon = crate::icons::exe_icon(home, &stem, &exe)
             .or_else(|| crate::heroic::heroic_picture(home, &dir))
             .map(|p| p.display().to_string());
         out.push(LauncherGameDto {

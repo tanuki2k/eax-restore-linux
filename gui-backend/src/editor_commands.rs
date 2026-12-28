@@ -142,9 +142,8 @@ pub fn games(cfg: &Path, home: &Path) -> Result<Vec<Row>, String> {
     dates::fill(&h, &mut rows);
     let titles = eax_restore::library::installed_titles(home);
     for r in &mut rows {
-        let (want, folder) = row_want(r).installed(home, &titles);
-        r.art = crate::artwork::cover_for_want(home, &want, folder)
-            .map(|p| p.to_string_lossy().into_owned());
+        let want = row_want(r).installed(home, &titles);
+        r.art = crate::artwork::cached(home, &want).map(|p| p.to_string_lossy().into_owned());
     }
     if build::available(&h) {
         let states = build::states(&h);
@@ -172,11 +171,7 @@ pub fn fetch_covers(
     let titles = eax_restore::library::installed_titles(home);
     let wants: Vec<_> = rows
         .iter()
-        .filter_map(|r| {
-            let (w, folder) = row_want(r).installed(home, &titles);
-            let shown = crate::artwork::poster_for_want(home, &w, folder);
-            crate::artwork::needs_cover(home, shown.as_deref(), &w, sgdb.is_some()).then_some(w)
-        })
+        .map(|r| row_want(r).installed(home, &titles))
         .collect();
     let covers = crate::artwork::fetch(home, &wants, get, sgdb);
     // The list view's small icons, for the profiles no launcher has an icon for.
@@ -194,7 +189,6 @@ fn row_want(r: &Row) -> crate::artwork::Want {
     crate::artwork::Want {
         steam: r.steam,
         gog: r.gog,
-        url: None,
         name: Some(r.name.clone()),
         year: r.year.parse().ok(),
     }
@@ -212,7 +206,7 @@ fn want_of(
         .find(|r| r.folder == folder && r.id == id)
         .ok_or("That profile isn't in the list any more. Refresh the list and try again.")?;
     let titles = eax_restore::library::installed_titles(home);
-    Ok(row_want(&r).installed(home, &titles).0)
+    Ok(row_want(&r).installed(home, &titles))
 }
 
 /// The grids SteamGridDB rates best for a profile, previews already saved.
@@ -500,7 +494,7 @@ mod tests {
             Some(clone.to_string_lossy().into_owned()),
         )
         .unwrap();
-        let cover = home.join(".local/share/eax-restore-linux/covers/steam-7.jpg");
+        let cover = home.join(".local/share/eax-restore-linux/covers/cover-steam-7.jpg");
         std::fs::create_dir_all(cover.parent().unwrap()).unwrap();
         std::fs::write(&cover, b"jpg").unwrap();
         let rows = games(&cfg, &home).unwrap();
@@ -528,7 +522,7 @@ mod tests {
             Some(clone.to_string_lossy().into_owned()),
         )
         .unwrap();
-        let art = home.join(".steam/steam/appcache/librarycache/7/library_600x900.jpg");
+        let art = home.join(".local/share/eax-restore-linux/covers/cover-steam-7.jpg");
         std::fs::create_dir_all(art.parent().unwrap()).unwrap();
         std::fs::write(&art, b"jpg").unwrap();
         let asked = std::sync::Mutex::new(Vec::new());
@@ -544,7 +538,6 @@ mod tests {
 
     #[test]
     fn an_installed_gog_copy_takes_the_librarys_cover() {
-        use sha2::{Digest, Sha256};
         let (t, cfg, home) = setup();
         let clone = t.path().join("clone");
         a_clone(&clone);
@@ -565,7 +558,7 @@ mod tests {
             std::fs::write(p, b).unwrap();
         };
         let covers = home.join(".local/share/eax-restore-linux/covers");
-        let steam = covers.join("steam-7.jpg");
+        let steam = covers.join("cover-steam-7.jpg");
         put(steam.clone(), "jpg");
         let art = || {
             let rows = games(&cfg, &home).unwrap();
@@ -588,49 +581,10 @@ mod tests {
             heroic.join("store_cache/gog_library.json"),
             r#"{"games":[{"app_name":"42","title":"Both","art_square":"https://x/poster"}]}"#,
         );
-        let hash: String = Sha256::digest(b"https://x/poster")
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        let poster = heroic.join("images-cache").join(hash);
-        put(poster.clone(), "jpg");
-        assert_eq!(art(), poster);
-
-        // A chosen cover is kept where the card reads it, and reset gives the poster back.
-        let pick = |_: &str| Ok(b"\xFF\xD8\xFFpicked".to_vec());
-        pick_cover(
-            &cfg,
-            &home,
-            "games",
-            "both",
-            "https://cdn.steamgriddb.com/grid/a.jpg",
-            &pick,
-        )
-        .unwrap();
-        assert!(art().starts_with(&covers) && art() != steam, "{:?}", art());
-        reset_cover(&cfg, &home, "games", "both").unwrap();
-        assert_eq!(art(), poster);
-
-        // A saved banner is shown, but the poster is still downloaded and replaces it.
-        std::fs::remove_file(&poster).unwrap();
-        let library = r#"{"games":[{"app_name":"42","title":"Both","art_square":"https://x/poster","art_cover":"https://x/banner"}]}"#;
-        put(heroic.join("store_cache/gog_library.json"), library);
-        let hash: String = Sha256::digest(b"https://x/banner")
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        let banner = heroic.join("images-cache").join(hash);
-        put(banner.clone(), "jpg");
-        assert_eq!(art(), banner);
-        let get = |url: &str| {
-            if url == "https://x/poster" {
-                Ok(b"\xFF\xD8\xFFposter".to_vec())
-            } else {
-                Err(crate::artwork::Lost::Gone)
-            }
-        };
-        fetch_covers(&cfg, &home, &get, None).unwrap();
-        assert!(art().starts_with(&covers) && art() != steam, "{:?}", art());
+        // Only the GOG copy is here, so GOG's cover is the one kept and shown.
+        let gog = covers.join("cover-gog-42.jpg");
+        put(gog.clone(), "jpg");
+        assert_eq!(art(), gog);
 
         // With the Steam copy installed too, the profile keeps Steam's.
         let apps = home.join(".steam/steam/steamapps");
@@ -643,7 +597,7 @@ mod tests {
         std::fs::remove_file(apps.join("appmanifest_7.acf")).unwrap();
 
         // One chosen before, under the Steam id, still counts.
-        put(covers.join("steam-7.pinned"), "");
+        put(covers.join("cover-steam-7.pinned"), "");
         assert_eq!(art(), steam);
     }
 

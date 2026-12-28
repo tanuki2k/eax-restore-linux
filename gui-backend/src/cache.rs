@@ -119,7 +119,7 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let h = t.path();
         let base = ".local/share/eax-restore-linux";
-        write(h, &format!("{base}/covers/steam-1.jpg"), "12345");
+        write(h, &format!("{base}/covers/cover-steam-1.jpg"), "12345");
         write(h, &format!("{base}/dsoal/official/dsound.dll"), "123");
         write(h, &format!("{base}/build-lists.json"), "{}");
         write(h, &format!("{base}/game-database.gui.v3.json"), "{}");

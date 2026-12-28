@@ -80,6 +80,16 @@ impl Scan {
         *self.kept() = None;
     }
 
+    /// The last scan's cards again, for art that has arrived since.
+    pub fn cards_again(
+        &self,
+        home: &Path,
+        own_db: Option<&Path>,
+        prefs_file: &Path,
+    ) -> Result<LibraryDto, String> {
+        Ok(cards(&self.all(home, own_db)?, home, prefs_file))
+    }
+
     fn fresh(
         &self,
         home: &Path,
@@ -380,7 +390,7 @@ pub fn set_source(prefs_file: &Path, key: &str, on: bool) -> Result<(), String> 
     })
 }
 
-/// Downloads covers for the listed games that no launcher has art for,
+/// Downloads covers for the listed games that have none kept,
 /// including the ones that aren't on this PC, which the Library also shows.
 /// Returns how many it saved, so the window knows whether to reload.
 pub fn fetch_covers(
@@ -391,16 +401,7 @@ pub fn fetch_covers(
 ) -> Result<usize, String> {
     let wants: Vec<_> = entries(home, own_db)?
         .iter()
-        .map(|e| (e, artwork::Want::of(e, home)))
-        .filter(|(e, w)| {
-            artwork::needs_cover(
-                home,
-                artwork::poster_for(e, home).as_deref(),
-                w,
-                sgdb.is_some(),
-            )
-        })
-        .map(|(_, w)| w)
+        .map(|e| artwork::Want::of(e, home))
         .collect();
     let covers = artwork::fetch(home, &wants, get, sgdb);
     // The list view's small icons: SteamGridDB's, for the games no launcher has an icon for.
@@ -600,9 +601,9 @@ mod tests {
         let dir = crate::artwork::dir(&w.home);
         fs::create_dir_all(&dir).unwrap();
         for id in ["steam-11", "steam-22"] {
-            fs::write(dir.join(format!("{id}.jpg")), jpeg).unwrap();
+            fs::write(dir.join(format!("cover-{id}.jpg")), jpeg).unwrap();
         }
-        fs::write(dir.join("steam-11.wide"), b"").unwrap();
+        fs::write(dir.join("cover-steam-11.wide"), b"").unwrap();
         let asked = std::sync::Mutex::new(vec![]);
         let get = |_: &str| Err(artwork::Lost::Gone);
         let auth = |url: &str, _: &str| {
@@ -636,71 +637,6 @@ mod tests {
         );
     }
 
-    /// Steam's own library_600x900.jpg for the test game.
-    fn steam_art(home: &Path, bytes: &[u8]) -> PathBuf {
-        let p = home.join(".steam/steam/appcache/librarycache/424242/library_600x900.jpg");
-        fs::create_dir_all(p.parent().unwrap()).unwrap();
-        fs::write(&p, bytes).unwrap();
-        p
-    }
-
-    const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 1, 2, 3];
-    const JPEG_BYTES: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
-
-    #[test]
-    fn steams_generated_stand_in_is_replaced_by_a_steamgriddb_cover_when_a_key_is_set() {
-        let w = crate::testing::world_with(
-            r#"{"games":[{"id":"here","name":"Test Game","exe":"game.exe","stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d"}}]}"#,
-        );
-        let stand_in = steam_art(&w.home, PNG);
-        let e = &entries(&w.home, Some(&w.db)).unwrap()[0];
-        // With no key, and for the player's eyes, Steam's file is still the cover.
-        assert_eq!(artwork::cover_for(e, &w.home), Some(stand_in.clone()));
-        let get = |_: &str| Err(artwork::Lost::Gone);
-        let list: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
-        let tall = |u: &str| {
-            (u == "https://cdn.steamgriddb.com/grid/a.jpg")
-                .then(|| JPEG_BYTES.to_vec())
-                .ok_or(artwork::Lost::Gone)
-        };
-        let auth = |u: &str, _: &str| {
-            u.contains("/grids/steam/424242?")
-                .then(|| list.to_vec())
-                .ok_or(artwork::Lost::Gone)
-        };
-        assert_eq!(fetch_covers(&w.home, Some(&w.db), &get, None).unwrap(), 0);
-        assert_eq!(
-            fetch_covers(&w.home, Some(&w.db), &tall, Some(("K", &auth))).unwrap(),
-            1
-        );
-        let shown = artwork::cover_for(e, &w.home).unwrap();
-        assert!(shown.starts_with(crate::artwork::dir(&w.home)), "{shown:?}");
-    }
-
-    #[test]
-    fn steams_real_tall_art_is_never_replaced() {
-        let w = crate::testing::world_with(
-            r#"{"games":[{"id":"here","name":"Test Game","exe":"game.exe","stores":{"steam":{"id":424242}},"eax":{"api":"directsound3d"}}]}"#,
-        );
-        steam_art(&w.home, JPEG_BYTES);
-        let asked = std::sync::atomic::AtomicBool::new(false);
-        let auth = |url: &str, _: &str| {
-            // Its icon may be looked up; its cover may not.
-            if !url.contains("/icons/") && !url.contains("/search/") {
-                asked.store(true, std::sync::atomic::Ordering::Relaxed);
-            }
-            Err(artwork::Lost::Gone)
-        };
-        fetch_covers(
-            &w.home,
-            Some(&w.db),
-            &|_: &str| Err(artwork::Lost::Gone),
-            Some(("K", &auth)),
-        )
-        .unwrap();
-        assert!(!asked.load(std::sync::atomic::Ordering::Relaxed));
-    }
-
     #[test]
     fn covers_are_fetched_for_listed_games_that_are_not_on_this_pc() {
         let w = crate::testing::world_with(
@@ -710,6 +646,8 @@ mod tests {
         );
         let jpeg = |_: &str| Ok(vec![0xFF, 0xD8, 0xFF, 0xE0, 1]);
         assert_eq!(fetch_covers(&w.home, Some(&w.db), &jpeg, None).unwrap(), 2);
-        assert!(crate::artwork::dir(&w.home).join("steam-999.jpg").is_file());
+        assert!(crate::artwork::dir(&w.home)
+            .join("cover-steam-999.jpg")
+            .is_file());
     }
 }

@@ -76,13 +76,19 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   as precise as the wiki is), a `description` built from the infobox's modes, first perspective, genres and series, and the Steam and GOG
   ids; the EAX flag and notes are shown, never saved (the wiki's text is CC BY-NC-SA, so only facts are taken). The pop-up never ticks a
   description over one the profile already has (hand-written lines like Quake 4's "fourth in the Quake series" are better than the pattern).
-- **Covers** (`artwork.rs`): a game's
-  cover is Heroic's poster, then Steam's tall cover, then GOG's, then SteamGridDB's, and last Steam's wide
+- **Covers** (`artwork.rs`): always downloaded, never read from a launcher's saved art, so every PC matches.
+  A game's cover is Steam's tall one (the fixed address, then `IStoreBrowseService/GetItems`), then GOG's, then
+  SteamGridDB's, and last Steam's wide
   header. SteamGridDB is opt-in: the player's own key is in the desktop wallet via the `keyring` crate (`artkey.rs`; `gui.json` just says so, and holds it only when no wallet runs), is only passed to curl
   on stdin, and never goes to the window (the window only learns whether one is saved). It looks up by Steam id, and by
-  exact name only for games with no Steam id. A header kept as the cover gets a `<stem>.wide` marker so a key
+  exact name only for games with no Steam id. A header kept as the cover gets a `cover-<storeid>.wide` marker so a key
   set later can replace it; an empty answer waits a week. List mode shows Steam's own 32×32 icon
   (`art::icon_for`) beside the name, else the cover.
+  Files are `<type>-<location>-<storeid>`: type `cover`, `hero`, `icon`; location `steam`, `gog`, `steamgriddb` or
+  `exe` (where it came from, written once when it is the id's own store: `cover-steam-13500.jpg`); storeid
+  `steam-<id>`, `gog-<id>` or a short hash of the name. Markers (`.none`, `.nosgdb`, `.wide`, `.pinned`) have no location.
+  **The SteamGridDB switch only stops new SteamGridDB downloads.** It never hides a cover, icon or hero already saved.
+  Art shows as it is saved: a 1s timer (`refresh_art`) watches `artwork::saved()` and updates only what changed.
 - **Submit** (`gui-backend/src/submit/`, `gui-native/ui/submit.slint`): the
   port of the old Python editor's submit. `gh.rs` is the GitHub CLI behind an injected `Run` (tests never reach GitHub), `send.rs` makes one
   pull request (fork, branch, game file, database entry, pull request; the entry is built with upstream's own

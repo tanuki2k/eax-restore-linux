@@ -138,6 +138,8 @@ struct State {
 struct EdItem {
     profile: std::rc::Rc<editor::Profile>,
     cover: Option<SharedPixelBuffer<Rgba8Pixel>>,
+    /// The file `cover` was read from, to tell when another has arrived.
+    art: Option<PathBuf>,
     hue: f32,
 }
 
@@ -423,27 +425,6 @@ fn scan(home: &Path) -> Vec<Meta> {
         .collect();
     metas.sort_by_key(|m| m.name.to_lowercase());
     metas
-}
-
-/// Steam keeps a game's art in `librarycache/<id>/`, newer clients one folder deeper.
-fn cover_path(home: &Path, id: u64) -> Option<PathBuf> {
-    for base in [".steam/steam", ".local/share/Steam"] {
-        let dir = home
-            .join(base)
-            .join("appcache/librarycache")
-            .join(id.to_string());
-        let flat = dir.join("library_600x900.jpg");
-        if flat.is_file() {
-            return Some(flat);
-        }
-        for sub in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
-            let p = sub.path().join("library_600x900.jpg");
-            if p.is_file() {
-                return Some(p);
-            }
-        }
-    }
-    None
 }
 
 /// Opens an image by what is in the file, not its name: Heroic keeps its covers without an extension.
@@ -773,6 +754,7 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
             a.set_art_busy(true);
             a.set_art_state(1);
         });
+        let began = std::time::SystemTime::now();
         let db = crate::library_db();
         let key = backend::artkey::load_in_use(&prefs_file(&home()));
         let auth = key
@@ -788,15 +770,11 @@ fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
         if let Err(why) = &result {
             eprintln!("The cover download failed: {why}");
         }
-        if fetched {
-            SCAN.forget();
-            REDECODE.store(true, std::sync::atomic::Ordering::SeqCst);
-        }
-        // The reload starts before the flag drops, so the placeholders keep pulsing until the covers are in.
         let looked = result.is_ok();
         let _ = weak.upgrade_in_event_loop(move |a| {
             if fetched {
-                load_library(a.as_weak());
+                // Also catches art saved while the first list was still loading.
+                refresh_art(a.as_weak(), began);
             }
             a.set_art_busy(false);
             // A failed lookup (offline, say) says nothing about whether art exists, so it claims no "not found".
@@ -1959,6 +1937,7 @@ fn check_ed_covers(weak: slint::Weak<App>) {
         let auth = key
             .as_deref()
             .map(|k| (k, &backend::artwork::curl_auth as backend::artwork::GetAuth));
+        let began = std::time::SystemTime::now();
         let found =
             backend::editor_commands::fetch_covers(&cfg, &home, &backend::artwork::curl, auth);
         match &found {
@@ -1969,9 +1948,7 @@ fn check_ed_covers(weak: slint::Weak<App>) {
         let looked = found.is_ok();
         let _ = weak.upgrade_in_event_loop(move |a| {
             if fetched {
-                // A SteamGridDB icon may have arrived: the list looks again for each game's.
-                ICON_PATHS.with(|c| c.borrow_mut().clear());
-                load_editor(a.as_weak());
+                refresh_art(a.as_weak(), began);
             }
             a.set_ed_art_busy(false);
             a.set_ed_art_state(if looked { 2 } else { 0 });
@@ -2089,10 +2066,7 @@ fn load_editor(weak: slint::Weak<App>) {
             t.elapsed()
         );
         // Cover paths first, then every distinct file decoded once, in parallel.
-        let paths: Vec<Option<PathBuf>> = loaded
-            .iter()
-            .map(|p| editor::cover(&home, p, |id| cover_path(&home, id)))
-            .collect();
+        let paths: Vec<Option<PathBuf>> = loaded.iter().map(|p| editor::cover(&home, p)).collect();
         let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
         let bufs: Vec<std::sync::Mutex<Option<SharedPixelBuffer<Rgba8Pixel>>>> =
             loaded.iter().map(|_| std::sync::Mutex::new(None)).collect();
@@ -2115,8 +2089,7 @@ fn load_editor(weak: slint::Weak<App>) {
             covers.iter().flatten().count(),
             t.elapsed()
         );
-        let plain: Vec<(editor::Profile, Option<SharedPixelBuffer<Rgba8Pixel>>)> =
-            loaded.into_iter().zip(covers).collect();
+        let plain: Vec<_> = loaded.into_iter().zip(covers).zip(paths).collect();
         let _ = weak.upgrade_in_event_loop(move |a| {
             a.set_ed_phase(0);
             stop_ed_spin(&a);
@@ -2131,12 +2104,13 @@ fn load_editor(weak: slint::Weak<App>) {
                 let mut e = e.borrow_mut();
                 e.items.clear();
                 for _ in 0..copies {
-                    for (p, c) in &plain {
+                    for ((p, c), art) in &plain {
                         let profile = std::rc::Rc::new(p.clone());
                         e.items.push(EdItem {
                             hue: hue(&p.name),
                             profile,
                             cover: c.clone(),
+                            art: art.clone(),
                         });
                     }
                 }
@@ -2228,6 +2202,163 @@ fn load_library(weak: slint::Weak<App>) {
             }
         });
     });
+}
+
+static ART_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Puts covers and icons saved since `since` on the screens already showing, without scanning or loading again.
+fn refresh_art(weak: slint::Weak<App>, since: std::time::SystemTime) {
+    use std::sync::atomic::Ordering::SeqCst;
+    ART_BUSY.store(true, SeqCst);
+    let games: Vec<_> = STATE.with(|s| {
+        s.borrow()
+            .items
+            .iter()
+            .map(|i| {
+                let m = &i.meta;
+                (m.key.clone(), m.art.clone(), m.icon.clone(), m.status == 3)
+            })
+            .collect()
+    });
+    let profiles: Vec<_> = ED.with(|e| {
+        e.borrow()
+            .items
+            .iter()
+            .enumerate()
+            .map(|(i, item)| (i, (*item.profile).clone(), item.art.clone()))
+            .collect()
+    });
+    let icon_keys: Vec<_> = profiles
+        .iter()
+        .map(|(_, p, _)| (p.steam, p.gog, p.name.clone()))
+        .collect();
+    std::thread::spawn(move || {
+        let home = home();
+        let newer = |p: &Option<PathBuf>| {
+            p.as_ref()
+                .and_then(|p| std::fs::metadata(p).ok()?.modified().ok())
+                .is_some_and(|t| t >= since)
+        };
+        let found: std::collections::HashMap<_, _> = SCAN
+            .cards_again(&home, crate::library_db().as_deref(), &prefs_file(&home))
+            .map(|l| l.games)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|g| {
+                let art = g.art.map(PathBuf::from);
+                (g.key, (art, g.icon.map(PathBuf::from)))
+            })
+            .collect();
+        let changed: Vec<_> = games
+            .into_iter()
+            .filter_map(|(key, art, icon, muted)| {
+                let (new_art, new_icon) = found.get(&key)?.clone();
+                let same = new_art == art && new_icon == icon;
+                if same && !newer(&new_art) && !newer(&new_icon) {
+                    return None;
+                }
+                let cover = new_art
+                    .as_deref()
+                    .and_then(open_image)
+                    .map(|img| cover_buffer(poster(img), muted));
+                Some((key, new_art, new_icon, cover))
+            })
+            .collect();
+        let covers: Vec<_> = profiles
+            .into_iter()
+            .filter_map(|(i, p, art)| {
+                let new = editor::cover(&home, &p);
+                if new == art && !newer(&new) {
+                    return None;
+                }
+                let cover = new.as_deref().and_then(|path| ed_thumb(path, p.draft));
+                Some((i, p.key(), new, cover))
+            })
+            .collect();
+        let icons: IconPaths = icon_keys
+            .into_iter()
+            .map(|k| {
+                let path = backend::icons::icon_for_profile(&home, k.0, k.1, Some(&k.2));
+                (k, path)
+            })
+            .collect();
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            ART_BUSY.store(false, SeqCst);
+            apply_art(&a, changed);
+            let new_icons = ICON_PATHS.with(|c| {
+                let mut c = c.borrow_mut();
+                let differs = icons
+                    .iter()
+                    .any(|(k, v)| c.get(k).is_some_and(|old| old != v));
+                c.extend(icons);
+                differs
+            });
+            if covers.is_empty() && !new_icons {
+                return;
+            }
+            ED.with(|e| {
+                let mut e = e.borrow_mut();
+                for (i, key, art, cover) in covers {
+                    if let Some(item) = e.items.get_mut(i).filter(|x| x.profile.key() == key) {
+                        item.art = art;
+                        item.cover = cover;
+                    }
+                }
+            });
+            regroup_ed(&a);
+            preview::draw(&a);
+        });
+    });
+}
+
+type NewArt = (
+    String,
+    Option<PathBuf>,
+    Option<PathBuf>,
+    Option<SharedPixelBuffer<Rgba8Pixel>>,
+);
+
+/// The Library's half of [`refresh_art`]: its cards, the open game's page and the Tools lists.
+fn apply_art(a: &App, changed: Vec<NewArt>) {
+    if changed.is_empty() {
+        return;
+    }
+    let open = GAME.with(|g| g.borrow().key.clone());
+    let mut thumbs = std::collections::HashMap::new();
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        for (key, art, icon, cover) in changed {
+            let Some(item) = s.items.iter_mut().find(|i| i.meta.key == key) else {
+                continue;
+            };
+            if key == open {
+                if let Some(c) = &cover {
+                    a.set_g_has_cover(true);
+                    a.set_g_cover(Image::from_rgba8(colour_half(
+                        c.clone(),
+                        item.meta.status == 3,
+                    )));
+                }
+            }
+            thumbs.insert(key, icon.clone().or_else(|| art.clone()));
+            item.meta.art = art;
+            item.meta.icon = icon;
+            item.cover = cover;
+            s.dirty = true;
+        }
+    });
+    // Only the pictures, so what is ticked stays ticked.
+    BULK.with(|b| {
+        let mut b = b.borrow_mut();
+        let b = &mut *b;
+        for (line, extra) in b.lines.iter().zip(&mut b.extra) {
+            if let Some(Some(path)) = thumbs.get(&line.key) {
+                extra.thumb = open_image(path).map(|i| cover_buffer(i.thumbnail(68, 68), false));
+            }
+        }
+    });
+    bulk_show(&a.as_weak());
+    manage_load(a.as_weak());
 }
 
 /// The Profile editor's cards for the chip and search in force, in rows of `columns`.
@@ -3889,7 +4020,7 @@ fn layers(out: Option<&str>) {
     let profiles = editor::load(&data);
     let mut found: Vec<(f32, &editor::Profile, SharedPixelBuffer<Rgba8Pixel>)> = Vec::new();
     for p in profiles.iter().filter(|p| !p.draft) {
-        let Some(path) = editor::cover(&home, p, |id| cover_path(&home, id)) else {
+        let Some(path) = editor::cover(&home, p) else {
             continue;
         };
         let Some(buf) = ed_thumb(&path, false) else {
@@ -3992,6 +4123,7 @@ fn main() {
         eax_restore::engine::roots::use_own_dirs();
     }
     merge_native(&prefs_file(&home()));
+    backend::artwork::migrate(&home());
     let app = App::new().expect("a window opens");
     wire_settings(&app, &home());
     follow_desktop(&app);
@@ -4974,7 +5106,6 @@ fn main() {
     app.set_art_key_saved(backend::artkey::load(&prefs_file(&home())).is_some());
     let on = backend::artkey::sgdb_on(&prefs_file(&home()));
     app.set_art_on(on);
-    backend::artwork::set_icons_hidden(!on);
     let weak = app.as_weak();
     app.on_art_toggled(move |on| {
         let Some(a) = weak.upgrade() else { return };
@@ -4983,11 +5114,6 @@ fn main() {
         }
         a.set_art_error("".into());
         a.set_art_on(on);
-        backend::artwork::set_icons_hidden(!on);
-        // Both lists look again for each game's icon.
-        ICON_PATHS.with(|c| c.borrow_mut().clear());
-        load_library(a.as_weak());
-        load_editor(a.as_weak());
         if on {
             backend::artwork::forget_misses(&home());
             check_covers(weak.clone(), true, true);
@@ -5012,7 +5138,6 @@ fn main() {
                     return a.set_art_error(why.into());
                 }
                 a.set_art_on(true);
-                backend::artwork::set_icons_hidden(false);
                 // Covers a past search found nothing for may turn up with the key.
                 backend::artwork::forget_misses(&home());
                 check_covers(weak.clone(), true, true);
@@ -5259,6 +5384,20 @@ fn main() {
                 regroup(&a);
             }
         }
+    });
+
+    // Covers and icons show as each one is saved, at most once a second.
+    let art_timer = Timer::default();
+    let weak = app.as_weak();
+    let mut seen = (backend::artwork::saved(), std::time::SystemTime::now());
+    art_timer.start(TimerMode::Repeated, Duration::from_secs(1), move || {
+        let count = backend::artwork::saved();
+        if count == seen.0 || ART_BUSY.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        let since = seen.1 - Duration::from_secs(1);
+        seen = (count, std::time::SystemTime::now());
+        refresh_art(weak.clone(), since);
     });
 
     // EAX_NATIVE_SNAP=out.png saves the window's pixels after two seconds and quits, for checking a screen without a screenshot tool.
@@ -6626,6 +6765,7 @@ mod tests {
         };
         super::ED.with(|s| {
             s.borrow_mut().items.push(super::EdItem {
+                art: None,
                 profile: std::rc::Rc::new(profile),
                 cover: Some(super::cover_buffer(red, true)),
                 hue: 0.0,

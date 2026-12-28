@@ -575,24 +575,11 @@ pub fn load(data: &Path) -> Vec<Profile> {
     out
 }
 
-/// The cover kept for a profile: Steam's own art on this PC, else one the app downloaded by store id.
-pub fn cover(
-    home: &Path,
-    p: &Profile,
-    steam_cover: impl Fn(u64) -> Option<PathBuf>,
-) -> Option<PathBuf> {
-    if let Some(art) = &p.art {
-        return Some(art.clone());
-    }
-    if let Some(found) = p.steam.and_then(&steam_cover) {
-        return Some(found);
-    }
-    let kept = crate::backend::artwork::dir(home);
-    [("steam", p.steam), ("gog", p.gog)]
-        .into_iter()
-        .filter_map(|(store, id)| Some((store, id?)))
-        .flat_map(|(store, id)| ["jpg", "png"].map(|ext| kept.join(format!("{store}-{id}.{ext}"))))
-        .find(|p| p.is_file())
+/// The cover kept for a profile: its own, else one the app downloaded.
+pub fn cover(home: &Path, p: &Profile) -> Option<PathBuf> {
+    p.art
+        .clone()
+        .or_else(|| crate::backend::artwork::cover_for_ids(home, p.steam, p.gog, Some(&p.name)))
 }
 
 #[cfg(test)]

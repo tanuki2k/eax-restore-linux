@@ -50,7 +50,7 @@ Steam, Heroic, Irori and Faugus have to be closed while the sound log changes. T
 
 ## Settings
 
-* **Library** chooses which launchers to read, and holds the artwork key described below, with a switch that turns SteamGridDB off without removing the key.
+* **Library** chooses which launchers to read, and holds the artwork key described below, with a switch that turns SteamGridDB off without removing the key. Turning it off only stops new downloads, so artwork already saved still shows.
 * **Install defaults** sets the defaults for new installs.
 * **Appearance** picks a colour theme. The default is Brass.
 * **Cache** shows what the app has downloaded and clears it.
@@ -60,7 +60,7 @@ Steam, Heroic, Irori and Faugus have to be closed while the sound log changes. T
 
 ## Artwork and what's sent online
 
-Covers come from the art Steam and Heroic have saved on your PC. For a game neither has art for, the app downloads a cover once, from Steam's image server by the game's Steam ID or from GOG's by its GOG ID. That needs `curl`, and the only thing it sends is the ID. Downloaded covers are kept here:
+EAX Restore downloads covers and the art behind a game's page from Steam or GOG, using the game's store ID. It doesn't use the art your launchers have saved, so a game looks the same on each of your computers. Downloading needs `curl`, and Steam and GOG are sent only the ID. Downloaded art is kept here:
 
 ```
 ~/.local/share/eax-restore-linux/covers

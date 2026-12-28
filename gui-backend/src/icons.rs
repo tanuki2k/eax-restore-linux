@@ -40,22 +40,25 @@ pub fn icon_for(e: &Entry, home: &Path) -> Option<PathBuf> {
     store_icon(e, home).or_else(|| {
         let hint = e.game.as_ref().map_or("", |g| g.exe.as_str());
         let (folder, exe) = exe_folder(e.path.as_deref()?, hint);
-        exe_icon(home, &folder.join(exe?)).or_else(|| neighbour_icon(home, &folder))
+        let own = folder.join(exe?);
+        let stem = crate::artwork::Want::of(e, home).stem()?;
+        exe_icon(home, &stem, &own)
     })
 }
 
-/// The icon of another program beside the game's, for a game whose own has none.
+/// The other programs beside the game's, for a game whose own has no icon.
 /// Baldur's Gate's launcher has the picture its game program lacks.
 /// shortcut: first by name, so a bundled tool's icon can win; rank them if one does.
-fn neighbour_icon(home: &Path, folder: &Path) -> Option<PathBuf> {
+fn neighbours(folder: &Path) -> Vec<PathBuf> {
     let mut exes: Vec<PathBuf> = fs::read_dir(folder)
-        .ok()?
+        .into_iter()
+        .flatten()
         .flatten()
         .map(|f| f.path())
         .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) && !exe_is_junk(p))
         .collect();
     exes.sort_by_key(|p| p.as_os_str().to_ascii_lowercase());
-    exes.iter().find_map(|p| exe_icon(home, p))
+    exes
 }
 
 /// [`icon_for`] without the program's own, which is what decides whether
@@ -70,7 +73,7 @@ pub fn store_icon(e: &Entry, home: &Path) -> Option<PathBuf> {
         // Last, the one SteamGridDB gave for it, kept by `artwork::fetch_icons`.
         .or_else(|| {
             let want = crate::artwork::Want::of(e, home);
-            crate::artwork::cached_icon(home, &want).filter(|_| !crate::artwork::icons_hidden())
+            crate::artwork::cached_icon(home, &want)
         })
 }
 
@@ -88,29 +91,33 @@ fn gog_icon(e: &Entry) -> Option<PathBuf> {
         .find(|p| usable(p))
 }
 
-/// The icon built into a Windows program, saved as an .ico the window can
-/// show. For a game no launcher or store keeps art for.
-pub fn exe_icon(home: &Path, exe: &Path) -> Option<PathBuf> {
-    let meta = fs::metadata(exe).ok()?;
-    // A program this big isn't worth reading for a 24px picture.
-    if meta.len() > 200_000_000 {
-        return None;
-    }
-    let key = format!(
-        "2\n{}\n{}\n{:?}",
-        exe.display(),
-        meta.len(),
-        meta.modified().ok()
-    );
-    let hash: String = Sha256::digest(key.as_bytes())
-        .iter()
-        .take(12)
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    let file = crate::artwork::dir(home).join(format!("exe-{hash}.ico"));
-    // An empty file is a program with no icon, so it isn't read again.
-    if !file.exists() {
-        let ico = ico_from_pe(&fs::read(exe).ok()?).unwrap_or_default();
+/// The icon built into a game's program, or into the first program next to it
+/// that has one, saved as `icon-exe-<storeid>.ico`. For a game no
+/// launcher or store keeps art for.
+pub fn exe_icon(home: &Path, stem: &str, exe: &Path) -> Option<PathBuf> {
+    let folder = exe.parent();
+    // The folder too, so a program added beside it gets a look.
+    let changed = [Some(exe), folder]
+        .into_iter()
+        .flatten()
+        .filter_map(|p| fs::metadata(p).ok()?.modified().ok())
+        .max()?;
+    let file = crate::artwork::dir(home).join(format!(
+        "{}.ico",
+        crate::artwork::art_name("icon", "exe", stem)
+    ));
+    let fresh = fs::metadata(&file)
+        .and_then(|m| m.modified())
+        .is_ok_and(|saved| saved > changed);
+    // An empty file is a game with no icon in its programs, so they aren't read again.
+    if !fresh {
+        let others = std::iter::once_with(|| folder.map(neighbours)).flatten();
+        let ico = std::iter::once(exe.to_path_buf())
+            .chain(others.flatten())
+            // A program this big isn't worth reading for a 24px picture.
+            .filter(|p| fs::metadata(p).is_ok_and(|m| m.len() <= 200_000_000))
+            .find_map(|p| ico_from_pe(&fs::read(p).ok()?))
+            .unwrap_or_default();
         fs::create_dir_all(file.parent()?).ok()?;
         fs::write(&file, ico).ok()?;
     }
@@ -235,10 +242,7 @@ pub fn icon_for_profile(
                 .flat_map(|root| ["png", "jpg"].map(|x| root.join(format!("icons/{id}.{x}"))))
                 .find(|p| usable(p))
         })
-        .or_else(|| {
-            crate::artwork::cached_icon_ids(home, steam, gog, name)
-                .filter(|_| !crate::artwork::icons_hidden())
-        })
+        .or_else(|| crate::artwork::cached_icon_ids(home, steam, gog, name))
 }
 
 #[cfg(test)]
@@ -344,9 +348,10 @@ mod tests {
         let game = home.path().join("game");
         put(&game.join("BGMain.exe"), b"MZ");
         put(&game.join("unins000.exe"), &program_with_icon());
-        assert_eq!(neighbour_icon(home.path(), &game), None);
+        let icon = || exe_icon(home.path(), "steam-1", &game.join("BGMain.exe"));
+        assert_eq!(icon(), None);
         put(&game.join("Baldur.exe"), &program_with_icon());
-        assert!(neighbour_icon(home.path(), &game).is_some());
+        assert!(icon().is_some());
     }
 
     #[test]

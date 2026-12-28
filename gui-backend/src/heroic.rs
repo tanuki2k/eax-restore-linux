@@ -171,26 +171,6 @@ fn heroic_poster(home: &Path, game_folder: &Path) -> Option<PathBuf> {
     heroic_cover(home, game_folder, false)
 }
 
-/// The wide picture Heroic saved for behind the game's page, else its banner.
-pub fn heroic_background(home: &Path, game_folder: &Path) -> Option<PathBuf> {
-    heroic_entry(home, game_folder)
-        .into_iter()
-        .find_map(|(root, entry)| first_cached(&root, &entry, &["art_background", "art_cover"]))
-}
-
-/// The address of the poster Heroic shows for the game, for when its image
-/// isn't saved on this PC.
-pub fn heroic_poster_url(home: &Path, game_folder: &Path) -> Option<String> {
-    heroic_entry(home, game_folder)
-        .into_iter()
-        .find_map(|(_, e)| {
-            ["art_square", "art_cover"]
-                .iter()
-                .find_map(|k| e[*k].as_str().filter(|u| u.starts_with("http")))
-                .map(str::to_string)
-        })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -403,10 +383,6 @@ mod tests {
         assert_eq!(
             heroic_cover(home.path(), Path::new("/games/jedi/GameData"), false),
             Some(poster)
-        );
-        assert_eq!(
-            heroic_poster_url(home.path(), Path::new("/games/jedi/GameData")).as_deref(),
-            Some("https://x/poster")
         );
         // A different folder that only starts with the same letters is not it.
         assert_eq!(

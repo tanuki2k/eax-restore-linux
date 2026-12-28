@@ -1,18 +1,16 @@
 //! Covers: what a game's tall cover is, and where to get one it doesn't have.
 //!
-//! One cover per game, found in this order: Steam's own art on this PC (unless
-//! it's the PNG stand-in Steam makes for a game with none), Heroic's poster, then
-//! one kept in `covers/`. A game with none is downloaded once and kept, by its
-//! store ids: Steam's image server, GOG's catalogue, then SteamGridDB (with a key,
-//! by Steam id or exact name), and last Steam's wide header. A GOG copy goes by
-//! its GOG id, not its Steam one. A game that comes up
-//! empty is left alone for a week. Every failure is `None`: a game without art
-//! gets the gradient cover.
+//! One cover per game, downloaded once and kept in `covers/` by its store ids:
+//! Steam's image server (asking Steam's `GetItems` for the address when the usual
+//! one has nothing), GOG's catalogue, then SteamGridDB (with a key, by Steam id or
+//! exact name), and last Steam's wide header. A GOG copy goes by its GOG id, not its
+//! Steam one. The art launchers keep on this PC isn't read, so every PC shows the
+//! same picture. A game that comes up empty is left alone for a week. Every failure
+//! is `None`: a game without art gets the gradient cover.
 //!
 //! The Library and the Profile Editor share all of it, so both decide the same
 //! way what needs a download.
 
-use crate::heroic::{heroic_background, heroic_cover, heroic_poster_url};
 use eax_restore::games::Entry;
 use eax_restore::library::{StoreKind, Title};
 use serde_json::Value;
@@ -20,7 +18,7 @@ use sha2::{Digest, Sha256};
 use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -29,52 +27,20 @@ pub const STEAM_ROOTS: [&str; 3] = [
     ".local/share/Steam",
     ".var/app/com.valvesoftware.Steam/.local/share/Steam",
 ];
-const STEAM_ART: &str = "library_600x900.jpg";
-const STEAM_HERO: &str = "library_hero.jpg";
+/// Where `GetItems` puts the pictures it names.
+const STEAM_ASSETS: &str = "https://shared.cloudflare.steamstatic.com/store_item_assets/";
 
 /// A file that exists and has something in it.
 pub fn usable(p: &Path) -> bool {
     fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() > 0)
 }
 
-/// The tall cover for a game, from Steam's or Heroic's own art or one kept by
-/// `covers`. A wide banner Heroic happens to have saved comes last, and only
-/// when there's nothing better.
+/// The cover kept for a game.
 pub fn cover_for(e: &Entry, home: &Path) -> Option<PathBuf> {
-    poster_for(e, home).or_else(|| e.path.as_deref().and_then(|p| heroic_cover(home, p, true)))
-}
-
-/// [`cover_for`] without the banner fallback: what a game has when it needs
-/// no download. Steam's own generated stand-in is the last thing it falls back
-/// to, so a cover kept by `covers` is shown in its place.
-pub fn poster_for(e: &Entry, home: &Path) -> Option<PathBuf> {
-    best(
-        steam_art_for(e, home),
-        e.path.as_deref().and_then(|p| heroic_cover(home, p, false)),
-        cached(home, &Want::of(e, home)),
-        pinned(home, &Want::of(e, home)),
-    )
-}
-
-/// The order every cover follows: Steam's real art, then Heroic's poster, then
-/// a cover kept by `covers`, and last Steam's generated stand-in.
-fn best(
-    steam: Option<PathBuf>,
-    heroic: Option<PathBuf>,
-    kept: Option<PathBuf>,
-    pinned: bool,
-) -> Option<PathBuf> {
-    if pinned && kept.is_some() {
-        return kept;
-    }
-    if let Some(art) = steam.as_ref().filter(|p| !is_stand_in(p)) {
-        return Some(art.clone());
-    }
-    heroic.or(kept).or(steam)
+    cached(home, &Want::of(e, home))
 }
 
 /// The cover for a game known only by its store ids and name, such as an editor profile.
-/// It follows the Library's order, without Heroic, which needs an install folder.
 pub fn cover_for_ids(
     home: &Path,
     steam: Option<u64>,
@@ -84,77 +50,10 @@ pub fn cover_for_ids(
     let want = Want {
         steam,
         gog,
-        url: None,
         name: name.map(str::to_string),
         year: None,
     };
-    cover_for_want(home, &want, None)
-}
-
-/// [`cover_for_ids`] for a [`Want`] already built, with the folder [`Want::installed`] gave.
-pub fn cover_for_want(home: &Path, w: &Want, folder: Option<&Path>) -> Option<PathBuf> {
-    poster_for_want(home, w, folder).or_else(|| folder.and_then(|p| heroic_cover(home, p, true)))
-}
-
-/// Without the banner fallback, as [`poster_for`]: what says whether to download.
-pub fn poster_for_want(home: &Path, w: &Want, folder: Option<&Path>) -> Option<PathBuf> {
-    best(
-        w.steam.and_then(|id| steam_cover(home, id)),
-        folder.and_then(|p| heroic_cover(home, p, false)),
-        cached(home, w),
-        pinned(home, w),
-    )
-}
-
-fn steam_art_for(e: &Entry, home: &Path) -> Option<PathBuf> {
-    let steam_id = e
-        .game
-        .as_ref()
-        .and_then(|g| g.stores.steam.as_ref())
-        .map(|s| s.id);
-    if e.store == Some(StoreKind::Gog) {
-        return None;
-    }
-    steam_id.and_then(|id| steam_cover(home, id))
-}
-
-/// Steam makes a 600x900 image out of the banner for a game with no tall art,
-/// and saves it as a PNG under the real art's `.jpg` name.
-fn is_stand_in(p: &Path) -> bool {
-    use std::io::Read;
-    let mut head = [0u8; 4];
-    fs::File::open(p)
-        .and_then(|mut f| f.read_exact(&mut head))
-        .is_ok()
-        && head == [0x89, b'P', b'N', b'G']
-}
-
-fn steam_cover(home: &Path, app_id: u64) -> Option<PathBuf> {
-    steam_local(home, app_id, STEAM_ART)
-}
-
-/// A picture Steam saved for a game, in its art folder or one below it.
-fn steam_local(home: &Path, app_id: u64, file: &str) -> Option<PathBuf> {
-    for root in STEAM_ROOTS {
-        let dir = home
-            .join(root)
-            .join("appcache/librarycache")
-            .join(app_id.to_string());
-        let direct = dir.join(file);
-        if usable(&direct) {
-            return Some(direct);
-        }
-        let Ok(entries) = fs::read_dir(&dir) else {
-            continue;
-        };
-        for sub in entries.flatten() {
-            let nested = sub.path().join(file);
-            if usable(&nested) {
-                return Some(nested);
-            }
-        }
-    }
-    None
+    cached(home, &want)
 }
 
 /// How long a game that found nothing is left alone. A game with a Steam id is
@@ -163,9 +62,9 @@ fn steam_local(home: &Path, app_id: u64, file: &str) -> Option<PathBuf> {
 const RETRY_STEAM: Duration = Duration::from_secs(24 * 3600);
 /// What a "found nothing" marker holds. A marker from before the lookup learned a new trick (more sizes, name
 /// matching) holds something else and is ignored, so those games get another go at once rather than after the wait.
-const LOOKUP: &[u8] = b"3";
+const LOOKUP: &[u8] = b"4";
 /// The marker for a miss with no SteamGridDB key, which stops counting once there is one.
-const LOOKUP_NO_KEY: &[u8] = b"3 no key";
+const LOOKUP_NO_KEY: &[u8] = b"4 no key";
 const RETRY_OTHER: Duration = Duration::from_secs(7 * 24 * 3600);
 
 /// The store ids a game's cover can be found by.
@@ -173,9 +72,6 @@ const RETRY_OTHER: Duration = Duration::from_secs(7 * 24 * 3600);
 pub struct Want {
     pub steam: Option<u64>,
     pub gog: Option<u64>,
-    /// The poster address Heroic itself has for the game, which is the one
-    /// its own library shows.
-    pub url: Option<String>,
     /// The game's name, for a SteamGridDB search when there is no Steam id.
     pub name: Option<String>,
     /// The release year, to tell apart games that share a name.
@@ -188,7 +84,6 @@ impl Want {
         let mut want = Want {
             steam: stores.and_then(|s| s.steam.as_ref()).map(|s| s.id),
             gog: stores.and_then(|s| s.gog.as_ref()).map(|s| s.id),
-            url: e.path.as_deref().and_then(|p| heroic_poster_url(home, p)),
             name: Some(e.name.clone()),
             year: e
                 .game
@@ -212,41 +107,27 @@ impl Want {
     }
 
     /// A profile's lookup, made the Library's way when only its GOG copy is installed
-    /// here; the folder is that copy's. A cover already chosen by id is left as it is.
-    pub fn installed<'a>(mut self, home: &Path, titles: &'a [Title]) -> (Want, Option<&'a Path>) {
-        let find =
-            |store, id: Option<u64>| titles.iter().find(|t| t.store == store && Some(t.id) == id);
-        let copy = find(StoreKind::Gog, self.gog);
-        match copy {
-            Some(t) if find(StoreKind::Steam, self.steam).is_none() && !pinned(home, &self) => {
-                self.url = heroic_poster_url(home, &t.path);
-                self.steam = None;
-                (self, Some(&t.path))
-            }
-            _ => (self, None),
+    /// here. A cover already chosen by id is left as it is.
+    pub fn installed(mut self, home: &Path, titles: &[Title]) -> Want {
+        let has =
+            |store, id: Option<u64>| titles.iter().any(|t| t.store == store && Some(t.id) == id);
+        if has(StoreKind::Gog, self.gog)
+            && !has(StoreKind::Steam, self.steam)
+            && !pinned(home, &self)
+        {
+            self.steam = None;
         }
+        self
     }
 
-    /// The file name the cover is kept under.
-    fn stem(&self) -> Option<String> {
-        // Heroic's own poster is the one its library shows, so it's kept apart
-        // from, and ahead of, anything fetched by store id.
-        let hashed = |kind: &str, s: &str| {
-            let hash: String = Sha256::digest(s.as_bytes())
-                .iter()
-                .take(8)
-                .map(|b| format!("{b:02x}"))
-                .collect();
-            format!("{kind}-{hash}")
-        };
-        if let Some(url) = &self.url {
-            return Some(hashed("heroic", url));
-        }
+    /// The part of a file name that says which game it is: the store and its id,
+    /// or a short hash of the name for a game no store sells.
+    pub fn stem(&self) -> Option<String> {
         match (self.steam, self.gog) {
             (Some(id), _) => Some(format!("steam-{id}")),
             (None, Some(id)) => Some(format!("gog-{id}")),
             // A game no store sells has only its name to be kept under.
-            _ => self.name.as_deref().map(|n| hashed("name", n)),
+            _ => self.name.as_deref().map(name_stem),
         }
     }
 }
@@ -255,26 +136,126 @@ pub fn dir(home: &Path) -> PathBuf {
     eax_restore::engine::roots::data_base(home).join("eax-restore-linux/covers")
 }
 
+/// The [`Want::stem`] of a game known only by its name.
+pub fn name_stem(name: &str) -> String {
+    Sha256::digest(name.as_bytes())
+        .iter()
+        .take(8)
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Where a picture can come from, as its file name says it.
+const COVERS: [&str; 3] = ["steamgriddb", "steam", "gog"];
+const STORE_HEROES: [&str; 2] = ["steam", "gog"];
+
+/// `type-location-storeid`, the store written once when it is the location too.
+pub fn art_name(kind: &str, location: &str, stem: &str) -> String {
+    if stem
+        .split_once('-')
+        .is_some_and(|(store, _)| store == location)
+    {
+        format!("{kind}-{stem}")
+    } else {
+        format!("{kind}-{location}-{stem}")
+    }
+}
+
+/// The first picture of a kind kept for a game, from any of `locations`.
+fn find(home: &Path, kind: &str, stem: &str, locations: &[&str], exts: &[&str]) -> Option<PathBuf> {
+    let folder = dir(home);
+    locations
+        .iter()
+        .flat_map(|l| {
+            exts.iter()
+                .map(|x| folder.join(format!("{}.{x}", art_name(kind, l, stem))))
+        })
+        .find(|p| usable(p))
+}
+
+/// How many covers and icons have been saved since the app started, so a window can show art as it arrives.
+static SAVED: AtomicU64 = AtomicU64::new(0);
+
+pub fn saved() -> u64 {
+    SAVED.load(Ordering::Relaxed)
+}
+
+/// Whether a file was saved under the names used before `type-location-storeid`.
+fn old_name(name: &str) -> bool {
+    let starts = |all: &[&str]| all.iter().any(|p| name.starts_with(p));
+    let picture = [".jpg", ".png", ".ico"].iter().any(|x| name.ends_with(x));
+    starts(&[
+        "steam-",
+        "gog-",
+        "name-",
+        "exe-",
+        "hero-sgdb-",
+        "hero-name-",
+        "icon-name-",
+    ]) || starts(&["icon-steam-", "icon-gog-"]) && picture
+}
+
+/// Clears out files under the old names, to be downloaded again. A cover the player
+/// chose is renamed instead. Only old names are touched, so it is safe on every start.
+pub fn migrate(home: &Path) {
+    let folder = dir(home);
+    let files: Vec<String> = fs::read_dir(&folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_file())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| old_name(n))
+        .collect();
+    if files.is_empty() {
+        return;
+    }
+    let (mut kept, mut moved) = (vec![], false);
+    for name in &files {
+        let Some(old) = name.strip_suffix(".pinned") else {
+            continue;
+        };
+        let stem = old.strip_prefix("name-").unwrap_or(old);
+        let picture = folder.join(format!("{}.jpg", art_name("cover", "steamgriddb", stem)));
+        let was = format!("{old}.jpg");
+        // A rename that fails leaves both files where they are.
+        if fs::rename(folder.join(&was), picture).is_err()
+            || fs::rename(
+                folder.join(name),
+                folder.join(format!("cover-{stem}.pinned")),
+            )
+            .is_err()
+        {
+            kept.push(name.clone());
+        } else {
+            moved = true;
+        }
+        kept.push(was);
+    }
+    for name in files.iter().filter(|n| !kept.contains(n)) {
+        moved |= fs::remove_file(folder.join(name)).is_ok();
+    }
+    // A leftover nothing could be done with must not count on every start.
+    if !moved {
+        return;
+    }
+    // The stores' heroes have the same names in both, so they go only alongside old files.
+    for e in fs::read_dir(&folder).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.starts_with("hero-steam-") || name.starts_with("hero-gog-") {
+            let _ = fs::remove_file(e.path());
+        }
+    }
+}
+
 /// A cover the player chose, which no later lookup replaces.
 pub fn pinned(home: &Path, w: &Want) -> bool {
     w.stem()
-        .is_some_and(|s| dir(home).join(format!("{s}.pinned")).exists())
+        .is_some_and(|s| dir(home).join(format!("cover-{s}.pinned")).exists())
 }
 
 pub fn cached(home: &Path, w: &Want) -> Option<PathBuf> {
-    let path = dir(home).join(format!("{}.jpg", w.stem()?));
-    fs::metadata(&path)
-        .is_ok_and(|m| m.is_file() && m.len() > 0)
-        .then_some(path)
-}
-
-/// Whether a game's cover is worth fetching: it has none, or only Steam's generated
-/// stand-in and GOG to ask, or, with a SteamGridDB key, only the wide header or stand-in. The Library and the
-/// Profile Editor both ask this, with the cover each is showing.
-pub fn needs_cover(home: &Path, shown: Option<&Path>, w: &Want, has_key: bool) -> bool {
-    shown.is_none_or(|p| {
-        is_stand_in(p) && (has_key || w.gog.is_some()) || has_key && is_wide(home, w)
-    })
+    find(home, "cover", &w.stem()?, &COVERS, &["jpg"])
 }
 
 /// Has an id to ask by and no recent empty answer, and either no cover yet or,
@@ -285,10 +266,12 @@ pub fn needs_download(home: &Path, w: &Want, has_key: bool) -> bool {
     if pinned(home, w) {
         return false;
     }
-    if cached(home, w).is_some() && !(has_key && is_wide(home, w)) {
+    // A header kept by an older lookup, which couldn't ask `GetItems`, gets one more go.
+    let stale = || !fs::read(folder.join(format!("cover-{stem}.wide"))).is_ok_and(|b| b == LOOKUP);
+    if cached(home, w).is_some() && !(is_wide(home, w) && (has_key || stale())) {
         return false;
     }
-    let marker = folder.join(format!("{stem}.none"));
+    let marker = folder.join(format!("cover-{stem}.none"));
     let tried = fs::metadata(&marker)
         .and_then(|m| m.modified())
         .ok()
@@ -327,11 +310,11 @@ fn image_size(b: &[u8]) -> Option<(u32, u32)> {
 pub fn is_wide(home: &Path, w: &Want) -> bool {
     let Some(stem) = w.stem() else { return false };
     let folder = dir(home);
-    if folder.join(format!("{stem}.wide")).exists() {
+    if folder.join(format!("cover-{stem}.wide")).exists() {
         return true;
     }
-    fs::read(folder.join(format!("{stem}.jpg")))
-        .ok()
+    cached(home, w)
+        .and_then(|p| fs::read(p).ok())
         .and_then(|b| image_size(&b))
         .is_some_and(|(w, h)| w > h)
 }
@@ -557,16 +540,52 @@ fn gog_url(id: u64, kind: &str, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option
     Some(format.replace("{formatter}", "").replace("{ext}", "jpg"))
 }
 
-/// What a game's cover is, in order: Heroic's poster, Steam's tall cover,
-/// GOG's, SteamGridDB's (with a key), and last Steam's wide header. The bool
-/// says it was the header, which a key can later replace. The second part says
+/// The address `GetItems` gives for one of a game's pictures, for those Steam no
+/// longer keeps at the usual one. English and the US, so every PC is told the same.
+fn steam_asset(id: u64, kind: &str, get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
+    let ask = serde_json::json!({
+        "ids": [{ "appid": id }],
+        "context": { "language": "english", "country_code": "US" },
+        "data_request": { "include_assets": true },
+    });
+    let body = get(&format!(
+        "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json={}",
+        encode(&ask.to_string())
+    ))?;
+    let json: Value = serde_json::from_slice(&body).ok()?;
+    let assets = &json["response"]["store_items"][0]["assets"];
+    let format = assets["asset_url_format"].as_str()?;
+    let name = assets[kind].as_str()?;
+    Some(format!(
+        "{STEAM_ASSETS}{}",
+        format.replace("${FILENAME}", name)
+    ))
+}
+
+/// A Steam picture: the usual address, then the one `GetItems` gives.
+fn steam_picture(
+    id: u64,
+    file: &str,
+    kind: &str,
+    get: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Option<Vec<u8>> {
+    let image = |u: &str| get(u).filter(|b| is_image(b));
+    image(&steam_url(id, file)).or_else(|| image(&steam_asset(id, kind, get)?))
+}
+
+/// A downloaded cover: its bytes, where it came from and whether it is the wide header.
+type Cover = (Vec<u8>, &'static str, bool);
+
+/// What a game's cover is, in order: Steam's tall cover,
+/// GOG's, SteamGridDB's (with a key), and last Steam's wide header. It comes with
+/// where it was from, and a bool that says it was the header, which a key can later replace. The second part says
 /// some request got no answer, so the miss shouldn't be remembered.
 fn download(
     w: &Want,
     get: Get,
     sgdb: Option<(&str, GetAuth)>,
     allow_header: bool,
-) -> (Option<(Vec<u8>, bool)>, bool) {
+) -> (Option<Cover>, bool) {
     let failed = Cell::new(false);
     let body = |u: &str| match get(u) {
         Ok(b) => Some(b),
@@ -577,29 +596,32 @@ fn download(
         }
     };
     let image = |u: &str| body(u).filter(|b| is_image(b));
-    let tall = w
-        .url
-        .as_deref()
-        .and_then(image)
-        .or_else(|| {
-            w.steam
-                .and_then(|id| image(&steam_url(id, "library_600x900.jpg")))
-        })
+    // For a game with no tall art Steam serves one it made from the banner, a PNG under the
+    // `.jpg` name. Anything real beats it.
+    let (stand_in, steam) = match w
+        .steam
+        .and_then(|id| steam_picture(id, "library_600x900.jpg", "library_capsule", &body))
+    {
+        Some(b) if b.starts_with(&[0x89, b'P', b'N', b'G']) => (Some(b), None),
+        other => (None, other),
+    };
+    let tall = steam
+        .map(|b| (b, "steam"))
         .or_else(|| {
             let url = gog_url(w.gog?, "vertical_cover", &body)?;
-            image(&url)
+            image(&url).map(|b| (b, "gog"))
         })
         .or_else(|| {
             let (key, auth) = sgdb?;
-            sgdb_cover(w, key, auth, &body, &failed)
+            sgdb_cover(w, key, auth, &body, &failed).map(|b| (b, "steamgriddb"))
         });
-    if let Some(bytes) = tall {
-        return (Some((bytes, false)), false);
+    if let Some((bytes, location)) = tall {
+        return (Some((bytes, location, false)), false);
     }
     let header = if allow_header {
-        w.steam
-            .and_then(|id| image(&steam_url(id, "header.jpg")))
-            .map(|b| (b, true))
+        stand_in
+            .or_else(|| w.steam.and_then(|id| image(&steam_url(id, "header.jpg"))))
+            .map(|b| (b, "steam", true))
     } else {
         None
     };
@@ -682,20 +704,23 @@ pub fn pick(home: &Path, w: &Want, url: &str, get: Get) -> Result<(), String> {
         .ok_or("Couldn't download that cover. Check your connection and try again.")?;
     let folder = dir(home);
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    if !write_whole(&folder.join(format!("{stem}.jpg")), &bytes) {
+    if !keep_cover(home, &stem, "steamgriddb", &bytes) {
         return Err("Couldn't save that cover to the profile. Try again.".to_string());
     }
-    let _ = fs::remove_file(folder.join(format!("{stem}.none")));
-    let _ = fs::remove_file(folder.join(format!("{stem}.wide")));
-    fs::write(folder.join(format!("{stem}.pinned")), b"").map_err(|e| e.to_string())
+    let _ = fs::remove_file(folder.join(format!("cover-{stem}.none")));
+    let _ = fs::remove_file(folder.join(format!("cover-{stem}.wide")));
+    fs::write(folder.join(format!("cover-{stem}.pinned")), b"").map_err(|e| e.to_string())
 }
 
 /// Gives up a kept cover, chosen or not, so the next lookup picks again.
 pub fn reset(home: &Path, w: &Want) {
     let Some(stem) = w.stem() else { return };
     let folder = dir(home);
-    for ext in ["jpg", "pinned", "wide", "none"] {
-        let _ = fs::remove_file(folder.join(format!("{stem}.{ext}")));
+    for location in COVERS {
+        let _ = fs::remove_file(folder.join(format!("{}.jpg", art_name("cover", location, &stem))));
+    }
+    for ext in ["pinned", "wide", "none"] {
+        let _ = fs::remove_file(folder.join(format!("cover-{stem}.{ext}")));
     }
 }
 
@@ -706,7 +731,10 @@ pub fn forget_misses(home: &Path) {
         return;
     };
     for e in entries.flatten() {
-        if e.path().extension().is_some_and(|x| x == "none") {
+        if e.path()
+            .extension()
+            .is_some_and(|x| x == "none" || x == "nosgdb")
+        {
             let _ = fs::remove_file(e.path());
         }
     }
@@ -718,6 +746,19 @@ fn write_whole(path: &Path, bytes: &[u8]) -> bool {
     fs::write(&part, bytes).is_ok() && fs::rename(&part, path).is_ok()
 }
 
+/// Keeps a game's cover under its location's name, in place of one from anywhere else.
+fn keep_cover(home: &Path, stem: &str, location: &str, bytes: &[u8]) -> bool {
+    let at = |l: &str| dir(home).join(format!("{}.jpg", art_name("cover", l, stem)));
+    if !write_whole(&at(location), bytes) {
+        return false;
+    }
+    for other in COVERS.into_iter().filter(|l| *l != location) {
+        let _ = fs::remove_file(at(other));
+    }
+    SAVED.fetch_add(1, Ordering::Relaxed);
+    true
+}
+
 /// Downloads one game's cover and keeps it. True when a cover was saved.
 fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> bool {
     let Some(stem) = w.stem() else { return false };
@@ -725,11 +766,11 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
     let upgrading = cached(home, w).is_some();
     let (found, failed) = download(w, get, sgdb, !upgrading);
     match found {
-        Some((bytes, wide)) if write_whole(&folder.join(format!("{stem}.jpg")), &bytes) => {
-            let _ = fs::remove_file(folder.join(format!("{stem}.none")));
-            let marker = folder.join(format!("{stem}.wide"));
+        Some((bytes, location, wide)) if keep_cover(home, &stem, location, &bytes) => {
+            let _ = fs::remove_file(folder.join(format!("cover-{stem}.none")));
+            let marker = folder.join(format!("cover-{stem}.wide"));
             if wide {
-                let _ = fs::write(marker, b"");
+                let _ = fs::write(marker, LOOKUP);
             } else {
                 let _ = fs::remove_file(marker);
             }
@@ -743,7 +784,7 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
             } else {
                 LOOKUP_NO_KEY
             };
-            let _ = fs::write(folder.join(format!("{stem}.none")), marker);
+            let _ = fs::write(folder.join(format!("cover-{stem}.none")), marker);
             false
         }
     }
@@ -752,35 +793,27 @@ fn save_one(home: &Path, w: &Want, get: Get, sgdb: Option<(&str, GetAuth)>) -> b
 const SGDB_HERO_QUERY: &str =
     "?mimes=image/png,image/jpeg&types=static&nsfw=false&humor=false&epilepsy=false";
 
-/// The wide art for behind a game's page, downloading it the first time: Steam's
-/// own, one kept from before, Steam's or GOG's by store id, Heroic's, and last
-/// SteamGridDB's (`sgdb` is None without a key or while it is switched off).
+/// The wide art for behind a game's page, downloading it the first time: one
+/// kept from before, Steam's or GOG's by store id, and last
+/// SteamGridDB's. `sgdb` is None without a key or while it is switched off, which
+/// stops new downloads only: art already saved still shows.
 pub fn hero(e: &Entry, home: &Path, get: Get, sgdb: Option<(&str, GetAuth)>) -> Option<PathBuf> {
     let mut w = Want::of(e, home);
     // A GOG copy takes GOG's art even with a Steam cover chosen.
     if e.store == Some(StoreKind::Gog) && w.gog.is_some() {
         w.steam = None;
     }
-    if let Some(local) = w.steam.and_then(|id| steam_local(home, id, STEAM_HERO)) {
-        return Some(local);
-    }
     let stem = w.stem()?;
     let folder = dir(home);
-    let kept = folder.join(format!("hero-{stem}.jpg"));
-    // Kept apart, so switching SteamGridDB off takes its art away too.
-    let theirs = folder.join(format!("hero-sgdb-{stem}.jpg"));
+    let at = |location: &str| folder.join(format!("{}.jpg", art_name("hero", location, &stem)));
+    // Kept apart from the stores' art, which is looked for first.
+    let theirs = at("steamgriddb");
     // Apart too: a key added after the stores came up empty must still be asked.
     let none = folder.join(format!("hero-{stem}.none"));
-    let no_sgdb = folder.join(format!("hero-sgdb-{stem}.none"));
-    if usable(&kept) {
+    let no_sgdb = folder.join(format!("hero-{stem}.nosgdb"));
+    if let Some(kept) = find(home, "hero", &stem, &STORE_HEROES, &["jpg"]) {
         return Some(kept);
     }
-    let heroic = || {
-        e.path
-            .as_deref()
-            .and_then(|p| heroic_background(home, p))
-            .filter(|p| fs::read(p).is_ok_and(|b| is_image(&b)))
-    };
     let missed = |marker: &Path| {
         fs::metadata(marker)
             .and_then(|m| m.modified())
@@ -803,22 +836,21 @@ pub fn hero(e: &Entry, home: &Path, get: Get, sgdb: Option<(&str, GetAuth)>) -> 
     if !missed(&none) {
         let found = w
             .steam
-            .and_then(|id| image(&steam_url(id, STEAM_HERO)))
-            .or_else(|| image(&gog_url(w.gog?, "background", &body)?));
-        if let Some(bytes) = found {
+            .and_then(|id| steam_picture(id, "library_hero.jpg", "library_hero", &body))
+            .map(|b| (b, "steam"))
+            .or_else(|| image(&gog_url(w.gog?, "background", &body)?).map(|b| (b, "gog")));
+        if let Some((bytes, location)) = found {
+            let kept = at(location);
             return write_whole(&kept, &bytes).then_some(kept);
         }
         if !failed.get() {
             let _ = fs::write(&none, b"");
         }
     }
-    if let Some(saved) = heroic() {
-        return Some(saved);
-    }
-    let (key, auth) = sgdb?;
     if usable(&theirs) {
         return Some(theirs);
     }
+    let (key, auth) = sgdb?;
     if missed(&no_sgdb) {
         return None;
     }
@@ -842,24 +874,15 @@ pub fn hero(e: &Entry, home: &Path, get: Get, sgdb: Option<(&str, GetAuth)>) -> 
 const SGDB_ICON_QUERY: &str =
     "?mimes=image/png,image/vnd.microsoft.icon&types=static&nsfw=false&humor=false&epilepsy=false";
 
-static ICONS_HIDDEN: AtomicBool = AtomicBool::new(false);
-
-/// Keeps the downloaded icons out of the lists while SteamGridDB is switched off.
-pub fn set_icons_hidden(hidden: bool) {
-    ICONS_HIDDEN.store(hidden, Ordering::Relaxed);
-}
-
-pub fn icons_hidden() -> bool {
-    ICONS_HIDDEN.load(Ordering::Relaxed)
-}
-
 /// Where a game's SteamGridDB icon is kept, when it has been fetched.
 pub fn cached_icon(home: &Path, w: &Want) -> Option<PathBuf> {
-    let stem = w.stem()?;
-    ["png", "ico", "jpg"]
-        .iter()
-        .map(|x| dir(home).join(format!("icon-{stem}.{x}")))
-        .find(|p| usable(p))
+    find(
+        home,
+        "icon",
+        &w.stem()?,
+        &["steamgriddb"],
+        &["png", "ico", "jpg"],
+    )
 }
 
 /// [`cached_icon`] for a game known only by its store ids.
@@ -874,7 +897,6 @@ pub fn cached_icon_ids(
         &Want {
             steam,
             gog,
-            url: None,
             name: name.map(str::to_string),
             year: None,
         },
@@ -938,8 +960,12 @@ fn save_icon(home: &Path, w: &Want, get: Get, key: &str, auth: GetAuth) -> bool 
             } else {
                 "jpg"
             };
-            let ok = write_whole(&folder.join(format!("icon-{stem}.{ext}")), &bytes);
+            let ok = write_whole(
+                &folder.join(format!("{}.{ext}", art_name("icon", "steamgriddb", &stem))),
+                &bytes,
+            );
             let _ = fs::remove_file(folder.join(format!("icon-{stem}.none")));
+            SAVED.fetch_add(u64::from(ok), Ordering::Relaxed);
             ok
         }
         // A failed request says nothing about the game, so it's tried again; an empty answer waits a week.
@@ -1087,6 +1113,59 @@ mod tests {
     }
     use std::fs;
 
+    #[test]
+    fn a_file_is_named_type_location_storeid() {
+        assert_eq!(art_name("cover", "steam", "steam-7"), "cover-steam-7");
+        assert_eq!(art_name("cover", "gog", "steam-7"), "cover-gog-steam-7");
+        assert_eq!(
+            art_name("icon", "steamgriddb", "gog-9"),
+            "icon-steamgriddb-gog-9"
+        );
+        let stem = want(None, None).stem();
+        assert_eq!(stem, None);
+        assert_eq!(
+            art_name("hero", "steamgriddb", &name_stem("Heretic II")).len(),
+            "hero-steamgriddb-".len() + 16
+        );
+    }
+
+    #[test]
+    fn old_names_are_dropped_and_a_chosen_cover_is_renamed() {
+        let home = tempfile::tempdir().unwrap();
+        let d = dir(home.path());
+        for f in ["steam-7.jpg", "steam-7.pinned", "steam-8.jpg", "exe-ab.ico"] {
+            put(&d.join(f), JPEG);
+        }
+        migrate(home.path());
+        let w = want(Some(7), None);
+        assert!(pinned(home.path(), &w));
+        assert_eq!(
+            cached(home.path(), &w),
+            Some(d.join("cover-steamgriddb-steam-7.jpg"))
+        );
+        assert!(!d.join("steam-8.jpg").exists() && !d.join("exe-ab.ico").exists());
+    }
+
+    #[test]
+    fn new_names_and_a_new_pin_survive_every_start() {
+        let home = tempfile::tempdir().unwrap();
+        let d = dir(home.path());
+        let new = [
+            "cover-steam-7.jpg",
+            "cover-steam-7.pinned",
+            "hero-steam-7.jpg",
+            "icon-exe-steam-7.ico",
+            "icon-steam-7.none",
+            // A pin with no picture, which stays behind.
+            "steam-9.pinned",
+        ];
+        for f in new {
+            put(&d.join(f), JPEG);
+        }
+        migrate(home.path());
+        assert!(new.iter().all(|f| d.join(f).exists()));
+    }
+
     fn put(path: &Path, bytes: &[u8]) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, bytes).unwrap();
@@ -1141,9 +1220,9 @@ mod tests {
         assert_eq!(got, 1);
         assert_eq!(*b.borrow(), [format!("{GRIDS_7} K")]);
         // The higher-scored jpg is chosen over the earlier png, and the header is never downloaded.
-        assert_eq!(*a.borrow(), [STEAM_COVER, GRID_JPG]);
+        assert_eq!(*a.borrow(), [STEAM_COVER, &get_items(), GRID_JPG]);
         let w = want(Some(7), None);
-        assert!(!dir(home.path()).join("steam-7.wide").exists());
+        assert!(!dir(home.path()).join("cover-steam-7.wide").exists());
         assert!(cached(home.path(), &w).is_some());
     }
 
@@ -1173,7 +1252,7 @@ mod tests {
         // The better-scored icon is the one taken.
         assert_eq!(*a.borrow(), [ICON_PNG]);
         let kept = cached_icon(home.path(), &w).unwrap();
-        assert!(kept.ends_with("icon-steam-7.png"));
+        assert!(kept.ends_with("icon-steamgriddb-steam-7.png"));
         assert_eq!(
             cached_icon_ids(home.path(), Some(7), None, None),
             Some(kept)
@@ -1191,7 +1270,6 @@ mod tests {
         let w = Want {
             steam: None,
             gog: None,
-            url: None,
             name: Some("Halo".into()),
             year: None,
         };
@@ -1340,7 +1418,7 @@ mod tests {
             &[want(Some(7), None)],
             &net(&[(STEAM_HEADER, JPEG)], &asked),
         );
-        assert!(dir(home.path()).join("steam-7.wide").exists());
+        assert!(dir(home.path()).join("cover-steam-7.wide").exists());
     }
 
     #[test]
@@ -1364,7 +1442,7 @@ mod tests {
         );
         assert_eq!(got, 1);
         assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), new);
-        assert!(!dir(home.path()).join("steam-7.wide").exists());
+        assert!(!dir(home.path()).join("cover-steam-7.wide").exists());
     }
 
     #[test]
@@ -1385,7 +1463,7 @@ mod tests {
         );
         assert_eq!(got, 0);
         assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), JPEG);
-        assert!(dir(home.path()).join("steam-7.wide").exists());
+        assert!(dir(home.path()).join("cover-steam-7.wide").exists());
         assert!(!needs_download(home.path(), &w, true));
     }
 
@@ -1395,7 +1473,6 @@ mod tests {
         let w = Want {
             steam: None,
             gog: None,
-            url: None,
             name: Some("DS9".into()),
             year: None,
         };
@@ -1419,7 +1496,6 @@ mod tests {
         let w = Want {
             steam: None,
             gog: Some(5),
-            url: None,
             name: Some("Deus Ex".into()),
             year: None,
         };
@@ -1500,7 +1576,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let w = want(Some(7), None);
         fs::create_dir_all(dir(home.path())).unwrap();
-        let marker = dir(home.path()).join("steam-7.none");
+        let marker = dir(home.path()).join("cover-steam-7.none");
         put(&marker, LOOKUP);
         assert!(!needs_download(home.path(), &w, true));
         put(&marker, b"");
@@ -1540,7 +1616,7 @@ mod tests {
                 &api(&[(GRIDS_7, body)], &RefCell::new(vec![])),
             );
             assert_eq!(got, 1);
-            assert!(dir(home.path()).join("steam-7.wide").exists());
+            assert!(dir(home.path()).join("cover-steam-7.wide").exists());
         }
         // A grid that downloads as something other than an image is passed over too.
         let home = tempfile::tempdir().unwrap();
@@ -1555,7 +1631,7 @@ mod tests {
             &api(&[(GRIDS_7, list)], &RefCell::new(vec![])),
         );
         assert_eq!(got, 1);
-        assert!(dir(home.path()).join("steam-7.wide").exists());
+        assert!(dir(home.path()).join("cover-steam-7.wide").exists());
     }
 
     /// A JPEG header of the given size: SOI, then a baseline frame marker.
@@ -1572,12 +1648,24 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let w = want(Some(7), None);
         fs::create_dir_all(dir(home.path())).unwrap();
-        fs::write(dir(home.path()).join("steam-7.jpg"), jpeg_sized(460, 215)).unwrap();
+        fs::write(
+            dir(home.path()).join("cover-steam-7.jpg"),
+            jpeg_sized(460, 215),
+        )
+        .unwrap();
         assert!(is_wide(home.path(), &w));
         assert!(needs_download(home.path(), &w, true));
+        // Without a key too, once: the older lookup couldn't find what Steam moved.
+        assert!(needs_download(home.path(), &w, false));
+        put(&dir(home.path()).join("cover-steam-7.wide"), LOOKUP);
         assert!(!needs_download(home.path(), &w, false));
+        fs::remove_file(dir(home.path()).join("cover-steam-7.wide")).unwrap();
         // A tall cover with no marker is left alone.
-        fs::write(dir(home.path()).join("steam-7.jpg"), jpeg_sized(300, 450)).unwrap();
+        fs::write(
+            dir(home.path()).join("cover-steam-7.jpg"),
+            jpeg_sized(300, 450),
+        )
+        .unwrap();
         assert!(!is_wide(home.path(), &w));
         assert!(!needs_download(home.path(), &w, true));
     }
@@ -1600,7 +1688,6 @@ mod tests {
         let w = Want {
             steam: None,
             gog: Some(5),
-            url: None,
             name: Some("Prey".into()),
             year: None,
         };
@@ -1642,7 +1729,7 @@ mod tests {
             &failing,
         );
         assert_eq!(got, 0);
-        assert!(!dir(home.path()).join("steam-7.none").exists());
+        assert!(!dir(home.path()).join("cover-steam-7.none").exists());
         assert!(needs_download(home.path(), &w, true));
 
         // SteamGridDB answering with no grids is a real "nothing": wait.
@@ -1653,7 +1740,7 @@ mod tests {
             &net(&[], &RefCell::new(vec![])),
             &api(&[(GRIDS_7, empty)], &RefCell::new(vec![])),
         );
-        assert!(dir(home.path()).join("steam-7.none").exists());
+        assert!(dir(home.path()).join("cover-steam-7.none").exists());
     }
 
     #[test]
@@ -1662,16 +1749,16 @@ mod tests {
         let d = dir(home.path());
         fs::create_dir_all(&d).unwrap();
         for f in [
-            "steam-1.none",
-            "steam-2.none",
-            "steam-3.jpg",
-            "steam-3.wide",
+            "cover-steam-1.none",
+            "cover-steam-2.none",
+            "cover-steam-3.jpg",
+            "cover-steam-3.wide",
         ] {
             fs::write(d.join(f), b"x").unwrap();
         }
         forget_misses(home.path());
-        assert!(!d.join("steam-1.none").exists() && !d.join("steam-2.none").exists());
-        assert!(d.join("steam-3.jpg").exists() && d.join("steam-3.wide").exists());
+        assert!(!d.join("cover-steam-1.none").exists() && !d.join("cover-steam-2.none").exists());
+        assert!(d.join("cover-steam-3.jpg").exists() && d.join("cover-steam-3.wide").exists());
     }
 
     #[test]
@@ -1690,7 +1777,6 @@ mod tests {
         Want {
             steam,
             gog,
-            url: None,
             name: None,
             year: None,
         }
@@ -1709,6 +1795,59 @@ mod tests {
                 .map(|(_, b)| b.to_vec())
                 .ok_or(Lost::Gone)
         }
+    }
+
+    /// The `GetItems` request for Steam game 7.
+    fn get_items() -> String {
+        let asked = RefCell::new(vec![]);
+        steam_asset(7, "x", &|u: &str| {
+            asked.borrow_mut().push(u.to_string());
+            None
+        });
+        let url = asked.borrow()[0].clone();
+        url
+    }
+
+    #[test]
+    fn a_cover_steam_moved_is_found_through_get_items() {
+        let home = tempfile::tempdir().unwrap();
+        let asked = RefCell::new(vec![]);
+        let api = get_items();
+        let json: &[u8] = br#"{"response":{"store_items":[{"assets":{"asset_url_format":"steam/apps/7/${FILENAME}?t=1","library_capsule":"abc/library_600x900.jpg"}}]}}"#;
+        let moved = "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/7/abc/library_600x900.jpg?t=1";
+        let got = fetch(
+            home.path(),
+            &[want(Some(7), None)],
+            &net(&[(&api, json), (moved, JPEG)], &asked),
+        );
+        assert_eq!(got, 1);
+        assert_eq!(*asked.borrow(), [STEAM_COVER, &api, moved]);
+        assert!(!is_wide(home.path(), &want(Some(7), None)));
+    }
+
+    const STAND_IN: &[u8] = &[0x89, b'P', b'N', b'G', 1, 2, 3];
+
+    #[test]
+    fn steams_generated_stand_in_is_kept_only_until_steamgriddb_can_replace_it() {
+        let home = tempfile::tempdir().unwrap();
+        let w = want(Some(7), None);
+        let asked = RefCell::new(vec![]);
+        fetch(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(STEAM_COVER, STAND_IN)], &asked),
+        );
+        assert!(is_wide(home.path(), &w));
+        assert!(needs_download(home.path(), &w, true));
+        let grids: &[u8] = br#"{"data":[{"url":"https://cdn.steamgriddb.com/grid/a.jpg"}]}"#;
+        with_key(
+            home.path(),
+            std::slice::from_ref(&w),
+            &net(&[(STEAM_COVER, STAND_IN), (GRID_JPG, JPEG)], &asked),
+            &api(&[(GRIDS_7, grids)], &RefCell::new(vec![])),
+        );
+        assert_eq!(fs::read(cached(home.path(), &w).unwrap()).unwrap(), JPEG);
+        assert!(!is_wide(home.path(), &w));
     }
 
     const STEAM_COVER: &str =
@@ -1740,7 +1879,7 @@ mod tests {
             &[want(Some(7), None)],
             &net(&[(STEAM_HEADER, JPEG)], &asked),
         );
-        assert_eq!(*asked.borrow(), [STEAM_COVER, STEAM_HEADER]);
+        assert_eq!(*asked.borrow(), [STEAM_COVER, &get_items(), STEAM_HEADER]);
         assert!(cached(home.path(), &want(Some(7), None)).is_some());
     }
 
@@ -1830,7 +1969,7 @@ mod tests {
             std::slice::from_ref(&w),
             &net(&[], &RefCell::new(vec![])),
         );
-        let marker = dir(home.path()).join("steam-7.none");
+        let marker = dir(home.path()).join("cover-steam-7.none");
         let old = std::time::SystemTime::now() - std::time::Duration::from_secs(8 * 24 * 3600);
         fs::File::options()
             .write(true)
@@ -1863,67 +2002,6 @@ mod tests {
             &net(&[(STEAM_COVER, JPEG)], &RefCell::new(vec![])),
         );
         assert!(!needs_download(home.path(), &w, false));
-    }
-
-    #[test]
-    fn heroics_own_poster_address_is_tried_first_and_keeps_a_game_with_no_ids() {
-        let home = tempfile::tempdir().unwrap();
-        let asked = RefCell::new(vec![]);
-        let w = Want {
-            steam: None,
-            gog: None,
-            url: Some("https://images.gog.com/p.jpg?namespace=gamesdb".into()),
-            name: None,
-            year: None,
-        };
-        let got = fetch(
-            home.path(),
-            std::slice::from_ref(&w),
-            &net(
-                &[("https://images.gog.com/p.jpg?namespace=gamesdb", JPEG)],
-                &asked,
-            ),
-        );
-        assert_eq!(got, 1);
-        assert!(cached(home.path(), &w).is_some());
-        let w2 = Want {
-            steam: Some(7),
-            url: Some("https://images.gog.com/other.jpg".into()),
-            ..w
-        };
-        let asked2 = RefCell::new(vec![]);
-        fetch(home.path(), &[w2], &net(&[(STEAM_COVER, JPEG)], &asked2));
-        assert_eq!(asked2.borrow()[0], "https://images.gog.com/other.jpg");
-    }
-
-    #[test]
-    fn heroics_poster_is_not_hidden_by_an_older_steam_download() {
-        let home = tempfile::tempdir().unwrap();
-        // An earlier run kept Steam's wide header for this game.
-        fs::create_dir_all(dir(home.path())).unwrap();
-        fs::write(dir(home.path()).join("steam-7.jpg"), JPEG).unwrap();
-        let w = Want {
-            steam: Some(7),
-            gog: None,
-            url: Some("https://images.gog.com/p.jpg".into()),
-            name: None,
-            year: None,
-        };
-        assert!(cached(home.path(), &w).is_none());
-        assert!(needs_download(home.path(), &w, false));
-        let asked = RefCell::new(vec![]);
-        fetch(
-            home.path(),
-            std::slice::from_ref(&w),
-            &net(&[("https://images.gog.com/p.jpg", JPEG)], &asked),
-        );
-        assert!(cached(home.path(), &w).is_some());
-    }
-
-    /// With a key, is the cover shown for Steam game `id` one worth replacing?
-    fn wants_a_better_one(h: &Path, id: u64) -> bool {
-        let shown = cover_for_ids(h, Some(id), None, None);
-        needs_cover(h, shown.as_deref(), &want(Some(id), None), true)
     }
 
     #[test]
@@ -1989,7 +2067,7 @@ mod tests {
         let w = want(Some(7), Some(9));
         let down = |_: &str| Err(Lost::Failed);
         assert_eq!(fetch(home.path(), std::slice::from_ref(&w), &down), 0);
-        assert!(!dir(home.path()).join("steam-7.none").exists());
+        assert!(!dir(home.path()).join("cover-steam-7.none").exists());
         assert!(needs_download(home.path(), &w, false));
         // One request failing among 404s is enough to keep the game unmarked.
         let one_down = |u: &str| {
@@ -2000,11 +2078,11 @@ mod tests {
             }
         };
         fetch(home.path(), std::slice::from_ref(&w), &one_down);
-        assert!(!dir(home.path()).join("steam-7.none").exists());
+        assert!(!dir(home.path()).join("cover-steam-7.none").exists());
         // The server saying there is none is remembered.
         let gone = |_: &str| Err(Lost::Gone);
         fetch(home.path(), std::slice::from_ref(&w), &gone);
-        assert!(dir(home.path()).join("steam-7.none").exists());
+        assert!(dir(home.path()).join("cover-steam-7.none").exists());
         assert!(!needs_download(home.path(), &w, false));
     }
 
@@ -2019,14 +2097,14 @@ mod tests {
             &net(&[], &RefCell::new(vec![])),
             &api(&[], &RefCell::new(vec![])),
         );
-        assert!(dir(home.path()).join("steam-7.none").exists());
+        assert!(dir(home.path()).join("cover-steam-7.none").exists());
     }
 
     #[test]
     fn a_steam_game_is_asked_again_after_a_day_and_any_other_after_a_week() {
         let home = tempfile::tempdir().unwrap();
         let age = |w: &Want, days: u64| {
-            let marker = dir(home.path()).join(format!("{}.none", w.stem().unwrap()));
+            let marker = dir(home.path()).join(format!("cover-{}.none", w.stem().unwrap()));
             put(&marker, LOOKUP);
             let then = SystemTime::now() - Duration::from_secs(days * 24 * 3600);
             fs::File::options()
@@ -2049,106 +2127,23 @@ mod tests {
     }
 
     #[test]
-    fn the_library_and_the_editor_agree_on_what_needs_a_cover() {
+    fn steams_saved_art_is_not_read() {
         let home = tempfile::tempdir().unwrap();
-        let h = home.path();
-        let w = want(Some(7), None);
-        // Nothing shown: fetch, key or not.
-        assert!(needs_cover(h, None, &w, false));
-        // A tall cover is left alone either way.
-        put(&dir(h).join("steam-7.jpg"), &jpeg_sized(300, 450));
-        let tall = cached(h, &w);
-        assert!(!needs_cover(h, tall.as_deref(), &w, true));
-        // A wide header stays without a key, and is replaced with one: a
-        // profile in the Editor gets the same upgrade a Library game does.
-        put(&dir(h).join("steam-7.jpg"), &jpeg_sized(460, 215));
-        let wide = cached(h, &w);
-        assert!(!needs_cover(h, wide.as_deref(), &w, false));
-        assert!(needs_cover(h, wide.as_deref(), &w, true));
-        // So is Steam's generated PNG stand-in.
-        let stand_in = h.join("stand-in.jpg");
-        put(&stand_in, b"\x89PNG....");
-        assert!(needs_cover(h, Some(&stand_in), &want(Some(8), None), true));
-        assert!(!needs_cover(
-            h,
-            Some(&stand_in),
-            &want(Some(8), None),
-            false
-        ));
-        // GOG has tall art of its own, which needs no key.
-        let both = want(Some(8), Some(9));
-        assert!(needs_cover(h, Some(&stand_in), &both, false));
-    }
-
-    #[test]
-    fn a_profile_known_only_by_store_id_gets_the_librarys_cover_order() {
-        let home = tempfile::tempdir().unwrap();
-        let h = home.path();
-        assert_eq!(cover_for_ids(h, Some(9), None, None), None);
-        // Steam's generated stand-in is the last resort.
-        let steam = h.join(".steam/steam/appcache/librarycache/9/library_600x900.jpg");
-        put(&steam, b"\x89PNG....");
-        assert_eq!(cover_for_ids(h, Some(9), None, None), Some(steam.clone()));
-        assert!(wants_a_better_one(h, 9));
-        // A kept cover replaces it, and real Steam art beats a kept one.
-        let kept = h.join(".local/share/eax-restore-linux/covers/steam-9.jpg");
-        put(&kept, b"jpg");
-        assert_eq!(cover_for_ids(h, Some(9), None, None), Some(kept.clone()));
-        put(&steam, b"jpg");
-        assert_eq!(cover_for_ids(h, Some(9), None, None), Some(steam));
-        assert!(!wants_a_better_one(h, 9));
-        let gog = h.join(".local/share/eax-restore-linux/covers/gog-3.jpg");
-        put(&gog, b"jpg");
-        assert_eq!(cover_for_ids(h, None, Some(3), None), Some(gog));
-    }
-
-    #[test]
-    fn steam_art_is_found_by_app_id() {
-        let home = tempfile::tempdir().unwrap();
-        let art = home
-            .path()
-            .join(".steam/steam/appcache/librarycache/123/library_600x900.jpg");
-        put(&art, b"jpg");
-        assert_eq!(steam_cover(home.path(), 123), Some(art));
-    }
-
-    #[test]
-    fn steam_art_under_the_data_folder_is_found() {
-        let home = tempfile::tempdir().unwrap();
-        let art = home
-            .path()
-            .join(".local/share/Steam/appcache/librarycache/9/library_600x900.jpg");
-        put(&art, b"jpg");
-        assert_eq!(steam_cover(home.path(), 9), Some(art));
-    }
-
-    #[test]
-    fn steam_art_one_folder_down_is_found() {
-        let home = tempfile::tempdir().unwrap();
-        let art = home
-            .path()
-            .join(".steam/steam/appcache/librarycache/123/abc123/library_600x900.jpg");
-        put(&art, b"jpg");
-        assert_eq!(steam_cover(home.path(), 123), Some(art));
-    }
-
-    #[test]
-    fn a_missing_file_gives_none() {
-        let home = tempfile::tempdir().unwrap();
-        assert_eq!(steam_cover(home.path(), 1), None);
-        assert_eq!(heroic_cover(home.path(), Path::new("/g"), true), None);
-    }
-
-    #[test]
-    fn an_empty_file_gives_none() {
-        let home = tempfile::tempdir().unwrap();
-        put(
-            &home
-                .path()
-                .join(".steam/steam/appcache/librarycache/5/library_600x900.jpg"),
-            b"",
+        for file in ["library_600x900.jpg", "library_hero.jpg"] {
+            put(
+                &home
+                    .path()
+                    .join(".steam/steam/appcache/librarycache/7")
+                    .join(file),
+                JPEG,
+            );
+        }
+        assert_eq!(cover_for_ids(home.path(), Some(7), None, None), None);
+        assert!(needs_download(home.path(), &want(Some(7), None), false));
+        assert_eq!(
+            hero(&steam_game(7), home.path(), &|_| Err(Lost::Gone), None),
+            None
         );
-        assert_eq!(steam_cover(home.path(), 5), None);
     }
 
     #[test]
@@ -2160,7 +2155,7 @@ mod tests {
         .unwrap();
         let entry = Entry::database_only(db.games[0].clone());
         assert_eq!(cover_for(&entry, home.path()), None);
-        let kept = dir(home.path()).join("steam-7.jpg");
+        let kept = dir(home.path()).join("cover-steam-7.jpg");
         put(&kept, b"jpg");
         assert_eq!(cover_for(&entry, home.path()), Some(kept));
     }
@@ -2180,7 +2175,7 @@ mod tests {
         entry.store = Some(StoreKind::Gog);
         entry.path = Some(PathBuf::from("/games/BioShock"));
         assert_eq!(cover_for(&entry, home.path()), None);
-        let kept = dir(home.path()).join("steam-7670.jpg");
+        let kept = dir(home.path()).join("cover-steam-7670.jpg");
         put(&kept, b"jpg");
         assert_eq!(cover_for(&entry, home.path()), Some(kept));
         // With a GOG id, a GOG copy is kept under it, so Steam's art is neither asked for nor shown.
@@ -2190,7 +2185,7 @@ mod tests {
         assert_eq!((w.steam, w.gog), (None, Some(7)));
         assert_eq!(cover_for(&entry, home.path()), None);
         // A cover chosen for the Steam id still counts.
-        put(&dir(home.path()).join("steam-7670.pinned"), b"");
+        put(&dir(home.path()).join("cover-steam-7670.pinned"), b"");
         assert_eq!(Want::of(&entry, home.path()).steam, Some(7670));
     }
 
@@ -2223,8 +2218,9 @@ mod tests {
         assert_eq!(hero(&game(8), home.path(), &get, None), None);
         assert!(b.borrow().is_empty());
         let theirs = hero(&game(8), home.path(), &get, sgdb).unwrap();
-        assert!(theirs.ends_with("hero-sgdb-steam-8.jpg"));
-        assert_eq!(hero(&game(8), home.path(), &get, None), None);
+        assert!(theirs.ends_with("hero-steamgriddb-steam-8.jpg"));
+        // Off again: what was saved still shows.
+        assert_eq!(hero(&game(8), home.path(), &get, None), Some(theirs));
     }
 
     /// A Steam game the database knows, with no launcher of its own.
@@ -2237,33 +2233,6 @@ mod tests {
         );
         e.store = None;
         e
-    }
-
-    #[test]
-    fn heroics_hero_is_not_waited_on_by_the_stores_a_second_time() {
-        let home = tempfile::tempdir().unwrap();
-        let heroic = home.path().join(".config/heroic");
-        let url = "https://x/back";
-        put(
-            &heroic.join("sideload_apps/library.json"),
-            format!(r#"{{"games":[{{"folder_name":"/games/g","art_background":"{url}"}}]}}"#)
-                .as_bytes(),
-        );
-        let hash: String = Sha256::digest(url.as_bytes())
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        let saved = heroic.join("images-cache").join(hash);
-        put(&saved, JPEG);
-        let mut e = steam_game(7);
-        e.path = Some(PathBuf::from("/games/g"));
-        let asked = RefCell::new(vec![]);
-        let get = net(&[], &asked);
-        assert_eq!(hero(&e, home.path(), &get, None), Some(saved.clone()));
-        let first = asked.borrow().len();
-        assert!(first > 0);
-        assert_eq!(hero(&e, home.path(), &get, None), Some(saved));
-        assert_eq!(asked.borrow().len(), first);
     }
 
     #[test]
