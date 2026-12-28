@@ -58,6 +58,11 @@ fn show(a: &App, phase: i32, label: &str, small: &str, progress: f32) {
     a.set_upd_progress(progress);
 }
 
+/// The banner puts the label after "Downloading", so it loses its capital there.
+fn mid_sentence(label: &str) -> String {
+    label.to_lowercase()
+}
+
 fn offer_text(offer: &backend::update::Offer) -> String {
     if offer.can_install {
         format!("{}.", offer.label)
@@ -136,7 +141,7 @@ pub fn install(app: &App) {
                 .as_ref()
                 .map(|o| o.label.clone())
                 .unwrap_or_default();
-            show(&a, INSTALLING, &label, "0.0 MB", -1.0);
+            show(&a, INSTALLING, &mid_sentence(&label), "0.0 MB", -1.0);
             let weak = weak.clone();
             std::thread::spawn(move || {
                 let result = (|| -> Result<(), String> {
@@ -190,6 +195,12 @@ pub fn install(app: &App) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_label_has_no_capital_after_downloading() {
+        assert_eq!(super::mid_sentence("Version 1.1.0"), "version 1.1.0");
+        assert_eq!(super::mid_sentence("Build 1850"), "build 1850");
+    }
+
     use super::*;
 
     #[test]

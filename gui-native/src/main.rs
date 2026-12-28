@@ -5661,6 +5661,92 @@ mod tests {
         }));
     }
 
+    /// The empty grid still took the page's height, which left the message down by the footer.
+    #[test]
+    fn no_profiles_match_sits_under_the_chips() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        app.set_screen(2);
+        let text = ElementHandle::find_by_accessible_label(&app, "No profiles match.")
+            .next()
+            .expect("the message shows");
+        assert!(text.absolute_position().y < 300.0);
+    }
+
+    fn shown(app: &App, label: &str) -> usize {
+        i_slint_backend_testing::ElementHandle::find_by_accessible_label(app, label).count()
+    }
+
+    fn settle(ms: u64) {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+    }
+
+    #[test]
+    fn the_rebuilt_banner_slides_shut() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        app.set_screen(2);
+        app.set_ed_rebuilt(true);
+        settle(500);
+        assert_eq!(shown(&app, "Rebuilt game-database.json."), 1);
+        app.set_ed_rebuilt(false);
+        settle(50);
+        assert_eq!(shown(&app, "Rebuilt game-database.json."), 1);
+        settle(500);
+        assert_eq!(shown(&app, "Rebuilt game-database.json."), 0);
+    }
+
+    #[test]
+    fn the_problems_banner_slides_shut_keeping_its_count() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        app.set_screen(2);
+        app.set_ed_form_open(true);
+        app.set_ed_form_loaded(true);
+        let list = |v: Vec<SharedString>| ModelRc::new(VecModel::from(v));
+        app.set_ed_form_problems(list(vec!["No year".into()]));
+        settle(500);
+        assert_eq!(shown(&app, "1 problem"), 1);
+        app.set_ed_form_problems(list(vec![]));
+        settle(50);
+        assert_eq!(shown(&app, "1 problem"), 1);
+        settle(500);
+        assert_eq!(shown(&app, "1 problem"), 0);
+    }
+
+    #[test]
+    fn a_finished_run_says_its_title_once_and_a_failed_one_marks_its_last_step() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 900));
+        app.set_g_open(true);
+        app.set_g_view(2);
+        let run = |ok, title: &str| RunData {
+            done: true,
+            ok,
+            title: title.into(),
+            lines: ModelRc::new(VecModel::from(vec![SharedString::from("A line")])),
+            ..Default::default()
+        };
+        app.set_g_run(run(true, "Installed"));
+        settle(500);
+        assert_eq!(shown(&app, "Installed"), 1);
+        assert_eq!(shown(&app, "✓  Installed"), 0);
+        // Built at first look, and still shut then: it slides open.
+        assert_eq!(shown(&app, "A line"), 0);
+        settle(500);
+        assert_eq!(shown(&app, "A line"), 1);
+        assert_eq!(shown(&app, "!"), 0);
+        app.set_g_run(run(false, "No room"));
+        settle(500);
+        assert_eq!(shown(&app, "That didn't finish"), 1);
+        assert_eq!(shown(&app, "!"), 1);
+    }
+
     fn list_is_on(app: &App, label: &str) -> bool {
         use i_slint_backend_testing::{AccessibleRole, ElementHandle};
         ElementHandle::find_by_accessible_label(app, label)

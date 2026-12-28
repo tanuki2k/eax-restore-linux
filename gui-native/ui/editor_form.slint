@@ -2642,6 +2642,18 @@ export component EditorFormPage inherits Rectangle {
     callback choose(string, string);
     callback undo(string);
     property <bool> show-problems;
+    property <float> problems-open: root.problems.length > 0 ? 1 : 0;
+    animate problems-open { duration: Motion.on ? 220ms : 0ms; easing: ease-in-out; }
+    // The banner keeps its words while it slides shut.
+    property <[string]> shown-problems;
+    init => {
+        root.shown-problems = root.problems;
+    }
+    changed problems => {
+        if (root.problems.length > 0) {
+            root.shown-problems = root.problems;
+        }
+    }
     // The panel sits beside the form at every width.
     property <length> panel-width: clamp(self.width * 40%, 360px, 720px);
     // The tabs drop their icons when the form's column can't hold them.
@@ -2862,66 +2874,73 @@ export component EditorFormPage inherits Rectangle {
                     }
                 }
                 // Where the profile lives: drafts are kept, but players never get them.
-                if root.problems.length > 0: Rectangle {
-                    height: prob.preferred-height + 28px;
-                    // The problems sit in a card, inset like the form's other boxes.
+                // Slides in and out; only the open value moves, so Show and Hide stay instant.
+                Rectangle {
+                    visible: self.height > 0px;
+                    height: (prob.preferred-height + 28px) * root.problems-open;
+                    clip: true;
                     Rectangle {
-                        x: 28px;
-                        y: 14px;
-                        width: parent.width - 56px;
-                        height: prob.preferred-height;
-                        border-radius: 8px;
-                        border-width: 1px;
-                        border-color: Theme.red.with-alpha(0.5);
-                        background: Theme.red.with-alpha(0.08);
-                    }
-                    prob := VerticalLayout {
-                        x: 28px;
-                        y: 14px;
-                        width: parent.width - 56px;
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        padding-top: 10px;
-                        padding-bottom: 10px;
-                        spacing: 4px;
-                        HorizontalLayout {
-                            spacing: 10px;
-                            Text {
-                                text: root.problems.length == 1 ? "1 problem" : root.problems.length + " problems";
-                                color: Theme.red;
-                                font-size: 14px;
-                                font-weight: 600;
-                            }
-                            LinkText {
-                                text: root.show-problems ? "Hide" : "Show";
-                                clicked => {
-                                    root.show-problems = !root.show-problems;
-                                }
-                            }
+                        y: parent.height - self.height;
+                        height: prob.preferred-height + 28px;
+                        // The problems sit in a card, inset like the form's other boxes.
+                        Rectangle {
+                            x: 28px;
+                            y: 14px;
+                            width: parent.width - 56px;
+                            height: prob.preferred-height;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.red.with-alpha(0.5);
+                            background: Theme.red.with-alpha(0.08);
                         }
-                        if root.show-problems: VerticalLayout {
+                        prob := VerticalLayout {
+                            x: 28px;
+                            y: 14px;
+                            width: parent.width - 56px;
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            padding-top: 10px;
+                            padding-bottom: 10px;
                             spacing: 4px;
-                            for p[i] in root.problems: Rectangle {
-                                height: pt.preferred-height;
-                                pt := Text {
-                                    width: parent.width;
-                                    text: p;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text {
+                                    text: root.shown-problems.length == 1 ? "1 problem" : root.shown-problems.length + " problems";
                                     color: Theme.red;
-                                    font-size: 12.5px;
-                                    font-weight: pa.has-hover ? 600 : 400;
-                                    wrap: word-wrap;
+                                    font-size: 14px;
+                                    font-weight: 600;
                                 }
-                                pa := TouchArea {
-                                    mouse-cursor: pointer;
+                                LinkText {
+                                    text: root.show-problems ? "Hide" : "Show";
                                     clicked => {
-                                        root.jump(i);
+                                        root.show-problems = !root.show-problems;
                                     }
                                 }
-                                KeyHit {
-                                    label: p;
-                                    radius: 4px;
-                                    activate => {
-                                        root.jump(i);
+                            }
+                            if root.show-problems: VerticalLayout {
+                                spacing: 4px;
+                                for p[i] in root.shown-problems: Rectangle {
+                                    height: pt.preferred-height;
+                                    pt := Text {
+                                        width: parent.width;
+                                        text: p;
+                                        color: Theme.red;
+                                        font-size: 12.5px;
+                                        font-weight: pa.has-hover ? 600 : 400;
+                                        wrap: word-wrap;
+                                    }
+                                    pa := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.jump(i);
+                                        }
+                                    }
+                                    KeyHit {
+                                        label: p;
+                                        radius: 4px;
+                                        activate => {
+                                            root.jump(i);
+                                        }
                                     }
                                 }
                             }

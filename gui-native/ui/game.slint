@@ -1264,9 +1264,12 @@ export component SourcesCard inherits Card {
 export component Stepper inherits HorizontalLayout {
     in property <[string]> steps;
     in property <int> current;
+    // The last step's tick becomes a red "!": the run got there and didn't finish.
+    in property <bool> failed;
     spacing: 10px;
     alignment: start;
     for st[i] in root.steps: HorizontalLayout {
+        property <bool> bad: root.failed && i == root.steps.length - 1;
         spacing: 8px;
         if i > 0: Rectangle {
             width: 28px;
@@ -1280,13 +1283,13 @@ export component Stepper inherits HorizontalLayout {
             height: 22px;
             border-radius: 11px;
             border-width: 1px;
-            border-color: i == root.current ? Theme.brass : i < root.current ? Theme.teal-line : Theme.line;
-            background: i == root.current ? Theme.brass : i < root.current ? Theme.teal-bg : transparent;
+            border-color: bad ? Theme.red-line : i == root.current ? Theme.brass : i < root.current ? Theme.teal-line : Theme.line;
+            background: bad ? Theme.red.with-alpha(0.12) : i == root.current ? Theme.brass : i < root.current ? Theme.teal-bg : transparent;
             Text {
                 // The font sits the numeral low in a small circle; a pixel up centres what you see.
                 y: (parent.height - self.height) / 2 - 1px;
-                text: i < root.current ? "✓" : "\{i + 1}";
-                color: i == root.current ? Theme.on-accent : i < root.current ? Theme.teal : Theme.mute;
+                text: bad ? "!" : i < root.current ? "✓" : "\{i + 1}";
+                color: bad ? Theme.red : i == root.current ? Theme.on-accent : i < root.current ? Theme.teal : Theme.mute;
                 font-size: 12px;
                 font-weight: i == root.current ? 600 : 400;
                 horizontal-alignment: center;
@@ -1377,6 +1380,49 @@ export component StepList inherits VerticalLayout {
 }
 
 // screens/InstallRun.svelte: the work as it goes, then how it went.
+// What a run that worked has to say. It slides open as it appears, pushing what's under it down.
+component SuccessCard inherits Rectangle {
+    in property <[string]> lines;
+    in property <[string]> next;
+    property <float> open: 0;
+    animate open { duration: Motion.on ? 220ms : 0ms; easing: ease-in-out; }
+    init => {
+        root.open = 1;
+    }
+    height: card.preferred-height * root.open;
+    clip: true;
+    card := Rectangle {
+        y: parent.height - self.height;
+        height: lay.preferred-height;
+        background: Theme.teal-bg;
+        border-width: 1px;
+        border-color: Theme.teal-line;
+        border-radius: 12px;
+        // Not placed by x, y or width: the layout has to be given the card's width to know how tall wrapped text is.
+        lay := VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            for l in root.lines: Text {
+                text: l;
+                color: Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            if root.next.length > 0: Text {
+                text: "What to do next";
+                color: Theme.mute;
+                font-size: 14px;
+            }
+            for n in root.next: Text {
+                text: "•  " + n;
+                color: Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
 export component RunPage inherits Rectangle {
     in property <RunData> data;
     in property <length> page-width: 1000px;
@@ -1434,6 +1480,7 @@ export component RunPage inherits Rectangle {
                 Stepper {
                     steps: root.data.removing ? ["Review", "Uninstall"] : ["Choose", "Review", "Install"];
                     current: root.data.removing ? (root.data.done ? 2 : 1) : root.data.done ? 3 : 2;
+                    failed: root.data.done && !root.data.ok;
                 }
                 HorizontalLayout {
                     spacing: 18px;
@@ -1441,52 +1488,14 @@ export component RunPage inherits Rectangle {
                         horizontal-stretch: 1;
                         spacing: 14px;
                         alignment: start;
-                        if root.data.done && root.data.ok: Rectangle {
-                            background: Theme.teal-bg;
-                            border-width: 1px;
-                            border-color: Theme.teal-line;
-                            border-radius: 12px;
-                            VerticalLayout {
-                                padding: 16px;
-                                spacing: 8px;
-                                Text {
-                                    text: "✓  " + root.data.title;
-                                    color: Theme.text;
-                                    font-size: 15px;
-                                    font-weight: 600;
-                                    wrap: word-wrap;
-                                }
-                                for l in root.data.lines: Text {
-                                    text: l;
-                                    color: Theme.text;
-                                    font-size: 14px;
-                                    wrap: word-wrap;
-                                }
-                                if root.data.next.length > 0: Text {
-                                    text: "What to do next";
-                                    color: Theme.mute;
-                                    font-size: 14px;
-                                }
-                                for n in root.data.next: Text {
-                                    text: "•  " + n;
-                                    color: Theme.text;
-                                    font-size: 14px;
-                                    wrap: word-wrap;
-                                }
-                            }
+                        // Nothing to say beyond the heading means no card.
+                        if root.data.done && root.data.ok && (root.data.lines.length > 0 || root.data.next.length > 0): SuccessCard {
+                            lines: root.data.lines;
+                            next: root.data.next;
                         }
                         if root.data.done && !root.data.ok: Card {
                             VerticalLayout {
                                 spacing: 8px;
-                                Text {
-                                    text: "That didn't finish";
-                                    color: Theme.text;
-                                    font-size: 15px;
-                                    font-weight: 600;
-                                }
-                                Rectangle {
-                                    height: 4px;
-                                }
                                 Text {
                                     text: root.data.title;
                                     color: Theme.red;

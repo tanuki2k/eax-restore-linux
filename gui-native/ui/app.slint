@@ -3227,9 +3227,16 @@ export component App inherits Window {
                         }
                     }
                 }
-                if root.ed-phase == 0 && root.ed-rebuilt: Rectangle {
-                    height: 54px;
+                // Slides open and shut as the Uninstall tool's strip does.
+                Rectangle {
+                    // Drawn while it slides shut; gone after, so Dismiss can't be clicked or read out.
+                    visible: self.height > 0px;
+                    height: root.ed-phase == 0 && root.ed-rebuilt ? 54px : 0px;
+                    clip: true;
+                    animate height { duration: Motion.on ? 220ms : 0ms; easing: ease-in-out; }
                     HorizontalLayout {
+                        y: parent.height - 54px;
+                        height: 54px;
                         padding-left: 28px;
                         padding-right: 28px;
                         padding-top: 4px;
@@ -3323,7 +3330,7 @@ export component App inherits Window {
                         root.ed-sort-clicked(c);
                     }
                 }
-                if root.ed-phase == 0 && !root.ed-list-layout: Rectangle {
+                if root.ed-phase == 0 && !root.ed-list-layout && root.ed-list-rows.length > 0: Rectangle {
                     changed width => {
                         root.grid-w = self.width - 72px; // 56px of margin and the scrollbar
                     }
@@ -3341,9 +3348,12 @@ export component App inherits Window {
                     }
                 }
                 if root.ed-phase == 0 && root.ed-list-rows.length == 0 && root.ed-note == "": Rectangle {
-                    height: 40px;
+                    // Takes the rest of the page in the hidden grid's place, so the message stays under the chips.
+                    vertical-stretch: 1;
                     Text {
                         x: 28px;
+                        y: 0px;
+                        height: 40px;
                         text: "No profiles match.";
                         color: Theme.mute;
                         font-size: 14px;
