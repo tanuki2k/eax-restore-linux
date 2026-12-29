@@ -49,8 +49,6 @@ If it says FUSE is missing, add `--appimage-extract-and-run` after the file name
 
 The app updates itself from a banner when a new version is out. The [app guide](docs/app/gui.md) covers everything it does, and [Your first install with the app](docs/app/app-first-install.md) walks you through one game.
 
-![The Tools page, with a card for each tool](docs/images/app/tools.png)
-
 ## The script
 
 The script does the same job in a terminal, and has its own version numbers. It needs `curl`, `unzip`, `file`, `grep`, `awk` and `jq`, plus `protontricks` for Steam games or `winetricks` and `wine` for GOG games. It offers to install what's missing on apt, pacman and dnf systems.
