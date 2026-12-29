@@ -27,12 +27,13 @@ Anything it replaces is backed up first, and uninstalling puts everything back. 
 
 ## EAX Restore, the desktop app
 
-* **Your games by their covers**, read from Steam, Heroic, Irori, Lutris, Bottles and Faugus, with search and filters
-* **A page for each game** with its rating, EAX versions, notes and checks on your PC
-* **One review before anything changes**, then the install runs with its progress shown
-* **The game's own settings**, such as switching EAX on in its config files
-* **Tools** for the VC++ runtime, EAX Unified, DirectMusic, newer builds, sound logs and uninstalling
-* **A profile editor** for adding games to the database and sending them in
+* **Gets EAX working with less effort.** The app installs the audio files a game needs, and for many games it can switch EAX on in the game's own settings too. The goal is to do that for every game.
+* **Finds the games you already have** in Steam, Heroic, Irori, Lutris, Bottles and Faugus, along with each one's Wine prefix.
+* **Warns you before you waste your time.** It tells you when EAX can't be restored in a game, and gives rollback steps for games where an update removed it.
+* **Handles the fiddly extras.** It can add the VC++ runtime, EAX Unified, DirectMusic and other workarounds that some games need to make sound or stop crashing.
+* **Safe to try.** You see what will change before anything happens, replaced files are backed up, and uninstalling puts them back.
+* **Stays up to date without reinstalling.** Swap a game to the newest DSOAL and OpenAL Soft and keep the rest of your setup.
+* **Add the games it's missing.** The built-in profile editor lets you write a game profile in forms and send it to the project.
 
 ![BioShock's page, showing its rating, EAX versions, install status and the choices the app will use](docs/images/app/game-page.png)
 
