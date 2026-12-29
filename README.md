@@ -59,6 +59,8 @@ chmod +x eax-restore-linux.sh
 ./eax-restore-linux.sh
 ```
 
+<img src="docs/images/script/main-menu.png" width="600" alt="The script in a terminal: it has found the tools it needs and shows its main menu, with choices to scan your game libraries, pick a folder, uninstall or open Tools">
+
 To try unreleased changes, there's an optional [development build of the script](https://github.com/tanuki2k/eax-restore-linux/releases/tag/nightly), built each night the code has changed. It's unsupported.
 
 The main menu scans your libraries for games, or takes a folder you choose. It asks everything first and changes nothing until you answer "Proceed?". [How it works](docs/script/how-it-works.md) goes through each step.
