@@ -528,6 +528,7 @@ pub fn close_install(sessions: &Sessions, key: &str) {
 mod tests {
     use super::*;
     use crate::testing::*;
+    use eax_restore::engine::launcher::target::{Launcher, Target};
     use std::fs;
 
     fn row<'a>(s: &'a SetupDto, kind: &str) -> &'a RowDto {
@@ -834,6 +835,32 @@ mod tests {
         assert!(set_choice(&ss, &key, "colour", 0).is_err());
         assert!(set_choice(&ss, &key, "speakers", 999).is_err());
         assert!(set_choice(&ss, "nothing open|", "speakers", 0).is_err());
+    }
+
+    #[test]
+    fn a_log_level_picked_before_the_switch_is_kept() {
+        let w = world();
+        let (home, db, key) = (w.home.clone(), w.db.clone(), w.key.clone());
+        let ss = sessions();
+        open_install(&home, Some(&db), Prefs::default(), offline(), &ss, &key).unwrap();
+        // The test game has no launcher of its own to hold the log.
+        ss.lock()
+            .unwrap()
+            .get_mut(&key)
+            .unwrap()
+            .panel
+            .facts
+            .launcher = Some(Target {
+            launcher: Launcher::Heroic,
+            file: w.tmp.path().join("1.json"),
+            id: "1".into(),
+        });
+        let picked = set_sound_log_level(&ss, &key, "full").unwrap();
+        assert_eq!(picked.sound_log, Some(false), "a level doesn't turn it on");
+        assert!(picked.sound_log_levels);
+        assert_eq!(picked.sound_log_level, "full");
+        let on = set_sound_log(&ss, &key, true).unwrap();
+        assert_eq!(on.sound_log_level, "full");
     }
 
     #[test]

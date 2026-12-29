@@ -911,7 +911,7 @@ export component LinkText inherits Rectangle {
     in property <int> tier: 1;
     in property <string> text;
     callback clicked();
-    // The arrow a link out of the app wears, in the link's own colour.
+    // The arrow a link out of the app wears. It stays the text colour, like other icons.
     in property <bool> arrow;
     height: t.preferred-height;
     if root.arrow: Ico {
@@ -919,7 +919,7 @@ export component LinkText inherits Rectangle {
         y: 2px;
         d: "M7 17L17 7M8 7h9v9";
         size: 14px;
-        color: t.color;
+        color: Theme.text;
     }
     t := Text {
         x: root.arrow ? 22px : 0px;

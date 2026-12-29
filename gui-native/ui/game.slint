@@ -604,46 +604,35 @@ export component Hero inherits Rectangle {
     }
 }
 
-// One label-and-value line of the About card, with a rule above it unless it is the first.
+// One heading of the About card with its text under it, and a rule above it unless it is the first.
 component Kv inherits VerticalLayout {
     in property <string> label;
     in property <bool> first;
-    in property <length> label-width: 150px;
     in property <string> icon;
     if !root.first: Rectangle {
         height: 1px;
         background: Theme.line;
     }
-    HorizontalLayout {
+    VerticalLayout {
         padding-top: root.first ? 0px : 12px;
         padding-bottom: 12px;
-        spacing: 28px;
-        // The icon is outside the label's width, so a long label wraps no sooner.
+        spacing: 6px;
         HorizontalLayout {
+            alignment: start;
             spacing: 8px;
-            VerticalLayout {
-                alignment: start;
-                padding-top: 1px;
-                Ico {
-                    d: root.icon;
-                    color: Theme.text;
-                }
+            Ico {
+                y: (parent.height - self.height) / 2;
+                d: root.icon;
+                color: Theme.text;
             }
             Text {
-                width: root.label-width;
                 text: root.label;
-                wrap: word-wrap;
                 color: Theme.text;
                 font-size: 14px;
                 font-weight: 500;
-                vertical-alignment: top;
             }
         }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 6px;
-            @children
-        }
+        @children
     }
 }
 
@@ -1113,7 +1102,6 @@ component CardHeading inherits HorizontalLayout {
 
 // The Overview tab's card. Also drawn by the Profile editor's preview.
 export component AboutCard inherits Card {
-    in property <bool> compact;
     in property <string> description;
     in property <string> store-details;
     in property <string> delisted;
@@ -1147,7 +1135,6 @@ export component AboutCard inherits Card {
             wrap: word-wrap;
         }
         if root.description != "": Kv {
-            label-width: root.compact ? 90px : 150px;
             first: true;
             label: "Description";
             icon: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7";
@@ -1159,7 +1146,6 @@ export component AboutCard inherits Card {
             }
         }
         if root.store-details != "" || root.delisted != "": Kv {
-            label-width: root.compact ? 90px : 150px;
             first: root.description == "";
             label: "Store details";
             icon: "M5 8h14l-1 13H6zM9 8V6a3 3 0 016 0v2";
@@ -1177,7 +1163,6 @@ export component AboutCard inherits Card {
             }
         }
         if root.has-official: Kv {
-            label-width: root.compact ? 90px : 150px;
             first: root.description == "" && root.store-details == "" && root.delisted == "";
             label: "Official patches";
             icon: "M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5";
@@ -1201,7 +1186,6 @@ export component AboutCard inherits Card {
             }
         }
         if root.has-community: Kv {
-            label-width: root.compact ? 90px : 150px;
             first: root.description == "" && root.store-details == "" && root.delisted == "" && !root.has-official;
             label: "Community patches";
             icon: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3.5 2.8 3.5 5.5";
@@ -1225,7 +1209,6 @@ export component AboutCard inherits Card {
             }
         }
         if root.notes != "": Kv {
-            label-width: root.compact ? 90px : 150px;
             first: root.description == "" && root.store-details == "" && root.delisted == "" && !root.has-official && !root.has-community;
             label: "Notes";
             icon: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3";
@@ -2659,7 +2642,7 @@ export component GamePage inherits Rectangle {
                                             }
                                         }
                                     }
-                                    if root.sound-log == 1 && root.sound-levels: Row {
+                                    if root.sound-levels: Row {
                                         indent: 24px;
                                         label: "Log level";
                                         Segmented {
