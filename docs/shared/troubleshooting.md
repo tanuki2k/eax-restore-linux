@@ -6,11 +6,19 @@
 
 ### App
 
-In **Settings**, choose **Storage** and press **Open folder** beside **Install logs**. A plain copy of the app keeps them in `~/.local/state/eax-restore-linux/gui-logs/`, and the AppImage in `~/.var/app/io.github.tanuki2k.eax-restore/.local/state/eax-restore-linux/gui-logs/`.
+In **Settings**, choose **Storage** and press **Open folder** beside **Install logs**. A plain copy of the app keeps them in `~/.local/state/eax-restore-linux/gui-logs/`, and the AppImage keeps them in:
+
+```
+~/.var/app/io.github.tanuki2k.eax-restore/.local/state/eax-restore-linux/gui-logs/
+```
 
 ### Script
 
-Every run is saved to a log file in `~/.local/state/eax-restore-linux/logs/`, and the script prints the path when it finishes. Each run gets its own timestamped file, and the newest 10 are kept. `latest.log` always points to the most recent one. Dev builds log separately, in `~/.local/state/eax-restore-linux/logs/dev/`.
+Every run is saved to a log file in `~/.local/state/eax-restore-linux/logs/`, and the script prints the path when it finishes. Each run gets its own timestamped file, and the newest 10 are kept. `latest.log` always points to the most recent one. Dev builds log separately, in this folder:
+
+```
+~/.local/state/eax-restore-linux/logs/dev/
+```
 
 The log has everything that was on screen, plus your answers to the prompts. It also records what helps with troubleshooting: your distro, kernel and Wine, winetricks and protontricks versions, the output of every Wine, winetricks and protontricks command the script ran, and a summary of the game it found, its prefix, the runner (Proton or Wine version), the architecture and the engine you chose.
 
@@ -41,7 +49,7 @@ In the script, run the same menu item again to turn it off. Uninstalling turns i
 
 ## Reporting a bug
 
-If something goes wrong, please [open a bug report](https://github.com/tanuki2k/eax-restore-linux/issues/new?template=bug_report.md) say whether you used the app or the script, and attach the log.
+If something goes wrong, please [open a bug report](https://github.com/tanuki2k/eax-restore-linux/issues/new?template=bug_report.md), say whether you used the app or the script, and attach the log.
 
 > [!NOTE]
 > The log includes local file paths, which contain your username. Feel free to redact it.

@@ -176,7 +176,7 @@ The panel shows the game's page as users will see it. Choose a store, and a **St
 
 ![Choosing which changed profiles to send](https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/main/docs/images/profile-editor/editor-send-choose.png)
 
-**Check** flags anything that looks like it came from your computer, such as your user name. Say whether you checked the game on your own install and the store IDs on the store's page, and add a note if you like. Nothing is sent until you press **Send**.
+**Check** flags anything that looks like it came from your computer, such as your user name. Say whether you verified the game on your own install and the store IDs on the store's page, and add a note if you like. Nothing is sent until you press **Send**.
 
 ![The check step](https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/main/docs/images/profile-editor/editor-send-check.png)
 
