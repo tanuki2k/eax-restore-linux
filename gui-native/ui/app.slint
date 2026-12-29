@@ -2244,6 +2244,9 @@ export component App inherits Window {
     in-out property <bool> art-key-saved;
     in property <bool> art-on;
     callback art-toggled(bool);
+    in property <bool> unverified-on;
+    callback unverified-toggled(bool);
+    in property <string> unverified-error;
     callback save-art-key(string);
     callback remove-art-key();
     callback open-key-page();
@@ -3672,6 +3675,11 @@ export component App inherits Window {
                 }
                 art-error: root.art-error;
                 key-saved <=> root.art-key-saved;
+                unverified-on: root.unverified-on;
+                unverified-error: root.unverified-error;
+                unverified-toggled(on) => {
+                    root.unverified-toggled(on);
+                }
                 art-on: root.art-on;
                 art-toggled(on) => {
                     root.art-toggled(on);

@@ -8,6 +8,8 @@ The profile editor edits the game files in `data/games/` and `data/drafts/` thro
 
 Open **Settings**, choose **Developer** and switch on **Editor mode**. A **Profile editor** page appears in the sidebar.
 
+The same section has **Use unverified settings**, which doesn't need Editor mode. It lets installs use game settings nobody has verified yet, and unverified audio settings start switched on for a new install.
+
 ![The Developer section of Settings with Editor mode switched on](https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/main/docs/images/profile-editor/editor-turn-on.png)
 
 | Setting | What it does |

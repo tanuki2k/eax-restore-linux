@@ -128,6 +128,9 @@ pub struct Prefs {
     /// The library sources the player turned off (`library::SOURCES` keys).
     /// A list of what's off, so a source added later starts on.
     pub skipped_sources: std::collections::BTreeSet<String>,
+    /// Offer profile settings nobody has verified, as
+    /// EAX_RESTORE_UNVERIFIED_SETTINGS does.
+    pub unverified_settings: bool,
 }
 
 /// `$XDG_CONFIG_HOME`, else `~/.config`.
@@ -173,6 +176,7 @@ mod tests {
         assert_eq!(Prefs::load_from(&file), Prefs::default());
 
         let p = Prefs {
+            unverified_settings: true,
             view: ViewPref::Favorites,
             favorites: ["deus-ex".to_string()].into(),
             dsoal_build: BuildPref("r690".into()),

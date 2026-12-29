@@ -502,6 +502,9 @@ export component SettingsPage inherits Rectangle {
     callback remove-key();
     in property <bool> art-on;
     callback art-toggled(bool);
+    in property <bool> unverified-on;
+    callback unverified-toggled(bool);
+    in property <string> unverified-error;
     callback open-key-page();
     // The width of the page, from the window (the page's own width follows its content).
     in property <length> page-width: 900px;
@@ -1049,6 +1052,29 @@ export component SettingsPage inherits Rectangle {
                                     root.open-support(2);
                                 }
                             }
+                        }
+                    }
+                    if root.section == 4: Section {
+                        title: "Game settings";
+                        Card {
+                            Row {
+                                first: true;
+                                label: "Use unverified settings";
+                                hint: "Lets installs use game settings nobody has verified yet. Unverified audio settings start switched on for a new install.";
+                                Toggle {
+                                    label: "Use unverified settings";
+                                    checked: root.unverified-on;
+                                    toggled => {
+                                        root.unverified-toggled(!root.unverified-on);
+                                    }
+                                }
+                            }
+                        }
+                        if root.unverified-error != "": Text {
+                            text: root.unverified-error;
+                            color: Theme.red;
+                            font-size: 14px;
+                            wrap: word-wrap;
                         }
                     }
                     if root.section == 4: Section {

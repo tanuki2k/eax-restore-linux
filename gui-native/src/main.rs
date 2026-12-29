@@ -3954,6 +3954,7 @@ fn wire_settings(app: &App, home: &Path) {
     let start = view_index(saved.view);
     STATE.with(|s| s.borrow_mut().view = start);
     app.set_view(start);
+    app.set_unverified_on(saved.unverified_settings);
     PREFS.with(|p| *p.borrow_mut() = saved);
     SOURCE_ON.with(|s| *s.borrow_mut() = sources_on(&file));
     setting_models(app);
@@ -4010,9 +4011,27 @@ fn wire_settings(app: &App, home: &Path) {
         apply_theme(&a, theme_for(THEME.get(), DESKTOP_DARK.get()));
         swatch_models(&a);
         show_editor_settings(&a);
+        a.set_unverified_on(PREFS.with(|p| p.borrow().unverified_settings));
+        a.set_unverified_error("".into());
+        // Checks and pages read ahead of a click hold the old settings.
+        lock(&CHECKS).clear();
+        lock(&SETUPS).clear();
         a.global::<Preview>().set_shown(true);
         a.set_ed_banner_hidden(false);
         reload_for_database(&a);
+    });
+    let weak = app.as_weak();
+    let f = file.clone();
+    app.on_unverified_toggled(move |on| {
+        let Some(a) = weak.upgrade() else { return };
+        if let Err(why) = backend::state::set_unverified_settings(&f, on) {
+            return a.set_unverified_error(why.into());
+        }
+        PREFS.with(|p| *p.borrow_mut() = Prefs::load_from(&f));
+        lock(&CHECKS).clear();
+        lock(&SETUPS).clear();
+        a.set_unverified_error("".into());
+        a.set_unverified_on(on);
     });
     let weak = app.as_weak();
     let f = file.clone();

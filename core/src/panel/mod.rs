@@ -397,7 +397,7 @@ impl Panel {
             sound_log_want: false,
             sound_log_level_want: LogLevel::Basic,
             home: home.to_path_buf(),
-            untested: ops::untested_from_env(),
+            untested: prefs.unverified_settings || ops::untested_from_env(),
             prefs,
             dsoal_row: None,
             builds_rx: look_up_builds.then(|| crate::build_choice::spawn(home.to_path_buf())),
@@ -2275,6 +2275,35 @@ mod tests {
         let r = p.row(RowKind::DsoalBuild).unwrap();
         assert_eq!(r.value(), "DSOAL r690");
         assert!(r.changed());
+    }
+
+    #[test]
+    fn the_saved_switch_offers_unverified_settings() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let dir = steam_game(&home);
+        let game: Game = serde_json::from_value(serde_json::json!({
+            "name": "Test Game",
+            "game_config": {"files": {"a.ini": {"format": "ini", "locations": ["game:a.ini"]}}, "audio_settings": [
+                {"title": "Unproven", "changes": {"a.ini": {"A": {"b": "1"}}}}
+            ]},
+            "install": {"alsoft_ini": {"general": {"rear": "1"}}}
+        }))
+        .unwrap();
+        for on in [false, true] {
+            let prefs = crate::prefs::Prefs {
+                unverified_settings: on,
+                ..Default::default()
+            };
+            let mut p =
+                Panel::open_with("Test Game", &dir, Some(game.clone()), &home, prefs, false);
+            p.facts.prefix = Some(home.join(".local/share/Steam/steamapps/compatdata/424242/pfx"));
+            p.build();
+            // The variable turns it on whatever the switch says.
+            let on = on || ops::untested_from_env();
+            assert_eq!(p.fixes.iter().any(|f| f.title == "Unproven"), on);
+            assert_eq!(p.row(RowKind::Profile).is_some(), on);
+        }
     }
 
     #[test]

@@ -323,9 +323,16 @@ pub fn apply_patch(prefs_file: &Path, patch: &PrefsPatch) -> Result<(), String> 
     })
 }
 
+/// The Developer switch for profile settings nobody has verified.
+pub fn set_unverified_settings(prefs_file: &Path, on: bool) -> Result<(), String> {
+    update_prefs(prefs_file, |map| {
+        map.insert("unverified_settings".into(), on.into());
+    })
+}
+
 /// The keys Reset to defaults removes: a missing one reads as its default. Favourites, the artwork key,
 /// dismissed notices and anything unknown are the user's data and stay, so a new setting goes here.
-const SETTINGS_KEYS: [&str; 12] = [
+const SETTINGS_KEYS: [&str; 13] = [
     "view",
     "show", // what `view` was once saved as
     "dsoal_build",
@@ -334,6 +341,7 @@ const SETTINGS_KEYS: [&str; 12] = [
     "vcrun",
     "speakers",
     "skipped_sources",
+    "unverified_settings",
     "theme",
     "editor_panel",
     "editor_strip",
@@ -568,6 +576,18 @@ mod tests {
         assert_eq!(after.view, ViewPref::Favorites);
         assert_eq!(after.favorites, ["a".to_string()].into());
         assert_eq!(after.speakers, Prefs::default().speakers);
+    }
+
+    #[test]
+    fn the_unverified_switch_is_saved_and_reset() {
+        let t = tempfile::tempdir().unwrap();
+        let prefs = write(t.path(), "p.json", r#"{"favorites":["a"]}"#);
+        set_unverified_settings(&prefs, true).unwrap();
+        let after = Prefs::load_from(&prefs);
+        assert!(after.unverified_settings);
+        assert_eq!(after.favorites, ["a".to_string()].into());
+        reset_settings(&prefs).unwrap();
+        assert!(!Prefs::load_from(&prefs).unverified_settings);
     }
 
     #[test]

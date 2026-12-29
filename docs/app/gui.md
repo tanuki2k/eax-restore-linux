@@ -82,7 +82,7 @@ Steam, Heroic, Irori and Faugus have to be closed while the sound log changes. T
 | Install defaults | DSOAL and OpenAL Soft builds, DLL override, speakers and VC++ runtime for new installs |
 | Appearance | The colour theme. The default is Brass. |
 | Storage | What the app has downloaded, a button to clear it, and the log and settings folders |
-| Developer | Turns on [the Profile editor](profile-editor.md) |
+| Developer | Turns on [the Profile editor](profile-editor.md), or lets installs use game settings nobody has verified yet |
 | About | The version, release notes and the projects the app is built on |
 | Support | Ko-fi, PayPal and the project on GitHub |
 
