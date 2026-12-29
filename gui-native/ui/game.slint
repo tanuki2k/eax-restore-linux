@@ -632,7 +632,12 @@ component Kv inherits VerticalLayout {
                 font-weight: 500;
             }
         }
-        @children
+        // In line with the heading's words: the icon's 16px and the 8px gap after it.
+        VerticalLayout {
+            padding-left: 24px;
+            spacing: 6px;
+            @children
+        }
     }
 }
 
