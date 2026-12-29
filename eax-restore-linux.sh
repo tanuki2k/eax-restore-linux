@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # This file is only a pointer. The EAX Restore script is published as a release
-# asset, and this small script exists so a launcher or `curl` command saved from
-# 0.28.x (which fetched this file from the main branch) keeps working. It
-# downloads the latest release, checks it against the release's .sha256, and runs
-# it. New downloads should use the release link in the README instead.
+# asset. This one downloads the latest release, checks it against the release's
+# .sha256 and runs it. The README's short `curl` command fetches it, and so do
+# launchers and commands saved from 0.28.x.
 
 RELEASE_URL="https://github.com/tanuki2k/eax-restore-linux/releases/latest/download"
 

@@ -54,26 +54,18 @@ The app updates itself from a banner when a new version is out. The [app guide](
 The script does the same job in a terminal, and has its own version numbers. It needs `curl`, `unzip`, `file`, `grep`, `awk` and `jq`, plus `protontricks` for Steam games or `winetricks` and `wine` for GOG games. It offers to install what's missing on apt, pacman and dnf systems.
 
 ```bash
-curl -LO https://github.com/tanuki2k/eax-restore-linux/releases/latest/download/eax-restore-linux.sh
+curl -LO https://github.com/tanuki2k/eax-restore-linux/raw/main/eax-restore-linux.sh
 chmod +x eax-restore-linux.sh
 ./eax-restore-linux.sh
 ```
+
+This downloads a small launcher that fetches the latest release, checks it and runs it, so you need a connection each time.
 
 <img src="docs/images/script/main-menu.png" width="600" alt="The script in a terminal: it has found the tools it needs and shows its main menu, with choices to scan your game libraries, pick a folder, uninstall or open Tools">
 
 To try unreleased changes, there's an optional [development build of the script](https://github.com/tanuki2k/eax-restore-linux/releases/tag/nightly), built each night the code has changed. It's unsupported.
 
 The main menu scans your libraries for games, or takes a folder you choose. It asks everything first and changes nothing until you answer "Proceed?". [How it works](docs/script/how-it-works.md) goes through each step.
-
-<details>
-<summary>Checking your download</summary>
-
-```bash
-curl -LO https://github.com/tanuki2k/eax-restore-linux/releases/latest/download/eax-restore-linux.sh.sha256
-sha256sum -c eax-restore-linux.sh.sha256
-```
-
-</details>
 
 ### Steam Deck
 

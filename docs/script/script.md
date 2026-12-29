@@ -9,12 +9,12 @@
 You need `curl`, `unzip`, `file`, `grep`, `awk` and `jq`, plus `protontricks` for Steam games or `winetricks` and `wine` for GOG games. The script checks for them when it starts and offers to install what's missing on apt, pacman and dnf systems. On other distros it asks you to install them yourself, and on SteamOS it points you to Discover.
 
 ```bash
-curl -LO https://github.com/tanuki2k/eax-restore-linux/releases/latest/download/eax-restore-linux.sh
+curl -LO https://github.com/tanuki2k/eax-restore-linux/raw/main/eax-restore-linux.sh
 chmod +x eax-restore-linux.sh
 ./eax-restore-linux.sh
 ```
 
-`--help` and `--version` print and exit without starting anything. To check a download, get its `.sha256` from the same release and run `sha256sum -c eax-restore-linux.sh.sha256`.
+`--help` and `--version` print and exit without starting anything. The file you download is a small launcher. Each time you run it, it fetches the latest release, checks it against the release's `.sha256` and runs it, so you need a connection.
 
 ## Steam Deck
 

@@ -10,10 +10,10 @@ You need a game from the late 90s or early 2000s that used EAX, and a terminal. 
 
 ## 1. Get the script
 
-Download it from the latest release and make it executable:
+Download it and make it executable. This gets a small launcher that runs the latest release:
 
 ```bash
-curl -LO https://github.com/tanuki2k/eax-restore-linux/releases/latest/download/eax-restore-linux.sh
+curl -LO https://github.com/tanuki2k/eax-restore-linux/raw/main/eax-restore-linux.sh
 chmod +x eax-restore-linux.sh
 ```
 
