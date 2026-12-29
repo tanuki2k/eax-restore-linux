@@ -102,6 +102,55 @@ fn count_word(n: usize) -> String {
     }
 }
 
+/// The words a red card puts in bold.
+const BOLD: [&str; 4] = ["prefix", "Linux version", "Windows version", "update"];
+
+/// A card line as markdown, with [`BOLD`] marked. All punctuation is escaped, so a game's name, a path or
+/// the database's text is never read as markup.
+fn markdown(line: &str) -> String {
+    let mut out = String::new();
+    let mut rest = line;
+    let mut before = ' ';
+    'next: while let Some(c) = rest.chars().next() {
+        if !before.is_alphanumeric() {
+            for word in BOLD {
+                if let Some(after) = rest.strip_prefix(word) {
+                    if !after.starts_with(char::is_alphanumeric) {
+                        out.push_str(&format!("**{word}**"));
+                        rest = after;
+                        before = '*';
+                        continue 'next;
+                    }
+                }
+            }
+        }
+        if c.is_ascii_punctuation() {
+            out.push('\\');
+        }
+        out.push(c);
+        before = c;
+        rest = &rest[c.len_utf8()..];
+    }
+    out
+}
+
+/// A card line as the page draws it.
+pub fn line(tone: Tone, line: &str) -> crate::CardLine {
+    crate::CardLine {
+        text: rich(tone, line),
+        plain: line.into(),
+    }
+}
+
+fn rich(tone: Tone, line: &str) -> slint::StyledText {
+    if tone == Tone::Blocked {
+        if let Ok(text) = slint::StyledText::from_markdown(&markdown(line)) {
+            return text;
+        }
+    }
+    slint::StyledText::from_plain_text(line)
+}
+
 /// `rating` and `card_status` are the card's (`Meta`); `status` is `None` until the check has run.
 pub fn status_box(
     rating: i32,
@@ -275,6 +324,32 @@ pub fn known_issue(b: &Box, game: &GameDetail, on_rollback: bool) -> (String, St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_red_card_bolds_the_key_words_and_nothing_reads_as_markup() {
+        assert_eq!(
+            markdown("A prefix, not prefixes: the Windows version's update."),
+            r"A **prefix**\, not prefixes\: the **Windows version**\'s **update**\."
+        );
+        for line in ["1. A_*[b](c)* <u> # `d` & e\\", "- update"] {
+            let parsed = slint::StyledText::from_markdown(&markdown(line));
+            assert!(parsed.is_ok(), "{line}: {parsed:?}");
+        }
+        // Escaped text comes out as it went in.
+        let line = "Game_*1* [x] # <b>";
+        assert_eq!(
+            slint::StyledText::from_markdown(&markdown(line)).unwrap(),
+            slint::StyledText::from_plain_text(line)
+        );
+        assert_eq!(
+            rich(Tone::Ready, "update"),
+            slint::StyledText::from_plain_text("update")
+        );
+        assert_ne!(
+            rich(Tone::Blocked, "update"),
+            slint::StyledText::from_plain_text("update")
+        );
+    }
 
     fn game() -> GameDetail {
         GameDetail {

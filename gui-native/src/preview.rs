@@ -446,8 +446,11 @@ pub fn draw(a: &App) {
         p.set_box_tone(b.tone as i32);
         p.set_box_mark(b.mark.into());
         p.set_box_title(b.title.into());
-        p.set_box_lines(strings(b.text));
-        p.set_box_steps(strings(b.steps));
+        let rich = |v: Vec<String>| {
+            model(v.iter().map(|l| status_box::line(b.tone, l)).collect())
+        };
+        p.set_box_lines(rich(b.text));
+        p.set_box_steps(rich(b.steps));
         p.set_box_extra(b.extra.into());
         p.set_box_recheck(b.recheck);
         p.set_update(if state == State::Newer {

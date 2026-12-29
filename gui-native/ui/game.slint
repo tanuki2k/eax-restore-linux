@@ -676,6 +676,12 @@ component BoxActions inherits HorizontalLayout {
     }
 }
 
+// A status box line: as drawn, and plain for a screen reader.
+export struct CardLine {
+    text: styled-text,
+    plain: string,
+}
+
 // The status box: a mark, what the game's state is and what to do about it, the actions
 // that could change the answer, and under them the offer of newer builds. Tone: 0 none, 1 ready, 2 catch, 3 warn,
 // 4 blocked.
@@ -683,8 +689,8 @@ export component StatusBox inherits Rectangle {
     in property <int> tone;
     in property <string> mark;
     in property <string> title;
-    in property <[string]> lines;
-    in property <[string]> steps;
+    in property <[CardLine]> lines;
+    in property <[CardLine]> steps;
     in property <string> extra;
     in property <bool> recheck;
     in property <bool> busy;
@@ -751,11 +757,12 @@ export component StatusBox inherits Rectangle {
                     font-weight: 600;
                     wrap: word-wrap;
                 }
-                for line in root.lines: Text {
-                    text: line;
-                    color: Theme.mute;
-                    font-size: 14px;
-                    wrap: word-wrap;
+                for line in root.lines: StyledText {
+                    text: line.text;
+                    accessible-role: text;
+                    accessible-label: line.plain;
+                    default-color: Theme.mute;
+                    default-font-size: 14px;
                 }
                 if root.steps.length > 0: VerticalLayout {
                     spacing: 8px;
@@ -769,12 +776,13 @@ export component StatusBox inherits Rectangle {
                             font-size: 14px;
                             font-weight: 700;
                         }
-                        Text {
+                        StyledText {
                             horizontal-stretch: 1;
-                            text: step;
-                            color: Theme.text;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                            text: step.text;
+                            accessible-role: text;
+                            accessible-label: step.plain;
+                            default-color: Theme.text;
+                            default-font-size: 14px;
                         }
                     }
                 }
@@ -2408,8 +2416,8 @@ export component GamePage inherits Rectangle {
     in property <int> box-tone;
     in property <string> box-mark;
     in property <string> box-title;
-    in property <[string]> box-lines;
-    in property <[string]> box-steps;
+    in property <[CardLine]> box-lines;
+    in property <[CardLine]> box-steps;
     in property <string> box-extra;
     in property <bool> box-recheck;
     in property <bool> box-busy;

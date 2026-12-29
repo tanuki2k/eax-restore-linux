@@ -3501,13 +3501,15 @@ fn show_box(a: &App) {
         a.set_g_box_tone(b.tone as i32);
         a.set_g_box_mark(b.mark.into());
         a.set_g_box_title(b.title.into());
-        let list = |v: Vec<String>| {
+        let rich = |v: Vec<String>| {
             ModelRc::new(VecModel::from(
-                v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+                v.iter()
+                    .map(|l| status_box::line(b.tone, l))
+                    .collect::<Vec<_>>(),
             ))
         };
-        a.set_g_box_lines(list(b.text));
-        a.set_g_box_steps(list(b.steps));
+        a.set_g_box_lines(rich(b.text));
+        a.set_g_box_steps(rich(b.steps));
         a.set_g_box_extra(b.extra.into());
         a.set_g_box_recheck(b.recheck);
         // What the checks add to the page: the tabs that need them, their rows and the link to them.

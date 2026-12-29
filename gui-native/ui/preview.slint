@@ -1,7 +1,7 @@
 // The Profile editor's side panel: a strip of the editor's own controls, above the Library's page for the profile,
 // or the file as Save would write it. Rust fills the global (src/preview.rs).
 import { Theme, ScrollView, Segmented, Select, Card } from "common.slint";
-import { Hero, StatusBox, KnownIssue, TabBar, SettingList, AboutCard, SourcesCard, GameFactRow, GameTab, SettingItem, GamePatch, GameLink } from "game.slint";
+import { CardLine, Hero, StatusBox, KnownIssue, TabBar, SettingList, AboutCard, SourcesCard, GameFactRow, GameTab, SettingItem, GamePatch, GameLink } from "game.slint";
 
 // One coloured piece of a line of the file: 0 punctuation, 1 key, 2 string, 3 number, 4 true/false/null.
 export struct JsonPiece {
@@ -42,8 +42,8 @@ export global Preview {
     in property <int> box-tone;
     in property <string> box-mark;
     in property <string> box-title;
-    in property <[string]> box-lines;
-    in property <[string]> box-steps;
+    in property <[CardLine]> box-lines;
+    in property <[CardLine]> box-steps;
     in property <string> box-extra;
     in property <bool> box-recheck;
     in property <string> update;
