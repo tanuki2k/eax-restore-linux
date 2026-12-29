@@ -2306,7 +2306,7 @@ component Rail inherits Card {
                     background: Theme.line;
                 }
                 Rectangle {
-                    height: 40px;
+                    height: 32px;
                     opacity: l.enabled ? 1 : 0.45;
                     ta := TouchArea {
                         enabled: l.enabled;
@@ -2480,9 +2480,6 @@ export component GamePage inherits Rectangle {
     callback star-clicked();
     callback patch-clicked(int);
     callback source-clicked(int);
-
-    // The height that shows the whole rail (0 when the rail sits under the tabs instead), for the pop-up to size itself by.
-    in-out property <length> rail-height: 0px;
 
     VerticalLayout {
         HorizontalLayout {
@@ -2883,13 +2880,6 @@ export component GamePage inherits Rectangle {
             width: 320px + 28px;
             content-width: 320px + 28px;
             content-height: rl.preferred-height + 48px;
-            property <length> need: rl.preferred-height + 48px;
-            init => {
-                root.rail-height = self.need;
-            }
-            changed need => {
-                root.rail-height = self.need;
-            }
             rl := Rail {
                 x: 0px;
                 y: 24px;

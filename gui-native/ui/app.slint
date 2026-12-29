@@ -3913,18 +3913,9 @@ export component App inherits Window {
                     root.g-close();
                 }
                 width: min(1240px, root.width * 0.92);
-                // The game page sets the height (as tall as its rail, so the rail shows whole); the review, run and
-                // uninstall screens keep it, though the page behind them may reload.
-                property <length> held;
-                property <length> fit: root.g-view == 0 ? gp.rail-height : self.held;
-                // Both, as the rail may be measured before changes are tracked.
-                init => {
-                    self.held = gp.rail-height;
-                }
-                changed fit => {
-                    self.held = self.fit;
-                }
-                height: self.fit > 0px ? min(root.height * 0.96, max(self.fit, 480px)) : root.height * 0.9;
+                // One height for every screen in the pop-up: enough for the game page's whole rail with a two-line
+                // message under its buttons. A new rail row means raising it.
+                height: min(root.height * 0.96, 784px);
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2 + (1 - root.g-t) * (root.g-open ? 40px : 16px);
                 opacity: root.g-t;

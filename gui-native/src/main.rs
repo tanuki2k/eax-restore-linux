@@ -6258,7 +6258,7 @@ mod tests {
         }
         wait();
         // The field's dropdown should now be on screen: open it and take the next entry.
-        for y in (320..390).step_by(10) {
+        for y in (500..550).step_by(10) {
             click(780.0, y as f32);
             for key in [
                 slint::platform::Key::DownArrow,
