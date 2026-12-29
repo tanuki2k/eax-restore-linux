@@ -134,6 +134,8 @@ pub struct StatusDto {
     /// The library counts the fix as installed. An expansion covered by its
     /// base game's install has no record of its own, only this.
     pub enabled: bool,
+    /// The launcher still to be set up when the files are there for another one.
+    pub unfinished: Option<String>,
     /// What an installed fix put in, with versions when it recorded them.
     pub installed: Vec<String>,
     /// The newest builds, when swapping them in would change this install
@@ -242,7 +244,9 @@ pub fn of(
             Engine::OpenAlSoft => vec![openal],
         }
     });
+    let unfinished = p.facts.via.clone().filter(|_| p.unfinished);
     Ok(StatusDto {
+        unfinished,
         gate: p.gate.map(|g| match g {
             Gate::NoPrefix => "no_prefix",
             Gate::LinuxBuild => "linux_build",

@@ -171,6 +171,7 @@ pub fn status(c: &Copy, state: State) -> (status_box::Box, bool) {
     };
     let launcher = (c.key == "gog").then_some("heroic");
     let mut s = StatusDto {
+        unfinished: None,
         gate: None,
         gate_lines: Vec::new(),
         // Past the gate, a copy with a rollback is on that build.

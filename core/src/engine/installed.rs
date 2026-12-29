@@ -80,6 +80,51 @@ pub fn override_in_place(
         .then_some(OverrideKind::Registry)
 }
 
+/// True when the install in `game_dir` put its prefix files somewhere else and
+/// this launcher has no DLL override: a second launcher of the same folder.
+pub fn set_up_elsewhere(
+    game_dir: &Path,
+    launcher: Option<&super::launcher::target::Target>,
+    prefix: Option<&Path>,
+) -> bool {
+    let Some(prefix) = prefix else {
+        return launcher.is_some_and(|t| recorded_elsewhere(game_dir, t.launcher.label()));
+    };
+    if override_in_place(launcher, Some(prefix)).is_some() {
+        return false;
+    }
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let prefix = real(prefix);
+    let data = std::fs::read(manifest::path_in(game_dir)).unwrap_or_default();
+    let mut in_prefixes = data
+        .split(|&b| b == b'\n')
+        .filter(|l| l.starts_with(b"/") && l.windows(9).any(|w| w == b"/drive_c/"))
+        .map(|l| real(Path::new(OsStr::from_bytes(l))))
+        .peekable();
+    in_prefixes.peek().is_some() && !in_prefixes.any(|f| f.starts_with(&prefix))
+}
+
+/// True when the manifest records an override in other launchers' settings and
+/// none in this one's. Registry and hand-set installs record none, so they say
+/// nothing either way.
+pub fn recorded_elsewhere(game_dir: &Path, launcher: &str) -> bool {
+    // Bottles takes its override in the registry, which leaves no record.
+    let key = launcher.to_ascii_lowercase();
+    if key == "bottles" {
+        return false;
+    }
+    let data = std::fs::read(manifest::path_in(game_dir)).unwrap_or_default();
+    let mut others = data
+        .split(|&b| b == b'\n')
+        .filter_map(|l| {
+            l.strip_prefix(b"LAUNCHER:")
+                .or_else(|| l.strip_prefix(b"LAUNCHERENV:"))
+        })
+        .map(|l| l.split(|&b| b == b'\t').next().unwrap_or_default())
+        .peekable();
+    others.peek().is_some() && !others.any(|k| k == key.as_bytes())
+}
+
 /// The manifest lists only what an uninstall left because the player kept
 /// it (`LAUNCHER:`, `LAUNCHERENV:` and `CONFIG:` lines): DSOAL and OpenAL Soft
 /// are gone.

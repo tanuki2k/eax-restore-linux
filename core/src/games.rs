@@ -302,7 +302,34 @@ pub fn build_from(
             }),
         }
     }
+    unmark_other_launchers(&mut entries);
     entries
+}
+
+/// Two launchers' rows share a folder's files but not the override, so a row
+/// the install didn't set up isn't installed. Only when another row is, so a
+/// folder never loses its only mark.
+fn unmark_other_launchers(entries: &mut [Entry]) {
+    let elsewhere: Vec<bool> = entries
+        .iter()
+        .map(|e| match (e.status, e.via, &e.path) {
+            (Status::Installed, Some(via), Some(dir)) => {
+                crate::engine::installed::recorded_elsewhere(dir, via)
+            }
+            _ => false,
+        })
+        .collect();
+    for i in 0..entries.len() {
+        let set_up_beside = (0..entries.len()).any(|j| {
+            !elsewhere[j]
+                && entries[j].status == Status::Installed
+                && entries[j].path == entries[i].path
+        });
+        if elsewhere[i] && set_up_beside {
+            entries[i].status = Status::OnThisPc;
+            entries[i].engine = None;
+        }
+    }
 }
 
 /// What a game is starred under: its database id, else its folder.

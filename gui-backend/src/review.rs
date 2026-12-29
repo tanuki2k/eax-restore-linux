@@ -44,6 +44,8 @@ pub struct UninstallDto {
     pub replaced: Vec<String>,
     /// Other games using the same prefix, which keeps its files for now.
     pub shared_with: usize,
+    /// Every launcher that runs the game from this folder, when there's more than one.
+    pub also_in: Vec<String>,
     /// Only the choices that apply to this game.
     pub options: Vec<UninstallOptionDto>,
 }
@@ -117,6 +119,14 @@ pub fn queue_update_builds(sessions: &Sessions, key: &str) -> Result<(), String>
     })
 }
 
+fn also_in(p: &Panel, home: &Path) -> Vec<String> {
+    let all = eax_restore::library::launchers_of_dir(home, &p.facts.game_dir);
+    if all.len() < 2 {
+        return Vec::new();
+    }
+    all.into_iter().map(String::from).collect()
+}
+
 fn uninstall_dto(name: &str, v: &eax_restore::panel::UninstallView, home: &Path) -> UninstallDto {
     let tilde = |p: &Path| eax_restore::library::tilde(p, home);
     let s = &v.survey;
@@ -165,6 +175,7 @@ fn uninstall_dto(name: &str, v: &eax_restore::panel::UninstallView, home: &Path)
             .collect(),
         replaced: s.replaced.iter().map(|p| tilde(p)).collect(),
         shared_with: s.shared_with.len(),
+        also_in: Vec::new(),
         options,
     }
 }
@@ -179,7 +190,8 @@ pub fn review_uninstall(
             .panel
             .uninstall_view()
             .ok_or_else(|| format!("Couldn't find anything to remove from {}.", s.panel.name))?;
-        let out = uninstall_dto(&s.panel.name, &view, home);
+        let mut out = uninstall_dto(&s.panel.name, &view, home);
+        out.also_in = also_in(&s.panel, home);
         s.pending = Some(Pending::Uninstall(view));
         Ok(out)
     })
@@ -212,7 +224,9 @@ pub fn set_uninstall_option(
             "turn_off_sound_log" => v.turn_off_sound_log = on,
             _ => v.remove_vcrun = on,
         }
-        Ok(uninstall_dto(&s.panel.name, v, home))
+        let mut out = uninstall_dto(&s.panel.name, v, home);
+        out.also_in = also_in(&s.panel, home);
+        Ok(out)
     })
 }
 

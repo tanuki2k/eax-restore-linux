@@ -84,6 +84,7 @@ fn files(u: &UninstallDto) -> ModelRc<UninstallFile> {
 
 /// The review screen: what an uninstall would take out, or why that couldn't be read.
 pub fn un_data(name: &str, found: Result<&UninstallDto, &str>) -> UnData {
+    let title = name;
     let name: SharedString = name.into();
     match found {
         Err(why) => UnData {
@@ -97,11 +98,7 @@ pub fn un_data(name: &str, found: Result<&UninstallDto, &str>) -> UnData {
             state: 1,
             files: files(u),
             replaced: strs(u.replaced.clone()),
-            shared: if u.shared_with > 0 {
-                game_page::shared_text(u.shared_with).into()
-            } else {
-                "".into()
-            },
+            shared: game_page::uninstall_note(title, u).into(),
             options: model(
                 u.options
                     .iter()
@@ -396,11 +393,7 @@ fn sum_game(name: &str, via: &str, found: Result<UninstallDto, String>) -> SumGa
         Ok(u) => SumGame {
             files: files(&u),
             replaced: strs(u.replaced.clone()),
-            shared: if u.shared_with > 0 {
-                game_page::shared_text(u.shared_with).into()
-            } else {
-                "".into()
-            },
+            shared: game_page::uninstall_note(&row.name, &u).into(),
             choices: strs(
                 u.options
                     .iter()

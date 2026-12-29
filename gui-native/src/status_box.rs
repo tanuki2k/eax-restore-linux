@@ -169,6 +169,9 @@ pub fn status_box(
         Some(s) => s.enabled || !s.installed.is_empty(),
         None => card_status == ENABLED,
     };
+    // The files another launcher's install left don't make this one set up.
+    let unfinished = status.and_then(|s| s.unfinished.as_deref());
+    let installed = installed && unfinished.is_none();
 
     if !installed && rating == UNSUPPORTED {
         let mut b = make(Tone::None, "–", "No EAX to restore");
@@ -281,6 +284,17 @@ pub fn status_box(
         b.text = text;
         return b;
     }
+    if let Some(launcher) = unfinished {
+        let mut b = ready(
+            Tone::Catch,
+            "!",
+            format!("Files installed, but {launcher} isn't set up yet"),
+        );
+        b.text = vec![format!(
+            "The EAX files are already in {name}'s folder. Restore EAX to set up {launcher} too."
+        )];
+        return b;
+    }
     if rating == PLAYABLE {
         let mut b = ready(Tone::Catch, "!", "Ready to install, with a catch".into());
         b.text = problem;
@@ -360,6 +374,7 @@ mod tests {
 
     fn status() -> StatusDto {
         StatusDto {
+            unfinished: None,
             gate: None,
             gate_lines: vec![],
             on_rollback_build: false,
@@ -590,5 +605,20 @@ mod tests {
             known_issue(&warn, &rollback, false),
             ("No music.".into(), "".into())
         );
+    }
+
+    #[test]
+    fn files_from_another_launcher_say_this_one_still_needs_setting_up() {
+        for rating in [0, PLAYABLE] {
+            let mut s = status();
+            s.enabled = true;
+            s.unfinished = Some("Heroic".into());
+            let b = status_box(rating, ENABLED, &game(), Some(&s), None);
+            assert_eq!(
+                b.title, "Files installed, but Heroic isn't set up yet",
+                "{rating}"
+            );
+            assert!(!b.says_problem);
+        }
     }
 }

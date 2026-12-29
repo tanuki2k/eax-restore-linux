@@ -3360,6 +3360,10 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
             "Install isn't available until this is sorted out.".to_string()
         }
         (None, true) => String::new(),
+        (Some(Ok(s)), true) => s
+            .launcher
+            .as_deref()
+            .map_or_else(String::new, game_page::setting_up_text),
         _ => message.clone(),
     };
     a.set_g_rail_loading(loading && g.long);

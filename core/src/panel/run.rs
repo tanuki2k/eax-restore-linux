@@ -296,7 +296,12 @@ pub fn start(
     let name = game
         .as_ref()
         .map_or_else(|| facts.game_dir.display().to_string(), |g| g.name.clone());
-    let what = format!("{} {name}", run_label(&jobs));
+    // The card picked, beside the launcher the summary says was used.
+    let card = facts
+        .via
+        .as_ref()
+        .map_or_else(String::new, |v| format!(" ({v} card)"));
+    let what = format!("{} {name}{card}", run_label(&jobs));
     std::thread::spawn(move || {
         let out = Out {
             tx,

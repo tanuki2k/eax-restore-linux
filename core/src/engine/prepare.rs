@@ -22,6 +22,11 @@ use std::path::{Path, PathBuf};
 /// What's known about the game before anything is installed.
 #[derive(Debug, Clone)]
 pub struct Facts {
+    /// The launcher the game is set up through, kept so a re-read can't pick another.
+    pub via: Option<String>,
+    /// The launchers to choose between, when more than one has the folder and
+    /// none was named.
+    pub shared: Vec<&'static str>,
     /// The exe folder.
     pub game_dir: PathBuf,
     pub install_root: PathBuf,
@@ -193,9 +198,20 @@ pub fn gather_via(
     );
     // A row names its launcher; a folder typed by hand has none, so ask what
     // the launchers record for it. Everything below branches on the name.
-    let launcher = launcher.or_else(|| crate::library::launcher_of_dir(home, game_dir));
+    // With two that have it, picking one would write to it unasked.
+    let mut shared = Vec::new();
+    let launcher = launcher.or_else(|| {
+        let known = crate::library::launchers_of_dir(home, game_dir);
+        if known.len() > 1 {
+            shared = known.clone();
+        }
+        known.first().copied()
+    });
     let steam = launcher == Some("Steam");
     let mut f = Facts {
+        // Not the guess: a re-read would take it for a choice.
+        via: launcher.filter(|_| shared.is_empty()).map(String::from),
+        shared,
         game_dir: game_dir.to_path_buf(),
         install_root: install_root.clone(),
         identified: identified.clone(),

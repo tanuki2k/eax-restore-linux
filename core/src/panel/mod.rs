@@ -278,6 +278,9 @@ pub struct Panel {
     /// DLL override, or game settings): shown as not installed, with
     /// Uninstall still there to take the rest out.
     pub kept: Option<Installed>,
+    /// The files are in the game's folder, but this launcher isn't set up to
+    /// load them: another one's install put them there.
+    pub unfinished: bool,
     /// A Linux build or a missing prefix: there's nothing to choose yet.
     pub problem: Option<String>,
     /// The page has nothing to choose yet, so the window says why
@@ -373,8 +376,16 @@ impl Panel {
             launcher_exe.as_deref(),
         );
         let facts = prepare::gather_via(&dir, game.as_ref(), home, &pt, launcher);
-        let (installed, kept) = match Installed::read(&facts.game_dir, home) {
-            Some(i) if i.only_kept => (None, Some(i)),
+        let read = Installed::read(&facts.game_dir, home);
+        // The files are shared by every launcher of the folder; the override isn't.
+        let unfinished = read.as_ref().is_some_and(|i| !i.only_kept)
+            && crate::engine::installed::set_up_elsewhere(
+                &facts.game_dir,
+                facts.launcher.as_ref(),
+                facts.prefix.as_deref(),
+            );
+        let (installed, kept) = match read {
+            Some(i) if i.only_kept || unfinished => (None, Some(i)),
             other => (other, None),
         };
         let name = game
@@ -386,6 +397,7 @@ impl Panel {
             game,
             installed,
             kept,
+            unfinished,
             problem: None,
             gate: None,
             sections: Vec::new(),
@@ -759,7 +771,12 @@ impl Panel {
         let f = &self.facts;
         let name = &self.name;
         self.gate = None;
-        self.problem = if f.linux_build && self.installed.is_none() {
+        self.problem = if !f.shared.is_empty() {
+            Some(format!(
+                "{name} is set up in {}, so start the install from the card for the launcher you play it in.",
+                f.shared.join(" and ")
+            ))
+        } else if f.linux_build && self.installed.is_none() {
             self.gate = Some(Gate::LinuxBuild);
             Some(format!("{name} is installed as its Linux version, so EAX can't be restored on it. Switch it to the Windows version in its launcher, then check again."))
         } else if let Some(why) = crate::checks::unwritable_problem(f, &self.home, "check again")
@@ -1753,13 +1770,14 @@ impl Panel {
     pub fn reload(&mut self) {
         // The build lists are looked up again only if they never arrived.
         let look_up = self.build_info.is_none() && self.builds_rx.is_some();
-        let mut fresh = Panel::open_with(
+        let mut fresh = Panel::open_via(
             &self.name,
             &self.facts.game_dir,
             self.game.clone(),
             &self.home,
             self.prefs.clone(),
             look_up,
+            self.facts.via.as_deref(),
         );
         if let Some(info) = self.build_info.take() {
             fresh.set_build_info(info);

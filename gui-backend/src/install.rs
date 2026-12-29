@@ -80,6 +80,8 @@ pub struct SettingRowDto {
 pub struct SetupDto {
     pub key: String,
     pub name: String,
+    /// The launcher an install would set up.
+    pub launcher: Option<String>,
     pub installed: bool,
     /// Why there's nothing to choose yet, in the engine's own words.
     pub gate: Option<Vec<String>>,
@@ -154,6 +156,7 @@ fn setup(key: &str, p: &mut Panel) -> SetupDto {
         key: key.to_string(),
         name: p.name.clone(),
         installed: p.installed.is_some(),
+        launcher: p.facts.via.clone(),
         sound_log: p.has_sound_log_target().then_some(p.sound_log_want),
         sound_log_levels: p.has_sound_log_target() && p.sound_log_has_levels(),
         sound_log_level: match p.sound_log_level_staged() {
@@ -360,6 +363,8 @@ pub fn launcher_games(
 /// What a folder the player picked turned out to be.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+// Returned once per folder picked, so its size costs nothing.
+#[allow(clippy::large_enum_variant)]
 pub enum OpenedFolder {
     /// It belongs to a game the libraries already list: open that game's page.
     Listed { key: String },
@@ -528,7 +533,13 @@ pub fn close_install(sessions: &Sessions, key: &str) {
 mod tests {
     use super::*;
     use crate::testing::*;
+    use eax_restore::engine::builds::{Build, Cache, Net};
+    use eax_restore::engine::install::{self, Engine, InstallHost, Vcrun};
     use eax_restore::engine::launcher::target::{Launcher, Target};
+    use eax_restore::engine::manifest::Companion;
+    use eax_restore::engine::uninstall::{self, RegistryWork, UninstallHost};
+    use eax_restore::panel::Job;
+    use std::collections::BTreeSet;
     use std::fs;
 
     fn row<'a>(s: &'a SetupDto, kind: &str) -> &'a RowDto {
@@ -952,5 +963,244 @@ mod tests {
         );
         fs::rename(&moved, &prefix).unwrap();
         assert!(check_again(&ss, &key).unwrap().gate.is_none());
+    }
+
+    /// One folder, side-loaded into Heroic and added to Steam: a card for each.
+    fn two_launchers() -> (crate::testing::World, std::path::PathBuf) {
+        let w = world_with(
+            r#"{"games":[{"id":"both","name":"Both","exe":"game.exe",
+                "marker_files":["game.exe"],"eax":{"api":"directsound3d"},"non_store":{}}]}"#,
+        );
+        let dir = folder(&w, "Both");
+        let pfx = w.home.join("Games/Heroic/Prefixes/Both");
+        std::fs::create_dir_all(pfx.join("drive_c/windows/syswow64")).unwrap();
+        touch(
+            &w.home.join(".config/heroic/sideload_apps/library.json"),
+            &serde_json::json!({"games": [{"app_name": "h1", "title": "Both",
+                "install": {"executable": dir.join("game.exe"), "platform": "windows"},
+                "folder_name": dir}]})
+            .to_string(),
+        );
+        touch(
+            &w.home.join(".config/heroic/GamesConfig/h1.json"),
+            &format!(
+                "{{\n  \"h1\": {{\n    \"winePrefix\": \"{}\"\n  }}\n}}\n",
+                pfx.display()
+            ),
+        );
+        // The shortcut's appid is the four bytes below, 3699376141.
+        std::fs::create_dir_all(
+            w.home
+                .join(".local/share/Steam/steamapps/compatdata/3699376141/pfx/drive_c"),
+        )
+        .unwrap();
+        let mut vdf =
+            b"\0shortcuts\0\x000\0\x02appid\0\x0d\x00\x80\xdc\x01AppName\0Both\0\x01Exe\0".to_vec();
+        vdf.extend(dir.join("game.exe").display().to_string().bytes());
+        vdf.extend(b"\0\x08\x08\x08");
+        let file = w
+            .home
+            .join(".local/share/Steam/userdata/1/config/shortcuts.vdf");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, vdf).unwrap();
+        (w, dir)
+    }
+
+    fn card_key(w: &crate::testing::World, via: &str) -> String {
+        state::entries(&w.home, Some(&w.db))
+            .unwrap()
+            .iter()
+            .map(|e| model::card(e, &BTreeSet::new(), None, None))
+            .find(|c| c.via.as_deref() == Some(via))
+            .unwrap_or_else(|| panic!("no {via} card"))
+            .key
+    }
+
+    fn launcher_of_session(ss: &Sessions, key: &str) -> Option<Launcher> {
+        with_session(ss, key, |s| {
+            Ok(s.panel.facts.launcher.as_ref().map(|t| t.launcher))
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn each_card_of_a_game_in_two_launchers_stays_with_its_launcher() {
+        let (w, _) = two_launchers();
+        let ss = sessions();
+        for (via, launcher) in [("Heroic", Launcher::Heroic), ("Steam", Launcher::Steam)] {
+            let key = card_key(&w, via);
+            open_install(&w.home, Some(&w.db), Prefs::default(), offline(), &ss, &key).unwrap();
+            assert_eq!(launcher_of_session(&ss, &key), Some(launcher), "opened");
+            check_again(&ss, &key).unwrap();
+            assert_eq!(
+                launcher_of_session(&ss, &key),
+                Some(launcher),
+                "checked again"
+            );
+        }
+    }
+
+    #[test]
+    fn a_second_launcher_is_not_set_up_by_the_firsts_install() {
+        let (w, dir) = two_launchers();
+        let steam = w
+            .home
+            .join(".local/share/Steam/steamapps/compatdata/3699376141/pfx");
+        let dll = steam.join("drive_c/windows/syswow64/dsound.dll");
+        touch(&dll, "DSOAL");
+        touch(
+            &dir.join(eax_restore::engine::manifest::FILE_NAME),
+            &format!(
+                "{}\n{}/dsound.dll\n{}\nLAUNCHER:steam\tf\t1\t__ABSENT__\tx\n",
+                eax_restore::engine::manifest::HEADER,
+                dir.display(),
+                dll.display()
+            ),
+        );
+        let ss = sessions();
+        for (via, installed) in [("Steam", true), ("Heroic", false)] {
+            let key = card_key(&w, via);
+            let dto =
+                open_install(&w.home, Some(&w.db), Prefs::default(), offline(), &ss, &key).unwrap();
+            assert_eq!(dto.installed, installed, "{via}");
+            assert_eq!(dto.launcher.as_deref(), Some(via));
+            let row = state::entries(&w.home, Some(&w.db)).unwrap();
+            let row = row.iter().find(|e| e.via == Some(via)).unwrap();
+            assert_eq!(
+                row.status == eax_restore::games::Status::Installed,
+                installed,
+                "{via} in the library"
+            );
+            let status =
+                crate::status::status(&w.home, Some(&w.db), Prefs::default(), &key).unwrap();
+            assert_eq!(
+                status.unfinished.as_deref(),
+                (!installed).then_some(via),
+                "{via}"
+            );
+            // Either card can still take the shared files out, and says what that does.
+            let un = crate::review::review_uninstall(&ss, &key, &w.home).unwrap();
+            assert_eq!(un.also_in, ["Steam", "Heroic"], "{via}");
+        }
+    }
+
+    #[test]
+    fn a_folder_in_two_launchers_is_not_set_up_unless_one_is_named() {
+        let (w, dir) = two_launchers();
+        let mut panel = Panel::open_via("Both", &dir, None, &w.home, Prefs::default(), false, None);
+        assert_eq!(
+            panel.problem.as_deref(),
+            Some("Both is set up in Steam and Heroic, so start the install from the card for the launcher you play it in.")
+        );
+        // A guess is never remembered: reading it again still refuses.
+        panel.reload();
+        assert_eq!(
+            panel.problem.as_deref(),
+            Some("Both is set up in Steam and Heroic, so start the install from the card for the launcher you play it in.")
+        );
+    }
+
+    struct Quiet;
+    impl eax_restore::engine::apply::Host for Quiet {
+        fn game_running(&mut self) -> bool {
+            false
+        }
+        fn registry_quiet(&mut self) -> bool {
+            true
+        }
+    }
+    struct Offline;
+    impl Net for Offline {
+        fn reachable(&mut self) -> bool {
+            false
+        }
+        fn get(&mut self, _: &str) -> String {
+            String::new()
+        }
+        fn location(&mut self, _: &str) -> String {
+            String::new()
+        }
+        fn download(&mut self, _: &str, _: &std::path::Path) -> bool {
+            false
+        }
+    }
+    impl InstallHost for Quiet {
+        fn launcher_closed(&mut self, _: &Target) -> bool {
+            true
+        }
+        fn net(&mut self) -> &mut dyn Net {
+            Box::leak(Box::new(Offline))
+        }
+    }
+    impl UninstallHost for Quiet {
+        fn launcher_closed(&mut self, _: &Target) -> bool {
+            true
+        }
+        fn remove_registry(&mut self, _: &RegistryWork) -> bool {
+            true
+        }
+        fn remove_vcrun(&mut self) {}
+        fn remove_eax_unified(&mut self) -> bool {
+            true
+        }
+        fn clean_companion(&mut self, _: &Companion, _: bool) {}
+    }
+
+    #[test]
+    fn installing_through_the_second_launcher_sets_it_up_and_uninstalling_clears_both() {
+        let (w, dir) = two_launchers();
+        let cache = Cache::new(&w.home);
+        touch(
+            &cache.dsoal_build("r693").join("DSOAL/Win32/dsound.dll"),
+            "DSOAL",
+        );
+        touch(
+            &cache.openal_build("1.25.2").join("bin/Win32/soft_oal.dll"),
+            "OpenAL Soft",
+        );
+        let ss = sessions();
+        let manifest = dir.join(eax_restore::engine::manifest::FILE_NAME);
+        let record = || std::fs::read_to_string(&manifest).unwrap_or_default();
+        let heroic = w.home.join(".config/heroic/GamesConfig/h1.json");
+        let shortcuts = w
+            .home
+            .join(".local/share/Steam/userdata/1/config/shortcuts.vdf");
+        let steam_override =
+            || String::from_utf8_lossy(&std::fs::read(&shortcuts).unwrap()).contains("dsound=n,b");
+        let heroic_override = || {
+            std::fs::read_to_string(&heroic)
+                .unwrap()
+                .contains("dsound=n,b")
+        };
+        // Through Steam first, then through Heroic over the top.
+        for via in ["Steam", "Heroic"] {
+            let key = card_key(&w, via);
+            open_install(&w.home, Some(&w.db), Prefs::default(), offline(), &ss, &key).unwrap();
+            let mut plan = with_session(&ss, &key, |s| Ok(s.panel.plan())).unwrap();
+            plan.engine = Engine::Dsoal;
+            plan.arch = 32;
+            plan.vcrun = Vcrun::Skip;
+            plan.dsoal_build = Build::Exact("r693".into());
+            plan.openal_build = Build::Exact("1.25.2".into());
+            if let Some(p) = &mut plan.prefix {
+                p.runner = None;
+            }
+            let installer = eax_restore::engine::eax_unified::Installer::for_branch("main");
+            let r = install::execute(&plan, &cache, &installer, &mut Quiet);
+            assert!(r.failures.is_empty(), "{via}: {:?}", r.failures);
+        }
+        assert!(record().contains("LAUNCHER:steam"), "{}", record());
+        assert!(record().contains("LAUNCHER:heroic"), "{}", record());
+        assert!(steam_override() && heroic_override());
+
+        let key = card_key(&w, "Heroic");
+        open_install(&w.home, Some(&w.db), Prefs::default(), offline(), &ss, &key).unwrap();
+        let job = with_session(&ss, &key, |s| Ok(s.panel.uninstall_view().unwrap().job())).unwrap();
+        let Job::Uninstall { survey, choices } = job else {
+            panic!("not an uninstall job");
+        };
+        uninstall::execute(&survey, &choices, &mut Quiet, "now");
+        assert!(!dir.join("dsound.dll").exists());
+        assert!(!steam_override() && !heroic_override());
     }
 }

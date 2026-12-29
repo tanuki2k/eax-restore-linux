@@ -243,6 +243,31 @@ pub fn shared_text(n: usize) -> String {
     }
 }
 
+/// The line under the rail's button: which launcher the install will change.
+pub fn setting_up_text(launcher: &str) -> String {
+    format!("Setting up for {launcher}. Nothing changes until you review it.")
+}
+
+/// The uninstall's notes on what else it touches; empty when it touches nothing else.
+pub fn uninstall_note(name: &str, u: &eax_restore_gui_backend::review::UninstallDto) -> String {
+    let mut notes = Vec::new();
+    if let Some((last, rest)) = u.also_in.split_last() {
+        let from = if rest.len() == 1 {
+            "both"
+        } else {
+            "all of them"
+        };
+        notes.push(format!(
+            "{} and {last} share {name}'s folder, so uninstalling removes EAX from {from}.",
+            rest.join(", ")
+        ));
+    }
+    if u.shared_with > 0 {
+        notes.push(shared_text(u.shared_with));
+    }
+    notes.join("\n")
+}
+
 /// Whether the rail's button can open the review: the install is known, nothing stops it (the status box isn't
 /// blocked either), and an installed game has a change to apply.
 pub fn can_review(s: Option<&SetupDto>, box_blocked: bool) -> bool {
@@ -426,6 +451,7 @@ mod tests {
 
     fn dto(checks: &[(&'static str, &str, &str)]) -> StatusDto {
         StatusDto {
+            unfinished: None,
             gate: None,
             gate_lines: vec![],
             on_rollback_build: false,
@@ -532,6 +558,7 @@ mod tests {
     fn setup(rows: Vec<(&str, usize, usize, bool)>) -> SetupDto {
         use crate::backend::install::{OptionDto, RowDto, SectionDto};
         SetupDto {
+            launcher: None,
             key: "k".into(),
             name: "G".into(),
             installed: false,
@@ -751,5 +778,32 @@ mod tests {
         // A row the list doesn't know is kept, after the others.
         let odd = rail_rows(Some(&setup(vec![("Brand new", 0, 0, false)])), false);
         assert_eq!((odd.len(), odd[15].title.as_str()), (16, "Brand new"));
+    }
+}
+
+#[cfg(test)]
+mod shared_folder_tests {
+    use super::*;
+
+    #[test]
+    fn the_uninstall_note_names_every_launcher_that_shares_the_folder() {
+        let mut u = eax_restore_gui_backend::review::UninstallDto {
+            files: vec![],
+            replaced: vec![],
+            shared_with: 0,
+            also_in: vec![],
+            options: vec![],
+        };
+        assert_eq!(uninstall_note("Deus Ex", &u), "");
+        u.also_in = vec!["Steam".into(), "Heroic".into()];
+        assert_eq!(
+            uninstall_note("Deus Ex", &u),
+            "Steam and Heroic share Deus Ex's folder, so uninstalling removes EAX from both."
+        );
+        u.also_in.push("Lutris".into());
+        assert_eq!(
+            uninstall_note("Deus Ex", &u),
+            "Steam, Heroic and Lutris share Deus Ex's folder, so uninstalling removes EAX from all of them."
+        );
     }
 }
