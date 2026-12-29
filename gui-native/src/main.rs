@@ -499,6 +499,15 @@ fn colour_half(buf: SharedPixelBuffer<Rgba8Pixel>, muted: bool) -> SharedPixelBu
     SharedPixelBuffer::clone_from_slice(&buf.as_bytes()[..half], buf.width(), buf.height() / 2)
 }
 
+/// Fits a picture inside `w` by `h`. Small art goes to the window as it is: one stretch there is smoother than
+/// resizing twice.
+fn shrink(img: image::DynamicImage, w: u32, h: u32) -> image::DynamicImage {
+    if img.width() <= w && img.height() <= h {
+        return img;
+    }
+    img.resize(w, h, image::imageops::FilterType::Triangle)
+}
+
 /// A cover at the card's size. A wide banner (all a game with no tall art has) is laid out as Steam lays out its own
 /// stand-ins: whole and near the top, with the gaps above and below smeared from its top and bottom fifths. The numbers
 /// were fitted against the covers in Steam's cache.
@@ -506,7 +515,7 @@ fn poster(img: image::DynamicImage) -> image::DynamicImage {
     use image::imageops::{self, FilterType};
     let (w, h) = THUMB;
     if img.width() <= img.height() {
-        return img.thumbnail(w, h);
+        return shrink(img, w, h);
     }
     let banner = img.resize(w, h, FilterType::Triangle).to_rgba8();
     let top = (h * 132 + 450) / 900;
@@ -1732,7 +1741,7 @@ fn cover_tiles(
     found
         .into_iter()
         .filter_map(|c| {
-            let img = open_image(&c.thumb)?.thumbnail(216, 324);
+            let img = shrink(open_image(&c.thumb)?, 216, 324);
             Some((cover_buffer(img, false), c.url))
         })
         .collect()
@@ -5516,6 +5525,16 @@ mod tests {
         assert_eq!(*card.get_pixel(142, 10), red);
         let (high, low) = (card.get_pixel(142, 200).0, card.get_pixel(142, 427).0);
         assert!(high[0] == 0 && high[2] > low[2] && low[2] > 80);
+    }
+
+    #[test]
+    fn a_small_cover_is_not_enlarged_and_a_large_one_is_shrunk() {
+        let size = |w, h| {
+            let img = super::poster(image::DynamicImage::new_rgb8(w, h));
+            (img.width(), img.height())
+        };
+        assert_eq!(size(171, 241), (171, 241));
+        assert_eq!(size(600, 900), (285, 428));
     }
 
     #[test]
