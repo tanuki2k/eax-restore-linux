@@ -2445,7 +2445,7 @@ mod tests {
         assert_eq!(tools.value, "curl, unzip missing");
         assert_eq!(
             p.problem.as_deref(),
-            Some("curl and unzip aren't installed, and restoring EAX needs them to download and unpack its files. Install them with your distro's package manager, then check again.")
+            Some("curl and unzip aren't installed, and restoring EAX needs them to download and unpack its files.\nInstall them with your distro's package manager, then check again.")
         );
         assert!(p.blocked());
     }

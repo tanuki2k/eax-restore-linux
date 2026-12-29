@@ -140,7 +140,7 @@ pub fn rollback_gate_lines(
 }
 
 pub fn no_prefix_line(name: &str) -> String {
-    format!("{name} doesn't have a Wine prefix yet. Please launch the game at least once, close it, and check again.")
+    format!("{name} doesn't have a Wine prefix yet.\nPlease launch the game at least once, close it, and check again.")
 }
 
 /// Why a Linux install blocks, and the way to the Windows one
@@ -200,9 +200,9 @@ pub fn unwritable_problem(facts: &Facts, home: &Path, again: &str) -> Option<Str
             "This NTFS drive is mounted without write access for your user.".to_string()
         }
         Some(m) if m.read_only => {
-            format!("This drive is mounted read-only. Remount it read-write, then {again}.")
+            format!("This drive is mounted read-only.\nRemount it read-write, then {again}.")
         }
-        _ => format!("Your user doesn't have permission to write there. Fix the folder's permissions, then {again}."),
+        _ => format!("Your user doesn't have permission to write there.\nFix the folder's permissions, then {again}."),
     };
     Some(format!(
         "{} can't be written to, so EAX can't be restored. {why}",
@@ -241,7 +241,7 @@ pub fn tools_problem(facts: &Facts, name: &str, again: &str) -> Option<String> {
         ("aren't", "them")
     };
     Some(format!(
-        "{} {verb} installed, and restoring EAX needs {it} to {}. Install {it} with your distro's package manager, then {again}.",
+        "{} {verb} installed, and restoring EAX needs {it} to {}.\nInstall {it} with your distro's package manager, then {again}.",
         join(&names),
         join(&uses)
     ))
@@ -333,12 +333,12 @@ mod tests {
         f.missing_tools = vec!["unzip"];
         assert_eq!(
             tools_problem(&f, "Thief", "try again").unwrap(),
-            "unzip isn't installed, and restoring EAX needs it to unpack its files. Install it with your distro's package manager, then try again."
+            "unzip isn't installed, and restoring EAX needs it to unpack its files.\nInstall it with your distro's package manager, then try again."
         );
         f.missing_tools = vec!["curl", "unzip", "winetricks"];
         assert_eq!(
             tools_problem(&f, "Thief", "try again").unwrap(),
-            "curl, unzip and winetricks aren't installed, and restoring EAX needs them to download and unpack its files and make changes in Thief's Wine prefix. Install them with your distro's package manager, then try again."
+            "curl, unzip and winetricks aren't installed, and restoring EAX needs them to download and unpack its files and make changes in Thief's Wine prefix.\nInstall them with your distro's package manager, then try again."
         );
     }
 

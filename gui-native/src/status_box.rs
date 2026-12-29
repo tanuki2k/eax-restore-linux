@@ -77,7 +77,7 @@ pub fn sentence(c: &Concern, game: &str) -> String {
         Concern::NoExe { exe } => format!("{exe} wasn't found in the game's folder."),
         Concern::NoWine => format!("Couldn't find a version of Wine to set up {game} with."),
         Concern::NoProtontricks => format!(
-            "protontricks isn't installed, and {game} needs it to make changes in its Proton prefix. Install protontricks, then check again."
+            "protontricks isn't installed, and {game} needs it to make changes in its Proton prefix.\nInstall protontricks, then check again."
         ),
         Concern::SharedPrefix => {
             "Other games use this Wine prefix too, so they'll get the same audio files.".into()
@@ -207,7 +207,6 @@ pub fn status_box(
                 if n > 1 { "are" } else { "is" }
             )];
         }
-        b.extra = game.fix.clone();
         return b;
     }
 
@@ -227,12 +226,13 @@ pub fn status_box(
             _ => format!("Roll {name} back before installing"),
         };
         let mut b = stopped(title);
+        let rest = paragraphs(rest);
         // A single follow-on sentence reads as text; a list of one isn't a list.
         if rest.len() > 1 {
-            b.text = first.into_iter().collect();
+            b.text = paragraphs(first);
             b.steps = rest;
         } else {
-            b.text = status.gate_lines.clone();
+            b.text = paragraphs(&status.gate_lines);
         }
         b.says_problem = gate == "not_rolled_back";
         return b;
@@ -240,17 +240,12 @@ pub fn status_box(
     if status.blocked {
         let mut b = stopped(format!("{name} isn't ready to install"));
         b.text = match &status.problem {
-            Some(p) => vec![p.clone()],
-            None => status.failures.iter().map(|c| sentence(c, name)).collect(),
+            Some(p) => paragraphs([p]),
+            None => paragraphs(status.failures.iter().map(|c| sentence(c, name))),
         };
         return b;
     }
 
-    let extra = if !game.fix.is_empty() && !game.rollback {
-        game.fix.clone()
-    } else {
-        String::new()
-    };
     let ready = |tone, mark, title: String| {
         let mut b = make(tone, mark, title);
         b.recheck = true;
@@ -284,24 +279,29 @@ pub fn status_box(
         };
         let mut b = ready(Tone::Warn, "!", title);
         b.text = text;
-        b.extra = extra;
         return b;
     }
     if rating == PLAYABLE {
         let mut b = ready(Tone::Catch, "!", "Ready to install, with a catch".into());
         b.text = problem;
-        b.extra = extra;
+        if !game.rollback {
+            b.extra = game.fix.clone();
+        }
         b.says_problem = true;
         return b;
     }
     let mut b = ready(Tone::Ready, "✓", "Ready to install".into());
     b.text = vec!["Everything the install needs was found.".into()];
-    if !extra.is_empty() {
-        b.text.extend(problem);
-    }
-    b.says_problem = !extra.is_empty();
-    b.extra = extra;
     b
+}
+
+/// Each line of a message as its own paragraph: a problem and its solution are
+/// written with a line break between them.
+fn paragraphs(messages: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<String> {
+    messages
+        .into_iter()
+        .flat_map(|m| m.as_ref().lines().map(str::to_string).collect::<Vec<_>>())
+        .collect()
 }
 
 /// The "Known issue" card's problem and extra steps: nothing when the box already
@@ -407,6 +407,39 @@ mod tests {
         // Without a note, the box makes one up.
         let b = status_box(UNSUPPORTED, 2, &game(), None, None);
         assert_eq!(b.text, ["Test has no EAX, so there's nothing to install."]);
+    }
+
+    #[test]
+    fn a_problem_and_its_solution_are_two_paragraphs() {
+        let mut s = status();
+        s.gate = Some("no_prefix");
+        s.gate_lines = vec![eax_restore::checks::no_prefix_line("Test")];
+        let b = status_box(0, 1, &game(), Some(&s), None);
+        assert_eq!(
+            b.text,
+            [
+                "Test doesn't have a Wine prefix yet.",
+                "Please launch the game at least once, close it, and check again."
+            ]
+        );
+        assert!(b.steps.is_empty());
+    }
+
+    #[test]
+    fn the_steps_stay_with_the_known_issue_unless_it_is_the_catch() {
+        let mut g = game();
+        g.problem = "A problem.".into();
+        g.fix = "Do a thing.".into();
+        let mut warned = status();
+        warned.warnings = vec![Concern::Ntfs];
+        for (card, s) in [(ENABLED, status()), (1, status()), (1, warned)] {
+            let b = status_box(0, card, &g, Some(&s), None);
+            assert_eq!(b.extra, "", "{}", b.title);
+            assert_eq!(
+                known_issue(&b, &g, false),
+                ("A problem.".into(), "Do a thing.".into())
+            );
+        }
     }
 
     #[test]
