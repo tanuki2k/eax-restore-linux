@@ -17,3 +17,7 @@ The wiki has short tutorials for a first install, with the app or the script, an
 ## The app and the script
 
 [EAX Restore](app/gui.md), the desktop app, and [the script](script/script.md) are released separately, each with its own version numbers. The next step for the app is testing it against more real installs. The script stays, and it keeps getting fixes. An earlier terminal app is no longer developed, and it's archived at [eax-restore-tui](https://github.com/tanuki2k/eax-restore-tui).
+
+## Controller support in the app
+
+The plan is to make [EAX Restore](app/gui.md) usable with a controller, so you can browse your games, restore EAX and uninstall it without a mouse or keyboard. This is mainly to improve Steam Deck support.
