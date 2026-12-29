@@ -1,4 +1,6 @@
-# Your first install
+# Your first install with the script
+
+*About the script.*
 
 This walks you through restoring EAX sound in one old game and then taking the fix out again. EAX is the set of reverb and 3D positioning effects those games used on Creative sound cards. The example is a Steam game, and a game from Heroic, Irori, Lutris, Bottles or Faugus goes the same way.
 
@@ -29,7 +31,7 @@ The script first checks that your tools are there: `curl`, `unzip`, `file`, `gre
 
 The main menu asks what you want to do. Press `S` to scan your game libraries (Steam, Heroic, Irori, Lutris, Bottles and Faugus), and the script lists the games it recognises. Pick yours by number. If it isn't listed, press `M` and type the path to the folder that holds the game's `.exe`. The script then guesses the audio API from the game's files, and asks you if it can't tell.
 
-For a game in the database, the script prints its profile before it asks anything else. It shows which EAX versions the game supports, which audio API it uses, and anything you should know about it. Read it, because it tells you what the install is going to do. [Library scanning](../script/library-scanning.md) explains what the profile contains.
+For a game in the database, the script prints its profile before it asks anything else. It shows which EAX versions the game supports, which audio API it uses, and anything you should know about it. Read it, because it tells you what the install is going to do. [Library scanning](library-scanning.md) explains what the profile contains.
 
 ## 4. Answer the questions
 
@@ -41,7 +43,7 @@ The script asks a series of questions and changes nothing yet.
 * Where to put the DLL override, the setting that tells Wine to load the new sound files instead of the game's own. The default is the game's Steam launch options, Heroic environment variables, Faugus launch arguments, Lutris DLL overrides or Irori DLL overrides, where you can see it and undo it.
 * Which of the game's own settings to change. The script shows each file, the current value and the new one, and asks first.
 
-[How it works](../script/how-it-works.md) covers each of these in detail.
+[How it works](how-it-works.md) covers each of these in detail.
 
 ## 5. Let it run
 
@@ -51,7 +53,7 @@ When it finishes, it lists any steps you still have to do yourself, such as swit
 
 ## 6. Check it worked
 
-Start the game and open its audio options. Look for the EAX or hardware 3D sound choices. With the fix in place you can pick them. If you can't, [Troubleshooting](../script/troubleshooting.md) explains how to find the run log and how to turn on DSOAL's own log. DSOAL is the part that handles the game's 3D sound.
+Start the game and open its audio options. Look for the EAX or hardware 3D sound choices. With the fix in place you can pick them. If you can't, [Troubleshooting](../shared/troubleshooting.md) explains how to find the run log and how to turn on DSOAL's own log. DSOAL is the part that handles the game's 3D sound.
 
 ## 7. Undo it
 
@@ -59,6 +61,6 @@ Run the script again and press `U`. Pick the game, and the script lists what it 
 
 ## Where to go next
 
-* [Environment variables](../script/environment-variables.md) for repeat runs and scripting.
-* The Tools menu, described in [How it works](../script/how-it-works.md#tools), changes a game's settings or speakers without reinstalling.
-* If your game isn't in the database, the [Add a game tutorial](add-a-game.md) shows how to add it.
+* [Environment variables](environment-variables.md) for repeat runs and scripting.
+* The Tools menu, described in [How it works](how-it-works.md#tools), changes a game's settings or speakers without reinstalling.
+* If your game isn't in the database, the [Add a game tutorial](../database/add-a-game.md) shows how to add it.

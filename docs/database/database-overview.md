@@ -1,5 +1,7 @@
 # The game database
 
+*About both the app and the script.*
+
 The game database is the list of games the script knows about. Each entry records which audio API a game uses, which EAX versions it supports, where its config files are and which of its settings the script can change for you. The script reads it to recognise games in your library, to show a game's profile, and to offer the Game settings step during an install.
 
 ## How it's stored
@@ -39,6 +41,6 @@ The script downloads `game-database.json` on every run, so a fix to a game's ent
 ## Where to go next
 
 * [Library scanning](../script/library-scanning.md) shows what the script does with an entry.
-* The [Add a game tutorial](../tutorials/add-a-game.md) walks through writing one.
+* The [Add a game tutorial](add-a-game.md) walks through writing one.
 * [Contributing a game](contributing.md) has the rules for pull requests.
 * The [game file reference](game-file-reference.md) lists every field.

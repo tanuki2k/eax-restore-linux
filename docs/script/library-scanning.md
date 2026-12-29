@@ -1,5 +1,7 @@
 # Library scanning and the game database
 
+*About the script.*
+
 When you start an install, the script can scan your game libraries for games it recognises. You pick one from the list instead of hunting for its folder.
 
 What it recognises comes from the [game database](../database/database-overview.md), a community-maintained list the script downloads on every run.
@@ -62,4 +64,4 @@ The scanner can't see a game that no launcher knows about, because there's no li
 
 ## Adding or fixing a game
 
-The [Add a game tutorial](../tutorials/add-a-game.md) walks through it, and [Contributing a game](../database/contributing.md) has the rules.
+The [Add a game tutorial](../database/add-a-game.md) walks through it, and [Contributing a game](../database/contributing.md) has the rules.

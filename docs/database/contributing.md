@@ -10,7 +10,7 @@ Set `compatibility` only after you've played the game with the fix on a real ins
 
 ## Adding a game
 
-The quickest route is the [profile editor](profile-editor.md) in the desktop app. It edits a game file through forms, so there's no JSON to type.
+The quickest route is the [profile editor](../app/profile-editor.md) in the desktop app. It edits a game file through forms, so there's no JSON to type.
 
 Check every store ID against the store's own page before you open a PR.
 

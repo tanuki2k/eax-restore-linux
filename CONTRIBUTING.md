@@ -11,7 +11,7 @@ This is a hobby project: a Bash script, a desktop app and a database of games. C
 
 ## Reporting bugs
 
-[Open an issue](../../issues/new) and tell me whether you used the script or the desktop app, which game and launcher it was, what went wrong and the exact error message if there was one. If you used the script, paste the relevant part of its output. The log file helps even more. For the script, [Troubleshooting](docs/script/troubleshooting.md) says where it is. For the app, open **Settings**, choose **Advanced** and open the install logs folder.
+[Open an issue](../../issues/new) and tell me whether you used the script or the desktop app, which game and launcher it was, what went wrong and the exact error message if there was one. If you used the script, paste the relevant part of its output. The log file helps even more. For the script, [Troubleshooting](docs/shared/troubleshooting.md) says where it is. For the app, open **Settings**, choose **Storage** and open the install logs folder.
 
 ## Suggesting enhancements
 
@@ -29,7 +29,7 @@ Open an issue and describe what you were trying to do. If it only matters for on
 
 ## Adding or fixing a game
 
-Game profiles are the JSON files under `data/games/` and `data/drafts/`. [Contributing a game](docs/database/contributing.md) covers the workflow, and the [game file reference](docs/database/game-file-reference.md) describes every field. You can also use the [profile editor](docs/database/profile-editor.md) in the desktop app.
+Game profiles are the JSON files under `data/games/` and `data/drafts/`. [Contributing a game](docs/database/contributing.md) covers the workflow, and the [game file reference](docs/database/game-file-reference.md) describes every field. You can also use the [profile editor](docs/app/profile-editor.md) in the desktop app.
 
 A new entry starts with no `compatibility`, which means Unknown. Before rating one, check each store ID against the store's own page. The editor marks IDs it found on your install as `local_install_verified`, but that only means they were seen locally.
 

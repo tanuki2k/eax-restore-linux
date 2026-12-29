@@ -4,11 +4,13 @@
 
 **Bring back EAX and DirectSound3D audio in classic Windows games on Steam/Proton, and on GOG through Heroic, Lutris, Bottles, Faugus or Irori.**
 
-[![Latest release](https://img.shields.io/github/v/release/tanuki2k/eax-restore-linux?label=release)](https://github.com/tanuki2k/eax-restore-linux/releases/latest)
+[![App release](https://img.shields.io/github/v/release/tanuki2k/eax-restore-linux?filter=gui-v*&label=app)](https://github.com/tanuki2k/eax-restore-linux/releases)
+[![Script release](https://img.shields.io/github/v/release/tanuki2k/eax-restore-linux?filter=v*&label=script)](https://github.com/tanuki2k/eax-restore-linux/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/tanuki2k/eax-restore-linux)](LICENSE)
-[![Dev build](https://img.shields.io/badge/dev%20build-pre--release-orange)](https://github.com/tanuki2k/eax-restore-linux/releases/tag/nightly)
 
-[What it does](#what-it-does) · [Install](#install) · [Desktop app](#eax-restore-the-desktop-app) · [Steam Deck](#steam-deck) · [Uninstall](#uninstall) · [Docs](#documentation)
+[What it does](#what-it-does) · [The app](#eax-restore-the-desktop-app) · [The script](#the-script) · [Steam Deck](#steam-deck) · [Docs](#documentation)
+
+<img src="docs/images/app/library.png" alt="EAX Restore's Library, showing games as cover cards with their store, release year, audio API and EAX versions">
 
 </div>
 
@@ -16,30 +18,42 @@
 
 Games from the late 90s and early 2000s used DirectSound3D and Creative's EAX for spatial audio and environmental reverb. Walk into a cave and the echoes change. Put a thick wall between you and a guard and his footsteps get muffled. *Thief: The Dark Project*, *F.E.A.R.*, *Max Payne 2* and *Star Wars: Knights of the Old Republic* all did this, and on a modern system you mostly don't hear it.
 
-Windows no longer supports that old hardware pipeline, and neither do Proton or Wine, so the games' advanced audio options are usually grayed out. This script puts **[DSOAL](https://github.com/kcat/dsoal)** and **[OpenAL Soft](https://github.com/kcat/openal-soft)** into your game folder and your Wine prefix. Between them they turn the game's old EAX calls into ordinary OpenAL, so the game finds the sound card it expects, unlocks its audio options, and your CPU does the 3D processing.
+Windows no longer supports that old hardware pipeline, and neither do Proton or Wine, so the games' advanced audio options are usually greyed out. EAX Restore puts **[DSOAL](https://github.com/kcat/dsoal)** and **[OpenAL Soft](https://github.com/kcat/openal-soft)** into your game folder and Wine prefix. They turn the game's old EAX calls into ordinary OpenAL, so the game unlocks its audio options and your CPU does the 3D processing.
 
-It also does the fiddly parts around that: it works out whether the game is 32 or 64-bit, finds the right Wine prefix, backs up any file it replaces, sets the DLL override so the game actually loads the new files, and switches on the game's own EAX options when it knows where they are. Every install writes a list of what it touched, so uninstalling puts everything back.
+Anything it replaces is backed up first, and uninstalling puts everything back. It comes as a [desktop app](#eax-restore-the-desktop-app) and as a [script](#the-script).
 
 > [!WARNING]
 > I've tested this on a range of games and launchers, but use it at your own risk. If you hit a bug, please report it on the issue tracker.
 
-### Why I made it
+## EAX Restore, the desktop app
 
-Setting up DSOAL by hand works, but it takes a lot of steps: hunting down the right files, copying them to the right places, editing the registry. kevinlekiller's **[reshade-steam-proton](https://github.com/kevinlekiller/reshade-steam-proton)** showed me this kind of thing could be automated. I'm not a coder, so I built the first version with Google Gemini, and it has kept growing with Claude's help.
+* **Your games by their covers**, read from Steam, Heroic, Irori, Lutris, Bottles and Faugus, with search and filters
+* **A page for each game** with its rating, EAX versions, notes and checks on your PC
+* **One review before anything changes**, then the install runs with its progress shown
+* **The game's own settings**, such as switching EAX on in its config files
+* **Tools** for the VC++ runtime, EAX Unified, DirectMusic, newer builds, sound logs and uninstalling
+* **A profile editor** for adding games to the database and sending them in
 
-There was also a terminal app. It's no longer developed, and it's archived at [eax-restore-tui](https://github.com/tanuki2k/eax-restore-tui).
+![BioShock's page, showing its rating, EAX versions, install status and the choices the app will use](docs/images/app/game-page.png)
 
-## Install
+### Download
 
-You need a terminal and a few common tools. The script checks for them when it starts and offers to install what's missing on apt, pacman and dnf systems. On other distros it asks you to install them yourself, and on SteamOS it points you to Discover.
+Open the [releases page](https://github.com/tanuki2k/eax-restore-linux/releases), find the newest release whose tag starts with `gui-v`, and download `eax-restore-linux-gui-x86_64.AppImage`. Then run it:
 
-| You need | For |
-| --- | --- |
-| `curl`, `unzip`, `file`, `grep`, `awk`, `jq` | everything |
-| `protontricks` | Steam games |
-| `winetricks` and `wine` | GOG games |
+```bash
+chmod +x eax-restore-linux-gui-x86_64.AppImage
+./eax-restore-linux-gui-x86_64.AppImage
+```
 
-Then download the script, make it executable and run it:
+If it says FUSE is missing, add `--appimage-extract-and-run` after the file name. Installing into a game needs `curl` and `unzip`, `protontricks` for Steam games and `winetricks` for other games.
+
+The app updates itself from a banner when a new version is out. The [app guide](docs/app/gui.md) covers everything it does, and [Your first install with the app](docs/app/app-first-install.md) walks you through one game.
+
+![The Tools page, with a card for each tool](docs/images/app/tools.png)
+
+## The script
+
+The script does the same job in a terminal, and has its own version numbers. It needs `curl`, `unzip`, `file`, `grep`, `awk` and `jq`, plus `protontricks` for Steam games or `winetricks` and `wine` for GOG games. It offers to install what's missing on apt, pacman and dnf systems.
 
 ```bash
 curl -LO https://github.com/tanuki2k/eax-restore-linux/releases/latest/download/eax-restore-linux.sh
@@ -47,16 +61,12 @@ chmod +x eax-restore-linux.sh
 ./eax-restore-linux.sh
 ```
 
-The main menu lets you scan your Steam, Heroic, Irori, Lutris, Bottles and Faugus libraries for the game, browse to its folder, or type the path. It also has uninstall and a Tools menu.
+To try unreleased changes, there's an optional [development build of the script](https://github.com/tanuki2k/eax-restore-linux/releases/tag/nightly), built each night the code has changed. It's unsupported.
 
-An install has four phases. The first three only ask questions: which game, which audio files and speakers, and which of the game's own settings to change. Nothing on your system changes until you answer the final "Proceed?". [How it works](docs/script/how-it-works.md) goes through each step.
-
-To see what the script does or which version you have, run `./eax-restore-linux.sh --help` or `--version`. Both print and exit without starting anything.
+The main menu scans your libraries for games, or takes a folder you choose. It asks everything first and changes nothing until you answer "Proceed?". [How it works](docs/script/how-it-works.md) goes through each step.
 
 <details>
 <summary>Checking your download</summary>
-
-Every release also has a `.sha256` file for the script. To check that your copy arrived intact:
 
 ```bash
 curl -LO https://github.com/tanuki2k/eax-restore-linux/releases/latest/download/eax-restore-linux.sh.sha256
@@ -65,72 +75,36 @@ sha256sum -c eax-restore-linux.sh.sha256
 
 </details>
 
-> [!NOTE]
-> A pre-release of the `dev` branch is built each night it has changed. You can try it at `https://github.com/tanuki2k/eax-restore-linux/releases/download/nightly/eax-restore-linux.sh`. Its startup banner shows a `-dev` version with the build date and commit. It's unstable and unsupported, and the `.desktop` launcher below only ever fetches the stable release.
+### Steam Deck
 
-## EAX Restore, the desktop app
+In Desktop Mode you can skip the terminal.
 
-The desktop app does the same job in a window, with your games shown by their covers. It's an early preview and isn't part of a stable release, so the script above is still the main way to install.
-
-![EAX Restore's Library, showing games as cover cards with their store, release year, audio API and EAX versions](docs/images/app/library.png)
-
-To try it, download the AppImage from the [nightly release](https://github.com/tanuki2k/eax-restore-linux/releases/tag/nightly). The [EAX Restore guide](docs/gui.md) covers running it and what it does.
-
-## Steam Deck
-
-In Desktop Mode you can skip the terminal. [`eax-restore-linux.desktop`](eax-restore-linux.desktop) is a launcher you double-click.
-
-1. Switch to Desktop Mode and download [`eax-restore-linux.desktop`](https://github.com/tanuki2k/eax-restore-linux/releases/latest/download/eax-restore-linux.desktop) from the [latest release](https://github.com/tanuki2k/eax-restore-linux/releases/latest), to your Desktop or Downloads folder.
-2. In Dolphin, right-click it, open Properties → Permissions and turn on **Allow Executing File as Program**. Plasma won't run it otherwise.
+1. Switch to Desktop Mode and download [`eax-restore-linux.desktop`](https://github.com/tanuki2k/eax-restore-linux/releases/latest/download/eax-restore-linux.desktop) to your Desktop or Downloads folder.
+2. In Dolphin, right-click it, open Properties → Permissions and turn on **Allow Executing File as Program**.
 3. Double-click it and choose **Execute**.
 
-The launcher downloads the newest script to `~/eax-restore-linux.sh` (replacing any older copy) and runs it in a terminal. It asks the same questions as running the script yourself, and installs nothing until you say so. The copy stays in your home folder, so you can run it again for an uninstall or another game without the launcher.
+It downloads the newest script to `~/eax-restore-linux.sh` and runs it in a terminal. The script refuses to run in Gaming Mode.
 
-> [!NOTE]
-> The script refuses to run in Gaming Mode, so use Desktop Mode.
+### Uninstall
 
-## Uninstall
-
-Run the script, choose **[U]ninstall the EAX fix** and give it the game's folder. It removes the files it installed and puts your original files back from the backups. It also takes out the DLL override, wherever it was set (the registry or the launcher's settings). It can remove the VC++ runtime it installed, and put back any game settings it changed, leaving alone anything you've changed yourself since.
-
-Like the install, it asks everything first (which files to remove, whether to close a running launcher, whether to remove the VC++ runtime, which settings to restore) and changes nothing until you confirm one final "Proceed?".
+Run the script, choose **[U]ninstall the EAX fix** and give it the game's folder. It puts your original files and settings back, and asks before it changes anything. The app can also uninstall what the script installed, and the other way round.
 
 ## Documentation
 
-**Using the script**
+| The app | The script | Both |
+| --- | --- | --- |
+| [App guide](docs/app/gui.md) | [The script](docs/script/script.md) | [How restoring works](docs/shared/how-restoring-works.md) |
+| [First install](docs/app/app-first-install.md) | [First install](docs/script/first-install.md) | [Troubleshooting](docs/shared/troubleshooting.md) |
+| [Profile editor](docs/app/profile-editor.md) | [How it works](docs/script/how-it-works.md) | [The game database](docs/database/database-overview.md) |
+| | [Environment variables](docs/script/environment-variables.md) | [Add a game](docs/database/add-a-game.md) |
 
-| Page | What's in it |
-| --- | --- |
-| [How it works](docs/script/how-it-works.md) | An install step by step, plus the Tools menu |
-| [Library scanning](docs/script/library-scanning.md) | How the script recognises your games and what a game's entry gives you |
-| [Environment variables](docs/script/environment-variables.md) | Options for repeat runs and scripting |
-| [Troubleshooting](docs/script/troubleshooting.md) | Run logs, DSOAL logging and bug reports |
+The [roadmap](docs/roadmap.md) says where the project is heading. The same pages are on the project's wiki.
 
-**The game database**
+### Why I made it
 
-| Page | What's in it |
-| --- | --- |
-| [The game database](docs/database/database-overview.md) | What an entry holds, how the files are built and what tested means |
-| [Game file reference](docs/database/game-file-reference.md) | Every field in a game's file |
-| [Contributing a game](docs/database/contributing.md) | The rules for adding or fixing a game |
-| [The profile editor](docs/database/profile-editor.md) | The editor you use to write and check entries |
+Setting up DSOAL by hand works, but it takes a lot of steps: hunting down the right files, copying them to the right places, editing the registry. kevinlekiller's **[reshade-steam-proton](https://github.com/kevinlekiller/reshade-steam-proton)** showed me this kind of thing could be automated. I'm not a coder, so I built the first version with Google Gemini, and it has kept growing with Claude's help.
 
-**Tutorials**
-
-| Page | What's in it |
-| --- | --- |
-| [Your first install](docs/tutorials/first-install.md) | Install the fix into one game, then undo it |
-| [Add a game](docs/tutorials/add-a-game.md) | Write an entry in the editor, test it with the script and send it in |
-
-**The desktop app**
-
-| Page | What's in it |
-| --- | --- |
-| [EAX Restore desktop app](docs/gui.md) | How to get the app, what it does and how to build it |
-
-The [roadmap](docs/roadmap.md) says where the project is heading.
-
-The same pages are on the project's wiki, which is generated from `docs/`.
+There was also a terminal app. It's no longer developed, and it's archived at [eax-restore-tui](https://github.com/tanuki2k/eax-restore-tui).
 
 ## Credits
 

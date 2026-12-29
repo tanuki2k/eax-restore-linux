@@ -1,5 +1,7 @@
 # How it works
 
+*About the script.*
+
 This page follows one install from start to finish, then covers the Tools menu and the safety nets. You don't need any of it to use the script, since it explains each step as it goes. It's here for when you want to know what's about to happen.
 
 An install has four phases. The first three only ask questions and look around. Nothing on your system changes until the fourth, and only after you've answered a final "Proceed?".
@@ -52,7 +54,7 @@ The main menu has a Tools submenu for after the install.
 
 **Game settings** turns a game's settings on or off again, like the EAX options in its own config files and any optional settings. **Speaker configuration** changes the speaker setup, along with any of the game's own settings that depend on it, like BioShock's speaker mode. Both work on games this script has installed to, and uninstall still restores the original values.
 
-**DSOAL logging** turns DSOAL's own log on or off for a game, so you don't edit launch options by hand. It's mainly for bug reports. See [Troubleshooting](troubleshooting.md#dsoal-logging).
+**DSOAL logging** turns DSOAL's own log on or off for a game, so you don't edit launch options by hand. It's mainly for bug reports. See [Troubleshooting](../shared/troubleshooting.md#dsoal-logging).
 
 **VC++ install** installs the VC++ runtime into a game's prefix without a full install, which helps if you skipped it the first time.
 
@@ -60,8 +62,8 @@ The main menu has a Tools submenu for after the install.
 
 **Music install** puts Microsoft's DirectMusic into a game's prefix without a full install, for a game whose music is silent without it. Uninstall leaves it in place, since the script can't remove it again.
 
-**Game profiles.** The script doesn't have a game profile browser. Each game's page in [EAX Restore](../gui.md), the desktop app, shows its profile. The script's job is setting up a game.
+**Game profiles.** The script doesn't have a game profile browser. Each game's page in [EAX Restore](../app/gui.md), the desktop app, shows its profile. The script's job is setting up a game.
 
 ## Safety
 
-The script won't run as root or from Steam's Gaming Mode, and it doesn't modify SteamOS's read-only filesystem. At start-up it checks for a newer version of itself and offers to download it, checking the download against the release's `.sha256` (set `EAX_RESTORE_SKIP_UPDATE_CHECK=1` to skip that). Every run is logged, and [Troubleshooting](troubleshooting.md) says where to find the log.
+The script won't run as root or from Steam's Gaming Mode, and it doesn't modify SteamOS's read-only filesystem. At start-up it checks for a newer version of itself and offers to download it, checking the download against the release's `.sha256` (set `EAX_RESTORE_SKIP_UPDATE_CHECK=1` to skip that). Every run is logged, and [Troubleshooting](../shared/troubleshooting.md) says where to find the log.
