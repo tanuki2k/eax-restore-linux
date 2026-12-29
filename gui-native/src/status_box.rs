@@ -257,11 +257,14 @@ pub fn status_box(
 
 /// The "Known issue" card's problem and extra steps: nothing when the box already
 /// says what's wrong, and no steps the box already lists. An empty problem means no card.
+/// A warning or a stopped box is about something else, so the card still shows under it.
 pub fn known_issue(b: &Box, game: &GameDetail, on_rollback: bool) -> (String, String) {
-    if b.says_problem || on_rollback || matches!(b.tone, Tone::Blocked | Tone::Warn) {
+    if b.says_problem || on_rollback {
         return (String::new(), String::new());
     }
-    let fix = if b.extra.is_empty() {
+    // A rollback game's warning already lists the steps.
+    let listed = game.rollback && b.tone == Tone::Warn;
+    let fix = if b.extra.is_empty() && !listed {
         game.fix.clone()
     } else {
         String::new()
@@ -463,7 +466,21 @@ mod tests {
         assert_eq!(known_issue(&b, &game, true), ("".into(), "".into()));
         b.says_problem = true;
         assert_eq!(known_issue(&b, &game, false), ("".into(), "".into()));
-        let blocked = make(Tone::Blocked, "✕", "Stopped");
-        assert_eq!(known_issue(&blocked, &game, false), ("".into(), "".into()));
+        for tone in [Tone::Blocked, Tone::Warn] {
+            let other = make(tone, "!", "Something else");
+            assert_eq!(
+                known_issue(&other, &game, false),
+                ("No music.".into(), "Restart.".into())
+            );
+        }
+        let rollback = GameDetail {
+            rollback: true,
+            ..game
+        };
+        let warn = make(Tone::Warn, "!", "An update removed EAX");
+        assert_eq!(
+            known_issue(&warn, &rollback, false),
+            ("No music.".into(), "".into())
+        );
     }
 }
