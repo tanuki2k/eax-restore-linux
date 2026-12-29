@@ -40,7 +40,7 @@ export global Theme {
     out property <string> draft-ring: "M20.00 12.00A8 8 0 0 1 19.39 15.06M17.66 17.66A8 8 0 0 1 15.06 19.39M12.00 20.00A8 8 0 0 1 8.94 19.39M6.34 17.66A8 8 0 0 1 4.61 15.06M4.00 12.00A8 8 0 0 1 4.61 8.94M6.34 6.34A8 8 0 0 1 8.94 4.61M12.00 4.00A8 8 0 0 1 15.06 4.61M17.66 6.34A8 8 0 0 1 19.39 8.94";
 }
 
-// An outline icon on a 24 by 24 grid, as components/ui/Icon.svelte draws it.
+// An outline icon on a 24 by 24 grid.
 export component Ico inherits Path {
     in property <string> d;
     in property <length> size: 16px;
@@ -58,7 +58,7 @@ export component Ico inherits Path {
     stroke-line-join: round;
 }
 
-// A rating's icon in its colour: 0 verified, 1 playable, 2 unsupported, 3 unknown (components/Rating.svelte).
+// A rating's icon in its colour: 0 verified, 1 playable, 2 unsupported, 3 unknown.
 export component RatingIcon inherits Ico {
     in property <int> rating;
     d: root.rating == 0 ? "M5 12l5 5 9-10" : root.rating == 1 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v5" : root.rating == 2 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8" : "M8.5 8.5a3.5 3.5 0 117 0c0 2.5-3.5 2.7-3.5 5.5M12 17.4v1.6";
@@ -66,7 +66,7 @@ export component RatingIcon inherits Ico {
     weight: 2;
 }
 
-// components/ui/Button.svelte: kind 0 default, 1 primary, 2 danger.
+// A button: kind 0 default, 1 primary, 2 danger.
 // What the keyboard may reach: 0 while only the page is open, 1 under a pop-up, 2 under a dialog. A control whose
 // tier is below this is out of the Tab order, so focus can't wander behind what is on top.
 // The one hover tip, drawn by the App over everything. It is only a picture, so it can't take the pointer, the wheel
@@ -263,7 +263,6 @@ export component Btn inherits Rectangle {
     }
 }
 
-// components/ui/Toggle.svelte
 export component Toggle inherits Rectangle {
     in property <string> label;
     accessible-role: switch;
@@ -317,7 +316,6 @@ export component Toggle inherits Rectangle {
     }
 }
 
-// components/ui/Segmented.svelte
 export component Segmented inherits Rectangle {
     in property <int> tier: 1;
     in property <[string]> options;
@@ -490,7 +488,7 @@ component SelectMenu inherits Rectangle {
     }
 }
 
-// components/ui/Select.svelte: a dropdown drawn in the theme's colours.
+// A dropdown drawn in the theme's colours.
 export component Select inherits Rectangle {
     accessible-role: combobox;
     accessible-label: root.options[root.selected];
@@ -563,7 +561,7 @@ export component Select inherits Rectangle {
         y: root.height + 4px;
         width: root.width;
         close-policy: close-on-click-outside;
-        // Select.svelte's menu is 280px at most and scrolls.
+        // The menu is 280px at most and scrolls.
         // The list sits 1px inside the border, so 8px of padding plus 2px; less and a scroll bar always shows.
         height: min(280px, root.options.length * 32px + 10px);
         SelectMenu {
@@ -670,7 +668,7 @@ export component TextField inherits Rectangle {
     }
 }
 
-// A paragraph box that grows with what's typed, like the web's textarea (at least 56px tall).
+// A paragraph box that grows with what's typed (at least 56px tall).
 export component TextArea inherits Rectangle {
     in property <int> tier: 1;
     in property <bool> changed;
@@ -713,7 +711,7 @@ export component TextArea inherits Rectangle {
     }
 }
 
-// components/ui/Card.svelte: a panel with 18px 20px of padding around its rows.
+// A panel with 18px 20px of padding around its rows.
 export component Card inherits Rectangle {
     height: inner.preferred-height;
     border-radius: 10px;
@@ -729,7 +727,7 @@ export component Card inherits Rectangle {
     }
 }
 
-// components/ui/Section.svelte: a heading over its content.
+// A heading over its content.
 export component Section inherits VerticalLayout {
     in property <string> title;
     spacing: 10px;
@@ -742,7 +740,7 @@ export component Section inherits VerticalLayout {
     @children
 }
 
-// components/ui/Row.svelte: a label and its hint on the left, the control on the right.
+// A label and its hint on the left, the control on the right.
 // `hint-longest` holds the room for the longest hint so the row doesn't change height as the choice changes.
 // How wide a settings row is, worked out from the window (a row's own width depends on what it holds, so
 // it can't be the thing that decides how to lay it out).
@@ -759,7 +757,7 @@ export component Row inherits Rectangle {
     in property <bool> marked;
     // Moves the label in from the left, under a card heading that starts after its icon.
     in property <length> indent;
-    // The web label wants 280px (flex: 1 1 280px) beside a 16px gap; a control that doesn't fit with it wraps
+    // The label wants 280px beside a 16px gap; a control that doesn't fit with it wraps
     // underneath, still at the right.
     property <bool> stacked: ctl.preferred-width + 296px > Responsive.row-width;
     height: lay.preferred-height;
@@ -822,7 +820,7 @@ export component Row inherits Rectangle {
             height: root.stacked ? ctl.preferred-height + 8px : 0px;
         }
     }
-    // Beside the text, or under it once the row is too narrow for both (the web row wraps too).
+    // Beside the text, or under it once the row is too narrow for both.
     // Laid over the room kept for it above, so the text wraps at the width it really has.
     ctl := HorizontalLayout {
         width: min(self.preferred-width, root.width);
@@ -853,7 +851,7 @@ export component IconButton inherits Rectangle {
     in property <string> icon;
     in property <length> size: 18px;
     in property <float> weight: 2;
-    // Turns the icon once every 0.9s while something loads (the web button's `spin`).
+    // Turns the icon once every 0.9s while something loads.
     in property <bool> spin: false;
     callback clicked();
     width: 34px;

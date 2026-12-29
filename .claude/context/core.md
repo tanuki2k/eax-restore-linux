@@ -10,10 +10,7 @@ never runs the Bash script; the oracle tests do, to compare the two. Checks, as
 --all-targets -- -D warnings && cargo test --locked`.
 
 The terminal app that used to sit on this crate is archived at
-https://github.com/tanuki2k/eax-restore-tui. Nothing on disk or on screen is named for it any more. It
-used to leave `tui.json`, `tui-logs/`, `eax-restore-tui-*.log` and `game-database.tui.v3.json`,
-which are now `gui.json`, `gui-logs/`, `eax-restore-gui-*.log` and `game-database.gui.v3.json`; the
-first run moves an old one across (`roots::move_old`, which never replaces a file already there).
+https://github.com/tanuki2k/eax-restore-tui.
 
 ## The engine
 

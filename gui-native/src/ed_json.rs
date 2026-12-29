@@ -1,4 +1,4 @@
-//! The JSON view's colours: a port of the web's `lib/form/highlight.ts`. Whatever isn't recognised stays plain, and the pieces always join back into exactly what went in.
+//! The JSON view's colours. Whatever isn't recognised stays plain, and the pieces always join back into exactly what went in.
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {

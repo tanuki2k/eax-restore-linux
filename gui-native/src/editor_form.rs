@@ -1,4 +1,4 @@
-//! The Profile editor's form in the window: opening a profile, keeping what's typed, checking it as the web does, and
+//! The Profile editor's form in the window: opening a profile, keeping what's typed, checking it, and
 //! saving. The data work is in `ed_form.rs`; this file moves it to and from the Slint page.
 use crate::ed_form::{self, Kind, Row, Section, View, SECTIONS};
 use crate::ed_pcgw;
@@ -797,7 +797,7 @@ fn settings_text(o: &mut Open, p: &str, t: &str) {
     commit_changes(o);
 }
 
-/// The question for a setting's Delete: the web asks `Delete "title"?` in a dialog. Empty when none is waiting.
+/// The question for a setting's Delete. Empty when none is waiting.
 fn setting_ask(o: &Open) -> (String, String) {
     let Some(ptr) = o.confirm_path.strip_suffix("/delete").filter(|_| o.confirm) else {
         return (String::new(), String::new());

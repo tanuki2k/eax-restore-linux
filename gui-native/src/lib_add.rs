@@ -1,4 +1,4 @@
-//! The Library's "Add a game" dialog, as the web's `AddToLibrary.svelte`: pick a game a launcher lists that the Library
+//! The Library's "Add a game" dialog: pick a game a launcher lists that the Library
 //! doesn't. A game the Library already lists opens its page; any other opens its install page.
 
 use crate::{

@@ -1,5 +1,5 @@
 //! The native front end, in Slint, on the real `core/`: the Library, Profile editor and Settings screens so far.
-//! It writes only the prefs file (Settings changes, as the web window does); never a game folder or the database.
+//! It writes only the prefs file (Settings changes); never a game folder or the database.
 //!
 //!   cargo run --release              the window
 //!   cargo run --release -- --bench   scan + decode every cover, print timings, exit
@@ -232,7 +232,7 @@ fn home() -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").expect("HOME is set"))
 }
 
-/// Cover.svelte's `hue()`: the same name always gets the same gradient.
+/// The same name always gets the same gradient.
 fn hue(name: &str) -> f32 {
     let mut h: u32 = 0;
     for c in name.encode_utf16() {
@@ -356,7 +356,7 @@ fn editor_db() -> Option<PathBuf> {
     backend::editor::config::library_database(&prefs_file(&home()), &home())
 }
 
-/// The Library's games, from the same scan the web window uses (`gui-backend`), so the list, the
+/// The Library's games, from `gui-backend`'s scan, so the list, the
 /// favourites and the cover each game gets match it.
 fn scan(home: &Path) -> Result<Vec<Meta>, String> {
     let db = crate::library_db();
@@ -548,7 +548,7 @@ fn decode(m: &Meta) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
     Some(cover_buffer(img, m.status == 3))
 }
 
-/// The cards a view lists, as lib/filter.ts's `applyFilters` picks them .
+/// The cards a view lists.
 fn in_view(view: i32, status: i32, favourite: bool) -> bool {
     match view {
         1 => status != 3,
@@ -770,8 +770,8 @@ static COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 /// the pictures it has (it keeps a cover whose path hasn't changed).
 static REDECODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Downloads covers for games no launcher has art for (a game Heroic or GOG lists, or one not on this PC), as the
-/// web window does once its list is up, then redraws the grid if any arrived. Uses the saved SteamGridDB key.
+/// Downloads covers for games no launcher has art for (a game Heroic or GOG lists, or one not on this PC), once
+/// the list is up, then redraws the grid if any arrived. Uses the saved SteamGridDB key.
 /// `report` shows a failure in Settings' Artwork card, for a key the user just saved.
 fn check_covers(weak: slint::Weak<App>, forced: bool, report: bool) {
     if !cover_check_due(&COVERS_CHECKED, forced) {
@@ -1658,7 +1658,7 @@ thread_local! {
     static PICKER: RefCell<Picker> = RefCell::new(Picker::default());
 }
 
-/// "Change cover": SteamGridDB's best-rated grids for the open game (components/form/CoverPicker.svelte).
+/// "Change cover": SteamGridDB's best-rated grids for the open game.
 fn open_picker(weak: slint::Weak<App>) {
     let game = GAME.with(|g| g.borrow().key.clone());
     if game.is_empty() {
@@ -1948,7 +1948,7 @@ const CREDIT_PAGES: [&str; 6] = [
 
 static ED_COVERS_CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The web editor's cover download (`fetchEditorCovers`): once a session, for the profiles with no cover on disk.
+/// The editor's cover download: once a session, for the profiles with no cover on disk.
 /// The list reloads when any arrive, and the placeholders pulse until then.
 fn check_ed_covers(weak: slint::Weak<App>) {
     // Editor mode off has no profiles to look for, and mustn't use up the session's one look.
@@ -2043,7 +2043,7 @@ fn load_editor(weak: slint::Weak<App>) {
     std::thread::spawn(move || {
         let home = home();
         let t = Instant::now();
-        // As the web's editor page does: the first open fetches the app's own copy of the game files, if that's what is edited.
+        // The first open fetches the app's own copy of the game files, if that's what is edited.
         let cfg = prefs_file(&home);
         if backend::editor_commands::get_editor(&cfg, &home).enabled {
             // Only the first open says so: a reload after a save shouldn't blank the page.
@@ -2579,7 +2579,7 @@ fn ed_cover(i: &EdItem, list: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
         .or_else(|| i.cover.clone())
 }
 
-/// The editor's cover, resized once; a draft's is muted (the web card's `muted`).
+/// The editor's cover, resized once; a draft's is muted.
 fn ed_thumb(path: &Path, grey: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
     let img = poster(open_image(path)?);
     Some(cover_buffer(img, grey))
@@ -2587,7 +2587,7 @@ fn ed_thumb(path: &Path, grey: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
 
 // ---- Settings screen -------------------------------------------------------------------
 
-/// strings.ts's `settings.short`: the segmented choices' short names. Dropdowns say only "Latest".
+/// The segmented choices' short names. Dropdowns say only "Latest".
 fn short(field: Field, label: &str, segmented: bool) -> String {
     if label.starts_with("Latest") {
         return "Latest".into();
@@ -2829,7 +2829,7 @@ fn cache_show(app: &App, info: &backend::cache::Info) {
     app.set_cache_items(ModelRc::new(VecModel::from(rows)));
 }
 
-/// The prefs file the web window uses too (`gui.json`).
+/// The prefs file (`gui.json`).
 fn prefs_file(home: &Path) -> PathBuf {
     eax_restore::prefs::path().unwrap_or_else(|| home.join(".config/eax-restore-linux/gui.json"))
 }
@@ -2889,7 +2889,7 @@ const MONTHS: [&str; 12] = [
     "December",
 ];
 
-/// lib/format.ts's `formatReleased`: "2001-11-07" as "7 November 2001"; anything else as it is.
+/// "2001-11-07" as "7 November 2001"; anything else as it is.
 fn format_released(released: &str) -> String {
     let parts: Vec<&str> = released.split('-').collect();
     if let [y, m, d] = parts[..] {
@@ -2905,7 +2905,7 @@ fn format_released(released: &str) -> String {
     released.to_string()
 }
 
-/// gamePage.ts's `facts`: what the hero lists under the name, from the copy's rating and the database.
+/// What the hero lists under the name, from the copy's rating and the database.
 fn game_facts(rating: i32, d: &backend::detail::GameDetail) -> Vec<GameFact> {
     let fact = |label: &str, value: String, note: &str, tone: i32| GameFact {
         label: label.into(),
@@ -3941,7 +3941,7 @@ fn save_theme(file: &Path, index: usize) {
 fn wire_settings(app: &App, home: &Path) {
     let file = prefs_file(home);
     let saved = Prefs::load_from(&file);
-    // The Library opens on the View chosen in Settings, as the web window does.
+    // The Library opens on the View chosen in Settings.
     let start = view_index(saved.view);
     STATE.with(|s| s.borrow_mut().view = start);
     app.set_view(start);
@@ -3961,7 +3961,7 @@ fn wire_settings(app: &App, home: &Path) {
     apply_theme(app, theme_for(THEME.get(), DESKTOP_DARK.get()));
     swatch_models(app);
     cache_models(app, home);
-    // The release's number, or the commit count marked "(local)", as the web window shows it.
+    // The release's number, or the commit count marked "(local)".
     let build = backend::update::shown_build(
         backend::update::local_build(),
         option_env!("EAX_GUI_COMMITS"),
@@ -4367,7 +4367,7 @@ fn main() {
     lib_add::install(&app);
     submit_flow::install(&app);
     update_flow::install(&app);
-    // Read the profiles, then look for covers the profiles don't have yet (once a session, as the web's editor does).
+    // Read the profiles, then look for covers the profiles don't have yet (once a session).
     load_editor(app.as_weak());
     check_ed_covers(app.as_weak());
 
@@ -5229,7 +5229,7 @@ fn main() {
             .into(),
         );
     });
-    // Profile editor card: the same backend calls the web's Settings makes.
+    // Profile editor card.
     show_editor_settings(&app);
     let weak = app.as_weak();
     app.on_editor_toggled(move |on| {

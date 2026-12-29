@@ -1,4 +1,4 @@
-//! What the Library lists: lib/filter.ts's `applyFilters` and `sortGames`, the Filters panel's choices and its count.
+//! What the Library lists: filtering and sorting, the Filters panel's choices and its count.
 
 use crate::{Item, Meta};
 

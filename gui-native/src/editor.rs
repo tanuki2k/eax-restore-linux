@@ -1,11 +1,9 @@
-//! The Profile editor's grid: every file in `data/games` and `data/drafts` as a card, with the
-//! five badges gui/src-tauri/src/editor/store.rs works out (`badges`) and
-//! gui/src/lib/editor.ts draws (`cardBadges`). Read-only.
+//! The Profile editor's grid: every file in `data/games` and `data/drafts` as a card, with five badges. Read-only.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-/// The five badge icons, in the order the card always shows them (lib/icons.ts).
+/// The five badge icons, in the order the card always shows them.
 const ICONS: [&str; 5] = [
     "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11", // audio: speaker
     "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0", // optional: general
@@ -20,7 +18,7 @@ pub struct Badge {
     /// 0 ok, 1 to check, 2 info, 3 none yet, 4 not needed.
     pub tone: i32,
     pub count: String,
-    /// What the badge covers and where it stands, for its hover text (editor.ts's `cardBadges`).
+    /// What the badge covers and where it stands, for its hover text.
     pub tip: String,
 }
 
@@ -40,7 +38,7 @@ pub struct Profile {
     pub steam: Option<u64>,
     pub gog: Option<u64>,
     pub badges: Vec<Badge>,
-    // What the list view's columns show (lib/editor.ts's `EditorRow`).
+    // What the list view's columns show.
     pub year: String,
     /// "DirectSound3D", "OpenAL", or the file's own word.
     pub api: String,
@@ -51,7 +49,7 @@ pub struct Profile {
     pub edited: Option<u64>,
     /// Against the built database: 0 unknown, 1 current, 2 changed, 3 not built, 4 a draft.
     pub state: i32,
-    /// What hovering the card says about where it stands against the built database (the web's `title`).
+    /// What hovering the card says about where it stands against the built database.
     pub build_tip: String,
     /// The cover the backend found for this profile.
     pub art: Option<PathBuf>,
@@ -64,7 +62,7 @@ impl Profile {
     }
 }
 
-/// The banner over the grid when the built database lists games with no file, as the web's `stale`.
+/// The banner over the grid when the built database lists games with no file.
 pub fn stale_text(ids: &[String]) -> String {
     if ids.is_empty() {
         return String::new();
@@ -80,7 +78,7 @@ pub fn stale_text(ids: &[String]) -> String {
     )
 }
 
-/// What hovering a card or tag of a profile that is out of step with the build says, as the web's `tagTitle`.
+/// What hovering a card or tag of a profile that is out of step with the build says.
 pub fn tag_title(fields: &[String]) -> String {
     match fields {
         [] => "Not in the last build yet".into(),
@@ -107,7 +105,6 @@ fn len(v: Option<&Value>) -> usize {
     v.and_then(Value::as_array).map_or(0, Vec::len)
 }
 
-/// store.rs's `badges`, then editor.ts's `cardBadges` over it.
 fn badges(g: &Value, unsupported: bool) -> Vec<Badge> {
     let tally = |key: &str| {
         let list = g
@@ -239,7 +236,7 @@ fn finds_tip(finds: usize) -> String {
     .into()
 }
 
-/// The five badges from the backend's tallies (editor.ts's `cardBadges`).
+/// The five badges from the backend's tallies.
 fn badges_of(b: &crate::backend::editor::store::Badges, unsupported: bool) -> Vec<Badge> {
     vec![
         setting_badge(0, b.audio.total, b.audio.unverified, unsupported),

@@ -1,5 +1,5 @@
-//! What the Game page's status box says: a port of `gui/src/lib/gamePage.ts`'s `statusBox`. The facts come from
-//! the engine's checks and the database; only the headlines are written here, in the web window's words.
+//! What the Game page's status box says. The facts come from the engine's checks and the database; only the
+//! headlines are written here.
 
 use crate::backend::detail::GameDetail;
 use crate::backend::status::{Concern, StatusDto};
@@ -255,7 +255,7 @@ pub fn status_box(
     b
 }
 
-/// The "Known issue" card's problem and extra steps, by `GameDetail.svelte`'s rule: nothing when the box already
+/// The "Known issue" card's problem and extra steps: nothing when the box already
 /// says what's wrong, and no steps the box already lists. An empty problem means no card.
 pub fn known_issue(b: &Box, game: &GameDetail, on_rollback: bool) -> (String, String) {
     if b.says_problem || on_rollback || matches!(b.tone, Tone::Blocked | Tone::Warn) {
@@ -326,7 +326,7 @@ mod tests {
         );
         assert_eq!(b.text, ["It has none."]);
         assert!(b.says_problem);
-        // Without a note, the box makes one up the way the web page does.
+        // Without a note, the box makes one up.
         let b = status_box(UNSUPPORTED, 2, &game(), None, None);
         assert_eq!(b.text, ["Test has no EAX, so there's nothing to install."]);
     }

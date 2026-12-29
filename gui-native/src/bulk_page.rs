@@ -1,6 +1,6 @@
 //! The Tools tables that act on many games at once (VC++ runtime, EAX Unified, Update builds): their words, which
-//! games a button would act on, and how the list is filtered and sorted. Ports `components/BulkTable.svelte` and the
-//! `*Table` strings in `lib/strings.ts`; the drawing is in `ui/tools.slint` and the runs in `main.rs`.
+//! games a button would act on, and how the list is filtered and sorted. The drawing is in `ui/tools.slint` and the
+//! runs in `main.rs`.
 
 use eax_restore_gui_backend::bulk::{Action, Level, Tool};
 
@@ -377,7 +377,7 @@ mod tests {
     fn search_and_filter_narrow_the_list() {
         let l = sample();
         assert_eq!(shown(&l, "DOOM", 0, false, false), [3]);
-        // "Needs it" includes a blocked game, as the web's filter does.
+        // "Needs it" includes a blocked game.
         assert_eq!(shown(&l, "", 1, false, false), [1, 2, 3]);
         assert_eq!(shown(&l, "", 2, false, false), [0]);
     }

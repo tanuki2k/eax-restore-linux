@@ -1,6 +1,5 @@
-//! The Tools page "Uninstall" (the web's Manage installs): its words, and which games the list shows and in what
-//! order. Ports `components/ManageInstalls.svelte` and `manageText` in `lib/strings.ts`; the drawing is in
-//! `ui/tools.slint` and the runs in `main.rs`.
+//! The Tools page "Uninstall": its words, and which games the list shows and in what
+//! order. The drawing is in `ui/tools.slint` and the runs in `main.rs`.
 
 pub const NONE: &str = "No games were found on this PC.";
 pub const NO_MATCH: &str = "No games match.";
@@ -93,7 +92,7 @@ pub fn shown(
                 }
         })
         .collect();
-    // The launcher's name is searched with the game's, as the web does.
+    // The launcher's name is searched with the game's.
     let mut out = crate::search::narrow(kept, query, |&i| {
         format!("{} {}", lines[i].name, lines[i].via)
     });
@@ -160,7 +159,7 @@ mod tests {
         let l = sample();
         // By name, ties by launcher.
         assert_eq!(shown(&l, "", 0, "", 0, false), [1, 2, 0, 3]);
-        // Descending flips the name only; the two Alpha Primes stay in launcher order, as the web does.
+        // Descending flips the name only; the two Alpha Primes stay in launcher order.
         assert_eq!(shown(&l, "", 0, "", 0, true), [3, 0, 1, 2]);
     }
 

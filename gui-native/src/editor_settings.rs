@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-/// "Added 2 files and updated 1. Left 1 file you've changed: x.json.", as the web window words it.
+/// "Added 2 files and updated 1. Left 1 file you've changed: x.json.\"
 pub fn updated_note(added: usize, updated: usize, kept: &[String]) -> String {
     let files = |n: usize| {
         if n == 1 {

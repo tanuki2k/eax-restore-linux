@@ -138,17 +138,13 @@ fn config_home() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
 }
 
-/// The saved defaults' file. An older version kept it as `tui.json`; that file
-/// is moved to the new name the first time it's asked for.
+/// The saved defaults' file.
 pub fn path() -> Option<PathBuf> {
     let own = std::env::var_os("HOME").and_then(|h| {
         crate::engine::roots::own_dir(Path::new(&h), crate::engine::roots::OwnDir::Config)
     });
-    own.or_else(config_home).map(|c| {
-        let dir = c.join("eax-restore-linux");
-        crate::engine::roots::move_old(&dir.join("tui.json"), &dir.join("gui.json"));
-        dir.join("gui.json")
-    })
+    own.or_else(config_home)
+        .map(|c| c.join("eax-restore-linux").join("gui.json"))
 }
 
 impl Prefs {

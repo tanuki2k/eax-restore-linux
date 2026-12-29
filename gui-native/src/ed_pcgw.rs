@@ -1,5 +1,5 @@
 //! Fill from PCGamingWiki: what the wiki offers for a profile, checked against what it says now, and the ticked
-//! suggestions written in. Ported from `gui/src/lib/form/pcgw.ts`; nothing is written until they're applied.
+//! suggestions written in. Nothing is written until they're applied.
 
 use crate::backend::editor::pcgw::Facts;
 use serde_json::{json, Value};

@@ -1,4 +1,4 @@
-//! The Profile editor's "Add game" dialog, as the web's `AddGame.svelte`: start a profile from an installed game
+//! The Profile editor's "Add game" dialog: start a profile from an installed game
 //! (which fills in its store ID) or from a typed name.
 
 use crate::{backend, home, load_editor, prefs_file, App};

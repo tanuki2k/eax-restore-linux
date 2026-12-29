@@ -1,4 +1,4 @@
-// A look-alike of screens/GameDetail.svelte, GameHero.svelte and AboutCard.svelte. So far: the
+// The game page. So far: the
 // hero with its facts, the tab row, and the Overview and Sources tabs.
 import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing, Locks, LinkText, ScrollView, Motion } from "common.slint";
 
@@ -164,7 +164,7 @@ export struct GameTab {
     count: int,
 }
 
-// components/ui/Tabs.svelte: text tabs with a brass underline under the one you're on.
+// Text tabs with a brass underline under the one you're on.
 export component TabBar inherits Rectangle {
     in property <int> tier: 1;
     in property <[GameTab]> tabs;
@@ -676,7 +676,7 @@ component BoxActions inherits HorizontalLayout {
     }
 }
 
-// The look of GameDetail.svelte's `.status`: a mark, what the game's state is and what to do about it, the actions
+// The status box: a mark, what the game's state is and what to do about it, the actions
 // that could change the answer, and under them the offer of newer builds. Tone: 0 none, 1 ready, 2 catch, 3 warn,
 // 4 blocked.
 export component StatusBox inherits Rectangle {
@@ -821,7 +821,7 @@ export component StatusBox inherits Rectangle {
                 }
             }
         }
-        // GameDetail.svelte's .upd: a brass strip inside the card with the line and its button.
+        // A brass strip inside the card with the line and its button.
         if root.update != "": Rectangle {
             border-radius: 8px;
             border-width: 1px;
@@ -866,7 +866,7 @@ export component StatusBox inherits Rectangle {
     }
 }
 
-// components/KnownIssue.svelte: the database's problem with a game, where the status box doesn't already say it.
+// The database's problem with a game, where the status box doesn't already say it.
 export component KnownIssue inherits Rectangle {
     in property <string> problem;
     in property <string> fix;
@@ -927,14 +927,14 @@ component SettingTag inherits Rectangle {
     }
 }
 
-// components/SettingList.svelte: one setting, with its badges, why, what to do before playing, what it edits
+// One setting, with its badges, why, what to do before playing, what it edits
 // and (when the install knows it) a switch.
 component SettingView inherits VerticalLayout {
     in property <SettingItem> item;
     in property <bool> first;
     // A narrow card: the badges get their own line, as the title row hasn't room for them.
     in property <bool> compact;
-    // A change is being made: the switch waits, as the web's does.
+    // A change is being made: the switch waits.
     in property <bool> busy;
     callback toggled();
     property <bool> open;
@@ -1248,7 +1248,7 @@ export component SourcesCard inherits Card {
     }
 }
 
-// components/ui/Stepper.svelte: Choose, Review, Install, with the current one filled and earlier ones ticked.
+// Choose, Review, Install, with the current one filled and earlier ones ticked.
 export component Stepper inherits HorizontalLayout {
     in property <[string]> steps;
     in property <int> current;
@@ -1367,7 +1367,7 @@ export component StepList inherits VerticalLayout {
     }
 }
 
-// screens/InstallRun.svelte: the work as it goes, then how it went.
+// The work as it goes, then how it went.
 // What a run that worked has to say. It slides open as it appears, pushing what's under it down.
 component SuccessCard inherits Rectangle {
     in property <[string]> lines;
@@ -1607,7 +1607,7 @@ export component RunPage inherits Rectangle {
     }
 }
 
-// components/PrefixDialog.svelte over ui/TypedConfirm.svelte: what goes, what that means, then typing the name.
+// Deleting a prefix: what goes, what that means, then typing the name.
 export component PrefixDialog inherits Rectangle {
     in-out property <int> step: 1;
     // 0 checking, 1 plan read, 2 couldn't read it.
@@ -1913,7 +1913,7 @@ component Check inherits Rectangle {
     }
 }
 
-// screens/Uninstall.svelte: what the uninstall would take out, read before anything is removed.
+// What the uninstall would take out, read before anything is removed.
 export component UninstallPage inherits Rectangle {
     in property <UnData> data;
     in property <string> action-error;
@@ -2109,7 +2109,7 @@ export component UninstallPage inherits Rectangle {
     }
 }
 
-// screens/InstallReview.svelte: what the install will do, read before anything changes.
+// What the install will do, read before anything changes.
 export component ReviewPage inherits Rectangle {
     // 0 getting it ready, 1 ready, 2 couldn't.
     in property <int> state;
@@ -2202,7 +2202,7 @@ export component ReviewPage inherits Rectangle {
                                 if root.caution: Rectangle {
                                     height: 12px;
                                 }
-                                // The web's first row only loses its line when nothing comes before it; the heading does.
+                                // The first row only loses its line when nothing comes before it; the heading does.
                                 for l in root.lines: Row {
                                     first: false;
                                     label: l.label;
@@ -2994,8 +2994,7 @@ component CoverGhost inherits Rectangle {
     opacity: Motion.on ? 0.05 + 0.1 * (0.5 + 0.5 * Math.sin((animation-tick() / 3200ms - root.lag) * 1turn)) : 0.1;
 }
 
-// components/form/CoverPicker.svelte: SteamGridDB's best-rated tall covers for the game, to choose from, or the
-// automatic one back. Strings are the web's.
+// SteamGridDB's best-rated tall covers for the game, to choose from, or the automatic one back.
 export component CoverPicker inherits Rectangle {
     // 0 looking, 1 the choices, 2 no key saved, 3 it couldn't.
     in property <int> state;

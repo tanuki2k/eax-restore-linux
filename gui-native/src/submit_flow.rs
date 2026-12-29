@@ -1,4 +1,4 @@
-//! Sending changed profiles to the project: the web's Submit page (Choose, Check, Send, Done) in the window.
+//! Sending changed profiles to the project: the Submit page (Choose, Check, Send, Done) in the window.
 //! The decisions are plain functions at the top, with tests; the rest moves them to and from the Slint page.
 use crate::{backend, home, prefs_file, App, SharedString, SubFinding, SubProg, SubRow, VecModel};
 use backend::submit::{privacy::Finding, send::Phase};

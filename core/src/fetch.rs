@@ -22,11 +22,6 @@ const DATABASE_URL: &str =
 /// copy, which a stable script mustn't fall back to when it's offline.
 pub fn database_cache(home: &Path) -> PathBuf {
     let dir = crate::engine::roots::data_base(home).join("eax-restore-linux");
-    // Named for the terminal app in older versions.
-    crate::engine::roots::move_old(
-        &dir.join("game-database.tui.v3.json"),
-        &dir.join("game-database.gui.v3.json"),
-    );
     dir.join("game-database.gui.v3.json")
 }
 

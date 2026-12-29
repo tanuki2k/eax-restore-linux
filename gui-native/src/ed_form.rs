@@ -1,6 +1,5 @@
 //! The Profile editor's form, apart from the window: a profile as JSON, how a field is read and changed, how a problem
-//! finds its field, and the rows each tab draws. Ported from `gui/src/lib/form/` (paths.ts, rows.ts, labels.ts) and the
-//! tab components, with the same words.
+//! finds its field, and the rows each tab draws.
 use crate::ed_settings::{self, ChangeRow};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -344,7 +343,7 @@ pub fn path_of(keys: &[&str]) -> Path {
     keys.iter().map(|k| k.to_string()).collect()
 }
 
-/// Names the schema can't give, from the web editor's `labels.ts`.
+/// Names the schema can't give.
 fn label_of(key: &str) -> String {
     let known = match key {
         "id" => "Store ID",
@@ -932,7 +931,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
         _ => "Known limitation",
     };
     let hint = "Shown on the game's page.";
-    // With a problem to describe, the web boxes the description and the fix together under the rating.
+    // With a problem to describe, the description and the fix are boxed together under the rating.
     let first = rows.len();
     if bad || v.keeps(&["eax", "problem"]) {
         rows.push(v.text(Kind::Long, &["eax", "problem"], problem_label, hint));
@@ -1362,7 +1361,7 @@ fn fold_row(v: &View, store: &str, name: &str, shut: &str, set: bool) -> (Row, b
     (fold, open)
 }
 
-/// Whether a fold shows its fields: one with something set opens by itself, as the web's does, and can still be closed.
+/// Whether a fold shows its fields: one with something set opens by itself, and can still be closed.
 fn fold_open(revealed: &HashSet<String>, ptr: &str, set: bool) -> bool {
     if revealed.contains(&format!("{ptr}/shut")) {
         return false;
@@ -1819,7 +1818,7 @@ pub fn game_sub_locked(game: &Value, sub: &str) -> bool {
     n("files") == 0 && n(key) == 0
 }
 
-/// The page Game settings opens on: Audio when there is something to edit there, as the web does.
+/// The page Game settings opens on: Audio when there is something to edit there.
 pub fn game_sub_start(game: &Value) -> &'static str {
     let n = |k: &str| match game.pointer(&format!("/game_config/{k}")) {
         Some(Value::Object(o)) => o.len(),
@@ -2620,7 +2619,7 @@ pub fn compat_rows(v: &View) -> Vec<Row> {
     ));
     rows.push(tweak_row(v, "com_registry_routing"));
     rows.push(tweak_row(v, "limit_cpu_threads"));
-    // Its own untitled section, so the note spans the page under a divider, as on the web.
+    // Its own untitled section, so the note spans the page under a divider.
     rows.push(heading("", ""));
     rows.push(note(
         "Ticked ones are offered to the user with Yes already chosen.",
@@ -2628,7 +2627,7 @@ pub fn compat_rows(v: &View) -> Vec<Row> {
     rows
 }
 
-/// What alsoft.ini keys take, as the web offers them.
+/// What alsoft.ini keys take.
 fn alsoft_choices(key: &str) -> &'static [&'static str] {
     match key {
         "boost" => &["0", "3", "6", "9", "12"],
@@ -2734,7 +2733,7 @@ pub fn openal_rows(v: &View, cleared: bool) -> Vec<Row> {
             help,
             "",
         );
-        // Label and hint on the left, the drop-down on the right, as the web lays these out.
+        // Label and hint on the left, the drop-down on the right.
         r.cols = 2;
         // A value that isn't one of the known choices stays selectable, so opening a profile never changes it.
         let mut opts = vec![("", "Default")];
@@ -2787,7 +2786,7 @@ pub fn openal_rows(v: &View, cleared: bool) -> Vec<Row> {
     rows
 }
 
-/// How many fields differ from the last save, as the web counts them: a block that was added or removed is one change,
+/// How many fields differ from the last save: a block that was added or removed is one change,
 /// and a tweak ticked on one tab counts on its own.
 pub fn unsaved_count(game: &Value, saved: &Value) -> usize {
     let keys = |a: Option<&Value>, b: Option<&Value>| -> Vec<String> {
@@ -2973,7 +2972,7 @@ pub fn revert_tweak(game: &mut Value, saved: &Value, name: &str) {
     }
 }
 
-/// A tab's rows as the web groups them: a title and what it's for, then the fields under it.
+/// A tab's rows in groups: a title and what it's for, then the fields under it.
 /// Ticks, and settings drop-downs that share a list, sit closer together than fields do. `last` marks the end of a
 /// run, and `index` is 0 at its start.
 fn tick_runs(mut rows: Vec<Row>) -> Vec<Row> {
@@ -3072,7 +3071,7 @@ pub fn choose(game: &mut Value, revealed: &mut HashSet<String>, path: &[String],
         if let ["install", "tweaks", name] = keys.as_slice() {
             toggle_tweak(game, name);
         } else {
-            // Any switch: on writes true, off leaves the key out, as the web does.
+            // Any switch: on writes true, off leaves the key out.
             let on = get_at(game, path) == Some(&Value::Bool(true));
             set_at(
                 game,
@@ -3141,7 +3140,7 @@ pub fn general_rows(
         "One sentence on what the game is.",
         "",
     ));
-    // These two sit side by side, as on the web (cols 6).
+    // These two sit side by side.
     for (key, label, hint, placeholder) in [
         (
             "released",

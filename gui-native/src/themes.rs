@@ -1,4 +1,4 @@
-// The themes, first generated from the old web app. This file is now the source.
+// The themes. This file is the source.
 pub struct T {
     pub id: &'static str,
     pub name: &'static str,

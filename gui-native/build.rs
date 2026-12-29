@@ -22,7 +22,7 @@ fn main() {
     std::fs::write(std::path::Path::new(&out).join("notes.md"), notes)
         .expect("the notes file is written");
     println!("cargo:rerun-if-changed=../.github/release-notes");
-    // fluent-dark so the scrollbars and the like draw dark, as the web app's color-scheme does.
+    // fluent-dark so the scrollbars and the like draw dark.
     slint_build::compile_with_config(
         "ui/app.slint",
         slint_build::CompilerConfiguration::new()

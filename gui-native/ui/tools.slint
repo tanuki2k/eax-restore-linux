@@ -1,4 +1,4 @@
-// A look-alike of screens/Tools.svelte: the tiles that open each tool. The tools' own tables come next.
+// The tiles that open each tool. The tools' own tables come next.
 import { ListView } from "std-widgets.slint";
 import { Theme, Ico, Btn, Toggle, Select, TextField, Locks, Segmented, LinkText, ScrollView, ThemedBar, Motion, KeyRing } from "common.slint";
 
@@ -486,7 +486,7 @@ component ManageRowView inherits Rectangle {
                 }
             }
         }
-        // Two lines before it is cut short, as the web's name cell wraps.
+        // Two lines before it is cut short.
         Text {
             horizontal-stretch: 1;
             text: root.item.name;

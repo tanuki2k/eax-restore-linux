@@ -1,4 +1,4 @@
-//! The Welcome dialog's words and its "is it due" check. Ports of `notes.ts`, `welcome.ts` and the `welcome` strings.
+//! The Welcome dialog's words and its "is it due" check.
 
 /// One line of the "What's new" card: a paragraph, or a bullet.
 #[derive(Debug, PartialEq, Eq)]

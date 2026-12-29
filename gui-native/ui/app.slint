@@ -1,6 +1,4 @@
-// A look-alike of the web app's Library screen (gui/src/screens/Library.svelte and the
-// components it uses). Colours are tokens.css's dark theme; the tints that file builds with
-// color-mix() are worked out here as plain hex.
+// The Library screen and the app around it. Colours are the dark theme's, with its tints worked out as plain hex.
 import { ListView, Palette } from "std-widgets.slint";
 import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
@@ -43,7 +41,7 @@ export struct Card {
     // The Profile editor draws the same card with badges where the install state goes.
     editor: bool,
     draft: bool,
-    // Out of step with the built database (changed or not built): the web's orange frame, and the pill that says which.
+    // Out of step with the built database (changed or not built): the orange frame, and the pill that says which.
     attention: bool,
     tag: string,   // "Not built", "Changed" or empty
     badges: [Badge],
@@ -68,7 +66,7 @@ export struct Card {
 }
 export struct CardRow { items: [Card] }
 
-// One row of the Profile editor's list view (components/EditorList.svelte).
+// One row of the Profile editor's list view.
 export struct EdListRow {
     // `folder/id`, what opens the profile.
     key: string,
@@ -99,7 +97,7 @@ export global Fade {
     out property <duration> time: 400ms;   // `artwork::FADE`
 }
 
-// Where the placeholders' slow pulse has got to, shared so every card breathes together (Cover.svelte's `breathe`:
+// Where the placeholders' slow pulse has got to, shared so every card breathes together (`breathe`:
 // opacity 1 to 0.6 and back over 2.4s). The App's timer moves it only while artwork is still on its way.
 global Pulse {
     in-out property <float> v: 1;
@@ -369,7 +367,7 @@ component SearchBox inherits Rectangle {
         font-size: 14px;
         vertical-alignment: center;
     }
-    // The clear button the web view draws in a search field: a backspace-shaped tag in the text
+    // The clear button in a search field: a backspace-shaped tag in the text
     // colour with the cross cut out to the field's own background, so it follows the theme.
     // Drawn in a 366 x 262 box and scaled.
     if root.text != "": Rectangle {
@@ -467,7 +465,7 @@ component ToggleButton inherits Rectangle {
 // The card: a frame of line colour around a face, which turns brass, thickens by a pixel
 // and rises on hover. The hover area is the fixed outer box, so the card moving under the
 // pointer can't make it flicker.
-/// The strip over the page when a newer build is out (components/UpdateBanner.svelte).
+/// The strip over the page when a newer build is out.
 component UpdateBanner inherits Rectangle {
     in property <int> phase;
     in property <string> label;
@@ -704,7 +702,7 @@ component CardView inherits Rectangle {
                     background: @linear-gradient(160deg, card.grad-a, card.grad-b);
                     opacity: (card.editor ? Pulse.ed-busy : Pulse.busy) ? Pulse.v : 1;
                 }
-                // The web's `Cover` fallback: a small line saying where the lookup has got to.
+                // The cover fallback: a small line saying where the lookup has got to.
                 if !card.has-cover: Text {
                     property <int> st: card.editor ? Pulse.ed-state : Pulse.state;
                     text: self.st == 1 ? "Finding artwork…" : self.st == 2 ? "No artwork found" : "";
@@ -826,7 +824,7 @@ component CardView inherits Rectangle {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
                 }
-                // The web's title on the bare badge: what the rating is, or Draft.
+                // Hover text on the bare badge: what the rating is, or Draft.
                 badge-ta := TouchArea {
                     mouse-cursor: pointer;
                     changed has-hover => {
@@ -978,10 +976,10 @@ component LayerCell inherits Rectangle {
 }
 
 // The editor's rating chips, `from` up to (not including) `to`, so a narrow window can show them
-// as two rows the way the web filter bar's wrapping pills do.
+// as two rows.
 // The card grid: one Tab stop, then the arrows move between cards, Home and End jump, Page Up and Page Down move a
 // screenful, and Space or Enter opens the card. The list scrolls only as far as the card needs.
-// components/ui/FilterBar.svelte's button: the funnel, "Filters" and how many choices are off their default.
+// The funnel, "Filters" and how many choices are off their default.
 component FiltersButton inherits Rectangle {
     accessible-role: button;
     accessible-label: "Filters";
@@ -1054,7 +1052,7 @@ component FiltersButton inherits Rectangle {
     }
 }
 
-// components/ui/FilterField.svelte: a label over a control.
+// A label over a control.
 component FilterField inherits VerticalLayout {
     in property <string> label;
     spacing: 4px;
@@ -1065,7 +1063,7 @@ component FilterField inherits VerticalLayout {
     }
 }
 
-// components/ui/SortButton.svelte: a column header that sorts by its column, with an arrow on the one in use.
+// A column header that sorts by its column, with an arrow on the one in use.
 component SortHead inherits Rectangle {
     accessible-role: button;
     accessible-label: root.label;
@@ -1119,7 +1117,7 @@ component SortHead inherits Rectangle {
     }
 }
 
-// The list's header and rows share these columns (the web's `--cols`); the year and store drop out in a narrow window.
+// The list's header and rows share these columns; the year and store drop out in a narrow window.
 component ListHeader inherits Rectangle {
     in property <int> sort-key;
     in property <bool> desc;
@@ -1469,7 +1467,7 @@ component GameList inherits Rectangle {
     }
 }
 
-// The editor list's header and rows share these columns (the web's `--cols`). `cols` is how much room there is:
+// The editor list's header and rows share these columns. `cols` is how much room there is:
 // 2 all nine columns, 1 gives up API and Created, 0 also Year, Settings and Unverified, so the name keeps room.
 component EdListHeader inherits Rectangle {
     in property <int> sort-key;
@@ -1955,7 +1953,7 @@ component CardGrid inherits Rectangle {
             return accept;
         }
     }
-    // Full width, so the scrollbar sits at the window's edge as the web page's does; the 28px margin is on the rows.
+    // Full width, so the scrollbar sits at the window's edge; the 28px margin is on the rows.
     list := ListView {
         vertical-scrollbar-policy: ScrollBarPolicy.always-off;
         x: 0px;
@@ -2081,7 +2079,7 @@ export component App inherits Window {
     in-out property <bool> list-layout;
     in-out property <[Card]> list-rows;
     in-out property <bool> filters-open;
-    // The game pop-up eases in and out as the web's Dialog does: the backdrop fades over 180ms, the box lifts in from 40px
+    // The game pop-up eases in and out: the backdrop fades over 180ms, the box lifts in from 40px
     // below over 280ms and drops 16px on the way out. The overlay stays until the backdrop is gone.
     property <float> g-bd: root.g-open ? 1 : 0;
     animate g-bd {
@@ -2310,7 +2308,7 @@ export component App inherits Window {
     in property <[CacheRow]> cache-items;
     in property <string> cache-total;
     in property <string> version;
-    // The build number, as the web sidebar shows it; empty when it can't be told.
+    // The build number; empty when it can't be told.
     in property <string> build;
     callback setting-picked(int, int);
     callback source-toggled(int);
@@ -2320,7 +2318,7 @@ export component App inherits Window {
     property <bool> rail: root.width < 1100px;
     // The page beside the sidebar, less its 28px margins and the Filters and view buttons (about 190px).
     property <bool> ed-wrap: ed-measure.preferred-width > root.width - (root.rail ? 72px : 232px) - 56px - 190px;
-    // Whole-pixel columns, as lib/grid.ts works them out: at least 190px each with 18px between.
+    // Whole-pixel columns: at least 190px each with 18px between.
     out property <int> columns: max(1, Math.floor((grid-w + 18px) / 208px));
     out property <length> card-w: Math.floor((grid-w - (columns - 1) * 18px) / columns / 1px) * 1px;
 
@@ -3724,7 +3722,7 @@ export component App inherits Window {
             }
         }
     }
-    // The Filters panel (components/ui/FilterBar.svelte): under the button, its right edge on the button's. A click
+    // The Filters panel: under the button, its right edge on the button's. A click
     // outside it, or Escape, closes it.
     if root.filters-open: Rectangle {
         TouchArea {
@@ -3859,7 +3857,7 @@ export component App inherits Window {
             }
         }
     }
-    // The game profile and, to come, its install steps: a pop-up over the library, as on the web (Dialog, 1240px,
+    // The game profile and, to come, its install steps: a pop-up over the library (1240px,
     // 92% of the window at most), which stays where it was behind it. Escape closes it; the backdrop doesn't.
     if root.g-open || root.g-bd > 0.001: Rectangle {
         opacity: root.g-bd;

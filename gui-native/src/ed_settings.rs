@@ -1,5 +1,5 @@
 //! The Audio and Optional settings pages without the window: the table of what a setting changes, moving a setting
-//! between the lists, and when it stops counting as checked. Ported from `gui/src/lib/form/settings.ts`.
+//! between the lists, and when it stops counting as checked.
 
 use serde_json::{Map, Value};
 

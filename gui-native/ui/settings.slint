@@ -1,4 +1,4 @@
-// A look-alike of screens/Settings.svelte and the setting components it holds.
+// The Settings screen and the setting components it holds.
 import { AboutSlint } from "std-widgets.slint";
 import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row, KeyRing, Locks, LinkText, ScrollView, Motion } from "common.slint";
 
@@ -259,7 +259,7 @@ component SlintCard inherits Rectangle {
     }
 }
 
-// The web grid: `repeat(auto-fill, minmax(140px, 1fr))` with a 12px gap, so the swatches share the width.
+// Columns at least 140px wide with a 12px gap, so the swatches share the width.
 component SwatchGrid inherits Rectangle {
     in property <[Swatch]> swatches;
     callback picked(int);
@@ -568,7 +568,7 @@ export component SettingsPage inherits Rectangle {
             }
         }
 
-        // Narrower than this, the section list becomes a strip along the top (the web page's 700px).
+        // Narrower than this (700px), the section list becomes a strip along the top.
         VerticalLayout {
             if root.narrow: Rectangle {
                 height: 58px;
@@ -602,7 +602,7 @@ export component SettingsPage inherits Rectangle {
                         alignment: start;
 
                         VerticalLayout {
-                            // As wide as the page leaves room for, up to the 720px the web page uses.
+                            // As wide as the page leaves room for, up to 720px.
                             horizontal-stretch: 1;
                             max-width: 720px;
                             spacing: 22px;

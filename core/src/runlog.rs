@@ -23,13 +23,10 @@ use std::process::Stdio;
 pub const BUG_REPORT_URL: &str =
     "https://github.com/tanuki2k/eax-restore-linux/issues/new?template=bug_report.md";
 const PREFIX: &str = "eax-restore-gui-";
-/// What the desktop app called its logs before it was named for what it is.
-const OLD_PREFIX: &str = "eax-restore-tui-";
 const KEEP: usize = 10;
 
 /// `~/.local/state/eax-restore-linux/gui-logs` (under the AppImage's own folder for the AppImage), with `dev/`
 /// for a dev build.
-/// Logs an older version wrote under `tui-logs` are moved here, files and all.
 pub fn dir(home: &Path) -> PathBuf {
     let state = roots::own_dir(home, roots::OwnDir::State);
     dir_in(&state.unwrap_or_else(|| roots::xdg_state(home)))
@@ -38,25 +35,10 @@ pub fn dir(home: &Path) -> PathBuf {
 fn dir_in(state: &Path) -> PathBuf {
     let base = state.join("eax-restore-linux");
     let root = base.join("gui-logs");
-    roots::move_old(&base.join("tui-logs"), &root);
-    let d = if crate::fetch::CHANNEL == "dev" {
+    if crate::fetch::CHANNEL == "dev" {
         root.join("dev")
     } else {
         root
-    };
-    rename_old_logs(&d);
-    d
-}
-
-fn rename_old_logs(dir: &Path) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for e in entries.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        if let Some(rest) = name.strip_prefix(OLD_PREFIX) {
-            roots::move_old(&e.path(), &dir.join(format!("{PREFIX}{rest}")));
-        }
     }
 }
 
@@ -515,25 +497,6 @@ mod tests {
         let home = Path::new("/nonexistent-home");
         let d = dir(home);
         assert!(d.starts_with("/nonexistent-home/.local/state/eax-restore-linux/gui-logs"));
-    }
-
-    #[test]
-    fn logs_an_older_version_kept_under_the_terminal_apps_name_move_across() {
-        let t = tempfile::tempdir().unwrap();
-        let base = t.path().join(".local/state/eax-restore-linux");
-        let old = if crate::fetch::CHANNEL == "dev" {
-            base.join("tui-logs/dev")
-        } else {
-            base.join("tui-logs")
-        };
-        std::fs::create_dir_all(&old).unwrap();
-        std::fs::write(old.join("eax-restore-tui-20200101-000000.log"), "kept").unwrap();
-        let d = dir_in(&t.path().join(".local/state"));
-        assert!(!base.join("tui-logs").exists());
-        assert_eq!(
-            std::fs::read_to_string(d.join("eax-restore-gui-20200101-000000.log")).unwrap(),
-            "kept"
-        );
     }
 
     #[test]

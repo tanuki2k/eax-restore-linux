@@ -1,4 +1,4 @@
-//! The search both game lists use, ported from the web's `lib/search.ts`. It narrows and leaves the order alone, so
+//! The search both game lists use. It narrows and leaves the order alone, so
 //! the chosen sort still holds while typing. It only guesses when the words as typed find nothing: guessing beside
 //! real matches puts strangers among them.
 

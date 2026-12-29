@@ -1,5 +1,5 @@
 //! The Game page's lists, worked out from what has been read: the tabs, the Checks tab's rows and the link
-//! to it. Ports of `GameDetail.svelte`'s `tabs` and `gamePage.ts`'s `checksLink`.
+//! to it.
 
 use crate::backend::detail::{GameDetail, SettingInfo};
 use crate::backend::install::SetupDto;
@@ -225,7 +225,7 @@ pub fn rail_lines(s: &SetupDto) -> Vec<RailLine> {
     rows
 }
 
-/// Whether the game has the fix in, as the web's status box counts it: the checks say it's on or list what's in, or
+/// Whether the game has the fix in: the checks say it's on or list what's in, or
 /// (before they have been read) the card says it's enabled.
 pub fn is_installed(status: Option<&StatusDto>, card_status: i32) -> bool {
     match status {
@@ -386,7 +386,7 @@ pub fn audio_count(d: &GameDetail, offers: bool) -> usize {
     }
 }
 
-/// The tabs a game gets so far, in the web page's order: `(id, label, count)`, count 0 for none.
+/// The tabs a game gets so far, in order: `(id, label, count)`, count 0 for none.
 /// `session` is whether there's an install to choose for; `audio` and `optional` are how many settings each of those tabs lists. `checks` is how many checks have been read (`None` before they have); `on_pc` is whether the game is here.
 pub fn tab_list(
     session: bool,

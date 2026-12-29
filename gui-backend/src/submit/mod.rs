@@ -84,7 +84,7 @@ pub fn github_url(url: &str) -> bool {
 }
 
 /// The one page Settings sends a player to outside GitHub: where to get a free SteamGridDB key. It is listed whole, so the app can't be
-/// made to open anything else; the same address is in `strings.ts` (`artwork.keyPage`).
+/// made to open anything else.
 const KEY_PAGES: [&str; 1] = ["https://www.steamgriddb.com/profile/preferences/api"];
 
 /// Whether `open_url` may open this address.

@@ -1,5 +1,4 @@
-//! The Cache section's words: sizes as the web says them, and the Clear cache dialog's two steps.
-//! Ports of `format.ts`'s `formatBytes` and the `cacheSettings` strings.
+//! The Cache section's words: sizes, and the Clear cache dialog's two steps.
 
 use crate::backend::cache::Info;
 

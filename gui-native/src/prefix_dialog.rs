@@ -1,5 +1,4 @@
-//! The Delete prefix dialog's words, worked out from the backend's plan. Ports of `PrefixDialog.svelte`,
-//! `lib/prefix.ts` and the `prefixText` strings.
+//! The Delete prefix dialog's words, worked out from the backend's plan.
 
 use crate::backend::prefix_reset::PrefixPlan;
 use std::collections::HashMap;
@@ -49,7 +48,7 @@ pub fn name_matches(typed: &str, name: &str) -> bool {
     typed.trim().to_lowercase() == name.trim().to_lowercase()
 }
 
-/// A size as the web says it: GB to a decimal place from a billion bytes, else whole MB (at least 1).
+/// A size in GB to a decimal place from a billion bytes, else whole MB (at least 1).
 pub fn size_label(bytes: u64) -> String {
     if bytes >= 1_000_000_000 {
         format!("{:.1} GB", bytes as f64 / 1e9)

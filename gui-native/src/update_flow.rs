@@ -1,5 +1,5 @@
-//! The update banner and the self-update, ported from `UpdateBanner.svelte` and `lib/update.ts`. The check, the
-//! download and the swap are `gui-backend`'s `update`; this holds the banner's state and its few words.
+//! The update banner and the self-update. The check, the download and the swap are `gui-backend`'s `update`; this
+//! holds the banner's state and its few words.
 
 use crate::{backend, prefs_file, read_str, save_str, App};
 use slint::ComponentHandle;

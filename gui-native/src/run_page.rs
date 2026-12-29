@@ -1,4 +1,4 @@
-//! The run page's rows, worked out from the runner's snapshot. Ports of `lib/run.ts`.
+//! The run page's rows, worked out from the runner's snapshot.
 
 use crate::backend::runner::RunSnapshot;
 
