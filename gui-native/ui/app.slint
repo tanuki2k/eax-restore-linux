@@ -3858,12 +3858,19 @@ export component App inherits Window {
         }
     }
     // The game profile and, to come, its install steps: a pop-up over the library (1240px,
-    // 92% of the window at most), which stays where it was behind it. Escape closes it; the backdrop doesn't.
+    // 92% of the window at most), which stays where it was behind it. Escape or a click outside closes it,
+    // though not during a run.
     if root.g-open || root.g-bd > 0.001: Rectangle {
         opacity: root.g-bd;
         background: #0000008c;
         // Takes the wheel too, so a page too short to scroll doesn't scroll the library behind it.
         TouchArea {
+            clicked => {
+                // Not while something is changing the game's files or setup.
+                if (root.g-open && !root.g-busy && (root.g-view != 2 || root.g-run.done)) {
+                    dlg.dismiss();
+                }
+            }
             scroll-event(e) => {
                 return accept;
             }
@@ -3883,6 +3890,8 @@ export component App inherits Window {
             }
         }
         ofs := FocusScope {
+            // Or a click outside is spent focusing this.
+            focus-on-click: false;
             init => {
                 self.focus();
             }
@@ -3922,6 +3931,12 @@ export component App inherits Window {
                 border-color: Theme.line-strong;
                 background: Theme.bg;
                 clip: true;
+                // Or a click on blank space in here reaches the backdrop and closes it.
+                TouchArea {
+                    clicked => {
+                        ofs.focus();
+                    }
+                }
                 gp := GamePage {
                     visible: root.g-view == 0;
                             name: root.g-name;

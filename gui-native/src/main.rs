@@ -6324,6 +6324,39 @@ mod tests {
         assert_eq!(later.get(), 1, "the closed bar still answered");
     }
 
+    #[test]
+    fn a_click_outside_closes_the_game_popup_unless_it_is_busy() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 900));
+        let settle =
+            || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        // Whether the pop-up is still open after a click at this spot. 10px in is the dimmed library.
+        let open_after = |x: f32| {
+            let position = slint::LogicalPosition::new(x, 450.0);
+            let button = PointerEventButton::Left;
+            let w = app.window();
+            w.dispatch_event(WindowEvent::PointerMoved { position });
+            w.dispatch_event(WindowEvent::PointerPressed { position, button });
+            w.dispatch_event(WindowEvent::PointerReleased { position, button });
+            app.get_g_open()
+        };
+        app.set_g_open(true);
+        settle();
+        assert!(open_after(60.0), "a click inside closed it");
+        app.set_g_busy(true);
+        assert!(open_after(10.0), "closed during a setup change");
+        app.set_g_busy(false);
+        // A run that hasn't finished.
+        app.set_g_view(2);
+        settle();
+        assert!(open_after(10.0), "closed during a run");
+        app.set_g_view(0);
+        settle();
+        assert!(!open_after(10.0), "a click outside didn't close it");
+    }
+
     /// The offer of newer builds sits inside the status card, and its button must still answer there.
     #[test]
     fn update_builds_answers_inside_the_status_card() {
