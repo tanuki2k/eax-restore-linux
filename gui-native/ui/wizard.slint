@@ -179,12 +179,35 @@ component SpeakerHelp inherits Text {
     wrap: word-wrap;
 }
 
+// The card Review's Edit was clicked on, outlined on the Restore EAX step until the step is left. The card
+// says where it is once laid out, so the page can scroll to it.
+global Lit {
+    in-out property <string> title;
+    in-out property <length> top;
+    in-out property <length> height;
+    in-out property <int> found;
+}
+
 component ChoiceCard inherits Box {
     in property <ChoiceSection> section;
     in property <bool> compact;
     callback picked(string, int);
     // These two have one row, which the heading already names. The diagram says what the speakers choice does.
     property <bool> bare: root.section.title == "Speakers" || root.section.title == "DLL override";
+    property <bool> lit: Lit.title == root.section.title;
+    border-width: root.lit ? 2px : 1px;
+    border-color: root.lit ? Theme.brass : Theme.line;
+    background: root.lit ? Theme.brass-bg : Theme.panel;
+    Timer {
+        interval: 40ms;
+        running: root.lit;
+        triggered => {
+            self.running = false;
+            Lit.top = root.absolute-position.y;
+            Lit.height = root.height;
+            Lit.found += 1;
+        }
+    }
     fill: true;
     // A card with more rows takes more of the spare height.
     vertical-stretch: root.section.rows.length;
@@ -284,6 +307,20 @@ component LogCard inherits Box {
     in property <int> selected;
     callback picked(int);
     in property <bool> compact;
+    property <bool> lit: Lit.title == "Sound logging";
+    border-width: root.lit ? 2px : 1px;
+    border-color: root.lit ? Theme.brass : Theme.line;
+    background: root.lit ? Theme.brass-bg : Theme.panel;
+    Timer {
+        interval: 40ms;
+        running: root.lit;
+        triggered => {
+            self.running = false;
+            Lit.top = root.absolute-position.y;
+            Lit.height = root.height;
+            Lit.found += 1;
+        }
+    }
     pad-y: root.compact ? 10px : 16px;
     VerticalLayout {
         spacing: 6px;
@@ -429,6 +466,7 @@ component ReviewCard inherits Box {
                 text: "Edit";
                 accessible-label: "Edit " + root.card.title;
                 clicked => {
+                    Lit.title = root.card.title;
                     root.edit(root.card.step);
                 }
             }
@@ -611,6 +649,20 @@ export component WizardPage inherits Rectangle {
     property <int> shown: root.data.step;
     changed shown => {
         sv.content-y = 0;
+        if root.data.step != 0 {
+            Lit.title = "";
+        }
+    }
+    init => {
+        Lit.title = "";
+    }
+    property <int> found: Lit.found;
+    changed found => {
+        // How far below the view's top the card starts; scrolled no further than it takes to show it.
+        let top = Lit.top - sv.absolute-position.y;
+        if top + Lit.height > sv.height {
+            sv.content-y -= min(top + Lit.height - sv.height, top);
+        }
     }
 
     VerticalLayout {
