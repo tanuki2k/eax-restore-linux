@@ -118,10 +118,19 @@ export struct UninstallFile {
     restores: bool,
 }
 
-// One of the uninstall's choices.
+// The removed files in one folder, for the pop-up.
+export struct UnGroup {
+    title: string,
+    path: string,
+    files: string,
+}
+
+// One of the uninstall's choices. `label` is the Tools page's one line; the pop-up shows `detail` under `title`.
 export struct UninstallOpt {
     id: string,
     label: string,
+    title: string,
+    detail: string,
     on: bool,
 }
 
@@ -135,6 +144,10 @@ export struct UnData {
     replaced: [string],
     shared: string,
     options: [UninstallOpt],
+    // For the pop-up only.
+    heading: string,
+    groups: [UnGroup],
+    directmusic: bool,
 }
 
 // The progress screen of an install or uninstall.
@@ -2111,10 +2124,8 @@ export component UninstallPage inherits Rectangle {
     callback back();
     callback confirm();
     callback option-toggled(string, bool);
-    // In the game pop-up: no header bar, and the buttons pinned at the foot. The Tools page keeps its bar.
-    in property <bool> popup;
     VerticalLayout {
-        if !root.popup: Rectangle {
+        Rectangle {
             height: 62px;
             Rectangle {
                 y: parent.height - 1px;
@@ -2144,25 +2155,12 @@ export component UninstallPage inherits Rectangle {
             }
         }
         ScrollView {
-            inset: root.popup ? 20px : 0px;
             VerticalLayout {
                 padding: 24px;
                 padding-left: 28px;
                 padding-right: 28px;
-                // Or the pop-up's spare height goes to the title, far above the steps.
                 alignment: start;
                 spacing: 18px;
-                if root.popup: Text {
-                    text: "Undo restoring EAX  ·  " + root.data.name;
-                    color: Theme.text;
-                    font-size: 20px;
-                    font-weight: 600;
-                    wrap: word-wrap;
-                }
-                if root.popup: Stepper {
-                    steps: ["Review", "Uninstall"];
-                    current: 0;
-                }
                 HorizontalLayout {
                     spacing: 18px;
                     VerticalLayout {
@@ -2252,7 +2250,7 @@ export component UninstallPage inherits Rectangle {
                                 }
                             }
                         }
-                        if !root.popup && root.data.state == 1: UninstallBar {
+                        if root.data.state == 1: UninstallBar {
                             error: root.action-error;
                             clicked => {
                                 root.confirm();
@@ -2263,35 +2261,6 @@ export component UninstallPage inherits Rectangle {
                     if root.wide: UninstallTips {
                         width: 320px;
                     }
-                }
-            }
-        }
-        // Outside the scrolling, so the buttons stay at the foot of the pop-up, under the left column.
-        if root.popup: HorizontalLayout {
-            padding-left: 28px;
-            padding-right: root.wide ? 28px + 320px + 18px : 28px;
-            padding-top: 10px;
-            padding-bottom: 20px;
-            spacing: 12px;
-            Btn {
-                text: "←  Back";
-                clicked => {
-                    root.back();
-                }
-            }
-            Text {
-                horizontal-stretch: 1;
-                text: root.action-error;
-                color: Theme.red;
-                font-size: 13px;
-                vertical-alignment: center;
-                wrap: word-wrap;
-            }
-            if root.data.state == 1: Btn {
-                text: "Uninstall";
-                kind: 2;
-                clicked => {
-                    root.confirm();
                 }
             }
         }

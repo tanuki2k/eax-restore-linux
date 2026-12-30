@@ -3615,6 +3615,15 @@ fn show_run(a: &App, s: &backend::runner::RunSnapshot) {
     show_question(a, s.question.as_ref());
 }
 
+/// The pop-up's uninstall heading, naming the store as the game page does.
+fn uninstall_heading(name: &str) -> String {
+    let store = GAME.with(|g| g.borrow().detail.as_ref().and_then(|d| d.store.clone()));
+    match store {
+        Some(s) => format!("Uninstall {name} ({})", store_name(&s)),
+        None => format!("Uninstall {name}"),
+    }
+}
+
 /// The question a run is waiting on, in the dialog over every screen.
 /// The open game's name, or the Library's name for it while its page is still reading (or isn't open at all).
 fn game_name(key: &str) -> String {
@@ -5002,8 +5011,10 @@ fn main() {
         let Some(a) = weak.upgrade() else { return };
         let key = GAME.with(|g| g.borrow().key.clone());
         let name = game_name(&key);
+        let heading = uninstall_heading(&name);
         a.set_g_un(UnData {
             name: name.as_str().into(),
+            heading: heading.as_str().into(),
             ..Default::default()
         });
         a.set_g_review_error_action("".into());
@@ -5016,10 +5027,10 @@ fn main() {
                     if GAME.with(|g| g.borrow().key != key) {
                         return;
                     }
-                    a.set_g_un(uninstall_flow::un_data(
-                        &name,
-                        r.as_ref().map_err(String::as_str),
-                    ));
+                    a.set_g_un(UnData {
+                        heading: heading.into(),
+                        ..uninstall_flow::un_data(&name, r.as_ref().map_err(String::as_str))
+                    });
                 });
             }
         });
@@ -5036,7 +5047,10 @@ fn main() {
                     return;
                 }
                 match r {
-                    Ok(u) => a.set_g_un(uninstall_flow::un_data(&game_name(&key), Ok(&u))),
+                    Ok(u) => a.set_g_un(UnData {
+                        heading: a.get_g_un().heading,
+                        ..uninstall_flow::un_data(&game_name(&key), Ok(&u))
+                    }),
                     Err(why) => a.set_g_review_error_action(why.into()),
                 }
             });
@@ -6758,6 +6772,78 @@ mod tests {
         app.window()
             .dispatch_event(WindowEvent::PointerReleased { position, button });
         assert_eq!(pressed.get(), 1);
+    }
+
+    #[test]
+    fn the_uninstall_review_in_the_pop_up_fits_and_its_switches_work() {
+        use i_slint_backend_testing::ElementHandle;
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.set_g_open(true);
+        app.set_g_view(3);
+        app.set_g_un(UnData {
+            state: 1,
+            heading: "Uninstall Game (Steam)".into(),
+            groups: ModelRc::new(VecModel::from(vec![UnGroup {
+                title: "Game folder".into(),
+                path: "~/games/Game".into(),
+                files: "dsound.dll".into(),
+            }])),
+            options: ModelRc::new(VecModel::from(vec![UninstallOpt {
+                id: "remove_vcrun".into(),
+                title: "Remove the runtime".into(),
+                label: "Remove the runtime".into(),
+                ..Default::default()
+            }])),
+            directmusic: true,
+            ..Default::default()
+        });
+        let flipped = std::rc::Rc::new(std::cell::Cell::new(0));
+        let n = flipped.clone();
+        app.on_g_uninstall_option(move |_, on| n.set(n.get() + i32::from(on)));
+        for (w, h) in [(960u32, 600u32), (1280, 820), (1920, 1080)] {
+            app.window().set_size(slint::PhysicalSize::new(w, h));
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+            let top = (h as f32 - (h as f32 * 0.96).min(768.0)) / 2.0;
+            let all = |label: &str| {
+                ElementHandle::find_by_accessible_label(&app, label).collect::<Vec<_>>()
+            };
+            let at = |label: &str| all(label).first().unwrap().absolute_position();
+            for label in [
+                "Uninstall Game (Steam)",
+                "Cancel",
+                "These files are removed",
+                "Choices",
+                "Stays in the prefix",
+            ] {
+                let y = at(label).y;
+                assert!(y < top + 300.0, "{w}x{h}: {label} is at {y}");
+            }
+            // Two columns.
+            assert!(at("Choices").x > at("These files are removed").x, "{w}x{h}");
+            // The last "Uninstall" is the button; the step has the same name.
+            for label in ["Back", "Uninstall"] {
+                let e = all(label);
+                let e = e.last().unwrap();
+                let end = e.absolute_position().y + e.size().height;
+                assert!(end <= h as f32 - top, "{w}x{h}: {label} ends at {end}");
+            }
+        }
+        let e = ElementHandle::find_by_accessible_label(&app, "Remove the runtime")
+            .find(|e| e.size().width == 36.0)
+            .expect("the switch");
+        let (at, size) = (e.absolute_position(), e.size());
+        let position =
+            slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+        let button = PointerEventButton::Left;
+        app.window()
+            .dispatch_event(WindowEvent::PointerMoved { position });
+        app.window()
+            .dispatch_event(WindowEvent::PointerPressed { position, button });
+        app.window()
+            .dispatch_event(WindowEvent::PointerReleased { position, button });
+        assert_eq!(flipped.get(), 1);
     }
 
     #[test]

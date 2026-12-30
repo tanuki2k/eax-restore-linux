@@ -88,6 +88,7 @@ States the mock-up doesn't show
 - [ ] Setup loading, setup error, gate messages, `open-error`, `rail-message`, Review's "nothing" and error states each have a home.
 
 ## Phase 4: uninstall
+**Built 2026-12-30, not yet seen in the running app:** the pop-up's review screen (`UninstallReview` in `ui/wizard.slint`). The Tools page keeps `UninstallPage`. Not done: an uninstall's run screen still lists only the steps announced so far, as `pending` is filled for installs only.
 - [ ] Two steps, Review then Uninstall, in the install design.
 - [ ] Files removed, per folder; Choices as switches; "Stays in the prefix"; real data from `uninstall_dto`.
 - [ ] Back, Cancel, Uninstall; progress and "Uninstalled" screens match install.

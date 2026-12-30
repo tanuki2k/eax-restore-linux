@@ -731,6 +731,19 @@ export component Card inherits Rectangle {
     }
 }
 
+// A card heading's words after its icon; the words are the child, so each page keeps its own style.
+export component IconHeading inherits HorizontalLayout {
+    in property <string> icon;
+    spacing: 8px;
+    alignment: start;
+    if root.icon != "": Ico {
+        y: (parent.height - self.height) / 2;
+        d: root.icon;
+        color: Theme.text;
+    }
+    @children
+}
+
 // A heading over its content.
 export component Section inherits VerticalLayout {
     in property <string> title;

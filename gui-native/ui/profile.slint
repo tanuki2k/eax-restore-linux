@@ -1,6 +1,6 @@
 // The game's page in the pop-up: the header with its two buttons and the tabs stay put, and the tab's content
 // scrolls under them.
-import { Theme, Ico, Btn, ScrollView, LinkText, FitLink } from "common.slint";
+import { Theme, Ico, Btn, ScrollView, LinkText, FitLink, IconHeading } from "common.slint";
 import { CardLine, CheckRow, GameFactRow, GameTab, Hero, KnownIssue, RailLine, SettingItem, StatusBox, TabBar } from "game.slint";
 import { EditsWindow, SettingGrid, SettingPair } from "wizard.slint";
 
@@ -73,8 +73,12 @@ component About inherits VerticalLayout {
         }
     }
     if root.description != "": Card {
-        Label {
-            text: "Description";
+        IconHeading {
+            icon: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7";
+            Label {
+                text: "Description";
+                vertical-alignment: center;
+            }
         }
         Prose {
             text: root.description;
@@ -86,8 +90,12 @@ component About inherits VerticalLayout {
             horizontal-stretch: 1;
             preferred-width: 0;
             min-width: 0;
-            Label {
-                text: "Store details";
+            IconHeading {
+                icon: "M5 8h14l-1 13H6zM9 8V6a3 3 0 016 0v2";
+                Label {
+                    text: "Store details";
+                    vertical-alignment: center;
+                }
             }
             Prose {
                 text: root.store-details + (root.store-details != "" && root.delisted != "" ? " " : "") + root.delisted;
@@ -97,8 +105,12 @@ component About inherits VerticalLayout {
             horizontal-stretch: 1;
             preferred-width: 0;
             min-width: 0;
-            Label {
-                text: "Notes";
+            IconHeading {
+                icon: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3";
+                Label {
+                    text: "Notes";
+                    vertical-alignment: center;
+                }
             }
             Prose {
                 text: root.notes;
@@ -142,6 +154,7 @@ component LinkBox inherits Panel {
         vertical-stretch: 1;
     }
     LinkText {
+        arrow: true;
         text: root.link;
         spoken: root.card.spoken;
         clicked => {
@@ -588,8 +601,12 @@ export component ProfilePage inherits Rectangle {
                         root.edits-open = true;
                     }
                 }
-                if root.active == "patches" && root.official.length > 0: Title {
-                    text: "Official patches";
+                if root.active == "patches" && root.official.length > 0: IconHeading {
+                    icon: "M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5";
+                    Title {
+                        text: "Official patches";
+                        vertical-alignment: center;
+                    }
                 }
                 if root.active == "patches" && root.official.length > 0: LinkGrid {
                     pairs: root.official;
@@ -599,8 +616,12 @@ export component ProfilePage inherits Rectangle {
                     }
                 }
                 // Community patches on their own need no heading: the line says whose they are.
-                if root.active == "patches" && root.community.length > 0 && root.official.length > 0: Title {
-                    text: "Community patches";
+                if root.active == "patches" && root.community.length > 0 && root.official.length > 0: IconHeading {
+                    icon: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3.5 2.8 3.5 5.5";
+                    Title {
+                        text: "Community patches";
+                        vertical-alignment: center;
+                    }
                 }
                 if root.active == "patches" && root.community.length > 0: VerticalLayout {
                     padding-bottom: 12px;

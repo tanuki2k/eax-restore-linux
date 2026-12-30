@@ -6,11 +6,11 @@ use std::cell::{Cell, RefCell};
 
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use crate::backend::review::UninstallDto;
+use crate::backend::review::{GroupDto, Place, UninstallDto, UninstallOptionDto};
 use crate::backend::runner::RunSnapshot;
 use crate::{
     backend, builds, game_page, home, load_library, lock, manage_page, manage_show, run_and_wait,
-    run_page, App, BatchGame, LogLine, RunData, RunStep, SumGame, UnData, UninstallFile,
+    run_page, App, BatchGame, LogLine, RunData, RunStep, SumGame, UnData, UnGroup, UninstallFile,
     UninstallOpt, CHECKS, MANAGE, PLANS, PREFS, RUN, SCAN, SESSIONS, SETUPS,
 };
 
@@ -82,6 +82,39 @@ fn files(u: &UninstallDto) -> ModelRc<UninstallFile> {
     )
 }
 
+fn group(g: &GroupDto) -> UnGroup {
+    let title = match &g.place {
+        Place::Game => "Game folder".into(),
+        Place::Prefix => "Wine prefix".into(),
+        Place::Folder(name) => format!("{name} folder"),
+    };
+    let files: Vec<String> = g
+        .files
+        .iter()
+        .map(|f| {
+            if f.restores {
+                format!("{} (the original is put back)", f.path)
+            } else {
+                f.path.clone()
+            }
+        })
+        .collect();
+    UnGroup {
+        title: title.into(),
+        path: g.path.as_str().into(),
+        files: files.join(", ").into(),
+    }
+}
+
+/// A choice and what it covers on one line, for the screens with no room under it.
+fn one_line(o: &UninstallOptionDto) -> String {
+    if o.detail.is_empty() {
+        o.label.clone()
+    } else {
+        format!("{}: {}", o.label, o.detail)
+    }
+}
+
 /// The review screen: what an uninstall would take out, or why that couldn't be read.
 pub fn un_data(name: &str, found: Result<&UninstallDto, &str>) -> UnData {
     let title = name;
@@ -99,12 +132,16 @@ pub fn un_data(name: &str, found: Result<&UninstallDto, &str>) -> UnData {
             files: files(u),
             replaced: strs(u.replaced.clone()),
             shared: game_page::uninstall_note(title, u).into(),
+            groups: model(u.groups.iter().map(group).collect()),
+            directmusic: u.directmusic,
             options: model(
                 u.options
                     .iter()
                     .map(|o| UninstallOpt {
                         id: o.id.into(),
-                        label: o.label.as_str().into(),
+                        label: one_line(o).into(),
+                        title: o.label.as_str().into(),
+                        detail: o.detail.as_str().into(),
                         on: o.on,
                     })
                     .collect(),
@@ -398,7 +435,7 @@ fn sum_game(name: &str, via: &str, found: Result<UninstallDto, String>) -> SumGa
                 u.options
                     .iter()
                     .filter(|o| o.on)
-                    .map(|o| o.label.clone())
+                    .map(one_line)
                     .collect::<Vec<_>>(),
             ),
             ..row
@@ -521,6 +558,66 @@ fn draw_several(a: &App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_review_heads_each_folder_and_keeps_what_a_choice_covers() {
+        use crate::backend::review::{FileDto, GroupDto, Place, UninstallOptionDto};
+        let file = |p: &str, restores| FileDto {
+            path: p.into(),
+            restores,
+        };
+        let group = |place, files| GroupDto {
+            place,
+            path: "~/g".into(),
+            files,
+        };
+        let u = UninstallDto {
+            files: vec![],
+            groups: vec![
+                group(
+                    Place::Game,
+                    vec![file("dsound.dll", true), file("alsoft.ini", false)],
+                ),
+                group(Place::Folder("Bin".into()), vec![file("dsound.dll", false)]),
+                group(Place::Prefix, vec![file("dsound.dll", false)]),
+            ],
+            directmusic: true,
+            replaced: vec![],
+            shared_with: 0,
+            also_in: vec![],
+            options: vec![UninstallOptionDto {
+                id: "put_back_settings",
+                label: "Remove the settings changes made to Game".into(),
+                detail: "EAX, Surround".into(),
+                on: true,
+            }],
+        };
+        let d = un_data("Game", Ok(&u));
+        let groups: Vec<(String, String)> = d
+            .groups
+            .iter()
+            .map(|g| (g.title.to_string(), g.files.to_string()))
+            .collect();
+        assert_eq!(
+            groups,
+            [
+                (
+                    "Game folder".into(),
+                    "dsound.dll (the original is put back), alsoft.ini".into()
+                ),
+                ("Bin folder".into(), "dsound.dll".into()),
+                ("Wine prefix".into(), "dsound.dll".into()),
+            ]
+        );
+        assert!(d.directmusic);
+        let o = d.options.row_data(0).unwrap();
+        assert_eq!(o.title, "Remove the settings changes made to Game");
+        assert_eq!(o.detail, "EAX, Surround");
+        assert_eq!(
+            o.label,
+            "Remove the settings changes made to Game: EAX, Surround"
+        );
+    }
 
     #[test]
     fn several_games_share_one_log_each_under_its_name() {

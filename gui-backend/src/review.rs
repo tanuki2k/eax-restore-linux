@@ -35,11 +35,34 @@ pub struct UninstallOptionDto {
     pub id: &'static str,
     pub label: String,
     pub on: bool,
+    /// What the choice covers, under its label. Empty for most.
+    pub detail: String,
+}
+
+/// Where a removed file sits, so the window can head each group of them.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub enum Place {
+    Game,
+    Prefix,
+    /// Any other folder, by its own name.
+    Folder(String),
+}
+
+/// The removed files in one folder, by name.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct GroupDto {
+    pub place: Place,
+    pub path: String,
+    pub files: Vec<FileDto>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct UninstallDto {
     pub files: Vec<FileDto>,
+    /// The same files again, folder by folder.
+    pub groups: Vec<GroupDto>,
+    /// Microsoft's DirectMusic is in the prefix, and uninstalling leaves it there.
+    pub directmusic: bool,
     /// Files the install added that something else has since replaced; they stay.
     pub replaced: Vec<String>,
     /// Other games using the same prefix, which keeps its files for now.
@@ -135,11 +158,8 @@ fn uninstall_dto(name: &str, v: &eax_restore::panel::UninstallView, home: &Path)
         let titles: Vec<&str> = s.settings.iter().map(|g| g.title.as_str()).collect();
         options.push(UninstallOptionDto {
             id: "put_back_settings",
-            label: format!(
-                "Remove the settings changes made to {}: {}",
-                name,
-                titles.join(", ")
-            ),
+            label: format!("Remove the settings changes made to {name}"),
+            detail: titles.join(", "),
             on: v.put_back_settings,
         });
     }
@@ -147,6 +167,7 @@ fn uninstall_dto(name: &str, v: &eax_restore::panel::UninstallView, home: &Path)
         options.push(UninstallOptionDto {
             id: "remove_override",
             label: "Remove the DLL override from the launcher".into(),
+            detail: String::new(),
             on: v.remove_override,
         });
     }
@@ -154,6 +175,7 @@ fn uninstall_dto(name: &str, v: &eax_restore::panel::UninstallView, home: &Path)
         options.push(UninstallOptionDto {
             id: "turn_off_sound_log",
             label: format!("Remove sound logging from {}", t.launcher.label()),
+            detail: String::new(),
             on: v.turn_off_sound_log,
         });
     }
@@ -161,23 +183,74 @@ fn uninstall_dto(name: &str, v: &eax_restore::panel::UninstallView, home: &Path)
         options.push(UninstallOptionDto {
             id: "remove_vcrun",
             label: "Remove Microsoft's VC++ 2022 runtime from the prefix".into(),
+            detail: String::new(),
             on: v.remove_vcrun,
         });
     }
+    let files: Vec<FileDto> = s
+        .files
+        .iter()
+        .map(|r| FileDto {
+            path: tilde(&r.path),
+            restores: r.backup.is_some(),
+        })
+        .collect();
+    let game_dir = s.manifest.parent().map(tilde).unwrap_or_default();
     UninstallDto {
-        files: s
-            .files
-            .iter()
-            .map(|r| FileDto {
-                path: tilde(&r.path),
-                restores: r.backup.is_some(),
-            })
-            .collect(),
+        groups: groups(&files, &game_dir),
+        files,
+        directmusic: false,
         replaced: s.replaced.iter().map(|p| tilde(p)).collect(),
         shared_with: s.shared_with.len(),
         also_in: Vec::new(),
         options,
     }
+}
+
+/// `files` by the folder each is in, in the order the folders first appear. The game's folder is tried
+/// first, as a game can be kept inside a prefix.
+fn groups(files: &[FileDto], game_dir: &str) -> Vec<GroupDto> {
+    let mut out: Vec<GroupDto> = Vec::new();
+    for f in files {
+        let file = Path::new(&f.path);
+        let (Some(dir), Some(name)) = (file.parent(), file.file_name()) else {
+            continue;
+        };
+        let path = dir.display().to_string();
+        let file = FileDto {
+            path: name.to_string_lossy().into_owned(),
+            restores: f.restores,
+        };
+        if let Some(g) = out.iter_mut().find(|g| g.path == path) {
+            g.files.push(file);
+            continue;
+        }
+        let folder = || dir.file_name().unwrap_or_default().to_string_lossy().into();
+        let place = if dir == Path::new(game_dir) {
+            Place::Game
+        } else if !dir.starts_with(game_dir) && path.contains("/drive_c/windows/") {
+            Place::Prefix
+        } else {
+            Place::Folder(folder())
+        };
+        out.push(GroupDto {
+            place,
+            path,
+            files: vec![file],
+        });
+    }
+    out
+}
+
+/// The review as the window gets it, with what only the open game can say.
+fn open_dto(p: &Panel, v: &eax_restore::panel::UninstallView, home: &Path) -> UninstallDto {
+    use eax_restore::engine::directmusic;
+    let mut out = uninstall_dto(&p.name, v, home);
+    out.also_in = also_in(p, home);
+    out.directmusic = p.facts.prefix.as_deref().is_some_and(|d| {
+        directmusic::installed(d, directmusic::standalone_engine(&p.facts.game_dir, d))
+    });
+    out
 }
 
 pub fn review_uninstall(
@@ -190,8 +263,7 @@ pub fn review_uninstall(
             .panel
             .uninstall_view()
             .ok_or_else(|| format!("Couldn't find anything to remove from {}.", s.panel.name))?;
-        let mut out = uninstall_dto(&s.panel.name, &view, home);
-        out.also_in = also_in(&s.panel, home);
+        let out = open_dto(&s.panel, &view, home);
         s.pending = Some(Pending::Uninstall(view));
         Ok(out)
     })
@@ -224,9 +296,7 @@ pub fn set_uninstall_option(
             "turn_off_sound_log" => v.turn_off_sound_log = on,
             _ => v.remove_vcrun = on,
         }
-        let mut out = uninstall_dto(&s.panel.name, v, home);
-        out.also_in = also_in(&s.panel, home);
-        Ok(out)
+        Ok(open_dto(&s.panel, v, home))
     })
 }
 
@@ -423,6 +493,66 @@ mod tests {
             &ss.lock().unwrap()[&w.key].pending,
             Some(Pending::Uninstall(v)) if v.remove_vcrun
         ));
+    }
+
+    #[test]
+    fn removed_files_are_grouped_by_folder_and_the_game_folder_wins() {
+        let file = |p: &str| FileDto {
+            path: p.to_string(),
+            restores: false,
+        };
+        // A game kept inside its own prefix: its folder is still the game folder.
+        let game = "~/pfx/drive_c/Game";
+        let got = groups(
+            &[
+                file("~/pfx/drive_c/Game/dsound.dll"),
+                file("~/pfx/drive_c/Game/Bin/dsound.dll"),
+                file("~/pfx/drive_c/windows/syswow64/dsound.dll"),
+                file("~/pfx/drive_c/Game/alsoft.ini"),
+                file("~/pfx/drive_c/dsound.dll"),
+            ],
+            game,
+        );
+        let seen: Vec<(Place, &str, usize)> = got
+            .iter()
+            .map(|g| (g.place.clone(), g.path.as_str(), g.files.len()))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                (Place::Game, "~/pfx/drive_c/Game", 2),
+                (Place::Folder("Bin".into()), "~/pfx/drive_c/Game/Bin", 1),
+                (Place::Prefix, "~/pfx/drive_c/windows/syswow64", 1),
+                (Place::Folder("drive_c".into()), "~/pfx/drive_c", 1),
+            ]
+        );
+        assert_eq!(got[0].files[1].path, "alsoft.ini");
+    }
+
+    #[test]
+    fn directmusic_in_the_prefix_is_listed_as_staying_even_after_a_choice_changes() {
+        let w = world();
+        w.mark_installed();
+        let ss = sessions();
+        open(&w, &ss);
+        let u = review_uninstall(&ss, &w.key, &w.home).unwrap();
+        assert!(!u.directmusic);
+        assert!(u.groups.iter().any(|g| g.place == Place::Game));
+
+        let mut guard = ss.lock().unwrap();
+        let panel = &mut guard.get_mut(&w.key).unwrap().panel;
+        let prefix = w.home.join("pfx");
+        let dir = prefix.join("drive_c/windows/syswow64");
+        std::fs::create_dir_all(&dir).unwrap();
+        for dll in ["dmusic.dll", "dsound.dll"] {
+            std::fs::write(dir.join(dll), "MZ real").unwrap();
+        }
+        panel.facts.prefix = Some(prefix);
+        drop(guard);
+
+        let u = set_uninstall_option(&ss, &w.key, "remove_vcrun", true, &w.home).unwrap();
+        assert!(u.directmusic);
+        assert!(!u.groups.is_empty());
     }
 
     #[test]

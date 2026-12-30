@@ -806,6 +806,8 @@ mod shared_folder_tests {
     fn the_uninstall_note_names_every_launcher_that_shares_the_folder() {
         let mut u = eax_restore_gui_backend::review::UninstallDto {
             files: vec![],
+            groups: vec![],
+            directmusic: false,
             replaced: vec![],
             shared_with: 0,
             also_in: vec![],

@@ -1,7 +1,7 @@
 // The install steps in the game's pop-up: Restore EAX, Game settings, Optional and Review.
 // The run that follows is RunPage. Which steps a game gets is decided in wizard.rs.
-import { Theme, Btn, Select, ScrollView, FitLink } from "common.slint";
-import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper } from "game.slint";
+import { Theme, Btn, Select, Toggle, ScrollView, FitLink, IconHeading } from "common.slint";
+import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper, UnData } from "game.slint";
 
 export struct Diagram {
     speakers: string,
@@ -190,9 +190,18 @@ component ChoiceCard inherits Box {
     vertical-stretch: root.section.rows.length;
     pad-y: root.compact ? 10px : 16px;
     VerticalLayout {
-        Heading {
+        IconHeading {
             vertical-stretch: 0;
-            text: root.section.title;
+            icon: root.section.title == "Audio engine" ? "M3 12h2M8 7v10M12 4v16M16 8v8M20 11v2"
+                : root.section.title == "Runtimes" ? "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"
+                : root.section.title == "Speakers" ? "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 010 6"
+                : root.section.title == "Compatibility tweaks" ? "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"
+                : root.section.title == "DLL override" ? "M4 8h15l-4-4M20 16H5l4 4"
+                : "";
+            Heading {
+                text: root.section.title;
+                vertical-alignment: center;
+            }
         }
         for r[i] in root.section.rows: VerticalLayout {
             vertical-stretch: 1;
@@ -275,8 +284,12 @@ component LogCard inherits Box {
     pad-y: root.compact ? 10px : 16px;
     VerticalLayout {
         spacing: 6px;
-        Heading {
-            text: "Sound logging";
+        IconHeading {
+            icon: "M4 6h16M4 12h16M4 18h10";
+            Heading {
+                text: "Sound logging";
+                vertical-alignment: center;
+            }
         }
         HorizontalLayout {
             spacing: 12px;
@@ -1015,4 +1028,223 @@ export component WizardPage inherits Rectangle {
         }
     }
 
+}
+
+// The pop-up's review of an uninstall, in the install steps' design.
+export component UninstallReview inherits Rectangle {
+    in property <UnData> data;
+    in property <string> action-error;
+    in property <length> page-height: 700px;
+    property <bool> compact: root.page-height < 768px;
+    callback back();
+    callback confirm();
+    callback option-toggled(string, bool);
+
+    VerticalLayout {
+        padding-left: 29px;
+        padding-right: 25px;
+        padding-top: root.compact ? 14px : 19px;
+        padding-bottom: root.compact ? 12px : 16px;
+        spacing: root.compact ? 8px : 14px;
+        HorizontalLayout {
+            padding-right: 4px;
+            spacing: 12px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.data.heading;
+                color: Theme.text;
+                font-size: 20px;
+                font-weight: 600;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                alignment: center;
+                Btn {
+                    large: true;
+                    text: "Cancel";
+                    clicked => {
+                        root.back();
+                    }
+                }
+            }
+        }
+        Stepper {
+            steps: ["Review", "Uninstall"];
+            current: 0;
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                spacing: 10px;
+                padding-right: 8px;
+                if root.data.state == 0: Note {
+                    text: "Looking for what the install left…";
+                }
+                if root.data.state == 2: Text {
+                    text: root.data.error;
+                    color: Theme.red;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if root.data.state == 1 && root.data.shared != "": Note {
+                    text: root.data.shared;
+                }
+                if root.data.state == 1: HorizontalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        horizontal-stretch: 6;
+                        preferred-width: 0;
+                        min-width: 0;
+                        alignment: start;
+                        spacing: 10px;
+                        Box {
+                            vertical-stretch: 0;
+                            pad-y: 14px;
+                            VerticalLayout {
+                                spacing: 8px;
+                                Heading {
+                                    text: "These files are removed";
+                                }
+                                for g in root.data.groups: VerticalLayout {
+                                    spacing: 1px;
+                                    Rectangle {
+                                        height: 1px;
+                                        background: Theme.line;
+                                    }
+                                    Text {
+                                        text: g.title;
+                                        color: Theme.text;
+                                        font-size: 13px;
+                                        font-weight: 600;
+                                        wrap: word-wrap;
+                                    }
+                                    Text {
+                                        text: g.path;
+                                        color: Theme.mute;
+                                        font-size: 12px;
+                                        wrap: char-wrap;
+                                    }
+                                    Text {
+                                        text: g.files;
+                                        color: Theme.text;
+                                        font-size: 13px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                        if root.data.replaced.length > 0: Box {
+                            vertical-stretch: 0;
+                            pad-y: 14px;
+                            VerticalLayout {
+                                spacing: 6px;
+                                Heading {
+                                    text: "Replaced since the install, so they stay";
+                                }
+                                for p in root.data.replaced: Text {
+                                    text: p;
+                                    color: Theme.mute;
+                                    font-size: 12px;
+                                    wrap: char-wrap;
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 5;
+                        preferred-width: 0;
+                        min-width: 0;
+                        alignment: start;
+                        spacing: 10px;
+                        if root.data.options.length > 0: Box {
+                            vertical-stretch: 0;
+                            pad-y: 14px;
+                            VerticalLayout {
+                                spacing: 9px;
+                                Heading {
+                                    text: "Choices";
+                                }
+                                for o in root.data.options: VerticalLayout {
+                                    spacing: 9px;
+                                    Rectangle {
+                                        height: 1px;
+                                        background: Theme.line;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        VerticalLayout {
+                                            alignment: start;
+                                            Toggle {
+                                                label: o.title;
+                                                checked: o.on;
+                                                toggled => {
+                                                    root.option-toggled(o.id, !o.on);
+                                                }
+                                            }
+                                        }
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            spacing: 2px;
+                                            Text {
+                                                text: o.title;
+                                                color: Theme.text;
+                                                font-size: 14px;
+                                                wrap: word-wrap;
+                                            }
+                                            if o.detail != "": Note {
+                                                text: o.detail;
+                                                font-size: 12.5px;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if root.data.directmusic: Box {
+                            vertical-stretch: 0;
+                            pad-y: 14px;
+                            VerticalLayout {
+                                spacing: 8px;
+                                Heading {
+                                    text: "Stays in the prefix";
+                                }
+                                Note {
+                                    text: "Microsoft's DirectMusic";
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-right: 4px;
+            spacing: 12px;
+            Btn {
+                large: true;
+                text: "Back";
+                clicked => {
+                    root.back();
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.action-error;
+                color: Theme.red;
+                font-size: 13px;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+            if root.data.state == 1: Btn {
+                large: true;
+                text: "Uninstall";
+                kind: 2;
+                clicked => {
+                    root.confirm();
+                }
+            }
+        }
+    }
 }
