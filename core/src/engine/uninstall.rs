@@ -371,6 +371,44 @@ pub fn utc_now() -> String {
         .unwrap_or_default()
 }
 
+const STEP_FILES: &str = "Removing the files and putting the originals back";
+const STEP_LAUNCHER: &str = "Removing the DLL override from the launcher";
+const STEP_SOUND_LOG: &str = "Turning off sound logging";
+const STEP_REGISTRY: &str = "Removing the registry changes";
+const STEP_VCRUN: &str = "Removing the MS VC++ 2022 Redistributable";
+const STEP_EAX_UNIFIED: &str = "Removing Creative's EAX Unified";
+const STEP_SETTINGS: &str = "Putting the game's settings back";
+
+/// The steps [`execute`] will announce, so a screen can show them all from the start.
+pub fn planned_steps(s: &Survey, c: &Choices) -> Vec<String> {
+    if !s.has_work(c) {
+        return Vec::new();
+    }
+    let override_goes = s
+        .launcher_lines()
+        .iter()
+        .any(|l| !c.keep_launcher.contains(l));
+    // The override coming out usually takes the log with it, and a step that may never come is left out.
+    let log_goes = !override_goes
+        && !c.keep_sound_log
+        && s.sound_log
+            .as_ref()
+            .is_some_and(|t| changes::log_state(t).on());
+    [
+        (!c.remove.is_empty(), STEP_FILES),
+        (override_goes, STEP_LAUNCHER),
+        (log_goes, STEP_SOUND_LOG),
+        (s.registry_work(c).is_some(), STEP_REGISTRY),
+        (s.vcrun_present && c.remove_vcrun, STEP_VCRUN),
+        (s.recorded.eax_unified, STEP_EAX_UNIFIED),
+        (!c.revert.is_empty(), STEP_SETTINGS),
+    ]
+    .into_iter()
+    .filter(|(wanted, _)| *wanted)
+    .map(|(_, title)| title.to_string())
+    .collect()
+}
+
 /// `when` is the UTC time for the "uninstalled" marker.
 pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str) -> Report {
     let mut r = Report::default();
@@ -381,7 +419,7 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
 
     // Game files, then the originals back in their place.
     if !c.remove.is_empty() {
-        host.step("Removing the files and putting the originals back");
+        host.step(STEP_FILES);
     }
     let chosen: Vec<&Removal> = s
         .files
@@ -466,7 +504,7 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
         .iter()
         .any(|l| !c.keep_launcher.contains(l))
     {
-        host.step("Removing the DLL override from the launcher");
+        host.step(STEP_LAUNCHER);
     }
     for raw in &s.recorded.launcher {
         let line = String::from_utf8_lossy(raw).into_owned();
@@ -558,7 +596,7 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
         .as_ref()
         .filter(|t| !c.keep_sound_log && changes::log_state(t).on())
     {
-        host.step("Turning off sound logging");
+        host.step(STEP_SOUND_LOG);
         let label = t.launcher.label();
         if !closed(host, t) {
             host.warning(&format!(
@@ -575,7 +613,7 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
 
     let mut registry_cleaned = false;
     if let Some(work) = s.registry_work(c) {
-        host.step("Removing the registry changes");
+        host.step(STEP_REGISTRY);
         registry_cleaned = host.remove_registry(&work);
         if registry_cleaned {
             host.detail("Removed");
@@ -586,11 +624,11 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
     }
     let vcrun_removed = s.vcrun_present && c.remove_vcrun;
     if vcrun_removed {
-        host.step("Removing the MS VC++ 2022 Redistributable");
+        host.step(STEP_VCRUN);
         host.remove_vcrun();
     }
     if s.recorded.eax_unified {
-        host.step("Removing Creative's EAX Unified");
+        host.step(STEP_EAX_UNIFIED);
     }
     let eax_unified_removed = s.recorded.eax_unified && host.remove_eax_unified();
     if s.recorded.eax_unified && !eax_unified_removed {
@@ -620,7 +658,7 @@ pub fn execute(s: &Survey, c: &Choices, host: &mut dyn UninstallHost, when: &str
     by_choice.extend(r.launcher_kept.iter().map(|l| l.as_bytes().to_vec()));
     let mut registry_quiet: Option<bool> = None;
     if !c.revert.is_empty() {
-        host.step("Putting the game's settings back");
+        host.step(STEP_SETTINGS);
     }
     for g in &c.revert {
         let mut restored = 0;
@@ -1152,6 +1190,52 @@ mod tests {
 
     /// A Heroic game holding the override and the sound log, with a manifest
     /// that records only the DLL.
+    #[test]
+    fn the_planned_steps_are_the_ones_an_uninstall_announces() {
+        struct Steps(Vec<String>);
+        impl Host for Steps {
+            fn game_running(&mut self) -> bool {
+                false
+            }
+            fn registry_quiet(&mut self) -> bool {
+                true
+            }
+            fn step(&mut self, what: &str) {
+                self.0.push(what.to_string());
+            }
+        }
+        impl UninstallHost for Steps {
+            fn launcher_closed(&mut self, _: &Target) -> bool {
+                true
+            }
+            fn remove_registry(&mut self, _: &RegistryWork) -> bool {
+                true
+            }
+            fn remove_vcrun(&mut self) {}
+            fn remove_eax_unified(&mut self) -> bool {
+                true
+            }
+            fn clean_companion(&mut self, _: &Companion, _: bool) {}
+        }
+        for keep_override in [false, true] {
+            let tmp = tempfile::tempdir().unwrap();
+            let (game, t) = unrecorded_heroic(tmp.path());
+            let s = found(survey(&Location {
+                launcher: Some(&t),
+                ..at(&game)
+            }));
+            let mut c = remove_all(&s);
+            if keep_override {
+                c.keep_launcher = s.launcher_lines();
+            }
+            let planned = planned_steps(&s, &c);
+            let mut host = Steps(Vec::new());
+            execute(&s, &c, &mut host, "now");
+            assert_eq!(planned, host.0, "keep_override {keep_override}");
+            assert!(planned.len() > 1);
+        }
+    }
+
     fn unrecorded_heroic(root: &Path) -> (PathBuf, Target) {
         let game = root.join("G");
         let file = root.join("1.json");

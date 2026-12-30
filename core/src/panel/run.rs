@@ -290,6 +290,7 @@ pub fn start(
         .iter()
         .flat_map(|j| match j {
             Job::Install { plan, .. } => crate::engine::install::planned_steps(plan),
+            Job::Uninstall { survey, choices } => uninstall::planned_steps(survey, choices),
             _ => Vec::new(),
         })
         .collect();
