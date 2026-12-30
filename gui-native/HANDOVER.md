@@ -27,9 +27,15 @@ the interface got here, what worked, what didn't, and how to work on it. Commit 
 `ui/profile.slint` is the page in the Library's pop-up: header and tabs stay put, the content under them scrolls.
 Installing is steps in the same pop-up (`ui/wizard.slint`, `src/wizard_flow.rs`). On a game with EAX restored the
 settings tabs have switches and an "Apply changes" button; leaving the page or starting "Change setup" drops what
-wasn't applied. "Your install" goes under the content when that fits and to the right when it wouldn't
-(`bottom` in `profile.slint`, decided from a hidden copy and a few fixed allowances, so check it after changing any
-card's height). The editor's preview panel still draws the older layout.
+wasn't applied. The editor's preview panel still draws the older layout.
+
+The pop-up is 1024x768, smaller only when the window is. Two panels are built but hidden: "Your install"
+(`show-install` in `profile.slint`, with its two tests ignored) and the speaker diagram beside the first step
+(`show-rail` in `wizard.slint`). With them off, several width rules can't be reached at this pop-up size (Review's
+four columns, the wide rail). When shown, "Your install" goes under the content when that fits and to the right
+when it wouldn't (`bottom`, decided from a hidden copy and a few fixed allowances, so check it after changing any
+card's height). The delisted line is the header badge's tip, and the test backend doesn't run the hover callback
+that shows it.
 
 ## One copy at a time
 

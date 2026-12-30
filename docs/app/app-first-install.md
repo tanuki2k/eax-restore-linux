@@ -18,15 +18,15 @@ Choose **My library** to see the games on this PC, and click one. Its page says 
 
 ![A game's page, with its status box and the list of choices beside it](https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/main/docs/images/app/game-page.png)
 
-## 3. Look over the choices
+## 3. Make your choices
 
-The **Restore EAX** tab has the choices for this install, already filled in from your settings and the game's profile. Change your speakers here if they're wrong. **Game settings** and **Optional** list the changes to the game's own files.
+Press **Restore EAX**. The first step has the choices for this install, already filled in from your settings and the game's profile. Change your speakers here if they're wrong, then press **Next**. **Game settings** and **Optional**, if the game has them, list the changes to the game's own files.
 
 ![The Restore EAX tab with its choices](https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/main/docs/images/app/game-setup.png)
 
-## 4. Restore EAX
+## 4. Install
 
-Press **Restore EAX**. The app shows what it will do. Press **Install** to go ahead. If Steam or another launcher has to close, the app asks first.
+Check the review, where **Edit** takes you back to change something, then press **Install**. If Steam or another launcher has to close, the app asks first.
 
 ## 5. Check it worked
 

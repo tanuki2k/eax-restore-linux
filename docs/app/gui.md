@@ -41,19 +41,19 @@ Click a game to open its page. It says whether the game is ready to install and 
 
 | Tab | What's on it |
 | --- | --- |
-| Overview | What the game is, and anything you should know about your store's copy |
-| Restore EAX | The choices for this install, such as the audio engine, builds and speakers |
+| Overview | Whether the game is ready, any known problem with your store's copy, and what the game is |
 | Game settings | Changes to the game's own config files, such as switching EAX on |
 | Optional | Extras that aren't needed for EAX |
+| Patches | Official and community patches for the game |
 | Sources | The pages the profile is based on |
 | Checks | What the app checked on your PC |
 | Files | Opens the game folder or Wine prefix, or deletes the prefix after you type the game's name |
 
-**Your install**, beside the tabs, lists what will be used and marks what you've changed. Before an install or uninstall you see what will happen, and nothing changes until you confirm.
+**Restore EAX** takes you through the install in steps. You choose the audio engine, builds and speakers, then the game's settings and optional extras if it has any. A review shows what will happen, and nothing changes until you press **Install**. A game with no settings or extras skips the review unless there's something to warn you about.
 
 ![The Restore EAX tab, with choices for the audio engine, build, architecture and runtimes](https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/main/docs/images/app/game-setup.png)
 
-A game with EAX restored can have its choices changed, be updated to newer builds with **Update builds**, or be uninstalled.
+On a game with EAX restored, **Change setup** takes you back through the steps. You can also flip switches on the **Game settings** and **Optional** tabs and press **Apply changes**. **Update builds** swaps in newer builds, and **Uninstall** shows what it will remove before it does anything.
 
 ## Tools
 
