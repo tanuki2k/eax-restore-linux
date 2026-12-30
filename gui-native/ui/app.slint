@@ -2584,7 +2584,6 @@ export component App inherits Window {
     in-out property <string> g-open-error;
     in-out property <int> g-setup-state;
     in-out property <string> g-setup-message;
-    in-out property <[string]> g-setup-gate;
     in-out property <[SettingPair]> g-audio;
     in-out property <[SettingPair]> g-optional;
     in-out property <[RailLine]> g-rail-lines;
@@ -4013,7 +4012,6 @@ export component App inherits Window {
                             can-apply: root.g-can-apply;
                             setup-state: root.g-setup-state;
                             setup-message: root.g-setup-message;
-                            setup-gate: root.g-setup-gate;
                             apply-clicked => {
                                 root.g-apply();
                             }

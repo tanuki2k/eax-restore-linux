@@ -3399,11 +3399,6 @@ fn setting_item(i: game_page::SettingItem) -> SettingItem {
 
 /// The install side of the page: the header's buttons, what an install would use and the settings tabs.
 fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
-    let strs = |v: Vec<String>| {
-        ModelRc::new(VecModel::from(
-            v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
-        ))
-    };
     let (state, message): (i32, String) = match (&g.setup, g.session) {
         (_, false) if g.status == 3 => (
             0,
@@ -3418,7 +3413,6 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
     a.set_g_setup_message(message.into());
     let ready = g.setup.as_ref().and_then(|s| s.as_ref().ok());
     a.set_g_can_review(ready.is_some_and(|s| s.gate.is_none() && !s.stopped) && !blocked);
-    a.set_g_setup_gate(strs(ready.and_then(|s| s.gate.clone()).unwrap_or_default()));
     a.set_g_rail_action(
         if ready.is_some_and(|s| s.installed) {
             "Change setup"
