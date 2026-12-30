@@ -1278,6 +1278,7 @@ export component SettingList inherits VerticalLayout {
 export component AboutCard inherits Card {
     in property <string> description;
     in property <string> store-details;
+    in property <string> store-heading;
     in property <string> notes;
     in property <string> no-notes;
     in property <[GamePatch]> patches;
@@ -1320,7 +1321,7 @@ export component AboutCard inherits Card {
         }
         if root.store-details != "": Kv {
             first: root.description == "";
-            label: "Store details";
+            label: root.store-heading;
             icon: "M5 8h14l-1 13H6zM9 8V6a3 3 0 016 0v2";
             Text {
                 text: root.store-details;

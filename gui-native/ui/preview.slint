@@ -55,6 +55,7 @@ export global Preview {
     in property <[SettingItem]> optional;
     in property <string> description;
     in property <string> store-details;
+    in property <string> store-heading;
     in property <string> delisted;
     in property <string> notes;
     in property <string> no-notes;
@@ -230,6 +231,7 @@ export component PreviewPanel inherits Rectangle {
                         if Preview.tab == "overview": AboutCard {
                             description: Preview.description;
                             store-details: Preview.store-details;
+                            store-heading: Preview.store-heading;
                             notes: Preview.notes;
                             no-notes: Preview.no-notes;
                             patches: Preview.patches;

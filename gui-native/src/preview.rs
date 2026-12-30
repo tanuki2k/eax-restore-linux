@@ -500,6 +500,7 @@ pub fn draw(a: &App) {
         )));
         p.set_description(d.description.as_str().into());
         p.set_store_details(d.store_details.as_str().into());
+        p.set_store_heading(crate::store_heading(d.store.as_deref()).into());
         p.set_delisted(crate::delisted_line(d).into());
         p.set_notes(d.notes.as_str().into());
         p.set_no_notes(format!("No notes for {} yet.", d.name).into());

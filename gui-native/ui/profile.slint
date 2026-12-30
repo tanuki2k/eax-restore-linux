@@ -60,6 +60,7 @@ component Card inherits Panel {
 component About inherits VerticalLayout {
     in property <string> description;
     in property <string> store-details;
+    in property <string> store-heading;
     in property <string> notes;
     in property <string> no-notes;
     property <bool> store: root.store-details != "";
@@ -94,7 +95,7 @@ component About inherits VerticalLayout {
             IconHeading {
                 icon: "M5 8h14l-1 13H6zM9 8V6a3 3 0 016 0v2";
                 Label {
-                    text: "Store details";
+                    text: root.store-heading;
                     vertical-alignment: center;
                 }
             }
@@ -288,6 +289,7 @@ export component ProfilePage inherits Rectangle {
     in-out property <string> active;
     in property <string> description;
     in property <string> store-details;
+    in property <string> store-heading;
     in property <string> delisted;
     in property <string> notes;
     in property <string> no-notes;
@@ -384,6 +386,7 @@ export component ProfilePage inherits Rectangle {
             visible: false;
             description: root.description;
             store-details: root.store-details;
+            store-heading: root.store-heading;
             notes: root.notes;
             no-notes: root.no-notes;
         }
@@ -549,6 +552,7 @@ export component ProfilePage inherits Rectangle {
                         About {
                             description: root.description;
                             store-details: root.store-details;
+                            store-heading: root.store-heading;
                             notes: root.notes;
                             no-notes: root.no-notes;
                         }

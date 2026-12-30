@@ -3034,6 +3034,14 @@ thread_local! {
     static HOVER: Timer = Timer::default();
 }
 
+/// The heading over a copy's store details, naming its store when it has one.
+fn store_heading(store: Option<&str>) -> String {
+    match store {
+        Some(store @ ("steam" | "gog")) => format!("{} store details", store_name(store)),
+        _ => "Store details".into(),
+    }
+}
+
 fn store_name(store: &str) -> &str {
     match store {
         "steam" => "Steam",
@@ -3902,6 +3910,7 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
     a.set_g_fact_rows(ModelRc::new(VecModel::from(fact_rows(facts))));
     a.set_g_description(d.description.as_str().into());
     a.set_g_store_details(d.store_details.as_str().into());
+    a.set_g_store_heading(store_heading(d.store.as_deref()).into());
     a.set_g_delisted(delisted_line(&d).into());
     a.set_g_notes(d.notes.as_str().into());
     a.set_g_no_notes(format!("No notes for {} yet.", d.name).into());
@@ -6451,6 +6460,15 @@ mod tests {
         assert_eq!(picked.get(), 1, "the click missed the tick");
         click(100.0, 600.0);
         assert!(!app.get_filters_open(), "the panel needed a second click");
+    }
+
+    #[test]
+    fn the_store_details_heading_names_the_store() {
+        use super::store_heading;
+        assert_eq!(store_heading(Some("gog")), "GOG store details");
+        assert_eq!(store_heading(Some("steam")), "Steam store details");
+        assert_eq!(store_heading(Some("non_store")), "Store details");
+        assert_eq!(store_heading(None), "Store details");
     }
 
     #[test]
