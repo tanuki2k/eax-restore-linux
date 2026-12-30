@@ -76,6 +76,8 @@ pub struct SettingRowDto {
     pub status: &'static str,
 }
 
+pub use eax_restore::panel::ExtrasOn;
+
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct SetupDto {
     pub key: String,
@@ -104,6 +106,8 @@ pub struct SetupDto {
     pub changed: bool,
     /// A fresh install has a warning to show, so Review can't be skipped.
     pub caution: bool,
+    /// For an installed game.
+    pub extras_on: Option<ExtrasOn>,
 }
 
 const KINDS: [(&str, RowKind); 13] = [
@@ -167,6 +171,7 @@ fn setup(key: &str, p: &mut Panel) -> SetupDto {
         },
         changed: p.installed.is_some() && p.has_changes(),
         caution: p.installed.is_none() && p.gate.is_none() && p.eax_caution_text().is_some(),
+        extras_on: p.extras_on(),
         gate: p.gate_lines(),
         problem: p.problem.clone(),
         stopped: crate::review::stopped(p),

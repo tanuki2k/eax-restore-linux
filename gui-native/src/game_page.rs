@@ -2,7 +2,7 @@
 //! to it.
 
 use crate::backend::detail::{GameDetail, SettingInfo};
-use crate::backend::install::SetupDto;
+use crate::backend::install::{ExtrasOn, SetupDto};
 use crate::backend::status::StatusDto;
 
 /// One line of the Checks tab. `level` is 0 ok, 1 warn, 2 fail, 3 not checked; `link` is 1 when the value
@@ -352,11 +352,19 @@ pub fn setting_items(
 
 /// What the Game settings tab lists after the database's own settings: OpenAL Soft's values, and a note for
 /// each tool the game's install leans on.
-pub fn audio_extras(d: &GameDetail) -> Vec<SettingItem> {
+/// Each says on or off once the game has been read.
+pub fn audio_extras(d: &GameDetail, setup: Option<&SetupDto>) -> Vec<SettingItem> {
+    // Not installed, all of them are off.
+    let state = |pick: fn(&ExtrasOn) -> bool| match setup {
+        Some(s) if s.extras_on.as_ref().is_some_and(pick) => 2,
+        Some(_) => 1,
+        None => 0,
+    };
     let mut items = Vec::new();
     if !d.openal.is_empty() {
         items.push(SettingItem {
             title: "OpenAL Soft settings".into(),
+            state: state(|x| x.profile_values),
             badges: vec![verified_badge(d.openal_verified)],
             reason: d
                 .openal
@@ -383,6 +391,7 @@ pub fn audio_extras(d: &GameDetail) -> Vec<SettingItem> {
     if d.eax_unified {
         items.push(SettingItem {
             title: "EAX Unified".into(),
+            state: state(|x| x.eax_unified),
             reason: "Put Creative's EAX Unified into a game's prefix, for a game that looks for Creative's eax.dll.".into(),
             ..Default::default()
         });
@@ -390,6 +399,7 @@ pub fn audio_extras(d: &GameDetail) -> Vec<SettingItem> {
     if d.directmusic {
         items.push(SettingItem {
             title: "DirectMusic".into(),
+            state: state(|x| x.directmusic),
             reason: "Put Microsoft's DirectMusic into a game's prefix, for a game whose music is silent without it.".into(),
             ..Default::default()
         });
@@ -426,10 +436,15 @@ pub fn on_page(mut items: Vec<SettingItem>, installed: Option<bool>) -> (Vec<Set
             "None of these are on yet. You choose them when you restore EAX.".into(),
         );
     }
-    let switches: Vec<_> = items.iter().filter(|i| i.switch).collect();
-    let line = match switches.len() {
+    // Switches, and the cards that only say which they are.
+    let listed = items.iter().filter(|i| i.switch || i.state > 0);
+    let on = listed
+        .clone()
+        .filter(|i| (i.switch && i.ticked) || i.state == 2)
+        .count();
+    let line = match listed.count() {
         0 => String::new(),
-        n => format!("{} of {n} on", switches.iter().filter(|i| i.ticked).count()),
+        n => format!("{on} of {n} on"),
     };
     (items, line)
 }
@@ -586,9 +601,26 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_card_that_only_says_on_or_off_is_counted_with_the_switches() {
+        let card = |switch, ticked, state| SettingItem {
+            switch,
+            ticked,
+            state,
+            ..Default::default()
+        };
+        let items = vec![
+            card(true, true, 0),
+            card(false, false, 2),
+            card(false, false, 1),
+        ];
+        assert_eq!(on_page(items.clone(), Some(true)).1, "2 of 3 on");
+    }
+
     fn setup(rows: Vec<(&str, usize, usize, bool)>) -> SetupDto {
         use crate::backend::install::{OptionDto, RowDto, SectionDto};
         SetupDto {
+            extras_on: None,
             launcher: None,
             key: "k".into(),
             name: "G".into(),

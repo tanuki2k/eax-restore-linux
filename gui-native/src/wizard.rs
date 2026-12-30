@@ -343,6 +343,7 @@ mod tests {
             rows,
         };
         SetupDto {
+            extras_on: None,
             key: "k".into(),
             name: "G".into(),
             launcher: None,

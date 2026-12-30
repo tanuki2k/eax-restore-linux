@@ -269,6 +269,14 @@ pub enum Gate {
     NotRolledBack,
 }
 
+/// [`Panel::extras_on`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct ExtrasOn {
+    pub profile_values: bool,
+    pub eax_unified: bool,
+    pub directmusic: bool,
+}
+
 pub struct Panel {
     pub name: String,
     pub facts: Facts,
@@ -715,6 +723,37 @@ impl Panel {
 
     /// EAX Unified on its own, into a game that has the fix and whose profile
     /// asks for it. None without a prefix, or when the prefix already has it.
+    /// Which of the things a screen lists beside the game settings an installed game has now.
+    pub fn extras_on(&self) -> Option<ExtrasOn> {
+        use crate::engine::directmusic;
+        let installed = self.installed.as_ref()?;
+        let values = self
+            .game
+            .as_ref()
+            .map(|g| ops::alsoft_values(g, self.untested))
+            .unwrap_or_default();
+        Some(ExtrasOn {
+            // Read from the file: a reinstall needn't have written them again.
+            profile_values: !values.is_empty()
+                && installed.alsoft_files.first().is_some_and(|f| {
+                    values.iter().all(|(sec, key, v)| {
+                        crate::engine::config::get_file(
+                            f,
+                            crate::engine::config::Format::Ini,
+                            sec,
+                            key,
+                        )
+                        .as_bytes()
+                            == v.as_bytes()
+                    })
+                }),
+            eax_unified: installed.state.eax_unified,
+            directmusic: self.facts.prefix.as_deref().is_some_and(|p| {
+                directmusic::installed(p, directmusic::standalone_engine(&self.facts.game_dir, p))
+            }),
+        })
+    }
+
     pub fn eax_unified_job(&self) -> Option<Job> {
         let prefix = self.facts.prefix.as_deref()?;
         let asked = self.facts.wants_eax_unified
@@ -1880,6 +1919,7 @@ mod tests {
         p.facts.wants_eax_unified = true;
         p.build();
         assert_eq!(p.row(RowKind::EaxUnified).unwrap().value(), "Skip");
+        assert!(!p.extras_on().unwrap().eax_unified);
         pick(&mut p, RowKind::EaxUnified, 0);
         let (_, jobs) = p.changes();
         assert!(matches!(jobs[..], [Job::EaxUnified(_)]));
@@ -1897,6 +1937,7 @@ mod tests {
         p.facts.wants_eax_unified = true;
         p.build();
         assert_eq!(p.row(RowKind::EaxUnified).unwrap().value(), "Install it");
+        assert!(p.extras_on().unwrap().eax_unified);
         pick(&mut p, RowKind::EaxUnified, 1);
         let (_, jobs) = p.changes();
         assert!(matches!(jobs[..], [Job::Install { .. }]));

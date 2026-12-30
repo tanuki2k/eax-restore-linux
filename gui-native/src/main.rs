@@ -3467,7 +3467,7 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
     let (audio, optional) = match g.detail.as_ref().filter(|_| offers) {
         Some(d) => {
             let mut audio = game_page::setting_items(&d.audio_settings, ready, "audio", store);
-            audio.extend(game_page::audio_extras(d));
+            audio.extend(game_page::audio_extras(d, ready));
             (
                 audio,
                 game_page::setting_items(&d.optional_settings, ready, "optional", store),

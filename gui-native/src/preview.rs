@@ -490,7 +490,7 @@ pub fn draw(a: &App) {
                 .collect(),
         ));
         let mut audio = game_page::setting_items(&d.audio_settings, None, "audio", store);
-        audio.extend(game_page::audio_extras(d));
+        audio.extend(game_page::audio_extras(d, None));
         p.set_audio(settings(audio));
         p.set_optional(settings(game_page::setting_items(
             &d.optional_settings,
