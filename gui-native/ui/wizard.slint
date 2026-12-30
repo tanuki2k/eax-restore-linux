@@ -569,6 +569,10 @@ export component WizardPage inherits Rectangle {
     property <bool> compact: root.page-height < 768px;
     // The Sound logging card has to fit too, so the choice cards close up while it shows.
     property <bool> snug: root.compact || root.data.log >= 0;
+    // The speaker diagram and facts beside the choices are hidden for now.
+    property <bool> show-rail: false;
+    // Restore EAX's choices go in two columns from this width; the rail needs room of its own.
+    property <length> columns-from: root.show-rail ? 1170px : 1000px;
     callback cancel();
     callback back();
     callback next();
@@ -646,7 +650,7 @@ export component WizardPage inherits Rectangle {
                         font-size: 14px;
                         wrap: word-wrap;
                     }
-                    if root.data.step == 0 && root.page-width >= 1170px: HorizontalLayout {
+                    if root.data.step == 0 && root.page-width >= root.columns-from: HorizontalLayout {
                         spacing: root.snug ? 8px : 14px;
                         VerticalLayout {
                             horizontal-stretch: 1;
@@ -680,7 +684,7 @@ export component WizardPage inherits Rectangle {
                             }
                         }
                     }
-                    if root.data.step == 0 && root.page-width < 1170px: VerticalLayout {
+                    if root.data.step == 0 && root.page-width < root.columns-from: VerticalLayout {
                         spacing: root.snug ? 8px : 14px;
                         ChoiceColumn {
                             sections: root.data.left;
@@ -848,7 +852,7 @@ export component WizardPage inherits Rectangle {
                     }
                 }
             }
-            if root.data.step == 0 && root.data.message == "": ScrollView {
+            if root.show-rail && root.data.step == 0 && root.data.message == "": ScrollView {
                 horizontal-stretch: 0;
                 width: root.page-width >= 1232px ? 310px : 270px;
                 VerticalLayout {

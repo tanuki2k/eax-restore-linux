@@ -3937,10 +3937,10 @@ export component App inherits Window {
                     root.g-view = 0;
                     root.g-close();
                 }
-                width: min(1240px, root.width * 0.92);
+                width: min(1024px, root.width * 0.92);
                 // One height for every screen in the pop-up: enough for the game page's whole rail with a two-line
                 // message under its buttons. A new rail row means raising it.
-                height: min(root.height * 0.96, 784px);
+                height: min(root.height * 0.96, 768px);
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2 + (1 - root.g-t) * (root.g-open ? 40px : 16px);
                 opacity: root.g-t;

@@ -6403,6 +6403,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Your install is hidden for now"]
     fn your_install_sits_below_until_the_page_would_scroll() {
         use i_slint_backend_testing::ElementHandle;
         i_slint_backend_testing::init_no_event_loop();
@@ -6430,6 +6431,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Your install is hidden for now"]
     fn a_page_a_few_pixels_too_tall_moves_your_install_beside_it() {
         use i_slint_backend_testing::ElementHandle;
         i_slint_backend_testing::init_no_event_loop();
@@ -6528,7 +6530,7 @@ mod tests {
         };
         app.set_g_open(true);
         settle();
-        assert!(open_after(60.0), "a click inside closed it");
+        assert!(open_after(150.0), "a click inside closed it");
         app.set_g_busy(true);
         assert!(open_after(10.0), "closed during a setup change");
         app.set_g_busy(false);
@@ -6672,7 +6674,7 @@ mod tests {
         for (w, h) in [(960u32, 600u32), (1920, 1080)] {
             app.window().set_size(slint::PhysicalSize::new(w, h));
             i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
-            let top = (h as f32 - (h as f32 * 0.96).min(784.0)) / 2.0;
+            let top = (h as f32 - (h as f32 * 0.96).min(768.0)) / 2.0;
             let bottom = h as f32 - top;
             let y = find("Restore EAX").absolute_position().y;
             assert!(y < top + 90.0, "{w}x{h}: the steps are at {y}");
