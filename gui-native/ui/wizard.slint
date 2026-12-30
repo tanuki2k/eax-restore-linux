@@ -1,7 +1,7 @@
 // The install steps in the game's pop-up: Restore EAX, Game settings, Optional and Review.
 // The run that follows is RunPage. Which steps a game gets is decided in wizard.rs.
-import { Theme, Card, Btn, Select, ScrollView, FitLink } from "common.slint";
-import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper, EditedFiles } from "game.slint";
+import { Theme, Btn, Select, ScrollView, FitLink } from "common.slint";
+import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper } from "game.slint";
 
 export struct Diagram {
     speakers: string,
@@ -79,10 +79,13 @@ export struct WizData {
 // Seen from above; every part is a path in the same 300 by 280 box.
 component Part inherits Path {
     in property <string> d;
+    in property <bool> tight;
     width: 100%;
     height: 100%;
-    viewbox-width: 300;
-    viewbox-height: 280;
+    viewbox-x: root.tight ? 24 : 0;
+    viewbox-y: root.tight ? 14 : 0;
+    viewbox-width: root.tight ? 254 : 300;
+    viewbox-height: root.tight ? 252 : 280;
     commands: root.d;
     fill: transparent;
     stroke: Theme.brass;
@@ -93,46 +96,56 @@ component Part inherits Path {
 
 export component SpeakerMap inherits Rectangle {
     in property <Diagram> data;
+    // Cropped closer, for the side column.
+    in property <bool> tight;
     Part {
+        tight: root.tight;
         d: root.data.guide;
         stroke: Theme.mute.with-alpha(0.6);
     }
     Part {
+        tight: root.tight;
         d: root.data.rings;
         stroke: Theme.brass.with-alpha(0.7);
     }
     Part {
+        tight: root.tight;
         d: root.data.speakers;
         fill: Theme.brass-bg;
     }
     Part {
+        tight: root.tight;
         d: root.data.ghosts;
         stroke: Theme.brass.with-alpha(0.4);
     }
     Part {
+        tight: root.tight;
         d: root.data.head;
         stroke: Theme.text;
         fill: Theme.panel2;
     }
     Part {
+        tight: root.tight;
         d: root.data.cups;
     }
 }
 
 component Box inherits Rectangle {
     vertical-stretch: 1;
-    // Shares the card's height out, for a card with a drawing to grow.
+    // Shares the card's height out among its contents.
     in property <bool> fill;
-    in property <bool> tight;
+    in property <length> pad-x: 18px;
+    in property <length> pad-y: 16px;
+    in property <length> pad-bottom: root.pad-y;
     border-radius: 10px;
     border-width: 1px;
     border-color: Theme.line;
     background: Theme.panel;
     VerticalLayout {
-        padding-left: root.tight ? 10px : 18px;
-        padding-right: root.tight ? 10px : 18px;
-        padding-top: root.tight ? 6px : 12px;
-        padding-bottom: root.tight ? 6px : 12px;
+        padding-left: root.pad-x;
+        padding-right: root.pad-x;
+        padding-top: root.pad-y;
+        padding-bottom: root.pad-bottom;
         alignment: root.fill ? LayoutAlignment.stretch : LayoutAlignment.start;
         @children
     }
@@ -168,44 +181,61 @@ component SpeakerHelp inherits Text {
 
 component ChoiceCard inherits Box {
     in property <ChoiceSection> section;
+    in property <bool> compact;
     callback picked(string, int);
     // These two have one row, which the heading already names. The diagram says what the speakers choice does.
     property <bool> bare: root.section.title == "Speakers" || root.section.title == "DLL override";
+    fill: true;
+    // A card with more rows takes more of the spare height.
+    vertical-stretch: root.section.rows.length;
+    pad-y: root.compact ? 10px : 16px;
     VerticalLayout {
-        spacing: 8px;
         Heading {
+            vertical-stretch: 0;
             text: root.section.title;
         }
         for r[i] in root.section.rows: VerticalLayout {
-            spacing: 8px;
+            vertical-stretch: 1;
             if i > 0: Rectangle {
                 height: 1px;
                 background: Theme.line;
             }
-            if root.bare && root.section.title != "Speakers" && r.hint != "": Note {
-                text: r.hint;
-                font-size: 13px;
-            }
             // On a card that names its one row, the list takes the whole width.
-            if root.bare: Rectangle {
-                height: 34px;
-                Select {
-                    x: 0;
-                    width: parent.width;
-                    accessible-label: r.title;
-                    widest: r.widest;
-                    options: r.options;
-                    selected: r.selected;
-                    picked(o) => {
-                        root.picked(r.kind, o);
+            if root.bare: VerticalLayout {
+                vertical-stretch: 1;
+                alignment: center;
+                padding-top: root.section.title == "Speakers" ? (root.compact ? 8px : 16px) : 8px;
+                spacing: root.compact ? 8px : 20px;
+                if root.section.title != "Speakers" && r.hint != "": Note {
+                    text: r.hint;
+                    font-size: 13px;
+                }
+                Rectangle {
+                    height: 36px;
+                    Select {
+                        raised: true;
+                        x: 0;
+                        height: 36px;
+                        width: parent.width;
+                        accessible-label: r.title;
+                        widest: r.widest;
+                        options: r.options;
+                        selected: r.selected;
+                        picked(o) => {
+                            root.picked(r.kind, o);
+                        }
                     }
                 }
             }
             if !root.bare: HorizontalLayout {
+                vertical-stretch: 1;
                 spacing: 12px;
+                padding-top: root.compact ? 5px : 9px;
+                padding-bottom: root.compact ? 5px : 9px;
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
+                    spacing: 2px;
                     Text {
                         text: r.title;
                         color: Theme.text;
@@ -220,7 +250,9 @@ component ChoiceCard inherits Box {
                 VerticalLayout {
                     alignment: center;
                     Select {
+                        raised: true;
                         width: 210px;
+                        height: 36px;
                         accessible-label: r.title;
                         widest: r.widest;
                         options: r.options;
@@ -239,6 +271,8 @@ component LogCard inherits Box {
     in property <[string]> options;
     in property <int> selected;
     callback picked(int);
+    in property <bool> compact;
+    pad-y: root.compact ? 10px : 16px;
     VerticalLayout {
         spacing: 6px;
         Heading {
@@ -253,7 +287,9 @@ component LogCard inherits Box {
                 vertical-alignment: center;
             }
             Select {
+                raised: true;
                 width: 210px;
+                height: 36px;
                 accessible-label: "Sound logging";
                 options: root.options;
                 selected: root.selected;
@@ -267,10 +303,12 @@ component LogCard inherits Box {
 
 component ChoiceColumn inherits VerticalLayout {
     in property <[ChoiceSection]> sections;
-    spacing: 10px;
+    in property <bool> compact;
+    spacing: root.compact ? 8px : 14px;
     callback picked(string, int);
     for sec in root.sections: ChoiceCard {
         section: sec;
+        compact: root.compact;
         picked(k, o) => {
             root.picked(k, o);
         }
@@ -283,8 +321,11 @@ component SettingBox inherits Box {
     callback toggled(string, bool);
     callback show-edits(SettingItem);
     horizontal-stretch: 1;
+    in property <bool> compact;
+    pad-y: root.compact ? 10px : 14px;
     // Or a long reason makes its card the wider one.
     preferred-width: 0;
+    min-width: 0;
     SettingView {
         windowed: true;
         show-edits => {
@@ -303,11 +344,15 @@ component SettingGrid inherits VerticalLayout {
     in property <bool> busy;
     callback toggled(string, bool);
     callback show-edits(SettingItem);
-    spacing: 10px;
+    in property <bool> compact;
+    spacing: root.compact ? 10px : 14px;
     for p in root.pairs: HorizontalLayout {
-        spacing: 10px;
+        spacing: root.compact ? 10px : 14px;
         SettingBox {
             item: p.a;
+            preferred-width: 0;
+            min-width: 0;
+            compact: root.compact;
             busy: root.busy;
             toggled(t, on) => {
                 root.toggled(t, on);
@@ -318,6 +363,9 @@ component SettingGrid inherits VerticalLayout {
         }
         if p.has-b: SettingBox {
             item: p.b;
+            preferred-width: 0;
+            min-width: 0;
+            compact: root.compact;
             busy: root.busy;
             toggled(t, on) => {
                 root.toggled(t, on);
@@ -329,6 +377,7 @@ component SettingGrid inherits VerticalLayout {
         if !p.has-b: Rectangle {
             horizontal-stretch: 1;
             preferred-width: 0;
+            min-width: 0;
         }
     }
 }
@@ -340,7 +389,9 @@ component ReviewCard inherits Box {
     property <bool> speakers: root.card.title == "Speakers";
     fill: root.speakers;
     in property <bool> compact;
-    tight: root.compact;
+    pad-x: root.compact ? 10px : 14px;
+    pad-y: root.compact ? 6px : 9px;
+    pad-bottom: !root.compact && (root.card.title == "Compatibility tweaks" || root.card.title == "DLL override") ? 18px : self.pad-y;
     property <length> size: root.compact ? 12.5px : 14px;
     // Where it goes: paths read from the left, beside their names.
     property <bool> paths: root.card.step < 0;
@@ -350,7 +401,7 @@ component ReviewCard inherits Box {
         spacing: root.compact ? 1px : 4px;
         HorizontalLayout {
             vertical-stretch: 0;
-            padding-bottom: 2px;
+            padding-bottom: root.compact ? 2px : 3px;
             Heading {
                 horizontal-stretch: 1;
                 font-size: root.compact ? 13px : 15px;
@@ -365,22 +416,23 @@ component ReviewCard inherits Box {
             }
         }
         if root.speakers: SpeakerMap {
-            min-height: root.compact ? 56px : 112px;
+            min-height: root.compact ? 56px : 133px;
             max-height: 160px;
             vertical-stretch: 1;
             data: root.diagram;
         }
         for l in root.card.lines: VerticalLayout {
             vertical-stretch: 0;
-            spacing: root.compact ? 1px : 4px;
-            if !root.speakers: Rectangle {
+            spacing: root.compact ? 1px : (root.paths ? 1.5px : 4.5px);
+            // "Nothing turned on." sits under the heading on its own.
+            if !root.speakers && !(l.label == "" && (root.card.step == 1 || root.card.step == 2)): Rectangle {
                 height: 1px;
                 background: Theme.line;
             }
             HorizontalLayout {
-                spacing: 10px;
+                spacing: 14px;
                 if (l.label != "" && !root.speakers) || root.paths: Text {
-                    width: root.paths ? 100px : self.preferred-width;
+                    width: root.paths ? 110px : self.preferred-width;
                     text: l.label;
                     color: Theme.mute;
                     font-size: root.size;
@@ -388,11 +440,122 @@ component ReviewCard inherits Box {
                 Text {
                     horizontal-stretch: 1;
                     text: l.value;
-                    color: Theme.text;
+                    color: l.label == "" && (root.card.step == 1 || root.card.step == 2) ? Theme.mute : Theme.text;
                     font-size: root.size;
                     font-weight: root.speakers ? 600 : 400;
                     wrap: word-wrap;
                     horizontal-alignment: root.speakers ? center : root.paths || l.label == "" ? left : right;
+                }
+            }
+        }
+    }
+}
+
+// What one setting changes, file by file, as tall as it needs to be.
+component EditsWindow inherits Rectangle {
+    in property <SettingItem> item;
+    out property <length> wanted: head.preferred-height + list.preferred-height + 1px;
+    callback close();
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line-strong;
+    background: Theme.panel;
+    clip: true;
+    // Clicks on the window itself stay in it.
+    TouchArea { }
+    VerticalLayout {
+        head := HorizontalLayout {
+            vertical-stretch: 0;
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-top: 16px;
+            padding-bottom: 16px;
+            spacing: 16px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text {
+                    text: root.item.title;
+                    color: Theme.text;
+                    font-size: 17px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                Note {
+                    text: root.item.files.length == 1 ? "1 file. Uninstall puts it back." : root.item.files.length + " files. Uninstall puts them back.";
+                    font-size: 12.5px;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                Btn {
+                    large: true;
+                    text: "Close";
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            list := VerticalLayout {
+                alignment: start;
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-top: 16px;
+                padding-bottom: 16px;
+                spacing: 12px;
+                for f in root.item.files: Rectangle {
+                    height: file.preferred-height;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    clip: true;
+                    file := VerticalLayout {
+                        padding: 1px;
+                        VerticalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            padding-top: 10px;
+                            padding-bottom: 10px;
+                            spacing: 6px;
+                            Text {
+                                text: f.name;
+                                color: Theme.text;
+                                font-size: 13.5px;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                            }
+                            if f.place != "": Note {
+                                text: f.place;
+                                font-size: 12.5px;
+                            }
+                        }
+                        Rectangle {
+                            background: Theme.bg;
+                            height: code.preferred-height;
+                            code := VerticalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                padding-top: 10px;
+                                padding-bottom: 10px;
+                                spacing: 4px;
+                                for line in f.rows: Text {
+                                    text: line;
+                                    // A section's heading, as the file has it.
+                                    color: line.character-count > 0 && line.starts-with("[") ? Theme.mute : Theme.text;
+                                    font-family: Theme.mono;
+                                    font-size: 12.5px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -404,6 +567,8 @@ export component WizardPage inherits Rectangle {
     in property <length> page-width: 1000px;
     in property <length> page-height: 700px;
     property <bool> compact: root.page-height < 768px;
+    // The Sound logging card has to fit too, so the choice cards close up while it shows.
+    property <bool> snug: root.compact || root.data.log >= 0;
     callback cancel();
     callback back();
     callback next();
@@ -427,12 +592,14 @@ export component WizardPage inherits Rectangle {
     }
 
     VerticalLayout {
-        padding-left: 28px;
-        padding-right: 28px;
-        padding-top: root.compact ? 14px : 24px;
-        padding-bottom: root.compact ? 12px : 20px;
+        padding-left: 29px;
+        padding-right: 25px;
+        padding-top: root.compact ? 14px : 19px;
+        padding-bottom: root.compact ? 12px : 16px;
         spacing: root.compact ? 8px : 14px;
         HorizontalLayout {
+            padding-right: 4px;
+            padding-bottom: root.compact ? 0px : 3px;
             spacing: 12px;
             Text {
                 horizontal-stretch: 1;
@@ -446,6 +613,7 @@ export component WizardPage inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 Btn {
+                    large: true;
                     text: "Cancel";
                     clicked => {
                         root.cancel();
@@ -463,14 +631,15 @@ export component WizardPage inherits Rectangle {
         }
         HorizontalLayout {
             vertical-stretch: 1;
-            spacing: 14px;
+            spacing: 12px;
+            padding-bottom: root.compact ? 0px : root.data.step == 0 ? 16px : root.data.step == 3 ? 10px : 0px;
             sv := ScrollView {
                 horizontal-stretch: 1;
                 VerticalLayout {
                     // Review fills the height, so its columns end level at the bottom.
-                    alignment: root.data.step == 3 && !root.data.installed ? LayoutAlignment.stretch : LayoutAlignment.start;
-                    spacing: 10px;
-                    padding-right: 6px;
+                    alignment: root.data.step == 0 || (root.data.step == 3 && !root.data.installed) ? LayoutAlignment.stretch : LayoutAlignment.start;
+                    spacing: root.compact ? 8px : 14px;
+                    padding-right: 8px;
                     if root.data.message != "": Text {
                         text: root.data.message;
                         color: root.data.failed ? Theme.red : Theme.mute;
@@ -478,18 +647,21 @@ export component WizardPage inherits Rectangle {
                         wrap: word-wrap;
                     }
                     if root.data.step == 0 && root.page-width >= 1170px: HorizontalLayout {
-                        spacing: 10px;
+                        spacing: root.snug ? 8px : 14px;
                         VerticalLayout {
                             horizontal-stretch: 1;
                             preferred-width: 0;
-                            spacing: 10px;
+                            min-width: 0;
+                            spacing: root.snug ? 8px : 14px;
                             ChoiceColumn {
                                 sections: root.data.left;
+                                compact: root.snug;
                                 picked(k, o) => {
                                     root.choice-picked(k, o);
                                 }
                             }
                             if root.data.log >= 0: LogCard {
+                                compact: root.snug;
                                 options: root.data.log-options;
                                 selected: root.data.log;
                                 picked(o) => {
@@ -500,21 +672,25 @@ export component WizardPage inherits Rectangle {
                         ChoiceColumn {
                             horizontal-stretch: 1;
                             preferred-width: 0;
+                            min-width: 0;
                             sections: root.data.right;
+                            compact: root.snug;
                             picked(k, o) => {
                                 root.choice-picked(k, o);
                             }
                         }
                     }
                     if root.data.step == 0 && root.page-width < 1170px: VerticalLayout {
-                        spacing: 10px;
+                        spacing: root.snug ? 8px : 14px;
                         ChoiceColumn {
                             sections: root.data.left;
+                            compact: root.snug;
                             picked(k, o) => {
                                 root.choice-picked(k, o);
                             }
                         }
                         if root.data.log >= 0: LogCard {
+                                compact: root.snug;
                             options: root.data.log-options;
                             selected: root.data.log;
                             picked(o) => {
@@ -523,6 +699,7 @@ export component WizardPage inherits Rectangle {
                         }
                         ChoiceColumn {
                             sections: root.data.right;
+                            compact: root.snug;
                             picked(k, o) => {
                                 root.choice-picked(k, o);
                             }
@@ -530,7 +707,7 @@ export component WizardPage inherits Rectangle {
                     }
                     if root.data.lead != "": HorizontalLayout {
                         alignment: start;
-                        spacing: 10px;
+                        spacing: root.snug ? 8px : 14px;
                         Note {
                             text: root.data.lead;
                         }
@@ -543,6 +720,7 @@ export component WizardPage inherits Rectangle {
                     }
                     if root.data.step == 1 || root.data.step == 2: SettingGrid {
                         pairs: root.data.pairs;
+                        compact: root.compact;
                         busy: root.data.busy;
                         toggled(t, on) => {
                             root.toggled(t, on);
@@ -556,8 +734,9 @@ export component WizardPage inherits Rectangle {
                         spacing: 10px;
                         HorizontalLayout {
                             alignment: start;
-                            Btn {
-                                text: (root.others-open ? "⌄ " : "› ") + root.data.others-label;
+                            FitLink {
+                                tint: Theme.mute;
+                                text: (root.others-open ? "▾  " : "▸  ") + root.data.others-label;
                                 clicked => {
                                     root.others-open = !root.others-open;
                                 }
@@ -565,6 +744,7 @@ export component WizardPage inherits Rectangle {
                         }
                         if root.others-open: SettingGrid {
                             pairs: root.data.others;
+                            compact: root.compact;
                             busy: root.data.busy;
                             toggled(t, on) => {
                                 root.toggled(t, on);
@@ -598,7 +778,9 @@ export component WizardPage inherits Rectangle {
                         spacing: root.compact ? 6px : 10px;
                         VerticalLayout {
                             horizontal-stretch: 2;
-                            preferred-width: 0;
+                            // Its own inner gap, so its two columns are as wide as the others.
+                            preferred-width: root.compact ? 6px : 10px;
+                            min-width: 0;
                             spacing: root.compact ? 6px : 10px;
                             HorizontalLayout {
                                 vertical-stretch: 1;
@@ -606,6 +788,7 @@ export component WizardPage inherits Rectangle {
                                 for col in root.data.four: VerticalLayout {
                                     horizontal-stretch: 1;
                                     preferred-width: 0;
+                                    min-width: 0;
                                     spacing: root.compact ? 6px : 10px;
                                     for c in col.cards: ReviewCard {
                                         card: c;
@@ -626,6 +809,7 @@ export component WizardPage inherits Rectangle {
                         for col in root.data.four-rest: VerticalLayout {
                             horizontal-stretch: 1;
                             preferred-width: 0;
+                            min-width: 0;
                             spacing: root.compact ? 6px : 10px;
                             for c in col.cards: ReviewCard {
                                 card: c;
@@ -642,6 +826,7 @@ export component WizardPage inherits Rectangle {
                         for col in root.data.three: VerticalLayout {
                             horizontal-stretch: 1;
                             preferred-width: 0;
+                            min-width: 0;
                             spacing: root.compact ? 6px : 10px;
                             for c in col.cards: ReviewCard {
                                 card: c;
@@ -667,15 +852,20 @@ export component WizardPage inherits Rectangle {
                 horizontal-stretch: 0;
                 width: root.page-width >= 1232px ? 310px : 270px;
                 VerticalLayout {
-                alignment: start;
-                spacing: 10px;
-                Card {
-                    VerticalLayout {
-                        spacing: 8px;
-                        SpeakerMap {
-                            height: root.compact ? 130px : 200px;
-                            data: root.data.diagram;
-                        }
+                    spacing: root.compact ? 8px : 14px;
+                    Box {
+                        fill: true;
+                        pad-x: 14px;
+                        pad-y: root.compact ? 6px : 10px;
+                        pad-bottom: root.compact ? 5px : 8px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            SpeakerMap {
+                                vertical-stretch: 1;
+                                min-height: root.compact ? 130px : 200px;
+                                tight: true;
+                                data: root.data.diagram;
+                            }
                         // The invisible longest pair takes the room; the chosen one is laid over it.
                         Rectangle {
                             VerticalLayout {
@@ -699,62 +889,67 @@ export component WizardPage inherits Rectangle {
                                 }
                             }
                         }
-                    }
-                }
-                Card {
-                    VerticalLayout {
-                        HorizontalLayout {
-                            alignment: start;
-                            spacing: 10px;
-                            padding-bottom: 6px;
-                            Heading {
-                                text: root.data.name;
-                            }
-                            if root.data.delisted: Rectangle {
-                                width: chip.preferred-width + 16px;
-                                height: 22px;
-                                border-radius: 6px;
-                                border-width: 1px;
-                                border-color: Theme.warn.with-alpha(0.4);
-                                chip := Text {
-                                    text: "Delisted";
-                                    color: Theme.warn;
-                                    font-size: 12px;
-                                }
-                            }
                         }
-                        for f[i] in root.data.facts: VerticalLayout {
-                            spacing: 4px;
-                            Rectangle {
-                                height: 1px;
-                                background: Theme.line;
-                            }
+                    }
+                    Box {
+                        vertical-stretch: 0;
+                        pad-y: root.compact ? 10px : 16px;
+                        VerticalLayout {
                             HorizontalLayout {
+                                alignment: start;
                                 spacing: 10px;
-                                padding-bottom: 4px;
-                                Text {
-                                    text: f.label;
-                                    color: Theme.mute;
-                                    font-size: 13px;
+                                padding-bottom: root.compact ? 4px : 12px;
+                                Heading {
+                                    text: root.data.name;
                                 }
-                                Text {
-                                    horizontal-stretch: 1;
-                                    text: f.value;
-                                    color: f.label != "Compatibility" ? Theme.text : root.data.rating == 0 ? Theme.teal : root.data.rating == 1 ? Theme.warn : root.data.rating == 2 ? Theme.red : Theme.mute;
-                                    font-size: 13px;
-                                    horizontal-alignment: right;
-                                    wrap: word-wrap;
+                                if root.data.delisted: Rectangle {
+                                    width: chip.preferred-width + 18px;
+                                    height: 22px;
+                                    border-radius: 6px;
+                                    border-width: 1px;
+                                    border-color: Theme.warn.with-alpha(0.4);
+                                    chip := Text {
+                                        text: "Delisted";
+                                        color: Theme.warn;
+                                        font-size: 12.5px;
+                                    }
+                                }
+                            }
+                            for f[i] in root.data.facts: VerticalLayout {
+                                Rectangle {
+                                    height: 1px;
+                                    background: Theme.line;
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    padding-top: root.compact ? 1px : 5px;
+                                    padding-bottom: root.compact ? 1px : 4px;
+                                    Text {
+                                        text: f.label;
+                                        color: Theme.mute;
+                                        font-size: root.compact ? 12px : 14px;
+                                    }
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: f.value;
+                                        color: f.label != "Compatibility" ? Theme.text : root.data.rating == 0 ? Theme.teal : root.data.rating == 1 ? Theme.warn : root.data.rating == 2 ? Theme.red : Theme.mute;
+                                        font-size: root.compact ? 12px : 14px;
+                                        font-weight: f.label == "Compatibility" ? 600 : 400;
+                                        horizontal-alignment: right;
+                                        wrap: word-wrap;
+                                    }
                                 }
                             }
                         }
                     }
-                }
                 }
             }
         }
         HorizontalLayout {
+            padding-right: 4px;
             spacing: 12px;
             Btn {
+                large: true;
                 text: "Back";
                 clicked => {
                     root.back();
@@ -770,6 +965,7 @@ export component WizardPage inherits Rectangle {
                 wrap: word-wrap;
             }
             Btn {
+                large: true;
                 text: root.data.next;
                 kind: 1;
                 disabled: !root.data.can-next || root.busy;
@@ -784,7 +980,7 @@ export component WizardPage inherits Rectangle {
         y: 0;
         width: parent.width;
         height: parent.height;
-        background: #000000a0;
+        background: #000000aa;
         TouchArea {
             clicked => {
                 root.close-window();
@@ -804,39 +1000,12 @@ export component WizardPage inherits Rectangle {
                 }
                 return reject;
             }
-            Rectangle {
-                width: min(640px, root.width - 40px);
-                height: min(520px, root.height - 60px);
-                border-radius: 12px;
-                border-width: 1px;
-                border-color: Theme.line-strong;
-                background: Theme.panel;
-                // Clicks on the window itself stay in it.
-                TouchArea { }
-                VerticalLayout {
-                    padding: 20px;
-                    spacing: 12px;
-                    Heading {
-                        text: root.edits.title;
-                    }
-                    ScrollView {
-                        vertical-stretch: 1;
-                        VerticalLayout {
-                            alignment: start;
-                            EditedFiles {
-                                files: root.edits.files;
-                            }
-                        }
-                    }
-                    HorizontalLayout {
-                        alignment: end;
-                        Btn {
-                            text: "Close";
-                            clicked => {
-                                root.close-window();
-                            }
-                        }
-                    }
+            EditsWindow {
+                width: min(560px, root.width - 40px);
+                height: min(self.wanted, root.height - 40px);
+                item: root.edits;
+                close => {
+                    root.close-window();
                 }
             }
         }

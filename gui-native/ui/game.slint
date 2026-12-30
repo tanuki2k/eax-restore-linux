@@ -63,6 +63,8 @@ export struct SettingFile {
     name: string,
     place: string,
     lines: string,
+    // The same lines one by one, for the window that sets section headings apart.
+    rows: [string],
 }
 
 // A setting's badge: 0 verified, 1 unverified, 2 a limit on who it's for.
@@ -996,7 +998,7 @@ export component SettingView inherits VerticalLayout {
             root.open = !root.open;
         }
     }
-    spacing: 3px;
+    spacing: root.windowed ? 6px : 3px;
     if !root.first: Rectangle {
         height: 1px;
         background: Theme.line;

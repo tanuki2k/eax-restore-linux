@@ -332,6 +332,7 @@ fn settings(items: Vec<game_page::SettingItem>) -> ModelRc<SettingItem> {
                             name: name.into(),
                             place: place.into(),
                             lines: lines.into(),
+                            ..Default::default()
                         })
                         .collect(),
                 ),

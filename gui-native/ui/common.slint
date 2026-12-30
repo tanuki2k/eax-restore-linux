@@ -194,13 +194,15 @@ export component Btn inherits Rectangle {
     // A button that opens a page outside the app: a small arrow before its label.
     in property <bool> link;
     property <bool> lit: (ta.has-hover || root.force-hover) && !root.disabled;
+    // The bigger one, on the install steps.
+    in property <bool> large;
     callback clicked();
-    height: 34px;
-    width: label.preferred-width + 28px + (root.link ? 18px : 0px);
+    height: root.large ? 38px : 34px;
+    width: label.preferred-width + (root.large ? 38px : 28px) + (root.link ? 18px : 0px);
     border-radius: 8px;
     border-width: 1px;
-    border-color: kind == 1 ? Theme.brass : kind == 3 ? Theme.red.with-alpha(0.55) : Theme.line;
-    background: kind == 1 ? (lit ? Theme.brass.brighter(0.2) : Theme.brass) : kind == 2 ? (lit ? Theme.warn.with-alpha(0.16) : Theme.panel) : kind == 3 ? (lit ? Theme.red.with-alpha(0.16) : Theme.panel) : lit ? Theme.panel2 : Theme.panel;
+    border-color: kind == 1 ? Theme.brass : kind == 3 ? Theme.red.with-alpha(0.55) : root.large ? Theme.line-strong : Theme.line;
+    background: kind == 1 ? (lit ? Theme.brass.brighter(0.2) : Theme.brass) : kind == 2 ? (lit ? Theme.warn.with-alpha(0.16) : Theme.panel) : kind == 3 ? (lit ? Theme.red.with-alpha(0.16) : Theme.panel) : lit || root.large ? Theme.panel2 : Theme.panel;
     animate background { duration: Motion.on ? 120ms : 0ms; }
     opacity: disabled ? 0.5 : 1;
     ta := TouchArea {
@@ -242,8 +244,8 @@ export component Btn inherits Rectangle {
         height: parent.height;
         text: root.text;
         color: kind == 1 ? Theme.on-accent : kind == 2 ? Theme.warn : kind == 3 ? Theme.red : Theme.text;
-        font-size: 13px;
-        font-weight: kind == 1 ? 600 : 500;
+        font-size: root.large ? 14px : 13px;
+        font-weight: kind == 1 || root.large ? 600 : 500;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -505,13 +507,15 @@ export component Select inherits Rectangle {
     // The rating filter: choice 1 on is a rating (verified, playable, unsupported, unknown), drawn with its icon.
     in property <bool> rating-icons;
     in property <bool> changed;
+    // Stands off the card it sits on, on the install steps.
+    in property <bool> raised;
     callback picked(int);
     height: 34px;
     width: max(180px, measure.preferred-width + 40px);
     border-radius: 8px;
     border-width: 1px;
-    border-color: root.changed ? Theme.brass : ta.has-hover ? Theme.line-strong : Theme.line;
-    background: ta.has-hover ? (root.changed ? Theme.brass-bg.brighter(0.2) : Theme.panel2) : root.changed ? Theme.brass-bg : Theme.panel;
+    border-color: root.changed ? Theme.brass : ta.has-hover || root.raised ? Theme.line-strong : Theme.line;
+    background: ta.has-hover ? (root.changed ? Theme.brass-bg.brighter(0.2) : Theme.panel2) : root.changed ? Theme.brass-bg : root.raised ? Theme.panel2 : Theme.panel;
     animate background { duration: Motion.on ? 120ms : 0ms; }
     function open() {
         popup.show();
@@ -909,6 +913,7 @@ export component LinkText inherits Rectangle {
     in property <int> tier: 1;
     in property <string> text;
     callback clicked();
+    in property <color> tint: Theme.blue;
     // The arrow a link out of the app wears. It stays the text colour, like other icons.
     in property <bool> arrow;
     height: t.preferred-height;
@@ -924,7 +929,7 @@ export component LinkText inherits Rectangle {
         width: parent.width - self.x;
         horizontal-alignment: left;
         text: root.text;
-        color: ta.has-hover ? Theme.text : Theme.blue;
+        color: ta.has-hover ? Theme.text : root.tint;
         font-size: 14px;
         wrap: word-wrap;
     }

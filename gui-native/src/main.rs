@@ -3381,6 +3381,9 @@ fn setting_item(i: game_page::SettingItem) -> SettingItem {
                 .map(|(name, place, lines)| SettingFile {
                     name: name.into(),
                     place: place.into(),
+                    rows: ModelRc::new(VecModel::from(
+                        lines.lines().map(SharedString::from).collect::<Vec<_>>(),
+                    )),
                     lines: lines.into(),
                 })
                 .collect::<Vec<_>>(),
@@ -6107,7 +6110,7 @@ mod tests {
                     title: "Enable EAX".into(),
                     files: ModelRc::new(VecModel::from(vec![SettingFile {
                         name: "game.ini".into(),
-                        lines: "UseEAX=1".into(),
+                        rows: ModelRc::new(VecModel::from(vec![SharedString::from("UseEAX=1")])),
                         ..Default::default()
                     }])),
                     ..Default::default()
