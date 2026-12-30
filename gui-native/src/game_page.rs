@@ -268,12 +268,6 @@ pub fn uninstall_note(name: &str, u: &eax_restore_gui_backend::review::Uninstall
     notes.join("\n")
 }
 
-/// Whether the rail's button can open the review: the install is known, nothing stops it (the status box isn't
-/// blocked either), and an installed game has a change to apply.
-pub fn can_review(s: Option<&SetupDto>, box_blocked: bool) -> bool {
-    !box_blocked && s.is_some_and(|s| !s.stopped && !(s.installed && !s.changed))
-}
-
 /// One setting on the Game settings or Optional tab, or an extra on the former. `switch` is whether it has a
 /// live switch (the install knows it); `status` says why it can't be flipped when it can't.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -595,6 +589,7 @@ mod tests {
             sound_log_levels: false,
             sound_log_level: "basic",
             changed: false,
+            caution: false,
         }
     }
 
@@ -663,21 +658,6 @@ mod tests {
             "1 other game uses this prefix, so its shared files stay."
         );
         assert!(shared_text(3).starts_with("3 other games use"));
-    }
-
-    #[test]
-    fn the_review_opens_only_when_there_is_something_to_review() {
-        let mut s = setup(vec![]);
-        assert!(can_review(Some(&s), false));
-        assert!(!can_review(None, false));
-        assert!(!can_review(Some(&s), true));
-        s.stopped = true;
-        assert!(!can_review(Some(&s), false));
-        s.stopped = false;
-        s.installed = true;
-        assert!(!can_review(Some(&s), false));
-        s.changed = true;
-        assert!(can_review(Some(&s), false));
     }
 
     #[test]

@@ -49,6 +49,8 @@ mod themes;
 mod uninstall_flow;
 mod update_flow;
 mod welcome;
+mod wizard;
+mod wizard_flow;
 use themes::{T, THEMES};
 
 mod desktop;
@@ -2998,6 +3000,8 @@ struct Open {
     session: bool,
     /// The install page as the backend last described it; `None` while it opens.
     setup: Option<Result<backend::install::SetupDto, String>>,
+    /// Where the install steps are, while they're on show.
+    wiz: wizard_flow::State,
 }
 
 thread_local! {
@@ -3336,6 +3340,58 @@ fn run_setup(
     });
 }
 
+/// The engine's choice cards as the window draws them.
+fn choice_models(sections: Vec<(String, Vec<game_page::Choice>)>) -> Vec<ChoiceSection> {
+    sections
+        .into_iter()
+        .map(|(title, rows)| ChoiceSection {
+            title: title.into(),
+            rows: ModelRc::new(VecModel::from(
+                rows.into_iter()
+                    .map(|c| ChoiceRow {
+                        kind: c.kind.into(),
+                        title: c.title.into(),
+                        hint: c.hint.into(),
+                        hint_longest: c.hint_longest.into(),
+                        widest: c.widest.into(),
+                        options: ModelRc::new(VecModel::from(
+                            c.options
+                                .into_iter()
+                                .map(SharedString::from)
+                                .collect::<Vec<_>>(),
+                        )),
+                        selected: c.selected as i32,
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+        })
+        .collect()
+}
+
+fn setting_item(i: game_page::SettingItem) -> SettingItem {
+    SettingItem {
+        title: i.title.into(),
+        badges: preview::badges(i.badges),
+        reason: i.reason.into(),
+        follow_up: i.follow_up.into(),
+        code: i.code.into(),
+        files: ModelRc::new(VecModel::from(
+            i.files
+                .into_iter()
+                .map(|(name, place, lines)| SettingFile {
+                    name: name.into(),
+                    place: place.into(),
+                    lines: lines.into(),
+                })
+                .collect::<Vec<_>>(),
+        )),
+        switch: i.switch,
+        ticked: i.ticked,
+        tickable: i.tickable,
+        status: i.status.into(),
+    }
+}
+
 /// The install side of the page: the rail, and the Restore EAX tab's choices.
 fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
     let strs = |v: Vec<String>| {
@@ -3371,65 +3427,22 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
     a.set_g_setup_state(state);
     a.set_g_setup_message(message.into());
     let ready = g.setup.as_ref().and_then(|s| s.as_ref().ok());
-    a.set_g_can_review(game_page::can_review(ready, blocked));
+    a.set_g_can_review(ready.is_some_and(|s| s.gate.is_none() && !s.stopped) && !blocked);
     a.set_g_setup_gate(strs(ready.and_then(|s| s.gate.clone()).unwrap_or_default()));
     a.set_g_rail_action(
         if ready.is_some_and(|s| s.installed) {
-            "Apply changes"
+            "Change setup"
         } else {
             "Restore EAX"
         }
         .into(),
     );
-    a.set_g_sections(ModelRc::new(VecModel::from(
-        ready
-            .map(game_page::choice_sections)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(title, rows)| ChoiceSection {
-                title: title.into(),
-                rows: ModelRc::new(VecModel::from(
-                    rows.into_iter()
-                        .map(|c| ChoiceRow {
-                            kind: c.kind.into(),
-                            title: c.title.into(),
-                            hint: c.hint.into(),
-                            hint_longest: c.hint_longest.into(),
-                            widest: c.widest.into(),
-                            options: strs(c.options),
-                            selected: c.selected as i32,
-                        })
-                        .collect::<Vec<_>>(),
-                )),
-            })
-            .collect::<Vec<_>>(),
-    )));
+    a.set_g_sections(ModelRc::new(VecModel::from(choice_models(
+        ready.map(game_page::choice_sections).unwrap_or_default(),
+    ))));
     let setting_model = |items: Vec<game_page::SettingItem>| {
         ModelRc::new(VecModel::from(
-            items
-                .into_iter()
-                .map(|i| SettingItem {
-                    title: i.title.into(),
-                    badges: preview::badges(i.badges),
-                    reason: i.reason.into(),
-                    follow_up: i.follow_up.into(),
-                    code: i.code.into(),
-                    files: ModelRc::new(VecModel::from(
-                        i.files
-                            .into_iter()
-                            .map(|(name, place, lines)| SettingFile {
-                                name: name.into(),
-                                place: place.into(),
-                                lines: lines.into(),
-                            })
-                            .collect::<Vec<_>>(),
-                    )),
-                    switch: i.switch,
-                    ticked: i.ticked,
-                    tickable: i.tickable,
-                    status: i.status.into(),
-                })
-                .collect::<Vec<_>>(),
+            items.into_iter().map(setting_item).collect::<Vec<_>>(),
         ))
     };
     let offers = g.rating != 2;
@@ -3561,6 +3574,9 @@ fn show_box(a: &App) {
         a.set_g_update(ok.and_then(|c| c.update.clone()).unwrap_or_default().into());
         a.set_g_can_update(g.session && matches!(g.setup, Some(Ok(_))));
         show_setup(a, &g, &d.name, b.tone == status_box::Tone::Blocked);
+        if a.get_g_view() == 4 {
+            wizard_flow::show(a, &g);
+        }
         a.set_g_folder(ok.map(|s| s.folder.as_str()).unwrap_or_default().into());
         a.set_g_prefix(
             ok.and_then(|s| s.prefix.as_deref())
@@ -3961,6 +3977,7 @@ fn wire_settings(app: &App, home: &Path) {
     STATE.with(|s| s.borrow_mut().view = start);
     app.set_view(start);
     app.set_unverified_on(saved.unverified_settings);
+    app.set_sound_logging_on(saved.sound_logging);
     PREFS.with(|p| *p.borrow_mut() = saved);
     SOURCE_ON.with(|s| *s.borrow_mut() = sources_on(&file));
     setting_models(app);
@@ -4019,6 +4036,8 @@ fn wire_settings(app: &App, home: &Path) {
         show_editor_settings(&a);
         a.set_unverified_on(PREFS.with(|p| p.borrow().unverified_settings));
         a.set_unverified_error("".into());
+        a.set_sound_logging_on(PREFS.with(|p| p.borrow().sound_logging));
+        a.set_sound_logging_error("".into());
         // Checks and pages read ahead of a click hold the old settings.
         lock(&CHECKS).clear();
         lock(&SETUPS).clear();
@@ -4038,6 +4057,17 @@ fn wire_settings(app: &App, home: &Path) {
         lock(&SETUPS).clear();
         a.set_unverified_error("".into());
         a.set_unverified_on(on);
+    });
+    let weak = app.as_weak();
+    let f = file.clone();
+    app.on_sound_logging_toggled(move |on| {
+        let Some(a) = weak.upgrade() else { return };
+        if let Err(why) = backend::state::set_sound_logging(&f, on) {
+            return a.set_sound_logging_error(why.into());
+        }
+        PREFS.with(|p| *p.borrow_mut() = Prefs::load_from(&f));
+        a.set_sound_logging_error("".into());
+        a.set_sound_logging_on(on);
     });
     let weak = app.as_weak();
     let f = file.clone();
@@ -4860,71 +4890,18 @@ fn main() {
             )
         });
     });
-    let weak = app.as_weak();
-    app.on_g_review(move || {
-        let Some(a) = weak.upgrade() else { return };
-        let (key, installed) = GAME.with(|g| {
-            let g = g.borrow();
-            let installed = g
-                .setup
-                .as_ref()
-                .is_some_and(|s| s.as_ref().is_ok_and(|s| s.installed));
-            (g.key.clone(), installed)
-        });
-        a.set_g_review_state(0);
-        a.set_g_review_back(if installed { "Back" } else { "Change choices" }.into());
-        a.set_g_view(1);
-        let w = weak.clone();
-        std::thread::spawn(move || {
-            let r = if installed {
-                backend::review::review_apply(&SESSIONS, &key)
-            } else {
-                backend::review::review_install(&SESSIONS, &key)
-            };
-            let _ = w.upgrade_in_event_loop(move |a| {
-                if GAME.with(|g| g.borrow().key != key) {
-                    return;
-                }
-                match r {
-                    Ok(r) => {
-                        a.set_g_review_back(
-                            if r.caution { "Back" } else { "Change choices" }.into(),
-                        );
-                        a.set_g_review_action(
-                            if r.title == "Install" {
-                                "Install"
-                            } else {
-                                "Apply changes"
-                            }
-                            .into(),
-                        );
-                        a.set_g_review_heading(r.heading.into());
-                        a.set_g_review_caution(r.caution);
-                        a.set_g_review_nothing(r.nothing_to_do);
-                        a.set_g_review_lines(ModelRc::new(VecModel::from(
-                            r.lines
-                                .into_iter()
-                                .map(|l| ReviewLine {
-                                    label: l.label.into(),
-                                    value: l.value.into(),
-                                })
-                                .collect::<Vec<_>>(),
-                        )));
-                        a.set_g_review_state(1);
-                    }
-                    Err(why) => {
-                        a.set_g_review_error(why.into());
-                        a.set_g_review_state(2);
-                    }
-                }
-            });
-        });
-    });
+    wizard_flow::wire(&app);
     let weak = app.as_weak();
     app.on_g_run_start(move || {
         let Some(a) = weak.upgrade() else { return };
         let key = GAME.with(|g| g.borrow().key.clone());
         a.set_g_review_error_action("".into());
+        // A run reached through the install steps keeps them on show.
+        a.set_g_run_steps(if a.get_g_view() == 4 {
+            a.get_g_wiz().steps
+        } else {
+            ModelRc::default()
+        });
         a.set_g_run(RunData {
             removing: a.get_g_view() == 3,
             ..Default::default()
@@ -6448,20 +6425,80 @@ mod tests {
         assert!(!app.get_g_open());
     }
 
-    /// The pop-up is usually taller than the review, and the spare height mustn't open a gap under its title.
+    /// At the smallest window and a large one, the steps sit under the title and the buttons stay in the
+    /// pop-up, however many choices there are.
     #[test]
-    fn the_review_steps_sit_under_the_title() {
+    fn the_install_steps_keep_their_title_and_buttons_in_the_pop_up() {
+        use i_slint_backend_testing::ElementHandle;
         i_slint_backend_testing::init_no_event_loop();
         let app = App::new().unwrap();
-        app.window().set_size(slint::PhysicalSize::new(1280, 900));
+        let strs = |v: &[&str]| {
+            ModelRc::new(VecModel::from(
+                v.iter().map(|s| SharedString::from(*s)).collect::<Vec<_>>(),
+            ))
+        };
+        let rows: Vec<ChoiceRow> = (0..12)
+            .map(|i| ChoiceRow {
+                title: format!("Field {i}").into(),
+                options: strs(&["a", "b"]),
+                ..Default::default()
+            })
+            .collect();
         app.set_g_open(true);
-        app.set_g_view(1);
-        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
-        let step = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&app, "Choose")
-            .next()
-            .expect("no steps");
-        let y = step.absolute_position().y;
-        assert!(y < 160.0, "the steps are at {y}");
+        app.set_g_view(4);
+        app.set_g_wiz(WizData {
+            title: "Restore EAX: Game".into(),
+            steps: strs(&["Restore EAX", "Install"]),
+            left: ModelRc::new(VecModel::from(vec![ChoiceSection {
+                title: "Audio engine".into(),
+                rows: ModelRc::new(VecModel::from(rows)),
+            }])),
+            right: ModelRc::new(VecModel::from(vec![ChoiceSection {
+                title: "Speakers".into(),
+                rows: ModelRc::new(VecModel::from(vec![ChoiceRow {
+                    title: "Speakers".into(),
+                    options: strs(&["Headphones, with 3D positioning"]),
+                    ..Default::default()
+                }])),
+            }])),
+            speaker_names: strs(&["Headphones, with 3D positioning"]),
+            speaker_helps: strs(&["Sounds come from all around you, including above and below."]),
+            longest_name: "Headphones, without 3D positioning".into(),
+            longest_help: "Front left, centre and right, two surrounds and a subwoofer.".into(),
+            name: "Game".into(),
+            delisted: true,
+            facts: ModelRc::new(VecModel::from(
+                (0..8)
+                    .map(|i| ReviewLine {
+                        label: format!("Fact {i}").into(),
+                        value: "DSOAL with OpenAL Soft".into(),
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+            next: "Install".into(),
+            can_next: true,
+            log: 0,
+            log_options: strs(&["Off", "On"]),
+            ..Default::default()
+        });
+        let find = |label: &str| {
+            ElementHandle::find_by_accessible_label(&app, label)
+                .next()
+                .unwrap_or_else(|| panic!("no {label}"))
+        };
+        for (w, h) in [(960u32, 600u32), (1920, 1080)] {
+            app.window().set_size(slint::PhysicalSize::new(w, h));
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+            let top = (h as f32 - (h as f32 * 0.96).min(784.0)) / 2.0;
+            let bottom = h as f32 - top;
+            let y = find("Restore EAX").absolute_position().y;
+            assert!(y < top + 90.0, "{w}x{h}: the steps are at {y}");
+            for label in ["Cancel", "Back", "Install"] {
+                let e = find(label);
+                let y = e.absolute_position().y + e.size().height;
+                assert!(y <= bottom, "{w}x{h}: {label} ends at {y}");
+            }
+        }
     }
 
     #[test]

@@ -625,7 +625,8 @@ impl Panel {
     }
 
     /// The script's "Install anyway? (y/N)" and what it says first.
-    fn eax_caution_text(&self) -> Option<String> {
+    /// What a fresh install would warn about before going ahead.
+    pub fn eax_caution_text(&self) -> Option<String> {
         let g = self.game.as_ref()?;
         crate::checks::eax_caution_text(&self.facts, g, &self.name)
             .map(|t| format!("{t} Install anyway?"))

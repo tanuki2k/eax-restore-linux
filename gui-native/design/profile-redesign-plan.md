@@ -6,7 +6,7 @@ The approved mock-up redesigns the game profile and turns install into steps. It
 ## Phase 0: keep the source of truth
 - [x] The mock-up and this checklist are kept in `gui-native/design/`; tick the boxes here. `template.html` is the source and `build.py` turns it into `spacewar-setup.html` using this PC's cover cache.
 - [ ] Add to the working mock-up and get the user's OK before building: the profile **Apply** button (Phase 3), and the Sound logging card on a first install with its Review card (check it fits without scrolling), and a mock-up control for the Developer switch. Also fix the speaker diagram changing size with the description's line count.
-- [ ] Read `.claude/context/gui.md` and `gui-native/HANDOVER.md`.
+- [x] Read `.claude/context/gui.md` and `gui-native/HANDOVER.md`.
 
 ## Files
 - `gui-native/ui/game.slint` (`Hero`, `GamePage`, `Rail`, `Stepper`, `ReviewPage`, `RunPage`, `UninstallPage`, `AboutCard`, `SettingList`, `StatusBox`), `ui/app.slint` (pop-up, `g-view`)
@@ -15,9 +15,12 @@ The approved mock-up redesigns the game profile and turns install into steps. It
 - Shared callers: `ui/preview.slint` (profile editor preview) uses `Hero`, `AboutCard`, `TabBar`, so it takes the new look. The Tools page (`mg-view`) uses `RunPage` and `UninstallPage`, so it stays as it is (new look only when `popup`).
 
 ## Phase 1: prototype the risky layout
+- [x] Prototype passed: an invisible full-width copy measures the content, so the choice can't feed back into itself. No binding loop; in tests, advance the mock clock before reading sizes.
 - [ ] "Your install" sits at the bottom and moves to the right only when the page would scroll. Decide from heights that don't depend on the chosen placement, or Slint reports a binding loop. If it can't be done cleanly, show the user before substituting a fixed width rule.
 
 ## Phase 2: install steps
+**Built 2026-12-30, not yet seen in the running app** (boxes stay unticked until it is): the steps, Restore EAX with the speaker diagram, facts and sound log, Game settings and Optional cards, Review cards, the run stepper and the Developer switch.
+Still to do: **What it edits** as a window (it still opens inside the card); the **Install and done** screen (only the step names changed); no-scroll checks at each size with real game data; keyboard focus on Edit and the step names; a test of the Review cards against real engine output; a look at every screen.
 Flow
 - [ ] Steps: Restore EAX, Game settings, Optional, Review, Install. Numbers follow the visible steps.
 - [ ] Game settings and Optional are hidden when the game has none.

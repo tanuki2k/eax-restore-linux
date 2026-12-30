@@ -330,9 +330,16 @@ pub fn set_unverified_settings(prefs_file: &Path, on: bool) -> Result<(), String
     })
 }
 
+/// The Developer switch for the Sound logging card on the Restore EAX step.
+pub fn set_sound_logging(prefs_file: &Path, on: bool) -> Result<(), String> {
+    update_prefs(prefs_file, |map| {
+        map.insert("sound_logging".into(), on.into());
+    })
+}
+
 /// The keys Reset to defaults removes: a missing one reads as its default. Favourites, the artwork key,
 /// dismissed notices and anything unknown are the user's data and stay, so a new setting goes here.
-const SETTINGS_KEYS: [&str; 13] = [
+const SETTINGS_KEYS: [&str; 14] = [
     "view",
     "show", // what `view` was once saved as
     "dsoal_build",
@@ -342,6 +349,7 @@ const SETTINGS_KEYS: [&str; 13] = [
     "speakers",
     "skipped_sources",
     "unverified_settings",
+    "sound_logging",
     "theme",
     "editor_panel",
     "editor_strip",
@@ -583,11 +591,13 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let prefs = write(t.path(), "p.json", r#"{"favorites":["a"]}"#);
         set_unverified_settings(&prefs, true).unwrap();
+        set_sound_logging(&prefs, true).unwrap();
         let after = Prefs::load_from(&prefs);
-        assert!(after.unverified_settings);
+        assert!(after.unverified_settings && after.sound_logging);
         assert_eq!(after.favorites, ["a".to_string()].into());
         reset_settings(&prefs).unwrap();
-        assert!(!Prefs::load_from(&prefs).unverified_settings);
+        let reset = Prefs::load_from(&prefs);
+        assert!(!reset.unverified_settings && !reset.sound_logging);
     }
 
     #[test]

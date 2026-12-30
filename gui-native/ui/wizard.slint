@@ -1,0 +1,655 @@
+// The install steps in the game's pop-up: Restore EAX, Game settings, Optional and Review.
+// The run that follows is RunPage. Which steps a game gets is decided in wizard.rs.
+import { Theme, Card, Btn, Select, ScrollView, LinkText } from "common.slint";
+import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper } from "game.slint";
+
+export struct Diagram {
+    speakers: string,
+    ghosts: string,
+    guide: string,
+    rings: string,
+    head: string,
+    cups: string,
+}
+
+export struct WizCard {
+    title: string,
+    // The step its Edit goes back to; -1 for none.
+    step: int,
+    lines: [ReviewLine],
+}
+
+export struct WizColumn {
+    cards: [WizCard],
+}
+
+export struct WizData {
+    title: string,
+    steps: [string],
+    ids: [int],
+    current: int,
+    // The step on show: 0 Restore EAX, 1 Game settings, 2 Optional, 3 Review.
+    step: int,
+    installed: bool,
+    // Said instead of the step while the choices are being read, or when they couldn't be.
+    message: string,
+    failed: bool,
+    left: [ChoiceSection],
+    right: [ChoiceSection],
+    // -1 when the card is off.
+    log: int,
+    log-options: [string],
+    diagram: Diagram,
+    speaker: int,
+    speaker-names: [string],
+    speaker-helps: [string],
+    // The longest of each, which the card keeps room for so the diagram stays put.
+    longest-name: string,
+    longest-help: string,
+    facts: [ReviewLine],
+    name: string,
+    delisted: bool,
+    rating: int,
+    // Game settings: what they match, the cards in two columns, and those for other speakers.
+    lead: string,
+    items-a: [SettingItem],
+    items-b: [SettingItem],
+    others: [SettingItem],
+    others-label: string,
+    // Review, laid out four and three columns wide, and what spans all of them.
+    four: [WizColumn],
+    three: [WizColumn],
+    wide-cards: [WizCard],
+    review-diagram: Diagram,
+    caution: string,
+    nothing: bool,
+    next: string,
+    can-next: bool,
+    error: string,
+    busy: bool,
+}
+
+// Seen from above; every part is a path in the same 300 by 280 box.
+component Part inherits Path {
+    in property <string> d;
+    width: 100%;
+    height: 100%;
+    viewbox-width: 300;
+    viewbox-height: 280;
+    commands: root.d;
+    fill: transparent;
+    stroke: Theme.brass;
+    stroke-width: 1.5px;
+    stroke-line-join: round;
+    stroke-line-cap: round;
+}
+
+export component SpeakerMap inherits Rectangle {
+    in property <Diagram> data;
+    Part {
+        d: root.data.guide;
+        stroke: Theme.mute.with-alpha(0.6);
+    }
+    Part {
+        d: root.data.rings;
+        stroke: Theme.brass.with-alpha(0.7);
+    }
+    Part {
+        d: root.data.speakers;
+        fill: Theme.brass-bg;
+    }
+    Part {
+        d: root.data.ghosts;
+        stroke: Theme.brass.with-alpha(0.4);
+    }
+    Part {
+        d: root.data.head;
+        stroke: Theme.text;
+        fill: Theme.panel2;
+    }
+    Part {
+        d: root.data.cups;
+    }
+}
+
+component Box inherits Rectangle {
+    vertical-stretch: 1;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    VerticalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        alignment: start;
+        @children
+    }
+}
+
+component Heading inherits Text {
+    color: Theme.text;
+    font-size: 15px;
+    font-weight: 600;
+    wrap: word-wrap;
+}
+
+component Note inherits Text {
+    color: Theme.mute;
+    font-size: 14px;
+    wrap: word-wrap;
+}
+
+component SpeakerName inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    font-weight: 600;
+    horizontal-alignment: center;
+    wrap: word-wrap;
+}
+
+component SpeakerHelp inherits Text {
+    color: Theme.mute;
+    font-size: 13px;
+    horizontal-alignment: center;
+    wrap: word-wrap;
+}
+
+component ChoiceCard inherits Box {
+    in property <ChoiceSection> section;
+    callback picked(string, int);
+    // These two have one row, which the heading already names. The diagram says what the speakers choice does.
+    property <bool> bare: root.section.title == "Speakers" || root.section.title == "DLL override";
+    VerticalLayout {
+        spacing: 6px;
+        Heading {
+            text: root.section.title;
+        }
+        for r[i] in root.section.rows: VerticalLayout {
+            spacing: 4px;
+            if i > 0: Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+            if root.bare && root.section.title != "Speakers" && r.hint != "": Note {
+                text: r.hint;
+                font-size: 13px;
+            }
+            // On a card that names its one row, the list takes the whole width.
+            if root.bare: Rectangle {
+                height: 34px;
+                Select {
+                    x: 0;
+                    width: parent.width;
+                    accessible-label: r.title;
+                    widest: r.widest;
+                    options: r.options;
+                    selected: r.selected;
+                    picked(o) => {
+                        root.picked(r.kind, o);
+                    }
+                }
+            }
+            if !root.bare: HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text {
+                        text: r.title;
+                        color: Theme.text;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                    Note {
+                        text: r.hint;
+                        font-size: 12px;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Select {
+                        width: 210px;
+                        accessible-label: r.title;
+                        widest: r.widest;
+                        options: r.options;
+                        selected: r.selected;
+                        picked(o) => {
+                            root.picked(r.kind, o);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component LogCard inherits Box {
+    in property <[string]> options;
+    in property <int> selected;
+    callback picked(int);
+    VerticalLayout {
+        spacing: 6px;
+        Heading {
+            text: "Sound logging";
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Note {
+                horizontal-stretch: 1;
+                text: "For bug reports.";
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+            Select {
+                width: 210px;
+                accessible-label: "Sound logging";
+                options: root.options;
+                selected: root.selected;
+                picked(o) => {
+                    root.picked(o);
+                }
+            }
+        }
+    }
+}
+
+component ChoiceColumn inherits VerticalLayout {
+    in property <[ChoiceSection]> sections;
+    spacing: 10px;
+    callback picked(string, int);
+    for sec in root.sections: ChoiceCard {
+        section: sec;
+        picked(k, o) => {
+            root.picked(k, o);
+        }
+    }
+}
+
+component SettingColumn inherits VerticalLayout {
+    in property <[SettingItem]> items;
+    in property <bool> busy;
+    spacing: 10px;
+    alignment: start;
+    horizontal-stretch: 1;
+    // Or a long reason makes its column the wider one.
+    preferred-width: 0;
+    callback toggled(string, bool);
+    for it in root.items: Box {
+        SettingView {
+            item: it;
+            busy: root.busy;
+            first: true;
+            toggled => {
+                root.toggled(it.title, !it.ticked);
+            }
+        }
+    }
+}
+
+component ReviewCard inherits Box {
+    in property <WizCard> card;
+    in property <Diagram> diagram;
+    callback edit(int);
+    VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            Heading {
+                horizontal-stretch: 1;
+                text: root.card.title;
+            }
+            if root.card.step >= 0: LinkText {
+                text: "Edit";
+                accessible-label: "Edit " + root.card.title;
+                clicked => {
+                    root.edit(root.card.step);
+                }
+            }
+        }
+        if root.card.title == "Speakers": SpeakerMap {
+            height: 90px;
+            data: root.diagram;
+        }
+        for l in root.card.lines: HorizontalLayout {
+            spacing: 10px;
+            if l.label != "": Text {
+                text: l.label;
+                color: Theme.mute;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: l.value;
+                color: Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+                horizontal-alignment: l.label == "" ? left : right;
+            }
+        }
+    }
+}
+
+export component WizardPage inherits Rectangle {
+    in property <WizData> data;
+    in property <length> page-width: 1000px;
+    in property <length> page-height: 700px;
+    property <bool> compact: root.page-height < 768px;
+    callback cancel();
+    callback back();
+    callback next();
+    callback step-picked(int);
+    callback choice-picked(string, int);
+    callback log-picked(int);
+    callback toggled(string, bool);
+    property <bool> others-open;
+    in property <bool> busy;
+    property <int> shown: root.data.step;
+    changed shown => {
+        sv.content-y = 0;
+    }
+
+    VerticalLayout {
+        padding-left: 28px;
+        padding-right: 28px;
+        padding-top: root.compact ? 14px : 24px;
+        padding-bottom: root.compact ? 12px : 20px;
+        spacing: root.compact ? 8px : 14px;
+        HorizontalLayout {
+            spacing: 12px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.data.title;
+                color: Theme.text;
+                font-size: 20px;
+                font-weight: 600;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                alignment: center;
+                Btn {
+                    text: "Cancel";
+                    clicked => {
+                        root.cancel();
+                    }
+                }
+            }
+        }
+        Stepper {
+            steps: root.data.steps;
+            current: root.data.current;
+            clickable: root.data.installed;
+            picked(i) => {
+                root.step-picked(root.data.ids[i]);
+            }
+        }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 14px;
+            sv := ScrollView {
+                horizontal-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 10px;
+                    padding-right: 6px;
+                    if root.data.message != "": Text {
+                        text: root.data.message;
+                        color: root.data.failed ? Theme.red : Theme.mute;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                    if root.data.step == 0 && root.page-width >= 1232px: HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            preferred-width: 0;
+                            spacing: 10px;
+                            ChoiceColumn {
+                                sections: root.data.left;
+                                picked(k, o) => {
+                                    root.choice-picked(k, o);
+                                }
+                            }
+                            if root.data.log >= 0: LogCard {
+                                options: root.data.log-options;
+                                selected: root.data.log;
+                                picked(o) => {
+                                    root.log-picked(o);
+                                }
+                            }
+                        }
+                        ChoiceColumn {
+                            horizontal-stretch: 1;
+                            preferred-width: 0;
+                            sections: root.data.right;
+                            picked(k, o) => {
+                                root.choice-picked(k, o);
+                            }
+                        }
+                    }
+                    if root.data.step == 0 && root.page-width < 1232px: VerticalLayout {
+                        spacing: 10px;
+                        ChoiceColumn {
+                            sections: root.data.left;
+                            picked(k, o) => {
+                                root.choice-picked(k, o);
+                            }
+                        }
+                        if root.data.log >= 0: LogCard {
+                            options: root.data.log-options;
+                            selected: root.data.log;
+                            picked(o) => {
+                                root.log-picked(o);
+                            }
+                        }
+                        ChoiceColumn {
+                            sections: root.data.right;
+                            picked(k, o) => {
+                                root.choice-picked(k, o);
+                            }
+                        }
+                    }
+                    if root.data.lead != "": HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        Note {
+                            text: root.data.lead;
+                        }
+                        if root.data.step == 1: LinkText {
+                            text: "Change speakers";
+                            clicked => {
+                                root.step-picked(0);
+                            }
+                        }
+                    }
+                    if root.data.step == 1 || root.data.step == 2: HorizontalLayout {
+                        spacing: 10px;
+                        SettingColumn {
+                            items: root.data.items-a;
+                            busy: root.data.busy;
+                            toggled(t, on) => {
+                                root.toggled(t, on);
+                            }
+                        }
+                        SettingColumn {
+                            items: root.data.items-b;
+                            busy: root.data.busy;
+                            toggled(t, on) => {
+                                root.toggled(t, on);
+                            }
+                        }
+                    }
+                    if root.data.step == 1 && root.data.others.length > 0: VerticalLayout {
+                        spacing: 10px;
+                        HorizontalLayout {
+                            alignment: start;
+                            Btn {
+                                text: (root.others-open ? "⌄ " : "› ") + root.data.others-label;
+                                clicked => {
+                                    root.others-open = !root.others-open;
+                                }
+                            }
+                        }
+                        if root.others-open: SettingColumn {
+                            items: root.data.others;
+                        }
+                    }
+                    if root.data.step == 3 && root.data.caution != "": Rectangle {
+                        background: Theme.brass-bg;
+                        border-width: 1px;
+                        border-color: Theme.brass-line;
+                        border-radius: 8px;
+                        height: warn.preferred-height + 24px;
+                        warn := Text {
+                            x: 14px;
+                            y: 12px;
+                            width: parent.width - 28px;
+                            text: root.data.caution;
+                            color: Theme.text;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                    }
+                    if root.data.step == 3 && root.data.nothing: Note {
+                        text: "There's nothing to change.";
+                    }
+                    if root.data.step == 3: HorizontalLayout {
+                        spacing: 10px;
+                        for col in root.page-width >= 1177px ? root.data.four : root.data.three: VerticalLayout {
+                            horizontal-stretch: 1;
+                            preferred-width: 0;
+                            spacing: 10px;
+                            for c in col.cards: ReviewCard {
+                                card: c;
+                                diagram: root.data.review-diagram;
+                                edit(s) => {
+                                    root.step-picked(s);
+                                }
+                            }
+                        }
+                    }
+                    if root.data.step == 3: VerticalLayout {
+                        spacing: 10px;
+                        for c in root.data.wide-cards: ReviewCard {
+                            card: c;
+                        }
+                    }
+                }
+            }
+            if root.data.step == 0 && root.data.message == "": ScrollView {
+                horizontal-stretch: 0;
+                width: root.page-width >= 1232px ? 310px : 240px;
+                VerticalLayout {
+                alignment: start;
+                spacing: 10px;
+                Card {
+                    VerticalLayout {
+                        spacing: 8px;
+                        SpeakerMap {
+                            height: root.compact ? 130px : 200px;
+                            data: root.data.diagram;
+                        }
+                        // The invisible longest pair takes the room; the chosen one is laid over it.
+                        Rectangle {
+                            VerticalLayout {
+                                opacity: 0;
+                                spacing: 4px;
+                                SpeakerName {
+                                    text: root.data.longest-name;
+                                }
+                                SpeakerHelp {
+                                    text: root.data.longest-help;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: start;
+                                spacing: 4px;
+                                SpeakerName {
+                                    text: root.data.speaker-names[root.data.speaker];
+                                }
+                                SpeakerHelp {
+                                    text: root.data.speaker-helps[root.data.speaker];
+                                }
+                            }
+                        }
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        Heading {
+                            text: root.data.name;
+                        }
+                        if root.data.delisted: HorizontalLayout {
+                            alignment: start;
+                            Rectangle {
+                                width: chip.preferred-width + 16px;
+                                height: 22px;
+                                border-radius: 6px;
+                                border-width: 1px;
+                                border-color: Theme.warn.with-alpha(0.4);
+                                chip := Text {
+                                    text: "Delisted";
+                                    color: Theme.warn;
+                                    font-size: 12px;
+                                }
+                            }
+                        }
+                        for f[i] in root.data.facts: VerticalLayout {
+                            spacing: 4px;
+                            if i > 0: Rectangle {
+                                height: 1px;
+                                background: Theme.line;
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                padding-bottom: 4px;
+                                Text {
+                                    text: f.label;
+                                    color: Theme.mute;
+                                    font-size: 13px;
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: f.value;
+                                    color: f.label != "Compatibility" ? Theme.text : root.data.rating == 0 ? Theme.teal : root.data.rating == 1 ? Theme.warn : root.data.rating == 2 ? Theme.red : Theme.mute;
+                                    font-size: 13px;
+                                    horizontal-alignment: right;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Btn {
+                text: "Back";
+                clicked => {
+                    root.back();
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.data.error;
+                color: Theme.red;
+                font-size: 13px;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+            Btn {
+                text: root.data.next;
+                kind: 1;
+                disabled: !root.data.can-next || root.busy;
+                clicked => {
+                    root.next();
+                }
+            }
+        }
+    }
+}

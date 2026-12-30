@@ -131,6 +131,8 @@ pub struct Prefs {
     /// Offer profile settings nobody has verified, as
     /// EAX_RESTORE_UNVERIFIED_SETTINGS does.
     pub unverified_settings: bool,
+    /// Show the desktop app's Sound logging choice during setup.
+    pub sound_logging: bool,
 }
 
 /// `$XDG_CONFIG_HOME`, else `~/.config`.
@@ -177,6 +179,7 @@ mod tests {
 
         let p = Prefs {
             unverified_settings: true,
+            sound_logging: true,
             view: ViewPref::Favorites,
             favorites: ["deus-ex".to_string()].into(),
             dsoal_build: BuildPref("r690".into()),

@@ -102,6 +102,8 @@ pub struct SetupDto {
     pub sound_log_level: &'static str,
     /// An installed game has changes to apply.
     pub changed: bool,
+    /// A fresh install has a warning to show, so Review can't be skipped.
+    pub caution: bool,
 }
 
 const KINDS: [(&str, RowKind); 13] = [
@@ -164,6 +166,7 @@ fn setup(key: &str, p: &mut Panel) -> SetupDto {
             LogLevel::Full => "full",
         },
         changed: p.installed.is_some() && p.has_changes(),
+        caution: p.installed.is_none() && p.gate.is_none() && p.eax_caution_text().is_some(),
         gate: p.gate_lines(),
         problem: p.problem.clone(),
         stopped: crate::review::stopped(p),

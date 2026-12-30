@@ -1,4 +1,6 @@
 // The Library screen and the app around it. Colours are the dark theme's, with its tints worked out as plain hex.
+import { WizardPage, WizData, WizColumn, WizCard, Diagram } from "wizard.slint";
+export { WizData, WizColumn, WizCard, Diagram }
 import { ListView, Palette } from "std-widgets.slint";
 import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
@@ -6,7 +8,7 @@ import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar, Motion } from "common.slint";
 import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
-import { CardLine, GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, ReviewPage, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, UnData, RunData, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { CardLine, GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, UnData, RunData, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { UninstallSummary, UninstallBatch, SumGame, BatchGame } from "uninstall.slint";
 export { UnData, RunData } from "game.slint";
@@ -2110,8 +2112,15 @@ export component App inherits Window {
     changed top-tier => {
         Locks.top = root.top-tier;
     }
-    // What the pop-up shows: 0 the game's page, 1 the review of the install.
+    // What the pop-up shows: 0 the game's page, 1 the review, 2 a run, 3 the uninstall, 4 the install steps.
     in-out property <int> g-view;
+    in-out property <WizData> g-wiz;
+    in-out property <[string]> g-run-steps;
+    callback g-wiz-next();
+    callback g-wiz-back();
+    callback g-wiz-cancel();
+    callback g-wiz-step(int);
+    callback g-wiz-log(int);
     in-out property <bool> g-can-review;
     in-out property <string> g-prefix-note;
     in-out property <string> g-update;
@@ -2247,6 +2256,9 @@ export component App inherits Window {
     in property <bool> unverified-on;
     callback unverified-toggled(bool);
     in property <string> unverified-error;
+    in property <bool> sound-logging-on;
+    callback sound-logging-toggled(bool);
+    in property <string> sound-logging-error;
     callback save-art-key(string);
     callback remove-art-key();
     callback open-key-page();
@@ -2270,14 +2282,6 @@ export component App inherits Window {
     in-out property <string> g-del-typed;
     in-out property <bool> g-can-uninstall;
     in-out property <UnData> g-un;
-    in-out property <int> g-review-state;
-    in-out property <string> g-review-error;
-    in-out property <string> g-review-heading;
-    in-out property <bool> g-review-caution;
-    in-out property <bool> g-review-nothing;
-    in-out property <string> g-review-back;
-    in-out property <string> g-review-action;
-    in-out property <[ReviewLine]> g-review-lines;
     in-out property <string> g-review-error-action;
     in-out property <RunData> g-run;
     // The run's question to the player, when it has one: seconds to its own answer (-1 for none).
@@ -3677,6 +3681,11 @@ export component App inherits Window {
                 key-saved <=> root.art-key-saved;
                 unverified-on: root.unverified-on;
                 unverified-error: root.unverified-error;
+                sound-logging-on: root.sound-logging-on;
+                sound-logging-error: root.sound-logging-error;
+                sound-logging-toggled(on) => {
+                    root.sound-logging-toggled(on);
+                }
                 unverified-toggled(on) => {
                     root.unverified-toggled(on);
                 }
@@ -4052,22 +4061,31 @@ export component App inherits Window {
                                 root.g-source-clicked(i);
                             }
                         }
-                if root.g-view == 1: ReviewPage {
-                    state: root.g-review-state;
-                    error: root.g-review-error;
-                    heading: root.g-review-heading;
-                    caution: root.g-review-caution;
-                    nothing: root.g-review-nothing;
-                    lines: root.g-review-lines;
-                    back-label: root.g-review-back;
-                    action-label: root.g-review-action;
-                    action-error: root.g-review-error-action;
+                if root.g-view == 4: WizardPage {
+                    data: root.g-wiz;
                     page-width: dlg.width;
-                    back => {
-                        root.g-view = 0;
+                    page-height: dlg.height;
+                    busy: root.g-busy;
+                    cancel => {
+                        root.g-wiz-cancel();
                     }
-                    confirm => {
-                        root.g-run-start();
+                    back => {
+                        root.g-wiz-back();
+                    }
+                    next => {
+                        root.g-wiz-next();
+                    }
+                    step-picked(s) => {
+                        root.g-wiz-step(s);
+                    }
+                    choice-picked(kind, i) => {
+                        root.g-choice(kind, i);
+                    }
+                    log-picked(i) => {
+                        root.g-wiz-log(i);
+                    }
+                    toggled(title, on) => {
+                        root.g-tick(title, on);
                     }
                 }
                 if root.g-view == 3: UninstallPage {
@@ -4087,6 +4105,7 @@ export component App inherits Window {
                 }
                 if root.g-view == 2: RunPage {
                     popup: true;
+                    wizard: root.g-run-steps;
                     data: root.g-run;
                     page-width: dlg.width;
                     back => {
@@ -4095,7 +4114,7 @@ export component App inherits Window {
                 }
                 // Over everything on the page, in one place, so it doesn't scroll with the rail under it. The
                 // uninstall review has Back, and a run can't be left halfway.
-                if root.g-view == 0 || root.g-view == 1 || (root.g-view == 2 && root.g-run.done): IconButton {
+                if root.g-view == 0 || (root.g-view == 2 && root.g-run.done): IconButton {
                     x: parent.width - self.width - (gp.wide ? 38px : 8px);
                     y: gp.wide ? 35px : 8px;
                     label: "Close";

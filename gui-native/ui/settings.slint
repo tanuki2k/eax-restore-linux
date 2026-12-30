@@ -505,6 +505,9 @@ export component SettingsPage inherits Rectangle {
     in property <bool> unverified-on;
     callback unverified-toggled(bool);
     in property <string> unverified-error;
+    in property <bool> sound-logging-on;
+    callback sound-logging-toggled(bool);
+    in property <string> sound-logging-error;
     callback open-key-page();
     // The width of the page, from the window (the page's own width follows its content).
     in property <length> page-width: 900px;
@@ -1069,6 +1072,26 @@ export component SettingsPage inherits Rectangle {
                                     }
                                 }
                             }
+                        }
+                        Card {
+                            Row {
+                                first: true;
+                                label: "Sound logging";
+                                hint: "Adds a Sound logging choice to the Restore EAX step, for bug reports. If sound logging is already on, it stays on.";
+                                Toggle {
+                                    label: "Sound logging";
+                                    checked: root.sound-logging-on;
+                                    toggled => {
+                                        root.sound-logging-toggled(!root.sound-logging-on);
+                                    }
+                                }
+                            }
+                        }
+                        if root.sound-logging-error != "": Text {
+                            text: root.sound-logging-error;
+                            color: Theme.red;
+                            font-size: 14px;
+                            wrap: word-wrap;
                         }
                         if root.unverified-error != "": Text {
                             text: root.unverified-error;

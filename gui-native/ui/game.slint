@@ -947,7 +947,7 @@ component SettingTag inherits Rectangle {
 
 // One setting, with its badges, why, what to do before playing, what it edits
 // and (when the install knows it) a switch.
-component SettingView inherits VerticalLayout {
+export component SettingView inherits VerticalLayout {
     in property <SettingItem> item;
     in property <bool> first;
     // A narrow card: the badges get their own line, as the title row hasn't room for them.
@@ -1272,6 +1272,9 @@ export component Stepper inherits HorizontalLayout {
     in property <int> current;
     // The last step's tick becomes a red "!": the run got there and didn't finish.
     in property <bool> failed;
+    // Each step is a button back (or forward) to it; the last, the run, never is.
+    in property <bool> clickable;
+    callback picked(int);
     spacing: 10px;
     alignment: start;
     for st[i] in root.steps: HorizontalLayout {
@@ -1302,11 +1305,30 @@ export component Stepper inherits HorizontalLayout {
                 vertical-alignment: center;
             }
         }
-        Text {
-            text: st;
-            color: i == root.current ? Theme.text : Theme.mute;
-            font-size: 14px;
-            vertical-alignment: center;
+        Rectangle {
+            property <bool> goes: root.clickable && i < root.steps.length - 1;
+            width: name.preferred-width;
+            accessible-role: button;
+            accessible-enabled: self.goes;
+            accessible-label: st;
+            accessible-action-default => {
+                if (self.goes) {
+                    root.picked(i);
+                }
+            }
+            name := Text {
+                text: st;
+                color: i == root.current || ta.has-hover ? Theme.text : Theme.mute;
+                font-size: 14px;
+                vertical-alignment: center;
+            }
+            ta := TouchArea {
+                enabled: parent.goes;
+                mouse-cursor: self.enabled ? pointer : default;
+                clicked => {
+                    root.picked(i);
+                }
+            }
         }
     }
 }
@@ -1436,6 +1458,8 @@ export component RunPage inherits Rectangle {
     callback back();
     // In the game pop-up: no header bar, and the buttons pinned at the foot. The Tools page keeps its bar.
     in property <bool> popup;
+    // The install steps that led here; empty for a run started some other way.
+    in property <[string]> wizard;
     VerticalLayout {
         if !root.popup: Rectangle {
             height: 62px;
@@ -1484,8 +1508,10 @@ export component RunPage inherits Rectangle {
                     wrap: word-wrap;
                 }
                 Stepper {
-                    steps: root.data.removing ? ["Review", "Uninstall"] : ["Choose", "Review", "Install"];
-                    current: root.data.removing ? (root.data.done ? 2 : 1) : root.data.done ? 3 : 2;
+                    // In the pop-up, a run started from the page itself (Update builds) went through no steps.
+                    property <[string]> install: root.wizard.length > 0 ? root.wizard : root.popup ? ["Install"] : ["Choose", "Review", "Install"];
+                    steps: root.data.removing ? ["Review", "Uninstall"] : self.install;
+                    current: root.data.removing ? (root.data.done ? 2 : 1) : self.install.length - (root.data.done ? 0 : 1);
                     failed: root.data.done && !root.data.ok;
                 }
                 HorizontalLayout {
@@ -2119,153 +2145,6 @@ export component UninstallPage inherits Rectangle {
             if root.data.state == 1: Btn {
                 text: "Uninstall";
                 kind: 2;
-                clicked => {
-                    root.confirm();
-                }
-            }
-        }
-    }
-}
-
-// What the install will do, read before anything changes.
-export component ReviewPage inherits Rectangle {
-    // 0 getting it ready, 1 ready, 2 couldn't.
-    in property <int> state;
-    in property <string> error;
-    in property <string> heading;
-    in property <bool> caution;
-    in property <bool> nothing;
-    in property <[ReviewLine]> lines;
-    in property <string> back-label;
-    in property <string> action-label;
-    // Why the run couldn't start.
-    in property <string> action-error;
-    in property <length> page-width: 1000px;
-    property <bool> wide: root.page-width > 900px;
-    callback back();
-    callback confirm();
-    VerticalLayout {
-        ScrollView {
-            inset: 20px;
-            VerticalLayout {
-                padding: 24px;
-                padding-left: 28px;
-                padding-right: 28px;
-                // Or the pop-up's spare height goes to the title, far above the steps.
-                alignment: start;
-                spacing: 18px;
-                Text {
-                    text: "Review";
-                    color: Theme.text;
-                    font-size: 20px;
-                    font-weight: 600;
-                    wrap: word-wrap;
-                }
-                Stepper {
-                    steps: ["Choose", "Review", "Install"];
-                    current: 1;
-                }
-                HorizontalLayout {
-                    spacing: 18px;
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        spacing: 14px;
-                        alignment: start;
-                        if root.state == 2: Text {
-                            text: root.error;
-                            color: Theme.red;
-                            font-size: 14px;
-                            wrap: word-wrap;
-                        }
-                        if root.state == 0: Text {
-                            text: "Getting the review ready…";
-                            color: Theme.mute;
-                            font-size: 14px;
-                        }
-                        if root.state == 1 && root.nothing: Card {
-                            Text {
-                                text: "There's nothing to change.";
-                                color: Theme.text;
-                                font-size: 14px;
-                            }
-                        }
-                        if root.state == 1 && !root.nothing: Card {
-                            VerticalLayout {
-                                spacing: 0px;
-                                if !root.caution: Text {
-                                    text: root.heading;
-                                    color: Theme.text;
-                                    font-size: 15px;
-                                    font-weight: 600;
-                                }
-                                if !root.caution: Rectangle {
-                                    height: 12px;
-                                }
-                                if root.caution: Rectangle {
-                                    background: Theme.brass-bg;
-                                    border-width: 1px;
-                                    border-color: Theme.brass-line;
-                                    border-radius: 8px;
-                                    height: cw.preferred-height + 24px;
-                                    cw := Text {
-                                        x: 14px;
-                                        y: 12px;
-                                        width: parent.width - 28px;
-                                        text: root.heading;
-                                        color: Theme.text;
-                                        font-size: 14px;
-                                        wrap: word-wrap;
-                                    }
-                                }
-                                if root.caution: Rectangle {
-                                    height: 12px;
-                                }
-                                // The first row only loses its line when nothing comes before it; the heading does.
-                                for l in root.lines: Row {
-                                    first: false;
-                                    label: l.label;
-                                    Text {
-                                        text: l.value;
-                                        color: Theme.text;
-                                        font-size: 14px;
-                                        wrap: word-wrap;
-                                        horizontal-alignment: right;
-                                    }
-                                }
-                            }
-                        }
-                        if !root.wide: GoodToKnow { }
-                    }
-                    if root.wide: GoodToKnow {
-                        width: 320px;
-                    }
-                }
-            }
-        }
-        // Outside the scrolling, so the buttons stay at the foot of the pop-up, under the left column.
-        HorizontalLayout {
-            padding-left: 28px;
-            padding-right: root.wide ? 28px + 320px + 18px : 28px;
-            padding-top: 10px;
-            padding-bottom: 20px;
-            spacing: 12px;
-            Btn {
-                text: "←  " + root.back-label;
-                clicked => {
-                    root.back();
-                }
-            }
-            Text {
-                horizontal-stretch: 1;
-                text: root.state != 1 ? "" : root.action-error != "" ? root.action-error : "Nothing changes until you review it.";
-                color: root.action-error != "" ? Theme.red : Theme.mute;
-                font-size: 13px;
-                vertical-alignment: center;
-                wrap: word-wrap;
-            }
-            if root.state == 1 && !root.nothing: Btn {
-                text: root.action-label;
-                kind: 1;
                 clicked => {
                     root.confirm();
                 }

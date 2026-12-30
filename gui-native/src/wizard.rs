@@ -1,0 +1,440 @@
+//! What the install steps show: which steps a game gets, the Review cards and the speaker diagram.
+
+use crate::backend::install::SetupDto;
+
+pub const CHOOSE: i32 = 0;
+pub const AUDIO: i32 = 1;
+pub const OPTIONAL: i32 = 2;
+pub const REVIEW: i32 = 3;
+pub const INSTALL: i32 = 4;
+
+/// The steps this setup goes through, in order. A fresh install with no settings to pick and nothing
+/// to warn about has no Review.
+pub fn steps(s: &SetupDto) -> Vec<i32> {
+    let has = |category: &str| s.settings.iter().any(|x| x.category == category);
+    let (audio, optional) = (has("audio"), has("optional"));
+    let mut out = vec![CHOOSE];
+    if audio {
+        out.push(AUDIO);
+    }
+    if optional {
+        out.push(OPTIONAL);
+    }
+    if audio || optional || s.installed || s.caution {
+        out.push(REVIEW);
+    }
+    out.push(INSTALL);
+    out
+}
+
+pub fn step_name(id: i32) -> &'static str {
+    match id {
+        AUDIO => "Game settings",
+        OPTIONAL => "Optional",
+        REVIEW => "Review",
+        INSTALL => "Install",
+        _ => "Restore EAX",
+    }
+}
+
+/// One Review card: its title, the step its Edit goes back to (-1 for none) and its `(label, value)` rows.
+/// An empty label leaves the value on its own, under the card's heading.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Card {
+    pub title: String,
+    pub step: i32,
+    pub rows: Vec<(String, String)>,
+}
+
+/// The card for what no other card claims.
+pub const OTHER: &str = "Also set up";
+const SECTIONS: [&str; 5] = [
+    "Audio engine",
+    "Runtimes",
+    "Speakers",
+    "Compatibility tweaks",
+    "DLL override",
+];
+/// Cards whose heading already names their only row.
+const BARE: [&str; 4] = ["Speakers", "DLL override", "Sound logging", "Reinstall"];
+
+/// Sorts the engine's review lines into cards. A first install reads its choices from the setup, and takes
+/// only where it goes and the sound log from the lines; a change takes everything from the lines. A line
+/// nothing claims lands in "Also", so none can disappear.
+pub fn review_cards(s: &SetupDto, lines: &[(String, String)]) -> Vec<Card> {
+    let mut cards: Vec<Card> = Vec::new();
+    let mut add = |title: &str, step: i32, label: &str, value: &str| {
+        let label = if BARE.contains(&title) { "" } else { label };
+        let row = (label.to_string(), value.to_string());
+        match cards.iter_mut().find(|c| c.title == title) {
+            Some(c) => c.rows.push(row),
+            None => cards.push(Card {
+                title: title.into(),
+                step,
+                rows: vec![row],
+            }),
+        }
+    };
+    let section_of = |label: &str| {
+        s.sections
+            .iter()
+            .find(|sec| sec.rows.iter().any(|r| r.title == label))
+            .map(|sec| sec.title.as_str())
+    };
+    let step_of = |title: &str| {
+        let category = s
+            .settings
+            .iter()
+            .find(|x| x.title == title)
+            .map(|x| x.category);
+        match category {
+            Some("optional") => ("Optional", OPTIONAL),
+            _ => ("Game settings", AUDIO),
+        }
+    };
+    if s.installed {
+        for (label, value) in lines {
+            match label.as_str() {
+                "Turn on" | "Put back" => {
+                    let (card, step) = step_of(value);
+                    add(card, step, label, value);
+                }
+                "Sound log" => add("Sound logging", CHOOSE, label, value),
+                "Reinstall" => add("Reinstall", CHOOSE, label, "With the choices above"),
+                _ => add(section_of(label).unwrap_or(OTHER), CHOOSE, label, value),
+            }
+        }
+    } else {
+        for sec in &s.sections {
+            for r in &sec.rows {
+                if let Some(o) = r.options.get(r.chosen) {
+                    add(&sec.title, CHOOSE, &r.title, &o.label);
+                }
+            }
+        }
+        for x in s.settings.iter().filter(|x| x.ticked) {
+            let (card, step) = step_of(&x.title);
+            add(card, step, &x.title, "On");
+        }
+        // A step with nothing ticked still has its card, so what was passed over shows.
+        for step in [AUDIO, OPTIONAL] {
+            let category = if step == AUDIO { "audio" } else { "optional" };
+            let mut of = s
+                .settings
+                .iter()
+                .filter(|x| x.category == category)
+                .peekable();
+            if of.peek().is_some() && !of.any(|x| x.ticked) {
+                add(step_name(step), step, "", "Nothing turned on.");
+            }
+        }
+        let mut last = "";
+        for (label, value) in lines {
+            // A blank label carries on the one above.
+            if !label.is_empty() {
+                last = label;
+            }
+            match last {
+                "Folder" => add("Where it goes", -1, label, value),
+                "Prefix" => add("Where it goes", -1, "Wine prefix", value),
+                "Sound log" => add("Sound logging", CHOOSE, label, value),
+                "Also" => add(OTHER, -1, "", value),
+                l if section_of(l).is_some()
+                    || l == "Game settings"
+                    || l == "Optional"
+                    || SECTIONS.contains(&l) => {}
+                l => add(OTHER, -1, l, value),
+            }
+        }
+    }
+    const ORDER: [&str; 11] = [
+        "Audio engine",
+        "Runtimes",
+        "Sound logging",
+        "Speakers",
+        "Compatibility tweaks",
+        "DLL override",
+        "Game settings",
+        "Optional",
+        "Where it goes",
+        OTHER,
+        "Reinstall",
+    ];
+    cards.sort_by_key(|c| ORDER.iter().position(|t| *t == c.title));
+    cards
+}
+
+/// The speaker diagram as SVG path commands in a 300 by 280 box, seen from above with the head in the
+/// middle. The head never changes size, so only what's around it differs between setups.
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct Diagram {
+    pub speakers: String,
+    /// Speakers that may or may not be there, drawn fainter.
+    pub ghosts: String,
+    /// The circle the speakers sit on, dashed.
+    pub guide: String,
+    /// The globe that stands for 3D positioning.
+    pub rings: String,
+    pub head: String,
+    /// Headphones.
+    pub cups: String,
+}
+
+const HEAD: &str = "M150 92 L139.5 110 A31.5 31.5 0 1 0 160.5 110 Z";
+const EARS: &str =
+    " M120 129.5 C106.5 125 106.5 155 120 150.5 M180 129.5 C193.5 125 193.5 155 180 150.5";
+const CUPS: &str = "M114 140 A36 36 0 0 1 186 140 M108 131 h12 v30 h-12 Z M180 131 h12 v30 h-12 Z";
+
+/// A point `r` from the middle, `deg` clockwise from straight ahead.
+fn at(deg: f32, r: f32) -> (f32, f32) {
+    let a = deg.to_radians();
+    (150.0 + r * a.sin(), 140.0 - r * a.cos())
+}
+
+/// A speaker on the circle, facing the listener.
+fn speaker(deg: f32) -> String {
+    let (cx, cy) = at(deg, 105.0);
+    let (sin, cos) = deg.to_radians().sin_cos();
+    let shape = |points: &[(f32, f32)]| {
+        let mut d = String::new();
+        for (i, (x, y)) in points.iter().enumerate() {
+            d += &format!(
+                "{} {:.1} {:.1} ",
+                if i == 0 { "M" } else { "L" },
+                cx + x * cos - y * sin,
+                cy + x * sin + y * cos
+            );
+        }
+        d
+    };
+    shape(&[(-15.0, -7.0), (15.0, -7.0), (15.0, 7.0), (-15.0, 7.0)])
+        + "Z "
+        + &shape(&[(-7.0, -7.0), (-11.0, -14.0), (11.0, -14.0), (7.0, -7.0)])
+}
+
+/// The diagram for a choice of the Speakers row, numbered as `speaker_choices` lists them.
+pub fn diagram(choice: usize) -> Diagram {
+    const PLACES: [&[f32]; 9] = [
+        &[],
+        &[],
+        &[-30.0, 30.0],
+        &[-30.0, 30.0],
+        &[-30.0, 30.0],
+        &[-45.0, 45.0, -135.0, 135.0],
+        &[0.0, -30.0, 30.0, -110.0, 110.0],
+        &[0.0, -30.0, 30.0, -110.0, 110.0, 180.0],
+        &[0.0, -30.0, 30.0, -90.0, 90.0, -150.0, 150.0],
+    ];
+    let places = PLACES.get(choice).copied().unwrap_or(&[]);
+    let phones = choice < 2 || choice == 3;
+    let mut d = Diagram {
+        head: HEAD.to_string(),
+        ..Diagram::default()
+    };
+    match choice {
+        // Automatic: neither is certain.
+        3 => d.ghosts = places.iter().map(|a| speaker(*a)).collect(),
+        _ => d.speakers = places.iter().map(|a| speaker(*a)).collect(),
+    }
+    if choice == 4 {
+        d.ghosts = [-135.0, 135.0].iter().map(|a| speaker(*a)).collect();
+    }
+    // The subwoofer.
+    if choice >= 6 {
+        d.speakers += "M275 30 A13 13 0 1 1 249 30 A13 13 0 1 1 275 30 M267 30 A5 5 0 1 1 257 30 A5 5 0 1 1 267 30";
+    }
+    for i in 0..36 {
+        let (a, b) = (at(i as f32 * 10.0, 105.0), at(i as f32 * 10.0 + 5.0, 105.0));
+        d.guide += &format!("M {:.1} {:.1} L {:.1} {:.1} ", a.0, a.1, b.0, b.1);
+    }
+    if choice == 0 {
+        d.rings = "M255 140 A105 105 0 1 1 45 140 A105 105 0 1 1 255 140 \
+                   M255 140 A105 37 0 1 1 45 140 A105 37 0 1 1 255 140 \
+                   M187 140 A37 105 0 1 1 113 140 A37 105 0 1 1 187 140"
+            .to_string();
+    }
+    if phones {
+        d.cups = CUPS.to_string();
+    } else {
+        d.head += EARS;
+    }
+    d
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backend::install::{OptionDto, RowDto, SectionDto, SettingRowDto};
+
+    fn setup() -> SetupDto {
+        let row = |title: &str, label: &str| RowDto {
+            kind: title.into(),
+            title: title.into(),
+            options: vec![OptionDto {
+                label: label.into(),
+                help: String::new(),
+            }],
+            chosen: 0,
+            original: 0,
+            detected: false,
+        };
+        let section = |title: &str, rows| SectionDto {
+            title: title.into(),
+            rows,
+        };
+        SetupDto {
+            key: "k".into(),
+            name: "G".into(),
+            launcher: None,
+            installed: false,
+            gate: None,
+            problem: None,
+            stopped: false,
+            verdict: String::new(),
+            checks: vec![],
+            sections: vec![
+                section("Audio engine", vec![row("Audio engine", "OpenAL Soft")]),
+                section("DLL override", vec![row("DLL override", "Steam")]),
+            ],
+            settings: vec![],
+            sound_log: None,
+            sound_log_levels: false,
+            sound_log_level: "basic",
+            changed: false,
+            caution: false,
+        }
+    }
+
+    fn setting(title: &str, category: &'static str) -> SettingRowDto {
+        SettingRowDto {
+            title: title.into(),
+            category,
+            reason: String::new(),
+            follow_up: String::new(),
+            ticked: true,
+            tickable: true,
+            status: "offer",
+        }
+    }
+
+    fn lines(v: &[(&str, &str)]) -> Vec<(String, String)> {
+        v.iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect()
+    }
+
+    fn flat(cards: &[Card]) -> Vec<String> {
+        cards
+            .iter()
+            .flat_map(|c| {
+                c.rows
+                    .iter()
+                    .map(move |(l, v)| format!("{}|{l}|{v}", c.title))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_game_gets_only_the_steps_it_has_something_for() {
+        let mut s = setup();
+        assert_eq!(steps(&s), [CHOOSE, INSTALL]);
+        s.caution = true;
+        assert_eq!(steps(&s), [CHOOSE, REVIEW, INSTALL]);
+        s.caution = false;
+        s.installed = true;
+        assert_eq!(steps(&s), [CHOOSE, REVIEW, INSTALL]);
+        s.installed = false;
+        s.settings = vec![setting("Skip intro", "optional")];
+        assert_eq!(steps(&s), [CHOOSE, OPTIONAL, REVIEW, INSTALL]);
+        s.settings.push(setting("Enable EAX", "audio"));
+        assert_eq!(steps(&s), [CHOOSE, AUDIO, OPTIONAL, REVIEW, INSTALL]);
+    }
+
+    #[test]
+    fn a_first_install_review_keeps_every_line() {
+        let mut s = setup();
+        s.settings = vec![setting("Enable EAX", "audio")];
+        let got = review_cards(
+            &s,
+            &lines(&[
+                ("Folder", "~/g"),
+                ("", "~/g/Bin"),
+                ("Prefix", "~/p"),
+                ("Audio engine", "OpenAL Soft"),
+                ("Game settings", "Enable EAX"),
+                ("Also", "Expansion"),
+                ("Something new", "kept"),
+                ("Sound log", "On"),
+            ]),
+        );
+        assert_eq!(
+            flat(&got),
+            [
+                "Audio engine|Audio engine|OpenAL Soft",
+                "Sound logging||On",
+                "DLL override||Steam",
+                "Game settings|Enable EAX|On",
+                "Where it goes|Folder|~/g",
+                "Where it goes||~/g/Bin",
+                "Where it goes|Wine prefix|~/p",
+                "Also set up||Expansion",
+                "Also set up|Something new|kept",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_step_with_nothing_ticked_still_has_its_card() {
+        let mut s = setup();
+        s.settings = vec![setting("Skip intro", "optional")];
+        s.settings[0].ticked = false;
+        let got = flat(&review_cards(&s, &[]));
+        assert!(
+            got.contains(&"Optional||Nothing turned on.".to_string()),
+            "{got:?}"
+        );
+    }
+
+    #[test]
+    fn a_change_review_shows_only_what_changes() {
+        let mut s = setup();
+        s.installed = true;
+        s.settings = vec![setting("Skip intro", "optional")];
+        let got = review_cards(
+            &s,
+            &lines(&[
+                ("DLL override", "Steam → Registry"),
+                ("Turn on", "Skip intro"),
+                ("Reinstall", "with the choices above"),
+                ("Sound log", "Off → On"),
+                ("Unknown", "x → y"),
+            ]),
+        );
+        assert_eq!(
+            flat(&got),
+            [
+                "Sound logging||Off → On",
+                "DLL override||Steam → Registry",
+                "Optional|Turn on|Skip intro",
+                "Also set up|Unknown|x → y",
+                "Reinstall||With the choices above",
+            ]
+        );
+    }
+
+    #[test]
+    fn every_speaker_setup_keeps_the_head_and_draws_its_own_surround() {
+        let count = |d: &str| d.matches('Z').count();
+        for i in 0..9 {
+            assert!(diagram(i).head.starts_with(HEAD), "{i}");
+        }
+        assert_eq!(count(&diagram(5).speakers), 4);
+        assert_eq!(count(&diagram(8).speakers), 7);
+        assert_eq!(count(&diagram(3).ghosts), 2);
+        assert!(diagram(0).speakers.is_empty() && !diagram(0).rings.is_empty());
+        assert!(!diagram(1).cups.is_empty() && diagram(2).cups.is_empty());
+        // The front left one is left of the middle, and ahead of it.
+        let (x, y) = at(-30.0, 105.0);
+        assert!(x < 150.0 && y < 140.0);
+    }
+}

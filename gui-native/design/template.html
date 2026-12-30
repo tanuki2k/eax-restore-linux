@@ -383,6 +383,8 @@ b.good{color:var(--teal)}b.fair{color:var(--brass)}.copies .swap{padding:0}
 @media (min-width:801px) and (max-width:1199px){#app .profile .ov.bottom .now-list,#app .profile .ov.thin .now-list{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(7,auto)}}
 @media (min-width:1340px) and (min-height:800px){#app#app.choosing .two:has(#log) .card{padding-top:11px;padding-bottom:11px}#app#app.choosing .two:has(#log) .row{padding-top:5px;padding-bottom:5px}}
 #app.choosing .two label[for=r11],#app.choosing .two label[for=log]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.said-all{display:grid;margin-top:auto}.said-all>div{grid-area:1/1}.said-all p{margin:0}
+.applybar{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:0 0 10px}
 </style></head><body>
 <div class="mockbar" id="mockbar"></div>
 <div class="stage"><div class="dialog" id="app" role="dialog" aria-label="Spacewar"></div></div>
@@ -454,8 +456,8 @@ function setCopy(k){
   ROWS[11][2][0]=C().dll; HINT[11][0]=`Added to ${C().dll}.`.replace("to Steam's launch options","to Steam's launch options");
   ui.installed=ui.saved[k]||null; ui.draft=ui.installed?clone(ui.installed):fresh();
 }
-const LEVEL=["Basic","Full"], logText=d=>d.log?"On, "+LEVEL[d.level||0]:"Off";
-const logChanged=()=>!!ui.installed&&logText(ui.installed)!=logText(ui.draft);
+const LEVEL=["Basic","Full"], logText=d=>d.log?(d.c[0]?"On, "+LEVEL[d.level||0]:"On"):"Off";
+const logChanged=()=>logText(ui.installed||{})!=logText(ui.draft);
 const fresh=()=>({log:false,level:0,c:ROWS.map((r,i)=>i==0?C().engine:0),game:{},opt:{}});
 const clone=o=>JSON.parse(JSON.stringify(o));
 const ALL_GAME=GAME, ALL_OPT=[OPT[0],OPT[1],S("Remove intro videos","Spacewar plays three intro videos every time it starts, and the GOG copy has no option to skip them.","SpacewarAutoexec.cfg","com_skipintro = 1",{store:"gog"}),OPT[2]];
@@ -525,7 +527,7 @@ function indicator(s,list){
   if(!i) return state("off","Off");
   if(!fits(s,i)) return state("na","Not for your speakers");
   if(!offered(s)) return state("na","Not offered");
-  const on=(list=="game"?gameOn:optOn)(s,i);
+  const on=(list=="game"?gameOn:optOn)(s,ui.draft);
   return `<label class="live">${on?"On":"Off"}${sw("live-"+list,s,on)}</label>`;
 }
 const EXTRAS=[3,5,6];
@@ -536,12 +538,13 @@ function extra(title,reason,row,more=""){
 }
 const count=(list,arr)=>{const i=ui.installed;if(!i)return"None on yet";const x=list=="game"?EXTRAS:[];return `${arr.filter(s=>(list=="game"?gameOn:optOn)(s,i)).length+x.filter(r=>extraOn(i,r)).length} of ${arr.length+x.length} on`};
 
+const applyBar=()=>{if(!ui.installed)return"";const n=changes().flat().length;return `<div class="applybar"><span class="mute">${n?n+(n==1?" change":" changes")+" not applied yet.":""}</span><button class="btn go" data-a="apply" ${n?"":"disabled"}>Apply</button></div>`};
 function tabBody(){
   switch(ui.tab){
   case"audio":{const i=ui.installed,near=GAME.filter(x=>!i||fits(x,i)),far=GAME.filter(x=>i&&!fits(x,i)),card=x=>setting(x,indicator(x,"game"));
-    return `<p class="mute lead">${count("game",GAME)}. ${i?"Switches take effect straight away.":"You choose these when you restore EAX."}</p><div class="picks">${near.map(card).join("")}
+    return `<p class="mute lead">${count("game",GAME)}. ${i?"":"You choose these when you restore EAX."}</p>${applyBar()}<div class="picks">${near.map(card).join("")}
    ${sparse()?"":extra("OpenAL Soft settings","The values Spacewar's profile sets in alsoft.ini.",3,`<button class="link edits-link" data-edits="OpenAL Soft settings" aria-haspopup="dialog">What it edits <span class="mute">1 file</span></button>`)}${extra("EAX Unified","Put Creative's EAX Unified into a game's prefix, for a game that looks for Creative's eax.dll.",5)}${extra("DirectMusic","Put Microsoft's DirectMusic into a game's prefix, for a game whose music is silent without it.",6)}</div>${far.length?`<details class="others" data-k="prof-nomatch"><summary>${far.length} settings are for other speakers</summary><div class="picks">${far.map(card).join("")}</div></details>`:""}`;}
-  case"optional":return `<p class="mute lead">${count("opt",OPT)}. Extras that don't affect EAX.${ui.installed?" Switches take effect straight away.":""}</p><div class="picks">${OPT.map(s=>setting(s,indicator(s,"opt"))).join("")}</div>`;
+  case"optional":return `<p class="mute lead">${count("opt",OPT)}. Extras that don't affect EAX.</p>${applyBar()}<div class="picks">${OPT.map(s=>setting(s,indicator(s,"opt"))).join("")}</div>`;
   case"sources":{const card=([t,u])=>`<div class="setting"><div class="what"><div class="title">${t||u}</div>${t?`<p class="mute">${u}</p>`:""}<p><a href="${u}" target="_blank" rel="noopener" aria-label="Open ${t||u}">Open page</a></p></div></div>`;
     return `<p class="mute lead">This profile comes from the compatibility database, which uses these sources.</p><div class="picks patches">${(sparse()?G().sources.map(x=>[x.title,x.url]):[["","https://example.com/spacewar/wiki"],["Spacewar on the example wiki","https://example.com/spacewar/eax"]]).map(card).join("")}</div>`;}
   case"checks":{const game=C().game, pfx=C().pfx;
@@ -666,15 +669,15 @@ const sw=(list,s,on)=>`<input type="checkbox" class="sw" role="switch" aria-labe
 function rail1(){
   const d=ui.draft,k=d.c[SPK];
     const eax=`<div class="card facts-card"><h3>${NAME()}${delisted()?`<span class="chip">Delisted</span>`:""}</h3><dl>${[["Compatibility",`<b class="${C().tone}">${C().compat}</b>`],["Released",sparse()?C().released:"29 February 2004"],["Store and launcher",C().launcher==C().store?C().store:C().store+", "+C().launcher],["ID",C().id],["EAX",sparse()?G().eax.versions.join(", "):"1.0, 2.0, 3.0, 4.0, 5.0"],["Audio",C().audio],["Restore with",d.c[0]==0?"OpenAL Soft":"DSOAL with OpenAL Soft"]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`;
-  return `<aside class="rail split"><section class="card">${speakerMap(k,true)}<p><b>${SPEAKERS[k]}</b></p><p class="mute small">${ROWS[SPK][3][k]}</p></section>${eax.replace('class="card ','class="card ')}</aside>`;
+  return `<aside class="rail split"><section class="card">${speakerMap(k,true)}<div class="said-all">${SPEAKERS.map((n,i)=>`<div style="visibility:${i==k?"visible":"hidden"}"><p><b>${n}</b></p><p class="mute small">${ROWS[SPK][3][i]}</p></div>`).join("")}</div></section>${eax.replace('class="card ','class="card ')}</aside>`;
 }
 function stepBody(){
   const d=ui.draft;
   if(ui.step==0){
     const row=(r,i)=>`<div class="row${i==SPK||i==11?" full":""}"><div class="lab"><label for="r${i}">${r[1]}</label>${HINT[i]?`<div class="mute small">${d.c[i]==0&&have(i)?HAVE_HINT[i]:HINT[i][d.c[i]]}</div>`:""}</div><select id="r${i}" data-c="row" data-v="${i}">${r[2].map((o,k)=>`<option value="${k}" ${k==d.c[i]?"selected":""}>${k==0&&have(i)?have(i)[0]:o}</option>`).join("")}</select></div>`;
     const card=sec=>`<div class="card"><h3>${sec}</h3>${ROWS.map((r,i)=>r[0]!=sec||hidden(i)?"":row(r,i)).join("")}</div>`;
-    const logCard=()=>`<div class="card"><h3>Sound logging</h3><div class="row"><div class="lab"><label for="log">Sound log</label><div class="mute small">For bug reports.</div></div><select id="log" data-c="log">${["Off",...LEVEL].map((o,k)=>`<option value="${k}" ${k==(d.log?1+(d.level||0):0)?"selected":""}>${o}</option>`).join("")}</select></div></div>`;
-    return `<div class="two">${[["Audio engine","Runtimes"],["Speakers","Compatibility tweaks","DLL override"]].map(col=>`<div>${col.map(sec=>card(sec)+(sec=="Runtimes"&&ui.installed?logCard():"")).join("")}</div>`).join("")}</div>`;
+    const logCard=()=>`<div class="card"><h3>Sound logging</h3><div class="row"><div class="lab"><label for="log">Sound log</label><div class="mute small">For bug reports.</div></div><select id="log" data-c="log">${(d.c[0]?["Off",...LEVEL]:["Off","On"]).map((o,k)=>`<option value="${k}" ${k==(d.log?(d.c[0]?1+(d.level||0):1):0)?"selected":""}>${o}</option>`).join("")}</select></div></div>`;
+    return `<div class="two">${[["Audio engine","Runtimes"],["Speakers","Compatibility tweaks","DLL override"]].map(col=>`<div>${col.map(sec=>card(sec)+(sec=="Runtimes"&&ui.devlog?logCard():"")).join("")}</div>`).join("")}</div>`;
   }
   if(ui.step==1){
     const yes=GAME.filter(s=>fits(s,d)),no=GAME.filter(s=>!fits(s,d));
@@ -693,13 +696,13 @@ function stepBody(){
   if(GAME.length)cards.push({t:"Game settings",step:1,rows:a?ch[1].map(([t,w])=>[w=="Turns on"?"Turn on":"Put back",t]):n.game.map(x=>[x.title,"On"])});
   if(wizSteps().includes(2))cards.push({t:"Optional",step:2,rows:a?ch[2].map(([t,w])=>[w=="Turns on"?"Turn on":"Put back",t]):n.opt.map(x=>[x.title,"On"])});
   if(a&&ROWS.some((r,i)=>![4,5,7].includes(i)&&!hidden(i)&&a.c[i]!=d.c[i]))cards.push({t:"Reinstall",step:0,rows:[["Reinstall","With the choices above"]]});
-  if(logChanged())cards.push({t:"Sound logging",step:0,rows:[["Sound log",`${logText(a)} → ${logText(d)}`]]});
+  if(logChanged())cards.push({t:"Sound logging",step:0,rows:[["Sound log",a?`${logText(a)} → ${logText(d)}`:logText(d)]]});
   const shown=a?cards.filter(c=>c.rows.length):cards;
   const card=c=>`<section class="card${c.t=="Where it goes"?" paths":""}"><header><h3>${c.t}</h3>${c.step==null?"":`<button class="link" data-a="step" data-v="${c.step}" aria-label="Edit ${c.t}">Edit</button>`}</header>
     ${c.t=="Speakers"?`<div class="spkrow">${speakerMap(d.c[SPK],true)}<b>${c.rows[0]?.[1]??""}</b></div>`:`<dl>${c.rows.map(([k,v])=>`<div>${c.t=="DLL override"||c.t=="Sound logging"||c.t=="Reinstall"?"":`<dt>${k}</dt>`}<dd>${c.t=="Where it goes"?v.replace(/\//g,"/<wbr>"):v}</dd></div>`).join("")}</dl>`}${c.rows.length?"":`<p class="mute">Nothing turned on.</p>`}</section>`;
   const by=t=>shown.filter(c=>c.t==t).map(card).join("");
   const body=a?`<div class="grid">${shown.map(card).join("")}</div>`
-    :`<div class="cols ${[GAME.length?"":"no-g",wizSteps().includes(2)?"":"no-o"].join(" ")}"><div class="a">${by("Audio engine")}${by("Runtimes")}</div><div class="b">${by("Speakers")}${by("Compatibility")}${by("DLL override")}</div>${by("Game settings")&&`<div class="g">${by("Game settings")}</div>`}${by("Optional")&&`<div class="o">${by("Optional")}</div>`}${by("Where it goes")}</div>`;
+    :`<div class="cols ${[GAME.length?"":"no-g",wizSteps().includes(2)?"":"no-o"].join(" ")}"><div class="a">${by("Audio engine")}${by("Runtimes")}${by("Sound logging")}</div><div class="b">${by("Speakers")}${by("Compatibility")}${by("DLL override")}</div>${by("Game settings")&&`<div class="g">${by("Game settings")}</div>`}${by("Optional")&&`<div class="o">${by("Optional")}</div>`}${by("Where it goes")}</div>`;
   return `<div class="review">${shown.length?body:`<p class="mute">There's nothing to change.</p>`}</div>`;
 }
 
@@ -733,6 +736,7 @@ function plan(skipped){
   if(over==0&&C().launcher=="Heroic")out.push(["Setting the DLL override in Heroic",[`DLL override added to ${NAME()}'s settings in Heroic`]]);
   else if(over==0)out.push(["Setting the DLL override in Steam",skipped?["Steam stayed open, so the DLL override wasn't added to it."]:["Waiting for Steam to close","DLL override added to Steam's launch options",...(d.c[10]==0?["CPU thread limit added beside it"]:[])],skipped]);
   if(settings()[1].length)out.push(settings());
+  if(logChanged())out.push(["Changing the sound log",[`Sound log: ${logText(d)}`]]);
   return out;
 }
 function finishText(){
@@ -855,7 +859,7 @@ function render(){
   open.forEach(k=>app.querySelector(`details[data-k="${k}"]`)?.setAttribute("open",""));
   const m=app.querySelector(".scroll")||app.querySelector(".main"),where=ui.view+ui.step+ui.tab; if(where==render.where)m.scrollTop=scroll; render.where=where;
   if(key)app.querySelector(key)?.focus({preventScroll:true});
-  document.getElementById("mockbar").innerHTML=`<span>Mock-up controls</span><span>Profile<span class="seg"><button data-a="profile" data-v="steam" aria-pressed="${!sparse()}">Spacewar</button><button data-a="profile" data-v="ss2" aria-pressed="${ui.copy=="ss2"}">System Shock 2</button><button data-a="profile" data-v="hl" aria-pressed="${ui.copy=="hl"}">Half-Life</button><button data-a="profile" data-v="ds9" aria-pressed="${ui.copy=="ds9"}">Deep Space Nine</button><button data-a="profile" data-v="sparse" aria-pressed="${ui.copy=="sparse"}">MDK2</button></span></span><span>Your install<span class="seg"><button data-a="card" data-v="1" aria-pressed="${!ui.noInstall}">Shown</button><button data-a="card" data-v="0" aria-pressed="${!!ui.noInstall}">Hidden</button></span></span>${sparse()?"":`<span>Copy<span class="seg">${Object.entries(COPY).filter(([k])=>!(k in DATA)).map(([k,c])=>`<button data-a="copy" data-v="${k}" aria-pressed="${k==ui.copy}">${c.store}</button>`).join("")}</span></span>`}<label>Status <select data-c="status">${STATUSES.filter(([v])=>!sparse()||!SPARSE_NO.includes(v)).map(([v,l])=>`<option value="${v}"${v==(ui.status||"auto")?" selected":""}>${l}</option>`).join("")}</select></label><span>Start as<span class="seg"><button data-a="demo" data-v="0" aria-pressed="${!ui.installed}">Not installed</button><button data-a="demo" data-v="1" aria-pressed="${!!ui.installed}">Installed</button></span></span><span>Go to<span class="seg">${[["library","Library"],["profile","Profile"],["0","1 Restore EAX"],["1","2 Game settings"],["2","3 Optional"],["3","4 Review"],["run","5 Installing"],["done","Done"],["un","Uninstall"]].filter(([v])=>!/^[123]$/.test(v)||wizSteps().includes(+v)).map(([v,l])=>[v,v=="3"?wizSteps().indexOf(3)+1+" Review":v=="run"?wizSteps().indexOf(4)+1+" Installing":l]).map(([v,l])=>`<button data-a="jump" data-v="${v}" aria-pressed="${ui.view=="uninstall"?v=="un":ui.view=="wizard"?v===""+ui.step:ui.view=="run"?v==(ui.at>=ui.steps.length?"done":"run"):v==ui.view}">${l}</button>`).join("")}</span></span><label><input type="checkbox" data-c="unverified" ${ui.unverified?"checked":""}> Developer: unverified settings</label>`;
+  document.getElementById("mockbar").innerHTML=`<span>Mock-up controls</span><span>Profile<span class="seg"><button data-a="profile" data-v="steam" aria-pressed="${!sparse()}">Spacewar</button><button data-a="profile" data-v="ss2" aria-pressed="${ui.copy=="ss2"}">System Shock 2</button><button data-a="profile" data-v="hl" aria-pressed="${ui.copy=="hl"}">Half-Life</button><button data-a="profile" data-v="ds9" aria-pressed="${ui.copy=="ds9"}">Deep Space Nine</button><button data-a="profile" data-v="sparse" aria-pressed="${ui.copy=="sparse"}">MDK2</button></span></span><span>Developer: sound logging<span class="seg"><button data-a="devlog" data-v="1" aria-pressed="${!!ui.devlog}">On</button><button data-a="devlog" data-v="0" aria-pressed="${!ui.devlog}">Off</button></span></span><span>Your install<span class="seg"><button data-a="card" data-v="1" aria-pressed="${!ui.noInstall}">Shown</button><button data-a="card" data-v="0" aria-pressed="${!!ui.noInstall}">Hidden</button></span></span>${sparse()?"":`<span>Copy<span class="seg">${Object.entries(COPY).filter(([k])=>!(k in DATA)).map(([k,c])=>`<button data-a="copy" data-v="${k}" aria-pressed="${k==ui.copy}">${c.store}</button>`).join("")}</span></span>`}<label>Status <select data-c="status">${STATUSES.filter(([v])=>!sparse()||!SPARSE_NO.includes(v)).map(([v,l])=>`<option value="${v}"${v==(ui.status||"auto")?" selected":""}>${l}</option>`).join("")}</select></label><span>Start as<span class="seg"><button data-a="demo" data-v="0" aria-pressed="${!ui.installed}">Not installed</button><button data-a="demo" data-v="1" aria-pressed="${!!ui.installed}">Installed</button></span></span><span>Go to<span class="seg">${[["library","Library"],["profile","Profile"],["0","1 Restore EAX"],["1","2 Game settings"],["2","3 Optional"],["3","4 Review"],["run","5 Installing"],["done","Done"],["un","Uninstall"]].filter(([v])=>!/^[123]$/.test(v)||wizSteps().includes(+v)).map(([v,l])=>[v,v=="3"?wizSteps().indexOf(3)+1+" Review":v=="run"?wizSteps().indexOf(4)+1+" Installing":l]).map(([v,l])=>`<button data-a="jump" data-v="${v}" aria-pressed="${ui.view=="uninstall"?v=="un":ui.view=="wizard"?v===""+ui.step:ui.view=="run"?v==(ui.at>=ui.steps.length?"done":"run"):v==ui.view}">${l}</button>`).join("")}</span></span><label><input type="checkbox" data-c="unverified" ${ui.unverified?"checked":""}> Developer: unverified settings</label>`;
 }
 
 document.addEventListener("click",e=>{
@@ -864,7 +868,7 @@ document.addEventListener("click",e=>{
   ({tab:()=>ui.tab=v,
     start:()=>to("wizard",{step:0,draft:ui.installed?clone(ui.installed):ui.draft}),
     step:()=>ui.step=+v,
-    cancel:()=>to("profile"),
+    cancel:()=>to("profile",ui.installed?{draft:clone(ui.installed)}:{}),
     run:()=>startRun(),
     answer:()=>answer(v),
     finish:()=>{if(ui.removing){ui.installed=null;ui.draft=fresh();ui.removing=false;to("profile");return}ui.installed=clone(ui.draft);if(ui.skipped)ui.installed.c[11]=2;to("profile")},
@@ -875,6 +879,8 @@ document.addEventListener("click",e=>{
     fav:()=>{(ui.fav||(ui.fav={}))[ui.copy]=!ui.fav[ui.copy]},
     nothing:()=>{},
     card:()=>ui.noInstall=v=="0",
+    devlog:()=>ui.devlog=v=="1",
+    apply:()=>startRun(),
     copy:()=>{ui.status="auto";setCopy(v)},
     profile:()=>{ui.status="auto";setCopy(v);ui.view="profile";ui.tab="overview"},
     uninstall:()=>{ui.un={settings:true,override:true,vcrun:false};to("uninstall")},
@@ -890,7 +896,7 @@ document.addEventListener("change",e=>{
   else if(c=="log"){ui.draft.log=+t.value>0;ui.draft.level=Math.max(0,+t.value-1)}
   else if(c=="un")ui.un[t.dataset.v]=t.checked;
   else if(c=="unverified")ui.unverified=t.checked;
-  else if(c.startsWith("live-")){ui.installed[c.slice(5)][t.dataset.v]=t.checked;ui.draft=clone(ui.installed)}
+  else if(c.startsWith("live-")){ui.draft[c.slice(5)][t.dataset.v]=t.checked}
   else {ui.draft[c][t.dataset.v]=t.checked}
   render();
 });
