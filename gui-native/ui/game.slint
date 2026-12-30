@@ -327,14 +327,11 @@ export component Hero inherits Rectangle {
     in property <bool> compact;
     // The game's page: Restore EAX and Uninstall, beside the details or under them.
     in property <bool> actions;
-    in property <bool> stacked;
     in property <string> action;
     in property <bool> can-action;
     in property <bool> can-uninstall;
     callback go();
     callback uninstall();
-    // Counted from the fact rows, not measured: the layout it decides would feed back into a measurement.
-    out property <length> stacked-height: max(180px, 32px + root.fact-rows.length * 46px + 56px) + 42px;
     height: max(cover-col.preferred-height, info.preferred-height) + (root.actions ? 42px : 40px);
     border-radius: 10px;
     border-width: 1px;
@@ -622,32 +619,8 @@ export component Hero inherits Rectangle {
                     }
                 }
             }
-            if root.actions && root.stacked: HorizontalLayout {
-                alignment: start;
-                spacing: 8px;
-                Btn {
-                    width: 170px;
-                    large: true;
-                    kind: 1;
-                    text: root.action;
-                    disabled: !root.can-action;
-                    clicked => {
-                        root.go();
-                    }
-                }
-                Btn {
-                    width: 170px;
-                    large: true;
-                    kind: 3;
-                    text: "Uninstall";
-                    disabled: !root.can-uninstall;
-                    clicked => {
-                        root.uninstall();
-                    }
-                }
-            }
         }
-        if root.actions && !root.stacked: VerticalLayout {
+        if root.actions: VerticalLayout {
             width: 170px;
             alignment: center;
             spacing: 8px;

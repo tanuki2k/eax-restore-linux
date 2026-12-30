@@ -343,15 +343,16 @@ export component ProfilePage inherits Rectangle {
     property <length> full: root.width - 50px;
     // "Your install" goes under the page, and moves beside it when that would make the page scroll. Worked out
     // from a hidden copy at full width, so it can't depend on the choice it makes.
-    property <length> below: hero.stacked-height + 35px
-        + (root.box-shown ? status-probe.preferred-height + 10px : 0px)
-        + (root.known-problem != "" ? issue-probe.preferred-height + 10px : 0px)
+    // The status and known-issue cards set their own height, so it's `height` that is read: they have no
+    // preferred one. 105px is the page's margins, the tabs and the gaps around them.
+    property <length> below: hero.height + 105px
+        + (root.box-shown ? status-probe.height + 10px : 0px)
+        + (root.known-problem != "" ? issue-probe.height + 10px : 0px)
         // Messages over the page: a line each.
         + (root.open-error != "" ? 30px : 0px)
         + (root.setup-state == 3 ? 30px : 0px)
         + probe.preferred-height
-        + (root.has-install ? install-probe.preferred-height + 10px : 0px)
-        + 68px;
+        + (root.has-install ? install-probe.preferred-height + 10px : 0px);
     property <bool> bottom: !root.has-install || root.below <= root.page-height;
 
     Rectangle {
@@ -413,7 +414,6 @@ export component ProfilePage inherits Rectangle {
             fact-rows: root.fact-rows;
             message: root.message;
             actions: true;
-            stacked: root.bottom;
             action: root.action;
             can-action: root.can-review;
             can-uninstall: root.can-uninstall;
