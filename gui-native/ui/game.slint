@@ -1,6 +1,6 @@
 // The game page. So far: the
 // hero with its facts, the tab row, and the Overview and Sources tabs.
-import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing, Locks, LinkText, ScrollView, Motion, FitLink } from "common.slint";
+import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing, Locks, LinkText, ScrollView, Motion, FitLink, Tip } from "common.slint";
 
 // One line of the hero's facts: its label, its value, a quieter note after the value, and the
 // rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
@@ -302,6 +302,11 @@ component FactView inherits HorizontalLayout {
 
 component Chip inherits Rectangle {
     in property <string> text;
+    // What the chip means, shown as a tip while the pointer is over it.
+    in property <string> hint;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    accessible-description: root.hint;
     height: 24px;
     width: chip-text.preferred-width + 20px;
     border-radius: 6px;
@@ -313,6 +318,19 @@ component Chip inherits Rectangle {
         font-size: 12.5px;
         horizontal-alignment: center;
         vertical-alignment: center;
+    }
+    if root.hint != "": TouchArea {
+        changed has-hover => {
+            if (self.has-hover) {
+                Tip.text = root.hint;
+                Tip.wrap = false;
+                Tip.x = root.absolute-position.x + root.width / 2;
+                Tip.y = root.absolute-position.y;
+                Tip.on = true;
+            } else {
+                Tip.on = false;
+            }
+        }
     }
 }
 
@@ -331,6 +349,8 @@ export component Hero inherits Rectangle {
     in property <color> grad-a;
     in property <color> grad-b;
     in property <[string]> chips;
+    // The tip on a chip; the only one there is says the game is delisted.
+    in property <string> chip-hint;
     in property <[GameFactRow]> fact-rows;
     in property <string> message;
     callback star-clicked();
@@ -547,6 +567,7 @@ export component Hero inherits Rectangle {
                 for c in (root.compact ? [] : root.chips): Chip {
                     y: 4px;
                     text: c;
+                    hint: root.chip-hint;
                 }
             }
             if root.compact && root.chips.length > 0: HorizontalLayout {
@@ -554,6 +575,7 @@ export component Hero inherits Rectangle {
                 alignment: start;
                 for c in root.chips: Chip {
                     text: c;
+                    hint: root.chip-hint;
                 }
             }
             if root.message != "": Text {
@@ -1256,14 +1278,13 @@ export component SettingList inherits VerticalLayout {
 export component AboutCard inherits Card {
     in property <string> description;
     in property <string> store-details;
-    in property <string> delisted;
     in property <string> notes;
     in property <string> no-notes;
     in property <[GamePatch]> patches;
     in property <bool> has-official;
     in property <bool> has-community;
     callback patch-clicked(int);
-    property <bool> about-empty: root.description == "" && root.store-details == "" && root.delisted == "" && root.notes == "" && !root.has-official && !root.has-community;
+    property <bool> about-empty: root.description == "" && root.store-details == "" && root.notes == "" && !root.has-official && !root.has-community;
     VerticalLayout {
         spacing: 4px;
         Text {
@@ -1297,25 +1318,19 @@ export component AboutCard inherits Card {
                 wrap: word-wrap;
             }
         }
-        if root.store-details != "" || root.delisted != "": Kv {
+        if root.store-details != "": Kv {
             first: root.description == "";
             label: "Store details";
             icon: "M5 8h14l-1 13H6zM9 8V6a3 3 0 016 0v2";
-            if root.store-details != "": Text {
+            Text {
                 text: root.store-details;
                 color: Theme.text;
                 font-size: 14px;
                 wrap: word-wrap;
             }
-            if root.delisted != "": Text {
-                text: root.delisted;
-                color: root.store-details != "" ? Theme.mute : Theme.text;
-                font-size: 14px;
-                wrap: word-wrap;
-            }
         }
         if root.has-official: Kv {
-            first: root.description == "" && root.store-details == "" && root.delisted == "";
+            first: root.description == "" && root.store-details == "";
             label: "Official patches";
             icon: "M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5";
             for p[i] in root.patches: VerticalLayout {
@@ -1338,7 +1353,7 @@ export component AboutCard inherits Card {
             }
         }
         if root.has-community: Kv {
-            first: root.description == "" && root.store-details == "" && root.delisted == "" && !root.has-official;
+            first: root.description == "" && root.store-details == "" && !root.has-official;
             label: "Community patches";
             icon: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3.5 2.8 3.5 5.5";
             for p[i] in root.patches: VerticalLayout {
@@ -1361,7 +1376,7 @@ export component AboutCard inherits Card {
             }
         }
         if root.notes != "": Kv {
-            first: root.description == "" && root.store-details == "" && root.delisted == "" && !root.has-official && !root.has-community;
+            first: root.description == "" && root.store-details == "" && !root.has-official && !root.has-community;
             label: "Notes";
             icon: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3";
             Text {

@@ -60,10 +60,9 @@ component Card inherits Panel {
 component About inherits VerticalLayout {
     in property <string> description;
     in property <string> store-details;
-    in property <string> delisted;
     in property <string> notes;
     in property <string> no-notes;
-    property <bool> store: root.store-details != "" || root.delisted != "";
+    property <bool> store: root.store-details != "";
     spacing: 10px;
     alignment: start;
     if root.description == "" && !root.store && root.notes == "" && root.no-notes != "": Card {
@@ -101,7 +100,7 @@ component About inherits VerticalLayout {
             }
             UnderHeading {
                 Prose {
-                    text: root.store-details + (root.store-details != "" && root.delisted != "" ? " " : "") + root.delisted;
+                    text: root.store-details;
                 }
             }
         }
@@ -385,7 +384,6 @@ export component ProfilePage inherits Rectangle {
             visible: false;
             description: root.description;
             store-details: root.store-details;
-            delisted: root.delisted;
             notes: root.notes;
             no-notes: root.no-notes;
         }
@@ -432,6 +430,7 @@ export component ProfilePage inherits Rectangle {
             grad-a: root.grad-a;
             grad-b: root.grad-b;
             chips: root.chips;
+            chip-hint: root.delisted;
             fact-rows: root.fact-rows;
             message: root.message;
             actions: true;
@@ -550,7 +549,6 @@ export component ProfilePage inherits Rectangle {
                         About {
                             description: root.description;
                             store-details: root.store-details;
-                            delisted: root.delisted;
                             notes: root.notes;
                             no-notes: root.no-notes;
                         }

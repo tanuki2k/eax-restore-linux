@@ -199,6 +199,7 @@ export component PreviewPanel inherits Rectangle {
                             grad-a: Preview.grad-a;
                             grad-b: Preview.grad-b;
                             chips: Preview.chips;
+                            chip-hint: Preview.delisted;
                             fact-rows: Preview.fact-rows;
                         }
                         StatusBox {
@@ -229,7 +230,6 @@ export component PreviewPanel inherits Rectangle {
                         if Preview.tab == "overview": AboutCard {
                             description: Preview.description;
                             store-details: Preview.store-details;
-                            delisted: Preview.delisted;
                             notes: Preview.notes;
                             no-notes: Preview.no-notes;
                             patches: Preview.patches;

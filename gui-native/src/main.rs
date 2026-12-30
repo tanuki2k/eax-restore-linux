@@ -3057,7 +3057,7 @@ fn link_pairs(cards: Vec<LinkCard>) -> ModelRc<LinkPair> {
     ))
 }
 
-/// What a delisted store copy says in its About card; empty for one still sold.
+/// What a delisted store copy says on its Delisted badge; empty for one still sold.
 fn delisted_line(d: &backend::detail::GameDetail) -> String {
     match (&d.store, d.delisted) {
         (Some(store), true) => format!(
@@ -6261,6 +6261,28 @@ mod tests {
 
     /// The star sits under the card's own hover area, which once took its clicks. Sweeps real pointer
     /// clicks over the whole first card: the star's callback must fire, and only from a small corner.
+    #[test]
+    fn the_delisted_badge_says_what_it_means_on_hover() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let line = "Delisted from Steam, but existing owners keep access.";
+        app.set_g_open(true);
+        app.set_g_chips(ModelRc::new(VecModel::from(vec!["Delisted".into()])));
+        app.set_g_delisted(line.into());
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        // The line is the badge's, not a card's; the pointer tip itself needs a real event loop.
+        assert_eq!(
+            ElementHandle::find_by_accessible_label(&app, line).count(),
+            0
+        );
+        let badge = ElementHandle::find_by_accessible_label(&app, "Delisted")
+            .next()
+            .unwrap();
+        assert_eq!(badge.accessible_description().as_deref(), Some(line));
+    }
+
     #[test]
     fn a_click_on_the_star_reaches_it_and_a_click_elsewhere_on_the_card_does_not() {
         use slint::platform::{PointerEventButton, WindowEvent};
