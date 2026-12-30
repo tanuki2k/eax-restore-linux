@@ -3021,6 +3021,16 @@ fn store_name(store: &str) -> &str {
     }
 }
 
+/// A source's card never shows its address: one with no name of its own goes by its site.
+fn source_name<'a>(title: &'a str, url: &'a str) -> &'a str {
+    if title != url {
+        return title;
+    }
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let site = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    site.strip_prefix("www.").unwrap_or(site)
+}
+
 /// Cards two to a row.
 fn link_pairs(cards: Vec<LinkCard>) -> ModelRc<LinkPair> {
     ModelRc::new(VecModel::from(
@@ -3895,16 +3905,14 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
         d.sources
             .iter()
             .enumerate()
-            .map(|(i, s)| LinkCard {
-                title: s.title.as_str().into(),
-                // A source with no name of its own is its address, which needn't be said twice.
-                description: if s.title == s.url {
-                    "".into()
-                } else {
-                    s.url.as_str().into()
-                },
-                spoken: format!("Open {}", s.title).into(),
-                index: i as i32,
+            .map(|(i, s)| {
+                let name = source_name(&s.title, &s.url);
+                LinkCard {
+                    title: name.into(),
+                    spoken: format!("Open {name}").into(),
+                    index: i as i32,
+                    ..Default::default()
+                }
             })
             .collect(),
     ));
@@ -7217,6 +7225,13 @@ mod tests {
         assert_eq!(format_released("2001"), "2001");
         assert_eq!(format_released("2001-13-07"), "2001-13-07");
         assert_eq!(format_released("soon"), "soon");
+    }
+
+    #[test]
+    fn a_source_with_no_name_goes_by_its_site() {
+        let url = "https://www.example.com/game/wiki?page=1";
+        assert_eq!(super::source_name(url, url), "example.com");
+        assert_eq!(super::source_name("PCGamingWiki", url), "PCGamingWiki");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 // The game's page in the pop-up: the header with its two buttons and the tabs stay put, and the tab's content
 // scrolls under them.
-import { Theme, Ico, Btn, ScrollView, LinkText, FitLink, IconHeading } from "common.slint";
+import { Theme, Ico, Btn, ScrollView, LinkText, FitLink, IconHeading, UnderHeading } from "common.slint";
 import { CardLine, CheckRow, GameFactRow, GameTab, Hero, KnownIssue, RailLine, SettingItem, StatusBox, TabBar } from "game.slint";
 import { EditsWindow, SettingGrid, SettingPair } from "wizard.slint";
 
@@ -80,8 +80,10 @@ component About inherits VerticalLayout {
                 vertical-alignment: center;
             }
         }
-        Prose {
-            text: root.description;
+        UnderHeading {
+            Prose {
+                text: root.description;
+            }
         }
     }
     if root.store || root.notes != "": HorizontalLayout {
@@ -97,8 +99,10 @@ component About inherits VerticalLayout {
                     vertical-alignment: center;
                 }
             }
-            Prose {
-                text: root.store-details + (root.store-details != "" && root.delisted != "" ? " " : "") + root.delisted;
+            UnderHeading {
+                Prose {
+                    text: root.store-details + (root.store-details != "" && root.delisted != "" ? " " : "") + root.delisted;
+                }
             }
         }
         if root.notes != "": Card {
@@ -112,8 +116,10 @@ component About inherits VerticalLayout {
                     vertical-alignment: center;
                 }
             }
-            Prose {
-                text: root.notes;
+            UnderHeading {
+                Prose {
+                    text: root.notes;
+                }
             }
         }
     }
@@ -624,6 +630,7 @@ export component ProfilePage inherits Rectangle {
                     }
                 }
                 if root.active == "patches" && root.community.length > 0: VerticalLayout {
+                    padding-left: root.official.length > 0 ? 24px : 0px;
                     padding-bottom: 12px;
                     Body {
                         color: Theme.mute;

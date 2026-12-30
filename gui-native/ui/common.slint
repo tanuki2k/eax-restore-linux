@@ -744,6 +744,12 @@ export component IconHeading inherits HorizontalLayout {
     @children
 }
 
+// What sits under an IconHeading, in line with its words: past the icon's 16px and the 8px gap.
+export component UnderHeading inherits VerticalLayout {
+    padding-left: 24px;
+    @children
+}
+
 // A heading over its content.
 export component Section inherits VerticalLayout {
     in property <string> title;

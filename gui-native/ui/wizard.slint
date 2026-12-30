@@ -1,6 +1,6 @@
 // The install steps in the game's pop-up: Restore EAX, Game settings, Optional and Review.
 // The run that follows is RunPage. Which steps a game gets is decided in wizard.rs.
-import { Theme, Btn, Select, Toggle, ScrollView, FitLink, IconHeading } from "common.slint";
+import { Theme, Btn, Select, Toggle, ScrollView, FitLink, IconHeading, UnderHeading } from "common.slint";
 import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper, UnData } from "game.slint";
 
 export struct Diagram {
@@ -203,71 +203,74 @@ component ChoiceCard inherits Box {
                 vertical-alignment: center;
             }
         }
-        for r[i] in root.section.rows: VerticalLayout {
+        UnderHeading {
             vertical-stretch: 1;
-            if i > 0: Rectangle {
-                height: 1px;
-                background: Theme.line;
-            }
-            // On a card that names its one row, the list takes the whole width.
-            if root.bare: VerticalLayout {
+            for r[i] in root.section.rows: VerticalLayout {
                 vertical-stretch: 1;
-                alignment: center;
-                padding-top: root.section.title == "Speakers" ? (root.compact ? 8px : 16px) : 8px;
-                spacing: root.compact ? 8px : 20px;
-                if root.section.title != "Speakers" && r.hint != "": Note {
-                    text: r.hint;
-                    font-size: 13px;
+                if i > 0: Rectangle {
+                    height: 1px;
+                    background: Theme.line;
                 }
-                Rectangle {
-                    height: 36px;
-                    Select {
-                        raised: true;
-                        x: 0;
-                        height: 36px;
-                        width: parent.width;
-                        accessible-label: r.title;
-                        widest: r.widest;
-                        options: r.options;
-                        selected: r.selected;
-                        picked(o) => {
-                            root.picked(r.kind, o);
-                        }
-                    }
-                }
-            }
-            if !root.bare: HorizontalLayout {
-                vertical-stretch: 1;
-                spacing: 12px;
-                padding-top: root.compact ? 5px : 9px;
-                padding-bottom: root.compact ? 5px : 9px;
-                VerticalLayout {
-                    horizontal-stretch: 1;
+                // On a card that names its one row, the list takes the whole width.
+                if root.bare: VerticalLayout {
+                    vertical-stretch: 1;
                     alignment: center;
-                    spacing: 2px;
-                    Text {
-                        text: r.title;
-                        color: Theme.text;
-                        font-size: 14px;
-                        wrap: word-wrap;
-                    }
-                    Note {
+                    padding-top: root.section.title == "Speakers" ? (root.compact ? 8px : 16px) : 8px;
+                    spacing: root.compact ? 8px : 20px;
+                    if root.section.title != "Speakers" && r.hint != "": Note {
                         text: r.hint;
                         font-size: 13px;
                     }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    Select {
-                        raised: true;
-                        width: 210px;
+                    Rectangle {
                         height: 36px;
-                        accessible-label: r.title;
-                        widest: r.widest;
-                        options: r.options;
-                        selected: r.selected;
-                        picked(o) => {
-                            root.picked(r.kind, o);
+                        Select {
+                            raised: true;
+                            x: 0;
+                            height: 36px;
+                            width: parent.width;
+                            accessible-label: r.title;
+                            widest: r.widest;
+                            options: r.options;
+                            selected: r.selected;
+                            picked(o) => {
+                                root.picked(r.kind, o);
+                            }
+                        }
+                    }
+                }
+                if !root.bare: HorizontalLayout {
+                    vertical-stretch: 1;
+                    spacing: 12px;
+                    padding-top: root.compact ? 5px : 9px;
+                    padding-bottom: root.compact ? 5px : 9px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: r.title;
+                            color: Theme.text;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                        Note {
+                            text: r.hint;
+                            font-size: 13px;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Select {
+                            raised: true;
+                            width: 210px;
+                            height: 36px;
+                            accessible-label: r.title;
+                            widest: r.widest;
+                            options: r.options;
+                            selected: r.selected;
+                            picked(o) => {
+                                root.picked(r.kind, o);
+                            }
                         }
                     }
                 }
@@ -291,23 +294,25 @@ component LogCard inherits Box {
                 vertical-alignment: center;
             }
         }
-        HorizontalLayout {
-            spacing: 12px;
-            Note {
-                horizontal-stretch: 1;
-                text: "For bug reports.";
-                font-size: 13px;
-                vertical-alignment: center;
-            }
-            Select {
-                raised: true;
-                width: 210px;
-                height: 36px;
-                accessible-label: "Sound logging";
-                options: root.options;
-                selected: root.selected;
-                picked(o) => {
-                    root.picked(o);
+        UnderHeading {
+            HorizontalLayout {
+                spacing: 12px;
+                Note {
+                    horizontal-stretch: 1;
+                    text: "For bug reports.";
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                Select {
+                    raised: true;
+                    width: 210px;
+                    height: 36px;
+                    accessible-label: "Sound logging";
+                    options: root.options;
+                    selected: root.selected;
+                    picked(o) => {
+                        root.picked(o);
+                    }
                 }
             }
         }
