@@ -1957,7 +1957,7 @@ component CardGrid inherits Rectangle {
             return accept;
         }
     }
-    // Full width, so the scrollbar sits at the window's edge; the 28px margin is on the rows.
+    // Full width, so the scrollbar sits by the window's edge; the 28px margin is on the rows.
     list := ListView {
         vertical-scrollbar-policy: ScrollBarPolicy.always-off;
         x: 0px;
@@ -1988,7 +1988,8 @@ component CardGrid inherits Rectangle {
         }
     }
     ThemedBar {
-        x: parent.width - self.width;
+        // In off the window's edge.
+        x: parent.width - self.width - 5px;
         y: list.y;
         height: list.height;
         view: list.visible-height;
