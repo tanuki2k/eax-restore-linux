@@ -9569,7 +9569,8 @@
         "gog": {
           "id": 1207659172,
           "delisted": true,
-          "store_details": "The classic 1999 build was delisted in October 2025. It comes with the NewDark engine pre-installed. However, it comes with an outdated version of OpenAL Soft. Thus EAX doesn't work out of the box.",
+          "problem": "It comes with an outdated version of OpenAL Soft, so EAX doesn't work out of the box.",
+          "store_details": "The classic 1999 build was delisted in October 2025. It comes with the NewDark engine pre-installed.",
           "compatibility": "verified"
         }
       },
