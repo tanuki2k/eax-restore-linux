@@ -3392,10 +3392,12 @@ fn setting_item(i: game_page::SettingItem) -> SettingItem {
         ticked: i.ticked,
         tickable: i.tickable,
         status: i.status.into(),
+        state: i.state,
+        note: i.note.into(),
     }
 }
 
-/// The install side of the page: the rail, and the Restore EAX tab's choices.
+/// The install side of the page: the header's buttons, what an install would use and the settings tabs.
 fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
     let strs = |v: Vec<String>| {
         ModelRc::new(VecModel::from(
@@ -3412,21 +3414,6 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
         (Some(Err(why)), _) => (3, why.clone()),
         (Some(Ok(_)), _) => (2, String::new()),
     };
-    // While the page opens the rail says nothing, unless that is taking a while; then the subtitle says so.
-    let loading = g.session && g.setup.is_none();
-    let rail_message = match (&g.setup, g.session) {
-        (Some(Ok(s)), true) if s.gate.is_some() => {
-            "Install isn't available until this is sorted out.".to_string()
-        }
-        (None, true) => String::new(),
-        (Some(Ok(s)), true) => s
-            .launcher
-            .as_deref()
-            .map_or_else(String::new, game_page::setting_up_text),
-        _ => message.clone(),
-    };
-    a.set_g_rail_loading(loading && g.long);
-    a.set_g_rail_message(rail_message.into());
     a.set_g_setup_state(state);
     a.set_g_setup_message(message.into());
     let ready = g.setup.as_ref().and_then(|s| s.as_ref().ok());
@@ -3440,14 +3427,6 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
         }
         .into(),
     );
-    a.set_g_sections(ModelRc::new(VecModel::from(choice_models(
-        ready.map(game_page::choice_sections).unwrap_or_default(),
-    ))));
-    let setting_model = |items: Vec<game_page::SettingItem>| {
-        ModelRc::new(VecModel::from(
-            items.into_iter().map(setting_item).collect::<Vec<_>>(),
-        ))
-    };
     let offers = g.rating != 2;
     let store = g
         .detail
@@ -3466,19 +3445,28 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
         }
         None => (vec![], vec![]),
     };
-    a.set_g_audio(setting_model(audio));
-    a.set_g_optional(setting_model(optional));
-    a.set_g_sound_log(match ready.and_then(|s| s.sound_log) {
-        None => -1,
-        Some(on) => i32::from(on),
-    });
-    a.set_g_sound_levels(ready.is_some_and(|s| s.sound_log_levels));
-    a.set_g_sound_level(i32::from(
-        ready.is_some_and(|s| s.sound_log_level == "full"),
-    ));
+    // Not installed, nothing is on yet and there's nothing to switch: each setting just says so.
+    let installed = ready.is_some_and(|s| s.installed);
+    let (audio, audio_line) = game_page::on_page(audio, ready.map(|s| s.installed));
+    let (optional, optional_line) = game_page::on_page(optional, ready.map(|s| s.installed));
+    a.set_g_audio_line(audio_line.into());
+    a.set_g_optional_line(optional_line.into());
+    a.set_g_audio(wizard_flow::pairs(audio));
+    a.set_g_optional(wizard_flow::pairs(optional));
+    a.set_g_installed(installed);
+    a.set_g_can_apply(installed && ready.is_some_and(|s| s.changed));
+    // Only one of the two build rows belongs to a game; with neither known, OpenAL Soft's stands in.
+    // Still being read: the rows show a dash.
+    let rows = game_page::rail_rows(ready, g.session && g.setup.is_none());
+    let dsoal = rows.iter().any(|r| r.title == "DSOAL build" && r.enabled);
+    let unused = if dsoal {
+        "OpenAL Soft build"
+    } else {
+        "DSOAL build"
+    };
     a.set_g_rail_lines(ModelRc::new(VecModel::from(
-        game_page::rail_rows(ready, loading)
-            .into_iter()
+        rows.into_iter()
+            .filter(|r| r.title != unused)
             .map(|r| RailLine {
                 title: r.title.into(),
                 value: r.value.into(),
@@ -3516,8 +3504,21 @@ fn show_box(a: &App) {
         } else {
             status_box::known_issue(&b, d, on_rollback)
         };
+        a.set_g_known_heading(match (g.rating, d.store.as_deref()) {
+            (2, _) => "Why there's no EAX".into(),
+            (_, Some(store @ ("steam" | "gog"))) => {
+                format!("Known issue in your {} copy", store_name(store)).into()
+            }
+            _ => "Known issue".into(),
+        });
         a.set_g_known_problem(problem.into());
         a.set_g_known_fix(fix.into());
+        a.set_g_box_short(
+            b.text.len() <= 1
+                && b.text.iter().all(|t| t.chars().count() <= 95)
+                && b.steps.is_empty()
+                && b.extra.is_empty(),
+        );
         a.set_g_box_tone(b.tone as i32);
         a.set_g_box_mark(b.mark.into());
         a.set_g_box_title(b.title.into());
@@ -3537,9 +3538,9 @@ fn show_box(a: &App) {
         // Settings are only worth listing for a game an install can do something for.
         let offers = g.rating != 2;
         let tabs = game_page::tab_list(
-            g.session,
             game_page::audio_count(d, offers),
             if offers { d.optional_settings.len() } else { 0 },
+            d.patches.len(),
             d.sources.len(),
             ok.map(|s| s.checks.len()),
             g.status != 3,
@@ -3548,15 +3549,22 @@ fn show_box(a: &App) {
         if !tabs.iter().any(|t| t.0 == now.as_str()) {
             a.set_g_active("overview".into());
         }
-        a.set_g_tabs(ModelRc::new(VecModel::from(
-            tabs.into_iter()
-                .map(|(id, label, count)| GameTab {
-                    id: id.into(),
-                    label: label.into(),
-                    count: count as i32,
-                })
-                .collect::<Vec<_>>(),
-        )));
+        let (tech, main): (Vec<_>, Vec<_>) = tabs
+            .into_iter()
+            .partition(|t| matches!(t.0, "sources" | "checks" | "files"));
+        let model = |tabs: Vec<(&str, &str, usize)>| {
+            ModelRc::new(VecModel::from(
+                tabs.into_iter()
+                    .map(|(id, label, count)| GameTab {
+                        id: id.into(),
+                        label: label.into(),
+                        count: count as i32,
+                    })
+                    .collect::<Vec<_>>(),
+            ))
+        };
+        a.set_g_tabs(model(main));
+        a.set_g_tech_tabs(model(tech));
         a.set_g_checks(ModelRc::new(VecModel::from(
             ok.map(game_page::check_lines)
                 .unwrap_or_default()
@@ -3820,6 +3828,7 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
             a.set_g_chips(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
             a.set_g_fact_rows(ModelRc::new(VecModel::from(Vec::<GameFactRow>::new())));
             a.set_g_tabs(ModelRc::new(VecModel::from(Vec::<GameTab>::new())));
+            a.set_g_tech_tabs(ModelRc::new(VecModel::from(Vec::<GameTab>::new())));
             a.set_g_message(why.into());
             return;
         }
@@ -4880,26 +4889,6 @@ fn main() {
         let k = key.clone();
         run_setup(weak.clone(), key, move || {
             backend::install::set_tick(&SESSIONS, &k, title.as_str(), on)
-        });
-    });
-    let weak = app.as_weak();
-    app.on_g_sound_log_set(move |on| {
-        let key = GAME.with(|g| g.borrow().key.clone());
-        let k = key.clone();
-        run_setup(weak.clone(), key, move || {
-            backend::install::set_sound_log(&SESSIONS, &k, on)
-        });
-    });
-    let weak = app.as_weak();
-    app.on_g_sound_level_set(move |i| {
-        let key = GAME.with(|g| g.borrow().key.clone());
-        let k = key.clone();
-        run_setup(weak.clone(), key, move || {
-            backend::install::set_sound_log_level(
-                &SESSIONS,
-                &k,
-                if i == 1 { "full" } else { "basic" },
-            )
         });
     });
     wizard_flow::wire(&app);
@@ -6339,74 +6328,74 @@ mod tests {
         assert!(!app.get_filters_open(), "the panel needed a second click");
     }
 
-    /// A rail row once only opened the Restore EAX tab, leaving its field off the screen.
     #[test]
-    fn a_click_on_a_rail_row_scrolls_its_field_into_view() {
-        use slint::platform::{PointerEventButton, WindowEvent};
+    fn the_header_carries_both_buttons_and_a_switched_setting_can_be_applied() {
+        use i_slint_backend_testing::ElementHandle;
         i_slint_backend_testing::init_no_event_loop();
         let app = App::new().unwrap();
-        app.window().set_size(slint::PhysicalSize::new(1280, 820));
-        let rows: Vec<ChoiceRow> = (0..30)
-            .map(|i| ChoiceRow {
-                kind: format!("k{i}").into(),
-                // As choice_sections titles a detected choice; the rail's row has no suffix.
-                title: format!("Field {i} · Detected").into(),
-                options: ModelRc::new(VecModel::from(vec!["a".into(), "b".into()])),
-                ..Default::default()
-            })
-            .collect();
-        let section = ChoiceSection {
-            title: "Choices".into(),
-            rows: ModelRc::new(VecModel::from(rows)),
-        };
-        app.set_g_sections(ModelRc::new(VecModel::from(vec![section])));
-        app.set_g_setup_state(2);
+        app.window().set_size(slint::PhysicalSize::new(1280, 900));
+        let applied = std::rc::Rc::new(Cell::new(0));
+        let a = applied.clone();
+        app.on_g_apply(move || a.set(a.get() + 1));
         app.set_g_tabs(ModelRc::new(VecModel::from(vec![GameTab {
-            id: "restore".into(),
-            label: "Restore EAX".into(),
-            count: 0,
+            id: "audio".into(),
+            label: "Game settings".into(),
+            count: 1,
         }])));
+        app.set_g_active("audio".into());
+        app.set_g_rail_action("Change setup".into());
+        app.set_g_installed(true);
+        app.set_g_open(true);
+        settle(500);
+        for label in ["Change setup", "Uninstall", "Apply changes"] {
+            // A button answers to its name, and so does its text.
+            assert!(shown(&app, label) > 0, "{label}");
+        }
+        let press = || {
+            ElementHandle::find_by_accessible_label(&app, "Apply changes")
+                .next()
+                .expect("no Apply button")
+                .invoke_accessible_default_action();
+            settle(500);
+        };
+        // Nothing has been switched yet.
+        press();
+        assert_eq!(applied.get(), 0);
+        app.set_g_can_apply(true);
+        settle(500);
+        press();
+        assert_eq!(applied.get(), 1);
+        // A game without the fix has nothing to apply.
+        app.set_g_installed(false);
+        settle(500);
+        assert_eq!(shown(&app, "Apply changes"), 0);
+    }
+
+    #[test]
+    fn your_install_sits_below_until_the_page_would_scroll() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1400, 1000));
+        app.set_g_active("overview".into());
+        app.set_g_description("A short description.".into());
         app.set_g_rail_lines(ModelRc::new(VecModel::from(vec![RailLine {
-            title: "Field 25".into(),
-            value: "a".into(),
+            title: "Audio engine".into(),
             enabled: true,
-            tab: "restore".into(),
             ..Default::default()
         }])));
         app.set_g_open(true);
-        let wait =
-            || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
-        wait();
-        let picked = std::rc::Rc::new(RefCell::new(Vec::<String>::new()));
-        let p = picked.clone();
-        app.on_g_choice(move |kind, _| p.borrow_mut().push(kind.to_string()));
-        let click = |x: f32, y: f32| {
-            let position = slint::LogicalPosition::new(x, y);
-            let button = PointerEventButton::Left;
-            let w = app.window();
-            w.dispatch_event(WindowEvent::PointerMoved { position });
-            w.dispatch_event(WindowEvent::PointerPressed { position, button });
-            w.dispatch_event(WindowEvent::PointerReleased { position, button });
+        settle(500);
+        // The furthest right of the heading: the hidden copy that's only measured sits further left.
+        let left_edge = || {
+            ElementHandle::find_by_accessible_label(&app, "Your install")
+                .map(|e| e.absolute_position().x)
+                .fold(0.0, f32::max)
         };
-        // Down the rail until its one live row answers.
-        for y in (100..500).step_by(20) {
-            click(1050.0, y as f32);
-        }
-        wait();
-        // The field's dropdown should now be on screen: open it and take the next entry.
-        for y in (500..550).step_by(10) {
-            click(780.0, y as f32);
-            for key in [
-                slint::platform::Key::DownArrow,
-                slint::platform::Key::Return,
-            ] {
-                let text: slint::SharedString = key.into();
-                app.window()
-                    .dispatch_event(WindowEvent::KeyPressed { text });
-            }
-        }
-        let picked = picked.borrow();
-        assert!(picked.iter().any(|k| k == "k25"), "{picked:?}");
+        assert!(left_edge() < 700.0, "below: {}", left_edge());
+        app.set_g_notes("A note that goes on. ".repeat(150).into());
+        settle(500);
+        assert!(left_edge() > 700.0, "beside: {}", left_edge());
     }
 
     /// The update bar slides shut; once closed, its buttons must not answer.
@@ -6487,6 +6476,7 @@ mod tests {
         app.set_g_box_shown(true);
         app.set_g_box_title("EAX is set up".into());
         app.set_g_update("DSOAL r699".into());
+        app.set_g_active("overview".into());
         app.set_g_can_update(true);
         app.set_g_open(true);
         i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));

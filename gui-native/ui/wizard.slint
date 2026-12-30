@@ -315,7 +315,7 @@ component ChoiceColumn inherits VerticalLayout {
     }
 }
 
-component SettingBox inherits Box {
+export component SettingBox inherits Box {
     in property <SettingItem> item;
     in property <bool> busy;
     callback toggled(string, bool);
@@ -339,7 +339,7 @@ component SettingBox inherits Box {
         }
     }
 }
-component SettingGrid inherits VerticalLayout {
+export component SettingGrid inherits VerticalLayout {
     in property <[SettingPair]> pairs;
     in property <bool> busy;
     callback toggled(string, bool);
@@ -452,7 +452,7 @@ component ReviewCard inherits Box {
 }
 
 // What one setting changes, file by file, as tall as it needs to be.
-component EditsWindow inherits Rectangle {
+export component EditsWindow inherits Rectangle {
     in property <SettingItem> item;
     out property <length> wanted: head.preferred-height + list.preferred-height + 1px;
     callback close();
@@ -482,7 +482,7 @@ component EditsWindow inherits Rectangle {
                     wrap: word-wrap;
                 }
                 Note {
-                    text: root.item.files.length == 1 ? "1 file. Uninstall puts it back." : root.item.files.length + " files. Uninstall puts them back.";
+                    text: root.item.note != "" ? root.item.note : root.item.files.length == 1 ? "1 file. Uninstall puts it back." : root.item.files.length + " files. Uninstall puts them back.";
                     font-size: 12.5px;
                 }
             }

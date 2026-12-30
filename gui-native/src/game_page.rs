@@ -243,11 +243,6 @@ pub fn shared_text(n: usize) -> String {
     }
 }
 
-/// The line under the rail's button: which launcher the install will change.
-pub fn setting_up_text(launcher: &str) -> String {
-    format!("Setting up for {launcher}. Nothing changes until you review it.")
-}
-
 /// The uninstall's notes on what else it touches; empty when it touches nothing else.
 pub fn uninstall_note(name: &str, u: &eax_restore_gui_backend::review::UninstallDto) -> String {
     let mut notes = Vec::new();
@@ -285,6 +280,8 @@ pub struct SettingItem {
     pub ticked: bool,
     pub tickable: bool,
     pub status: String,
+    pub state: i32,
+    pub note: String,
 }
 
 fn verified_badge(verified: bool) -> (String, i32) {
@@ -347,6 +344,7 @@ pub fn setting_items(
                     .filter(|n| !n.tickable)
                     .map(|n| setting_status(n.status).to_string())
                     .unwrap_or_default(),
+                ..Default::default()
             }
         })
         .collect()
@@ -367,12 +365,18 @@ pub fn audio_extras(d: &GameDetail) -> Vec<SettingItem> {
                 .map(|v| v.help.as_str())
                 .collect::<Vec<_>>()
                 .join("\n"),
-            code: d
-                .openal
-                .iter()
-                .map(|v| format!("[{}] {} = {}", v.section, v.key, v.value))
-                .collect::<Vec<_>>()
-                .join("\n"),
+            files: vec![(
+                "alsoft.ini".into(),
+                String::new(),
+                d.openal
+                    .iter()
+                    .map(|v| format!("[{}] {} = {}", v.section, v.key, v.value))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            )],
+            note:
+                "1 file. Uninstall removes it, or puts back the alsoft.ini that was there before."
+                    .into(),
             ..Default::default()
         });
     }
@@ -405,25 +409,50 @@ pub fn audio_count(d: &GameDetail, offers: bool) -> usize {
     }
 }
 
+/// A settings tab's cards and the line over them. Without the fix in, nothing is on yet and there is nothing to
+/// switch, so each card only says it's off.
+pub fn on_page(mut items: Vec<SettingItem>, installed: Option<bool>) -> (Vec<SettingItem>, String) {
+    // Not read yet, or not on this PC: there's nothing to say about what's on.
+    let Some(installed) = installed else {
+        return (items, String::new());
+    };
+    if !installed {
+        for i in items.iter_mut().filter(|i| i.switch) {
+            i.switch = false;
+            i.state = 1;
+        }
+        return (
+            items,
+            "None of these are on yet. You choose them when you restore EAX.".into(),
+        );
+    }
+    let switches: Vec<_> = items.iter().filter(|i| i.switch).collect();
+    let line = match switches.len() {
+        0 => String::new(),
+        n => format!("{} of {n} on", switches.iter().filter(|i| i.ticked).count()),
+    };
+    (items, line)
+}
+
 /// The tabs a game gets so far, in order: `(id, label, count)`, count 0 for none.
-/// `session` is whether there's an install to choose for; `audio` and `optional` are how many settings each of those tabs lists. `checks` is how many checks have been read (`None` before they have); `on_pc` is whether the game is here.
+/// `audio` and `optional` are how many settings each of those tabs lists. `checks` is how many checks have been read (`None` before they have); `on_pc` is whether the game is here.
 pub fn tab_list(
-    session: bool,
     audio: usize,
     optional: usize,
+    patches: usize,
     sources: usize,
     checks: Option<usize>,
     on_pc: bool,
 ) -> Vec<(&'static str, &'static str, usize)> {
     let mut tabs = vec![("overview", "Overview", 0)];
-    if session {
-        tabs.push(("restore", "Restore EAX", 0));
-    }
     if audio > 0 {
         tabs.push(("audio", "Game settings", audio));
     }
     if optional > 0 {
         tabs.push(("optional", "Optional", optional));
+    }
+    if patches > 0 {
+        tabs.push(("patches", "Patches", patches));
     }
     if sources > 0 {
         tabs.push(("sources", "Sources", sources));
@@ -522,30 +551,38 @@ mod tests {
     }
 
     #[test]
+    fn a_game_without_the_fix_shows_no_switches() {
+        let item = |ticked| SettingItem {
+            switch: true,
+            ticked,
+            ..Default::default()
+        };
+        let (items, line) = on_page(vec![item(true)], Some(false));
+        assert_eq!((items[0].switch, items[0].state), (false, 1));
+        assert_eq!(
+            line,
+            "None of these are on yet. You choose them when you restore EAX."
+        );
+        let (items, line) = on_page(vec![item(true), item(false)], Some(true));
+        assert!(items.iter().all(|i| i.switch));
+        assert_eq!(line, "1 of 2 on");
+        assert_eq!(on_page(vec![item(true)], None).1, "");
+    }
+
+    #[test]
     fn the_tabs_follow_what_is_known() {
         fn ids(t: Vec<(&'static str, &'static str, usize)>) -> Vec<&'static str> {
             t.into_iter().map(|x| x.0).collect()
         }
+        assert_eq!(ids(tab_list(0, 0, 0, 0, None, true)), ["overview", "files"]);
         assert_eq!(
-            ids(tab_list(false, 0, 0, 0, None, true)),
-            ["overview", "files"]
+            ids(tab_list(3, 2, 1, 2, Some(5), true)),
+            ["overview", "audio", "optional", "patches", "sources", "checks", "files"]
         );
+        // Empty tabs are left out.
         assert_eq!(
-            ids(tab_list(true, 0, 0, 2, Some(5), true)),
-            ["overview", "restore", "sources", "checks", "files"]
-        );
-        assert_eq!(
-            ids(tab_list(false, 0, 0, 1, None, false)),
+            ids(tab_list(0, 0, 0, 1, None, false)),
             ["overview", "sources"]
-        );
-        assert_eq!(
-            tab_list(false, 0, 0, 2, Some(5), true)[2],
-            ("checks", "Checks", 5)
-        );
-        // The settings tabs sit after Restore EAX, before Sources.
-        assert_eq!(
-            tab_list(true, 3, 2, 1, None, true)[2..4],
-            [("audio", "Game settings", 3), ("optional", "Optional", 2)]
         );
     }
 

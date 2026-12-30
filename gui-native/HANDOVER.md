@@ -22,6 +22,15 @@ the interface got here, what worked, what didn't, and how to work on it. Commit 
 4. **Port, 22 to 25 December.** Library, game page, install and uninstall, Tools, Settings, Profile editor, Submit.
 5. **26 December.** A Library preview for the Profile editor, designed for this app, and cover picker changes.
 
+## The game page
+
+`ui/profile.slint` is the page in the Library's pop-up: header and tabs stay put, the content under them scrolls.
+Installing is steps in the same pop-up (`ui/wizard.slint`, `src/wizard_flow.rs`). On a game with EAX restored the
+settings tabs have switches and an "Apply changes" button; leaving the page or starting "Change setup" drops what
+wasn't applied. "Your install" goes under the content when that fits and to the right when it wouldn't
+(`bottom` in `profile.slint`, decided from a hidden copy and a few fixed allowances, so check it after changing any
+card's height). The editor's preview panel still draws the older layout.
+
 ## The Profile editor's side panel
 
 The newest work, and the part that changed direction most.

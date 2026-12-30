@@ -469,9 +469,10 @@ pub fn draw(a: &App) {
             .map_or("", |(_, l)| l);
         let offers = c.rating != 2;
         let tabs = game_page::tab_list(
-            false,
             game_page::audio_count(d, offers),
             if offers { d.optional_settings.len() } else { 0 },
+            // The preview's patches sit in its About card.
+            0,
             d.sources.len(),
             None,
             false,

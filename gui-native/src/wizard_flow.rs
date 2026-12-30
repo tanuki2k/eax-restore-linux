@@ -78,7 +78,7 @@ fn column(title: &str, columns: usize) -> usize {
 }
 
 /// The settings two to a row.
-fn pairs(items: Vec<game_page::SettingItem>) -> ModelRc<SettingPair> {
+pub fn pairs(items: Vec<game_page::SettingItem>) -> ModelRc<SettingPair> {
     let mut items = items.into_iter();
     let mut out = Vec::new();
     while let Some(a) = items.next() {
@@ -370,6 +370,24 @@ fn review(a: &App, then: impl FnOnce(&App) + Send + 'static) {
     });
 }
 
+#[derive(Debug, PartialEq)]
+enum Applied {
+    Failed(String),
+    Review,
+    Run,
+    Nothing,
+}
+
+/// What "Apply changes" does with the review it asked for.
+fn applied(review: Option<&Result<ReviewDto, String>>) -> Applied {
+    match review {
+        Some(Err(why)) => Applied::Failed(why.clone()),
+        Some(Ok(r)) if r.caution => Applied::Review,
+        Some(Ok(r)) if !r.nothing_to_do => Applied::Run,
+        _ => Applied::Nothing,
+    }
+}
+
 fn current(a: &App) -> Option<(i32, Vec<i32>)> {
     if a.get_g_view() != 4 {
         return None;
@@ -387,6 +405,11 @@ fn current(a: &App) -> Option<(i32, Vec<i32>)> {
 fn cancel(a: &App) {
     a.set_g_view(0);
     a.set_g_review_error_action("".into());
+    reread(a);
+}
+
+/// Reads the install again, which drops the choices made and not run.
+fn reread(a: &App) {
     let key = GAME.with(|g| g.borrow().key.clone());
     let k = key.clone();
     run_setup(a.as_weak(), key, move || {
@@ -399,7 +422,42 @@ pub fn wire(app: &App) {
     app.on_g_review(move || {
         let Some(a) = weak.upgrade() else { return };
         a.set_g_view(4);
+        // Switches changed on the page and not applied are dropped, so the steps start from the install.
+        if GAME.with(|g| matches!(&g.borrow().setup, Some(Ok(s)) if s.installed && s.changed)) {
+            reread(&a);
+        }
         go(&a, wizard::CHOOSE);
+    });
+    let weak = app.as_weak();
+    app.on_g_apply(move || {
+        let Some(a) = weak.upgrade() else { return };
+        if GAME.with(|g| std::mem::replace(&mut g.borrow_mut().wiz.starting, true)) {
+            return;
+        }
+        a.set_g_open_error("".into());
+        review(&a, |a| {
+            let r = GAME.with(|g| {
+                let mut g = g.borrow_mut();
+                g.wiz.starting = false;
+                g.wiz.review.clone()
+            });
+            match applied(r.as_ref()) {
+                Applied::Failed(why) => a.set_g_open_error(why.into()),
+                // A warning gets read first, on the Review step, with the changes kept.
+                Applied::Review => {
+                    GAME.with(|g| g.borrow_mut().wiz.step = wizard::REVIEW);
+                    a.set_g_view(4);
+                    redraw(a);
+                }
+                Applied::Run => {
+                    a.invoke_g_run_start();
+                    if a.get_g_view() != 2 {
+                        a.set_g_open_error(a.get_g_review_error_action());
+                    }
+                }
+                Applied::Nothing => {}
+            }
+        })
     });
     let weak = app.as_weak();
     app.on_g_wiz_next(move || {
@@ -487,5 +545,30 @@ mod tests {
         assert_eq!(next_label(0, after(&[0, 4], 0), false), "Install");
         assert_eq!(before(&[0, 2, 3, 4], 2), Some(0));
         assert_eq!(before(&[0, 4], 0), None);
+    }
+}
+
+#[cfg(test)]
+mod apply_tests {
+    use super::*;
+
+    #[test]
+    fn apply_runs_unless_the_engine_warns_or_fails() {
+        let review = |caution, nothing_to_do| {
+            Ok(ReviewDto {
+                title: String::new(),
+                heading: String::new(),
+                lines: vec![],
+                caution,
+                nothing_to_do,
+            })
+        };
+        assert_eq!(applied(Some(&review(false, false))), Applied::Run);
+        assert_eq!(applied(Some(&review(true, false))), Applied::Review);
+        assert_eq!(applied(Some(&review(false, true))), Applied::Nothing);
+        assert_eq!(
+            applied(Some(&Err("no".into()))),
+            Applied::Failed("no".into())
+        );
     }
 }

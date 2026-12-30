@@ -1,0 +1,754 @@
+// The game's page in the pop-up: the header with its two buttons and the tabs stay put, and the tab's content
+// scrolls under them.
+import { Theme, Ico, Btn, ScrollView, LinkText, FitLink } from "common.slint";
+import { CardLine, CheckRow, GameFactRow, GameLink, GamePatch, GameTab, Hero, KnownIssue, RailLine, SettingItem, StatusBox, TabBar } from "game.slint";
+import { EditsWindow, SettingGrid, SettingPair } from "wizard.slint";
+
+component Panel inherits Rectangle {
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 6px;
+        alignment: start;
+        @children
+    }
+}
+
+component Title inherits Text {
+    color: Theme.text;
+    font-size: 15px;
+    font-weight: 600;
+    wrap: word-wrap;
+}
+
+component Label inherits Text {
+    color: Theme.mute;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+component Body inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    wrap: word-wrap;
+}
+
+// The description, then the store details and notes side by side, or one of them across the page.
+component About inherits VerticalLayout {
+    in property <string> description;
+    in property <string> store-details;
+    in property <string> delisted;
+    in property <string> notes;
+    in property <string> no-notes;
+    property <bool> store: root.store-details != "" || root.delisted != "";
+    spacing: 10px;
+    alignment: start;
+    if root.description == "" && !root.store && root.notes == "" && root.no-notes != "": Panel {
+        Body {
+            color: Theme.mute;
+            text: root.no-notes;
+        }
+    }
+    if root.description != "": Panel {
+        Label {
+            text: "Description";
+        }
+        Body {
+            text: root.description;
+        }
+    }
+    if root.store || root.notes != "": HorizontalLayout {
+        spacing: 10px;
+        if root.store: Panel {
+            horizontal-stretch: 1;
+            preferred-width: 0;
+            min-width: 0;
+            Label {
+                text: "Store details";
+            }
+            if root.store-details != "": Body {
+                text: root.store-details;
+            }
+            if root.delisted != "": Body {
+                text: root.delisted;
+            }
+        }
+        if root.notes != "": Panel {
+            horizontal-stretch: 1;
+            preferred-width: 0;
+            min-width: 0;
+            Label {
+                text: "Notes";
+            }
+            Body {
+                text: root.notes;
+            }
+        }
+    }
+}
+
+component InstallRow inherits VerticalLayout {
+    in property <RailLine> line;
+    HorizontalLayout {
+        spacing: 10px;
+        padding-top: 1px;
+        padding-bottom: 1px;
+        Text {
+            text: root.line.title;
+            color: root.line.enabled ? Theme.text : Theme.dim;
+            font-size: 13px;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.line.enabled ? root.line.value : "–";
+            color: root.line.enabled ? Theme.mute : Theme.dim;
+            font-size: 13px;
+            horizontal-alignment: right;
+            overflow: elide;
+        }
+    }
+    Rectangle {
+        height: 1px;
+        background: Theme.line;
+    }
+}
+
+// What Restore EAX will use: one column beside the page, or three across the bottom of it.
+component YourInstall inherits Panel {
+    in property <[RailLine]> lines;
+    in property <bool> across;
+    property <int> per: ceil(root.lines.length / 3);
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Title {
+            text: "Your install";
+        }
+        Text {
+            text: "What Restore EAX will use";
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: bottom;
+        }
+    }
+    if !root.across: VerticalLayout {
+        for l in root.lines: InstallRow {
+            line: l;
+        }
+    }
+    if root.across: HorizontalLayout {
+        spacing: 28px;
+        for c in 3: VerticalLayout {
+            horizontal-stretch: 1;
+            preferred-width: 0;
+            min-width: 0;
+            alignment: start;
+            for l[i] in root.lines: Rectangle {
+                height: i >= c * root.per && i < (c + 1) * root.per ? row.preferred-height : 0;
+                clip: true;
+                row := InstallRow {
+                    width: parent.width;
+                    line: l;
+                }
+            }
+        }
+    }
+}
+
+export component ProfilePage inherits Rectangle {
+    in property <string> name;
+    in property <string> via;
+    in property <int> rating;
+    in property <bool> star-on;
+    in property <bool> star-enabled;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <image> backdrop;
+    in property <bool> has-backdrop;
+    in property <color> grad-a;
+    in property <color> grad-b;
+    in property <[string]> chips;
+    in property <[GameFactRow]> fact-rows;
+    in property <string> message;
+    in property <[GameTab]> tabs;
+    // Sources, Checks and Files, which sit apart at the right.
+    in property <[GameTab]> tech-tabs;
+    in-out property <string> active;
+    in property <string> description;
+    in property <string> store-details;
+    in property <string> delisted;
+    in property <string> notes;
+    in property <string> no-notes;
+    in property <[GamePatch]> patches;
+    in property <bool> has-official;
+    in property <bool> has-community;
+    in property <[GameLink]> sources;
+    in property <bool> box-shown;
+    in property <int> box-tone;
+    in property <string> box-mark;
+    in property <string> box-title;
+    in property <[CardLine]> box-lines;
+    in property <[CardLine]> box-steps;
+    in property <string> box-extra;
+    in property <bool> box-recheck;
+    in property <bool> box-busy;
+    in property <bool> box-blank;
+    in property <string> box-link;
+    // Whether what the box says is one short line, and so fits on the card.
+    in property <bool> box-short: true;
+    in property <[CheckRow]> checks;
+    in property <string> folder;
+    in property <string> prefix;
+    in property <string> prefix-note;
+    in property <string> update;
+    in property <bool> can-update;
+    in property <string> known-problem;
+    in property <string> known-fix;
+    in property <string> open-error;
+    in property <int> setup-state;
+    in property <string> known-heading;
+    in property <string> setup-message;
+    in property <[string]> setup-gate;
+    in property <[SettingPair]> audio;
+    in property <[SettingPair]> optional;
+    // Over each settings tab: how many are on, or when they're chosen.
+    in property <string> audio-line;
+    in property <string> optional-line;
+    in property <[RailLine]> install-lines;
+    in property <string> action;
+    in property <bool> installed;
+    in property <bool> can-review;
+    in property <bool> can-uninstall;
+    // Switches have been changed and not yet applied.
+    in property <bool> can-apply;
+    in property <bool> busy;
+    in property <length> page-width: 1000px;
+    in property <length> page-height: 700px;
+    // The window over the page: what a setting edits, or the whole of what the status card says.
+    property <SettingItem> edits;
+    property <bool> edits-open;
+    property <bool> said-open;
+    callback window-closed();
+    function close-window() {
+        root.edits-open = false;
+        root.said-open = false;
+        root.window-closed();
+    }
+    callback tick-toggled(string, bool);
+    callback review-clicked();
+    callback apply-clicked();
+    callback delete-prefix-clicked();
+    callback update-builds-clicked();
+    callback uninstall-clicked();
+    callback cover-clicked();
+    callback open-folder(int);
+    callback recheck();
+    callback star-clicked();
+    callback patch-clicked(int);
+    callback source-clicked(int);
+
+    property <bool> has-install: root.rating != 2 && root.install-lines.length > 0;
+    property <length> full: root.width - 48px;
+    // "Your install" goes under the page, and moves beside it when that would make the page scroll. Worked out
+    // from a hidden copy at full width, so it can't depend on the choice it makes.
+    property <length> below: hero.stacked-height + 41px
+        + (root.box-shown ? status-probe.preferred-height + 10px : 0px)
+        + (root.known-problem != "" ? issue-probe.preferred-height + 10px : 0px)
+        // Messages over the page: a line each.
+        + (root.open-error != "" ? 30px : 0px)
+        + (root.setup-state == 3 ? 30px : 0px)
+        + (root.setup-state == 2 && root.setup-gate.length > 0 ? 40px + root.setup-gate.length * 24px : 0px)
+        + probe.preferred-height
+        + (root.has-install ? install-probe.preferred-height + 10px : 0px)
+        + 68px;
+    property <bool> bottom: !root.has-install || root.below <= root.page-height;
+
+    Rectangle {
+        width: 0;
+        height: 0;
+        clip: true;
+        probe := About {
+            width: root.full;
+            visible: false;
+            description: root.description;
+            store-details: root.store-details;
+            delisted: root.delisted;
+            notes: root.notes;
+            no-notes: root.no-notes;
+        }
+        status-probe := StatusBox {
+            width: root.full;
+            visible: false;
+            slim: true;
+            title: root.box-title;
+            lines: root.box-short ? root.box-lines : [];
+            narrow: root.width < 756px;
+            update: root.update;
+        }
+        issue-probe := KnownIssue {
+            width: root.full;
+            visible: false;
+            problem: root.known-problem;
+            fix: root.known-fix;
+        }
+        install-probe := YourInstall {
+            width: root.full;
+            visible: false;
+            across: true;
+            lines: root.install-lines;
+        }
+    }
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 10px;
+        hero := Hero {
+            name: root.name;
+            via: root.via;
+            rating: root.rating;
+            star-on: root.star-on;
+            star-enabled: root.star-enabled;
+            cover: root.cover;
+            has-cover: root.has-cover;
+            backdrop: root.backdrop;
+            has-backdrop: root.has-backdrop;
+            grad-a: root.grad-a;
+            grad-b: root.grad-b;
+            chips: root.chips;
+            fact-rows: root.fact-rows;
+            message: root.message;
+            actions: true;
+            stacked: root.bottom;
+            action: root.action;
+            can-action: root.can-review;
+            can-uninstall: root.can-uninstall;
+            star-clicked => {
+                root.star-clicked();
+            }
+            cover-clicked => {
+                root.cover-clicked();
+            }
+            go => {
+                root.review-clicked();
+            }
+            uninstall => {
+                root.uninstall-clicked();
+            }
+        }
+        if root.tabs.length > 0: Rectangle {
+          height: row.preferred-height;
+          // One line under both groups of tabs.
+          Rectangle {
+              y: parent.height - 1px;
+              height: 1px;
+              background: Theme.line;
+          }
+          row := HorizontalLayout {
+            spacing: 22px;
+            TabBar {
+                horizontal-stretch: 1;
+                tabs: root.tabs;
+                active: root.active;
+                picked(id) => {
+                    root.active = id;
+                }
+            }
+            if root.tech-tabs.length > 0: TabBar {
+                // shortcut: a tab's room is a guess, as TabBar wraps and has no natural width.
+                small: true;
+                width: root.tech-tabs.length * 98px;
+                tabs: root.tech-tabs;
+                active: root.active;
+                picked(id) => {
+                    root.active = id;
+                }
+            }
+          }
+        }
+        sv := ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-right: 8px;
+                spacing: 10px;
+                alignment: start;
+                if root.open-error != "": Body {
+                    color: Theme.red;
+                    text: root.open-error;
+                }
+                if root.setup-state == 3: Body {
+                    color: Theme.red;
+                    text: root.setup-message;
+                }
+                if root.setup-state == 2 && root.setup-gate.length > 0: Panel {
+                    for line in root.setup-gate: Body {
+                        text: line;
+                    }
+                }
+                if root.active == "overview" && root.box-shown: StatusBox {
+                    slim: true;
+                    tone: root.box-tone;
+                    mark: root.box-mark;
+                    title: root.box-title;
+                    lines: root.box-short ? root.box-lines : [];
+                    steps: [];
+                    extra: "";
+                    more: root.box-short || root.rating == 2 ? "" : root.box-steps.length > 0 ? "Show steps" : "Details";
+                    recheck: root.box-recheck;
+                    busy: root.box-busy;
+                    blank: root.box-blank;
+                    link: root.box-link;
+                    narrow: root.width < 756px;
+                    update: root.update;
+                    can-update: root.can-update;
+                    link-clicked => {
+                        root.active = "checks";
+                    }
+                    check-again => {
+                        root.recheck();
+                    }
+                    update-clicked => {
+                        root.update-builds-clicked();
+                    }
+                    more-clicked => {
+                        root.said-open = true;
+                    }
+                }
+                if root.active == "overview": HorizontalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        preferred-width: 0;
+                        min-width: 0;
+                        spacing: 10px;
+                        alignment: start;
+                        if root.known-problem != "": KnownIssue {
+                            heading: root.known-heading;
+                            problem: root.known-problem;
+                            fix: root.known-fix;
+                            link: root.rating == 2 && root.has-community ? "See the community patches" : "";
+                            link-clicked => {
+                                root.active = "patches";
+                            }
+                        }
+                        About {
+                            description: root.description;
+                            store-details: root.store-details;
+                            delisted: root.delisted;
+                            notes: root.notes;
+                            no-notes: root.no-notes;
+                        }
+                        if root.has-install && root.bottom: YourInstall {
+                            across: true;
+                            lines: root.install-lines;
+                        }
+                    }
+                    if root.has-install && !root.bottom: VerticalLayout {
+                        width: max(300px, root.full / 3);
+                        alignment: start;
+                        YourInstall {
+                            lines: root.install-lines;
+                        }
+                    }
+                }
+                if root.active == "audio" || root.active == "optional": HorizontalLayout {
+                    spacing: 12px;
+                    Body {
+                        horizontal-stretch: 1;
+                        color: Theme.mute;
+                        text: root.active == "audio" ? root.audio-line : root.optional-line;
+                        vertical-alignment: center;
+                    }
+                    if root.installed: Btn {
+                        text: "Apply changes";
+                        kind: 1;
+                        disabled: !root.can-apply || root.busy;
+                        clicked => {
+                            root.apply-clicked();
+                        }
+                    }
+                }
+                if root.active == "audio": SettingGrid {
+                    pairs: root.audio;
+                    busy: root.busy;
+                    toggled(t, on) => {
+                        root.tick-toggled(t, on);
+                    }
+                    show-edits(it) => {
+                        root.edits = it;
+                        root.edits-open = true;
+                    }
+                }
+                if root.active == "optional": SettingGrid {
+                    pairs: root.optional;
+                    busy: root.busy;
+                    toggled(t, on) => {
+                        root.tick-toggled(t, on);
+                    }
+                    show-edits(it) => {
+                        root.edits = it;
+                        root.edits-open = true;
+                    }
+                }
+                if root.active == "patches" && root.has-official: Title {
+                    text: "Official patches";
+                }
+                if root.active == "patches" && root.has-official: VerticalLayout {
+                    for p[i] in root.patches: VerticalLayout {
+                        if p.official: VerticalLayout {
+                            padding-bottom: 10px;
+                            Panel {
+                                LinkText {
+                                    arrow: true;
+                                    text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
+                                    clicked => {
+                                        root.patch-clicked(i);
+                                    }
+                                }
+                                if p.description != "": Body {
+                                    text: p.description;
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.active == "patches" && root.has-community: Title {
+                    text: "Community patches";
+                }
+                if root.active == "patches" && root.has-community: VerticalLayout {
+                    for p[i] in root.patches: VerticalLayout {
+                        if !p.official: VerticalLayout {
+                            padding-bottom: 10px;
+                            Panel {
+                                LinkText {
+                                    arrow: true;
+                                    text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
+                                    clicked => {
+                                        root.patch-clicked(i);
+                                    }
+                                }
+                                if p.description != "": Body {
+                                    text: p.description;
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.active == "sources": VerticalLayout {
+                    spacing: 10px;
+                    for s[i] in root.sources: Panel {
+                        LinkText {
+                            arrow: true;
+                            text: s.title;
+                            clicked => {
+                                root.source-clicked(i);
+                            }
+                        }
+                    }
+                }
+                if root.active == "checks": Panel {
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            alignment: start;
+                            Title {
+                                text: "Checks";
+                            }
+                            Text {
+                                text: "Read from this PC at the last check";
+                                color: Theme.mute;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: start;
+                            Btn {
+                                text: "Check again";
+                                disabled: root.box-busy;
+                                clicked => {
+                                    root.recheck();
+                                }
+                            }
+                        }
+                    }
+                    for c[i] in root.checks: VerticalLayout {
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.line;
+                        }
+                        HorizontalLayout {
+                            padding-top: 5px;
+                            padding-bottom: 5px;
+                            spacing: 8px;
+                            Text {
+                                width: 22px;
+                                text: c.level == 0 ? "✓" : c.level == 1 ? "!" : c.level == 2 ? "✕" : "–";
+                                color: c.level == 0 ? Theme.teal : c.level == 1 ? Theme.brass : c.level == 2 ? Theme.red : Theme.mute;
+                                font-size: 14px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: top;
+                            }
+                            Text {
+                                width: 120px;
+                                text: c.label;
+                                color: Theme.mute;
+                                font-size: 14px;
+                                vertical-alignment: top;
+                            }
+                            if c.link == 0: Body {
+                                horizontal-stretch: 1;
+                                text: c.value;
+                                vertical-alignment: top;
+                            }
+                            if c.link != 0: VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: start;
+                                LinkText {
+                                    text: c.value;
+                                    clicked => {
+                                        root.open-folder(c.link);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.active == "files": Panel {
+                    Text {
+                        text: "Game folder";
+                        color: Theme.mute;
+                        font-size: 14px;
+                    }
+                    LinkText {
+                        text: root.folder;
+                        clicked => {
+                            root.open-folder(1);
+                        }
+                    }
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.line;
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            alignment: center;
+                            Text {
+                                text: "Wine prefix";
+                                color: Theme.mute;
+                                font-size: 14px;
+                            }
+                            if root.prefix != "": LinkText {
+                                text: root.prefix;
+                                clicked => {
+                                    root.open-folder(2);
+                                }
+                            }
+                            if root.prefix == "": Body {
+                                color: Theme.mute;
+                                text: root.box-shown ? "Not created yet, so launch the game once and close it." : "";
+                            }
+                        }
+                        if root.prefix != "": VerticalLayout {
+                            alignment: center;
+                            Btn {
+                                text: "Delete prefix";
+                                kind: 2;
+                                clicked => {
+                                    root.delete-prefix-clicked();
+                                }
+                            }
+                        }
+                    }
+                    if root.prefix-note != "": Body {
+                        text: root.prefix-note;
+                    }
+                }
+            }
+        }
+    }
+
+    if root.edits-open || root.said-open: Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        background: #000000aa;
+        TouchArea {
+            clicked => {
+                root.close-window();
+            }
+            scroll-event(ev) => {
+                return accept;
+            }
+        }
+        FocusScope {
+            init => {
+                self.focus();
+            }
+            key-pressed(ev) => {
+                if (ev.text == Key.Escape) {
+                    root.close-window();
+                    return accept;
+                }
+                return reject;
+            }
+            if root.edits-open: EditsWindow {
+                width: min(560px, root.width - 40px);
+                height: min(self.wanted, root.height - 40px);
+                item: root.edits;
+                close => {
+                    root.close-window();
+                }
+            }
+            if root.said-open: Rectangle {
+                width: min(560px, root.width - 40px);
+                height: min(said.preferred-height, root.height - 40px);
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.line-strong;
+                background: Theme.panel;
+                TouchArea { }
+                said := VerticalLayout {
+                    padding: 20px;
+                    spacing: 10px;
+                    Title {
+                        text: root.box-title;
+                    }
+                    for l in root.box-lines: Body {
+                        text: l.plain;
+                    }
+                    for l[i] in root.box-steps: Body {
+                        text: (i + 1) + ". " + l.plain;
+                    }
+                    if root.box-extra != "": Title {
+                        text: "Additional steps";
+                    }
+                    if root.box-extra != "": Body {
+                        text: root.box-extra;
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        Btn {
+                            text: "Close";
+                            clicked => {
+                                root.close-window();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

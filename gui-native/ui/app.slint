@@ -8,7 +8,9 @@ import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar, Motion } from "common.slint";
 import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
-import { CardLine, GamePage, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, UnData, RunData, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { CardLine, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, UnData, RunData, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
+import { ProfilePage } from "profile.slint";
+import { SettingPair } from "wizard.slint";
 import { WelcomeDialog, NoteLine } from "welcome.slint";
 import { UninstallSummary, UninstallBatch, SumGame, BatchGame } from "uninstall.slint";
 export { UnData, RunData } from "game.slint";
@@ -2122,6 +2124,14 @@ export component App inherits Window {
     callback g-wiz-step(int);
     callback g-wiz-log(int);
     in-out property <bool> g-can-review;
+    in property <[GameTab]> g-tech-tabs;
+    in property <string> g-known-heading: "Known issue";
+    in property <bool> g-box-short: true;
+    in property <string> g-audio-line;
+    in property <string> g-optional-line;
+    in property <bool> g-installed;
+    in property <bool> g-can-apply;
+    callback g-apply();
     in-out property <string> g-prefix-note;
     in-out property <string> g-update;
     in-out property <string> g-known-problem;
@@ -2575,16 +2585,10 @@ export component App inherits Window {
     in-out property <int> g-setup-state;
     in-out property <string> g-setup-message;
     in-out property <[string]> g-setup-gate;
-    in-out property <[ChoiceSection]> g-sections;
-    in-out property <[SettingItem]> g-audio;
-    in-out property <[SettingItem]> g-optional;
-    in-out property <int> g-sound-log: -1;
-    in-out property <bool> g-sound-levels;
-    in-out property <int> g-sound-level;
+    in-out property <[SettingPair]> g-audio;
+    in-out property <[SettingPair]> g-optional;
     in-out property <[RailLine]> g-rail-lines;
     in-out property <string> g-rail-action;
-    in-out property <string> g-rail-message;
-    in-out property <bool> g-rail-loading;
     in-out property <string> g-name;
     in-out property <string> g-via;
     in-out property <int> g-rating;
@@ -2633,8 +2637,6 @@ export component App inherits Window {
     callback g-answer(string);
     callback g-quit-now();
     callback g-tick(string, bool);
-    callback g-sound-log-set(bool);
-    callback g-sound-level-set(int);
     callback g-close();
     callback g-source-clicked(int);
     // The two search boxes' text, kept here so it survives a visit to another screen.
@@ -3955,7 +3957,7 @@ export component App inherits Window {
                         ofs.focus();
                     }
                 }
-                gp := GamePage {
+                gp := ProfilePage {
                     visible: root.g-view == 0;
                             name: root.g-name;
                             via: root.g-via;
@@ -3998,30 +4000,35 @@ export component App inherits Window {
                             prefix: root.g-prefix;
                             open-error: root.g-open-error;
                             page-width: dlg.width;
+                            page-height: dlg.height;
+                            tech-tabs: root.g-tech-tabs;
+                            known-heading: root.g-known-heading;
+                            box-short: root.g-box-short;
+                            audio-line: root.g-audio-line;
+                            optional-line: root.g-optional-line;
+                            install-lines: root.g-rail-lines;
+                            action: root.g-rail-action;
+                            installed: root.g-installed;
+                            can-review: root.g-can-review;
+                            can-apply: root.g-can-apply;
                             setup-state: root.g-setup-state;
                             setup-message: root.g-setup-message;
                             setup-gate: root.g-setup-gate;
-                            sections: root.g-sections;
+                            apply-clicked => {
+                                root.g-apply();
+                            }
+                            window-closed => {
+                                ofs.focus();
+                            }
                             audio: root.g-audio;
                             optional: root.g-optional;
                             busy: root.g-busy;
-                            sound-log: root.g-sound-log;
-                            sound-levels: root.g-sound-levels;
-                            sound-level: root.g-sound-level;
-                            can-review: root.g-can-review;
                     prefix-note: root.g-prefix-note;
                     update: root.g-update;
                     known-problem: root.g-known-problem;
                     known-fix: root.g-known-fix;
                     can-update: root.g-can-update;
                     can-uninstall: root.g-can-uninstall;
-                    rail-lines: root.g-rail-lines;
-                            rail-action: root.g-rail-action;
-                            rail-message: root.g-rail-message;
-                            rail-loading: root.g-rail-loading;
-                            choice-picked(kind, i) => {
-                                root.g-choice(kind, i);
-                            }
                             review-clicked => {
                         root.g-review();
                     }
@@ -4039,12 +4046,6 @@ export component App inherits Window {
                     }
                     tick-toggled(title, on) => {
                                 root.g-tick(title, on);
-                            }
-                            sound-log-toggled(on) => {
-                                root.g-sound-log-set(on);
-                            }
-                            sound-level-picked(i) => {
-                                root.g-sound-level-set(i);
                             }
                             open-folder(which) => {
                                 root.g-open-folder(which);
@@ -4122,8 +4123,8 @@ export component App inherits Window {
                 // Over everything on the page, in one place, so it doesn't scroll with the rail under it. The
                 // uninstall review has Back, and a run can't be left halfway.
                 if root.g-view == 0 || (root.g-view == 2 && root.g-run.done): IconButton {
-                    x: parent.width - self.width - (gp.wide ? 38px : 8px);
-                    y: gp.wide ? 35px : 8px;
+                    x: parent.width - self.width - (root.g-view == 0 ? 30px : 38px);
+                    y: root.g-view == 0 ? 30px : 35px;
                     label: "Close";
                     icon: "M6 6l12 12M18 6L6 18";
                     clicked => {

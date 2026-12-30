@@ -86,6 +86,10 @@ export struct SettingItem {
     ticked: bool,
     tickable: bool,
     status: string,
+    // Read-only, on the game's page: 1 off, 2 on; 0 shows neither.
+    state: int,
+    // Said under the title of the window that shows what it edits, in place of the file count.
+    note: string,
 }
 
 // One line of the review: what, and what it will be.
@@ -169,6 +173,8 @@ export struct GameTab {
 // Text tabs with a brass underline under the one you're on.
 export component TabBar inherits Rectangle {
     in property <int> tier: 1;
+    // The technical tabs, quieter beside the others.
+    in property <bool> small;
     in property <[GameTab]> tabs;
     in property <string> active;
     callback picked(string);
@@ -178,6 +184,7 @@ export component TabBar inherits Rectangle {
             : id == "restore" ? "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"
             : id == "audio" ? "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"
             : id == "optional" ? "M12 3a9 9 0 100 18 9 9 0 000-18zM12 8v8M8 12h8"
+            : id == "patches" ? "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3.5 2.8 3.5 5.5"
             : id == "sources" ? "M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.6 1.6M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.6-1.6"
             : id == "checks" ? "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4"
             : "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
@@ -210,7 +217,7 @@ export component TabBar inherits Rectangle {
             }
             bold := Text {
                 text: t.label;
-                font-size: 14px;
+                font-size: root.small ? 13px : 14px;
                 font-weight: 700;
                 opacity: 0;
             }
@@ -228,14 +235,14 @@ export component TabBar inherits Rectangle {
                     width: bold.preferred-width;
                     text: t.label;
                     color: tab.on || tab.lit ? Theme.text : Theme.mute;
-                    font-size: 14px;
+                    font-size: root.small ? 13px : 14px;
                     font-weight: fs.has-focus ? 700 : 500;
                     vertical-alignment: center;
                 }
                 if t.count > 0: Text {
                     text: t.count;
                     color: Theme.dim;
-                    font-size: 14px;
+                    font-size: root.small ? 13px : 14px;
                     vertical-alignment: center;
                 }
             }
@@ -317,6 +324,16 @@ export component Hero inherits Rectangle {
     // The editor's preview: no star, and a smaller cover with one fact a row when slim.
     in property <bool> preview;
     in property <bool> compact;
+    // The game's page: Restore EAX and Uninstall, beside the details or under them.
+    in property <bool> actions;
+    in property <bool> stacked;
+    in property <string> action;
+    in property <bool> can-action;
+    in property <bool> can-uninstall;
+    callback go();
+    callback uninstall();
+    // Counted from the fact rows, not measured: the layout it decides would feed back into a measurement.
+    out property <length> stacked-height: max(180px, 30px + root.fact-rows.length * 48px + 58px) + 40px;
     height: max(cover-col.preferred-height, info.preferred-height) + 40px;
     border-radius: 10px;
     border-width: 1px;
@@ -602,6 +619,56 @@ export component Hero inherits Rectangle {
                     }
                 }
             }
+            if root.actions && root.stacked: HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Btn {
+                    width: 170px;
+                    large: true;
+                    kind: 1;
+                    text: root.action;
+                    disabled: !root.can-action;
+                    clicked => {
+                        root.go();
+                    }
+                }
+                Btn {
+                    width: 170px;
+                    large: true;
+                    kind: 3;
+                    text: "Uninstall";
+                    disabled: !root.can-uninstall;
+                    clicked => {
+                        root.uninstall();
+                    }
+                }
+            }
+        }
+        if root.actions && !root.stacked: VerticalLayout {
+            width: 170px;
+            alignment: center;
+            spacing: 8px;
+            Btn {
+                width: 170px;
+                height: 45px;
+                large: true;
+                kind: 1;
+                text: root.action;
+                disabled: !root.can-action;
+                clicked => {
+                    root.go();
+                }
+            }
+            Btn {
+                large: true;
+                kind: 3;
+                width: 170px;
+                text: "Uninstall";
+                disabled: !root.can-uninstall;
+                clicked => {
+                    root.uninstall();
+                }
+            }
         }
     }
 }
@@ -648,8 +715,10 @@ component BoxActions inherits HorizontalLayout {
     in property <string> link;
     in property <bool> recheck;
     in property <bool> busy;
+    in property <string> more;
     callback check-again();
     callback link-clicked();
+    callback more-clicked();
     spacing: 12px;
     if root.link != "": VerticalLayout {
         alignment: center;
@@ -667,6 +736,12 @@ component BoxActions inherits HorizontalLayout {
                     root.link-clicked();
                 }
             }
+        }
+    }
+    if root.more != "": Btn {
+        text: root.more;
+        clicked => {
+            root.more-clicked();
         }
     }
     if root.recheck: Btn {
@@ -706,12 +781,18 @@ export component StatusBox inherits Rectangle {
     callback check-again();
     callback link-clicked();
     callback update-clicked();
+    // The button for what doesn't fit on the card; empty when it all does.
+    in property <string> more;
+    callback more-clicked();
+    // The game's page: the title and a short line share one row.
+    in property <bool> slim;
+    property <bool> inline: root.slim && !root.narrow && root.steps.length == 0 && root.extra == "" && root.lines.length < 2;
     property <color> c: root.tone == 1 ? Theme.teal : root.tone == 2 ? Theme.brass : root.tone == 3 ? Theme.warn : root.tone == 4 ? Theme.red : Theme.mute;
     // The buttons would squeeze the message, so they go under it. Set by the page: the card's own width depends on
     // what it holds.
     in property <bool> narrow;
-    property <bool> acts: root.link != "" || root.recheck;
-    height: max(70px, lay.preferred-height);
+    property <bool> acts: root.link != "" || root.recheck || root.more != "";
+    height: max(root.slim ? 56px : 70px, lay.preferred-height);
     opacity: root.blank ? 0 : 1;
     border-radius: 10px;
     border-width: 1px;
@@ -721,15 +802,15 @@ export component StatusBox inherits Rectangle {
     lay := VerticalLayout {
         padding-left: 20px;
         padding-right: 20px;
-        padding-top: 16px;
-        padding-bottom: 16px;
+        padding-top: root.slim ? 11px : 16px;
+        padding-bottom: root.slim ? 11px : 16px;
         spacing: 12px;
         // A title on its own sits in the middle of the card's least height.
         alignment: center;
         HorizontalLayout {
             spacing: 12px;
             VerticalLayout {
-                alignment: start;
+                alignment: root.inline ? center : start;
                 Rectangle {
                     width: 24px;
                     height: 24px;
@@ -756,7 +837,27 @@ export component StatusBox inherits Rectangle {
                     }
                 }
             }
-            VerticalLayout {
+            if root.inline: HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 12px;
+                Text {
+                    text: root.title;
+                    color: Theme.text;
+                    font-size: 15px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    text: root.lines.length > 0 ? root.lines[0].plain : "";
+                    color: Theme.mute;
+                    font-size: 14px;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+            }
+            if !root.inline: VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
                 alignment: start;
@@ -817,6 +918,10 @@ export component StatusBox inherits Rectangle {
                         link: root.link;
                         recheck: root.recheck;
                         busy: root.busy;
+                        more: root.more;
+                        more-clicked => {
+                            root.more-clicked();
+                        }
                         check-again => {
                             root.check-again();
                         }
@@ -832,6 +937,10 @@ export component StatusBox inherits Rectangle {
                     link: root.link;
                     recheck: root.recheck;
                     busy: root.busy;
+                    more: root.more;
+                    more-clicked => {
+                        root.more-clicked();
+                    }
                     check-again => {
                         root.check-again();
                     }
@@ -890,6 +999,9 @@ export component StatusBox inherits Rectangle {
 export component KnownIssue inherits Rectangle {
     in property <string> problem;
     in property <string> fix;
+    in property <string> heading: "Known issue";
+    in property <string> link;
+    callback link-clicked();
     height: lay.preferred-height;
     border-radius: 10px;
     border-width: 1px;
@@ -902,8 +1014,8 @@ export component KnownIssue inherits Rectangle {
         padding-bottom: 16px;
         spacing: 4px;
         Text {
-            text: "Known issue";
-            color: Theme.text;
+            text: root.heading;
+            color: Theme.warn;
             font-size: 15px;
             font-weight: 600;
         }
@@ -911,19 +1023,23 @@ export component KnownIssue inherits Rectangle {
             text: root.problem;
             color: Theme.text;
             font-size: 14px;
-            wrap: word-wrap;
-        }
-        if root.fix != "": Text {
-            text: "Additional steps";
-            color: Theme.text;
-            font-size: 14px;
             font-weight: 600;
+            wrap: word-wrap;
         }
         if root.fix != "": Text {
             text: root.fix;
-            color: Theme.text;
-            font-size: 14px;
+            color: Theme.mute;
+            font-size: 13px;
             wrap: word-wrap;
+        }
+        if root.link != "": HorizontalLayout {
+            alignment: start;
+            LinkText {
+                text: root.link;
+                clicked => {
+                    root.link-clicked();
+                }
+            }
         }
     }
 }
@@ -1025,6 +1141,11 @@ export component SettingView inherits VerticalLayout {
         }
         Rectangle {
             horizontal-stretch: 1;
+        }
+        if root.item.state > 0: Text {
+            text: root.item.state == 2 ? "● On" : "○ Off";
+            color: root.item.state == 2 ? Theme.teal : Theme.mute;
+            font-size: 14px;
         }
         if root.item.switch: Rectangle {
             width: sw.width;
@@ -1131,25 +1252,6 @@ export component SettingList inherits VerticalLayout {
         toggled => {
             root.toggled(it.title, !it.ticked);
         }
-    }
-}
-
-// A settings card's name after its icon.
-component CardHeading inherits HorizontalLayout {
-    in property <string> text;
-    in property <string> icon;
-    spacing: 8px;
-    alignment: start;
-    if root.icon != "": Ico {
-        y: (parent.height - self.height) / 2;
-        d: root.icon;
-        color: Theme.text;
-    }
-    Text {
-        text: root.text;
-        color: Theme.text;
-        font-size: 15px;
-        font-weight: 600;
     }
 }
 
@@ -2212,646 +2314,6 @@ export component UninstallPage inherits Rectangle {
                     root.confirm();
                 }
             }
-        }
-    }
-}
-
-component Rail inherits Card {
-    in property <string> message;
-    in property <bool> error;
-    // The install page is taking a while to open; said in place of the subtitle, which is the same height.
-    in property <bool> loading;
-    in property <[RailLine]> lines;
-    in property <string> action;
-    in property <bool> can-go;
-    // The game has the fix in, so it can be taken out; greyed otherwise, so the card is the same size.
-    in property <bool> can-uninstall;
-    // The row's tab and title.
-    callback line-clicked(string, string);
-    callback go();
-    callback uninstall();
-    VerticalLayout {
-        spacing: 4px;
-        Text {
-            text: "Your install";
-            color: Theme.text;
-            font-size: 15px;
-            font-weight: 600;
-        }
-        Text {
-            text: root.loading ? "Looking at what the install will use…" : "What Restore EAX will use";
-            color: Theme.mute;
-            font-size: 13px;
-        }
-        Rectangle {
-            height: 8px;
-        }
-        // Always the whole list: greyed placeholders stand in until there are real choices.
-        VerticalLayout {
-            for l[i] in root.lines: VerticalLayout {
-                if i > 0: Rectangle {
-                    height: 1px;
-                    background: Theme.line;
-                }
-                Rectangle {
-                    height: 32px;
-                    opacity: l.enabled ? 1 : 0.45;
-                    ta := TouchArea {
-                        enabled: l.enabled;
-                        mouse-cursor: l.enabled ? pointer : default;
-                        clicked => {
-                            root.line-clicked(l.tab, l.title);
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        Text {
-                            text: l.title;
-                            color: Theme.text;
-                            font-size: 14px;
-                            font-weight: 500;
-                            vertical-alignment: center;
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: l.value;
-                            color: l.changed ? Theme.brass : Theme.mute;
-                            font-size: 13px;
-                            horizontal-alignment: right;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        Text {
-                            text: l.enabled ? "›" : "";
-                            color: ta.has-hover ? Theme.text : Theme.mute;
-                            font-size: 14px;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-            }
-        }
-        Rectangle {
-            height: 10px;
-        }
-        Rectangle {
-            height: 34px;
-            Btn {
-                text: root.action;
-                kind: 1;
-                disabled: !root.can-go;
-                width: parent.width;
-                clicked => {
-                    root.go();
-                }
-            }
-        }
-        Rectangle {
-            height: 8px;
-        }
-        Rectangle {
-            height: 34px;
-            Btn {
-                text: "Uninstall";
-                kind: 2;
-                disabled: !root.can-uninstall;
-                width: parent.width;
-                clicked => {
-                    root.uninstall();
-                }
-            }
-        }
-        Rectangle {
-            height: 6px;
-        }
-        // Under the button, in the place of the usual line, so neither the rows nor the button move when a
-        // message arrives; only the card's bottom edge does.
-        Text {
-            text: root.message != "" ? root.message : "Nothing changes until you review it.";
-            color: root.error ? Theme.red : Theme.mute;
-            font-size: 13px;
-            horizontal-alignment: center;
-            wrap: word-wrap;
-        }
-    }
-}
-
-export component GamePage inherits Rectangle {
-    callback cover-clicked();
-    in property <string> name;
-    in property <string> via;
-    in property <int> rating;
-    in property <bool> star-on;
-    in property <bool> star-enabled;
-    in property <image> cover;
-    in property <bool> has-cover;
-    in property <image> backdrop;
-    in property <bool> has-backdrop;
-    in property <color> grad-a;
-    in property <color> grad-b;
-    in property <[string]> chips;
-    in property <[GameFactRow]> fact-rows;
-    in property <string> message;
-    in property <[GameTab]> tabs;
-    in-out property <string> active;
-    // The About card.
-    in property <string> description;
-    in property <string> store-details;
-    in property <string> delisted;
-    in property <string> notes;
-    in property <string> no-notes;
-    in property <[GamePatch]> patches;
-    in property <bool> has-official;
-    in property <bool> has-community;
-    in property <[GameLink]> sources;
-    in property <bool> box-shown;
-    in property <int> box-tone;
-    in property <string> box-mark;
-    in property <string> box-title;
-    in property <[CardLine]> box-lines;
-    in property <[CardLine]> box-steps;
-    in property <string> box-extra;
-    in property <bool> box-recheck;
-    in property <bool> box-busy;
-    in property <bool> box-blank;
-    in property <string> box-link;
-    in property <[CheckRow]> checks;
-    in property <string> folder;
-    in property <string> prefix;
-    // Said under the Files tab's prefix once it has been deleted.
-    in property <string> prefix-note;
-    // The newest builds, when swapping them in would change this install; empty when it wouldn't.
-    in property <string> update;
-    in property <bool> can-update;
-    in property <string> known-problem;
-    in property <string> known-fix;
-    in property <string> open-error;
-    // The install: 0 nothing to choose for, 1 opening, 2 open, 3 couldn't open.
-    in property <int> setup-state;
-    in property <string> setup-message;
-    in property <[string]> setup-gate;
-    in property <[ChoiceSection]> sections;
-    in property <[SettingItem]> audio;
-    in property <[SettingItem]> optional;
-    // The sound log: -1 when the game has no switch for it, 0 off, 1 on.
-    in property <int> sound-log: -1;
-    // A change to the install is being made, so its switches wait.
-    in property <bool> busy;
-    in property <bool> sound-levels;
-    in property <int> sound-level;
-    in property <[RailLine]> rail-lines;
-    in property <string> rail-action;
-    in property <bool> can-review;
-    in property <bool> can-uninstall;
-    // What the rail says above its rows, when something is worth saying.
-    in property <string> rail-message;
-    in property <bool> rail-loading;
-    // The page's width, from the window: wide enough, the rail sits beside it; otherwise under the tabs.
-    in property <length> page-width: 1000px;
-    out property <bool> wide: root.page-width > 900px;
-    // A card under about 700px: beside the rail that is a narrower pop-up than without it.
-    property <bool> narrow-card: root.width < (root.wide ? 1092px : 756px);
-    // The rail row just clicked, until its field has been scrolled to.
-    property <string> jump-to;
-    // The same row's title, kept so its field stays highlighted.
-    property <string> marked-title;
-    callback choice-picked(string, int);
-    callback tick-toggled(string, bool);
-    callback sound-log-toggled(bool);
-    callback sound-level-picked(int);
-    callback review-clicked();
-    callback delete-prefix-clicked();
-    callback update-builds-clicked();
-    callback uninstall-clicked();
-    callback open-folder(int);
-    callback recheck();
-    callback star-clicked();
-    callback patch-clicked(int);
-    callback source-clicked(int);
-
-    VerticalLayout {
-        HorizontalLayout {
-        sv := ScrollView {
-            inset: 20px;
-            HorizontalLayout {
-                padding-left: 28px;
-                padding-right: root.wide ? 16px : 28px;
-                // Narrow, there's no rail to hold the close button, so it gets a strip of its own.
-                padding-top: root.wide ? 24px : 50px;
-                padding-bottom: 40px;
-                VerticalLayout {
-                    spacing: 14px;
-                    alignment: start;
-                    Hero {
-                        name: root.name;
-                        via: root.via;
-                        rating: root.rating;
-                        star-on: root.star-on;
-                        star-enabled: root.star-enabled;
-                        cover: root.cover;
-                        has-cover: root.has-cover;
-                        backdrop: root.backdrop;
-                        has-backdrop: root.has-backdrop;
-                        grad-a: root.grad-a;
-                        grad-b: root.grad-b;
-                        chips: root.chips;
-                        fact-rows: root.fact-rows;
-                        message: root.message;
-                        star-clicked => {
-                            root.star-clicked();
-                        }
-                        cover-clicked => {
-                            root.cover-clicked();
-                        }
-                    }
-                    if root.box-shown: StatusBox {
-                        tone: root.box-tone;
-                        mark: root.box-mark;
-                        title: root.box-title;
-                        lines: root.box-lines;
-                        steps: root.box-steps;
-                        extra: root.box-extra;
-                        recheck: root.box-recheck;
-                        busy: root.box-busy;
-                        blank: root.box-blank;
-                        link: root.box-link;
-                        narrow: root.narrow-card;
-                        update: root.update;
-                        can-update: root.can-update;
-                        link-clicked => {
-                            root.active = "checks";
-                        }
-                        check-again => {
-                            root.recheck();
-                        }
-                        update-clicked => {
-                            root.update-builds-clicked();
-                        }
-                    }
-                    if root.known-problem != "": KnownIssue {
-                        problem: root.known-problem;
-                        fix: root.known-fix;
-                    }
-                    if root.open-error != "": Text {
-                        text: root.open-error;
-                        color: Theme.red;
-                        font-size: 14px;
-                        wrap: word-wrap;
-                    }
-                    if root.tabs.length > 0: TabBar {
-                        tabs: root.tabs;
-                        active: root.active;
-                        picked(id) => {
-                            root.active = id;
-                        }
-                    }
-                    if root.tabs.length > 0 && root.active == "overview": AboutCard {
-                        description: root.description;
-                        store-details: root.store-details;
-                        delisted: root.delisted;
-                        notes: root.notes;
-                        no-notes: root.no-notes;
-                        patches: root.patches;
-                        has-official: root.has-official;
-                        has-community: root.has-community;
-                        patch-clicked(i) => {
-                            root.patch-clicked(i);
-                        }
-                    }
-                    if root.tabs.length > 0 && root.active == "restore": VerticalLayout {
-                        spacing: 14px;
-                        if root.setup-state != 2: Text {
-                            text: root.setup-message;
-                            color: root.setup-state == 3 ? Theme.red : Theme.mute;
-                            font-size: 14px;
-                            wrap: word-wrap;
-                        }
-                        if root.setup-state == 2 && root.setup-gate.length > 0: Card {
-                            VerticalLayout {
-                                spacing: 6px;
-                                for line in root.setup-gate: Text {
-                                    text: line;
-                                    color: Theme.text;
-                                    font-size: 14px;
-                                    wrap: word-wrap;
-                                }
-                            }
-                        }
-                        if root.setup-state == 2 && root.setup-gate.length == 0: VerticalLayout {
-                            spacing: 14px;
-                            for sec in root.sections: Card {
-                                VerticalLayout {
-                                    CardHeading {
-                                        text: sec.title;
-                                        icon: sec.title == "Audio engine" ? "M3 12h2M8 7v10M12 4v16M16 8v8M20 11v2"
-                                            : sec.title == "Runtimes" ? "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"
-                                            : sec.title == "Speakers" ? "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 010 6"
-                                            : sec.title == "Compatibility tweaks" ? "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"
-                                            : sec.title == "DLL override" ? "M4 8h15l-4-4M20 16H5l4 4"
-                                            : "";
-                                    }
-                                    Rectangle {
-                                        height: 12px;
-                                    }
-                                    for r[i] in sec.rows: row := Row {
-                                        first: i == 0;
-                                        indent: 24px;
-                                        label: r.title;
-                                        hint: r.hint;
-                                        hint-longest: r.hint-longest;
-                                        marked: root.marked-title == r.title || root.marked-title + " · Detected" == r.title;
-                                        // The row the rail asked for scrolls into view, a moment after the tab has laid out.
-                                        Timer {
-                                            // The field adds " · Detected" to a title the rail shows bare.
-                                            running: root.jump-to == r.title || root.jump-to + " · Detected" == r.title;
-                                            interval: 80ms;
-                                            triggered => {
-                                                sv.content-y = min(0px, max(sv.height - sv.content-height, sv.content-y - (row.absolute-position.y - sv.absolute-position.y - 70px)));
-                                                root.jump-to = "";
-                                            }
-                                        }
-                                        Select {
-                                            widest: r.widest;
-                                            options: r.options;
-                                            selected: r.selected;
-                                            picked(o) => {
-                                                root.choice-picked(r.kind, o);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            if root.sound-log >= 0: Card {
-                                VerticalLayout {
-                                    CardHeading {
-                                        text: "Sound logging";
-                                        icon: "M4 6h16M4 12h16M4 18h10";
-                                    }
-                                    Rectangle {
-                                        height: 12px;
-                                    }
-                                    Row {
-                                        first: true;
-                                        indent: 24px;
-                                        label: "Sound logging";
-                                        hint: "The sound log, dsoal.log, is written to the game's folder each time the game starts. It's mainly for bug reports.";
-                                        hint-longest: "The sound log, dsoal.log, is written to the game's folder each time the game starts. It's mainly for bug reports.";
-                                        Toggle {
-                                            label: "Sound log";
-                                            opacity: root.busy ? 0.45 : 1;
-                                            checked: root.sound-log == 1;
-                                            toggled => {
-                                                if (!root.busy) {
-                                                    root.sound-log-toggled(root.sound-log != 1);
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if root.sound-levels: Row {
-                                        indent: 24px;
-                                        label: "Log level";
-                                        Segmented {
-                                            options: ["Basic", "Full"];
-                                            opacity: root.busy ? 0.45 : 1;
-                                            selected: root.sound-level;
-                                            picked(i) => {
-                                                if (!root.busy) {
-                                                    root.sound-level-picked(i);
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if root.tabs.length > 0 && root.active == "audio": Card {
-                        SettingList {
-                            compact: root.narrow-card;
-                            busy: root.busy;
-                            items: root.audio;
-                            toggled(title, on) => {
-                                root.tick-toggled(title, on);
-                            }
-                        }
-                    }
-                    if root.tabs.length > 0 && root.active == "optional": Card {
-                        SettingList {
-                            compact: root.narrow-card;
-                            busy: root.busy;
-                            items: root.optional;
-                            toggled(title, on) => {
-                                root.tick-toggled(title, on);
-                            }
-                        }
-                    }
-                    if root.tabs.length > 0 && root.active == "checks": Card {
-                        VerticalLayout {
-                            spacing: 4px;
-                            HorizontalLayout {
-                                spacing: 12px;
-                                VerticalLayout {
-                                    horizontal-stretch: 1;
-                                    spacing: 4px;
-                                    alignment: start;
-                                    Text {
-                                        text: "Checks";
-                                        color: Theme.text;
-                                        font-size: 15px;
-                                        font-weight: 600;
-                                    }
-                                    Text {
-                                        text: "Read from this PC at the last check";
-                                        color: Theme.mute;
-                                        font-size: 13px;
-                                        wrap: word-wrap;
-                                    }
-                                }
-                                VerticalLayout {
-                                    alignment: start;
-                                    Btn {
-                                        text: "Check again";
-                                        disabled: root.box-busy;
-                                        clicked => {
-                                            root.recheck();
-                                        }
-                                    }
-                                }
-                            }
-                            Rectangle {
-                                height: 10px;
-                            }
-                            for c[i] in root.checks: VerticalLayout {
-                                if i > 0: Rectangle {
-                                    height: 1px;
-                                    background: Theme.line;
-                                }
-                                HorizontalLayout {
-                                    padding-top: i > 0 ? 11px : 0px;
-                                    padding-bottom: 11px;
-                                    spacing: 8px;
-                                    Text {
-                                        width: 22px;
-                                        text: c.level == 0 ? "✓" : c.level == 1 ? "!" : c.level == 2 ? "✕" : "–";
-                                        color: c.level == 0 ? Theme.teal : c.level == 1 ? Theme.brass : c.level == 2 ? Theme.red : Theme.mute;
-                                        font-size: 14px;
-                                        font-weight: 700;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: top;
-                                    }
-                                    Text {
-                                        width: 120px;
-                                        text: c.label;
-                                        color: Theme.mute;
-                                        font-size: 14px;
-                                        vertical-alignment: top;
-                                    }
-                                    if c.link == 0: Text {
-                                        horizontal-stretch: 1;
-                                        text: c.value;
-                                        color: Theme.text;
-                                        font-size: 14px;
-                                        wrap: word-wrap;
-                                        vertical-alignment: top;
-                                    }
-                                    if c.link != 0: VerticalLayout {
-                                        horizontal-stretch: 1;
-                                        alignment: start;
-                                        LinkText {
-                                            text: c.value;
-                                            clicked => {
-                                                root.open-folder(c.link);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if root.tabs.length > 0 && root.active == "files": Card {
-                        VerticalLayout {
-                            spacing: 14px;
-                            VerticalLayout {
-                                spacing: 4px;
-                                Text {
-                                    text: "Game folder";
-                                    color: Theme.mute;
-                                    font-size: 14px;
-                                }
-                                LinkText {
-                                    text: root.folder;
-                                    clicked => {
-                                        root.open-folder(1);
-                                    }
-                                }
-                            }
-                            Rectangle {
-                                height: 1px;
-                                background: Theme.line;
-                            }
-                            HorizontalLayout {
-                                spacing: 12px;
-                                VerticalLayout {
-                                    horizontal-stretch: 1;
-                                    spacing: 4px;
-                                    alignment: center;
-                                    Text {
-                                        text: "Wine prefix";
-                                        color: Theme.mute;
-                                        font-size: 14px;
-                                    }
-                                    if root.prefix != "": LinkText {
-                                        text: root.prefix;
-                                        clicked => {
-                                            root.open-folder(2);
-                                        }
-                                    }
-                                    if root.prefix == "": Text {
-                                        text: root.box-shown ? "Not created yet, so launch the game once and close it." : "";
-                                        color: Theme.mute;
-                                        font-size: 14px;
-                                        wrap: word-wrap;
-                                    }
-                                }
-                                if root.prefix != "": VerticalLayout {
-                                    alignment: center;
-                                    Btn {
-                                        text: "Delete prefix";
-                                        kind: 2;
-                                        clicked => {
-                                            root.delete-prefix-clicked();
-                                        }
-                                    }
-                                }
-                            }
-                            if root.prefix-note != "": Text {
-                                text: root.prefix-note;
-                                color: Theme.text;
-                                font-size: 14px;
-                                wrap: word-wrap;
-                            }
-                        }
-                    }
-                    if root.tabs.length > 0 && root.active == "sources": SourcesCard {
-                        sources: root.sources;
-                        source-clicked(i) => {
-                            root.source-clicked(i);
-                        }
-                    }
-                    if !root.wide: Rail {
-                        message: root.rail-message;
-                        error: root.setup-state == 3;
-                        loading: root.rail-loading;
-                        lines: root.rail-lines;
-                        action: root.rail-action;
-                        can-go: root.can-review;
-                        can-uninstall: root.can-uninstall;
-                        go => {
-                            root.review-clicked();
-                        }
-                        uninstall => {
-                            root.uninstall-clicked();
-                        }
-                        line-clicked(tab, title) => {
-                            root.active = tab;
-                            root.jump-to = title;
-                            root.marked-title = title;
-                        }
-                    }
-                }
-            }
-        }
-        // Beside the page's own scrolling, so it stays where it is while the page moves; it scrolls on its own
-        // when the window is too short for all its rows.
-        if root.wide: ScrollView {
-            inset: 20px;
-            width: 320px + 28px;
-            content-width: 320px + 28px;
-            content-height: rl.preferred-height + 48px;
-            rl := Rail {
-                x: 0px;
-                y: 24px;
-                width: 320px;
-                message: root.rail-message;
-                error: root.setup-state == 3;
-                loading: root.rail-loading;
-                lines: root.rail-lines;
-                action: root.rail-action;
-                can-go: root.can-review;
-                can-uninstall: root.can-uninstall;
-                go => {
-                    root.review-clicked();
-                }
-                uninstall => {
-                    root.uninstall-clicked();
-                }
-                line-clicked(tab, title) => {
-                    root.active = tab;
-                    root.jump-to = title;
-                    root.marked-title = title;
-                }
-            }
-        }
         }
     }
 }
