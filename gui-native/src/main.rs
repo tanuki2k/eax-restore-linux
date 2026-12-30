@@ -127,13 +127,13 @@ struct State {
     items: Vec<Item>,
     filter: String,
     view: i32,
-    rating: Option<i32>,
-    store: String,
-    launcher: String,
+    rating: Vec<i32>,
+    store: Vec<String>,
+    launcher: Vec<String>,
     sort: i32,
     descending: bool,
     list: bool,
-    // What the panel's dropdowns offered last, to map a choice back to its id.
+    // What the panel offered last, to map a tick back to its id.
     store_ids: Vec<String>,
     launcher_ids: Vec<String>,
     dirty: bool,
@@ -582,36 +582,46 @@ fn in_view(view: i32, status: i32, favourite: bool) -> bool {
     }
 }
 
-/// Sets the panel's choices to what the games listed offer, keeping the player's choice if it's still there.
+/// Sets the panel's choices to what the games listed offer, keeping the player's ticks that are still there.
 fn sync_choices(app: &App, s: &mut State) {
     let stores = library_view::store_options(&s.items);
     let launchers = library_view::launcher_options(&s.items);
-    if !s.store.is_empty() && !stores.iter().any(|(id, _)| *id == s.store) {
-        s.store.clear();
-    }
-    if !s.launcher.is_empty() && !launchers.contains(&s.launcher) {
-        s.launcher.clear();
-    }
-    let any = |text: &str| SharedString::from(text);
-    let store_text: Vec<SharedString> = std::iter::once(any("Store: All"))
-        .chain(stores.iter().map(|(_, label)| any(label)))
-        .collect();
-    let launcher_text: Vec<SharedString> = std::iter::once(any("Launcher: All"))
-        .chain(launchers.iter().map(|l| any(l)))
-        .collect();
-    s.store_ids = std::iter::once(String::new())
-        .chain(stores.into_iter().map(|(id, _)| id))
-        .collect();
-    s.launcher_ids = std::iter::once(String::new()).chain(launchers).collect();
-    app.set_f_store_opts(ModelRc::new(VecModel::from(store_text)));
-    app.set_f_launcher_opts(ModelRc::new(VecModel::from(launcher_text)));
-    app.set_f_store_ix(s.store_ids.iter().position(|i| *i == s.store).unwrap_or(0) as i32);
-    app.set_f_launcher_ix(
-        s.launcher_ids
+    s.store.retain(|t| stores.iter().any(|(id, _)| id == t));
+    s.launcher.retain(|t| launchers.contains(t));
+    let ticks = |list: Vec<FilterTick>| ModelRc::new(VecModel::from(list));
+    let tick = |text: &str, on: bool| FilterTick {
+        text: text.into(),
+        on,
+    };
+    app.set_f_rating_ticks(ticks(
+        ["Verified", "Playable", "Unsupported", "Unknown"]
             .iter()
-            .position(|i| *i == s.launcher)
-            .unwrap_or(0) as i32,
-    );
+            .zip(0..)
+            .map(|(text, r)| tick(text, s.rating.contains(&r)))
+            .collect(),
+    ));
+    app.set_f_store_ticks(ticks(
+        stores
+            .iter()
+            .map(|(id, label)| tick(label, s.store.contains(id)))
+            .collect(),
+    ));
+    app.set_f_launcher_ticks(ticks(
+        launchers
+            .iter()
+            .map(|l| tick(l, s.launcher.contains(l)))
+            .collect(),
+    ));
+    s.store_ids = stores.into_iter().map(|(id, _)| id).collect();
+    s.launcher_ids = launchers;
+}
+
+/// Ticks an unticked choice, and the reverse.
+fn flip<T: PartialEq>(list: &mut Vec<T>, v: T) {
+    match list.iter().position(|x| *x == v) {
+        Some(i) => drop(list.remove(i)),
+        None => list.push(v),
+    }
 }
 
 fn regroup(app: &App) {
@@ -621,7 +631,7 @@ fn regroup(app: &App) {
         let filter = library_view::Filter {
             view: s.view,
             query: s.filter.clone(),
-            rating: s.rating,
+            rating: s.rating.clone(),
             store: s.store.clone(),
             launcher: s.launcher.clone(),
         };
@@ -643,7 +653,6 @@ fn regroup(app: &App) {
         app.set_n_patched(count(2));
         app.set_n_fav(count(3));
         app.set_lib_empty(library_view::nothing_installed(&s.items));
-        app.set_f_rating_ix(s.rating.map_or(0, |r| r + 1));
         app.set_f_active(filter.active());
         app.set_sort_key(s.sort);
         app.set_sort_desc(s.descending);
@@ -4351,7 +4360,7 @@ fn main() {
     // The Filters panel and the list header only change the state; `regroup` redraws everything from it.
     let weak = app.as_weak();
     app.on_filter_rating(move |ix| {
-        STATE.with(|s| s.borrow_mut().rating = (ix > 0).then_some(ix - 1));
+        STATE.with(|s| flip(&mut s.borrow_mut().rating, ix));
         if let Some(a) = weak.upgrade() {
             regroup(&a);
         }
@@ -4360,7 +4369,9 @@ fn main() {
     app.on_filter_store(move |ix| {
         STATE.with(|s| {
             let mut s = s.borrow_mut();
-            s.store = s.store_ids.get(ix as usize).cloned().unwrap_or_default();
+            if let Some(id) = s.store_ids.get(ix as usize).cloned() {
+                flip(&mut s.store, id);
+            }
         });
         if let Some(a) = weak.upgrade() {
             regroup(&a);
@@ -4370,7 +4381,9 @@ fn main() {
     app.on_filter_launcher(move |ix| {
         STATE.with(|s| {
             let mut s = s.borrow_mut();
-            s.launcher = s.launcher_ids.get(ix as usize).cloned().unwrap_or_default();
+            if let Some(id) = s.launcher_ids.get(ix as usize).cloned() {
+                flip(&mut s.launcher, id);
+            }
         });
         if let Some(a) = weak.upgrade() {
             regroup(&a);
@@ -4380,7 +4393,7 @@ fn main() {
     app.on_filter_reset(move || {
         STATE.with(|s| {
             let mut s = s.borrow_mut();
-            s.rating = None;
+            s.rating.clear();
             s.store.clear();
             s.launcher.clear();
         });
@@ -6418,10 +6431,24 @@ mod tests {
             w.dispatch_event(WindowEvent::PointerPressed { position, button });
             w.dispatch_event(WindowEvent::PointerReleased { position, button });
         };
+        app.set_f_rating_ticks(ModelRc::new(VecModel::from(vec![
+            FilterTick {
+                text: "Verified".into(),
+                on: false,
+            },
+            FilterTick {
+                text: "Playable".into(),
+                on: false,
+            },
+        ])));
         app.set_filters_open(true);
-        click(760.0, 170.0); // the Rating dropdown
-        click(760.0, 243.0); // its second entry
-        assert_eq!(picked.get(), 1, "the pick missed the dropdown");
+        let tick =
+            i_slint_backend_testing::ElementHandle::find_by_accessible_label(&app, "Playable")
+                .next()
+                .expect("the Playable tick is listed");
+        let at = tick.absolute_position();
+        click(at.x + 9.0, at.y + 13.0);
+        assert_eq!(picked.get(), 1, "the click missed the tick");
         click(100.0, 600.0);
         assert!(!app.get_filters_open(), "the panel needed a second click");
     }

@@ -29,7 +29,7 @@ export struct SubProg {
     phases: string,
 }
 
-component TickBox inherits Rectangle {
+export component TickBox inherits Rectangle {
     in property <bool> on;
     in property <bool> enabled: true;
     callback toggled();

@@ -6,6 +6,7 @@ import "fonts/IBMPlexSans-Regular.ttf";
 import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
+import { TickBox } from "submit.slint";
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar, Motion } from "common.slint";
 import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { CardLine, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, UnGroup, UnData, RunData, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
@@ -39,6 +40,8 @@ export struct Badge {
     count: string,
     tip: string,
 }
+
+export struct FilterTick { text: string, on: bool }
 
 export struct Card {
     key: string,       // unique per copy of a game, so a click can say which
@@ -1056,6 +1059,67 @@ component FiltersButton inherits Rectangle {
     }
 }
 
+// One of a filter group's choices; any number of a group's can be on.
+component FilterCheck inherits Rectangle {
+    in property <FilterTick> tick;
+    // The rating whose mark sits before the label; -1 for none.
+    in property <int> rating: -1;
+    callback toggled();
+    accessible-role: checkbox;
+    accessible-label: root.tick.text;
+    accessible-checkable: true;
+    accessible-checked: root.tick.on;
+    accessible-action-default => {
+        root.toggled();
+    }
+    height: 26px;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.toggled();
+        }
+    }
+    HorizontalLayout {
+        spacing: 7px;
+        TickBox {
+            y: (parent.height - self.height) / 2;
+            on: root.tick.on;
+            toggled => {
+                root.toggled();
+            }
+        }
+        if root.rating >= 0: RatingIcon {
+            y: (parent.height - self.height) / 2;
+            size: 13px;
+            rating: root.rating;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.tick.text;
+            color: Theme.text;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        // The panel is over the page, under no dialog.
+        enabled: Locks.top <= 1;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.toggled();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    KeyRing {
+        radius: 6px;
+        shown: fs.has-focus;
+    }
+}
+
 // A label over a control.
 component FilterField inherits VerticalLayout {
     in property <string> label;
@@ -1064,6 +1128,24 @@ component FilterField inherits VerticalLayout {
         text: root.label;
         color: Theme.mute;
         font-size: 12.5px;
+    }
+}
+
+// A filter group: its choices two to a row, so the panel fits the smallest window.
+component FilterGroup inherits FilterField {
+    in property <[FilterTick]> ticks;
+    in property <bool> ratings;
+    callback toggled(int);
+    for row in ceil(root.ticks.length / 2): HorizontalLayout {
+        spacing: 8px;
+        for col in min(2, root.ticks.length - row * 2): FilterCheck {
+            width: 127px;
+            tick: root.ticks[row * 2 + col];
+            rating: root.ratings ? row * 2 + col : -1;
+            toggled => {
+                root.toggled(row * 2 + col);
+            }
+        }
     }
 }
 
@@ -2073,11 +2155,9 @@ export component App inherits Window {
     in property <int> n-fav;
     in-out property <int> view: 0;
     // The Filters panel, the sort and the layout: held by the Rust side, which redraws the library from them.
-    in-out property <int> f-rating-ix;
-    in-out property <[string]> f-store-opts;
-    in-out property <int> f-store-ix;
-    in-out property <[string]> f-launcher-opts;
-    in-out property <int> f-launcher-ix;
+    in property <[FilterTick]> f-rating-ticks;
+    in property <[FilterTick]> f-store-ticks;
+    in property <[FilterTick]> f-launcher-ticks;
     in-out property <int> f-active;
     in-out property <int> sort-key;
     in-out property <bool> sort-desc;
@@ -3767,8 +3847,10 @@ export component App inherits Window {
             }
             Rectangle {
                 x: max(8px, root.filters-right - self.width);
-                y: root.filters-y;
-                width: 260px;
+                // Moved up when the ticks wouldn't fit under the button.
+                y: max(8px, min(root.filters-y, parent.height - self.height - 8px));
+                // Wider on the Library, for its two columns of ticks.
+                width: root.screen == 2 ? 260px : 292px;
                 height: panel.preferred-height;
                 border-radius: 10px;
                 border-width: 1px;
@@ -3781,44 +3863,32 @@ export component App inherits Window {
                     spacing: 12px;
                     if root.screen != 2: VerticalLayout {
                         spacing: 12px;
-                        FilterField {
+                        FilterGroup {
                             label: "Rating";
-                            Select {
-                                width: 230px;
-                                options: ["Rating: Any", "Verified", "Playable", "Unsupported", "Unknown"];
-                                rating-icons: true;
-                                selected: root.f-rating-ix;
-                                picked(i) => {
-                                    root.filter-rating(i);
-                                }
+                            ticks: root.f-rating-ticks;
+                            ratings: true;
+                            toggled(i) => {
+                                root.filter-rating(i);
                             }
                         }
-                        FilterField {
+                        FilterGroup {
                             label: "Store";
-                            Select {
-                                width: 230px;
-                                options: root.f-store-opts;
-                                selected: root.f-store-ix;
-                                picked(i) => {
-                                    root.filter-store(i);
-                                }
+                            ticks: root.f-store-ticks;
+                            toggled(i) => {
+                                root.filter-store(i);
                             }
                         }
-                        FilterField {
+                        FilterGroup {
                             label: "Launcher";
-                            Select {
-                                width: 230px;
-                                options: root.f-launcher-opts;
-                                selected: root.f-launcher-ix;
-                                picked(i) => {
-                                    root.filter-launcher(i);
-                                }
+                            ticks: root.f-launcher-ticks;
+                            toggled(i) => {
+                                root.filter-launcher(i);
                             }
                         }
                         if !root.list-layout: FilterField {
                             label: "Sort by";
                             Select {
-                                width: 230px;
+                                width: 262px;
                                 options: ["Game", "Rating", "Year", "Status", "Store", "API"];
                                 selected: root.sort-key;
                                 picked(i) => {

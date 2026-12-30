@@ -10,17 +10,17 @@ pub const COLUMN_SORT: [i32; 6] = [0, 2, 4, 5, 1, 3];
 pub struct Filter {
     pub view: i32,
     pub query: String,
-    /// A rating (0 verified … 3 unknown), or any.
-    pub rating: Option<i32>,
-    /// A `store_key`, or any when empty.
-    pub store: String,
-    pub launcher: String,
+    /// Ratings (0 verified … 3 unknown), `store_key`s and launchers ticked. A game needs one of each list
+    /// that has any; an empty list lets every game through.
+    pub rating: Vec<i32>,
+    pub store: Vec<String>,
+    pub launcher: Vec<String>,
 }
 
 impl Filter {
     /// How many of the Filters panel's choices are off their default.
     pub fn active(&self) -> i32 {
-        i32::from(self.rating.is_some())
+        i32::from(!self.rating.is_empty())
             + i32::from(!self.store.is_empty())
             + i32::from(!self.launcher.is_empty())
     }
@@ -43,9 +43,9 @@ pub fn store_keys(m: &Meta) -> Vec<&str> {
 /// The Filters panel's choices; the search is applied after, over what these leave (`search::narrow`).
 pub fn keep(m: &Meta, f: &Filter) -> bool {
     crate::in_view(f.view, m.status, m.favourite)
-        && f.rating.is_none_or(|r| r == m.rating)
-        && (f.store.is_empty() || store_keys(m).contains(&f.store.as_str()))
-        && (f.launcher.is_empty() || f.launcher == m.via)
+        && (f.rating.is_empty() || f.rating.contains(&m.rating))
+        && (f.store.is_empty() || store_keys(m).iter().any(|k| f.store.iter().any(|s| s == k)))
+        && (f.launcher.is_empty() || f.launcher.contains(&m.via))
 }
 
 /// The scan answered and none of its games is on this PC. No games at all means it hasn't answered yet, or failed.
@@ -171,9 +171,9 @@ mod tests {
                 &Filter {
                     view: 0,
                     query: String::new(),
-                    rating: None,
-                    store: store.into(),
-                    launcher: String::new(),
+                    rating: vec![],
+                    store: vec![store.into()],
+                    launcher: vec![],
                 },
             )
         };
@@ -223,38 +223,46 @@ mod tests {
         assert_eq!(on(&any), ["A", "B", "C"]);
         assert_eq!(
             on(&Filter {
-                rating: Some(0),
+                rating: vec![0],
                 ..any.clone()
             }),
             ["A"]
         );
         assert_eq!(
             on(&Filter {
-                store: "steam".into(),
+                store: vec!["steam".into()],
                 ..any.clone()
             }),
             ["A"]
         );
         assert_eq!(
             on(&Filter {
-                store: "non_store".into(),
+                store: vec!["non_store".into()],
                 ..any.clone()
             }),
             ["B"]
         );
         assert_eq!(
             on(&Filter {
-                store: "manual".into(),
+                store: vec!["manual".into()],
                 ..any.clone()
             }),
             ["C"]
         );
         assert_eq!(
             on(&Filter {
-                launcher: "Steam".into(),
+                launcher: vec!["Steam".into()],
                 ..any.clone()
             }),
             ["A"]
+        );
+        // Two ticks in a group let either through.
+        assert_eq!(
+            on(&Filter {
+                store: vec!["steam".into(), "manual".into()],
+                ..any.clone()
+            }),
+            ["A", "C"]
         );
         assert_eq!(
             on(&Filter {
@@ -265,8 +273,8 @@ mod tests {
         );
         assert_eq!(
             Filter {
-                rating: Some(1),
-                launcher: "x".into(),
+                rating: vec![1],
+                launcher: vec!["x".into()],
                 ..any
             }
             .active(),
