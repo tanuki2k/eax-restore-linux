@@ -18,11 +18,9 @@ pub struct Filter {
 }
 
 impl Filter {
-    /// How many of the Filters panel's choices are off their default.
+    /// How many of the Filters panel's boxes are ticked.
     pub fn active(&self) -> i32 {
-        i32::from(!self.rating.is_empty())
-            + i32::from(!self.store.is_empty())
-            + i32::from(!self.launcher.is_empty())
+        (self.rating.len() + self.store.len() + self.launcher.len()) as i32
     }
 }
 
@@ -273,12 +271,12 @@ mod tests {
         );
         assert_eq!(
             Filter {
-                rating: vec![1],
+                rating: vec![1, 2],
                 launcher: vec!["x".into()],
                 ..any
             }
             .active(),
-            2
+            3
         );
     }
 
