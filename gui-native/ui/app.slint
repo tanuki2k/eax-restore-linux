@@ -1137,6 +1137,8 @@ component FilterGroup inherits FilterField {
     in property <bool> ratings;
     callback toggled(int);
     for row in ceil(root.ticks.length / 2): HorizontalLayout {
+        // Set in under the group's label.
+        padding-left: 10px;
         spacing: 8px;
         for col in min(2, root.ticks.length - row * 2): FilterCheck {
             width: 127px;
@@ -3850,7 +3852,7 @@ export component App inherits Window {
                 // Moved up when the ticks wouldn't fit under the button.
                 y: max(8px, min(root.filters-y, parent.height - self.height - 8px));
                 // Wider on the Library, for its two columns of ticks.
-                width: root.screen == 2 ? 260px : 292px;
+                width: root.screen == 2 ? 260px : 302px;
                 height: panel.preferred-height;
                 border-radius: 10px;
                 border-width: 1px;
@@ -3888,7 +3890,7 @@ export component App inherits Window {
                         if !root.list-layout: FilterField {
                             label: "Sort by";
                             Select {
-                                width: 262px;
+                                width: 272px;
                                 options: ["Game", "Rating", "Year", "Status", "Store", "API"];
                                 selected: root.sort-key;
                                 picked(i) => {
