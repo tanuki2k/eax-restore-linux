@@ -3021,6 +3021,20 @@ fn store_name(store: &str) -> &str {
     }
 }
 
+/// Cards two to a row.
+fn link_pairs(cards: Vec<LinkCard>) -> ModelRc<LinkPair> {
+    ModelRc::new(VecModel::from(
+        cards
+            .chunks(2)
+            .map(|c| LinkPair {
+                a: c[0].clone(),
+                b: c.get(1).cloned().unwrap_or_default(),
+                has_b: c.len() > 1,
+            })
+            .collect::<Vec<_>>(),
+    ))
+}
+
 /// What a delisted store copy says in its About card; empty for one still sold.
 fn delisted_line(d: &backend::detail::GameDetail) -> String {
     match (&d.store, d.delisted) {
@@ -3850,27 +3864,41 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
     a.set_g_delisted(delisted_line(&d).into());
     a.set_g_notes(d.notes.as_str().into());
     a.set_g_no_notes(format!("No notes for {} yet.", d.name).into());
-    a.set_g_has_official(d.patches.iter().any(|p| p.official));
-    a.set_g_has_community(d.patches.iter().any(|p| !p.official));
-    a.set_g_patches(ModelRc::new(VecModel::from(
+    let patches = |official: bool| {
         d.patches
             .iter()
-            .map(|p| GamePatch {
-                title: p.title.as_str().into(),
+            .enumerate()
+            .filter(|(_, p)| p.official == official)
+            .map(|(i, p)| LinkCard {
+                title: match p.version.as_str() {
+                    "" => p.title.as_str().into(),
+                    v => format!("{} (version {v})", p.title).into(),
+                },
                 description: p.description.as_str().into(),
-                version: p.version.as_str().into(),
-                official: p.official,
+                spoken: format!("Open the download page for {}", p.title).into(),
+                index: i as i32,
             })
-            .collect::<Vec<_>>(),
-    )));
-    a.set_g_sources(ModelRc::new(VecModel::from(
+            .collect()
+    };
+    a.set_g_official(link_pairs(patches(true)));
+    a.set_g_community(link_pairs(patches(false)));
+    a.set_g_sources(link_pairs(
         d.sources
             .iter()
-            .map(|s| GameLink {
+            .enumerate()
+            .map(|(i, s)| LinkCard {
                 title: s.title.as_str().into(),
+                // A source with no name of its own is its address, which needn't be said twice.
+                description: if s.title == s.url {
+                    "".into()
+                } else {
+                    s.url.as_str().into()
+                },
+                spoken: format!("Open {}", s.title).into(),
+                index: i as i32,
             })
-            .collect::<Vec<_>>(),
-    )));
+            .collect(),
+    ));
     GAME.with(|g| g.borrow_mut().detail = Some(d));
     show_box(a);
 }

@@ -904,7 +904,7 @@ export component IconButton inherits Rectangle {
 
 export component LinkText inherits Rectangle {
     accessible-role: button;
-    accessible-label: root.text;
+    accessible-label: root.spoken;
     accessible-action-default => {
         if (root.tier >= Locks.top) {
             root.clicked();
@@ -912,6 +912,8 @@ export component LinkText inherits Rectangle {
     }
     in property <int> tier: 1;
     in property <string> text;
+    // What a screen reader says, where the text alone doesn't tell one link from the next.
+    in property <string> spoken: root.text;
     callback clicked();
     in property <color> tint: Theme.blue;
     // The arrow a link out of the app wears. It stays the text colour, like other icons.

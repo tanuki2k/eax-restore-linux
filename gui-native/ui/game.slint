@@ -175,6 +175,7 @@ export component TabBar inherits Rectangle {
     in property <int> tier: 1;
     // The technical tabs, quieter beside the others.
     in property <bool> small;
+    in property <length> tab-height: 41px;
     in property <[GameTab]> tabs;
     in property <string> active;
     callback picked(string);
@@ -199,7 +200,7 @@ export component TabBar inherits Rectangle {
         flex-wrap: wrap;
         for t in root.tabs: tab := Rectangle {
             width: row.preferred-width;
-            height: 41px;
+            height: root.tab-height;
             property <bool> on: t.id == root.active;
             // The pointer and the keyboard light a tab alike; only the keyboard also bolds it.
             property <bool> lit: fs.has-focus || tab-ta.has-hover;
@@ -333,8 +334,8 @@ export component Hero inherits Rectangle {
     callback go();
     callback uninstall();
     // Counted from the fact rows, not measured: the layout it decides would feed back into a measurement.
-    out property <length> stacked-height: max(180px, 30px + root.fact-rows.length * 48px + 58px) + 40px;
-    height: max(cover-col.preferred-height, info.preferred-height) + 40px;
+    out property <length> stacked-height: max(180px, 32px + root.fact-rows.length * 46px + 56px) + 42px;
+    height: max(cover-col.preferred-height, info.preferred-height) + (root.actions ? 42px : 40px);
     border-radius: 10px;
     border-width: 1px;
     border-color: Theme.line;
@@ -360,7 +361,8 @@ export component Hero inherits Rectangle {
         }
     }
     HorizontalLayout {
-        padding: 20px;
+        // The page's card counts its border, as the mock-up does.
+        padding: root.actions ? 21px : 20px;
         spacing: 22px;
         cover-col := VerticalLayout {
             alignment: start;
@@ -521,6 +523,7 @@ export component Hero inherits Rectangle {
             horizontal-stretch: 1;
             alignment: start;
             HorizontalLayout {
+                height: root.actions ? max(32px, self.preferred-height) : self.preferred-height;
                 spacing: 12px;
                 alignment: start;
                 Text {
@@ -550,7 +553,7 @@ export component Hero inherits Rectangle {
                 wrap: word-wrap;
             }
             if root.message == "": VerticalLayout {
-                spacing: 12px;
+                spacing: root.actions ? 10px : 12px;
                 if root.compact: VerticalLayout {
                     spacing: 12px;
                     for row in root.fact-rows: VerticalLayout {
@@ -650,7 +653,7 @@ export component Hero inherits Rectangle {
             spacing: 8px;
             Btn {
                 width: 170px;
-                height: 45px;
+                height: 44px;
                 large: true;
                 kind: 1;
                 text: root.action;
@@ -1008,28 +1011,33 @@ export component KnownIssue inherits Rectangle {
     border-color: Theme.warn.with-alpha(0.4);
     background: Theme.warn.with-alpha(0.09);
     lay := VerticalLayout {
-        padding-left: 20px;
-        padding-right: 20px;
-        padding-top: 16px;
-        padding-bottom: 16px;
-        spacing: 4px;
+        padding-left: 21px;
+        padding-right: 21px;
+        padding-top: 17px;
+        padding-bottom: 17px;
         Text {
             text: root.heading;
             color: Theme.warn;
-            font-size: 15px;
-            font-weight: 600;
+            font-size: 13.5px;
+            font-weight: 700;
+            line-height-factor: 1.115;
+        }
+        Rectangle {
+            height: 8px;
         }
         Text {
             text: root.problem;
             color: Theme.text;
             font-size: 14px;
-            font-weight: 600;
+            font-weight: 700;
+            line-height-factor: 1.115;
             wrap: word-wrap;
         }
         if root.fix != "": Text {
             text: root.fix;
             color: Theme.mute;
             font-size: 13px;
+            line-height-factor: 1.115;
             wrap: word-wrap;
         }
         if root.link != "": HorizontalLayout {
@@ -1131,6 +1139,7 @@ export component SettingView inherits VerticalLayout {
             font-size: 14px;
             font-weight: 500;
             wrap: word-wrap;
+            line-height-factor: 1.115;
             vertical-alignment: center;
         }
         for b in root.compact ? [] : root.item.badges: VerticalLayout {
@@ -1181,11 +1190,13 @@ export component SettingView inherits VerticalLayout {
         color: Theme.mute;
         font-size: 14px;
         wrap: word-wrap;
+        line-height-factor: 1.115;
     }
     if root.item.follow-up != "": Text {
         text: "Before you play: " + root.item.follow-up;
         color: Theme.text;
         font-size: 14px;
+        line-height-factor: 1.115;
         wrap: word-wrap;
     }
     if root.item.code != "": Rectangle {

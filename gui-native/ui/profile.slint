@@ -1,20 +1,24 @@
 // The game's page in the pop-up: the header with its two buttons and the tabs stay put, and the tab's content
 // scrolls under them.
 import { Theme, Ico, Btn, ScrollView, LinkText, FitLink } from "common.slint";
-import { CardLine, CheckRow, GameFactRow, GameLink, GamePatch, GameTab, Hero, KnownIssue, RailLine, SettingItem, StatusBox, TabBar } from "game.slint";
+import { CardLine, CheckRow, GameFactRow, GameTab, Hero, KnownIssue, RailLine, SettingItem, StatusBox, TabBar } from "game.slint";
 import { EditsWindow, SettingGrid, SettingPair } from "wizard.slint";
 
+// Paddings are the mock-up's plus the 1px border, which Slint draws inside the card.
 component Panel inherits Rectangle {
+    in property <length> pad-x: 21px;
+    in property <length> pad-y: 17px;
+    in property <length> gap: 6px;
     border-radius: 10px;
     border-width: 1px;
     border-color: Theme.line;
     background: Theme.panel;
     VerticalLayout {
-        padding-left: 20px;
-        padding-right: 20px;
-        padding-top: 16px;
-        padding-bottom: 16px;
-        spacing: 6px;
+        padding-left: root.pad-x;
+        padding-right: root.pad-x;
+        padding-top: root.pad-y;
+        padding-bottom: root.pad-y;
+        spacing: root.gap;
         alignment: start;
         @children
     }
@@ -24,19 +28,32 @@ component Title inherits Text {
     color: Theme.text;
     font-size: 15px;
     font-weight: 600;
+    line-height-factor: 1.115;
     wrap: word-wrap;
 }
 
 component Label inherits Text {
     color: Theme.mute;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height-factor: 1.115;
 }
 
 component Body inherits Text {
     color: Theme.text;
     font-size: 14px;
+    line-height-factor: 1.115;
     wrap: word-wrap;
+}
+
+// Body text in the description's cards, which the mock-up sets a little tighter.
+component Prose inherits Body {
+    line-height-factor: 1.077;
+}
+
+component Card inherits Panel {
+    pad-y: 13px;
+    gap: 3px;
 }
 
 // The description, then the store details and notes side by side, or one of them across the page.
@@ -49,46 +66,115 @@ component About inherits VerticalLayout {
     property <bool> store: root.store-details != "" || root.delisted != "";
     spacing: 10px;
     alignment: start;
-    if root.description == "" && !root.store && root.notes == "" && root.no-notes != "": Panel {
+    if root.description == "" && !root.store && root.notes == "" && root.no-notes != "": Card {
         Body {
             color: Theme.mute;
             text: root.no-notes;
         }
     }
-    if root.description != "": Panel {
+    if root.description != "": Card {
         Label {
             text: "Description";
         }
-        Body {
+        Prose {
             text: root.description;
         }
     }
     if root.store || root.notes != "": HorizontalLayout {
         spacing: 10px;
-        if root.store: Panel {
+        if root.store: Card {
             horizontal-stretch: 1;
             preferred-width: 0;
             min-width: 0;
             Label {
                 text: "Store details";
             }
-            if root.store-details != "": Body {
-                text: root.store-details;
-            }
-            if root.delisted != "": Body {
-                text: root.delisted;
+            Prose {
+                text: root.store-details + (root.store-details != "" && root.delisted != "" ? " " : "") + root.delisted;
             }
         }
-        if root.notes != "": Panel {
+        if root.notes != "": Card {
             horizontal-stretch: 1;
             preferred-width: 0;
             min-width: 0;
             Label {
                 text: "Notes";
             }
-            Body {
+            Prose {
                 text: root.notes;
             }
+        }
+    }
+}
+
+// A patch or a source: what it is, a line about it and the link out. `index` is its place in the profile's list.
+export struct LinkCard {
+    title: string,
+    description: string,
+    spoken: string,
+    index: int,
+}
+export struct LinkPair {
+    a: LinkCard,
+    b: LinkCard,
+    has-b: bool,
+}
+
+component LinkBox inherits Panel {
+    in property <LinkCard> card;
+    in property <string> link;
+    callback clicked(int);
+    pad-x: 19px;
+    pad-y: 13px;
+    horizontal-stretch: 1;
+    preferred-width: 0;
+    min-width: 0;
+    Body {
+        text: root.card.title;
+        font-weight: 500;
+    }
+    if root.card.description != "": Body {
+        color: Theme.mute;
+        text: root.card.description;
+    }
+    // Keeps the link at the bottom when the card beside it is the taller.
+    Rectangle {
+        vertical-stretch: 1;
+    }
+    LinkText {
+        text: root.link;
+        spoken: root.card.spoken;
+        clicked => {
+            root.clicked(root.card.index);
+        }
+    }
+}
+
+component LinkGrid inherits VerticalLayout {
+    in property <[LinkPair]> pairs;
+    in property <string> link;
+    callback clicked(int);
+    spacing: 14px;
+    for p in root.pairs: HorizontalLayout {
+        spacing: 14px;
+        LinkBox {
+            card: p.a;
+            link: root.link;
+            clicked(i) => {
+                root.clicked(i);
+            }
+        }
+        if p.has-b: LinkBox {
+            card: p.b;
+            link: root.link;
+            clicked(i) => {
+                root.clicked(i);
+            }
+        }
+        if !p.has-b: Rectangle {
+            horizontal-stretch: 1;
+            preferred-width: 0;
+            min-width: 0;
         }
     }
 }
@@ -96,13 +182,13 @@ component About inherits VerticalLayout {
 component InstallRow inherits VerticalLayout {
     in property <RailLine> line;
     HorizontalLayout {
+        height: 21px;
         spacing: 10px;
-        padding-top: 1px;
-        padding-bottom: 1px;
         Text {
             text: root.line.title;
             color: root.line.enabled ? Theme.text : Theme.dim;
             font-size: 13px;
+            vertical-alignment: center;
         }
         Text {
             horizontal-stretch: 1;
@@ -110,6 +196,7 @@ component InstallRow inherits VerticalLayout {
             color: root.line.enabled ? Theme.mute : Theme.dim;
             font-size: 13px;
             horizontal-alignment: right;
+            vertical-alignment: center;
             overflow: elide;
         }
     }
@@ -124,8 +211,9 @@ component YourInstall inherits Panel {
     in property <[RailLine]> lines;
     in property <bool> across;
     property <int> per: ceil(root.lines.length / 3);
+    gap: 8px;
     HorizontalLayout {
-        spacing: 8px;
+        spacing: 10px;
         alignment: start;
         Title {
             text: "Your install";
@@ -143,7 +231,7 @@ component YourInstall inherits Panel {
         }
     }
     if root.across: HorizontalLayout {
-        spacing: 28px;
+        spacing: 20px;
         for c in 3: VerticalLayout {
             horizontal-stretch: 1;
             preferred-width: 0;
@@ -185,10 +273,9 @@ export component ProfilePage inherits Rectangle {
     in property <string> delisted;
     in property <string> notes;
     in property <string> no-notes;
-    in property <[GamePatch]> patches;
-    in property <bool> has-official;
-    in property <bool> has-community;
-    in property <[GameLink]> sources;
+    in property <[LinkPair]> official;
+    in property <[LinkPair]> community;
+    in property <[LinkPair]> sources;
     in property <bool> box-shown;
     in property <int> box-tone;
     in property <string> box-mark;
@@ -253,10 +340,10 @@ export component ProfilePage inherits Rectangle {
     callback source-clicked(int);
 
     property <bool> has-install: root.rating != 2 && root.install-lines.length > 0;
-    property <length> full: root.width - 48px;
+    property <length> full: root.width - 50px;
     // "Your install" goes under the page, and moves beside it when that would make the page scroll. Worked out
     // from a hidden copy at full width, so it can't depend on the choice it makes.
-    property <length> below: hero.stacked-height + 41px
+    property <length> below: hero.stacked-height + 35px
         + (root.box-shown ? status-probe.preferred-height + 10px : 0px)
         + (root.known-problem != "" ? issue-probe.preferred-height + 10px : 0px)
         // Messages over the page: a line each.
@@ -304,9 +391,13 @@ export component ProfilePage inherits Rectangle {
     }
 
     VerticalLayout {
-        padding: 24px;
+        padding: 25px;
+        // The scrollbar gets 8px of this margin, so the cards below are as wide as the header.
+        padding-right: 17px;
         spacing: 10px;
-        hero := Hero {
+        HorizontalLayout {
+          padding-right: 8px;
+          hero := Hero {
             name: root.name;
             via: root.via;
             rating: root.rating;
@@ -338,8 +429,11 @@ export component ProfilePage inherits Rectangle {
             uninstall => {
                 root.uninstall-clicked();
             }
+          }
         }
-        if root.tabs.length > 0: Rectangle {
+        if root.tabs.length > 0: HorizontalLayout {
+         padding-right: 8px;
+         Rectangle {
           height: row.preferred-height;
           // One line under both groups of tabs.
           Rectangle {
@@ -350,6 +444,7 @@ export component ProfilePage inherits Rectangle {
           row := HorizontalLayout {
             spacing: 22px;
             TabBar {
+                tab-height: 35px;
                 horizontal-stretch: 1;
                 tabs: root.tabs;
                 active: root.active;
@@ -360,6 +455,7 @@ export component ProfilePage inherits Rectangle {
             if root.tech-tabs.length > 0: TabBar {
                 // shortcut: a tab's room is a guess, as TabBar wraps and has no natural width.
                 small: true;
+                tab-height: 35px;
                 width: root.tech-tabs.length * 98px;
                 tabs: root.tech-tabs;
                 active: root.active;
@@ -368,6 +464,7 @@ export component ProfilePage inherits Rectangle {
                 }
             }
           }
+         }
         }
         sv := ScrollView {
             vertical-stretch: 1;
@@ -424,7 +521,7 @@ export component ProfilePage inherits Rectangle {
                             heading: root.known-heading;
                             problem: root.known-problem;
                             fix: root.known-fix;
-                            link: root.rating == 2 && root.has-community ? "See the community patches" : "";
+                            link: root.rating == 2 && root.community.length > 0 ? "See the community patches" : "";
                             link-clicked => {
                                 root.active = "patches";
                             }
@@ -442,7 +539,7 @@ export component ProfilePage inherits Rectangle {
                         }
                     }
                     if root.has-install && !root.bottom: VerticalLayout {
-                        width: max(300px, root.full / 3);
+                        width: max(300px, (root.full - 10px) / 2.9);
                         alignment: start;
                         YourInstall {
                             lines: root.install-lines;
@@ -451,6 +548,7 @@ export component ProfilePage inherits Rectangle {
                 }
                 if root.active == "audio" || root.active == "optional": HorizontalLayout {
                     spacing: 12px;
+                    padding-bottom: 12px;
                     Body {
                         horizontal-stretch: 1;
                         color: Theme.mute;
@@ -488,60 +586,39 @@ export component ProfilePage inherits Rectangle {
                         root.edits-open = true;
                     }
                 }
-                if root.active == "patches" && root.has-official: Title {
+                if root.active == "patches" && root.official.length > 0: Title {
                     text: "Official patches";
                 }
-                if root.active == "patches" && root.has-official: VerticalLayout {
-                    for p[i] in root.patches: VerticalLayout {
-                        if p.official: VerticalLayout {
-                            padding-bottom: 10px;
-                            Panel {
-                                LinkText {
-                                    arrow: true;
-                                    text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
-                                    clicked => {
-                                        root.patch-clicked(i);
-                                    }
-                                }
-                                if p.description != "": Body {
-                                    text: p.description;
-                                }
-                            }
-                        }
+                if root.active == "patches" && root.official.length > 0: LinkGrid {
+                    pairs: root.official;
+                    link: "Open download page";
+                    clicked(i) => {
+                        root.patch-clicked(i);
                     }
                 }
-                if root.active == "patches" && root.has-community: Title {
+                // Community patches on their own need no heading: the line says whose they are.
+                if root.active == "patches" && root.community.length > 0 && root.official.length > 0: Title {
                     text: "Community patches";
                 }
-                if root.active == "patches" && root.has-community: VerticalLayout {
-                    for p[i] in root.patches: VerticalLayout {
-                        if !p.official: VerticalLayout {
-                            padding-bottom: 10px;
-                            Panel {
-                                LinkText {
-                                    arrow: true;
-                                    text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
-                                    clicked => {
-                                        root.patch-clicked(i);
-                                    }
-                                }
-                                if p.description != "": Body {
-                                    text: p.description;
-                                }
-                            }
-                        }
+                if root.active == "patches" && root.community.length > 0: VerticalLayout {
+                    padding-bottom: 12px;
+                    Body {
+                        color: Theme.mute;
+                        text: "Made by the community. You download and install these yourself.";
                     }
                 }
-                if root.active == "sources": VerticalLayout {
-                    spacing: 10px;
-                    for s[i] in root.sources: Panel {
-                        LinkText {
-                            arrow: true;
-                            text: s.title;
-                            clicked => {
-                                root.source-clicked(i);
-                            }
-                        }
+                if root.active == "patches" && root.community.length > 0: LinkGrid {
+                    pairs: root.community;
+                    link: "Open download page";
+                    clicked(i) => {
+                        root.patch-clicked(i);
+                    }
+                }
+                if root.active == "sources": LinkGrid {
+                    pairs: root.sources;
+                    link: "Open page";
+                    clicked(i) => {
+                        root.source-clicked(i);
                     }
                 }
                 if root.active == "checks": Panel {
