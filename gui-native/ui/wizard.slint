@@ -1108,34 +1108,43 @@ export component UninstallReview inherits Rectangle {
                             vertical-stretch: 0;
                             pad-y: 14px;
                             VerticalLayout {
-                                spacing: 8px;
+                                spacing: 14px;
                                 Heading {
                                     text: "These files are removed";
                                 }
                                 for g in root.data.groups: VerticalLayout {
-                                    spacing: 1px;
+                                    spacing: 14px;
                                     Rectangle {
                                         height: 1px;
                                         background: Theme.line;
                                     }
-                                    Text {
-                                        text: g.title;
-                                        color: Theme.text;
-                                        font-size: 13px;
-                                        font-weight: 600;
-                                        wrap: word-wrap;
-                                    }
-                                    Text {
-                                        text: g.path;
-                                        color: Theme.mute;
-                                        font-size: 12px;
-                                        wrap: char-wrap;
-                                    }
-                                    Text {
-                                        text: g.files;
-                                        color: Theme.text;
-                                        font-size: 13px;
-                                        wrap: word-wrap;
+                                    VerticalLayout {
+                                        spacing: 6px;
+                                        Text {
+                                            text: g.title;
+                                            color: Theme.text;
+                                            font-size: 13px;
+                                            font-weight: 600;
+                                            wrap: word-wrap;
+                                        }
+                                        Text {
+                                            text: g.path;
+                                            color: Theme.mute;
+                                            font-size: 12px;
+                                            line-height-factor: 1.115;
+                                            wrap: char-wrap;
+                                        }
+                                        // The names sit further off, under the folder they're in.
+                                        VerticalLayout {
+                                            padding-top: 4px;
+                                            Text {
+                                                text: g.files;
+                                                color: Theme.text;
+                                                font-size: 13px;
+                                                line-height-factor: 1.115;
+                                                wrap: word-wrap;
+                                            }
+                                        }
                                     }
                                 }
                             }
