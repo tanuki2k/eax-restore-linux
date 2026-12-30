@@ -15,7 +15,7 @@
     "gog": {
       "id": 1207659172,
       "delisted": true,
-      "store_details": "The classic 1999 build was delisted in October 2025. It comes with the NewDark engine pre-installed."
+      "store_details": "The classic 1999 build was delisted in October 2025. It comes with the NewDark engine pre-installed. However, it comes with an outdated version of OpenAL Soft. Thus EAX doesn't work out of the box."
     }
   },
   "eax": { "api": "openal", "versions": ["1.0"] },
@@ -55,6 +55,5 @@
       "title": "PCGamingWiki: System Shock 2",
       "url": "https://www.pcgamingwiki.com/wiki/System_Shock_2"
     }
-  ],
-  "notes": "It comes with NewDark pre-installed, which has its own 'Hardware Acceleration' option in the in-game Audio menu. Try that option if EAX doesn't sound right."
+  ]
 }
