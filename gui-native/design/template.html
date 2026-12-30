@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spacewar setup mock-up</title>
+<meta name="claude:search" content="Clickable mock-up of a game profile page and a five-step setup flow for the Spacewar test entry: audio choices, game settings, optional settings, review and install. The profile shows on and off indicators instead of switches.">
+<style>
+@font-face{font-family:Plex;font-weight:400;src:url(__F400__)}
+@font-face{font-family:Plex;font-weight:500;src:url(__F500__)}
+@font-face{font-family:Plex;font-weight:600 700;src:url(__F600__)}
+:root{--bg:#0f1317;--side:#0b0f12;--panel:#161c22;--panel2:#1b232b;--line:#25303a;--line2:#384654;--text:#e4e9ed;--mute:#8b98a5;--brass:#c8a24a;--teal:#3fb8a6;--blue:#6fa8ff;--red:#e0705a;--warn:#d9825b;--on:#1a1405}
+*{box-sizing:border-box}
+body{margin:0;background:#05070a;color:var(--text);font:14px/1.45 Plex,system-ui,sans-serif}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mockbar{display:flex;gap:20px;flex-wrap:wrap;align-items:center;justify-content:center;padding:10px;color:var(--mute);border-bottom:1px dashed var(--line2)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;margin-left:8px}
+.seg button{background:none;border:0;padding:5px 12px}
+.seg button[aria-pressed=true]{background:var(--line2)}
+.stage{padding:24px 0}
+.dialog{width:min(1240px,92vw);height:min(96vh,784px);margin:0 auto;background:var(--bg);border:1px solid var(--line2);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+.body{flex:1;min-height:0;display:flex;gap:16px;padding:24px 24px 0}
+.main{flex:1;min-width:0;overflow:auto;padding:0 4px 24px}
+.main>*+*{margin-top:14px}
+.rail{width:320px;flex:none;align-self:flex-start;max-height:calc(100% - 24px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+h2{font-size:20px;margin:0;font-weight:600}h3{font-size:15px;margin:0 0 4px;font-weight:600}
+p{margin:4px 0}.mute{color:var(--mute)}.small{font-size:13px}
+.hero{display:flex;gap:22px;padding:20px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(rgba(22,28,34,.65),#161c22),url(__HERO__) center/cover}
+.hero img{width:128px;height:192px;border-radius:10px;object-fit:cover}
+.hero h2{font-size:22px}
+.chip{display:inline-block;font-size:12.5px;border:1px solid rgba(224,112,90,.4);color:var(--warn);border-radius:6px;padding:1px 9px;margin-left:10px;vertical-align:3px;font-weight:400}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;margin-top:12px}
+.facts span{display:block;color:var(--mute);font-size:12.5px}.facts b{font-weight:500}
+.status{display:flex;gap:12px;border-radius:10px;padding:16px 20px;border:1px solid rgba(63,184,166,.4);background:rgba(63,184,166,.09)}
+.status.ready{border-color:rgba(200,162,74,.4);background:rgba(200,162,74,.09)}
+.status svg{width:24px;height:24px;color:var(--teal)}.status.ready svg{color:var(--brass)}
+.issue{border-color:rgba(217,130,91,.4);background:rgba(217,130,91,.09)}
+.tabs{display:flex;flex-wrap:wrap;gap:0 22px;border-bottom:1px solid var(--line)}
+.tabs button{display:flex;gap:6px;align-items:center;background:none;border:0;border-bottom:2px solid transparent;padding:10px 0;color:var(--mute);font-weight:500}
+.tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--brass)}
+.setting{display:flex;gap:16px;align-items:flex-start;padding:13px 0;border-top:1px solid var(--line)}
+.setting:first-of-type{border-top:0}
+.setting .what{flex:1;min-width:0}
+.setting .title{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-weight:500}
+.tag{font-size:12px;font-weight:400;border-radius:6px;padding:0 8px;border:1px solid rgba(63,184,166,.4);background:rgba(63,184,166,.09);color:var(--teal)}
+.tag.un{border-color:rgba(217,130,91,.4);background:rgba(217,130,91,.09);color:var(--warn)}
+.tag.lim{border-color:rgba(111,168,255,.4);background:rgba(111,168,255,.09);color:var(--blue)}
+/* state indicator: an icon and a word, deliberately nothing like a switch */
+.state{display:flex;gap:6px;align-items:center;white-space:nowrap;font-weight:500;color:var(--mute)}
+.state.on{color:var(--teal)}
+.state.na{font-weight:400}
+details summary{cursor:pointer;color:var(--mute);margin-top:4px}
+pre{font:12.5px/1.5 ui-monospace,monospace;background:var(--bg);border-radius:8px;padding:10px 12px;margin:6px 0;white-space:pre-wrap}
+.sw{appearance:none;width:38px;height:22px;border-radius:11px;background:var(--line2);position:relative;cursor:pointer;margin:0;flex:none}
+.sw::after{content:"";position:absolute;width:16px;height:16px;border-radius:8px;background:var(--text);top:3px;left:3px}
+.sw:checked{background:var(--brass)}.sw:checked::after{left:19px;background:var(--on)}
+.row{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+select{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;min-width:220px;max-width:45%}
+.rail .line{display:flex;justify-content:space-between;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 0;text-align:left;font-size:13px}
+.rail .line span:last-child{color:var(--mute);text-align:right}
+.rail .line:disabled{cursor:default;color:var(--mute)}
+.btn{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 18px;font-weight:600}
+.btn.go{background:var(--brass);border-color:var(--brass);color:var(--on)}
+.btn.danger{color:var(--warn)}
+.btn:disabled{opacity:.45;cursor:default}
+.wide{width:100%;margin-top:12px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 28px 0}
+.stepper{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 28px 0;margin:0;list-style:none;color:var(--mute)}
+.stepper li{display:flex;align-items:center;gap:8px}
+.stepper li+li::before{content:"";width:24px;height:1px;background:var(--line)}
+.stepper i{font-style:normal;font-size:12px;width:22px;height:22px;border-radius:11px;border:1px solid var(--line);display:grid;place-items:center}
+.stepper .now{color:var(--text)}.stepper .now i{background:var(--brass);border-color:var(--brass);color:var(--on);font-weight:600}
+.stepper .done i{background:rgba(63,184,166,.14);border-color:rgba(63,184,166,.5);color:var(--teal)}
+.foot{display:flex;justify-content:space-between;gap:12px;padding:14px 28px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:12px 0}.bar div{height:100%;background:var(--brass);transition:width .4s}
+@media (max-width:800px){.body{flex-direction:column;overflow:auto;gap:0;padding:16px}.main{overflow:visible;flex:none}.rail{width:100%;max-height:none;flex:none}.dialog{height:auto}.hero img{width:88px;height:132px}.facts{grid-template-columns:1fr}.row{flex-wrap:wrap}select{max-width:none;width:100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.stepline .state.on{color:var(--text)}.stepline .state.on svg{color:var(--teal)}
+.steps{display:grid;gap:10px}.stepline .state{white-space:normal}.stepline .small{padding-left:22px}
+.state.now{color:var(--text)}.state.now svg{color:var(--brass)}.state.warn{color:var(--warn)}
+.spin{animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.success{background:rgba(63,184,166,.09);border:1px solid rgba(63,184,166,.5);border-radius:12px;padding:16px}
+.warnline{color:var(--warn)}
+.dialog{position:relative}.scrim{position:absolute;inset:0;background:#000a;display:grid;place-items:center;padding:16px}
+.ask{max-width:500px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:24px}.ask p{margin:0 0 10px}.actions{display:flex;justify-content:flex-end;gap:8px}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.map{display:block;width:100%;height:auto;margin:6px 0;stroke-width:1.5}
+.map .guide{stroke:var(--line);stroke-dasharray:2 5}.map .ring{stroke:var(--brass);opacity:.45}
+.map .spk{stroke:var(--brass);fill:#c8a24a33}.map .spk.ghost{stroke-dasharray:3 3;fill:none}
+.map .head{stroke:var(--text);fill:var(--panel2)}.map .cup{stroke:var(--brass)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.grid .card{margin:0}.grid .span{grid-column:1/-1}.grid .span dd{text-align:left;flex:1}.grid .span dt{min-width:60px}.grid header{display:flex;justify-content:space-between;align-items:baseline}
+.grid .map{max-width:130px;margin:0 auto}
+.link{background:none;border:0;color:var(--blue);padding:2px 4px}
+dl{margin:6px 0 0}dl div{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-top:1px solid var(--line)}dt{color:var(--mute)}dd{margin:0;text-align:right;overflow-wrap:anywhere}ul{margin:8px 0 0;padding-left:18px}li+li{margin-top:6px}
+.review{font-size:14px}.review .card{margin:0;padding:16px 18px}.review h3{font-size:15px}.review header{display:flex;justify-content:space-between;align-items:baseline}
+.review dl{margin:6px 0 0}.review dl div{padding:6px 0}.review .link{padding:0}
+.review .grid{gap:14px}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"a b g o" "w w g o";grid-template-rows:1fr auto;gap:14px}.cols .a{grid-area:a}.cols .b{grid-area:b}.cols .g{grid-area:g}.cols .o{grid-area:o}.cols>.paths{grid-area:w}.cols>div{display:flex;flex-direction:column;gap:14px}.cols>div>.card{flex:1 0 auto;display:flex;flex-direction:column}
+.spkrow{display:flex;gap:12px;align-items:center}.review .spkrow .map{width:78px;max-width:78px;margin:0;stroke-width:2.5}.spkrow b{font-weight:500}
+@media (max-width:800px){.cols{grid-template-columns:1fr;grid-template-areas:none}.cols>*{grid-area:auto!important}}
+.over{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.over>.card{margin:0}.over>.wide-card{grid-column:1/-1}
+.list dt .state{font-weight:400;color:var(--text)}.list dt .state svg{color:var(--teal)}.list dd{color:var(--mute);min-width:0}
+.files div{display:block}.files dd{text-align:left;margin-bottom:2px}.card .btn.danger{margin-top:12px}
+
+.reviewing .main{padding-bottom:10px}.review{display:flex;flex-direction:column;min-height:100%}
+.review .cols{flex:1}.review .cols dl{flex:1;display:flex;flex-direction:column}.review .cols dl div{flex:0 0 auto;align-items:center}
+.review .spkrow{flex:1;flex-direction:column;justify-content:center;text-align:center;gap:2px}.review .spkrow .map{width:100%;max-width:112px;margin:0 auto;stroke-width:2}.review .cols .card{padding:12px 16px}.review .cols dl div{padding:4px 0}.review .cols dl:empty{display:none}.cols .b>.card{flex:0 0 auto}.cols .b>.card:first-child{flex:1 0 auto}.review .paths dl div{padding:2px 0}
+.cols .o>.card{contain:size;min-height:120px}.review .cols .o dl{overflow:auto;min-height:0}.review .cols .o dl div{flex:0 0 auto}
+.review .paths dl div{justify-content:flex-start;padding:3px 0}.review .paths dt{min-width:110px}.review .paths dd{text-align:left;margin:0}
+.review .paths dl div{padding:2px 0}
+@media (min-height:800px){.cols,.cols>div{gap:10px}.review .cols .card{padding:9px 14px}.review .cols dl{margin-top:3px}}
+@media (max-width:1100px){.review .paths dt{min-width:68px}.review .paths dl div{gap:8px}.review .paths dd{font-size:11.5px}}
+@media (max-height:799px){
+.reviewing .head{padding:8px 20px 0}.reviewing .head h2{font-size:17px}.reviewing .head .btn{padding:4px 14px}
+.reviewing .stepper{padding:6px 20px 0;font-size:12.5px}.reviewing .stepper i{width:18px;height:18px;font-size:11px}
+.reviewing .body{padding:8px 20px 0!important}.reviewing .main{padding-bottom:8px!important}
+.reviewing .foot{padding:8px 20px}.reviewing .foot .btn{padding:5px 16px}
+.review{font-size:12.5px;line-height:1.35}.review .card{padding:8px 12px}.review h3{font-size:13px;margin:0}.review dl{margin-top:2px}.review dl div{padding:2px 0}
+.cols,.cols>div,.review .grid{gap:6px}.review .paths dt{min-width:68px}.review .paths dl div{gap:8px}.review .paths dd{font-size:11.5px}.review .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.review .spkrow .map{max-width:84px;stroke-width:3}.review .cols .card{padding:7px 10px}.review .cols dl div{padding:1px 0}
+}
+.rail.split{background:none;border:0;padding:0;display:flex;flex-direction:column;gap:14px}.rail.split .card{padding:16px 18px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;align-items:start}.two>div{display:flex;flex-direction:column;gap:14px;min-width:0}
+.two .card{padding:14px 16px}.two .row>div{flex:1;min-width:0}.two select{min-width:140px;width:140px;max-width:none}
+.two .row.full{flex-direction:column;align-items:stretch;gap:6px}.two .full select{width:100%}
+.choosing .two{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.choosing .two>div{gap:14px}
+.choosing .two .card{padding:16px 18px}.choosing .two h3{margin:0}.choosing .two .row{padding:9px 0;gap:12px;flex-wrap:nowrap}
+.choosing .two .row.full{gap:8px}.choosing .two .small{font-size:13px}.choosing .two select{padding:7px 10px}
+.choosing .two .full:has(label[for=r7]) .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.choosing .rail{width:310px}.choosing .rail .card{padding:16px 18px}.choosing .rail .map{max-width:170px;margin:0 auto}
+.choosing .main{padding-bottom:16px}.choosing .rail{align-self:stretch;max-height:none;margin-bottom:16px}.choosing .rail .card:last-child{flex:1}
+.choosing .two{height:100%;align-items:stretch}.choosing .two .card{display:flex;flex-direction:column;flex:1 0 auto}
+.choosing .two .card:has(.row+.row){flex-grow:3}.choosing .two .row{flex:1 0 auto}.choosing .two .row.full{justify-content:center}
+@media (max-height:799px){
+.choosing .head{padding:8px 20px 0}.choosing .head h2{font-size:17px}.choosing .head .btn{padding:4px 14px}
+.choosing .stepper{padding:6px 20px 0;font-size:12.5px}.choosing .stepper i{width:18px;height:18px;font-size:11px}
+.choosing .body{padding:8px 20px 0!important;gap:10px}.choosing .main{padding-bottom:6px}.choosing .rail{margin-bottom:6px}.choosing .foot{padding:8px 20px}.choosing .foot .btn{padding:5px 16px}
+.choosing{font-size:13px;line-height:1.35}.choosing .two{gap:8px}.choosing .two>div{gap:6px}.choosing .two .card{padding:6px 10px}.choosing .two .row{padding:3px 0;gap:6px}
+.choosing .two .small{font-size:11.5px}.choosing .two select{padding:2px 4px;min-width:112px;width:112px;font-size:12.5px}.choosing .two .full select{width:100%}
+.choosing .rail{width:240px}.choosing .rail .card{padding:8px 12px}.choosing .rail .map{max-width:130px}.choosing .rail .small{font-size:11.5px}.choosing .rail h3{font-size:13px}
+}
+@media (max-width:800px){.choosing .two{grid-template-columns:1fr}.choosing .rail{width:100%}}
+.lead{margin:0 0 12px}.lead .link{padding:0;margin-left:6px;font:inherit;vertical-align:baseline}
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.picks>.setting{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px 18px}.picks>.setting p{margin:6px 0 0}
+.others{margin-top:14px}.others .picks{margin-top:10px}
+@media (max-height:799px){.lead{margin-bottom:8px}.picks{gap:10px}.picks>.setting{padding:10px 14px}}
+@media (max-width:800px){.picks{grid-template-columns:1fr}}
+.installing .stepline{border-top:1px solid var(--line);padding:3px 0}
+.installing .steps,.finish .steps{gap:0}.installing .stepline .small{padding-left:22px}
+.finish{display:flex;flex-direction:column;gap:14px}.finish summary{margin:0;color:var(--text);font-weight:600}.finish details[open] summary{margin-bottom:10px}
+.finish h3{margin:0 0 10px}.finish ul{margin:0;padding-left:18px}.finish li{margin:0 0 10px;overflow-wrap:anywhere}
+.foot>span{height:38px}.foot a.btn{color:var(--text);text-decoration:none}
+@media (max-height:799px){.installing{padding:8px 14px}.installing p{margin:0}.installing .bar{margin:6px 0}.installing .stepline{padding:1px 0;font-size:13px}.installing .small{font-size:11.5px;line-height:1.3}
+.finish .success,.finish .card{padding:12px 14px}}
+@media (max-width:800px){}
+.running .head h2{line-height:38px}.running .main{display:flex;flex-direction:column;padding-bottom:10px}.running .main>.installing{flex:1 0 auto}
+@media (max-height:799px){.running .head{padding:8px 20px 0}.running .head h2{font-size:17px;line-height:28px}.running .stepper{padding:6px 20px 0;font-size:12.5px}.running .stepper i{width:18px;height:18px;font-size:11px}.running .body{padding:8px 20px 0!important}.running .foot{padding:8px 20px}.running .foot>span{height:30px}.running .foot .btn{padding:5px 16px}}
+.rail .where{text-align:center;display:flex;flex-direction:column}
+.choosing .two .pick{justify-content:flex-start;gap:12px;cursor:pointer}.pick input{accent-color:var(--brass);width:16px;height:16px;flex:none;margin:0}.pick span{display:block}
+.review .spkrow .map{flex:1 1 0;height:0;min-height:80px;width:100%;max-width:none;margin:0}
+@media (max-height:799px){.review .spkrow .map{min-height:56px;max-width:none}}
+@media (max-width:1279px){.review{min-height:0}.cols{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"a b" "g o" "w w";grid-template-rows:auto}.review .spkrow .map{min-height:130px}}
+@media (max-width:800px){.cols{grid-template-columns:1fr;grid-template-areas:none}}
+.facts-card{display:flex;flex-direction:column}.facts-card h3{display:flex;align-items:center;gap:10px}.facts-card .chip{margin:0;font-weight:400}
+.choosing .rail .facts-card dl{margin:8px 0 0;flex:1;display:flex;flex-direction:column}.facts-card dl div{flex:1 0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:4px 0}.facts-card dt{color:var(--mute)}.facts-card dd{margin:0;text-align:right}
+@media (max-height:799px){.choosing .rail .facts-card dl{margin-top:2px}.facts-card dl div{padding:0;font-size:11.5px}.facts-card .chip{font-size:10.5px}}
+.rail.split>.card:first-child{text-align:center}.choosing .rail .card{display:flex;flex-direction:column}.choosing .rail .card:first-child{flex:0 0 auto}
+@media (max-width:800px){.choosing .rail{width:100%}}
+.choosing .rail.split>.card:first-child{flex:0 0 285px;padding:10px 14px 8px}
+.choosing .rail.split>.card:first-child .map{flex:1 1 0;height:0;min-height:0;width:100%;max-width:none;margin:0 0 4px}
+.choosing .rail.split>.card:first-child p{margin:0}
+@media (max-height:799px){.choosing .rail.split>.card:first-child{flex-basis:237px;padding:6px 10px 5px}}
+.rail .map .guide{stroke:var(--mute);stroke-width:2;stroke-dasharray:4 6;opacity:.75}.rail .map .ring{opacity:.7}
+.map .person{stroke-width:1px}.review .spkrow .map .person{stroke-width:2px}
+.choosing .rail.split>.card:first-child .map{flex:none;height:203px}.choosing .rail.split>.card:first-child p:first-of-type{margin-top:auto}
+@media (max-height:799px){.choosing .rail.split>.card:first-child .map{height:154px}}
+.profile .main{display:flex;flex-direction:column;gap:10px;padding-bottom:0}.profile .main>*{flex:none}
+.hero.top{gap:22px;padding:20px;align-items:flex-start}.hero.top img{width:120px;height:180px}.hero.top .who{flex:1;min-width:0;display:block}.who p{margin:4px 0 0;max-width:52ch}.who .when{color:var(--mute)}
+.act{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:170px;text-align:center}.act p{margin:0}.act .btn.go{padding:11px 18px}
+.pro a{color:var(--blue)}.profile .tabs button{padding:6px 0}.profile:not(#_){padding-top:12px}.tabs button.tech{font-weight:400;font-size:13px;opacity:.75}.tabs button.tech[aria-selected=true]{opacity:1}.tabs button.first{margin-left:auto}
+.profile .scroll>.pro{flex:1 0 auto;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:12px}
+.pro-main{display:flex;flex-direction:column;gap:12px}.pro .card{padding:12px 18px}.pro h3{margin:0}.pro h4{margin:0;font-size:13.5px}.pro ul{list-style:none;margin:0;padding:0}
+.pro header{display:flex;align-items:baseline;gap:8px}.pro header .link,.pro header b{margin-left:auto}
+.pro .issue>div{margin-top:8px}.pro .issue p{margin:0;color:var(--mute)}
+.pro .adds{flex:1}.addgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}.addgrid section{border-top:1px solid var(--line);padding:6px 0 2px;margin-top:6px}
+.addgrid li{display:flex;justify-content:space-between;gap:10px;margin-top:4px}.addgrid small{display:block;color:var(--mute);font-size:12px}
+.copies{display:flex;flex-direction:column}.pro .copies ul{flex:1;display:flex;flex-direction:column;margin-top:8px}.copies li{flex:1 0 auto;border-top:1px solid var(--line);padding:9px 0}.copies p{margin:3px 0 0;font-size:13px;color:var(--mute)}.copies p.bad{color:var(--warn)}
+.copies li b{font-weight:500}.copies b.good{color:var(--teal)}.copies b.fair{color:var(--brass)}.copies b.poor{color:var(--warn)}
+@media (max-width:800px){.profile .scroll>.pro,.addgrid{grid-template-columns:1fr}.hero.top{flex-wrap:wrap}.tabs button.first{margin-left:0}}
+@media (max-height:799px){.profile{padding-top:8px!important;font-size:13px;line-height:1.35}.profile .main{gap:8px}.act{gap:4px}.act .btn.go{padding:6px 18px}.profile .tabs button{padding:3px 0}.pro,.pro-main{gap:8px!important}.pro .card{padding:8px 12px}.pro .issue>div{margin-top:3px}.addgrid section{padding:4px 0;margin-top:4px}.addgrid li{margin-top:1px}.addgrid small{font-size:11px}.copies li{padding:4px 0}.copies p{font-size:11.5px;margin-top:1px}}
+.switch{display:inline-flex;margin-top:8px;border:1px solid var(--line2);border-radius:8px;overflow:hidden}.switch button{background:none;border:0;padding:4px 14px;color:var(--mute);font-weight:500}.switch button+button{border-left:1px solid var(--line2)}.switch button[aria-pressed=true]{background:var(--panel2);color:var(--text)}
+b.good{color:var(--teal)}b.fair{color:var(--brass)}.copies .swap{padding:0}
+.library h2{margin:0 0 12px}.library ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}.tile{display:block;width:100%;background:none;border:1px solid transparent;border-radius:10px;padding:6px;text-align:left;color:inherit}button.tile:hover,button.tile:focus-visible{border-color:var(--brass);background:var(--panel)}.tile img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;display:block}.tile span{display:block;margin-top:6px;font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile small{display:block;color:var(--mute);min-height:1.35em}
+@media (max-height:799px){.switch{margin-top:3px}.switch button{padding:1px 10px}}
+.library li{margin:0}
+@media (max-height:799px){.profile .main{gap:6px}.pro .card{padding:6px 12px}}
+.picks>.setting{position:relative}.picks details[open] summary{margin-bottom:0}
+.live{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;flex:none}
+.profile .others .picks>.setting{opacity:.55}.profile .others .picks>.setting:hover,.profile .others .picks>.setting:focus-within{opacity:1}
+.pin{position:sticky;top:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;gap:10px}
+@media (max-height:799px){.pin{gap:6px}}
+.profile .main{overflow:hidden}.profile .main>.scroll{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}.profile .scroll>*{flex:none}
+.pin{position:static}
+.hero.top .who{display:flex;flex-direction:column;gap:12px}.who .name{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.who .name h2{margin:0;font-size:22px;font-weight:600}.who .switch{margin:0}
+.who .facts{margin:0;gap:12px 24px;font-size:14px;line-height:1.3}.who .facts b{font-weight:500}.who .note{display:inline;color:var(--mute);font-size:14px}
+.hero.top .act{align-self:center}.copies .lede{margin:8px 0;font-size:13px}
+.picks.patches>.setting .what{display:flex;flex-direction:column;align-self:stretch}.patches .what p:last-child{margin-top:auto;padding-top:8px}.patches a{color:var(--blue)}
+.patches .title,.patches .what p{overflow-wrap:anywhere}
+.profile .scroll{gap:10px}.profile .scroll>.status{padding:10px 18px;align-items:center}.profile .status h3{margin:0;font-size:15px}
+.pro>.about{grid-column:1/-1}.about p{margin:2px 0 0}.about dl{margin:8px 0 0}.about dl div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;border-top:1px solid var(--line);padding:8px 0}.about dt{color:var(--mute)}.about dd{margin:0;max-width:80ch}.about dd span{display:block}
+@media (max-width:800px){.about dl div{grid-template-columns:1fr;gap:2px}}
+.pro .about dd{text-align:left}
+.ov{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1 0 auto;align-content:stretch;grid-template-rows:auto 1fr}
+.ov>.card{padding:12px 16px}.ov h3{margin:0;font-size:15px}.ov h4{margin:0;font-size:13.5px}.ov ul{list-style:none;margin:0;padding:0}.ov li{margin:0}.ov a{color:var(--blue)}
+.ov header{display:flex;align-items:baseline;gap:8px}.ov header .link,.ov header b{margin-left:auto}
+.ov .state-line{align-items:center;gap:10px;padding:0 0 8px;border-bottom:1px solid var(--line)}.state-line svg{width:24px;height:24px;color:var(--teal);flex:none}.state-line.ready svg{color:var(--brass)}.state-line .link{padding:0}
+.ov .sub{margin-top:8px;color:var(--warn)}.ov .bug{margin-top:6px}.ov .bug p{margin:0;color:var(--mute);font-size:13px}
+.ov .adds{display:flex;flex-direction:column}.ov .addgrid{flex:1;gap:0 20px;margin-top:4px}.ov .addgrid section{padding:6px 0 0;margin-top:4px}.ov .addgrid li{margin-top:2px;font-size:13px}
+.ov>.game{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:22px}
+.story p{margin:6px 0 0;font-size:13.5px}.story .small{font-size:12.5px}.story{display:flex;flex-direction:column}.story .from{margin-top:auto;padding-top:8px}
+.ov .copies{display:flex;flex-direction:column}.ov .copies ul{margin-top:4px;flex:1;display:flex;flex-direction:column}.ov .copies li{flex:1 0 auto;border-top:1px solid var(--line);padding:5px 0}.ov .copies p{margin:1px 0 0;font-size:12.5px;color:var(--mute)}.ov .copies p.bad{color:var(--warn)}.copies li b{font-weight:500}
+@media (max-width:800px){.ov,.ov>.game,.ov .addgrid{grid-template-columns:1fr}}
+.state-line>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}.ov .state-line{padding-bottom:6px}.state-line svg{width:20px;height:20px}
+.ov>.card{padding:10px 16px}.ov .sub{margin-top:6px}.ov .bug{margin-top:4px}.ov .copies li{padding:3px 0}.ov .copies p{line-height:1.35}.ov .copies ul{margin-top:2px}.profile .scroll{gap:8px}.ov{gap:8px}.ov .addgrid section{padding-top:4px;margin-top:3px}
+.ov .bug{margin-top:2px}.ov .sub{margin-top:5px}
+.ov>.card{padding:8px 16px}
+.ov>.now{display:flex;flex-direction:column;gap:8px}.ov .now>.card{padding:8px 16px}.ov .now>.issue{flex:1}
+.ov .now>.state-line{display:flex;align-items:center;gap:10px;border-bottom-width:1px;padding:8px 16px}.ov .now>.state-line.ok{border-color:rgba(63,184,166,.4);background:rgba(63,184,166,.09)}.ov .now>.state-line.ready{border-color:rgba(200,162,74,.4);background:rgba(200,162,74,.09)}
+.ov .now>.issue{border-color:rgba(217,130,91,.4);background:rgba(217,130,91,.09)}.ov .issue .sub{margin-top:0}
+.profile .scroll>.ov{flex:1 0 auto}
+.profile .ov{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
+.ov>.state-line{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:7px 16px}.ov>.state-line.ok{border-color:rgba(63,184,166,.4);background:rgba(63,184,166,.09)}.ov>.state-line.ready{border-color:rgba(200,162,74,.4);background:rgba(200,162,74,.09)}
+.ov>.issue{border-color:rgba(217,130,91,.4);background:rgba(217,130,91,.09)}.ov>.issue .bug{margin-top:8px}
+.ov>.adds h3{font-size:17px}.ov .addgrid li>span{font-weight:500}.ov .addgrid small{font-weight:400;line-height:1.3}
+.ov>.game{background:none}.ov>.game h3{font-size:13.5px;color:var(--mute)}
+@media (max-width:800px){.profile .ov{grid-template-columns:1fr;grid-template-rows:none}}
+.profile .ov .addgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:0 14px;align-content:start}.ov .addgrid section{margin-top:8px;padding-top:8px}.ov .addgrid header .link{font-size:12px;padding:0}.ov .addgrid li{margin-top:6px;flex-wrap:wrap;gap:2px 8px}
+@media (max-width:1279px){.profile .ov .addgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ov .addgrid li{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px}.ov .addgrid li>span:not(.state){display:contents}.ov .addgrid li small{grid-column:1/-1}.ov .addgrid li>.state{grid-column:2;grid-row:1;align-self:start;font-size:12px}
+.story .from{padding-top:4px}.story p{margin-top:4px}.ov .addgrid li>.state{gap:4px;white-space:nowrap}
+.profile .ov{row-gap:6px}.profile .scroll{gap:6px}.ov>.state-line{padding:5px 16px}.ov>.adds{padding-bottom:4px}
+.ov>.about-top h3{font-size:17px}.ov>.about-top h4{margin:8px 0 0;font-size:12.5px;color:var(--mute);font-weight:500}.ov>.about-top p{margin-top:2px}.ov>.about-top .story{display:block;max-width:78ch}.ov>.about-top .from{padding-top:4px}
+.profile .ov>.game{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);background:var(--panel)}.ov>.game h3{color:var(--text);font-size:15px}
+@media (max-width:800px){.profile .ov>.game{grid-template-columns:1fr}}
+.ov>.about-top p{line-height:1.35;margin-top:1px}.ov>.about-top h4{margin-top:4px}.ov>.about-top .story{max-width:100ch;position:relative}.ov>.about-top .from{position:absolute;top:0;right:0;margin:0;padding:0}.ov>.game{padding-bottom:4px}.ov>.game .addgrid li{margin-top:4px}
+.profile .ov>.state-line{padding:16px 20px}
+.profile .ov>.game{grid-template-columns:minmax(0,1fr)}
+.profile .ov>section.card,.profile .ov>.state-line{padding:16px 20px}.profile .ov{gap:10px}.profile .scroll{gap:10px}
+.profile .ov .addgrid section{margin-top:4px;padding-top:6px}.ov>.game .addgrid li{margin-top:2px}
+.ov>.about-top .from{position:static;padding-top:4px}
+.profile .ov>.game{grid-column:1}.ov>.spk-card{display:flex;flex-direction:column;text-align:center;min-width:0}.ov>.spk-card .map{flex:1 1 0;height:0;min-height:100px;width:100%;max-width:none;margin:0}.ov>.spk-card p{margin:2px 0 0}
+.ov .addgrid header .link{white-space:nowrap}.profile .ov>.side{grid-column:2;grid-row:2/4;display:flex;flex-direction:column;gap:10px;min-height:0}.profile .ov .side>.card{padding:16px 20px;margin:0}.ov .side>.issue{border-color:rgba(217,130,91,.4);background:rgba(217,130,91,.09)}.ov .side>.issue h4{margin-top:0}.ov .side>.issue .bug{margin-top:8px}.ov .side>.issue .bug p{margin:0;color:var(--mute);font-size:13px}.profile .ov>.about-top{grid-column:1;grid-row:2}.profile .ov>.game{grid-column:1;grid-row:3}.ov .side>.spk-card{flex:1;display:flex;flex-direction:column;text-align:center}.ov .side>.spk-card .map{flex:1 1 0;height:0;width:100%;max-width:none;margin:0}.ov .side>.spk-card p{margin:2px 0 0}.ov>.spk-card .map{min-height:80px}
+@media (max-width:800px){.profile .ov>section,.profile .ov>.side{grid-column:1;grid-row:auto}.ov .side>.spk-card{flex:none;height:280px}}
+@media (min-width:1280px){.profile .ov .addgrid{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,1.15fr) minmax(0,1.2fr)}}
+.ov .addgrid li small{line-height:1.2}
+.profile .ov .addgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:800px){.profile .ov .addgrid{grid-template-columns:1fr}}
+.body.profile.profile{padding:24px!important}.body.profile .main{padding:0}
+@media (max-height:799px){.body.profile.profile{padding:16px!important}}
+.ov>.about-top p:has(+.from){display:inline}.ov>.about-top p.from{display:inline;margin-left:10px}
+.body.profile .main>.scroll{margin-top:0}.profile .ov .addgrid section{margin-top:2px;padding-top:4px}
+.ov .now-list{columns:3;column-gap:28px;margin:8px 0 0}.ov .now-list>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;margin:0;border-bottom:1px solid var(--line);break-inside:avoid;font-size:13px}.ov .now-list dt{color:var(--text);white-space:nowrap}.ov .now-list dd{margin:0;color:var(--mute);text-align:right}
+@media (max-width:800px){.ov .now-list{columns:1}}
+.ov .now-list{margin-top:4px}.ov .now-list>div{padding:1px 0;line-height:17px}
+@media (min-width:801px){.ov .now-list{columns:auto;display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,auto);grid-template-columns:repeat(3,auto);column-gap:20px;align-content:start}}
+.edits-link{display:block;padding:6px 0 0}.edits-link span{margin-left:6px;font-size:12px}
+#sheet{width:min(560px,92vw);max-height:min(80vh,640px);padding:0;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--text)}
+#sheet[open]{display:flex}#sheet::backdrop{background:#000a}
+#sheet .sheet{display:flex;flex-direction:column;min-height:0;width:100%}
+#sheet header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:16px 20px;border-bottom:1px solid var(--line)}
+#sheet h3{margin:0;font-size:17px}#sheet p{margin:2px 0 0;color:var(--mute);font-size:12.5px;line-height:1.45}
+#sheet .files{overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+#sheet section{flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#sheet h4{margin:0;padding:10px 14px 0;font-size:13.5px}#sheet section p{padding:0 14px 10px}
+#sheet pre{margin:0;padding:10px 14px;background:var(--bg);border:0;border-radius:0;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+#sheet .sec{color:var(--mute)}#sheet del{color:var(--warn)}#sheet .gone{color:var(--mute);font-size:11.5px;margin-left:8px}
+.hero.plain{background:var(--panel)}.hero b.mute{color:var(--mute)}
+.profile .ov>.state-line{display:flex;align-items:center;gap:12px;border-bottom-width:1px}.state-line .said{display:block;flex:1;min-width:0}.state-line .said p{margin:2px 0 0;color:var(--mute)}.state-line .said ol{margin:4px 0 0;padding-left:20px}.state-line .said h4{margin:6px 0 0}
+.state-line .mark{width:20px;flex:none;text-align:center;font-size:18px;font-weight:700}
+.profile .ov>.tone-ready{border-color:rgba(63,184,166,.4);background:rgba(63,184,166,.09)}.tone-ready .mark{color:var(--teal)}
+.profile .ov>.tone-catch{border-color:rgba(200,162,74,.4);background:rgba(200,162,74,.09)}.tone-catch .mark{color:var(--brass)}
+.profile .ov>.tone-warn{border-color:rgba(217,130,91,.4);background:rgba(217,130,91,.09)}.tone-warn .mark{color:var(--warn)}
+.profile .ov>.tone-blocked{border-color:rgba(224,112,90,.4);background:rgba(224,112,90,.09)}.tone-blocked .mark{color:#e0705a}
+.profile .ov>.tone-none{border-color:var(--line2);background:var(--panel)}.tone-none .mark{color:var(--mute)}
+.profile .ov .state-line .btn{margin:-6px 0;padding:3px 12px;flex:none}
+.switch[hidden]{display:none}.state-line .said.short{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}.state-line .said.short p{margin:0}
+.profile .ov>.state-line{height:56px;box-sizing:border-box;overflow:hidden}
+.ov .state-line .said{display:flex;flex-wrap:nowrap;align-items:baseline;gap:12px;min-width:0}.ov .state-line h3{white-space:nowrap}.ov .state-line .said p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#sheet .said p{font-size:13.5px;color:var(--text);margin:0}#sheet .said ol{margin:0;padding-left:20px;line-height:1.6}#sheet .said li+li{margin-top:6px}#sheet .said h4{padding:0}
+.ov header.inst{display:flex;align-items:baseline;gap:12px}.ov .inst span{font-size:13px}
+@media (min-width:801px){.profile .ov{grid-template-rows:auto 1fr auto}.profile .ov>.game{height:170px;box-sizing:border-box;overflow:hidden}}
+.ov .now-list>div{min-width:0}.ov .now-list dd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ov .now-list>.na{opacity:.45}
+.ov .now-list>div{font-size:12.5px}@media (min-width:801px){.ov .now-list{column-gap:16px}}
+@media (min-width:801px){
+.profile .ov{grid-template-rows:auto auto 1fr}
+.profile .ov>.about-top{grid-column:1;grid-row:2}.profile .ov>.about-top.alone{grid-row:2/4}
+.profile .ov>.side{grid-column:1;grid-row:3;display:flex;flex-direction:column}.ov .side>.issue{flex:1}.ov .side:empty{display:none}
+.profile .ov>.game{grid-column:2;grid-row:2/4;height:auto}
+.profile .ov .now-list{display:block;columns:auto;margin-top:8px}.ov .now-list>div{font-size:13px;line-height:19px;padding:2px 0}
+.ov header.inst{flex-wrap:wrap;gap:2px 10px}}
+@media (min-width:801px){.profile .ov .now-list>div{line-height:18px;padding:1px 0}}
+.hero b.poor{color:var(--warn)}
+.ov>.about-top,.ov>.game,.ov>.side{align-self:start}.ov .side>.issue{flex:none}.ov .side>.issue .link{padding:6px 0 0}.ov>.about-top .story h4:first-child{margin-top:0}
+.profile .ov .state-line .mark{width:24px;height:24px;box-sizing:border-box;display:grid;place-items:center;border:1.5px solid currentColor;border-radius:50%;font-size:13px;line-height:1}
+.profile .ov>.about-top{display:flex;flex-direction:column;gap:10px;min-width:0}
+.profile .ov>.about-top>.card{padding:12px 20px;margin:0}.ov>.about-top>.card h4{margin:0}.ov>.about-top>.card p{display:block;margin:3px 0 0;line-height:1.4;max-width:100ch}
+@media (min-width:801px){.profile .ov>.about-top{display:grid;grid-template-columns:1fr 1fr;align-content:start}.ov>.about-top>.card:first-child,.ov>.about-top>.card:nth-child(2):last-child{grid-column:1/-1}}
+.ov .side>.issue .link{padding-top:2px}
+@media (min-width:801px){
+.profile .ov.thin>.about-top{grid-column:1/-1;grid-row:2}.profile .ov.thin>.side{display:none}.profile .ov.thin>.game{grid-column:1/-1;grid-row:3;padding:16px 20px 18px}
+.profile .ov.thin .now-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:36px}
+.profile .ov.thin .now-list>div{padding:7px 0;line-height:20px}}
+@media (min-width:1280px){.cols.no-g,.cols.no-o{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"a b o" "w w o"}.cols.no-o{grid-template-areas:"a b g" "w w g"}.cols.no-g.no-o{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"a b" "w w"}}
+@media (min-width:801px) and (max-width:1279px){.cols.no-g{grid-template-areas:"a b" "o o" "w w"}.cols.no-o{grid-template-areas:"a b" "g g" "w w"}.cols.no-g.no-o{grid-template-areas:"a b" "w w"}}
+.ungrid{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;align-items:start}.ungrid>div{display:flex;flex-direction:column;gap:10px;min-width:0}.ungrid .card{margin:0;padding:14px 18px;min-width:0}.ungrid h3{margin:0 0 8px;font-size:15px}
+.ungroup{border-top:1px solid var(--line);padding:8px 0}.ungroup h4{margin:0;font-size:13px}.ungroup p{margin:1px 0 0;font-size:13px}.ungroup .path{color:var(--mute);font-size:12px;overflow-wrap:anywhere}
+.unopt{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.unopt small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}.ungrid section p{margin-bottom:0}
+@media (max-width:800px){.ungrid{grid-template-columns:1fr}}
+.choosing .rail.split>.card:first-child{flex:1 1 0;min-height:0}.choosing .rail.split>.card:first-child .map{flex:1 1 0;height:0;min-height:0}.choosing .rail.split>.facts-card{flex:none}
+@media (min-width:801px) and (max-width:1279px){
+.review .cols,.review .cols.no-g,.review .cols.no-o{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"a b g" "a b o" "w w w";grid-template-rows:auto auto auto;gap:6px}
+.review .cols.no-g{grid-template-areas:"a b o" "a b o" "w w w"}.review .cols.no-o{grid-template-areas:"a b g" "a b g" "w w w"}
+.review .cols.no-g.no-o{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"a b" "w w";grid-template-rows:auto auto}
+.review .cols .spkrow .map{min-height:56px}.review .cols .o>.card{contain:none;min-height:0}
+.review .cols .paths dl{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}}
+@media (min-width:801px) and (max-width:1279px){.review .cols .spkrow .map{min-height:104px}.review .cols .paths dl div:last-child{grid-column:2;grid-row:1}.review .cols .paths dl div:not(:last-child){grid-column:1}}
+@media (min-width:801px) and (max-height:799px),(min-width:801px) and (max-width:1199px){
+.body.profile.profile{padding:12px!important}
+
+
+
+.profile .tabs button{padding:2px 0}
+.profile .ov{gap:6px;grid-template-columns:1.7fr 1.1fr}
+.profile .ov>.state-line{height:40px;min-height:0;padding:0 14px}.profile .ov .state-line .mark{width:20px;height:20px;font-size:11px}.profile .ov .state-line h3{font-size:13.5px}.profile .ov .state-line .btn{padding:2px 10px}
+.profile .ov>.about-top{gap:6px}.profile .ov>.about-top>.card{padding:6px 12px}.profile .ov>.about-top>.card h4{font-size:11.5px}.profile .ov>.about-top>.card p{font-size:12px;line-height:16px;margin-top:1px}
+.profile .ov>.side>.card{padding:7px 12px}.ov .side>.issue h4{margin:0}.ov .side>.issue .bug{margin-top:3px;font-size:12px;line-height:16px}.ov .side>.issue .bug p{font-size:11.5px;line-height:15px}.ov .side>.issue .link{padding-top:0}
+.profile .ov>.game{padding:7px 12px 6px}.profile .ov>.game h3{font-size:13.5px}.ov header.inst span{font-size:11.5px}.profile .ov .now-list{margin-top:3px}.profile .ov .now-list>div{font-size:12px;line-height:17px;padding:1px 0}
+.profile .ov.thin .now-list>div{padding:3px 0}.profile .ov.thin>.game{padding:8px 14px}
+}
+@media (min-width:801px) and (max-height:799px),(min-width:801px) and (max-width:1199px){.profile .ov:not(.thin) .now-list>div{padding:0;line-height:18px}}
+@media (min-width:801px) and (max-height:799px),(min-width:801px) and (max-width:1199px){.profile .ov>.game{padding-bottom:4px}}
+@media (min-width:801px) and (max-height:799px),(min-width:801px) and (max-width:1199px){.profile .ov>.about-top>.card{padding:5px 12px}}
+@media (min-width:801px) and (max-height:799px),(min-width:801px) and (max-width:1199px){.profile .ov .now-list{margin-top:1px}}
+.stepper li>button{display:contents;font:inherit;color:inherit;cursor:pointer}.stepper li>button:hover{text-decoration:underline}
+.stepper li>button:focus-visible i{outline:2px solid var(--blue);outline-offset:2px}
+.foot .btn.go:disabled{background:var(--panel2);border-color:var(--line2);color:var(--mute);opacity:1;cursor:default}
+/* toggle: profile without "Your install" */
+#app.noinstall .profile .ov>.game,#app.noinstall .ov>.game{display:none}
+@media (min-width:801px){#app.noinstall .ov>.about-top,#app.noinstall .ov.thin>.about-top{grid-column:1/-1;grid-row:2}#app.noinstall .ov>.side{grid-column:1/-1;grid-row:3}}
+@media (min-width:801px){
+#app .profile .ov.bottom{grid-template-rows:auto auto auto auto;align-content:start}
+#app .profile .ov.bottom>.about-top{grid-column:1/-1;grid-row:2}#app .profile .ov.bottom>.side{grid-column:1/-1;grid-row:3}
+#app .profile .ov.bottom>.game{grid-column:1/-1;grid-row:4;height:auto;padding:12px 20px 12px}
+#app .profile .ov.bottom .now-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:36px;margin-top:6px}
+#app .profile .ov.bottom .now-list>div{padding:3px 0;line-height:18px}}
+@media (min-width:801px) and (max-height:799px),(min-width:801px) and (max-width:1199px){#app .profile .ov.bottom>.game{padding:7px 12px 5px}#app .profile .ov.bottom .now-list>div{padding:0}}
+#app .profile .ov.nocard>.game,#app .ov.nocard>.game{display:none}
+@media (min-width:801px){#app .ov.nocard>.about-top{grid-column:1/-1;grid-row:2}#app .ov.nocard>.side{grid-column:1/-1;grid-row:3}}
+/* what needs doing comes right after the status; the reading follows */
+@media (min-width:801px){#app#app .profile .ov>.side{grid-row:2}#app#app .profile .ov>.about-top{grid-row:3}#app#app .profile .ov>.about-top.alone{grid-row:2/4}}
+.poster{position:relative;flex:none;width:120px;height:180px;border-radius:10px;overflow:hidden}
+.poster>img{display:block;width:100%!important;height:100%!important;object-fit:cover}
+.poster>.via,.poster>.rate,.poster>.star,.poster>.change{position:absolute;background:rgba(11,14,17,.82);color:var(--text);border:0;font:inherit;line-height:1}
+.poster>.via{left:10px;top:10px;height:28px;display:flex;align-items:center;padding:0 10px;border-radius:8px;font-size:12.5px}
+.poster>.rate{right:10px;bottom:10px;width:32px;height:32px;border-radius:8px;display:grid;place-items:center}
+.poster>.rate svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.poster>.star{right:10px;top:10px;width:28px;height:28px;border-radius:8px;font-size:15px;color:var(--mute);opacity:0;cursor:pointer;transition:opacity .16s}
+.poster>.change{left:50%;top:calc(80% - 32px);transform:translateX(-50%);height:32px;padding:0 14px;white-space:nowrap;border:1px solid var(--line2);border-radius:16px;font-size:12.5px;font-weight:500;opacity:0;cursor:pointer;transition:opacity .16s}
+.poster:hover>.star,.poster:hover>.change,.poster>.star.on,.poster>button:focus-visible{opacity:1}.poster>.star.on{color:var(--brass)}
+.hero.top.onecol{display:grid;grid-template-columns:auto 1fr;column-gap:22px;row-gap:14px;align-content:start}
+.hero.top.onecol>.poster{grid-column:1;grid-row:1/3}.hero.top.onecol>.who{grid-column:2;grid-row:1}
+.hero.top.onecol>.act{grid-column:2;grid-row:2;display:flex;flex-direction:row;justify-content:flex-start;align-self:start;width:auto}
+.hero.top.onecol>.act .btn{width:170px;flex:none;margin:0}
+#app.choosing .two select{width:210px}#app.choosing .two .full select{width:100%}
+@media (max-width:1339px){#app.choosing .two{grid-template-columns:minmax(0,1fr);height:auto;align-content:start}#app.choosing .two>div{display:contents}#app.choosing .two .card{flex:none}#app.choosing .two .row{flex:none;padding:6px 0}}
+@media (min-width:801px) and (max-width:1199px){#app .profile .ov{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+@media (max-width:1339px){#app.choosing .two{gap:6px}#app.choosing .two .card{padding:7px 14px}#app.choosing .two .row{padding:2px 0}#app.choosing .two .row.full{gap:4px}#app.choosing .two select{padding:3px 8px}#app.choosing .two .small{font-size:12px;line-height:15px}}
+@media (min-width:801px) and (max-width:1199px){#app .profile .ov.bottom .now-list,#app .profile .ov.thin .now-list{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(7,auto)}}
+@media (min-width:1340px) and (min-height:800px){#app#app.choosing .two:has(#log) .card{padding-top:11px;padding-bottom:11px}#app#app.choosing .two:has(#log) .row{padding-top:5px;padding-bottom:5px}}
+#app.choosing .two label[for=r11],#app.choosing .two label[for=log]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style></head><body>
+<div class="mockbar" id="mockbar"></div>
+<div class="stage"><div class="dialog" id="app" role="dialog" aria-label="Spacewar"></div></div>
+<script>
+// Data: data/games/spacewar.json (Steam copy, AppID 480). Rows and wording: core/src/panel/mod.rs.
+const ICON={patches:"M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3.5 2.8 3.5 5.5",ok:"M12 3a9 9 0 100 18 9 9 0 000-18zM8 12.5l3 3 5-6",info:"M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5",
+off:"M12 4a8 8 0 100 16 8 8 0 000-16z",na:"M6 12h12",audio:"M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+optional:"M12 3a9 9 0 100 18 9 9 0 000-18zM12 8v8M8 12h8",sources:"M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.6 1.6M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.6-1.6",
+checks:"M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4",files:"M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"};
+const ico=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
+
+const SPEAKERS=["Headphones, with 3D positioning","Headphones, without 3D positioning","Stereo speakers","Headphones or speakers, automatic","Pro Logic surround sound","4.0 surround sound","5.1 surround sound","6.1 surround sound","7.1 surround sound"];
+const ROWS=[ // [section, name, options, help per option]
+["Audio engine","Audio engine",["OpenAL Soft","DSOAL with OpenAL Soft"],["For a game that plays its sound through OpenAL.","For a game that plays its sound through DirectSound3D."]],
+["Audio engine","OpenAL Soft build",["Latest"],["Uses the newest OpenAL Soft build."]],
+["Audio engine","Architecture",["32-bit","64-bit"],["The game's .exe is 32-bit, and 64-bit files would crash it without an error.","The game's .exe is 64-bit, and 32-bit files would crash it without an error."]],
+["Audio engine","Profile's sound values",["Use them","Leave them out"],["The game's profile sets reverb boost = 6, general sources = 256, general frequency = 48000, general default-reverb = GenericHall, general resampler = Cubic in alsoft.ini.","The game's profile sets reverb boost = 6, general sources = 256, general frequency = 48000, general default-reverb = GenericHall, general resampler = Cubic in alsoft.ini."]],
+["Runtimes","VC++ runtime",["Skip","Install it"],["Some builds need Microsoft's VC++ runtime; most games run without it.","Installs Microsoft's VC++ 2022 runtime into the prefix."]],
+["Runtimes","EAX Unified",["Install it","Skip"],["The game's profile says it needs Creative's EAX Unified.","Leaves it out, so the game may play without EAX."]],
+["Runtimes","DirectMusic",["Install it","Skip"],["Installs Microsoft's DirectMusic into the prefix. It stays there after an uninstall.","Some games play their music through Microsoft's DirectMusic, and are silent without it; most run without it."]],
+["Speakers","Speakers",SPEAKERS,["Sounds come from all around you, including above and below.","Plain stereo for headphones.","Two speakers in front of you.","The sound engine works out which of the two you're listening on.","Stereo that a receiver or soundbar decodes into surround.","Front left and right, rear left and right.","Front left, centre and right, two surrounds and a subwoofer.","5.1 plus a rear centre speaker.","5.1 plus rear left and right speakers."]],
+["Compatibility tweaks","COM routing",["Off","On"],["Most games load DirectSound straight from its file.","For a game that asks Windows for DirectSound by name instead of loading the file."]],
+["Compatibility tweaks","Max sources",["Default","256"],["Leaves sources and frequency out of alsoft.ini, so OpenAL Soft uses its own defaults.","Sets sources = 256 and frequency = 48000 in alsoft.ini, so the game can play up to 256 sounds at once."]],
+["Compatibility tweaks","CPU thread limit",["On","Off"],["The game sees 8 CPU threads. Its profile says it crashes or hangs on more.","The game sees all of this PC's CPU threads."]],
+["DLL override","DLL override",["Steam's launch options","The prefix's registry","I'll set it myself"],["Adds WINEDLLOVERRIDES to the game's launch options in Steam.","Sets the override in the game's Wine prefix.","Shows the line to add yourself."]]];
+
+const S=(title,reason,file,lines,o={})=>({title,reason,file,lines,verified:true,...o});
+let GAME=[
+ S("Enable EAX","Automatically enables EAX in Spacewar's configuration. The game has no in-game option for this.","SpacewarAudio.ini","[Audio]\nUseEAX = 1\nEAXVersion = 3",{more:[["SpacewarSound.cfg","[Sound]\nUseEAX = 1"],["system.reg","[Software\\Wow6432Node\\Valve\\Spacewar]\nUseEAX = 1"]]}),
+ S("Enable stereo sound","Sets Spacewar's mixer to stereo sound.","SpacewarUser.ltx","snd_mode = 2\nsnd_eax = true\nsnd_old_mixer = false\n-snd_debug",{speakers:[2,3],limit:"Only for stereo",store:"steam"}),
+ S("Enable 5.1 surround sound","Sets Spacewar's mixer to 5.1 surround sound.","SpacewarSave.dat","0x10 = 6\n32 = 1",{speakers:[6],limit:"Only for 5.1 surround",store:"gog",verified:false}),
+ S("Enable headphones","Sets Spacewar's mixer to headphones.","SpacewarAutoexec.cfg","s_speakers = headphones",{speakers:[0,1],limit:"Only for headphones"}),
+ S("Enable Pro Logic surround sound","Sets Spacewar's mixer to Pro Logic surround sound.","SpacewarKeys.txt","SpeakerMode = ProLogic",{speakers:[4],limit:"Only for Pro Logic",follow:"Don't forget to set your AV receiver or Soundbar to Dolby Pro Logic."}),
+ S("Enable 4.0 surround sound","Sets Spacewar's mixer to 4.0 surround sound.","SpacewarQuoted.txt","speakers = 4",{speakers:[5],limit:"Only for 4.0 surround"}),
+ S("Enable 7.1 surround sound","Sets Spacewar's mixer to 7.1 surround sound.","SpacewarProfile.gdb","Surround71 = 1",{speakers:[7,8],limit:"Only for 7.1 or 6.1 surround"})];
+let OPT=[
+ S("Fix low-res textures","Spacewar can't detect how much memory modern graphics cards have, so it loads its lowest-resolution textures.","SpacewarPrefs.gas","[texture]\nquality = high"),
+ S("Raise sound quality","Spacewar mixes its sound at a low quality unless its profile says otherwise.","SpacewarText.dat","0000803f = HighQuality\n0000803f+46 = 1",{verified:false}),
+ S("Fix blurry text","Spacewar limits how sharply it draws its smaller text, so menu and HUD text looks blurry at high resolutions.","SpacewarSound.cfg","[Text]\nSharpness = 2",{verified:false,follow:"Set the game's text size to Large in its video options."})];
+
+const COPY={
+ steam:{store:"Steam",launcher:"Steam",id:"480",compat:"Verified",tone:"good",engine:0,audio:"OpenAL",wine:"Proton",
+  game:"~/.steam/steam/steamapps/common/Spacewar",pfx:"~/.steam/steam/steamapps/compatdata/480/pfx",dll:"Steam's launch options",
+  issues:[["Some menus in the Steam copy of Spacewar have no music until the game has been restarted once.", "Right-click Spacewar in Steam and open Properties. Under Game Versions & Betas, pick the spacewar_legacy branch and let Steam download it."]],
+  patch:["Steam widescreen fix","Adds widescreen support to the Steam copy of Spacewar."]},
+ gog:{store:"GOG",launcher:"Heroic",id:"1900000001",compat:"Playable",tone:"fair",engine:1,audio:"DirectSound3D",wine:"Wine",
+  game:"~/Games/Heroic/Spacewar",pfx:"~/Games/Heroic/Prefixes/default/Spacewar",dll:"Heroic's settings",
+  issues:[["The GOG copy of Spacewar plays its footsteps a little too quietly with EAX on.", "The version to go back to is 1.0b · 2019-05-29.<br>In Heroic, open Spacewar, then Settings, Game info and Manage Installation, and pick version 1.0b."]],
+  patch:["GOG footstep volume fix","Raises the footstep volume in the GOG copy of Spacewar."]}};
+const ABOUT={"description": "Spacewar is a singleplayer and multiplayer top-down space combat game that Valve ships with the Steamworks SDK, kept here only for testing.", "notes": "This is a test profile built on Steam's Spacewar sample app. It sets every field the database has, so the editor, the build and the game page can be tried against one complete game. Most of its values are made up.", "stores": {"steam": "Spacewar is the free sample app Valve gives developers to test Steam features. Most of this entry is made up.", "gog": "GOG sells Spacewar together with its two expansions, Spacewar: Night Shift and Spacewar: Last Light."}};
+// Profiles other than Spacewar, built from their data/games files (Steam copy of each).
+const DATA=__MORE__;
+const LOOK={ss2:{cover:"__COVERSS2__",compat:"Verified",tone:"good",audio:"OpenAL",engine:0,released:"11 August 1999"},
+  hl:{cover:"__COVERHL__",compat:"Unsupported",tone:"poor",audio:"DirectSound3D",engine:1,released:"19 November 1998"},
+  sparse:{cover:"__COVER2__",compat:"Unknown",tone:"mute",audio:"DirectSound3D",engine:1,released:"17 September 2009"},
+  ds9:{cover:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22300%22%20height%3D%22450%22%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22.4%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%2327414a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2316222a%22/%3E%3C/linearGradient%3E%3Crect%20width%3D%22300%22%20height%3D%22450%22%20fill%3D%22url%28%23g%29%22/%3E%3C/svg%3E",compat:"Playable",tone:"fair",audio:"DirectSound3D (Miles)",engine:1,released:"November 2000"}};
+for(const [k,g] of Object.entries(DATA)){const st=g.stores.steam||g.stores.non_store, disc=!g.stores.steam;
+  COPY[k]={...LOOK[k],store:"Steam",launcher:"Steam",id:String(st.id),wine:"Proton",game:`~/.steam/steam/steamapps/common/${g.name.replace(" (1999)","")}`,pfx:`~/.steam/steam/steamapps/compatdata/${st.id}/pfx`,dll:"Steam's launch options",
+    issues:st.problem?[[st.problem,st.rollback_steps||""]]:g.eax.problem?[[g.eax.problem,g.eax.fix||""]]:[],patches:[...(st.official_patches||[]).map(p=>({title:p.title,description:`Official patch, version ${p.version}.`,url:p.url})),...(st.patches||g.patches||[])],patch:["",""],st};
+  if(disc)Object.assign(COPY[k],{store:"Retail",launcher:"Heroic",id:"–",wine:"Wine",game:"~/Games/Heroic/Deep Space Nine The Fallen",pfx:"~/Games/Heroic/Prefixes/default/Deep Space Nine The Fallen",dll:"Heroic's environment settings"});}
+const delisted=()=>!sparse()||C().st.delisted;
+const sparse=()=>ui.copy in DATA, G=()=>DATA[ui.copy], NAME=()=>sparse()?G().name.replace(" (1999)",""):"Spacewar";
+// a profile's settings in the shape the cards use
+const fromProfile=list=>(list||[]).map(x=>{const files=Object.entries(x.changes).map(([f,v])=>[f,Object.entries(v).map(([k,val])=>`${k} = ${val}`).join("\n")]);return S(x.title,x.reason,files[0][0],files[0][1],{verified:!!x.verified,more:files.slice(1)})});
+const C=()=>COPY[ui.copy];
+function setCopy(k){
+  ui.saved[ui.copy]=ui.installed; ui.copy=k;
+  GAME=k in DATA?fromProfile(DATA[k].game_config?.audio_settings):ALL_GAME.filter(x=>!x.store||x.store==k); OPT=k in DATA?fromProfile(DATA[k].game_config?.optional_settings):ALL_OPT.filter(x=>!x.store||x.store==k);
+  ROWS[11][2][0]=C().dll; HINT[11][0]=`Added to ${C().dll}.`.replace("to Steam's launch options","to Steam's launch options");
+  ui.installed=ui.saved[k]||null; ui.draft=ui.installed?clone(ui.installed):fresh();
+}
+const LEVEL=["Basic","Full"], logText=d=>d.log?"On, "+LEVEL[d.level||0]:"Off";
+const logChanged=()=>!!ui.installed&&logText(ui.installed)!=logText(ui.draft);
+const fresh=()=>({log:false,level:0,c:ROWS.map((r,i)=>i==0?C().engine:0),game:{},opt:{}});
+const clone=o=>JSON.parse(JSON.stringify(o));
+const ALL_GAME=GAME, ALL_OPT=[OPT[0],OPT[1],S("Remove intro videos","Spacewar plays three intro videos every time it starts, and the GOG copy has no option to skip them.","SpacewarAutoexec.cfg","com_skipintro = 1",{store:"gog"}),OPT[2]];
+GAME=ALL_GAME.filter(x=>x.store!="gog"); OPT=ALL_OPT.filter(x=>x.store!="gog");
+const SPK=ROWS.findIndex(r=>r[1]=="Speakers");
+let ui={copy:"steam",saved:{},view:"profile",tab:"overview",step:0,unverified:true,at:0,steps:[],installed:null,draft:{c:ROWS.map(()=>0),game:{},opt:{}}},timer;
+
+const fits=(s,d)=>!s.speakers||s.speakers.includes(d.c[SPK]);
+const offered=s=>ui.unverified||s.verified;
+const gameOn=(s,d)=>fits(s,d)&&(d.game[s.title]??true);   // a new install starts game settings on
+const optOn=(s,d)=>offered(s)&&!!d.opt[s.title];           // and optional ones off
+const HAVE={"OpenAL Soft build":["Keep the installed one","Keeps the OpenAL Soft that is in the game now."],"EAX Unified":["Already there","The prefix already has Creative's EAX Unified."],"DirectMusic":["Already there","The prefix already has Microsoft's DirectMusic."]};
+const have=i=>ui.installed&&ui.installed.c[i]==0?HAVE[ROWS[i][1]]:null;
+const hidden=i=>(ui.installed||sparse())&&ROWS[i][1]=="Profile's sound values";   // only offered on a new install
+const val=(d,i)=>d.c[i]==0&&have(i)?have(i)[0]:ROWS[i][2][d.c[i]];
+// What the installed game has, as opposed to what an install would do.
+const WORD={"OpenAL Soft build":["Latest"],"VC++ runtime":["Not installed","Installed"],"EAX Unified":["Installed","Not installed"],"DirectMusic":["Installed","Not installed"],"Profile's sound values":["In use","Left out"]};
+const has=(d,i)=>WORD[ROWS[i][1]]?.[d.c[i]]??ROWS[i][2][d.c[i]];
+const onList=d=>({game:GAME.filter(s=>gameOn(s,d)),opt:OPT.filter(s=>optOn(s,d))});
+function changes(){
+  const a=ui.installed,b=ui.draft,out=[[],[],[]];
+  ROWS.forEach((r,i)=>{if(a.c[i]!=b.c[i])out[0].push([r[1],`${val(a,i)} to ${val(b,i)}`])});
+  GAME.forEach(s=>{if(gameOn(s,a)!=gameOn(s,b))out[1].push([s.title,gameOn(s,b)?"Turns on":"Turns off"])});
+  OPT.forEach(s=>{if(optOn(s,a)!=optOn(s,b))out[2].push([s.title,optOn(s,b)?"Turns on":"Turns off"])});
+  return out;
+}
+
+const tags=s=>`<span class="tag ${s.verified?"":"un"}">${s.verified?"Verified":"Unverified"}</span>${s.limit?`<span class="tag lim">${s.limit}</span>`:""}`;
+const state=(kind,word)=>`<span class="state ${kind=="ok"?"on":kind=="na"?"na":""}">${ico(kind)}${word}</span>`;
+const setting=(s,right)=>`<div class="setting"><div class="what"><div class="title">${s.title}${tags(s)}</div><p class="mute">${s.reason}</p>${s.follow?`<p>Before you play: ${s.follow}</p>`:""}<button class="link edits-link" data-edits="${s.title}" aria-haspopup="dialog">What it edits <span class="mute">${files(s).length==1?"1 file":files(s).length+" files"}</span></button></div>${right}</div>`;
+// Where each file lives, from the profile's game_config.files.
+const EXE="Game folder, next to Spacewar.exe", DOCS="Documents/Spacewar in the Wine prefix";
+const WHERE={"SpacewarAudio.ini":[`${EXE}, and ${DOCS}. Both are changed.`,"Created if it's missing."],
+ "SpacewarPrefs.gas":["AppData/Spacewar in the Wine prefix","Skipped if it's missing."],
+ "SpacewarAutoexec.cfg":["Base in the game folder, or Local AppData/Spacewar in the Wine prefix"],
+ "SpacewarUser.ltx":["Public Documents/Spacewar in the Wine prefix"],
+ "SpacewarProfile.gdb":[DOCS], "system.reg":["The Wine prefix's registry"]};
+const files=s=>[[s.file,s.lines],...s.more||[]];
+// Written by the install rather than edited, so uninstall deletes it.
+const ALSOFT={title:"OpenAL Soft settings",file:"alsoft.ini",note:"1 file. Uninstall removes it.",lines:"[reverb]\nboost = 6\n[general]\nsources = 256\nfrequency = 48000\ndefault-reverb = GenericHall\nresampler = Cubic"};
+function sheet(){
+  let d=document.getElementById("sheet");
+  if(!d){d=document.body.appendChild(document.createElement("dialog"));d.id="sheet";d.setAttribute("aria-labelledby","sheet-h");d.addEventListener("click",e=>{if(e.target==d||e.target.closest("[data-close]"))d.close()})}
+  return d;
+}
+// A status with more than one short line keeps the card's height and says the rest here.
+function showStatus(){
+  const b=statusBox(),d=sheet();
+  d.innerHTML=`<div class="sheet"><header><div><h3 id="sheet-h">${b.title}</h3></div><button class="btn" data-close autofocus>Close</button></header>
+   <div class="files said">${b.text.map(t=>`<p>${t}</p>`).join("")}${b.steps.length?`<ol>${b.steps.map(t=>`<li>${t}</li>`).join("")}</ol>`:""}${b.extra?`<h4>Additional steps</h4><p>${b.extra}</p>`:""}</div></div>`;
+  d.showModal();
+}
+document.addEventListener("click",e=>{if(e.target.closest("[data-status]"))showStatus()});
+function showEdits(title){
+  const s=[...GAME,...OPT,...ALL_GAME,...ALL_OPT,ALSOFT].find(x=>x.title==title), list=files(s);
+  const line=l=>l.startsWith("-")?`<del>${l.slice(1)}</del> <span class="gone">removed</span>`:l.startsWith("[")?`<span class="sec">${l}</span>`:l;
+  const d=sheet();
+  d.innerHTML=`<div class="sheet"><header><div><h3 id="sheet-h">${s.title}</h3><p>${s.note||(list.length==1?"1 file. Uninstall puts it back.":list.length+" files. Uninstall puts them back.")}</p></div><button class="btn" data-close autofocus>Close</button></header>
+   <div class="files">${list.map(([f,l])=>{const [where,missing]=WHERE[f]||[sparse()?`Game folder, next to ${G().exe||"the game's .exe"}`:EXE,sparse()&&G().game_config?.files[f]?.if_missing=="skip"?"Skipped if it's missing.":""];return `<section><h4>${f}</h4><p>${where}${missing?`<br>${missing}`:""}</p><pre>${l.split("\n").map(line).join("\n")}</pre></section>`}).join("")}</div></div>`;
+  d.showModal();
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-edits]");if(b)showEdits(b.dataset.edits)});
+
+// What the profile shows in place of a switch.
+function indicator(s,list){
+  const i=ui.installed;
+  if(!i) return state("off","Off");
+  if(!fits(s,i)) return state("na","Not for your speakers");
+  if(!offered(s)) return state("na","Not offered");
+  const on=(list=="game"?gameOn:optOn)(s,i);
+  return `<label class="live">${on?"On":"Off"}${sw("live-"+list,s,on)}</label>`;
+}
+const EXTRAS=[3,5,6];
+const extraOn=(d,row)=>d.c[row]==0;   // first option is "use" or "install" on all three
+function extra(title,reason,row,more=""){
+  const i=ui.installed, on=i&&extraOn(i,row);
+  return `<div class="setting"><div class="what"><div class="title">${title}${row==3?'<span class="tag">Verified</span>':""}</div><p class="mute">${reason}</p>${more}</div>${on?state("ok","On"):state("off","Off")}</div>`;
+}
+const count=(list,arr)=>{const i=ui.installed;if(!i)return"None on yet";const x=list=="game"?EXTRAS:[];return `${arr.filter(s=>(list=="game"?gameOn:optOn)(s,i)).length+x.filter(r=>extraOn(i,r)).length} of ${arr.length+x.length} on`};
+
+function tabBody(){
+  switch(ui.tab){
+  case"audio":{const i=ui.installed,near=GAME.filter(x=>!i||fits(x,i)),far=GAME.filter(x=>i&&!fits(x,i)),card=x=>setting(x,indicator(x,"game"));
+    return `<p class="mute lead">${count("game",GAME)}. ${i?"Switches take effect straight away.":"You choose these when you restore EAX."}</p><div class="picks">${near.map(card).join("")}
+   ${sparse()?"":extra("OpenAL Soft settings","The values Spacewar's profile sets in alsoft.ini.",3,`<button class="link edits-link" data-edits="OpenAL Soft settings" aria-haspopup="dialog">What it edits <span class="mute">1 file</span></button>`)}${extra("EAX Unified","Put Creative's EAX Unified into a game's prefix, for a game that looks for Creative's eax.dll.",5)}${extra("DirectMusic","Put Microsoft's DirectMusic into a game's prefix, for a game whose music is silent without it.",6)}</div>${far.length?`<details class="others" data-k="prof-nomatch"><summary>${far.length} settings are for other speakers</summary><div class="picks">${far.map(card).join("")}</div></details>`:""}`;}
+  case"optional":return `<p class="mute lead">${count("opt",OPT)}. Extras that don't affect EAX.${ui.installed?" Switches take effect straight away.":""}</p><div class="picks">${OPT.map(s=>setting(s,indicator(s,"opt"))).join("")}</div>`;
+  case"sources":{const card=([t,u])=>`<div class="setting"><div class="what"><div class="title">${t||u}</div>${t?`<p class="mute">${u}</p>`:""}<p><a href="${u}" target="_blank" rel="noopener" aria-label="Open ${t||u}">Open page</a></p></div></div>`;
+    return `<p class="mute lead">This profile comes from the compatibility database, which uses these sources.</p><div class="picks patches">${(sparse()?G().sources.map(x=>[x.title,x.url]):[["","https://example.com/spacewar/wiki"],["Spacewar on the example wiki","https://example.com/spacewar/eax"]]).map(card).join("")}</div>`;}
+  case"checks":{const game=C().game, pfx=C().pfx;
+    const checks=[["Exe",NAME()+".exe"],["Location",game],["Store",C().store],["ID",C().id],["Audio",C().audio+" (profile)"],["Arch","32-bit"],["Prefix",pfx],["Wine",C().wine]];
+    return `<div class="card"><h3>Checks</h3><p class="mute small">8 checks passed</p><dl class="list">${checks.map(([l,v])=>`<div><dt>${state("ok",l)}</dt><dd>${v.replace(/\//g,"/<wbr>")}</dd></div>`).join("")}</dl></div>`}
+  case"files":{const game=C().game, pfx=C().pfx;
+    return `<div class="card"><h3>Files</h3><dl class="list files">${[["Game folder",game],["Wine prefix",pfx]].map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join("")}</dl><button class="btn danger" disabled title="Not part of this mock-up">Delete prefix</button></div>`}
+  case"patches":{const card=([t,d])=>`<div class="setting"><div class="what"><div class="title">${t}</div>${d?`<p class="mute">${d}</p>`:""}<p><a href="https://example.com/spacewar" target="_blank" rel="noopener" aria-label="Open the download page for ${t}">Open download page</a></p></div></div>`;
+    return `<p class="mute lead">Made by the community. You download and install these yourself.</p><div class="picks patches">${(sparse()?C().patches.map(p=>[p.title,p.description||""]):[C().patch,["Spacewar community patch","Fixes many of Spacewar's bugs and adds widescreen support."],["Spacewar high-resolution textures",""]]).map(card).join("")}</div>`;}
+  default: return overview();
+  }
+}
+
+const STATUSES=[["auto","As it is"],["ready","Ready to install"],["catch","Ready, with a catch"],["skipped","A setting will be skipped"],["check","Check this first"],["unfinished","Launcher not set up"],["noprefix","Game never run"],["linux","Linux version installed"],["rollback","Needs rolling back"],["blocked","Not ready"],["installed","EAX is set up"],["unsupported","No EAX to restore"],["notpc","Not on this PC"],["error","Check failed"],["checking","Checking"]];
+const SPARSE_NO=["skipped","rollback"];   // MDK2 has no config files or older build to go back to
+const STOPPED=["noprefix","linux","rollback","blocked","unsupported","notpc","error","checking"];
+function statusBox(){
+  const n=NAME(),L=C().launcher;
+  let k=ui.status||"auto";
+  if(k=="auto") k=ui.installed?"installed":C().compat=="Unsupported"?"unsupported":C().compat=="Playable"?"catch":"ready";
+  const box=(tone,mark,title,o={})=>({k,tone,mark,title,text:[],steps:[],...o});
+  const stop=(title,o)=>box("blocked","✕",title,{recheck:true,...o});
+  switch(k){
+    case"ready":return box("ready","✓","Ready to install",{text:["Everything the install needs was found."],recheck:true,checks:true});
+    case"catch":return sparse()&&C().issues[0]?box("catch","!","Ready to install, with a catch",{recheck:true}):box("catch","!","Ready to install, with a catch",{text:[sparse()?`An example problem, since ${n}'s profile has none.`:C().store=="GOG"?C().issues[0][0]:"Some menus in the Steam copy of Spacewar have no music until the game has been restarted once."],recheck:true,says:true});
+    case"skipped":return box("warn","!","You can install, but one setting will be skipped",{text:["Spacewar hasn't created SpacewarPrefs.gas yet, so “Fix low-res textures” will be skipped.","Launch the game at least once, close it, then check again."],recheck:true});
+    case"check":return box("warn","!","You can install, but check this first",{text:["The game is on an NTFS drive, which Linux handles less well than its own drives."],recheck:true});
+    case"unfinished":return box("catch","!",`Files installed, but ${L} isn't set up yet`,{text:[`The EAX files are already in ${n}'s folder. Restore EAX to set up ${L} too.`],recheck:true});
+    case"noprefix":return stop(`Run ${n} once before installing`,{text:[`${n} doesn't have a Wine prefix yet.`,"Please launch the game at least once, close it, and check again."]});
+    case"linux":return stop("Switch to the Windows version before installing",{text:[`${n} is installed as its Linux version, and EAX can only be restored on the Windows version.`],steps:C().store=="GOG"?[`Uninstall ${n} in ${L}.`,"Install it again with Windows as the platform."]:sparse()?[`Right-click ${n} in Steam and open Properties.`,'Under Compatibility, tick "Force the use of a specific Steam Play compatibility tool".',"Pick a Proton version and let Steam download it."]:[`Right-click ${n} in Steam and open Properties.`,'Under Compatibility, tick "Force the use of a specific Steam Play compatibility tool" and pick a Proton version.',"Under Game Versions & Betas, pick the 'spacewar_legacy' branch and let Steam download it."]});
+    case"rollback":return stop(`Roll ${n} back before installing`,{text:[`The current build of ${n} has no EAX, because an update removed it.`+(C().store=="GOG"?" The version to go back to is 1.0b · 2019-05-29.":"")],steps:[C().issues[0][1].split("<br>").pop(),"Then check again."],says:true});
+    case"blocked":return stop(`${n} isn't ready to install`,{text:[`${n}.exe wasn't found in the game's folder.`]});
+    case"installed":return box("ready","✓","EAX is set up",{text:[ui.installed&&ui.installed.c[0]?"DSOAL and OpenAL Soft are installed.":"OpenAL Soft is installed."]});
+    case"unsupported":return box("none","–","No EAX to restore",{text:[sparse()?C().issues[0]?.[0]||`${n} has no EAX, so there's nothing to install.`:"This disc copy of Spacewar is a version that never had EAX."],extra:sparse()?C().issues[0]?.[1]||"":"Use the 1.0b build of Spacewar, which has the underwater reverb at the right level.",says:true});
+    case"notpc":return box("none","–","Not on this PC",{text:[`Install ${n} in Steam, or on GOG through Heroic, Irori, Lutris, Bottles or Faugus, to set up EAX here.`]});
+    case"error":return box("blocked","✕","Couldn't check this game",{text:["The game's folder couldn't be read."],recheck:true});
+    default:return box("none","…",`Checking ${n}…`);
+  }
+}
+function statusCard(){
+  const b=statusBox(), short=b.text.length==1&&b.text[0].length<=95&&!b.steps.length&&!b.extra, more=!short&&b.k!="unsupported";
+  return `<section class="card state-line tone-${b.tone}" role="status"><span class="mark" aria-hidden="true">${b.mark}</span><div class="said"><h3>${b.title}</h3>${short?`<p title="${b.text[0]}">${b.text[0]}</p>`:""}</div>${b.checks?`<button class="link" data-a="tab" data-v="checks">8 checks passed</button>`:""}${more&&b.text.length?`<button class="btn" data-status aria-haspopup="dialog">${b.steps.length?"Show steps":"Details"}</button>`:""}${b.recheck?`<button class="btn">Check again</button>`:""}</section>`;
+}
+
+// The Overview: the state of the copy you're showing, what the app adds to it, then the game and its copies.
+function overview(){
+    const i=ui.installed,k=ui.copy;
+  const mark=(x,list)=>i&&(list=="game"?gameOn:optOn)(x,i)?state("ok","On"):state("off","Off");
+  const item=(t,right="",note="")=>`<li><span>${t}${note?`<small>${note}</small>`:""}</span>${right}</li>`;
+  const group=(title,tab,items)=>`<section><header><h4>${title}</h4>${tab?`<button class="link" data-a="tab" data-v="${tab}" aria-label="See all ${title.toLowerCase()}">See all</button>`:""}</header><ul>${items}</ul></section>`;
+  const link=t=>item(`<a href="https://example.com/spacewar" target="_blank" rel="noopener">${t}</a>`);
+  const spk=i&&GAME.filter(x=>x.speakers).find(x=>gameOn(x,i));
+  const thin=sparse()&&statusBox().k!="unsupported"&&!(C().issues.length&&!statusBox().says)&&!C().st.store_details&&!C().st.delisted&&!G().notes;
+  return `<div class="ov${thin?" thin":""}${statusBox().k=="unsupported"?" nocard":""}">
+   ${statusCard()}
+   <div class="about-top${statusBox().k=="unsupported"||C().issues.length&&!statusBox().says?"":" alone"}">${[["Description",sparse()?G().description:ABOUT.description],
+     ["Store details",[sparse()?C().st.store_details:ABOUT.stores[k],!sparse()||C().st.delisted?`Delisted from ${C().store}, but existing owners keep access.`:""].filter(Boolean).join(" ")],
+     ["Notes",sparse()?G().notes:ABOUT.notes]].filter(x=>x[1]).map(([t,v])=>`<section class="card"><h4>${t}</h4><p>${v}</p></section>`).join("")}</div>
+   
+   <section class="card game"><div class="adds"><header class="inst"><h3>Your install</h3><span class="mute">What Restore EAX will use</span></header><dl class="now-list">${[...ROWS.map((r,n)=>[r[1],ui.installed?has(ui.installed,n):val(ui.draft||fresh(),n)]),...[["Game settings","game"],["Optional","opt"]].map(([t,list])=>[t,onList(ui.installed||ui.draft||fresh())[list].length+" on"])].map(([t,v])=>C().compat=="Unsupported"||sparse()&&(t=="Profile's sound values"||t=="Game settings"&&!GAME.length||t=="Optional"&&!OPT.length)?`<div class="na"><dt>${t}</dt><dd>–</dd></div>`:`<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl></div></section><div class="side">${statusBox().k=="unsupported"?`<section class="card issue"><h4 class="sub">Why there's no EAX</h4><div class="bug"><b>${statusBox().text[0]}</b>${statusBox().extra?`<p>${statusBox().extra}</p>`:""}</div>${C().patches?.length||!sparse()?`<button class="link" data-a="tab" data-v="patches">See the community patches</button>`:""}</section>`:C().issues.length&&!statusBox().says?`<section class="card issue"><h4 class="sub">Known issue in your ${C().store=="Retail"?"retail":C().store} copy</h4>${C().issues.map(([p,f])=>`<div class="bug"><b>${p}</b><p>${f}</p></div>`).join("")}</section>`:""}</div></div>`;
+}
+
+function rail(wizard){
+  const d=wizard?ui.draft:ui.installed;
+  const line=(t,v,step,key)=>`<button class="line" ${wizard?`data-a="step" data-v="${step}"`:"disabled"}><span>${t}</span><span>${v}</span></button>`;
+  const rows=ROWS.map((r,i)=>line(r[1],!d?"–":wizard?val(d,i):has(d,i),0,"r")).join("");
+  const n=d?onList(d):null;
+  return `<aside class="rail"><h3>${wizard?"Your install":ui.installed?"What's enabled":"Not set up yet"}</h3><p class="mute small">${wizard?"Nothing changes until you review it.":ui.installed?"What this game has now":"Restore EAX to choose what goes in."}</p>
+  ${rows}${line("Game settings",n?n.game.length+" on":"–",1,"g")}${line("Optional",n?n.opt.length+" on":"–",2,"o")}
+  ${wizard?"":ui.installed?`<button class="btn go wide" data-a="start">Change setup</button><button class="btn danger wide" data-a="uninstall">Uninstall</button>`:`<button class="btn go wide" data-a="start">Restore EAX</button>`}</aside>`;
+}
+
+// Top-down map of where the sound comes from. Angles in degrees, 0 is straight ahead.
+function speakerMap(k,tight){
+  const at=(a,r)=>[150+r*Math.sin(a*Math.PI/180),140-r*Math.cos(a*Math.PI/180)];
+  const box=(a,dashed)=>{const [x,y]=at(a,105);return `<path class="spk${dashed?" ghost":""}" d="M-15 -7h30v14h-30zM-7 7l-4 7h22l-4 -7" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a+180}) scale(1 -1) rotate(180)"/>`};
+  const L=[[],[],[-30,30],[-30,30],[-30,30],[-45,45,-135,135],[0,-30,30,-110,110],[0,-30,30,-110,110,180],[0,-30,30,-90,90,-150,150]][k];
+  const ghost=k==3?L:k==4?[-135,135]:[];
+  const phones=k<2||k==3;
+  const waves=k==0?`<circle class="ring" cx="150" cy="140" r="105"/><ellipse class="ring" cx="150" cy="140" rx="105" ry="37"/><ellipse class="ring" cx="150" cy="140" rx="37" ry="105"/>`:"";
+  return `<svg class="map" viewBox="${tight?"24 14 254 252":"0 0 300 280"}" role="img" aria-label="${SPEAKERS[k]}">
+   ${tight&&k<2?"":`<circle class="guide" cx="150" cy="140" r="105"/>`}${waves}
+   ${[...L,...(k==4?ghost:[])].map(a=>box(a,ghost.includes(a))).join("")}
+   ${k==6||k==7||k==8?`<circle class="spk" cx="262" cy="30" r="13"/><circle class="spk" cx="262" cy="30" r="5"/>`:""}
+   <g class="person" transform="translate(150 140) scale(1.5) translate(-150 -140)">${phones?"":`<path class="head ear" d="M130 133c-9 -3 -9 17 0 14M170 133c9 -3 9 17 0 14"/>`}<path class="head skull" d="M150 108l-7 12a21 21 0 1 0 14 0z"/>
+   ${phones?`<path class="cup" d="M126 140a24 24 0 0 1 48 0M122 134h8v20h-8zM170 134h8v20h-8z"/>`:""}</g></svg>`;
+}
+// Settings chosen in this setup, with what happens to their lines.
+const HINT=[
+ ["For games that use OpenAL.","For games that use DirectSound3D."],["The newest build."],
+ ["Matches the game's .exe.","Crashes this 32-bit game."],["Adds them to alsoft.ini.","Leaves them out of alsoft.ini."],
+ ["Most games run without it.","Installs VC++ 2022 in the prefix."],["This game's profile asks for it.","The game may play without EAX."],
+ ["Stays after you uninstall.","Some game music may be silent."],null,
+ ["Most games don't need it.","Finds DirectSound by name."],["OpenAL Soft's own limit.","Up to 256 sounds at once."],
+ ["Shows the game 8 CPU threads.","The game sees every CPU thread."],
+ ["Added to Steam's launch options.","Set in the game's Wine prefix.","Shows you the line to add."]];
+const HAVE_HINT={1:"Keeps what's in the game now.",5:"Already in the prefix.",6:"Already in the prefix."};
+const LIB=__LIB__;
+function library(){
+  const cards=[...LIB.map(([n,src])=>({n,src})),{n:"Spacewar",src:"__COVER__",two:true}].sort((a,b)=>a.n.localeCompare(b.n));
+  return `<div class="body library"><div class="main"><h2>Library</h2><ul>${cards.map(g=>`<li><${g.two?'button data-a="jump" data-v="profile"':"div"} class="tile"><img src="${g.src}" alt=""><span>${g.n}</span><small>${g.two?"Steam and Heroic":""}</small></${g.two?"button":"div"}></li>`).join("")}</ul></div></div>`;
+}
+function profile(){
+  const on=ui.installed;
+  const tabs=[["overview","Overview","info"],["audio","Game settings","audio",GAME.length+3],["optional","Optional","optional",OPT.length],["patches","Patches","patches",3],["sources","Sources","sources",2,1],["checks","Checks","checks",8,1],["files","Files","files",0,1]];
+  if(sparse()){const n={audio:GAME.length,optional:OPT.length,patches:C().patches.length,sources:G().sources.length};
+    for(let j=tabs.length;j--;){const t=tabs[j];if(t[0] in n){if(!n[t[0]])tabs.splice(j,1);else t[3]=n[t[0]]}}}
+  const first=tabs.findIndex(t=>t[4]);
+  return `<div class="body profile"><div class="main">
+  <div class="pin"><div class="hero top${ui.copy=="ss2"?"":sparse()?" plain":""}"${ui.copy=="ss2"?` style="background-image:linear-gradient(rgba(22,28,34,.65),#161c22),url(__HEROSS2__)"`:""}>${poster()}<div class="who"><div class="name"><h2>${NAME()}${sparse()&&!C().st.delisted?"":`<span class="chip">Delisted</span>`}</h2></div><div class="facts">${[["Compatibility",`<b class="${C().tone}">${C().compat}</b>`],["Released",`<b>${sparse()?C().released:"29 February 2004"}</b>`],["ID",`<b>${C().id}</b>`],["EAX",sparse()?`<b>${G().eax.versions.join(", ")}</b>`:`<b>1.0, 2.0, 3.0, 4.0, 5.0</b> <span class="note">(already built in)</span>`],["Audio",`<b>${C().audio}${sparse()?"":" (Miles)"}</b>`],["Restore with",`<b>${C().engine?"DSOAL":"OpenAL Soft"}</b>`]].map(([k,v])=>`<div><span>${k}</span>${v}</div>`).join("")}</div></div>
+   <div class="act"><button class="btn go" data-a="start"${STOPPED.includes(statusBox().k)?" disabled":""}>${on?"Change setup":"Restore EAX"}</button><button class="btn danger" data-a="uninstall"${on?"":" disabled"}>Uninstall</button></div></div>
+  <div class="tabs" role="tablist">${tabs.map(([id,l,ic,n,tech],k)=>`<button role="tab" class="${tech?"tech":""} ${k==first?"first":""}" aria-selected="${ui.tab==id}" data-a="tab" data-v="${id}">${ico(ic)}${l}${n?` <span class="mute">${n}</span>`:""}</button>`).join("")}</div></div>
+  <div class="scroll">${tabBody()}</div></div></div>`;
+}
+
+const STEPS=["Restore EAX","Game settings","Optional","Review","Install"];
+const wizSteps=()=>{const x=[...(GAME.length?[1]:[]),...(OPT.filter(offered).length?[2]:[])];return [0,...x,...(x.length||ui.installed?[3]:[]),4]};
+const stepper=(at,done)=>`<ol class="stepper">${wizSteps().map((id,i)=>{const d=id<at||done;return `<li class="${d?"done":id==at?"now":""}" ${id==at?'aria-current="step"':""}>${ui.view=="wizard"&&ui.installed&&id<4?`<button data-a="step" data-v="${id}"><i>${d?"✓":i+1}</i>${STEPS[id]}</button>`:`<i>${d?"✓":i+1}</i>${STEPS[id]}`}</li>`}).join("")}</ol>`;
+const near=by=>wizSteps()[wizSteps().indexOf(ui.step)+by];
+const sw=(list,s,on)=>`<input type="checkbox" class="sw" role="switch" aria-label="${s.title}" data-c="${list}" data-v="${s.title}" ${on?"checked":""}>`;
+
+function rail1(){
+  const d=ui.draft,k=d.c[SPK];
+    const eax=`<div class="card facts-card"><h3>${NAME()}${delisted()?`<span class="chip">Delisted</span>`:""}</h3><dl>${[["Compatibility",`<b class="${C().tone}">${C().compat}</b>`],["Released",sparse()?C().released:"29 February 2004"],["Store and launcher",C().launcher==C().store?C().store:C().store+", "+C().launcher],["ID",C().id],["EAX",sparse()?G().eax.versions.join(", "):"1.0, 2.0, 3.0, 4.0, 5.0"],["Audio",C().audio],["Restore with",d.c[0]==0?"OpenAL Soft":"DSOAL with OpenAL Soft"]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`;
+  return `<aside class="rail split"><section class="card">${speakerMap(k,true)}<p><b>${SPEAKERS[k]}</b></p><p class="mute small">${ROWS[SPK][3][k]}</p></section>${eax.replace('class="card ','class="card ')}</aside>`;
+}
+function stepBody(){
+  const d=ui.draft;
+  if(ui.step==0){
+    const row=(r,i)=>`<div class="row${i==SPK||i==11?" full":""}"><div class="lab"><label for="r${i}">${r[1]}</label>${HINT[i]?`<div class="mute small">${d.c[i]==0&&have(i)?HAVE_HINT[i]:HINT[i][d.c[i]]}</div>`:""}</div><select id="r${i}" data-c="row" data-v="${i}">${r[2].map((o,k)=>`<option value="${k}" ${k==d.c[i]?"selected":""}>${k==0&&have(i)?have(i)[0]:o}</option>`).join("")}</select></div>`;
+    const card=sec=>`<div class="card"><h3>${sec}</h3>${ROWS.map((r,i)=>r[0]!=sec||hidden(i)?"":row(r,i)).join("")}</div>`;
+    const logCard=()=>`<div class="card"><h3>Sound logging</h3><div class="row"><div class="lab"><label for="log">Sound log</label><div class="mute small">For bug reports.</div></div><select id="log" data-c="log">${["Off",...LEVEL].map((o,k)=>`<option value="${k}" ${k==(d.log?1+(d.level||0):0)?"selected":""}>${o}</option>`).join("")}</select></div></div>`;
+    return `<div class="two">${[["Audio engine","Runtimes"],["Speakers","Compatibility tweaks","DLL override"]].map(col=>`<div>${col.map(sec=>card(sec)+(sec=="Runtimes"&&ui.installed?logCard():"")).join("")}</div>`).join("")}</div>`;
+  }
+  if(ui.step==1){
+    const yes=GAME.filter(s=>fits(s,d)),no=GAME.filter(s=>!fits(s,d));
+    return `<p class="mute lead">These match your speakers, ${val(d,SPK)}. <button class="link" data-a="step" data-v="0">Change speakers</button></p>
+    <div class="picks">${yes.map(s=>setting(s,sw("game",s,gameOn(s,d)))).join("")}</div>
+    <details class="others" data-k="nomatch"><summary>${no.length} settings are for other speakers</summary><div class="picks">${no.map(s=>setting(s,state("na","Not for your speakers"))).join("")}</div></details>`;
+  }
+  if(ui.step==2) return `<p class="mute lead">Extras that don't affect EAX. Turn on the ones you want.</p><div class="picks">${OPT.filter(offered).map(s=>setting(s,sw("opt",s,optOn(s,d)))).join("")}</div>`;
+  // Review: read-only cards, each linking back to the step that set it.
+  const n=onList(d),a=ui.installed;
+  const G=C().game;
+  const cards=[["Audio engine",0,[0,1,2,3]],["Runtimes",0,[4,5,6]],["Speakers",0,[7]],["Compatibility",0,[8,9,10]],["DLL override",0,[11]]].map(([t,step,ids])=>({t,step,
+    rows:ids.filter(i=>!hidden(i)&&(!a||a.c[i]!=d.c[i])).map(i=>[ROWS[i][1],a?`${val(a,i)} → ${val(d,i)}`:val(d,i)])}));
+  const ch=a?changes():null;
+  if(!a)cards.unshift({t:"Where it goes",rows:[["Game folder",G],...(sparse()?[]:[["",G+"/Bin"],["",G+"/Expansion"]]),["Wine prefix",C().pfx]]});
+  if(GAME.length)cards.push({t:"Game settings",step:1,rows:a?ch[1].map(([t,w])=>[w=="Turns on"?"Turn on":"Put back",t]):n.game.map(x=>[x.title,"On"])});
+  if(wizSteps().includes(2))cards.push({t:"Optional",step:2,rows:a?ch[2].map(([t,w])=>[w=="Turns on"?"Turn on":"Put back",t]):n.opt.map(x=>[x.title,"On"])});
+  if(a&&ROWS.some((r,i)=>![4,5,7].includes(i)&&!hidden(i)&&a.c[i]!=d.c[i]))cards.push({t:"Reinstall",step:0,rows:[["Reinstall","With the choices above"]]});
+  if(logChanged())cards.push({t:"Sound logging",step:0,rows:[["Sound log",`${logText(a)} → ${logText(d)}`]]});
+  const shown=a?cards.filter(c=>c.rows.length):cards;
+  const card=c=>`<section class="card${c.t=="Where it goes"?" paths":""}"><header><h3>${c.t}</h3>${c.step==null?"":`<button class="link" data-a="step" data-v="${c.step}" aria-label="Edit ${c.t}">Edit</button>`}</header>
+    ${c.t=="Speakers"?`<div class="spkrow">${speakerMap(d.c[SPK],true)}<b>${c.rows[0]?.[1]??""}</b></div>`:`<dl>${c.rows.map(([k,v])=>`<div>${c.t=="DLL override"||c.t=="Sound logging"||c.t=="Reinstall"?"":`<dt>${k}</dt>`}<dd>${c.t=="Where it goes"?v.replace(/\//g,"/<wbr>"):v}</dd></div>`).join("")}</dl>`}${c.rows.length?"":`<p class="mute">Nothing turned on.</p>`}</section>`;
+  const by=t=>shown.filter(c=>c.t==t).map(card).join("");
+  const body=a?`<div class="grid">${shown.map(card).join("")}</div>`
+    :`<div class="cols ${[GAME.length?"":"no-g",wizSteps().includes(2)?"":"no-o"].join(" ")}"><div class="a">${by("Audio engine")}${by("Runtimes")}</div><div class="b">${by("Speakers")}${by("Compatibility")}${by("DLL override")}</div>${by("Game settings")&&`<div class="g">${by("Game settings")}</div>`}${by("Optional")&&`<div class="o">${by("Optional")}</div>`}${by("Where it goes")}</div>`;
+  return `<div class="review">${shown.length?body:`<p class="mute">There's nothing to change.</p>`}</div>`;
+}
+
+function wizard(){
+  if(!wizSteps().includes(ui.step))ui.step=0;
+  const review=ui.step==3, dirty=!ui.installed||changes().some(g=>g.length)||logChanged();
+  return `<div class="head"><h2>${review?(ui.installed?"Apply these changes?":`Ready to restore EAX in ${NAME()} (${C().store}):`):(ui.installed?"Change setup":"Restore EAX")+": "+NAME()+" ("+C().store+")"}</h2><button class="btn" data-a="cancel">Cancel</button></div>${stepper(ui.step)}
+  <div class="body" style="padding-top:12px"><div class="main">${stepBody()}</div>${ui.step==0?rail1():""}</div>
+  <div class="foot"><button class="btn" data-a="${ui.step?"step":"cancel"}" data-v="${near(-1)}">Back</button>
+  ${review?`<button class="btn go" data-a="run" ${dirty?"":"disabled"}>${ui.installed?"Apply changes":"Install"}</button>`:near(1)==4?`<button class="btn go" data-a="run">Install</button>`:`<button class="btn go" data-a="step" data-v="${near(1)}" ${dirty?"":"disabled"}>Next</button>`}</div>`;
+}
+
+// Each step: [title, [detail lines]].
+const turnedOn=()=>{const d=ui.draft,a=ui.installed;return [[GAME,gameOn],[OPT,optOn]].flatMap(([l,f])=>l.filter(x=>f(x,d)&&!(a&&f(x,a))))};
+function plan(skipped){
+  const d=ui.draft,a=ui.installed,over=d.c[11];
+  const settings=()=>{const t=[];
+    if(a){[...GAME,...OPT].forEach(x=>{const f=GAME.includes(x)?gameOn:optOn;if(f(x,a)&&!f(x,d))t.push(`Undid "${x.title}"`)})}
+    turnedOn().forEach(x=>t.push(`Turned on "${x.title}"`));return ["Changing the game's settings",t]};
+  if(a&&!changes()[0].length) return [settings(),["Changing the sound log",logChanged()?[`Sound log: ${logText(d)}`]:[]]].filter(x=>x[1].length);
+  const dlls=d.c[0]==0?["OpenAL32.dll"]:["dsound.dll","dsoal-aldrv.dll"];
+  const out=[["Installing Creative's OpenAL runtime into the prefix",["Installed"]]];
+  if(d.c[4]==1)out.push(["Installing the MS VC++ 2022 Redistributable",["Installed"]]);
+  if(d.c[5]==0)out.push(["Installing Creative's EAX Unified into the prefix",[have(5)?"Already in the prefix":"Installed"]]);
+  if(d.c[6]==0)out.push(["Installing DirectMusic into the prefix",[have(6)?"Already in the prefix":"Installed"]]);
+  out.push(["Copying the files into the game's folder",(sparse()?["the game folder"]:["the game folder","the Bin folder","the Expansion folder"]).flatMap(w=>dlls.map(f=>`Copied ${f} to ${w}`))]);
+  out.push(["Copying the files into the prefix",dlls.map(f=>`Copied ${f} to the prefix's ${d.c[2]==0?"syswow64":"system32"}`)]);
+  out.push(["Writing alsoft.ini",["Wrote alsoft.ini in the game folder",...(d.c[3]==0&&!sparse()?["Added the sound values from the game's profile to alsoft.ini"]:[])]]);
+  const reg=[...(over==1?["DLL override set in the prefix's registry"]:[]),...(d.c[8]==1?["COM routing set in the prefix's registry"]:[])];
+  if(reg.length)out.push(["Changing the prefix's registry",reg]);
+  if(over==0&&C().launcher=="Heroic")out.push(["Setting the DLL override in Heroic",[`DLL override added to ${NAME()}'s settings in Heroic`]]);
+  else if(over==0)out.push(["Setting the DLL override in Steam",skipped?["Steam stayed open, so the DLL override wasn't added to it."]:["Waiting for Steam to close","DLL override added to Steam's launch options",...(d.c[10]==0?["CPU thread limit added beside it"]:[])],skipped]);
+  if(settings()[1].length)out.push(settings());
+  return out;
+}
+function finishText(){
+  const d=ui.draft,over=ui.skipped?2:d.c[11],lib=d.c[0]==0?"openal32":"dsound";
+  const next=!(ui.installed&&!changes()[0].length)?[[
+    `Launch ${NAME()}. The DLL override is in ${C().dll}, so just hit Play.`,
+    `Launch ${NAME()}. The DLL override is in its prefix's registry, so just hit Play.`,
+    `Add the DLL override, then launch ${NAME()}. Add to ${C().dll}: WINEDLLOVERRIDES="${lib}=n,b" %command%`][over]]:[];
+  if(!ui.installed&&!(GAME[0]&&gameOn(GAME[0],d)))next.push(`In ${NAME()}'s audio settings, turn on EAX, 3D Sound or Hardware Acceleration.`);
+  turnedOn().forEach(x=>x.follow&&next.push(x.follow));
+  return {lines:ui.steps.some(x=>asks(x[0]))&&!ui.skipped?["Reopened Steam."]:[],next};
+}
+const mark=(k,t)=>k=="done"?state("ok",t):k=="warn"?`<span class="state warn">${ico("info")}${t}</span>`:k=="now"?`<span class="state now"><svg class="spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>${t}</span>`:state("off",t);
+function run(){
+  const st=ui.steps,done=ui.at>=st.length;
+  const kind=i=>i<ui.at?(st[i][2]?"warn":"done"):i==ui.at&&!done?"now":"off";
+  // every detail is laid out from the start and only revealed, so no row moves as steps finish
+  const row=(x,i)=>`<div class="stepline">${mark(kind(i),x[0])}${`<div class="mute small" ${i<ui.at?"":'style="visibility:hidden"'}>${x[1].join(", ")}</div>`}</div>`;
+  const list=`<div class="steps">${st.map(row).join("")}</div>`;
+  const f=done?(ui.removing?{lines:ui.steps.some(x=>asks(x[0]))&&!ui.skipped?["Reopened Steam."]:[],next:ui.skipped?[`Remove the DLL override from ${NAME()}'s launch options in Steam.`]:[]}:finishText()):null, title=ui.removing?"Uninstalled":ui.installed?"Changes applied":"Installed";
+  const bar=done?100:Math.max(0,(ui.at+.5)/st.length*100);
+  const main=done?`<div class="finish"><section class="success"><h3>What to do next</h3>${f.next.length?`<ul>${f.next.map(x=>`<li>${x}</li>`).join("")}</ul>`:`<p>Nothing else to do.</p>`}${f.lines.map(l=>`<p class="mute">${l}</p>`).join("")}${ui.skipped&&!ui.removing?`<p class="warnline">Steam's launch options for ${NAME()} were left alone.</p>`:""}</section>
+      <details class="card installing" data-k="changed"><summary>What changed: ${st.length} step${st.length==1?"":"s"}</summary>${list}</details></div>`
+    :`<div class="card installing"><p class="mute">Don't close the app until this finishes.</p><div class="bar" role="progressbar" aria-valuenow="${Math.round(bar)}"><div style="width:${bar}%"></div></div>${list}</div>`;
+  return `<div class="head"><h2>${done?title:"Working on it…"}</h2></div>${ui.removing?unStepper(1,done):stepper(4,done)}
+  <div class="body" style="padding-top:14px"><div class="main">${main}</div></div>
+  <div class="foot">${done?`<a class="btn" href="file:///home/tanuki2k/.local/state/eax-restore-linux/gui-logs/" target="_blank">Open log folder</a><button class="btn go" data-a="finish">OK</button>`:"<span></span>"}</div>
+  ${ui.ask?`<div class="scrim"><div class="ask" role="alertdialog" aria-label="Close Steam?"><p>Steam is running, so the DLL override can't be ${ui.removing?"removed from":"added to"} Steam's launch options for ${NAME()}.</p><p><b>Close Steam, ${ui.removing?"remove":"add"} the override, then reopen Steam?</b></p><p class="mute">Carries on in ${ui.secs} s</p><div class="actions"><button class="btn" data-a="answer" data-v="no">No</button><button class="btn go" data-a="answer" data-v="yes">Yes</button></div></div></div>`:""}`;
+}
+// Runs the steps one at a time, and stops to ask before the launcher step.
+// the launcher step needs Steam closed, so it asks first
+const asks=t=>C().launcher=="Steam"&&(t=="Setting the DLL override in Steam"||t=="Removing the DLL override from the launcher");
+const dllsOf=d=>d.c[0]==0?["OpenAL32.dll"]:["dsound.dll","dsoal-aldrv.dll"];
+const onTitles=()=>{const n=onList(ui.installed);return [...n.game,...n.opt].map(x=>x.title)};
+function unChoices(){
+  const a=ui.installed,titles=onTitles(),out=[];
+  if(titles.length)out.push(["settings",`Remove the settings changes made to ${NAME()}`,titles.join(", ")]);
+  if(a.c[11]==0)out.push(["override","Remove the DLL override from the launcher",""]);
+  if(a.c[4]==1)out.push(["vcrun","Remove Microsoft's VC++ 2022 runtime from the prefix",""]);
+  return out;
+}
+const takes=id=>unChoices().some(c=>c[0]==id)&&ui.un[id];
+function unFiles(){
+  const a=ui.installed,G=C().game,d=dllsOf(a);
+  return [["Game folder",G,[...d,"alsoft.ini"]],...(sparse()?[]:[["Bin folder",G+"/Bin",d],["Expansion folder",G+"/Expansion",d]]),["Wine prefix",`${C().pfx}/drive_c/windows/${a.c[2]==0?"syswow64":"system32"}`,d]];
+}
+function unplan(skipped){
+  const a=ui.installed,n=unFiles().reduce((t,f)=>t+f[2].length,0),out=[["Removing the files and putting the originals back",[`${n} files removed`]]];
+  if(takes("override"))out.push(["Removing the DLL override from the launcher",skipped?["Steam stayed open, so the DLL override is still there."]:["DLL override removed"],skipped]);
+  if(a.c[11]==1||a.c[8]==1)out.push(["Removing the registry changes",["Removed"]]);
+  if(takes("vcrun"))out.push(["Removing the MS VC++ 2022 Redistributable",["Removed"]]);
+  if(a.c[5]==0)out.push(["Removing Creative's EAX Unified",["Removed"]]);
+  if(takes("settings"))out.push(["Putting the game's settings back",onTitles().map(t=>`Undid "${t}"`)]);
+  return out;
+}
+function uninstall(){
+  const a=ui.installed;
+  const files=unFiles().map(([t,path,names])=>`<div class="ungroup"><h4>${t}</h4><p class="path">${path.replace(/\//g,"/<wbr>")}</p><p>${names.join(", ")}</p></div>`).join("");
+  const choices=unChoices().map(([id,l,sub])=>`<label class="unopt"><input type="checkbox" class="sw" role="switch" data-c="un" data-v="${id}" ${ui.un[id]?"checked":""}><span>${l}${sub?`<small>${sub}</small>`:""}</span></label>`).join("");
+  return `<div class="head"><h2>Uninstall: ${NAME()} (${C().store})</h2><button class="btn" data-a="cancel">Cancel</button></div>${unStepper(0)}
+  <div class="body" style="padding-top:12px"><div class="main"><div class="ungrid">
+    <section class="card"><h3>These files are removed</h3>${files}</section>
+    <div>${choices?`<section class="card"><h3>Choices</h3>${choices}</section>`:""}${a.c[6]==0?`<section class="card"><h3>Stays in the prefix</h3><p>Microsoft's DirectMusic</p></section>`:""}</div>
+  </div></div></div>
+  <div class="foot"><button class="btn" data-a="cancel">Back</button><button class="btn danger" data-a="unrun">Uninstall</button></div>`;
+}
+const unStepper=(at,done)=>`<ol class="stepper">${["Review","Uninstall"].map((t,i)=>{const d=i<at||done;return `<li class="${d?"done":i==at?"now":""}" ${i==at?'aria-current="step"':""}><i>${d?"✓":i+1}</i>${t}</li>`}).join("")}</ol>`;
+function startUninstall(){Object.assign(ui,{view:"run",removing:true,at:0,ask:false,answered:false,skipped:false});ui.steps=unplan(false);tick()}
+function tick(){
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    if(ui.ask){ if(--ui.secs<=0)answer("yes"); else render(); return }
+    ui.at++;
+    if(ui.at>=ui.steps.length){clearInterval(timer)}
+    else if(asks(ui.steps[ui.at][0])&&!ui.answered){ui.ask=true;ui.secs=25;timer&&clearInterval(timer);timer=setInterval(()=>{if(--ui.secs<=0)answer("yes");else render()},1000)}
+    render();
+  },1100);
+}
+function answer(v){ui.ask=false;ui.answered=true;ui.skipped=v=="no";if(ui.skipped)ui.steps=ui.removing?unplan(true):plan(true);tick();render()}
+function startRun(){Object.assign(ui,{view:"run",removing:false,at:0,ask:false,answered:false,skipped:false});ui.steps=plan(false);
+  if(asks(ui.steps[0][0]))ui.ask=true;tick()}
+
+const RATE={Verified:["#3fb8a6","M5 12l5 5 9-10"],Playable:["#e0c05a","M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v5"],Unsupported:["#e0705a","M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8"],Unknown:["#8b98a5","M8.5 8.5a3.5 3.5 0 117 0c0 2.5-3.5 2.7-3.5 5.5M12 17.4v1.6"]};
+function poster(){
+  const [tint,d]=RATE[C().compat]||RATE.Unknown, on=!!ui.fav?.[ui.copy];
+  return `<div class="poster"><img src="${sparse()?C().cover:"__COVER__"}" alt="${NAME()} cover">
+    <span class="via">${C().launcher}</span>
+    <button class="star${on?" on":""}" data-a="fav" aria-pressed="${on}" aria-label="Favourite">${on?"★":"☆"}</button>
+    <button class="change" data-a="nothing">Change cover</button>
+    <span class="rate" style="color:${tint}" role="img" aria-label="${C().compat}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span></div>`;
+}
+// "Your install" sits at the bottom, and moves to the right only when that would make the page scroll
+function placeInstall(){
+  const hero=document.querySelector("#app .hero.top"); if(!hero)return;
+  const ov=document.querySelector("#app .ov");
+  // one column of cards: the buttons go under the details, and the poster grows with them as it does in the app
+  const one=on=>{hero.classList.toggle("onecol",on);const p=hero.querySelector(".poster");p.style.height=p.style.width="";
+    if(on){const h=Math.max(180,hero.querySelector(".who").offsetHeight+hero.querySelector(".act").offsetHeight+14);p.style.height=h+"px";p.style.width=h*2/3+"px"}};
+  if(!ov)return one(!!ui.one);   // other tabs keep what the overview chose
+  if(ui.noInstall||ov.classList.contains("nocard")){
+    // under the details, unless that alone is what would make the page scroll
+    const over=()=>{const x=ov.closest(".scroll");return x&&x.scrollHeight>x.clientHeight};
+    one(ui.one=true); if(over()){one(ui.one=false); if(over())one(ui.one=true)} return }
+  one(ui.one=true); ov.classList.add("bottom");
+  const sc=ov.closest(".scroll");
+  if(sc&&sc.scrollHeight>sc.clientHeight){ov.classList.remove("bottom");one(ui.one=false)}
+}
+addEventListener("resize",placeInstall);
+document.fonts.ready.then(placeInstall);
+function render(){
+  const app=document.getElementById("app");
+  const scroll=(app.querySelector(".scroll")||app.querySelector(".main"))?.scrollTop||0, open=[...app.querySelectorAll("details[open]")].map(e=>e.dataset.k);
+  const f=document.activeElement, key=f&&app.contains(f)&&(f.dataset.c?`[data-c="${f.dataset.c}"][data-v="${f.dataset.v}"]${f.type=="radio"?":checked":""}`:f.dataset.a?`[data-a="${f.dataset.a}"][data-v="${f.dataset.v}"]`:null);
+  app.innerHTML=({library,profile,wizard,run,uninstall})[ui.view]();
+  app.classList.toggle("noinstall",!!ui.noInstall);
+  app.classList.toggle("reviewing",ui.view=="wizard"&&ui.step==3);
+  app.classList.toggle("running",ui.view=="run");
+  app.classList.toggle("choosing",ui.view=="wizard"&&ui.step==0);
+  placeInstall();
+  open.forEach(k=>app.querySelector(`details[data-k="${k}"]`)?.setAttribute("open",""));
+  const m=app.querySelector(".scroll")||app.querySelector(".main"),where=ui.view+ui.step+ui.tab; if(where==render.where)m.scrollTop=scroll; render.where=where;
+  if(key)app.querySelector(key)?.focus({preventScroll:true});
+  document.getElementById("mockbar").innerHTML=`<span>Mock-up controls</span><span>Profile<span class="seg"><button data-a="profile" data-v="steam" aria-pressed="${!sparse()}">Spacewar</button><button data-a="profile" data-v="ss2" aria-pressed="${ui.copy=="ss2"}">System Shock 2</button><button data-a="profile" data-v="hl" aria-pressed="${ui.copy=="hl"}">Half-Life</button><button data-a="profile" data-v="ds9" aria-pressed="${ui.copy=="ds9"}">Deep Space Nine</button><button data-a="profile" data-v="sparse" aria-pressed="${ui.copy=="sparse"}">MDK2</button></span></span><span>Your install<span class="seg"><button data-a="card" data-v="1" aria-pressed="${!ui.noInstall}">Shown</button><button data-a="card" data-v="0" aria-pressed="${!!ui.noInstall}">Hidden</button></span></span>${sparse()?"":`<span>Copy<span class="seg">${Object.entries(COPY).filter(([k])=>!(k in DATA)).map(([k,c])=>`<button data-a="copy" data-v="${k}" aria-pressed="${k==ui.copy}">${c.store}</button>`).join("")}</span></span>`}<label>Status <select data-c="status">${STATUSES.filter(([v])=>!sparse()||!SPARSE_NO.includes(v)).map(([v,l])=>`<option value="${v}"${v==(ui.status||"auto")?" selected":""}>${l}</option>`).join("")}</select></label><span>Start as<span class="seg"><button data-a="demo" data-v="0" aria-pressed="${!ui.installed}">Not installed</button><button data-a="demo" data-v="1" aria-pressed="${!!ui.installed}">Installed</button></span></span><span>Go to<span class="seg">${[["library","Library"],["profile","Profile"],["0","1 Restore EAX"],["1","2 Game settings"],["2","3 Optional"],["3","4 Review"],["run","5 Installing"],["done","Done"],["un","Uninstall"]].filter(([v])=>!/^[123]$/.test(v)||wizSteps().includes(+v)).map(([v,l])=>[v,v=="3"?wizSteps().indexOf(3)+1+" Review":v=="run"?wizSteps().indexOf(4)+1+" Installing":l]).map(([v,l])=>`<button data-a="jump" data-v="${v}" aria-pressed="${ui.view=="uninstall"?v=="un":ui.view=="wizard"?v===""+ui.step:ui.view=="run"?v==(ui.at>=ui.steps.length?"done":"run"):v==ui.view}">${l}</button>`).join("")}</span></span><label><input type="checkbox" data-c="unverified" ${ui.unverified?"checked":""}> Developer: unverified settings</label>`;
+}
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-a]"); if(!b||b.disabled)return; const v=b.dataset.v;
+  const to=(view,x={})=>{clearInterval(timer);Object.assign(ui,{view},x)};
+  ({tab:()=>ui.tab=v,
+    start:()=>to("wizard",{step:0,draft:ui.installed?clone(ui.installed):ui.draft}),
+    step:()=>ui.step=+v,
+    cancel:()=>to("profile"),
+    run:()=>startRun(),
+    answer:()=>answer(v),
+    finish:()=>{if(ui.removing){ui.installed=null;ui.draft=fresh();ui.removing=false;to("profile");return}ui.installed=clone(ui.draft);if(ui.skipped)ui.installed.c[11]=2;to("profile")},
+    jump:()=>{clearInterval(timer);
+      if(ui.view=="profile"&&ui.installed)ui.draft=clone(ui.installed);
+      if((v=="run"||v=="done")&&ui.installed&&!changes().some(g=>g.length)){ui.installed=null;ui.draft=fresh()}
+      if(v=="un"){ui.installed=ui.installed||fresh();ui.un={settings:true,override:true,vcrun:false};to("uninstall")}else if(v=="profile"||v=="library")to(v);else if(v=="run")startRun();else if(v=="done"){startRun();clearInterval(timer);ui.at=ui.steps.length;ui.ask=false}else to("wizard",{step:+v})},
+    fav:()=>{(ui.fav||(ui.fav={}))[ui.copy]=!ui.fav[ui.copy]},
+    nothing:()=>{},
+    card:()=>ui.noInstall=v=="0",
+    copy:()=>{ui.status="auto";setCopy(v)},
+    profile:()=>{ui.status="auto";setCopy(v);ui.view="profile";ui.tab="overview"},
+    uninstall:()=>{ui.un={settings:true,override:true,vcrun:false};to("uninstall")},
+    unrun:()=>startUninstall(),
+    demo:()=>{ui.status="auto";const d=fresh();d.opt["Fix low-res textures"]=true;to("profile",{installed:v=="1"?d:null,draft:fresh()})}
+  })[b.dataset.a]();
+  render();
+});
+document.addEventListener("change",e=>{
+  const t=e.target,c=t.dataset.c; if(!c)return;
+  if(c=="status"){const v=t.value;ui.status=v;const d=fresh();if(!sparse())d.opt["Fix low-res textures"]=true;else if(GAME[0])d.game[GAME[0].title]=true;ui.installed=v=="installed"?d:null;ui.draft=fresh();ui.view="profile";ui.tab="overview"}
+  else if(c=="row")ui.draft.c[+t.dataset.v]=+t.value;
+  else if(c=="log"){ui.draft.log=+t.value>0;ui.draft.level=Math.max(0,+t.value-1)}
+  else if(c=="un")ui.un[t.dataset.v]=t.checked;
+  else if(c=="unverified")ui.unverified=t.checked;
+  else if(c.startsWith("live-")){ui.installed[c.slice(5)][t.dataset.v]=t.checked;ui.draft=clone(ui.installed)}
+  else {ui.draft[c][t.dataset.v]=t.checked}
+  render();
+});
+render();
+</script></body></html>
