@@ -13,7 +13,7 @@
   "eax": {
     "api": "directsound3d",
     "versions": ["2.0", "3.0"],
-    "problem": "The main menu has no music with DSOAL, even with DirectMusic installed."
+    "problem": "The main menu has no music with EAX Restore, even when DirectMusic is installed."
   },
   "install": {
     "tweaks": ["directmusic"]

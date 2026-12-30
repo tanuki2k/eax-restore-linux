@@ -9810,7 +9810,7 @@
           "1.0"
         ],
         "problem": "With EAX Restored, random sounds in The Wheel of Time start looping at full volume and don't stop. The fault is in the restored EAX sound, but the exact cause hasn't been tracked down yet.",
-        "fix": "Play The Wheel of Time with EAX Restore untill the problem can be identified and fixed."
+        "fix": "Play The Wheel of Time without EAX Restore untill the problem can be identified and fixed."
       },
       "game_config": {
         "files": {
@@ -11052,12 +11052,12 @@
         "steam": {
           "id": 327740,
           "compatibility": "playable",
-          "problem": "The main menu has no music with DSOAL, even with DirectMusic installed."
+          "problem": "The main menu has no music with EAX Restore, even when DirectMusic is installed."
         },
         "gog": {
           "id": 1655444396,
           "compatibility": "playable",
-          "problem": "The main menu has no music with DSOAL, even with DirectMusic installed."
+          "problem": "The main menu has no music with EAX Restore, even when DirectMusic is installed."
         }
       },
       "eax": {
@@ -11066,7 +11066,7 @@
           "2.0",
           "3.0"
         ],
-        "problem": "The main menu has no music with DSOAL, even with DirectMusic installed."
+        "problem": "The main menu has no music with EAX Restore, even when DirectMusic is installed."
       },
       "install": {
         "tweaks": [
