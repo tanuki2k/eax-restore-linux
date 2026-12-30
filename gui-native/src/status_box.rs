@@ -296,13 +296,8 @@ pub fn status_box(
         return b;
     }
     if rating == PLAYABLE {
-        let mut b = ready(Tone::Catch, "!", "Ready to install, with a catch".into());
-        b.text = problem;
-        if !game.rollback {
-            b.extra = game.fix.clone();
-        }
-        b.says_problem = true;
-        return b;
+        // The catch itself is in the "Known issue" card underneath, as in every other state.
+        return ready(Tone::Catch, "!", "Ready to install, with a catch".into());
     }
     let mut b = ready(Tone::Ready, "✓", "Ready to install".into());
     b.text = vec!["Everything the install needs was found.".into()];
@@ -537,13 +532,12 @@ mod tests {
         g.problem = "A catch.".into();
         g.fix = "Do a thing.".into();
         let b = status_box(PLAYABLE, 1, &g, Some(&status()), None);
+        assert_eq!(b.title, "Ready to install, with a catch");
+        // Said once, in the card under the box rather than behind its Details.
+        assert!(b.text.is_empty() && b.extra.is_empty());
         assert_eq!(
-            (b.title.as_str(), b.text, b.extra.as_str()),
-            (
-                "Ready to install, with a catch",
-                vec!["A catch.".to_string()],
-                "Do a thing."
-            )
+            known_issue(&b, &g, false),
+            ("A catch.".into(), "Do a thing.".into())
         );
         let b = status_box(0, 1, &game(), Some(&status()), None);
         assert_eq!(
@@ -551,11 +545,6 @@ mod tests {
             (Tone::Ready, "Ready to install")
         );
         assert!(!b.says_problem);
-        // A rollback is the fix, so its steps aren't repeated as extra ones.
-        g.rollback = true;
-        assert!(status_box(PLAYABLE, 1, &g, Some(&status()), None)
-            .extra
-            .is_empty());
     }
 
     #[test]
