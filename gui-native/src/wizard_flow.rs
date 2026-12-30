@@ -77,8 +77,23 @@ fn column(title: &str, columns: usize) -> usize {
     }
 }
 
+/// The settings two to a row.
+fn pairs(items: Vec<game_page::SettingItem>) -> ModelRc<SettingPair> {
+    let mut items = items.into_iter();
+    let mut out = Vec::new();
+    while let Some(a) = items.next() {
+        let b = items.next();
+        out.push(SettingPair {
+            a: setting_item(a),
+            has_b: b.is_some(),
+            b: b.map(setting_item).unwrap_or_default(),
+        });
+    }
+    model(out)
+}
+
 /// The cards in `n` columns. A change has only a few, so they're dealt out in turn.
-fn columns(cards: &[&wizard::Card], n: usize, installed: bool) -> ModelRc<WizColumn> {
+fn columns(cards: &[&wizard::Card], n: usize, installed: bool) -> Vec<WizColumn> {
     let mut out: Vec<Vec<WizCard>> = vec![Vec::new(); n];
     for (i, c) in cards.iter().enumerate() {
         let at = if installed {
@@ -88,14 +103,12 @@ fn columns(cards: &[&wizard::Card], n: usize, installed: bool) -> ModelRc<WizCol
         };
         out[at].push(card(c));
     }
-    model(
-        out.into_iter()
-            .filter(|cards| !cards.is_empty())
-            .map(|cards| WizColumn {
-                cards: model(cards),
-            })
-            .collect(),
-    )
+    out.into_iter()
+        .filter(|cards| !cards.is_empty())
+        .map(|cards| WizColumn {
+            cards: model(cards),
+        })
+        .collect()
 }
 
 /// The words on the button that goes on from `step`.
@@ -121,8 +134,15 @@ fn before(ids: &[i32], step: i32) -> Option<i32> {
 
 /// Draws the step on show from the open game's setup.
 pub fn show(a: &App, g: &Open) {
-    let installed_name = g.detail.as_ref().map(|d| d.name.clone());
-    let name = installed_name.unwrap_or_default();
+    // The store tells two copies of one game apart.
+    let name = g
+        .detail
+        .as_ref()
+        .map(|d| match d.store.as_deref() {
+            Some(store) => format!("{} ({})", d.name, store_name(store)),
+            None => d.name.clone(),
+        })
+        .unwrap_or_default();
     let mut w = WizData {
         error: a.get_g_review_error_action(),
         step: g.wiz.step,
@@ -163,7 +183,7 @@ pub fn show(a: &App, g: &Open) {
     }
 
     if step == wizard::CHOOSE {
-        let (left, right): (Vec<_>, Vec<_>) = game_page::choice_sections(s)
+        let (left, right): (Vec<_>, Vec<_>) = wizard::choices(s)
             .into_iter()
             .partition(|(title, _)| title == "Audio engine" || title == "Runtimes");
         w.left = model(choice_models(left));
@@ -193,7 +213,7 @@ pub fn show(a: &App, g: &Open) {
         let longest = |v: Vec<&'static str>| v.into_iter().max_by_key(|t| t.len()).unwrap_or("");
         w.longest_name = longest(all.iter().map(|c| c.0).collect()).into();
         w.longest_help = longest(all.iter().map(|c| c.1).collect()).into();
-        w.name = name.as_str().into();
+        w.name = d.name.as_str().into();
         w.delisted = d.delisted;
         w.rating = g.rating;
         let via = a.get_g_via();
@@ -258,21 +278,15 @@ pub fn show(a: &App, g: &Open) {
             1 => "1 setting is for other speakers".into(),
             n => format!("{n} settings are for other speakers").into(),
         };
-        w.others = model(others.into_iter().map(setting_item).collect());
-        let mut columns = [Vec::new(), Vec::new()];
-        for (i, item) in mine.into_iter().enumerate() {
-            columns[i % 2].push(setting_item(item));
-        }
-        let [a_side, b_side] = columns;
-        w.items_a = model(a_side);
-        w.items_b = model(b_side);
+        w.others = pairs(others);
+        w.pairs = pairs(mine);
     }
 
     if step == wizard::REVIEW {
         w.title = if s.installed {
             "Apply these changes?".into()
         } else {
-            format!("Ready to restore EAX in {name}").into()
+            format!("Ready to restore EAX in {name}:").into()
         };
         match &g.wiz.review {
             None => w.message = "Getting the review ready…".into(),
@@ -294,8 +308,12 @@ pub fn show(a: &App, g: &Open) {
                 let (wide, narrow): (Vec<_>, Vec<_>) = cards
                     .iter()
                     .partition(|c| c.title == "Where it goes" || c.title == wizard::OTHER);
-                w.four = columns(&narrow, 4, s.installed);
-                w.three = columns(&narrow, 3, s.installed);
+                // The first two share the space over Where it goes.
+                let mut four = columns(&narrow, 4, s.installed);
+                let rest = four.split_off(four.len().min(2));
+                w.four = model(four);
+                w.four_rest = model(rest);
+                w.three = model(columns(&narrow, 3, s.installed));
                 w.wide_cards = model(wide.into_iter().map(card).collect());
                 w.review_diagram = diagram(speaker(s));
             }

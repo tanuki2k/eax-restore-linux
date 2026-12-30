@@ -950,3 +950,13 @@ export component LinkText inherits Rectangle {
         shown: fs.has-focus;
     }
 }
+
+// A link as wide as its words, for sitting in a row.
+export component FitLink inherits LinkText {
+    width: fit.preferred-width + 2px;
+    fit := Text {
+        visible: false;
+        text: root.text;
+        font-size: 14px;
+    }
+}

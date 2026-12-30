@@ -100,9 +100,9 @@ Components get the pop-up's size, not the window's. Pass `dlg.height` in as well
 | 800 tall | `dlg.height < 768px` | compact spacing |
 | 1200 wide | `dlg.width < 1104px` | compact profile, two-column install list, wider right column |
 | 1280 wide | `dlg.width < 1177px` | Review in three columns |
-| 1340 wide | `dlg.width < 1232px` | Restore EAX in one column |
+| 1272 wide | `dlg.width < 1170px` | Restore EAX in one column (two at the default window size) |
 
-- [ ] Nothing scrolls, is cut off or spills at 960×600 and either side of each row, except: Restore EAX under 1340 wide and the profile at 600 tall (both accepted).
+- [ ] Nothing scrolls, is cut off or spills at 960×600 and either side of each row, except: Restore EAX under 1272 wide and the profile at 600 tall (both accepted).
 
 ## Don't bring back
 Relabelling Next to "Apply" in the steps; info text under Restore EAX; a bar behind the step buttons; a speaker card on the profile; a permanent log link; community patches on Overview; a "Copies" card.

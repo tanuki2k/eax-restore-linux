@@ -1,6 +1,6 @@
 // The game page. So far: the
 // hero with its facts, the tab row, and the Overview and Sources tabs.
-import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing, Locks, LinkText, ScrollView, Motion } from "common.slint";
+import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing, Locks, LinkText, ScrollView, Motion, FitLink } from "common.slint";
 
 // One line of the hero's facts: its label, its value, a quieter note after the value, and the
 // rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
@@ -1089,9 +1089,16 @@ export component SettingView inherits VerticalLayout {
         }
         lbl := Text {
             x: 0px;
-            text: (root.open ? "⌄ " : "› ") + "What it edits";
-            color: fold-ta.has-hover ? Theme.text : Theme.mute;
+            text: root.windowed ? "What it edits" : (root.open ? "⌄ " : "› ") + "What it edits";
+            color: fold-ta.has-hover ? Theme.text : root.windowed ? Theme.blue : Theme.mute;
             font-size: 14px;
+            vertical-alignment: center;
+        }
+        if root.windowed: Text {
+            x: lbl.preferred-width + 10px;
+            text: root.item.files.length == 1 ? "1 file" : root.item.files.length + " files";
+            color: Theme.mute;
+            font-size: 12px;
             vertical-alignment: center;
         }
         fold-ta := TouchArea {
@@ -1575,7 +1582,7 @@ export component RunPage inherits Rectangle {
                                 spacing: 12px;
                                 HorizontalLayout {
                                     alignment: start;
-                                    LinkText {
+                                    FitLink {
                                         text: (root.changes-open ? "⌄ Hide" : "› Show") + " what changed (" + root.data.steps.length + (root.data.steps.length == 1 ? " step)" : " steps)");
                                         clicked => {
                                             root.changes-open = !root.changes-open;

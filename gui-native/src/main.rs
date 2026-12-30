@@ -6102,13 +6102,16 @@ mod tests {
         app.set_g_view(4);
         app.set_g_wiz(WizData {
             step: 1,
-            items_a: ModelRc::new(VecModel::from(vec![SettingItem {
-                title: "Enable EAX".into(),
-                files: ModelRc::new(VecModel::from(vec![SettingFile {
-                    name: "game.ini".into(),
-                    lines: "UseEAX=1".into(),
+            pairs: ModelRc::new(VecModel::from(vec![SettingPair {
+                a: SettingItem {
+                    title: "Enable EAX".into(),
+                    files: ModelRc::new(VecModel::from(vec![SettingFile {
+                        name: "game.ini".into(),
+                        lines: "UseEAX=1".into(),
+                        ..Default::default()
+                    }])),
                     ..Default::default()
-                }])),
+                },
                 ..Default::default()
             }])),
             log: -1,
@@ -6127,6 +6130,44 @@ mod tests {
         assert_eq!(shown(&app, "UseEAX=1"), 1);
         press("Close");
         assert_eq!(shown(&app, "UseEAX=1"), 0);
+    }
+
+    #[test]
+    fn restore_eax_is_two_columns_at_the_default_window_size_and_one_at_the_smallest() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        let section = |title: &str| {
+            ModelRc::new(VecModel::from(vec![ChoiceSection {
+                title: title.into(),
+                ..Default::default()
+            }]))
+        };
+        app.set_g_open(true);
+        app.set_g_view(4);
+        app.set_g_wiz(WizData {
+            left: section("Audio engine"),
+            right: section("Compatibility tweaks"),
+            // Without steps the empty stepper takes the spare height.
+            steps: ModelRc::new(VecModel::from(vec![
+                SharedString::from("Restore EAX"),
+                SharedString::from("Install"),
+            ])),
+            log: -1,
+            ..Default::default()
+        });
+        let at = |label: &str| {
+            ElementHandle::find_by_accessible_label(&app, label)
+                .next()
+                .unwrap_or_else(|| panic!("no {label}"))
+                .absolute_position()
+        };
+        for (w, h, side_by_side) in [(1280u32, 820u32, true), (960, 600, false)] {
+            app.window().set_size(slint::PhysicalSize::new(w, h));
+            settle(500);
+            let (a, b) = (at("Audio engine"), at("Compatibility tweaks"));
+            assert_eq!(a.y == b.y, side_by_side, "{w}x{h}: {a:?} {b:?}");
+        }
     }
 
     fn list_is_on(app: &App, label: &str) -> bool {

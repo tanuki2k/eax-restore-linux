@@ -1,6 +1,7 @@
 //! What the install steps show: which steps a game gets, the Review cards and the speaker diagram.
 
 use crate::backend::install::SetupDto;
+use crate::game_page::{self, Choice};
 
 pub const CHOOSE: i32 = 0;
 pub const AUDIO: i32 = 1;
@@ -135,7 +136,10 @@ pub fn review_cards(s: &SetupDto, lines: &[(String, String)]) -> Vec<Card> {
                 last = label;
             }
             match last {
-                "Folder" => add("Where it goes", -1, label, value),
+                "Folder" => {
+                    let name = if label.is_empty() { "" } else { "Game folder" };
+                    add("Where it goes", -1, name, value)
+                }
                 "Prefix" => add("Where it goes", -1, "Wine prefix", value),
                 "Sound log" => add("Sound logging", CHOOSE, label, value),
                 "Also" => add(OTHER, -1, "", value),
@@ -261,6 +265,62 @@ pub fn diagram(choice: usize) -> Diagram {
     d
 }
 
+/// The line under a choice on the Restore EAX step: shorter than the engine's, to stay on one line. `None`
+/// keeps the engine's.
+fn short_hint(title: &str, option: &str) -> Option<String> {
+    let text = match (title, option) {
+        ("Audio engine", "OpenAL Soft") => "For games that use OpenAL.",
+        ("Audio engine", _) => "For games that use DirectSound3D.",
+        ("OpenAL Soft build" | "DSOAL build", "Latest") => "The newest build.",
+        ("Profile's sound values", "Use them") => "Adds them to alsoft.ini.",
+        ("Profile's sound values", _) => "Leaves them out of alsoft.ini.",
+        ("VC++ runtime", "Skip") => "Most games run without it.",
+        ("VC++ runtime", "Install it") => "Installs VC++ 2022 in the prefix.",
+        ("EAX Unified", "Install it") => "This game's profile asks for it.",
+        ("EAX Unified", _) => "The game may play without EAX.",
+        ("DirectMusic", "Install it") => "Stays after you uninstall.",
+        ("DirectMusic", "Skip") => "Some game music may be silent.",
+        ("VC++ runtime" | "DirectMusic", "Already there") => "Already in the prefix.",
+        ("COM routing", "Off") => "Most games don't need it.",
+        ("COM routing", _) => "Finds DirectSound by name.",
+        ("Max sources", "Default") => "OpenAL Soft's own limit.",
+        ("Max sources", _) => "Up to 256 sounds at once.",
+        ("CPU thread limit", "On") => "Shows the game 8 CPU threads.",
+        ("CPU thread limit", _) => "The game sees every CPU thread.",
+        ("DLL override", "The prefix's registry") => "Set in the game's Wine prefix.",
+        ("DLL override", "I'll set it myself") => "Shows you the line to add.",
+        ("DLL override", place) => return Some(format!("Added to {place}.")),
+        _ => return None,
+    };
+    Some(text.to_string())
+}
+
+/// The Restore EAX step's cards: the engine's rows under their plain names, with the short hints.
+pub fn choices(s: &SetupDto) -> Vec<(String, Vec<Choice>)> {
+    let mut sections = game_page::choice_sections(s);
+    for ((_, rows), section) in sections.iter_mut().zip(&s.sections) {
+        for (choice, row) in rows.iter_mut().zip(&section.rows) {
+            choice.title = row.title.clone();
+            let option = row.options.get(row.chosen).map_or("", |o| o.label.as_str());
+            // Which .exe it is was read from the game, so the row can say what the other one does.
+            let hint = match row.title.as_str() {
+                "Architecture" if row.detected && row.chosen == row.original => {
+                    Some("Matches the game's .exe.".to_string())
+                }
+                "Architecture" if row.detected => row
+                    .options
+                    .get(row.original)
+                    .map(|o| format!("Crashes this {} game.", o.label)),
+                title => short_hint(title, option),
+            };
+            if let Some(hint) = hint {
+                choice.hint = hint;
+            }
+        }
+    }
+    sections
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -374,7 +434,7 @@ mod tests {
                 "Sound logging||On",
                 "DLL override||Steam",
                 "Game settings|Enable EAX|On",
-                "Where it goes|Folder|~/g",
+                "Where it goes|Game folder|~/g",
                 "Where it goes||~/g/Bin",
                 "Where it goes|Wine prefix|~/p",
                 "Also set up||Expansion",
@@ -393,6 +453,20 @@ mod tests {
             got.contains(&"Optional||Nothing turned on.".to_string()),
             "{got:?}"
         );
+    }
+
+    #[test]
+    fn restore_eax_hints_are_short_and_unknown_rows_keep_the_engines() {
+        assert_eq!(
+            short_hint("COM routing", "Off").as_deref(),
+            Some("Most games don't need it.")
+        );
+        assert_eq!(
+            short_hint("DLL override", "Heroic's environment variables").as_deref(),
+            Some("Added to Heroic's environment variables.")
+        );
+        assert_eq!(short_hint("OpenAL Soft build", "1.24.3"), None);
+        assert_eq!(short_hint("Something new", "On"), None);
     }
 
     #[test]
