@@ -6687,6 +6687,80 @@ mod tests {
     }
 
     #[test]
+    fn a_run_in_the_pop_up_starts_at_the_top() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1920, 1080));
+        app.set_g_open(true);
+        app.set_g_view(2);
+        app.set_g_run(RunData {
+            steps: ModelRc::new(VecModel::from(vec![RunStep {
+                title: "Copy the files".into(),
+                ..Default::default()
+            }])),
+            ..Default::default()
+        });
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        let y = |label: &str| {
+            ElementHandle::find_by_accessible_label(&app, label)
+                .next()
+                .unwrap_or_else(|| panic!("no {label}"))
+                .absolute_position()
+                .y
+        };
+        let title = y("Working on it…");
+        for label in [
+            "Install",
+            "Don't close the app until this finishes.",
+            "Copy the files",
+        ] {
+            let gap = y(label) - title;
+            assert!(
+                gap > 0.0 && gap < 200.0,
+                "{label} is {gap}px under the title"
+            );
+        }
+        // The pop-up is 768px high here, so its top is at 156.
+        assert!(title < 156.0 + 80.0, "the title is at {title}");
+    }
+
+    #[test]
+    fn a_click_on_open_log_folder_reaches_the_app() {
+        use i_slint_backend_testing::ElementHandle;
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1920, 1080));
+        app.set_g_open(true);
+        app.set_g_view(2);
+        app.set_g_run(RunData {
+            done: true,
+            ok: true,
+            log_path: "/logs/run.log".into(),
+            ..Default::default()
+        });
+        let pressed = std::rc::Rc::new(std::cell::Cell::new(0));
+        let n = pressed.clone();
+        app.on_g_open_log(move || n.set(n.get() + 1));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        let e = ElementHandle::find_by_accessible_label(&app, "Open log folder")
+            .next()
+            .expect("the button");
+        let (at, size) = (e.absolute_position(), e.size());
+        let position =
+            slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+        let button = PointerEventButton::Left;
+        app.window()
+            .dispatch_event(WindowEvent::PointerMoved { position });
+        app.window()
+            .dispatch_event(WindowEvent::PointerPressed { position, button });
+        app.window()
+            .dispatch_event(WindowEvent::PointerReleased { position, button });
+        assert_eq!(pressed.get(), 1);
+    }
+
+    #[test]
     fn a_narrow_tools_page_keeps_its_cards() {
         i_slint_backend_testing::init_no_event_loop();
         let app = App::new().unwrap();

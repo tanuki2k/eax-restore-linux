@@ -1579,7 +1579,6 @@ export component RunPage inherits Rectangle {
     // The install steps that led here; empty for a run started some other way.
     in property <[string]> wizard;
     callback open-log();
-    property <bool> running: root.popup && !root.data.done;
     property <bool> changes-open;
     VerticalLayout {
         if !root.popup: Rectangle {
@@ -1618,9 +1617,8 @@ export component RunPage inherits Rectangle {
                 padding: 24px;
                 padding-left: 28px;
                 padding-right: 28px;
-                // Or the pop-up's spare height goes to the title, far above the steps. A run in the pop-up
-                // gives it to the progress card instead.
-                alignment: root.running ? LayoutAlignment.stretch : LayoutAlignment.start;
+                // Or the pop-up's spare height goes to the title and steps, and pushes the cards to the bottom.
+                alignment: start;
                 spacing: 18px;
                 if root.popup: Text {
                     text: root.data.done ? (root.data.ok ? root.data.title : "That didn't finish") : "Working on it…";
@@ -1637,12 +1635,11 @@ export component RunPage inherits Rectangle {
                     failed: root.data.done && !root.data.ok;
                 }
                 HorizontalLayout {
-                    vertical-stretch: 1;
                     spacing: 18px;
                     VerticalLayout {
                         horizontal-stretch: 1;
                         spacing: 14px;
-                        alignment: root.running ? LayoutAlignment.stretch : LayoutAlignment.start;
+                        alignment: start;
                         // Nothing to say beyond the heading means no card.
                         if root.data.done && root.data.ok && (root.data.lines.length > 0 || root.data.next.length > 0): SuccessCard {
                             lines: root.data.lines;
@@ -1703,7 +1700,6 @@ export component RunPage inherits Rectangle {
                             wrap: word-wrap;
                         }
                         if !root.data.done: Card {
-                            vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 12px;
                                 alignment: start;
