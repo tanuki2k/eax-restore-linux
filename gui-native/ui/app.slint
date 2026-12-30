@@ -2626,6 +2626,7 @@ export component App inherits Window {
     callback g-uninstall();
     callback g-uninstall-option(string, bool);
     callback g-run-start();
+    callback g-open-log();
     callback g-run-back();
     // A finished run closed with the pop-up rather than gone back from.
     callback g-run-done();
@@ -4066,6 +4067,9 @@ export component App inherits Window {
                     page-width: dlg.width;
                     page-height: dlg.height;
                     busy: root.g-busy;
+                    window-closed => {
+                        ofs.focus();
+                    }
                     cancel => {
                         root.g-wiz-cancel();
                     }
@@ -4108,6 +4112,9 @@ export component App inherits Window {
                     wizard: root.g-run-steps;
                     data: root.g-run;
                     page-width: dlg.width;
+                    open-log => {
+                        root.g-open-log();
+                    }
                     back => {
                         root.g-run-back();
                     }

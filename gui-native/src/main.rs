@@ -4855,6 +4855,15 @@ fn main() {
         });
     });
     let weak = app.as_weak();
+    app.on_g_open_log(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let log = a.get_g_run().log_path.to_string();
+        let opened = Path::new(&log).parent().map(backend::folder::open);
+        if let Some(Err(why)) = opened {
+            a.set_g_review_error_action(why.into());
+        }
+    });
+    let weak = app.as_weak();
     app.on_g_choice(move |kind, index| {
         let key = GAME.with(|g| g.borrow().key.clone());
         let k = key.clone();
@@ -6056,6 +6065,68 @@ mod tests {
         settle(500);
         assert_eq!(shown(&app, "That didn't finish"), 1);
         assert_eq!(shown(&app, "!"), 1);
+    }
+
+    #[test]
+    fn a_run_in_the_pop_up_folds_what_changed_and_keeps_the_log_behind_a_button() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 900));
+        app.set_g_open(true);
+        app.set_g_view(2);
+        app.set_g_run(RunData {
+            done: true,
+            ok: true,
+            log_path: "/logs/run.log".into(),
+            steps: ModelRc::new(VecModel::from(vec![RunStep {
+                title: "Copy the files".into(),
+                ..Default::default()
+            }])),
+            ..Default::default()
+        });
+        settle(500);
+        assert!(shown(&app, "Open log folder") > 0);
+        assert_eq!(shown(&app, "Full log: /logs/run.log"), 0);
+        assert!(shown(&app, "› Show what changed (1 step)") > 0);
+        assert_eq!(shown(&app, "Copy the files"), 0);
+        assert_eq!(shown(&app, "Install log"), 0);
+    }
+
+    #[test]
+    fn what_a_setting_edits_opens_in_a_window_that_closes() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 900));
+        app.set_g_open(true);
+        app.set_g_view(4);
+        app.set_g_wiz(WizData {
+            step: 1,
+            items_a: ModelRc::new(VecModel::from(vec![SettingItem {
+                title: "Enable EAX".into(),
+                files: ModelRc::new(VecModel::from(vec![SettingFile {
+                    name: "game.ini".into(),
+                    lines: "UseEAX=1".into(),
+                    ..Default::default()
+                }])),
+                ..Default::default()
+            }])),
+            log: -1,
+            ..Default::default()
+        });
+        settle(500);
+        assert_eq!(shown(&app, "UseEAX=1"), 0);
+        let press = |label: &str| {
+            ElementHandle::find_by_accessible_label(&app, label)
+                .next()
+                .unwrap_or_else(|| panic!("no {label}"))
+                .invoke_accessible_default_action();
+            settle(500);
+        };
+        press("What it edits");
+        assert_eq!(shown(&app, "UseEAX=1"), 1);
+        press("Close");
+        assert_eq!(shown(&app, "UseEAX=1"), 0);
     }
 
     fn list_is_on(app: &App, label: &str) -> bool {

@@ -945,6 +945,36 @@ component SettingTag inherits Rectangle {
     }
 }
 
+export component EditedFiles inherits VerticalLayout {
+    in property <[SettingFile]> files;
+        spacing: 4px;
+        for f in root.files: VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: f.place == "" ? f.name : f.name + "   " + f.place;
+                color: Theme.text;
+                font-family: Theme.mono;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+            Rectangle {
+                background: Theme.bg;
+                border-radius: 8px;
+                height: lt.preferred-height + 20px;
+                lt := Text {
+                    x: 12px;
+                    y: 10px;
+                    width: parent.width - 24px;
+                    text: f.lines;
+                    color: Theme.text;
+                    font-family: Theme.mono;
+                    font-size: 12.5px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
 // One setting, with its badges, why, what to do before playing, what it edits
 // and (when the install knows it) a switch.
 export component SettingView inherits VerticalLayout {
@@ -955,7 +985,17 @@ export component SettingView inherits VerticalLayout {
     // A change is being made: the switch waits.
     in property <bool> busy;
     callback toggled();
+    // Opens what it edits in a window, so the card keeps its size.
+    in property <bool> windowed;
+    callback show-edits();
     property <bool> open;
+    function fold() {
+        if (root.windowed) {
+            root.show-edits();
+        } else {
+            root.open = !root.open;
+        }
+    }
     spacing: 3px;
     if !root.first: Rectangle {
         height: 1px;
@@ -1042,6 +1082,11 @@ export component SettingView inherits VerticalLayout {
     }
     if root.item.files.length > 0: Rectangle {
         height: 24px;
+        accessible-role: button;
+        accessible-label: "What it edits";
+        accessible-action-default => {
+            root.fold();
+        }
         lbl := Text {
             x: 0px;
             text: (root.open ? "⌄ " : "› ") + "What it edits";
@@ -1054,39 +1099,15 @@ export component SettingView inherits VerticalLayout {
             width: lbl.preferred-width + 20px;
             mouse-cursor: pointer;
             clicked => {
-                root.open = !root.open;
+                root.fold();
             }
         }
     }
-    if root.open: VerticalLayout {
-        spacing: 4px;
-        for f in root.item.files: VerticalLayout {
-            spacing: 4px;
-            Text {
-                text: f.place == "" ? f.name : f.name + "   " + f.place;
-                color: Theme.text;
-                font-family: Theme.mono;
-                font-size: 12.5px;
-                wrap: word-wrap;
-            }
-            Rectangle {
-                background: Theme.bg;
-                border-radius: 8px;
-                height: lt.preferred-height + 20px;
-                lt := Text {
-                    x: 12px;
-                    y: 10px;
-                    width: parent.width - 24px;
-                    text: f.lines;
-                    color: Theme.text;
-                    font-family: Theme.mono;
-                    font-size: 12.5px;
-                    wrap: word-wrap;
-                }
-            }
-        }
+    if root.open: EditedFiles {
+        files: root.item.files;
     }
 }
+
 
 export component SettingList inherits VerticalLayout {
     in property <[SettingItem]> items;
@@ -1359,6 +1380,8 @@ export component RunLog inherits Card {
 
 export component StepList inherits VerticalLayout {
     in property <[RunStep]> steps;
+    // Keeps a line for each detail before there is one.
+    in property <bool> reserve;
     spacing: 10px;
     for st in root.steps: HorizontalLayout {
         spacing: 10px;
@@ -1397,8 +1420,8 @@ export component StepList inherits VerticalLayout {
                 font-weight: 500;
                 wrap: word-wrap;
             }
-            if st.detail != "": Text {
-                text: st.detail;
+            if st.detail != "" || root.reserve: Text {
+                text: st.detail == "" ? " " : st.detail;
                 color: Theme.mute;
                 font-size: 13px;
                 wrap: word-wrap;
@@ -1460,6 +1483,9 @@ export component RunPage inherits Rectangle {
     in property <bool> popup;
     // The install steps that led here; empty for a run started some other way.
     in property <[string]> wizard;
+    callback open-log();
+    property <bool> running: root.popup && !root.data.done;
+    property <bool> changes-open;
     VerticalLayout {
         if !root.popup: Rectangle {
             height: 62px;
@@ -1497,8 +1523,9 @@ export component RunPage inherits Rectangle {
                 padding: 24px;
                 padding-left: 28px;
                 padding-right: 28px;
-                // Or the pop-up's spare height goes to the title, far above the steps.
-                alignment: start;
+                // Or the pop-up's spare height goes to the title, far above the steps. A run in the pop-up
+                // gives it to the progress card instead.
+                alignment: root.running ? LayoutAlignment.stretch : LayoutAlignment.start;
                 spacing: 18px;
                 if root.popup: Text {
                     text: root.data.done ? (root.data.ok ? root.data.title : "That didn't finish") : "Working on it…";
@@ -1515,11 +1542,12 @@ export component RunPage inherits Rectangle {
                     failed: root.data.done && !root.data.ok;
                 }
                 HorizontalLayout {
+                    vertical-stretch: 1;
                     spacing: 18px;
                     VerticalLayout {
                         horizontal-stretch: 1;
                         spacing: 14px;
-                        alignment: start;
+                        alignment: root.running ? LayoutAlignment.stretch : LayoutAlignment.start;
                         // Nothing to say beyond the heading means no card.
                         if root.data.done && root.data.ok && (root.data.lines.length > 0 || root.data.next.length > 0): SuccessCard {
                             lines: root.data.lines;
@@ -1542,7 +1570,24 @@ export component RunPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.data.done && root.data.steps.length > 0: Card {
+                        if root.popup && root.data.done && root.data.steps.length > 0: Card {
+                            VerticalLayout {
+                                spacing: 12px;
+                                HorizontalLayout {
+                                    alignment: start;
+                                    LinkText {
+                                        text: (root.changes-open ? "⌄ Hide" : "› Show") + " what changed (" + root.data.steps.length + (root.data.steps.length == 1 ? " step)" : " steps)");
+                                        clicked => {
+                                            root.changes-open = !root.changes-open;
+                                        }
+                                    }
+                                }
+                                if root.changes-open: StepList {
+                                    steps: root.data.steps;
+                                }
+                            }
+                        }
+                        if !root.popup && root.data.done && root.data.steps.length > 0: Card {
                             VerticalLayout {
                                 spacing: 12px;
                                 Text {
@@ -1556,16 +1601,18 @@ export component RunPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.data.done && root.data.log-path != "": Text {
+                        if !root.popup && root.data.done && root.data.log-path != "": Text {
                             text: "Full log: " + root.data.log-path;
                             color: Theme.mute;
                             font-size: 13px;
                             wrap: word-wrap;
                         }
                         if !root.data.done: Card {
+                            vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 12px;
-                                Text {
+                                alignment: start;
+                                if !root.popup: Text {
                                     text: root.data.removing ? "Uninstalling" : "Installing";
                                     color: Theme.text;
                                     font-size: 15px;
@@ -1590,6 +1637,7 @@ export component RunPage inherits Rectangle {
                                 }
                                 StepList {
                                     steps: root.data.steps;
+                                    reserve: true;
                                 }
                             }
                         }
@@ -1613,11 +1661,11 @@ export component RunPage inherits Rectangle {
                                 }
                             }
                         }
-                        if !root.wide: RunLog {
+                        if !root.popup && !root.wide: RunLog {
                             removing: root.data.removing; log: root.data.log;
                         }
                     }
-                    if root.wide: RunLog {
+                    if !root.popup && root.wide: RunLog {
                         width: 320px;
                         removing: root.data.removing; log: root.data.log;
                     }
@@ -1627,7 +1675,7 @@ export component RunPage inherits Rectangle {
         // Outside the scrolling, so the buttons stay at the foot of the pop-up, under the left column.
         if root.popup && root.data.done: HorizontalLayout {
             padding-left: 28px;
-            padding-right: root.wide ? 28px + 320px + 18px : 28px;
+            padding-right: 28px;
             padding-top: 10px;
             padding-bottom: 20px;
             spacing: 12px;
@@ -1639,6 +1687,12 @@ export component RunPage inherits Rectangle {
             }
             Rectangle {
                 horizontal-stretch: 1;
+            }
+            if root.data.log-path != "": Btn {
+                text: "Open log folder";
+                clicked => {
+                    root.open-log();
+                }
             }
             if root.data.ok: Btn {
                 text: "OK";

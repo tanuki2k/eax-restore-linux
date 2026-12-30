@@ -1,7 +1,7 @@
 // The install steps in the game's pop-up: Restore EAX, Game settings, Optional and Review.
 // The run that follows is RunPage. Which steps a game gets is decided in wizard.rs.
 import { Theme, Card, Btn, Select, ScrollView, LinkText } from "common.slint";
-import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper } from "game.slint";
+import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper, EditedFiles } from "game.slint";
 
 export struct Diagram {
     speakers: string,
@@ -268,6 +268,7 @@ component ChoiceColumn inherits VerticalLayout {
 }
 
 component SettingColumn inherits VerticalLayout {
+    callback show-edits(SettingItem);
     in property <[SettingItem]> items;
     in property <bool> busy;
     spacing: 10px;
@@ -278,6 +279,10 @@ component SettingColumn inherits VerticalLayout {
     callback toggled(string, bool);
     for it in root.items: Box {
         SettingView {
+            windowed: true;
+            show-edits => {
+                root.show-edits(it);
+            }
             item: it;
             busy: root.busy;
             first: true;
@@ -344,6 +349,14 @@ export component WizardPage inherits Rectangle {
     callback log-picked(int);
     callback toggled(string, bool);
     property <bool> others-open;
+    // The window showing what one setting edits.
+    property <SettingItem> edits;
+    property <bool> edits-open;
+    callback window-closed();
+    function close-window() {
+        root.edits-open = false;
+        root.window-closed();
+    }
     in property <bool> busy;
     property <int> shown: root.data.step;
     changed shown => {
@@ -467,6 +480,10 @@ export component WizardPage inherits Rectangle {
                     if root.data.step == 1 || root.data.step == 2: HorizontalLayout {
                         spacing: 10px;
                         SettingColumn {
+                            show-edits(it) => {
+                                root.edits = it;
+                                root.edits-open = true;
+                            }
                             items: root.data.items-a;
                             busy: root.data.busy;
                             toggled(t, on) => {
@@ -474,6 +491,10 @@ export component WizardPage inherits Rectangle {
                             }
                         }
                         SettingColumn {
+                            show-edits(it) => {
+                                root.edits = it;
+                                root.edits-open = true;
+                            }
                             items: root.data.items-b;
                             busy: root.data.busy;
                             toggled(t, on) => {
@@ -493,6 +514,10 @@ export component WizardPage inherits Rectangle {
                             }
                         }
                         if root.others-open: SettingColumn {
+                            show-edits(it) => {
+                                root.edits = it;
+                                root.edits-open = true;
+                            }
                             items: root.data.others;
                         }
                     }
@@ -652,4 +677,67 @@ export component WizardPage inherits Rectangle {
             }
         }
     }
+    if root.edits-open: Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        background: #000000a0;
+        TouchArea {
+            clicked => {
+                root.close-window();
+            }
+            scroll-event(ev) => {
+                return accept;
+            }
+        }
+        FocusScope {
+            init => {
+                self.focus();
+            }
+            key-pressed(ev) => {
+                if (ev.text == Key.Escape) {
+                    root.close-window();
+                    return accept;
+                }
+                return reject;
+            }
+            Rectangle {
+                width: min(640px, root.width - 40px);
+                height: min(520px, root.height - 60px);
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.line-strong;
+                background: Theme.panel;
+                // Clicks on the window itself stay in it.
+                TouchArea { }
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Heading {
+                        text: root.edits.title;
+                    }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            alignment: start;
+                            EditedFiles {
+                                files: root.edits.files;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        Btn {
+                            text: "Close";
+                            clicked => {
+                                root.close-window();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }

@@ -20,7 +20,8 @@ The approved mock-up redesigns the game profile and turns install into steps. It
 
 ## Phase 2: install steps
 **Built 2026-12-30, not yet seen in the running app** (boxes stay unticked until it is): the steps, Restore EAX with the speaker diagram, facts and sound log, Game settings and Optional cards, Review cards, the run stepper and the Developer switch.
-Still to do: **What it edits** as a window (it still opens inside the card); the **Install and done** screen (only the step names changed); no-scroll checks at each size with real game data; keyboard focus on Edit and the step names; a test of the Review cards against real engine output; a look at every screen.
+**Done 2026-12-30:** **What it edits** as a window; the **Install and done** screen (full-height card, a line kept for each detail, What changed folded, Open log folder, no side log in the pop-up).
+Still to do: no-scroll checks at each size with real game data; keyboard focus on Edit and the step names; a test of the Review cards against real engine output; a look at every screen.
 Flow
 - [ ] Steps: Restore EAX, Game settings, Optional, Review, Install. Numbers follow the visible steps.
 - [ ] Game settings and Optional are hidden when the game has none.
