@@ -414,11 +414,11 @@ export component ProfilePage inherits Rectangle {
 
     VerticalLayout {
         padding: 25px;
-        // The scrollbar gets 8px of this margin, so the cards below are as wide as the header.
-        padding-right: 17px;
+        // The scroll bar sits in most of this margin; everything inside adds the other 20px.
+        padding-right: 5px;
         spacing: 10px;
         HorizontalLayout {
-          padding-right: 8px;
+          padding-right: 20px;
           hero := Hero {
             name: root.name;
             via: root.via;
@@ -453,7 +453,7 @@ export component ProfilePage inherits Rectangle {
           }
         }
         if root.tabs.length > 0: HorizontalLayout {
-         padding-right: 8px;
+         padding-right: 20px;
          Rectangle {
           height: row.preferred-height;
           // One line under both groups of tabs.
@@ -490,7 +490,7 @@ export component ProfilePage inherits Rectangle {
         sv := ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
-                padding-right: 8px;
+                padding-right: 20px;
                 spacing: 10px;
                 alignment: start;
                 if root.open-error != "": Body {

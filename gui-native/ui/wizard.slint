@@ -615,12 +615,13 @@ export component WizardPage inherits Rectangle {
 
     VerticalLayout {
         padding-left: 29px;
-        padding-right: 25px;
+        // The scroll bar sits in this margin; the rows inside add up to 29px.
+        padding-right: 9px;
         padding-top: root.compact ? 14px : 19px;
         padding-bottom: root.compact ? 12px : 16px;
         spacing: root.compact ? 8px : 14px;
         HorizontalLayout {
-            padding-right: 4px;
+            padding-right: 20px;
             padding-bottom: root.compact ? 0px : 3px;
             spacing: 12px;
             Text {
@@ -661,7 +662,7 @@ export component WizardPage inherits Rectangle {
                     // Review fills the height, so its columns end level at the bottom.
                     alignment: root.data.step == 0 || (root.data.step == 3 && !root.data.installed) ? LayoutAlignment.stretch : LayoutAlignment.start;
                     spacing: root.compact ? 8px : 14px;
-                    padding-right: 8px;
+                    padding-right: root.show-rail && root.data.step == 0 ? 8px : 20px;
                     if root.data.message != "": Text {
                         text: root.data.message;
                         color: root.data.failed ? Theme.red : Theme.mute;
@@ -872,8 +873,9 @@ export component WizardPage inherits Rectangle {
             }
             if root.show-rail && root.data.step == 0 && root.data.message == "": ScrollView {
                 horizontal-stretch: 0;
-                width: root.page-width >= 1232px ? 310px : 270px;
+                width: root.page-width >= 1232px ? 330px : 290px;
                 VerticalLayout {
+                    padding-right: 20px;
                     spacing: root.compact ? 8px : 14px;
                     Box {
                         fill: true;
@@ -968,7 +970,7 @@ export component WizardPage inherits Rectangle {
             }
         }
         HorizontalLayout {
-            padding-right: 4px;
+            padding-right: 20px;
             spacing: 12px;
             Btn {
                 large: true;
@@ -1047,12 +1049,12 @@ export component UninstallReview inherits Rectangle {
 
     VerticalLayout {
         padding-left: 29px;
-        padding-right: 25px;
+        padding-right: 9px;
         padding-top: root.compact ? 14px : 19px;
         padding-bottom: root.compact ? 12px : 16px;
         spacing: root.compact ? 8px : 14px;
         HorizontalLayout {
-            padding-right: 4px;
+            padding-right: 20px;
             spacing: 12px;
             Text {
                 horizontal-stretch: 1;
@@ -1083,7 +1085,7 @@ export component UninstallReview inherits Rectangle {
             VerticalLayout {
                 alignment: start;
                 spacing: 10px;
-                padding-right: 8px;
+                padding-right: 20px;
                 if root.data.state == 0: Note {
                     text: "Looking for what the install left…";
                 }
@@ -1234,7 +1236,7 @@ export component UninstallReview inherits Rectangle {
             }
         }
         HorizontalLayout {
-            padding-right: 4px;
+            padding-right: 20px;
             spacing: 12px;
             Btn {
                 large: true;
