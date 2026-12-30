@@ -11,7 +11,12 @@ description = "The native Slint front end: Library, Profile editor and Settings 
 [dependencies]
 eax-restore-core = { path = "../core" }
 eax-restore-gui-backend = { path = "../gui-backend" }
-slint = "1"
+# unstable-winit-030 and the wayland crates: raising the open window when the app is started again (src/single.rs).
+# All three wayland crates are already built as part of Slint.
+slint = { version = "~1.19", features = ["unstable-winit-030"] }
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 serde_json = "1"
 # Already built as part of Slint; used to read the desktop's theme and motion settings.
 zbus = "5"

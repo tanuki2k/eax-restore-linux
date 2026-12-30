@@ -31,6 +31,13 @@ wasn't applied. "Your install" goes under the content when that fits and to the 
 (`bottom` in `profile.slint`, decided from a hidden copy and a few fixed allowances, so check it after changing any
 card's height). The editor's preview panel still draws the older layout.
 
+## One copy at a time
+
+`src/single.rs`: the first copy owns a session-bus name, and a later one passes it the launcher's activation token
+and exits, so the open window can come forward. While any copy is open, `cargo run` raises that one instead of
+starting the new build. `on_upd_restart` gives the name up before it starts the new version. A start with no token
+(a terminal) may only flash in the taskbar on Wayland.
+
 ## The Profile editor's side panel
 
 The newest work, and the part that changed direction most.

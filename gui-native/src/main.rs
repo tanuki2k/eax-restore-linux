@@ -43,6 +43,7 @@ mod prefix_dialog;
 mod preview;
 mod run_page;
 mod search;
+mod single;
 mod status_box;
 mod submit_flow;
 mod themes;
@@ -4298,6 +4299,17 @@ fn main() {
     if let Some(i) = args.iter().position(|a| a == "--layers") {
         return layers(args.get(i + 1).map(String::as_str));
     }
+    // Before the window exists, which clears the token from the environment.
+    let later = match single::claim(single::NAME, &single::token()) {
+        single::Start::First(conn, later) => {
+            single::keep(conn);
+            Some(later)
+        }
+        single::Start::Second => {
+            return eprintln!("EAX Restore is already open, so this copy is closing.")
+        }
+        single::Start::Unguarded => None,
+    };
     // Before anything reads or writes a file.
     let env = |name: &str| std::env::var_os(name).map(PathBuf::from);
     if is_appimage(
@@ -4310,6 +4322,14 @@ fn main() {
     merge_native(&prefs_file(&home()));
     backend::artwork::migrate(&home());
     let app = App::new().expect("a window opens");
+    if let Some(later) = later {
+        let weak = app.as_weak();
+        std::thread::spawn(move || {
+            for token in later {
+                let _ = weak.upgrade_in_event_loop(move |a| single::raise(a.window(), &token));
+            }
+        });
+    }
     wire_settings(&app, &home());
     wire_fade(&app);
     follow_desktop(&app);

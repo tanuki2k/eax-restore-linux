@@ -109,6 +109,8 @@ pub fn install(app: &App) {
         let weak = app.as_weak();
         move || {
             let Some(target) = INSTALLED.get() else { return };
+            // Or the new copy would hand over to this one as it quits.
+            crate::single::release();
             // host_env::command drops the old AppImage's variables, so the new one sets its own.
             let started = eax_restore::host_env::command(target)
                 .stdin(std::process::Stdio::null())
@@ -118,6 +120,7 @@ pub fn install(app: &App) {
                     let _ = slint::quit_event_loop();
                 }
                 Err(_) => {
+                    crate::single::reclaim();
                     if let Some(a) = weak.upgrade() {
                         show(
                             &a,

@@ -6,3 +6,4 @@ Exec=eax-restore-native
 Icon=eax-restore-native
 Categories=Utility;
 Terminal=false
+StartupNotify=true
