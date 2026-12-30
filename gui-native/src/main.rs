@@ -230,6 +230,18 @@ fn newest() -> Option<backend::bulk::Newest> {
         .filter(|n| n.0.is_some() || n.1.is_some())
 }
 
+/// The folder of a run's log. Its path comes shortened to `~/…` for the screen, which only a shell
+/// would expand again.
+fn log_folder(log: &str, home: &Path) -> Option<PathBuf> {
+    let full = match log.strip_prefix("~/") {
+        Some(rest) => home.join(rest),
+        None => PathBuf::from(log),
+    };
+    full.parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+}
+
 fn home() -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").expect("HOME is set"))
 }
@@ -4908,8 +4920,8 @@ fn main() {
     let weak = app.as_weak();
     app.on_g_open_log(move || {
         let Some(a) = weak.upgrade() else { return };
-        let log = a.get_g_run().log_path.to_string();
-        let opened = Path::new(&log).parent().map(backend::folder::open);
+        let opened =
+            log_folder(&a.get_g_run().log_path, &home()).map(|d| backend::folder::open(&d));
         if let Some(Err(why)) = opened {
             a.set_g_review_error_action(why.into());
         }
@@ -6745,6 +6757,15 @@ mod tests {
         }
         // The pop-up is 768px high here, so its top is at 156.
         assert!(title < 156.0 + 80.0, "the title is at {title}");
+    }
+
+    #[test]
+    fn a_shortened_log_path_is_opened_from_home() {
+        let home = std::path::Path::new("/home/u");
+        let folder = |log| super::log_folder(log, home);
+        assert_eq!(folder("~/logs/run.log"), Some("/home/u/logs".into()));
+        assert_eq!(folder("/logs/run.log"), Some("/logs".into()));
+        assert_eq!(folder(""), None);
     }
 
     #[test]
