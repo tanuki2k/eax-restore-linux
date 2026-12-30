@@ -733,25 +733,25 @@ impl Panel {
             .map(|g| ops::alsoft_values(g, self.untested))
             .unwrap_or_default();
         Some(ExtrasOn {
-            // Read from the file: a reinstall needn't have written them again.
-            profile_values: !values.is_empty()
-                && installed.alsoft_files.first().is_some_and(|f| {
-                    values.iter().all(|(sec, key, v)| {
-                        crate::engine::config::get_file(
-                            f,
-                            crate::engine::config::Format::Ini,
-                            sec,
-                            key,
-                        )
-                        .as_bytes()
-                            == v.as_bytes()
-                    })
-                }),
+            profile_values: self.has_profile_values(&values),
             eax_unified: installed.state.eax_unified,
             directmusic: self.facts.prefix.as_deref().is_some_and(|p| {
                 directmusic::installed(p, directmusic::standalone_engine(&self.facts.game_dir, p))
             }),
         })
+    }
+
+    /// Whether the installed game's alsoft.ini holds all of the profile's values. Read from the file,
+    /// as nothing records whether they were taken.
+    fn has_profile_values(&self, values: &[(String, String, String)]) -> bool {
+        use crate::engine::config::{get_file, Format};
+        let file = self.installed.as_ref().and_then(|i| i.alsoft_files.first());
+        !values.is_empty()
+            && file.is_some_and(|f| {
+                values.iter().all(|(sec, key, v)| {
+                    get_file(f, Format::Ini, sec, key).as_bytes() == v.as_bytes()
+                })
+            })
     }
 
     pub fn eax_unified_job(&self) -> Option<Job> {
@@ -914,7 +914,7 @@ impl Panel {
         sound.push(sprow);
         if let Some(g) = &self.game {
             let values = ops::alsoft_values(g, self.untested);
-            if !values.is_empty() && self.installed.is_none() {
+            if !values.is_empty() {
                 let list: Vec<String> = values
                     .iter()
                     .map(|(s, k, v)| format!("{s} {k} = {v}"))
@@ -924,7 +924,8 @@ impl Panel {
                     RowKind::Profile,
                     "Profile's sound values",
                     vec![("Use them", ""), ("Leave them out", "")],
-                    0,
+                    // An installed game opens on what it has, so a reinstall keeps it.
+                    usize::from(self.installed.is_some() && !self.has_profile_values(&values)),
                 )
                 .detected(true);
                 r.options[0].help = help.clone();
@@ -2363,6 +2364,38 @@ mod tests {
             let on = on || ops::untested_from_env();
             assert_eq!(p.fixes.iter().any(|f| f.title == "Unproven"), on);
             assert_eq!(p.row(RowKind::Profile).is_some(), on);
+        }
+    }
+
+    #[test]
+    fn a_reinstall_keeps_the_profile_s_sound_values() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let dir = steam_game(&home);
+        let game: Game = serde_json::from_value(serde_json::json!({
+            "name": "Test Game",
+            "install": {"alsoft_ini": {"general": {"rear": "1"}}, "alsoft_verified": true}
+        }))
+        .unwrap();
+        touch(&dir.join("dsound.dll"), "x");
+        touch(
+            &dir.join(crate::engine::manifest::FILE_NAME),
+            &format!(
+                "{}\n{d}/dsound.dll\n{d}/alsoft.ini\n",
+                crate::engine::manifest::HEADER,
+                d = dir.display()
+            ),
+        );
+        for (ini, kept) in [("[general]\nrear = 1\n", 1), ("[general]\n", 0)] {
+            touch(&dir.join("alsoft.ini"), ini);
+            let mut p = Panel::open("Test Game", &dir, Some(game.clone()), &home);
+            p.build();
+            assert!(!p.has_changes(), "{ini:?}");
+            assert_eq!(p.plan().alsoft_overrides.len(), kept, "{ini:?}");
+            // And the choice can be turned round.
+            pick(&mut p, RowKind::Profile, kept);
+            assert_eq!(p.plan().alsoft_overrides.len(), 1 - kept);
+            assert!(p.has_changes());
         }
     }
 
