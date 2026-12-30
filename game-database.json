@@ -9801,7 +9801,7 @@
         "gog": {
           "id": 1584652180,
           "compatibility": "playable",
-          "problem": "With EAX on, some sounds in The Wheel of Time start looping at full volume and don't stop, and it seems to happen at random. The fault is in the restored EAX sound, but the exact cause hasn't been tracked down yet."
+          "problem": "With EAX Restored, random sounds in The Wheel of Time start looping at full volume and don't stop. The fault is in the restored EAX sound, but the exact cause hasn't been tracked down yet."
         }
       },
       "eax": {
@@ -9809,7 +9809,8 @@
         "versions": [
           "1.0"
         ],
-        "problem": "With EAX on, some sounds in The Wheel of Time start looping at full volume and don't stop, and it seems to happen at random. The fault is in the restored EAX sound, but the exact cause hasn't been tracked down yet."
+        "problem": "With EAX Restored, random sounds in The Wheel of Time start looping at full volume and don't stop. The fault is in the restored EAX sound, but the exact cause hasn't been tracked down yet.",
+        "fix": "Play The Wheel of Time with EAX Restore untill the problem can be identified and fixed."
       },
       "game_config": {
         "files": {
