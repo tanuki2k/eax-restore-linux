@@ -2352,7 +2352,7 @@
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
-      "notes": "If you also own the classic DOOM 3, that one has EAX — it comes with the same purchase."
+      "notes": "If you also own the classic DOOM 3, that one has EAX. It comes with the same purchase."
     },
     {
       "id": "dreamfall-the-longest-journey",
@@ -4099,7 +4099,7 @@
         "steam": {
           "id": 70,
           "problem": "The original release used DirectSound3D, but a 2013 update replaced it with a newer audio engine that dropped EAX entirely.",
-          "rollback_steps": "If you still have the pre-2013 retail release, point this script at that install instead — EAX still works there.",
+          "rollback_steps": "If you still have the pre-2013 retail release, point this script at that install instead. EAX still works there.",
           "patches": "MetaAudio: Adds EAX- and A3D-style reverb and HRTF to the current Steam build. It needs MetaHookSv installed alongside it. (https://github.com/LAGonauta/MetaAudio)",
           "compatibility": "unsupported",
           "patch_list": [
@@ -5327,7 +5327,7 @@
       "stores": {
         "gog": {
           "id": 1207659126,
-          "store_details": "Sold as the 'War Chest' edition — the base game plus the Spearhead and Breakthrough expansions.",
+          "store_details": "Sold as the 'War Chest' edition, which is the base game plus the Spearhead and Breakthrough expansions.",
           "compatibility": "unknown"
         }
       },
@@ -7994,7 +7994,7 @@
           "url": "https://www.pcgamingwiki.com/wiki/Soldier_of_Fortune_II:_Double_Helix"
         }
       ],
-      "notes": "Only single-player has EAX — multiplayer (SoF2MP.exe) has none."
+      "notes": "Only single-player has EAX. Multiplayer (SoF2MP.exe) has none."
     },
     {
       "id": "soldier-of-fortune-platinum-edition",
@@ -9346,7 +9346,7 @@
         },
         "gog": {
           "id": 1207658712,
-          "store_details": "Sold only on GOG, as 'Stronghold HD' — the original 2001 Firefly Studios build.",
+          "store_details": "Sold only on GOG, as 'Stronghold HD'. This is the original 2001 Firefly Studios build.",
           "compatibility": "unknown"
         }
       },
@@ -9626,7 +9626,7 @@
           "url": "https://www.pcgamingwiki.com/wiki/System_Shock_2"
         }
       ],
-      "notes": "It comes with NewDark pre-installed, which has its own 'Hardware Acceleration' option in the in-game Audio menu — worth trying if EAX doesn't sound right."
+      "notes": "It comes with NewDark pre-installed, which has its own 'Hardware Acceleration' option in the in-game Audio menu. Try that option if EAX doesn't sound right."
     },
     {
       "id": "system-shock-2-25th-anniversary-remaster",
@@ -9662,7 +9662,7 @@
           "url": "https://www.pcgamingwiki.com/wiki/System_Shock_2:_25th_Anniversary_Remaster"
         }
       ],
-      "notes": "If you also own the classic 1999 System Shock 2, that one has EAX — it's no longer sold, but existing owners keep it."
+      "notes": "If you also own the classic 1999 System Shock 2, that one has EAX. It's no longer sold, but existing owners keep it."
     },
     {
       "id": "the-chronicles-of-riddick-assault-on-dark-athena",
@@ -10894,7 +10894,7 @@
           "url": "https://www.pcgamingwiki.com/wiki/Tom_Clancy's_Splinter_Cell:_Double_Agent"
         }
       ],
-      "notes": "Double Agent installs single-player and multiplayer as two separate builds — the multiplayer build (SCDA-Online) no longer works, so set up the single-player build in SCDA-Offline.",
+      "notes": "Double Agent installs single-player and multiplayer as two separate builds. The multiplayer build (SCDA-Online) no longer works, so set up the single-player build in SCDA-Offline.",
       "tested": false
     },
     {
@@ -11910,7 +11910,7 @@
           "url": "https://www.pcgamingwiki.com/wiki/Vampire:_The_Masquerade_-_Bloodlines"
         }
       ],
-      "notes": "Bloodlines isn't documented (per PCGamingWiki) as having hardware EAX — its sound design is mostly scripted ambience rather than DirectSound3D reverb zones, so restoring EAX may make little to no audible difference here. That's expected, not a fault. (The earlier Vampire: The Masquerade – Redemption, 2000, is the EAX-capable one.)",
+      "notes": "Bloodlines isn't documented (per PCGamingWiki) as having hardware EAX. Its sound design is mostly scripted ambience rather than DirectSound3D reverb zones, so restoring EAX may make little to no audible difference here. That's expected, not a fault. (The earlier Vampire: The Masquerade – Redemption, 2000, is the EAX-capable one.)",
       "tested": false
     },
     {

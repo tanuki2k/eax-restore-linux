@@ -11,6 +11,7 @@ the way a user sees it.
 
 ## Words to use
 
+- **No em-dashes (—) in any text a user reads**, script output or database prose. Use a full stop, a comma or brackets, or rewrite the sentence.
 - The people using EAX Restore are **users**, never "players". ("Single-player" as a game mode stays.)
 - A game setting or rating that has been tried on a real install is **verified**, never "checked".
 
@@ -104,8 +105,8 @@ for what belongs in which field):
   earliest region, checked against two sources; bundles/Gold/Complete/GOTY/Classic
   take the base game's date, Enhanced Editions/Remasters/Anniversary editions
   their own; never a store's listing date.
-- A `notes` entry in practice: short, plain prose (no markdown), em-dashes for
-  parenthetical asides, occasionally addressing the user directly in a conditional
+- A `notes` entry in practice: short, plain prose (no markdown, no em-dashes),
+  occasionally addressing the user directly in a conditional
   ("If you also own the classic build..."), one caveat or fact per note. E.g.
   "Bloodlines isn't documented (per PCGamingWiki) as having hardware EAX... That's
   expected, not a fault."
@@ -190,7 +191,7 @@ prompts — see CLAUDE.md's "Text/output style conventions" for which helper/col
 - Prefer natural, polite, causal prose over log/debug-style boilerplate. Rewrite
   mechanical fragments into a conversational phrasing of the same information,
   e.g. `"Invalid selection. Please type 1, 2, or 3."` →
-  `"That's not a valid option — please type 1, 2, or 3."`, or a bare
+  `"That's not a valid option. Please type 1, 2, or 3."`, or a bare
   `"Conflict: $(basename "$target_file")"` header → a question,
   `"What would you like to do? [B]ackup & overwrite (default), [o]verwrite, [s]kip:"`.
 - Join cause and effect with a contraction and a causal "so" clause instead of two
@@ -199,7 +200,7 @@ prompts — see CLAUDE.md's "Text/output style conventions" for which helper/col
   `"...checksum verification, so this engine will be unavailable this run."`
 - Explain jargon in plain English instead of using the internal term, e.g.
   `"installing DSOAL here would be a functional no-op"` →
-  `"installing DSOAL here wouldn't do anything — there's nothing for it to hook
+  `"installing DSOAL here wouldn't do anything, as there's nothing for it to hook
   into"`.
 - Don't refer to steps the user hasn't reached yet or to the tools behind them
   ("the registry and winetricks steps") — someone running the script for the
@@ -236,7 +237,7 @@ something similar, copy the shape of the "after".
 
 **Log-style messages → something a person would say**
 - Before: `Invalid selection. Please type 1, 2, or 3.`
-- After: `That's not a valid option — please type 1, 2, or 3.`
+- After: `That's not a valid option. Please type 1, 2, or 3.`
 
 **Two clipped sentences → one sentence joined with "so"**
 - Before: `Download failed or file was corrupt. Game database will be unavailable this run.`
@@ -281,7 +282,7 @@ something similar, copy the shape of the "after".
 **A hedged caveat and an "Understood?" (Y/n) → the fact, the way out, and a Y/n that names what they agree to**
 - Before: `Note: the game database is a small, hand-verified, work-in-progress set — it doesn't cover every EAX game. A game you own may still support EAX even if it's not (yet) listed.` / `Understood — it's a work in progress? (Y/n)`
 - Then: `Note: the scan only finds games in the game database, which is still growing. If your game isn't listed, it may still have EAX — choose [M] under the list to type its path yourself.` / `Press Enter to scan your libraries, or type B to go back:`
-- After: `Note: the game database is a work in progress, so the scan only finds the games added so far. If your game isn't listed, it may still have EAX — choose [M] under the list to type its path yourself.` / `Scan your libraries, knowing the game database is a work in progress? (Y/n)`
+- After: `Note: the game database is a work in progress, so the scan only finds the games added so far. If your game isn't listed, it may still have EAX. Choose [M] under the list to type its path yourself.` / `Scan your libraries, knowing the game database is a work in progress? (Y/n)`
   The user has to agree that the database is a work in progress before the
   scan, so keep it a Y/n with those words in it, not "press Enter to carry on".
 
@@ -300,7 +301,7 @@ something similar, copy the shape of the "after".
 
 **Internal terms in headers → the user's terms**
 - Before: `Recommended audio settings for Quake 4:` / `Optional fixes for Quake 4 — not needed for EAX:`
-- After: `Audio settings for Quake 4:` / `Optional settings for Quake 4 — not needed for EAX:`
+- After: `Audio settings for Quake 4:` / `Optional settings for Quake 4 (not needed for EAX):`
 
 ### Game database prose
 

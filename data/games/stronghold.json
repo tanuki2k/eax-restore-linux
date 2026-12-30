@@ -7,7 +7,7 @@
     "steam": { "id": 40950 },
     "gog": {
       "id": 1207658712,
-      "store_details": "Sold only on GOG, as 'Stronghold HD' — the original 2001 Firefly Studios build."
+      "store_details": "Sold only on GOG, as 'Stronghold HD'. This is the original 2001 Firefly Studios build."
     }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
