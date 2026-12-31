@@ -3021,6 +3021,8 @@ struct Open {
     slow: bool,
     /// The install page has taken so long that the rail says so (a quick answer would only flash it).
     long: bool,
+    /// The page is being filled before it's shown, so nothing pops in.
+    held: bool,
     /// There's an install to choose for: the game is here and has EAX to restore.
     session: bool,
     /// The install page as the backend last described it; `None` while it opens.
@@ -3201,8 +3203,13 @@ fn open_game(weak: slint::Weak<App>, key: String) {
     let detail = SCAN
         .entry(&home(), db.as_deref(), &key)
         .map(|e| backend::detail::detail(&e));
+    // Shown by `show_box` once the checks and the install page have answered, or after a short wait.
+    let found = detail.is_ok();
+    GAME.with(|g| g.borrow_mut().held = found);
     show_detail(&a, &key, detail);
-    a.set_g_open(true);
+    if !found {
+        a.set_g_open(true);
+    }
     // A hover may have opened the install page already, or be opening it now (its answer then lands here).
     let ahead = if session {
         lock(&SETUPS).get(&key).cloned()
@@ -3218,7 +3225,8 @@ fn open_game(weak: slint::Weak<App>, key: String) {
         let (w, k, p) = (weak.clone(), key.clone(), prefs.clone());
         run_setup(w, key.clone(), move || {
             let db = crate::library_db();
-            backend::install::open_install(
+            backend::install::open_install_from(
+                &SCAN,
                 &home(),
                 db.as_deref(),
                 p,
@@ -3252,6 +3260,10 @@ fn open_game(weak: slint::Weak<App>, key: String) {
                     g.slow = g.key == k;
                 });
                 waiting(&a);
+                // Long enough: show the page with what there is.
+                if GAME.with(|g| std::mem::take(&mut g.borrow_mut().held)) {
+                    a.set_g_open(true);
+                }
             },
         )
     });
@@ -3309,7 +3321,8 @@ fn prefetch_setup(weak: slint::Weak<App>, key: String) {
     let prefs = PREFS.with(|p| p.borrow().clone());
     std::thread::spawn(move || {
         let db = crate::library_db();
-        let setup = backend::install::open_install(
+        let setup = backend::install::open_install_from(
+            &SCAN,
             &home(),
             db.as_deref(),
             prefs,
@@ -3530,6 +3543,12 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
     )));
 }
 
+/// Everything the page waits for before it's shown is in.
+fn answered(g: &Open) -> bool {
+    !(g.check.is_none() && status_box::needs_check(g.rating, g.status))
+        && !(g.session && g.setup.is_none())
+}
+
 /// The status box, from whatever has been read so far.
 fn show_box(a: &App) {
     GAME.with(|g| {
@@ -3669,6 +3688,13 @@ fn show_box(a: &App) {
                 .into(),
         );
     });
+    let ready = GAME.with(|g| {
+        let mut g = g.borrow_mut();
+        answered(&g) && std::mem::take(&mut g.held)
+    });
+    if ready {
+        a.set_g_open(true);
+    }
 }
 
 /// Draws a run's latest snapshot: the steps and bar while it works, the outcome once it's over, and its question.
@@ -6707,6 +6733,27 @@ mod tests {
         wait();
         click();
         assert_eq!(later.get(), 1, "the closed bar still answered");
+    }
+
+    #[test]
+    fn a_game_page_waits_for_both_answers_before_it_shows() {
+        let mut g = Open {
+            rating: 0,
+            status: status_box::ENABLED,
+            session: true,
+            ..Open::default()
+        };
+        assert!(!answered(&g));
+        g.check = Some(Err("no".into()));
+        assert!(!answered(&g), "the install page is still opening");
+        g.setup = Some(Err("no".into()));
+        assert!(answered(&g));
+        // A game that isn't here is waiting for nothing.
+        let gone = Open {
+            status: status_box::NOT_ON_PC,
+            ..Open::default()
+        };
+        assert!(answered(&gone));
     }
 
     #[test]

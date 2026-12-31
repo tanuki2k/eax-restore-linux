@@ -243,6 +243,21 @@ pub fn open_install(
     sessions: &Sessions,
     key: &str,
 ) -> Result<SetupDto, String> {
+    let scan = state::Scan::default();
+    open_install_from(&scan, home, own_db, prefs, builds, sessions, key)
+}
+
+/// `open_install` for a page that is waiting to draw: the game comes from the
+/// last scan, which takes several times longer to redo than the rest of this.
+pub fn open_install_from(
+    scan: &state::Scan,
+    home: &Path,
+    own_db: Option<&Path>,
+    prefs: Prefs,
+    builds: Option<&BuildInfo>,
+    sessions: &Sessions,
+    key: &str,
+) -> Result<SetupDto, String> {
     // A folder the player added by hand has no library entry to look up.
     if let Some(rest) = key.strip_prefix("folder:") {
         // `folder:<path>`, or `folder:<launcher>|<path>` when the player chose one.
@@ -261,13 +276,7 @@ pub fn open_install(
             ),
         };
     }
-    let entries = state::entries(home, own_db)?;
-    let entry = entries
-        .iter()
-        .find(|e| model::card(e, &BTreeSet::new(), None, None).key == key)
-        .ok_or(
-            "That game isn't in your library any more. Go back to the library and pick another.",
-        )?;
+    let entry = scan.entry(home, own_db, key)?;
     let Some(dir) = entry.path.as_deref().filter(|p| p.is_dir()) else {
         return Err(format!(
             "{} isn't on this PC, so there's nothing to install into.",

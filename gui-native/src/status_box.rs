@@ -48,7 +48,7 @@ fn make(tone: Tone, mark: &'static str, title: impl Into<String>) -> Box {
 /// The card's rating and status as the Library holds them (see `Meta`).
 const UNSUPPORTED: i32 = 2;
 pub const ENABLED: i32 = 0;
-const NOT_ON_PC: i32 = 3;
+pub const NOT_ON_PC: i32 = 3;
 const PLAYABLE: i32 = 1;
 
 /// Whether the box needs the engine's checks to say anything. A game with no EAX to restore, or one that
@@ -245,9 +245,8 @@ pub fn status_box(
         } else if gate == "linux_build" {
             b.mark = "⇄";
         }
-        // With a button that starts the game, only what to do (the last paragraph) is left to say.
+        // With a button that starts the game, the title says it all.
         if status.launch.is_some() {
-            b.text = paragraphs(&status.gate_lines).pop().into_iter().collect();
             return b;
         }
         let rest = paragraphs(rest);
@@ -530,16 +529,13 @@ mod tests {
     }
 
     #[test]
-    fn a_game_that_can_be_launched_says_only_what_to_do() {
+    fn a_game_that_can_be_launched_needs_only_the_title() {
         let mut s = status();
         s.gate = Some("no_prefix");
         s.gate_lines = vec![eax_restore::checks::no_prefix_line("Test")];
         s.launch = Some("steam://rungameid/1".into());
         let b = status_box(0, 1, &game(), Some(&s), None);
-        assert_eq!(
-            b.text,
-            ["Please launch the game at least once, close it, and check again."]
-        );
+        assert!(b.text.is_empty() && b.steps.is_empty());
     }
 
     #[test]
