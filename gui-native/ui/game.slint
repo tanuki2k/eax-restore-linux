@@ -150,6 +150,12 @@ export struct UnData {
     directmusic: bool,
 }
 
+// Something the player types into a launcher themselves.
+export struct CopyRow {
+    label: string,
+    value: string,
+}
+
 // The progress screen of an install or uninstall.
 export struct RunData {
     removing: bool,
@@ -158,6 +164,7 @@ export struct RunData {
     title: string,
     lines: [string],
     next: [string],
+    copies: [CopyRow],
     log-path: string,
     steps: [RunStep],
     progress: float,
@@ -1591,9 +1598,48 @@ export component StepList inherits VerticalLayout {
 
 // The work as it goes, then how it went.
 // What a run that worked has to say. It slides open as it appears, pushing what's under it down.
+// Each thing to paste, selectable and with its own Copy button.
+component CopyRows inherits VerticalLayout {
+    in property <[CopyRow]> rows;
+    callback copy(string) -> bool;
+    spacing: 8px;
+    for r in root.rows: HorizontalLayout {
+        // 0 not yet, 1 copied, 2 no clipboard tool.
+        property <int> done;
+        spacing: 10px;
+        Text {
+            width: 110px;
+            text: r.label;
+            color: Theme.mute;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            TextInput {
+                text: r.value;
+                read-only: true;
+                color: Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+                accessible-label: r.label;
+            }
+        }
+        Btn {
+            text: parent.done == 1 ? "Copied" : parent.done == 2 ? "Couldn't copy" : "Copy";
+            clicked => {
+                parent.done = root.copy(r.value) ? 1 : 2;
+            }
+        }
+    }
+}
+
 component SuccessCard inherits Rectangle {
     in property <[string]> lines;
     in property <[string]> next;
+    in property <[CopyRow]> copies;
+    callback copy(string) -> bool;
     property <float> open: 0;
     animate open { duration: Motion.on ? 220ms : 0ms; easing: ease-in-out; }
     init => {
@@ -1629,6 +1675,12 @@ component SuccessCard inherits Rectangle {
                 font-size: 14px;
                 wrap: word-wrap;
             }
+            if root.copies.length > 0: CopyRows {
+                rows: root.copies;
+                copy(t) => {
+                    return root.copy(t);
+                }
+            }
         }
     }
 }
@@ -1640,6 +1692,7 @@ export component RunPage inherits Rectangle {
     callback back();
     callback retry();
     callback uninstall();
+    callback copy(string) -> bool;
     // In the game pop-up: no header bar, and the buttons pinned at the foot. The Tools page keeps its bar.
     in property <bool> popup;
     // The install steps that led here; empty for a run started some other way.
@@ -1710,6 +1763,10 @@ export component RunPage inherits Rectangle {
                         if root.data.done && root.data.ok && (root.data.lines.length > 0 || root.data.next.length > 0): SuccessCard {
                             lines: root.data.lines;
                             next: root.data.next;
+                            copies: root.data.copies;
+                            copy(t) => {
+                                return root.copy(t);
+                            }
                         }
                         if root.data.done && !root.data.ok: Card {
                             VerticalLayout {
@@ -1736,6 +1793,12 @@ export component RunPage inherits Rectangle {
                                     color: Theme.text;
                                     font-size: 14px;
                                     wrap: word-wrap;
+                                }
+                                if root.data.copies.length > 0: CopyRows {
+                                    rows: root.data.copies;
+                                    copy(t) => {
+                                        return root.copy(t);
+                                    }
                                 }
                             }
                         }

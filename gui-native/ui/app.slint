@@ -61,6 +61,7 @@ export struct Card {
     api: string,
     rating: int,   // 0 verified, 1 playable, 2 unsupported, 3 unknown
     status: int,   // 0 enabled, 1 ready, 2 can't install, 3 not on this PC
+    partial: bool,   // enabled, but missing files or the DLL override
     favourite: bool,
     fav-key: string,   // what it's starred under; empty when it can't be starred
     cover: image,
@@ -638,9 +639,9 @@ component CardView inherits Rectangle {
     property <string> rating-text: card.draft ? "Draft" : card.rating == 0 ? "Verified" : card.rating == 1 ? "Playable" : card.rating == 2 ? "Unsupported" : "Unknown";
     property <length> aw: cw - 4px;
     property <length> ah: aw * 1.5;
-    property <color> accent: card.status == 0 ? Theme.teal : card.status == 1 ? Theme.brass : card.status == 2 ? Theme.red : Theme.mute;
-    property <color> accent-line: card.status == 0 ? Theme.teal-line : card.status == 1 ? Theme.brass-line : card.status == 2 ? Theme.red-line : Theme.line;
-    property <string> status-text: card.status == 0 ? "Enabled" : card.status == 1 ? "Ready to install" : card.status == 2 ? "Can't install" : "Not on this PC";
+    property <color> accent: card.partial ? Theme.warn : card.status == 0 ? Theme.teal : card.status == 1 ? Theme.brass : card.status == 2 ? Theme.red : Theme.mute;
+    property <color> accent-line: card.partial ? Theme.warn : card.status == 0 ? Theme.teal-line : card.status == 1 ? Theme.brass-line : card.status == 2 ? Theme.red-line : Theme.line;
+    property <string> status-text: card.partial ? "Partly set up" : card.status == 0 ? "Enabled" : card.status == 1 ? "Ready to install" : card.status == 2 ? "Can't install" : "Not on this PC";
     width: cw;
     height: ah + 110px;
 
@@ -797,7 +798,7 @@ component CardView inherits Rectangle {
                             padding-right: 14px;
                             spacing: 7px;
                             Ico {
-                                d: card.editor ? "M12 4a8 8 0 100 16 8 8 0 000-16z" : card.status == 0 ? "M5 12l5 5 9-10" : card.status == 1 ? "M12 3v12M7 10l5 5 5-5M4 20h16" : card.status == 2 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8" : "M12 4a8 8 0 100 16 8 8 0 000-16z";
+                                d: card.editor ? "M12 4a8 8 0 100 16 8 8 0 000-16z" : card.partial ? "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v5M12 16v.01" : card.status == 0 ? "M5 12l5 5 9-10" : card.status == 1 ? "M12 3v12M7 10l5 5 5-5M4 20h16" : card.status == 2 ? "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8" : "M12 4a8 8 0 100 16 8 8 0 000-16z";
                                 size: 14px;
                                 weight: 1.8;
                                 color: !card.editor ? root.accent : card.tag == "Changed" ? Theme.blue : Theme.warn;
@@ -1292,10 +1293,10 @@ component ListRowView inherits Rectangle {
     callback card-hovered(string);
     property <color> rate: card.rating == 0 ? Theme.teal : card.rating == 1 ? #e8bc3a : card.rating == 2 ? Theme.red : Theme.mute;
     property <string> rate-text: card.rating == 0 ? "Verified" : card.rating == 1 ? "Playable" : card.rating == 2 ? "Unsupported" : "Unknown";
-    property <color> tone: card.status == 0 ? Theme.teal : card.status == 1 ? Theme.brass : card.status == 2 ? Theme.red : Theme.dim;
-    property <color> tone-line: card.status == 0 ? Theme.teal-line : card.status == 1 ? Theme.brass-line : card.status == 2 ? Theme.red-line : Theme.line;
-    property <color> tone-bg: card.status == 0 ? Theme.teal-bg : card.status == 1 ? Theme.brass-bg : card.status == 2 ? Theme.red.with-alpha(0.12) : transparent;
-    property <string> status-text: card.status == 0 ? "Enabled" : card.status == 1 ? "Ready to install" : card.status == 2 ? "Can't install" : "Not on this PC";
+    property <color> tone: card.partial ? Theme.warn : card.status == 0 ? Theme.teal : card.status == 1 ? Theme.brass : card.status == 2 ? Theme.red : Theme.dim;
+    property <color> tone-line: card.partial ? Theme.warn.with-alpha(0.5) : card.status == 0 ? Theme.teal-line : card.status == 1 ? Theme.brass-line : card.status == 2 ? Theme.red-line : Theme.line;
+    property <color> tone-bg: card.partial ? Theme.warn.with-alpha(0.12) : card.status == 0 ? Theme.teal-bg : card.status == 1 ? Theme.brass-bg : card.status == 2 ? Theme.red.with-alpha(0.12) : transparent;
+    property <string> status-text: card.partial ? "Partly set up" : card.status == 0 ? "Enabled" : card.status == 1 ? "Ready to install" : card.status == 2 ? "Can't install" : "Not on this PC";
     height: 45px;
     background: ta.has-hover || root.kb ? Theme.text.with-alpha(0.04) : transparent;
     ta := TouchArea {
@@ -2705,6 +2706,7 @@ export component App inherits Window {
     in property <bool> g-box-finish;
     callback g-finish();
     callback g-run-retry();
+    callback g-copy(string) -> bool;
     callback g-prefix-delete();
     callback g-tab-shown(string);
     callback g-prefix-delete-confirm();
@@ -4195,6 +4197,9 @@ export component App inherits Window {
                     }
                     back => {
                         root.g-run-back();
+                    }
+                    copy(t) => {
+                        return root.g-copy(t);
                     }
                     retry => {
                         root.g-run-retry();

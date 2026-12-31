@@ -229,16 +229,20 @@ component InstallRow inherits VerticalLayout {
 component YourInstall inherits Panel {
     in property <[RailLine]> lines;
     in property <bool> across;
+    in property <bool> installed;
     property <int> per: ceil(root.lines.length / 3);
     gap: 8px;
     HorizontalLayout {
         spacing: 10px;
         alignment: start;
-        Title {
-            text: "Your install";
+        IconHeading {
+            icon: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4";
+            Title {
+                text: "Your install";
+            }
         }
         Text {
-            text: "What Restore EAX will use";
+            text: root.installed ? "What's installed" : "What Restore EAX will use";
             color: Theme.mute;
             font-size: 13px;
             vertical-alignment: bottom;
@@ -410,6 +414,7 @@ export component ProfilePage inherits Rectangle {
             visible: false;
             across: true;
             lines: root.install-lines;
+            installed: root.installed;
         }
     }
 
@@ -563,6 +568,7 @@ export component ProfilePage inherits Rectangle {
                         if root.has-install && root.bottom: YourInstall {
                             across: true;
                             lines: root.install-lines;
+                            installed: root.installed;
                         }
                     }
                     if root.has-install && !root.bottom: VerticalLayout {
@@ -570,6 +576,7 @@ export component ProfilePage inherits Rectangle {
                         alignment: start;
                         YourInstall {
                             lines: root.install-lines;
+                            installed: root.installed;
                         }
                     }
                 }

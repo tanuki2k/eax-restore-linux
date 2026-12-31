@@ -56,6 +56,8 @@ pub struct GameCard {
     pub eax_versions: Vec<String>,
     pub rating: Rating,
     pub status: StatusKind,
+    /// Enabled, but missing files or the DLL override.
+    pub partial: bool,
     pub favourite: bool,
     pub art: Option<String>,
     /// A small square icon for the list view, when the store has one.
@@ -111,6 +113,7 @@ pub fn card(
             .unwrap_or_default(),
         rating,
         status: status_kind(e.status, rating),
+        partial: false,
         art: art.map(|p| p.to_string_lossy().into_owned()),
         icon: icon.map(|p| p.to_string_lossy().into_owned()),
         manual: e.status == Status::Manual,

@@ -191,6 +191,11 @@ fn open(entry: &Entry, home: &Path, prefs: Prefs) -> Result<(Panel, bool), Strin
     Ok((panel, enabled))
 }
 
+/// Whether an installed game is only partly set up, as its page would say.
+pub fn partial(entry: &Entry, home: &Path, prefs: Prefs) -> bool {
+    open(entry, home, prefs).is_ok_and(|(p, enabled)| enabled && p.missing().is_some())
+}
+
 /// The prefix the game's page shows, which is also the one a reset deletes.
 pub fn shown_prefix(entry: &Entry, home: &Path) -> Option<PathBuf> {
     let (p, _) = open(entry, home, Prefs::default()).ok()?;

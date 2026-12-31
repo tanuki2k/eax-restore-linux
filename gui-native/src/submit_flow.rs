@@ -538,7 +538,7 @@ fn send(weak: slint::Weak<App>) {
 }
 
 /// Sends the text to the clipboard through whichever tool is installed.
-fn copy_text(text: &str) -> bool {
+pub fn copy_text(text: &str) -> bool {
     use std::io::Write;
     for (program, args) in [
         ("wl-copy", vec![]),

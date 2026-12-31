@@ -93,6 +93,7 @@ mod tests {
                 ok: true,
                 title: "Done".into(),
                 next: vec![],
+                copies: vec![],
                 settings: vec![],
                 lines: vec![],
                 log: None,

@@ -197,17 +197,22 @@ fn entries_skipping(
 }
 
 fn cards(entries: &[Entry], home: &Path, prefs_file: &Path) -> LibraryDto {
-    let favourites = Prefs::load_from(prefs_file).favorites;
+    let prefs = Prefs::load_from(prefs_file);
+    let favourites = prefs.favorites.clone();
     LibraryDto {
         games: entries
             .iter()
             .map(|e| {
-                model::card(
+                let mut card = model::card(
                     e,
                     &favourites,
                     artwork::cover_for(e, home),
                     icons::icon_for(e, home),
-                )
+                );
+                // Only installed games are opened: it reads their folder and launcher.
+                card.partial = card.status == model::StatusKind::Enabled
+                    && crate::status::partial(e, home, prefs.clone());
+                card
             })
             .collect(),
     }

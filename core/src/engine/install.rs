@@ -434,13 +434,56 @@ impl Plan {
 
 /// The line a player adds by hand when the override couldn't be written: a
 /// Steam launch option, or a Heroic environment variable.
-pub fn manual_override_line(engine: Engine, steam: bool) -> String {
-    let value = format!("{}=n,b", engine.primary_dll());
-    if steam {
-        format!("Steam launch options: WINEDLLOVERRIDES=\"{value}\" %command%")
-    } else {
-        format!("Heroic environment variable: WINEDLLOVERRIDES = {value}")
+pub fn manual_override_line(engine: Engine, by: ByHand) -> String {
+    let dll = engine.primary_dll();
+    match by {
+        ByHand::Steam => {
+            format!("Steam launch options: WINEDLLOVERRIDES=\"{dll}=n,b\" %command%")
+        }
+        ByHand::Heroic => format!("Heroic environment variable: WINEDLLOVERRIDES = {dll}=n,b"),
+        ByHand::Irori => {
+            format!("Irori's DLL overrides (under Compatibility layer): {dll}, mode n,b")
+        }
     }
+}
+
+/// Where the player types a setting in themselves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ByHand {
+    Steam,
+    Heroic,
+    Irori,
+}
+
+/// What to paste, field by field, as (what it is, text): the override when
+/// it's left to the player, and the CPU limit when it couldn't be written.
+pub fn copy_rows(engine: Engine, by: ByHand, over: bool, cpu_limit: bool) -> Vec<(String, String)> {
+    let mut out: Vec<(&str, String)> = Vec::new();
+    let dll = engine.primary_dll();
+    if over {
+        match by {
+            ByHand::Steam => out.push((
+                "Launch options",
+                format!("WINEDLLOVERRIDES=\"{dll}=n,b\" %command%"),
+            )),
+            ByHand::Heroic => out.extend([
+                ("Variable name", "WINEDLLOVERRIDES".to_string()),
+                ("Variable value", format!("{dll}=n,b")),
+            ]),
+            ByHand::Irori => out.push(("DLL name", dll.to_string())),
+        }
+    }
+    if cpu_limit {
+        let (name, value) = (options::CPU_LIMIT_VAR, options::CPU_LIMIT_VALUE);
+        match by {
+            ByHand::Steam => out.push(("CPU limit", format!("{name}={value}"))),
+            _ => out.extend([
+                ("CPU limit name", name.to_string()),
+                ("CPU limit value", value.to_string()),
+            ]),
+        }
+    }
+    out.into_iter().map(|(l, v)| (l.to_string(), v)).collect()
 }
 
 /// What the player does next, as the script's "Final Steps to activate EAX":
@@ -450,7 +493,7 @@ pub fn next_steps(
     plan: &Plan,
     over: &Override,
     name: &str,
-    steam: bool,
+    by: ByHand,
     audio_done: bool,
 ) -> Vec<String> {
     let mut out = Vec::new();
@@ -465,7 +508,7 @@ pub fn next_steps(
         Override::Manual => {
             out.push(format!(
                 "Add the DLL override, then launch {name}.\n{}",
-                manual_override_line(plan.engine, steam)
+                manual_override_line(plan.engine, by)
             ));
         }
     }
@@ -482,7 +525,7 @@ pub fn next_steps(
             Override::Manual => format!(
                 "{}: add the same launch option to it.\n{}",
                 c.name,
-                manual_override_line(plan.engine, true)
+                manual_override_line(plan.engine, ByHand::Steam)
             ),
         });
     }
@@ -1233,7 +1276,7 @@ mod tests {
             file: PathBuf::from("/x/localconfig.vdf"),
             id: "10".into(),
         });
-        let steps = next_steps(&p, &steam, "Thief Gold", true, false);
+        let steps = next_steps(&p, &steam, "Thief Gold", ByHand::Steam, false);
         assert_eq!(
             steps[0],
             "Launch Thief Gold. The DLL override is in Steam's launch options, so just hit Play."
@@ -1242,7 +1285,7 @@ mod tests {
             .last()
             .unwrap()
             .starts_with("In Thief Gold's audio settings"));
-        let steps = next_steps(&p, &Override::Registry, "Thief Gold", true, true);
+        let steps = next_steps(&p, &Override::Registry, "Thief Gold", ByHand::Steam, true);
         assert_eq!(steps.len(), 1, "EAX already on: no in-game step");
         assert!(steps[0].contains("prefix's registry"));
     }
@@ -1250,13 +1293,25 @@ mod tests {
     #[test]
     fn without_it_the_exact_line_to_add_comes_first() {
         let (_tmp, p) = plan();
-        let steps = next_steps(&p, &Override::Manual, "Thief Gold", true, true);
+        let steps = next_steps(&p, &Override::Manual, "Thief Gold", ByHand::Steam, true);
         assert_eq!(
             steps,
             ["Add the DLL override, then launch Thief Gold.\nSteam launch options: WINEDLLOVERRIDES=\"dsound=n,b\" %command%"]
         );
-        let steps = next_steps(&p, &Override::Manual, "Thief Gold", false, true);
+        let steps = next_steps(&p, &Override::Manual, "Thief Gold", ByHand::Heroic, true);
         assert!(steps[0].ends_with("Heroic environment variable: WINEDLLOVERRIDES = dsound=n,b"));
+    }
+
+    #[test]
+    fn copy_rows_give_each_field_to_paste() {
+        let rows = copy_rows(Engine::Dsoal, ByHand::Heroic, true, false);
+        let values: Vec<&str> = rows.iter().map(|r| r.1.as_str()).collect();
+        assert_eq!(values, ["WINEDLLOVERRIDES", "dsound=n,b"]);
+        assert_eq!(
+            copy_rows(Engine::Dsoal, ByHand::Steam, true, false)[0].1,
+            "WINEDLLOVERRIDES=\"dsound=n,b\" %command%"
+        );
+        assert!(copy_rows(Engine::Dsoal, ByHand::Steam, false, false).is_empty());
     }
 
     #[test]

@@ -110,6 +110,7 @@ struct Meta {
     via: String,
     rating: i32,
     status: i32,
+    partial: bool,
     art: Option<PathBuf>,
     /// The store's small square icon, which the list views show in place of the poster.
     icon: Option<PathBuf>,
@@ -437,6 +438,7 @@ fn scan(home: &Path) -> Result<Vec<Meta>, String> {
                     backend::model::StatusKind::CantInstall => 2,
                     backend::model::StatusKind::NotOnPc => 3,
                 },
+                partial: g.partial,
                 name: g.name,
             }
         })
@@ -682,6 +684,7 @@ fn regroup(app: &App) {
                 }),
                 rating: i.meta.rating,
                 status: i.meta.status,
+                partial: i.meta.partial,
                 favourite: i.meta.favourite,
                 fav_key: SharedString::from(i.meta.fav_key.as_str()),
                 has_cover: shown_cover(i, s.list).is_some(),
@@ -5050,6 +5053,7 @@ fn main() {
             Err(why) => a.set_g_open_error(why.into()),
         }
     });
+    app.on_g_copy(|text| submit_flow::copy_text(&text));
     let weak = app.as_weak();
     app.on_g_run_retry(move || {
         let Some(a) = weak.upgrade() else { return };

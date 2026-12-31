@@ -47,6 +47,8 @@ pub struct Finish {
     pub ok: bool,
     pub title: String,
     pub next: Vec<String>,
+    /// (what it is, text to paste) for what the player has to type in.
+    pub copies: Vec<(String, String)>,
     /// (title, follow-up), the follow-up empty when there's none.
     pub settings: Vec<(String, String)>,
     pub lines: Vec<String>,
@@ -320,6 +322,7 @@ pub fn start(
             reopen: Vec::new(),
             skipped: Vec::new(),
             next: Vec::new(),
+            copies: Vec::new(),
             settings: Vec::new(),
             title: None,
         };
@@ -359,6 +362,7 @@ pub fn start(
             ok,
             title: title.to_string(),
             next: w.next,
+            copies: w.copies,
             settings: w.settings,
             lines,
             log: out
@@ -424,6 +428,7 @@ struct Worker {
     skipped: Vec<&'static str>,
     /// The finish box's numbered steps and changed settings.
     next: Vec<String>,
+    copies: Vec<(String, String)>,
     settings: Vec<(String, String)>,
     /// The finish title, when a job ended in a state of its own ("Partly
     /// uninstalled") rather than plain success or failure.
@@ -685,8 +690,17 @@ impl Worker {
                     report.map_err(|e| e.to_string())?;
                 }
                 let over = r.over.clone().unwrap_or(Override::Manual);
-                let steam = facts.store == Some(crate::engine::identify::Store::Steam);
-                self.next = install::next_steps(&plan, &over, &name, steam, audio_done);
+                let by = if facts.store == Some(crate::engine::identify::Store::Steam) {
+                    install::ByHand::Steam
+                } else if facts.irori.is_some() {
+                    install::ByHand::Irori
+                } else {
+                    install::ByHand::Heroic
+                };
+                self.next = install::next_steps(&plan, &over, &name, by, audio_done);
+                let manual = matches!(over, install::Override::Manual);
+                self.copies =
+                    install::copy_rows(plan.engine, by, manual, plan.cpu_limit && !r.cpu_limit_set);
                 if let Some(s) = &r.settings {
                     self.settings = s
                         .applied
@@ -1145,6 +1159,7 @@ mod launcher_choice_tests {
             reopen: Vec::new(),
             skipped: Vec::new(),
             next: Vec::new(),
+            copies: Vec::new(),
             settings: Vec::new(),
             title: None,
         };

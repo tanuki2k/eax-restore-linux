@@ -10,8 +10,8 @@ use crate::backend::review::{GroupDto, Place, UninstallDto, UninstallOptionDto};
 use crate::backend::runner::RunSnapshot;
 use crate::{
     backend, builds, game_page, home, load_library, lock, manage_page, manage_show, run_and_wait,
-    run_page, App, BatchGame, LogLine, RunData, RunStep, SumGame, UnData, UnGroup, UninstallFile,
-    UninstallOpt, CHECKS, MANAGE, PLANS, PREFS, RUN, SCAN, SESSIONS, SETUPS,
+    run_page, App, BatchGame, CopyRow, LogLine, RunData, RunStep, SumGame, UnData, UnGroup,
+    UninstallFile, UninstallOpt, CHECKS, MANAGE, PLANS, PREFS, RUN, SCAN, SESSIONS, SETUPS,
 };
 
 /// What the Tools page shows: the list, one game's review or run, or several games' summary or run.
@@ -209,6 +209,15 @@ pub fn run_data(s: &RunSnapshot, removing: bool) -> RunData {
         data.title = r.title.as_str().into();
         data.lines = strs(r.lines.clone());
         data.next = strs(r.next.iter().cloned().chain(follow_ups));
+        data.copies = model(
+            r.copies
+                .iter()
+                .map(|(label, value)| CopyRow {
+                    label: label.into(),
+                    value: value.into(),
+                })
+                .collect(),
+        );
         data.log_path = r.log.clone().unwrap_or_default().into();
     }
     data

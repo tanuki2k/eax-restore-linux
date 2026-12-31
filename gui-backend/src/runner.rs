@@ -42,6 +42,8 @@ pub struct ResultDto {
     pub ok: bool,
     pub title: String,
     pub next: Vec<String>,
+    /// (what it is, text to paste).
+    pub copies: Vec<(String, String)>,
     pub settings: Vec<SettingNoteDto>,
     pub lines: Vec<String>,
     pub log: Option<String>,
@@ -119,6 +121,7 @@ pub fn snapshot(
             ok: f.ok,
             title: f.title.clone(),
             next: f.next.clone(),
+            copies: f.copies.clone(),
             settings: f
                 .settings
                 .iter()
@@ -395,6 +398,7 @@ mod tests {
         let f = Finish {
             ok: true,
             title: "Test Game is ready".into(),
+            copies: Vec::new(),
             next: vec!["Launch the game.".into()],
             settings: vec![("Enable EAX".into(), "Restart the game.".into())],
             lines: vec!["Done.".into()],
