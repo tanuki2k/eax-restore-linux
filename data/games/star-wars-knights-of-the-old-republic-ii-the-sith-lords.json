@@ -10,7 +10,7 @@
     "steam": {
       "id": 208580,
       "beta_branch": "legacypc",
-      "rollback_steps": "Steam beta branch 'legacypc' reverts to the pre-patch build with EAX intact (right-click the game -> Properties -> Game Versions & Betas).",
+      "rollback_steps": "Right-click the game in Steam and open Properties.\nUnder Game Versions & Betas, pick the 'legacypc' branch and let Steam download it.",
       "store_details": "Steam installs Aspyr's 2015 update by default, which has no EAX. The original is on the 'legacypc' beta branch."
     },
     "gog": {
@@ -19,8 +19,8 @@
       "rollback_version": "1.0b · 2019-05-29",
       "rollback_steps": "Faugus and Lutris can't switch a game to an older version, so install it through Heroic or Irori instead.\nIn Heroic or Irori, open the game's settings and keep it on 1.0b · 2019-05-29.",
       "rollback_steps_by_launcher": {
-        "heroic": "In Heroic, open Modify Installation.\nOn the Game Version tab, tick \"Keep the game at specific version\".\nChoose Version 1.0b (2019).",
-        "irori": "In Irori, open Manage install, then Modify installation.\nUnder More options, tick \"Stay on a specific version\".\nChoose 1.0b · 2019-05-29. Three versions are called 1.0b, so check the date.\nSave your changes."
+        "heroic": "In Heroic, click the game in your Library.\nOpen the three-dot menu and choose Modify Installation.\nOn the Game Version tab, tick \"Keep the game at specific version\".\nChoose Version 1.0b - 29/05/2019 and click Apply.",
+        "irori": "In Irori, click the game in your Library.\nClick the arrow beside Play, then Manage install and Modify installation.\nUnder More options, tick \"Stay on a specific version\".\nChoose 1.0b · 2019-05-29. Three versions are called 1.0b, so check the date.\nSave your changes."
       },
       "store_details": "GOG's default install is Aspyr's May 2022 update, which has no EAX. The original is the older Version 1.0b from 2019."
     }

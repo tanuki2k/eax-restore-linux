@@ -24,6 +24,8 @@ import { CardTitle } from "card_title.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
 export { Theme, Motion, Marks } from "common.slint";
 export { Palette }
+import { HowToView } from "howto.slint";
+export { HowToView, Shape } from "howto.slint";
 export { Preview, JsonLine, JsonPiece } from "preview.slint";
 import { Preview } from "preview.slint";
 export { CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunStep, LogLine, DelNote, DelRow, UninstallFile, UninstallOpt, UnGroup, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
@@ -4077,6 +4079,7 @@ export component App inherits Window {
                             box-title: root.g-box-title;
                             box-lines: root.g-box-lines;
                             box-steps: root.g-box-steps;
+                            animate-steps: true;
                             box-extra: root.g-box-extra;
                             box-recheck: root.g-box-recheck;
                             box-busy: root.g-box-busy;

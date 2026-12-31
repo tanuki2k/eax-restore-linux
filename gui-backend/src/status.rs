@@ -143,11 +143,51 @@ fn launch_url(f: &Facts) -> Option<String> {
     (f.store == Some(Store::Steam) && plain(&f.id)).then(|| format!("steam://rungameid/{}", f.id))
 }
 
+/// Which launcher walkthrough the steps dialog animates, and the database's names in it.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct HowTo {
+    /// "steam_linux_branch", "steam_linux", "steam_rollback", "heroic" or "irori".
+    pub scene: &'static str,
+    /// The Steam beta branch, or the version to stay on; empty for "steam_linux".
+    pub value: String,
+}
+
+fn how_to(p: &Panel) -> Option<HowTo> {
+    let gate = p.gate?;
+    let game = p.game.as_ref();
+    let branch = game
+        .and_then(|g| g.stores.steam.as_ref())
+        .map_or("", |s| s.beta_branch.as_str());
+    let scene = |scene, value: &str| {
+        Some(HowTo {
+            scene,
+            value: value.to_string(),
+        })
+    };
+    match (gate, p.facts.store?) {
+        (Gate::LinuxBuild, Store::Steam) if branch.is_empty() => scene("steam_linux", ""),
+        (Gate::LinuxBuild, Store::Steam) => scene("steam_linux_branch", branch),
+        (Gate::NotRolledBack, Store::Steam) if !branch.is_empty() => {
+            scene("steam_rollback", branch)
+        }
+        (Gate::NotRolledBack, Store::Gog) => {
+            let version = game?.rollback_version(Some("gog"));
+            match p.facts.launcher_key()? {
+                "heroic" if !version.is_empty() => scene("heroic", version),
+                "irori" if !version.is_empty() => scene("irori", version),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct StatusDto {
     /// "no_prefix", "linux_build" or "not_rolled_back".
     pub gate: Option<&'static str>,
     pub gate_lines: Vec<String>,
+    pub how_to: Option<HowTo>,
     /// The launcher's link that starts a game still without a prefix.
     pub launch: Option<String>,
     /// The store says the game is on the build its rollback leads to (the
@@ -290,6 +330,7 @@ pub fn of(
             Gate::NotRolledBack => "not_rolled_back",
         }),
         gate_lines: p.gate_lines().unwrap_or_default(),
+        how_to: how_to(&p),
         launch: (p.gate == Some(Gate::NoPrefix))
             .then(|| launch_url(&p.facts))
             .flatten(),
@@ -419,6 +460,30 @@ mod tests {
         let s = status(&w.home, Some(&w.db), Prefs::default(), key).unwrap();
         assert_eq!(s.gate, Some("no_prefix"), "{:?}", s.gate_lines);
         assert_eq!(s.launch.as_deref(), Some("irori://launch/gog/777"));
+    }
+
+    #[test]
+    fn a_linux_build_says_which_walkthrough_to_play() {
+        for (steam, scene, value) in [
+            (r#""id":424242"#, "steam_linux", ""),
+            (
+                r#""id":424242,"beta_branch":"old""#,
+                "steam_linux_branch",
+                "old",
+            ),
+        ] {
+            let db = crate::testing::DB.replace(
+                r#""steam":{"id":424242}"#,
+                &format!(r#""steam":{{{steam}}}"#),
+            );
+            let w = crate::testing::world_with(&db);
+            fs::remove_file(w.game_dir().join("game.exe")).unwrap();
+            fs::write(w.game_dir().join("game.so"), b"\x7fELF\x02\x01\x01\0").unwrap();
+            let s = status(&w.home, Some(&w.db), Prefs::default(), &w.key).unwrap();
+            assert_eq!(s.gate, Some("linux_build"), "{:?}", s.gate_lines);
+            let how = s.how_to.unwrap();
+            assert_eq!((how.scene, how.value.as_str()), (scene, value));
+        }
     }
 
     #[test]

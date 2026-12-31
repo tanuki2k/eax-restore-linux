@@ -163,13 +163,13 @@ pub fn linux_build_lines(
         Some(Store::Steam) if !branch.is_empty() => lines.extend([
             format!("Right-click {name} in Steam and open Properties."),
             // Steam won't switch branches while the game runs on the Linux runtime.
-            "Under Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\" and pick a Proton version.".into(),
+            "Under Compatibility, pick a Proton version from \"Select compatibility tool\".".into(),
             format!("Under Game Versions & Betas, pick the '{branch}' branch and let Steam download it."),
         ]),
         Some(Store::Steam) => lines.extend([
             format!("Right-click {name} in Steam and open Properties."),
-            "Under Compatibility, tick \"Force the use of a specific Steam Play compatibility tool\".".into(),
-            "Pick a Proton version and let Steam download it.".into(),
+            "Under Compatibility, pick a Proton version from \"Select compatibility tool\".".into(),
+            "Let Steam download the Windows version.".into(),
         ]),
         Some(Store::Gog) => {
             let launcher = if launcher == Some("irori") { "Irori" } else { "Heroic" };

@@ -1,0 +1,110 @@
+// The walkthrough beside a gate's steps. `howto.rs` works out each frame; this draws it.
+import { Btn, Motion } from "common.slint";
+
+export struct Shape {
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    fill: color,
+    radius: float,
+    edge: color,
+    text: string,
+    ink: color,
+    size: float,
+    bold: bool,
+    centred: bool,
+}
+
+export global HowToView {
+    in property <bool> shown;
+    in property <[Shape]> shapes;
+    in property <float> pointer-x;
+    in property <float> pointer-y;
+    // Through a click's ripple, 0 to 1; below 0 between clicks.
+    in property <float> ripple: -1;
+    // The step being shown, or -1 when the dialog's list isn't the scene's.
+    in property <int> step: -1;
+    in-out property <int> listed;
+    in-out property <bool> paused;
+    callback tick();
+}
+
+export component HowToStage inherits Rectangle {
+    width: 440px;
+    height: 300px;
+    border-radius: 8px;
+    clip: true;
+    accessible-role: image;
+    accessible-label: "Animation of the steps";
+
+    Timer {
+        interval: 33ms;
+        running: !HowToView.paused;
+        triggered => {
+            HowToView.tick();
+        }
+    }
+
+    for s in HowToView.shapes: Rectangle {
+        x: s.x * 1px;
+        y: s.y * 1px;
+        width: s.w * 1px;
+        height: s.h * 1px;
+        background: s.fill;
+        border-radius: s.radius * 1px;
+        border-color: s.edge;
+        border-width: s.edge.alpha > 0 ? 1px : 0px;
+        if s.text != "": Text {
+            x: s.centred ? 0px : 6px;
+            width: parent.width - self.x;
+            height: parent.height;
+            text: s.text;
+            color: s.ink;
+            font-size: s.size * 1px;
+            font-weight: s.bold ? 600 : 400;
+            horizontal-alignment: s.centred ? center : left;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    if HowToView.ripple >= 0: Rectangle {
+        property <length> d: (10 + HowToView.ripple * 26) * 1px;
+        x: HowToView.pointer-x * 1px - self.d / 2;
+        y: HowToView.pointer-y * 1px - self.d / 2;
+        width: self.d;
+        height: self.d;
+        border-radius: self.d / 2;
+        border-width: 2px;
+        border-color: #ffffff.with-alpha(1 - HowToView.ripple);
+    }
+
+    Path {
+        x: HowToView.pointer-x * 1px;
+        y: HowToView.pointer-y * 1px;
+        width: 16px;
+        height: 22px;
+        viewbox-width: 16;
+        viewbox-height: 22;
+        commands: "M1 1v17l4.5-4 3 7 3.2-1.4-3-6.6h6z";
+        fill: #ffffff;
+        stroke: #111111;
+        stroke-width: 1.4px;
+    }
+
+    // Over the animation: on hover, on keyboard focus and while paused.
+    hover := TouchArea {
+        button := Btn {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            text: HowToView.paused ? "Play" : "Pause";
+            accessible-label: HowToView.paused ? "Play animation" : "Pause animation";
+            opacity: HowToView.paused || hover.has-hover || self.focused ? 1 : 0;
+            animate opacity { duration: Motion.on ? 150ms : 0ms; }
+            clicked => {
+                HowToView.paused = !HowToView.paused;
+            }
+        }
+    }
+}

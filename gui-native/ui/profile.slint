@@ -1,5 +1,6 @@
 // The game's page in the pop-up: the header with its two buttons and the tabs stay put, and the tab's content
 // scrolls under them.
+import { HowToStage, HowToView } from "howto.slint";
 import { Theme, Ico, Btn, ScrollView, LinkText, FitLink, IconHeading, UnderHeading } from "common.slint";
 import { CardLine, CheckRow, GameFactRow, GameTab, Hero, KnownIssue, RailLine, SettingItem, StatusBox, TabBar } from "game.slint";
 import { EditsWindow, SettingGrid, SettingPair } from "wizard.slint";
@@ -351,6 +352,9 @@ export component ProfilePage inherits Rectangle {
     property <SettingItem> edits;
     property <bool> edits-open;
     property <bool> said-open;
+    // The steps have a walkthrough to play beside them (the game page only, never the editor's preview).
+    in property <bool> animate-steps;
+    property <bool> walkthrough: root.animate-steps && HowToView.shown && root.box-steps.length > 0 && root.width >= 800px;
     callback window-closed();
     function close-window() {
         root.edits-open = false;
@@ -850,7 +854,7 @@ export component ProfilePage inherits Rectangle {
                 }
             }
             if root.said-open: Rectangle {
-                width: min(560px, root.width - 40px);
+                width: min(root.walkthrough ? 820px : 560px, root.width - 40px);
                 height: min(said.preferred-height, root.height - 40px);
                 border-radius: 12px;
                 border-width: 1px;
@@ -866,8 +870,37 @@ export component ProfilePage inherits Rectangle {
                     for l in root.box-lines: Body {
                         text: l.plain;
                     }
-                    for l[i] in root.box-steps: Body {
-                        text: (i + 1) + ". " + l.plain;
+                    HorizontalLayout {
+                        spacing: 16px;
+                        VerticalLayout {
+                            alignment: start;
+                            spacing: 4px;
+                            horizontal-stretch: 1;
+                            for l[i] in root.box-steps: Rectangle {
+                                property <bool> now: root.walkthrough && HowToView.step == i;
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: self.now ? Theme.blue : transparent;
+                                background: self.now ? Theme.blue-bg : transparent;
+                                HorizontalLayout {
+                                    padding: 4px;
+                                    padding-left: 12px;
+                                    spacing: 4px;
+                                    Body {
+                                        width: 22px;
+                                        text: (i + 1) + ".";
+                                    }
+                                    Body {
+                                        horizontal-stretch: 1;
+                                        text: l.plain;
+                                    }
+                                }
+                            }
+                        }
+                        if root.walkthrough: VerticalLayout {
+                            alignment: start;
+                            HowToStage { }
+                        }
                     }
                     if root.box-extra != "": Title {
                         text: "Additional steps";

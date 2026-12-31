@@ -32,7 +32,7 @@ elf() { mkdir -p "$(dirname "$1")"; printf '\x7fELF\x02\x01\x01' > "$1"; chmod +
     run resolve_exe_folder "$ROOT" "" "" steam
     [ "$status" -eq 1 ]
     [[ "$output" == *"Steam installed the Linux version of Test Game"* ]]
-    [[ "$output" == *"Force the use of a specific Steam Play compatibility tool"* ]]
+    [[ "$output" == *"pick a Proton version from \"Select compatibility tool\""* ]]
     [[ "$output" == *"ASK: Look for Test Game's .exe again?"* ]]
     [[ "$output" != *"install root anyway"* ]]
 }
@@ -41,7 +41,7 @@ elf() { mkdir -p "$(dirname "$1")"; printf '\x7fELF\x02\x01\x01' > "$1"; chmod +
     elf "$ROOT/KOTOR2"
     confirm() { [[ "$1" == Find* ]]; }
     run resolve_exe_folder "$ROOT" "legacypc" "" steam
-    [[ "$output" == *"Force the use"*"'legacypc' beta branch (Properties -> Game Versions & Betas)"* ]]
+    [[ "$output" == *"Select compatibility tool"*"under Game Versions & Betas, opt into the 'legacypc' beta branch"* ]]
 }
 
 @test "a Heroic Linux build says to reinstall with Windows" {

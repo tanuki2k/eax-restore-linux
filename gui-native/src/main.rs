@@ -36,6 +36,7 @@ mod editor;
 mod editor_form;
 mod editor_settings;
 mod game_page;
+mod howto;
 mod lib_add;
 mod library_view;
 mod manage_page;
@@ -3597,6 +3598,10 @@ fn show_box(a: &App) {
                     .collect::<Vec<_>>(),
             ))
         };
+        let how = checked
+            .and_then(|c| c.as_ref().ok())
+            .and_then(|s| s.how_to.as_ref());
+        howto::show(a, how, b.steps.len());
         a.set_g_box_lines(rich(b.text));
         a.set_g_box_steps(rich(b.steps));
         a.set_g_box_extra(b.extra.into());
@@ -5138,6 +5143,7 @@ fn main() {
         });
     });
     wizard_flow::wire(&app);
+    howto::wire(&app);
     let weak = app.as_weak();
     app.on_g_run_start(move || {
         let Some(a) = weak.upgrade() else { return };

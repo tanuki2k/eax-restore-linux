@@ -33,6 +33,10 @@ Moved out of CLAUDE.md so it isn't loaded into every session; CLAUDE.md says whe
   question answers itself in the backend. One run at a time (`AppState.run`); closing the
   window mid-run asks first. **A change to what
   the panel does goes in `core/src/panel/` only**; the GUI never adds its own install logic.
+- **Step walkthroughs:** the "Show steps" dialog plays an animation beside a rollback or Linux-build gate.
+  `status.rs` (`how_to`) picks the scene and passes the branch or version from the database; `howto.rs` draws it
+  as boxes and click lists, `ui/howto.slint` paints them. A scene's step numbers follow the database's
+  `rollback_steps` lines; a list of another length plays without a highlight. The editor's preview has none.
 - **Unverified settings** (Settings → Developer): `Prefs::unverified_settings`, which the panel ORs with `EAX_RESTORE_UNVERIFIED_SETTINGS`. Toggling it clears `CHECKS` and `SETUPS`, which were read with the old value.
 - **Settings file:** `~/.config/eax-restore-linux/gui.json`.
 - **AppImage folders:** the AppImage alone keeps its files under `~/.var/app/io.github.tanuki2k.eax-restore/` (`roots::use_own_dirs`, turned on in `main`), starting empty. Build any new app path with `roots::data_base` or `roots::own_dir`, never `home.join(".local/share…")`; never set `XDG_*` for it, as launchers are found through those.

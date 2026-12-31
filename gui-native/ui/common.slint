@@ -238,6 +238,8 @@ export component Btn inherits Rectangle {
     // Inactive as a faded outline in the button's own colour, with no fill.
     in property <bool> outline;
     callback clicked();
+    // It has the keyboard focus.
+    out property <bool> focused: fs.has-focus;
     height: root.large ? 38px : 34px;
     width: label.preferred-width + (root.large ? 38px : 28px) + (root.link ? 18px : 0px);
     border-radius: 8px;
