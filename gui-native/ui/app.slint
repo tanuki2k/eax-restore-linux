@@ -738,7 +738,8 @@ component CardView inherits Rectangle {
                 x: 10px;
                 y: 10px;
                 via: card.via;
-                opacity: !card.editor && Marks.launcher-hover && !root.hot ? 0 : 1;
+                icons: card.editor ? Marks.ed-icons : Marks.icons;
+                opacity: (card.editor ? Marks.ed-launcher-hover : Marks.launcher-hover) && !root.hot ? 0 : 1;
                 animate opacity { duration: Motion.on ? 160ms : 0ms; }
                 changed over => {
                     root.badge-over = self.over;
@@ -816,7 +817,7 @@ component CardView inherits Rectangle {
 
             // The rating badge, bottom right of the cover.
             rb := Rectangle {
-                opacity: !card.editor && Marks.rating-hover && !root.hot ? 0 : 1;
+                opacity: (card.editor ? Marks.ed-rating-hover : Marks.rating-hover) && !root.hot ? 0 : 1;
                 animate opacity { duration: Motion.on ? 160ms : 0ms; }
                 x: parent.width - 42px;
                 y: root.ah - 42px;
@@ -1073,7 +1074,7 @@ component FilterCheck inherits Rectangle {
     accessible-action-default => {
         root.toggled();
     }
-    height: 26px;
+    height: 30px;
     TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -1091,15 +1092,14 @@ component FilterCheck inherits Rectangle {
         }
         if root.rating >= 0: RatingIcon {
             y: (parent.height - self.height) / 2;
-            size: 13px;
+            size: 17px;
             rating: root.rating;
         }
         if Marks.icon(root.tick.text).width > 0: Image {
             y: (parent.height - self.height) / 2;
-            property <image> mark: Marks.icon(root.tick.text);
-            width: 13px * min(2.3, max(1, self.mark.width / max(1, self.mark.height)));
-            height: 13px;
-            source: self.mark;
+            width: 17px;
+            height: 17px;
+            source: Marks.icon(root.tick.text);
             image-fit: contain;
             colorize: Theme.text;
         }
@@ -1107,7 +1107,7 @@ component FilterCheck inherits Rectangle {
             horizontal-stretch: 1;
             text: root.tick.text;
             color: Theme.text;
-            font-size: 13px;
+            font-size: 14.5px;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -1137,7 +1137,7 @@ component FilterField inherits VerticalLayout {
     Text {
         text: root.label;
         color: Theme.mute;
-        font-size: 12.5px;
+        font-size: 13.5px;
     }
 }
 
@@ -1151,7 +1151,7 @@ component FilterGroup inherits FilterField {
         padding-left: 10px;
         spacing: 8px;
         for col in min(2, root.ticks.length - row * 2): FilterCheck {
-            width: 137px;
+            width: 152px;
             tick: root.ticks[row * 2 + col];
             rating: root.ratings ? row * 2 + col : -1;
             toggled => {
@@ -2633,8 +2633,8 @@ export component App inherits Window {
     callback ed-fill-tick(int);
     callback ed-fill-apply();
     callback ed-fill-open-page();
-    in-out property <int> ed-f-store-ix;
-    in-out property <int> ed-f-database-ix;
+    in property <[FilterTick]> ed-f-store-ticks;
+    in property <[FilterTick]> ed-f-database-ticks;
     in property <bool> ed-has-builds;
     in property <int> ed-f-active;
     in-out property <int> ed-sort-key;
@@ -3875,8 +3875,8 @@ export component App inherits Window {
                 x: max(8px, root.filters-right - self.width);
                 // Moved up when the ticks wouldn't fit under the button.
                 y: max(8px, min(root.filters-y, parent.height - self.height - 8px));
-                // Wider on the Library, for its two columns of ticks.
-                width: root.screen == 2 ? 260px : 322px;
+                // Room for two columns of ticks.
+                width: 352px;
                 height: panel.preferred-height;
                 border-radius: 10px;
                 border-width: 1px;
@@ -3914,7 +3914,7 @@ export component App inherits Window {
                         if !root.list-layout: FilterField {
                             label: "Sort by";
                             Select {
-                                width: 292px;
+                                width: 322px;
                                 options: ["Game", "Rating", "Year", "Status", "Store", "API"];
                                 selected: root.sort-key;
                                 picked(i) => {
@@ -3923,32 +3923,24 @@ export component App inherits Window {
                             }
                         }
                     }
-                    if root.screen == 2: FilterField {
+                    if root.screen == 2: FilterGroup {
                         label: "Store";
-                        Select {
-                            width: 230px;
-                            options: ["All", "Digital stores", "Steam", "GOG", "Sideloaded"];
-                            selected: root.ed-f-store-ix;
-                            picked(i) => {
-                                root.ed-filter-store(i);
-                            }
+                        ticks: root.ed-f-store-ticks;
+                        toggled(i) => {
+                            root.ed-filter-store(i);
                         }
                     }
-                    if root.screen == 2 && root.ed-has-builds: FilterField {
+                    if root.screen == 2 && root.ed-has-builds: FilterGroup {
                         label: "Database";
-                        Select {
-                            width: 230px;
-                            options: ["All", "Built", "Needs rebuild"];
-                            selected: root.ed-f-database-ix;
-                            picked(i) => {
-                                root.ed-filter-database(i);
-                            }
+                        ticks: root.ed-f-database-ticks;
+                        toggled(i) => {
+                            root.ed-filter-database(i);
                         }
                     }
                     if root.screen == 2 && !root.ed-list-layout: FilterField {
                         label: "Sort by";
                         Select {
-                            width: 230px;
+                            width: 322px;
                             options: ["Game", "Year", "API", "Settings", "Unverified", "Rating", "Tags", "Last edited", "Created"];
                             selected: root.ed-sort-key;
                             picked(i) => {

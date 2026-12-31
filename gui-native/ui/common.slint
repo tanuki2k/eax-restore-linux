@@ -90,6 +90,13 @@ export global Marks {
     callback picked(bool);
     callback launcher-hover-picked(bool);
     callback rating-hover-picked(bool);
+    // The same three for the Profile editor's covers.
+    in-out property <bool> ed-icons;
+    in-out property <bool> ed-launcher-hover;
+    in-out property <bool> ed-rating-hover;
+    callback ed-picked(bool);
+    callback ed-launcher-hover-picked(bool);
+    callback ed-rating-hover-picked(bool);
     public pure function icon(name: string) -> image {
         return name == "Steam" ? @image-url("icons/launcher-steam.svg")
             : name == "Heroic" ? @image-url("icons/launcher-heroic.png")
@@ -1064,8 +1071,7 @@ export component FitLink inherits LinkText {
 component CoverMark inherits Rectangle {
     in property <image> mark;
     height: 22px;
-    // A mark wider than it is tall (GOG's letters) gets the room.
-    width: 22px * min(2, max(1, root.mark.width / max(1, root.mark.height)));
+    width: 22px;
     for d in [{ x: -1px, y: 0px }, { x: 1px, y: 0px }, { x: 0px, y: -1px }, { x: 0px, y: 2px }]: Image {
         x: d.x;
         y: d.y;
@@ -1090,7 +1096,8 @@ component CoverMark inherits Rectangle {
 export component ViaBadge inherits Rectangle {
     in property <string> via;
     property <[string]> names: root.via == "Steam · GOG" || root.via == "GOG · Steam" ? ["Steam", "GOG"] : [root.via];
-    property <bool> as-icon: Marks.icons && Marks.icon(root.names[0]).width > 0;
+    in property <bool> icons: Marks.icons;
+    property <bool> as-icon: root.icons && Marks.icon(root.names[0]).width > 0;
     // The pointer is on the mark, which takes it from the cover underneath; so the click is passed on.
     out property <bool> over: ta.has-hover;
     callback clicked();

@@ -343,28 +343,29 @@ pub struct Filter {
     /// 0 all, 1 verified, 2 playable, 3 unknown, 4 unsupported, 5 draft.
     pub group: i32,
     pub query: String,
-    /// "", "digital", "steam", "gog" or "non_store".
-    pub store: String,
-    /// 0 all, 1 built into the game database, 2 needs a rebuild (changed or not built). Drafts are neither.
-    pub database: i32,
+    /// The ticked `STORES`; like `database`, a profile needs one of them, and none ticked lets every one through.
+    pub store: Vec<&'static str>,
+    /// 1 built into the game database, 2 needs a rebuild (changed or not built). Drafts are neither.
+    pub database: Vec<i32>,
 }
+
+/// The Filters panel's Store boxes, in order.
+pub const STORES: [&str; 3] = ["steam", "gog", "non_store"];
 
 /// A chip's group and the panel's choices; the search is applied after, over what these leave (`search::narrow`).
 pub fn keep(p: &Profile, f: &Filter) -> bool {
-    let digital = p.steam.is_some() || p.gog.is_some();
     (f.group == 0 || p.group == f.group)
-        && match f.database {
-            1 => p.state == 1,
-            2 => p.state == 2 || p.state == 3,
-            _ => true,
-        }
-        && match f.store.as_str() {
-            "digital" => digital,
-            "non_store" => !digital,
-            "steam" => p.steam.is_some(),
-            "gog" => p.gog.is_some(),
-            _ => true,
-        }
+        && (f.database.is_empty()
+            || f.database.iter().any(|d| match d {
+                1 => p.state == 1,
+                _ => p.state == 2 || p.state == 3,
+            }))
+        && (f.store.is_empty()
+            || f.store.iter().any(|s| match *s {
+                "steam" => p.steam.is_some(),
+                "gog" => p.gog.is_some(),
+                _ => p.steam.is_none() && p.gog.is_none(),
+            }))
 }
 
 enum Val {
@@ -636,38 +637,39 @@ mod tests {
     }
 
     #[test]
-    fn the_store_choice_matches_digital_and_sideloaded_profiles() {
+    fn the_store_ticks_match_any_of_the_stores_ticked() {
         let steam = p("a", |p| p.steam = Some(1));
         let gog = p("b", |p| p.gog = Some(2));
         let none = p("c", |_| {});
-        let on = |store: &str| -> Vec<bool> {
+        let on = |store: &[&'static str]| -> Vec<bool> {
             let f = Filter {
-                store: store.into(),
+                store: store.to_vec(),
                 ..Filter::default()
             };
             [&steam, &gog, &none].iter().map(|x| keep(x, &f)).collect()
         };
-        assert_eq!(on(""), [true, true, true]);
-        assert_eq!(on("digital"), [true, true, false]);
-        assert_eq!(on("steam"), [true, false, false]);
-        assert_eq!(on("gog"), [false, true, false]);
-        assert_eq!(on("non_store"), [false, false, true]);
+        assert_eq!(on(&[]), [true, true, true]);
+        assert_eq!(on(&["steam"]), [true, false, false]);
+        assert_eq!(on(&["gog"]), [false, true, false]);
+        assert_eq!(on(&["non_store"]), [false, false, true]);
+        assert_eq!(on(&["steam", "non_store"]), [true, false, true]);
     }
 
     #[test]
     fn the_database_choice_splits_built_profiles_from_those_needing_a_rebuild() {
         // Unknown, built, changed, not built, draft.
         let all = [0, 1, 2, 3, 4].map(|state| p("a", |p| p.state = state));
-        let on = |database: i32| {
+        let on = |database: &[i32]| {
             let f = Filter {
-                database,
+                database: database.to_vec(),
                 ..Filter::default()
             };
             all.each_ref().map(|x| keep(x, &f))
         };
-        assert_eq!(on(0), [true; 5]);
-        assert_eq!(on(1), [false, true, false, false, false]);
-        assert_eq!(on(2), [false, false, true, true, false]);
+        assert_eq!(on(&[]), [true; 5]);
+        assert_eq!(on(&[1]), [false, true, false, false, false]);
+        assert_eq!(on(&[2]), [false, false, true, true, false]);
+        assert_eq!(on(&[1, 2]), [false, true, true, true, false]);
     }
 
     #[test]

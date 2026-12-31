@@ -15,6 +15,9 @@ The same section has **Use unverified settings**, which doesn't need Editor mode
 | Setting | What it does |
 | --- | --- |
 | Editor mode | Adds the Profile editor page |
+| Store on covers | Shows each game's store on its cover as a name or an icon |
+| Show store | Shows the store on a cover always, or only on hover |
+| Show rating | Shows the rating on a cover always, or only on hover |
 | Use a local repository | Edits the profiles in your clone of the project, in the folder you choose, instead of the copy the app downloads |
 | Use my profiles in the Library | The Library and installs use your database once you've pressed **Rebuild database** |
 | Update profiles | Without a local repository, fetches newer profiles. Any you've changed are left as they are. |

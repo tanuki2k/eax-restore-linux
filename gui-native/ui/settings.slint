@@ -1161,6 +1161,42 @@ export component SettingsPage inherits Rectangle {
                                 }
                             }
                             if root.editor-on: Row {
+                                label: "Store on covers";
+                                hint: "Shows the store, such as Steam or GOG, on each game's cover in the Profile editor.";
+                                Segmented {
+                                    options: ["Names", "Icons"];
+                                    selected: Marks.ed-icons ? 1 : 0;
+                                    picked(o) => {
+                                        Marks.ed-icons = o == 1;
+                                        Marks.ed-picked(o == 1);
+                                    }
+                                }
+                            }
+                            if root.editor-on: Row {
+                                label: "Show store";
+                                hint: "When a game's cover in the Profile editor shows its store.";
+                                Segmented {
+                                    options: ["Always", "On hover"];
+                                    selected: Marks.ed-launcher-hover ? 1 : 0;
+                                    picked(o) => {
+                                        Marks.ed-launcher-hover = o == 1;
+                                        Marks.ed-launcher-hover-picked(o == 1);
+                                    }
+                                }
+                            }
+                            if root.editor-on: Row {
+                                label: "Show rating";
+                                hint: "When a game's cover in the Profile editor shows its compatibility rating.";
+                                Segmented {
+                                    options: ["Always", "On hover"];
+                                    selected: Marks.ed-rating-hover ? 1 : 0;
+                                    picked(o) => {
+                                        Marks.ed-rating-hover = o == 1;
+                                        Marks.ed-rating-hover-picked(o == 1);
+                                    }
+                                }
+                            }
+                            if root.editor-on: Row {
                                 label: "Use a local repository";
                                 hint: "Edit the profiles in your local eax-restore-linux repository instead of the ones the app downloads.";
                                 Toggle {

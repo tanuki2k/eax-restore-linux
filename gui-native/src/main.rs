@@ -166,8 +166,8 @@ struct EdState {
     items: Vec<EdItem>,
     filter: String,
     group: i32,
-    store: String,
-    database: i32,
+    store: Vec<&'static str>,
+    database: Vec<i32>,
     sort: i32,
     descending: bool,
     list: bool,
@@ -2474,7 +2474,7 @@ fn regroup_ed(app: &App) {
                 group: g,
                 query: e.filter.clone(),
                 store: e.store.clone(),
-                database: e.database,
+                database: e.database.clone(),
             };
             let kept = e
                 .items
@@ -2490,16 +2490,22 @@ fn regroup_ed(app: &App) {
         app.set_n_ed_unsupported(count(4));
         app.set_n_ed_draft(count(5));
         app.set_ed_any_draft(e.items.iter().any(|i| i.profile.draft));
-        app.set_ed_f_store_ix(
-            ["", "digital", "steam", "gog", "non_store"]
-                .iter()
-                .position(|s| *s == e.store)
-                .unwrap_or(0) as i32,
-        );
+        let tick = |text: &str, on: bool| FilterTick {
+            text: text.into(),
+            on,
+        };
+        app.set_ed_f_store_ticks(ModelRc::new(VecModel::from(
+            editor::STORES
+                .map(|id| tick(&library_view::store_label(id), e.store.contains(&id)))
+                .to_vec(),
+        )));
         // Build states come from a local repository; without them there's nothing to choose between.
         app.set_ed_has_builds(e.items.iter().any(|i| matches!(i.profile.state, 1..=3)));
-        app.set_ed_f_database_ix(e.database);
-        app.set_ed_f_active(i32::from(!e.store.is_empty()) + i32::from(e.database != 0));
+        app.set_ed_f_database_ticks(ModelRc::new(VecModel::from(vec![
+            tick("Built", e.database.contains(&1)),
+            tick("Needs rebuild", e.database.contains(&2)),
+        ])));
+        app.set_ed_f_active((e.store.len() + e.database.len()) as i32);
         app.set_ed_sort_key(e.sort);
         app.set_ed_sort_desc(e.descending);
         app.set_ed_list_layout(e.list);
@@ -2507,7 +2513,7 @@ fn regroup_ed(app: &App) {
             group: e.group,
             query: e.filter.clone(),
             store: e.store.clone(),
-            database: e.database,
+            database: e.database.clone(),
         };
         let kept = e
             .items
@@ -4153,9 +4159,33 @@ fn wire_card_marks(app: &App, file: &Path) {
     marks.on_launcher_hover_picked(move |hover| save_str(&f, "card_launcher_shown", when(hover)));
     let f = file.to_path_buf();
     marks.on_rating_hover_picked(move |hover| save_str(&f, "card_rating_shown", when(hover)));
+    // The editor's own. Unset, its Names or Icons is the Library's.
+    let editor_icons =
+        read_str(file, "editor_launcher").or_else(|| read_str(file, "card_launcher"));
+    marks.set_ed_icons(editor_icons.as_deref() == Some("icons"));
+    marks.set_ed_launcher_hover(on_hover("editor_launcher_shown"));
+    marks.set_ed_rating_hover(on_hover("editor_rating_shown"));
     let f = file.to_path_buf();
+    marks.on_ed_launcher_hover_picked(move |hover| {
+        save_str(&f, "editor_launcher_shown", when(hover))
+    });
+    let f = file.to_path_buf();
+    marks.on_ed_rating_hover_picked(move |hover| save_str(&f, "editor_rating_shown", when(hover)));
+    let names = |icons| if icons { "icons" } else { "names" };
+    let f = file.to_path_buf();
+    marks.on_ed_picked(move |icons| save_str(&f, "editor_launcher", names(icons)));
+    let weak = app.as_weak();
+    let f2 = file.to_path_buf();
     marks.on_picked(move |icons| {
-        save_str(&f, "card_launcher", if icons { "icons" } else { "names" });
+        // So the editor keeps what it shows now, not the Library's new choice.
+        if let (None, Some(a)) = (read_str(&f2, "editor_launcher"), weak.upgrade()) {
+            save_str(
+                &f2,
+                "editor_launcher",
+                names(a.global::<Marks>().get_ed_icons()),
+            );
+        }
+        save_str(&f2, "card_launcher", names(icons));
     });
 }
 
@@ -4582,20 +4612,16 @@ fn main() {
     // The editor's Filters panel and list header only change the state; `regroup_ed` redraws from it.
     let weak = app.as_weak();
     app.on_ed_filter_store(move |ix| {
-        ED.with(|e| {
-            e.borrow_mut().store = ["", "digital", "steam", "gog", "non_store"]
-                .get(ix as usize)
-                .copied()
-                .unwrap_or_default()
-                .to_string();
-        });
+        if let Some(id) = editor::STORES.get(ix as usize) {
+            ED.with(|e| flip(&mut e.borrow_mut().store, *id));
+        }
         if let Some(a) = weak.upgrade() {
             regroup_ed(&a);
         }
     });
     let weak = app.as_weak();
     app.on_ed_filter_database(move |ix| {
-        ED.with(|e| e.borrow_mut().database = ix);
+        ED.with(|e| flip(&mut e.borrow_mut().database, ix + 1));
         if let Some(a) = weak.upgrade() {
             regroup_ed(&a);
         }
@@ -4605,7 +4631,7 @@ fn main() {
         ED.with(|e| {
             let mut e = e.borrow_mut();
             e.store.clear();
-            e.database = 0;
+            e.database.clear();
         });
         if let Some(a) = weak.upgrade() {
             regroup_ed(&a);
@@ -6840,6 +6866,16 @@ mod tests {
             !again.global::<Marks>().get_launcher_hover(),
             "each is its own"
         );
+        // The editor keeps what it showed when the Library's choice changes, and saves its own.
+        let marks = again.global::<Marks>();
+        assert!(!marks.get_ed_icons(), "the editor was showing names");
+        assert!(!marks.get_ed_rating_hover());
+        marks.invoke_ed_launcher_hover_picked(true);
+        let third = App::new().unwrap();
+        wire_card_marks(&third, &file);
+        assert!(!third.global::<Marks>().get_ed_icons());
+        assert!(third.global::<Marks>().get_ed_launcher_hover());
+        assert!(!third.global::<Marks>().get_launcher_hover());
         std::fs::remove_dir_all(dir).unwrap();
     }
 
