@@ -4106,8 +4106,23 @@ fn save_theme(file: &Path, index: usize) {
     save_str(file, "theme", theme_key(index));
 }
 
+/// Whether covers name their launcher or show its mark, kept in `gui.json`.
+fn wire_card_marks(app: &App, file: &Path) {
+    let marks = app.global::<Marks>();
+    marks.set_icons(read_str(file, "card_launcher").as_deref() == Some("icons"));
+    let file = file.to_path_buf();
+    marks.on_picked(move |icons| {
+        save_str(
+            &file,
+            "card_launcher",
+            if icons { "icons" } else { "names" },
+        );
+    });
+}
+
 fn wire_settings(app: &App, home: &Path) {
     let file = prefs_file(home);
+    wire_card_marks(app, &file);
     let saved = Prefs::load_from(&file);
     // The Library opens on the View chosen in Settings.
     let start = view_index(saved.view);
@@ -6754,6 +6769,22 @@ mod tests {
             ..Open::default()
         };
         assert!(answered(&gone));
+    }
+
+    #[test]
+    fn the_choice_of_launcher_icons_on_cards_is_saved() {
+        i_slint_backend_testing::init_no_event_loop();
+        let dir = std::env::temp_dir().join(format!("eax-card-marks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("gui.json");
+        let app = App::new().unwrap();
+        wire_card_marks(&app, &file);
+        assert!(!app.global::<Marks>().get_icons(), "names to start with");
+        app.global::<Marks>().invoke_picked(true);
+        let again = App::new().unwrap();
+        wire_card_marks(&again, &file);
+        assert!(again.global::<Marks>().get_icons());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

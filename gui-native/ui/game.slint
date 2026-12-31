@@ -1,6 +1,6 @@
 // The game page. So far: the
 // hero with its facts, the tab row, and the Overview and Sources tabs.
-import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing, Locks, LinkText, ScrollView, Motion, FitLink, Tip } from "common.slint";
+import { Theme, Ico, Card, IconButton, Btn, Row, Select, Toggle, Segmented, TextField, KeyRing, Locks, LinkText, ScrollView, Motion, FitLink, Tip, ViaBadge } from "common.slint";
 
 // One line of the hero's facts: its label, its value, a quieter note after the value, and the
 // rating it takes its colour from (0 verified, 1 playable, 2 unsupported, 3 unknown, -1 none).
@@ -435,20 +435,10 @@ export component Hero inherits Rectangle {
                     height: parent.height;
                     image-fit: ImageFit.cover;
                 }
-                if root.via != "": Rectangle {
+                if root.via != "": ViaBadge {
                     x: 10px;
                     y: 10px;
-                    height: 28px;
-                    width: via-text.preferred-width + 20px;
-                    border-radius: 8px;
-                    background: Theme.overlay;
-                    via-text := Text {
-                        text: root.via;
-                        color: Theme.text;
-                        font-size: 12.5px;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
+                    via: root.via;
                 }
                 Rectangle {
                     x: parent.width - 42px;

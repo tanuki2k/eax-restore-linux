@@ -79,6 +79,26 @@ export global Tip {
     in-out property <bool> wrap;
 }
 
+// The one-colour marks of the launchers and stores, by the name the window shows. A name with none gets an
+// empty image.
+export global Marks {
+    // Covers carry the launcher's mark in place of its name.
+    in-out property <bool> icons;
+    callback picked(bool);
+    public pure function icon(name: string) -> image {
+        return name == "Steam" ? @image-url("icons/launcher-steam.svg")
+            : name == "Heroic" ? @image-url("icons/launcher-heroic.png")
+            : name == "Irori" ? @image-url("icons/launcher-irori.svg")
+            : name == "Lutris" ? @image-url("icons/launcher-lutris.svg")
+            : name == "Bottles" ? @image-url("icons/launcher-bottles.svg")
+            : name == "Faugus" ? @image-url("icons/launcher-faugus.svg")
+            : name == "GOG" ? @image-url("icons/store-gog.svg")
+            : name == "Sideloaded" ? @image-url("icons/store-sideloaded.svg")
+            : name == "Added manually" ? @image-url("icons/store-manual.svg")
+            : @image-url("");
+    }
+}
+
 export global Locks {
     in-out property <int> top;
 }
@@ -416,6 +436,7 @@ component SelectMenu inherits Rectangle {
     in property <[string]> options;
     in property <int> selected;
     in property <bool> rating-icons;
+    in property <bool> launcher-icons;
     callback chosen(int);
     callback dismissed();
     property <int> hi: root.selected;
@@ -480,8 +501,17 @@ component SelectMenu inherits Rectangle {
                     size: 16px;
                     rating: i - 1;
                 }
+                if root.launcher-icons && Marks.icon(o).width > 0: Image {
+                    x: 10px;
+                    y: (parent.height - self.height) / 2;
+                    width: 16px;
+                    height: 16px;
+                    source: Marks.icon(o);
+                    image-fit: contain;
+                    colorize: Theme.text;
+                }
                 Text {
-                    x: root.rating-icons ? 34px : 10px;
+                    x: root.rating-icons || (root.launcher-icons && Marks.icon(o).width > 0) ? 34px : 10px;
                     text: o;
                     color: i == root.selected ? Theme.brass : Theme.text;
                     font-size: 14px;
@@ -508,12 +538,16 @@ export component Select inherits Rectangle {
     in property <string> widest;
     // The rating filter: choice 1 on is a rating (verified, playable, unsupported, unknown), drawn with its icon.
     in property <bool> rating-icons;
+    // Each choice that names a launcher has its mark before it.
+    in property <bool> launcher-icons;
+    property <bool> marked: root.launcher-icons && Marks.icon(root.options[root.selected]).width > 0;
+    property <bool> lead: root.marked || (root.rating-icons && root.selected > 0);
     in property <bool> changed;
     // Stands off the card it sits on, on the install steps.
     in property <bool> raised;
     callback picked(int);
     height: 34px;
-    width: max(180px, measure.preferred-width + 40px);
+    width: max(180px, measure.preferred-width + (root.launcher-icons ? 64px : 40px));
     border-radius: 8px;
     border-width: 1px;
     border-color: root.changed ? Theme.brass : ta.has-hover || root.raised ? Theme.line-strong : Theme.line;
@@ -538,9 +572,18 @@ export component Select inherits Rectangle {
         size: 16px;
         rating: root.selected - 1;
     }
+    if root.marked: Image {
+        x: 10px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        source: Marks.icon(root.options[root.selected]);
+        image-fit: contain;
+        colorize: Theme.text;
+    }
     Text {
-        x: root.rating-icons && root.selected > 0 ? 34px : 10px;
-        width: parent.width - (root.rating-icons && root.selected > 0 ? 64px : 40px);
+        x: root.lead ? 34px : 10px;
+        width: parent.width - (root.lead ? 64px : 40px);
         height: parent.height;
         text: root.options[root.selected];
         color: Theme.text;
@@ -574,6 +617,7 @@ export component Select inherits Rectangle {
             options: root.options;
             selected: root.selected;
             rating-icons: root.rating-icons;
+            launcher-icons: root.launcher-icons;
             chosen(i) => {
                 root.picked(i);
                 popup.close();
@@ -1002,5 +1046,69 @@ export component FitLink inherits LinkText {
         visible: false;
         text: root.text;
         font-size: 14px;
+    }
+}
+
+// The launcher on a cover: its name on a dark backing, or its mark alone.
+export component ViaBadge inherits Rectangle {
+    in property <string> via;
+    property <image> mark: Marks.icon(root.via);
+    property <bool> as-icon: Marks.icons && root.mark.width > 0;
+    // The pointer is on the mark, which takes it from the cover underneath; so the click is passed on.
+    out property <bool> over: ta.has-hover;
+    callback clicked();
+    height: 28px;
+    width: root.as-icon ? 28px : name.preferred-width + 20px;
+    border-radius: 8px;
+    background: root.as-icon ? transparent : Theme.overlay;
+    accessible-role: text;
+    accessible-label: root.via;
+    name := Text {
+        visible: !root.as-icon;
+        width: parent.width;
+        height: parent.height;
+        text: root.via;
+        color: Theme.text;
+        font-size: 12.5px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    // A shadow on each side, so a white mark shows on a pale cover too.
+    for d in (root.as-icon ? [{ x: -1px, y: 0px }, { x: 1px, y: 0px }, { x: 0px, y: -1px }, { x: 0px, y: 2px }] : []): Image {
+        x: 3px + d.x;
+        y: 3px + d.y;
+        width: 22px;
+        height: 22px;
+        source: root.mark;
+        image-fit: contain;
+        colorize: #000000;
+        opacity: 0.45;
+    }
+    if root.as-icon: Image {
+        x: 3px;
+        y: 3px;
+        width: 22px;
+        height: 22px;
+        source: root.mark;
+        image-fit: contain;
+        colorize: #ffffff;
+    }
+    ta := TouchArea {
+        enabled: root.as-icon;
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover) {
+                Tip.text = root.via;
+                Tip.wrap = false;
+                Tip.x = root.absolute-position.x + root.width / 2;
+                Tip.y = root.absolute-position.y < 44px ? root.absolute-position.y + root.height + 36px : root.absolute-position.y;
+                Tip.on = true;
+            } else {
+                Tip.on = false;
+            }
+        }
+        clicked => {
+            root.clicked();
+        }
     }
 }

@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { TickBox } from "submit.slint";
-import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar, Motion } from "common.slint";
+import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar, Motion, Marks, ViaBadge } from "common.slint";
 import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { CardLine, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, UnGroup, UnData, RunData, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { LinkPair, ProfilePage } from "profile.slint";
@@ -22,7 +22,7 @@ import { SubmitPage, SubRow, SubFinding, SubProg } from "submit.slint";
 import { ToolsPage, BulkRow, BulkCard, ManageRow } from "tools.slint";
 import { CardTitle } from "card_title.slint";
 import { SettingsPage, SettingRow, SourceRow, Swatch, CacheRow } from "settings.slint";
-export { Theme, Motion } from "common.slint";
+export { Theme, Motion, Marks } from "common.slint";
 export { Palette }
 export { Preview, JsonLine, JsonPiece } from "preview.slint";
 import { Preview } from "preview.slint";
@@ -734,19 +734,15 @@ component CardView inherits Rectangle {
                 width: parent.width;
                 height: root.ah;
             }
-            if card.via != "": Rectangle {
+            if card.via != "": ViaBadge {
                 x: 10px;
                 y: 10px;
-                height: 28px;
-                width: via-text.preferred-width + 20px;
-                border-radius: 8px;
-                background: Theme.overlay;
-                via-text := Text {
-                    text: card.via;
-                    color: Theme.text;
-                    font-size: 12.5px;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
+                via: card.via;
+                changed over => {
+                    root.badge-over = self.over;
+                }
+                clicked => {
+                    root.card-clicked(root.card.key);
                 }
             }
 
@@ -1094,6 +1090,14 @@ component FilterCheck inherits Rectangle {
             size: 13px;
             rating: root.rating;
         }
+        if Marks.icon(root.tick.text).width > 0: Image {
+            y: (parent.height - self.height) / 2;
+            width: 13px;
+            height: 13px;
+            source: Marks.icon(root.tick.text);
+            image-fit: contain;
+            colorize: Theme.text;
+        }
         Text {
             horizontal-stretch: 1;
             text: root.tick.text;
@@ -1142,7 +1146,7 @@ component FilterGroup inherits FilterField {
         padding-left: 10px;
         spacing: 8px;
         for col in min(2, root.ticks.length - row * 2): FilterCheck {
-            width: 127px;
+            width: 137px;
             tick: root.ticks[row * 2 + col];
             rating: root.ratings ? row * 2 + col : -1;
             toggled => {
@@ -3861,7 +3865,7 @@ export component App inherits Window {
                 // Moved up when the ticks wouldn't fit under the button.
                 y: max(8px, min(root.filters-y, parent.height - self.height - 8px));
                 // Wider on the Library, for its two columns of ticks.
-                width: root.screen == 2 ? 260px : 302px;
+                width: root.screen == 2 ? 260px : 322px;
                 height: panel.preferred-height;
                 border-radius: 10px;
                 border-width: 1px;
@@ -3899,7 +3903,7 @@ export component App inherits Window {
                         if !root.list-layout: FilterField {
                             label: "Sort by";
                             Select {
-                                width: 272px;
+                                width: 292px;
                                 options: ["Game", "Rating", "Year", "Status", "Store", "API"];
                                 selected: root.sort-key;
                                 picked(i) => {

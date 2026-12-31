@@ -654,6 +654,7 @@ component ManagePage inherits ToolSplit {
             }
             Select {
                 options: root.launcher-options;
+                launcher-icons: true;
                 selected <=> root.launcher;
                 picked(i) => {
                     root.launcher = i;

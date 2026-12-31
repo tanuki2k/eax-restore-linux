@@ -14,7 +14,7 @@ The other Rust libraries it is built from keep their own licences (mostly
 MIT, Apache-2.0, BSD and zlib).
 
 The launcher icons in Settings are each project's own mark, and the names and
-marks belong to their owners. Steam and Lutris come from Simple Icons
+marks belong to their owners. Steam, GOG and Lutris come from Simple Icons
 16.42.0 (https://simpleicons.org), under CC0 1.0. Faugus's comes from Faugus
 Launcher (https://github.com/Faugus/faugus-launcher), Copyright (c) 2024
 Faugus, under the MIT licence:
