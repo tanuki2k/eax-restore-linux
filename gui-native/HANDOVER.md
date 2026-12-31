@@ -18,7 +18,7 @@ the interface got here, what worked, what didn't, and how to work on it. Commit 
    editor, Submit, themes. A shared component set replaced hand-written markup partway through (`bc70e4f` onwards).
 2. **WebKitGTK trouble.** Cover grids flickered on hover, ran slowly and looked different between PCs.
 3. **Native spike, 22 December.** It ran smoothly on an AMD desktop and an Intel and Nvidia laptop, so the app
-   moved to Slint (`c81a1e6`). Slint is used under its royalty-free licence, so its attribution must stay in Settings.
+   moved to Slint (`c81a1e6`). Slint is used under its GPL-3.0 licence; its card in Settings is a credit.
 4. **Port, 22 to 25 December.** Library, game page, install and uninstall, Tools, Settings, Profile editor, Submit.
 5. **26 December.** A Library preview for the Profile editor, designed for this app, and cover picker changes.
 

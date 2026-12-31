@@ -17,8 +17,10 @@ appdir=$work/AppDir
 docs=$appdir/usr/share/doc/eax-restore-native
 
 install -Dm755 "$bin" "$appdir/usr/bin/eax-restore-native"
-install -Dm644 "$here/../../LICENSE" "$docs/LICENSE"
-for f in NOTICE Slint-Royalty-free-2.0.md IBM-Plex-OFL.txt; do
+for f in LICENSE LICENSE-MIT; do
+  install -Dm644 "$here/../../$f" "$docs/$f"
+done
+for f in NOTICE IBM-Plex-OFL.txt; do
   install -Dm644 "$here/$f" "$docs/$f"
 done
 

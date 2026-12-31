@@ -6,7 +6,7 @@
 
 [![App release](https://img.shields.io/github/v/release/tanuki2k/eax-restore-linux?filter=gui-v*&label=app)](https://github.com/tanuki2k/eax-restore-linux/releases)
 [![Script release](https://img.shields.io/github/v/release/tanuki2k/eax-restore-linux?filter=v*&label=script)](https://github.com/tanuki2k/eax-restore-linux/releases/latest)
-[![License: MIT](https://img.shields.io/github/license/tanuki2k/eax-restore-linux)](LICENSE)
+[![License](https://img.shields.io/github/license/tanuki2k/eax-restore-linux)](LICENSE)
 
 [What it does](#what-it-does) · [The app](#eax-restore-the-desktop-app) · [The script](#the-script) · [Steam Deck](#steam-deck) · [Docs](#documentation)
 
@@ -105,8 +105,8 @@ The script deploys other people's work:
 
 * **kcat (Christopher Robinson)** writes [DSOAL](https://github.com/kcat/dsoal) and [OpenAL Soft](https://github.com/kcat/openal-soft). The script uses kcat's own builds: a tested DSOAL revision pinned from the [`archive`](https://github.com/kcat/dsoal/releases/tag/archive) release, or the newest `latest-master` or archive build, together with OpenAL Soft's newest release or its rolling pre-release.
 * **ThreeDeeJay** contributed the Win32/Win64 packaging pipeline that kcat's daily DSOAL builds now come from.
-* **Creative Technology** owns EAX Unified. `assets/EAX4Unified_redist_4001.zip` is Creative's redistributable installer, originally on the *Splinter Cell: Double Agent* DVD (the Steam version ships the same file) and available from [PCGamingWiki's file library](https://community.pcgamingwiki.com/files/file/367-eax-unified/) and the [VOGONS Vintage Driver Library](https://vogonsdrivers.com/getfile.php?fileid=2226&menustate=0). It's kept here because Creative's own download is gone and neither site wants to be linked to for the file itself. It remains Creative's intellectual property and is not covered by this project's MIT license. To check the installer yourself, the `EAX4Unified_redist_4001.exe` inside the zip, and the one in the `support` folder of a Steam copy of *Splinter Cell: Double Agent*, both have the SHA-256 `c10e904a6f9869009307f5ca6484c9a0cebb90698e6cc404d7901353f25ff484`.
+* **Creative Technology** owns EAX Unified. `assets/EAX4Unified_redist_4001.zip` is Creative's redistributable installer, originally on the *Splinter Cell: Double Agent* DVD (the Steam version ships the same file) and available from [PCGamingWiki's file library](https://community.pcgamingwiki.com/files/file/367-eax-unified/) and the [VOGONS Vintage Driver Library](https://vogonsdrivers.com/getfile.php?fileid=2226&menustate=0). It's kept here because Creative's own download is gone and neither site wants to be linked to for the file itself. It remains Creative's intellectual property and is not covered by this project's GPL licence. To check the installer yourself, the `EAX4Unified_redist_4001.exe` inside the zip, and the one in the `support` folder of a Steam copy of *Splinter Cell: Double Agent*, both have the SHA-256 `c10e904a6f9869009307f5ca6484c9a0cebb90698e6cc404d7901353f25ff484`.
 
-## License
+## Licence
 
-[MIT](LICENSE), for this project's own code and data. Creative's EAX Unified redistributable in `assets/` is Creative's and keeps its own terms (see Credits).
+[GPL-3.0-or-later](LICENSE) covers this project's own code and data. Earlier releases were under the [MIT License](LICENSE-MIT). Creative's EAX Unified redistributable in `assets/` remains Creative's, under its own terms (see Credits).
