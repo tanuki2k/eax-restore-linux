@@ -738,6 +738,8 @@ component CardView inherits Rectangle {
                 x: 10px;
                 y: 10px;
                 via: card.via;
+                opacity: !card.editor && Marks.launcher-hover && !root.hot ? 0 : 1;
+                animate opacity { duration: Motion.on ? 160ms : 0ms; }
                 changed over => {
                     root.badge-over = self.over;
                 }
@@ -814,6 +816,8 @@ component CardView inherits Rectangle {
 
             // The rating badge, bottom right of the cover.
             rb := Rectangle {
+                opacity: !card.editor && Marks.rating-hover && !root.hot ? 0 : 1;
+                animate opacity { duration: Motion.on ? 160ms : 0ms; }
                 x: parent.width - 42px;
                 y: root.ah - 42px;
                 width: 32px;
@@ -1092,9 +1096,10 @@ component FilterCheck inherits Rectangle {
         }
         if Marks.icon(root.tick.text).width > 0: Image {
             y: (parent.height - self.height) / 2;
-            width: 13px;
+            property <image> mark: Marks.icon(root.tick.text);
+            width: 13px * min(2.3, max(1, self.mark.width / max(1, self.mark.height)));
             height: 13px;
-            source: Marks.icon(root.tick.text);
+            source: self.mark;
             image-fit: contain;
             colorize: Theme.text;
         }
@@ -2080,7 +2085,7 @@ component CardGrid inherits Rectangle {
         // In off the window's edge.
         x: parent.width - self.width - 5px;
         y: list.y;
-        height: list.height;
+        height: list.height - 8px;
         view: list.visible-height;
         total: list.content-height;
         pos <=> list.content-y;

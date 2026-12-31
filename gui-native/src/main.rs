@@ -3169,7 +3169,7 @@ fn open_game(weak: slint::Weak<App>, key: String) {
         }
     });
     a.set_g_name(meta.name.as_str().into());
-    a.set_g_via(meta.via.as_str().into());
+    a.set_g_via(via_pill(&meta).into());
     a.set_g_rating(meta.rating);
     a.set_g_fav_key(meta.fav_key.as_str().into());
     a.set_g_star_on(meta.favourite);
@@ -4106,17 +4106,21 @@ fn save_theme(file: &Path, index: usize) {
     save_str(file, "theme", theme_key(index));
 }
 
-/// Whether covers name their launcher or show its mark, kept in `gui.json`.
+/// How covers show their badges, kept in `gui.json`.
 fn wire_card_marks(app: &App, file: &Path) {
     let marks = app.global::<Marks>();
     marks.set_icons(read_str(file, "card_launcher").as_deref() == Some("icons"));
-    let file = file.to_path_buf();
+    let on_hover = |key| read_str(file, key).as_deref() == Some("hover");
+    marks.set_launcher_hover(on_hover("card_launcher_shown"));
+    marks.set_rating_hover(on_hover("card_rating_shown"));
+    let when = |hover| if hover { "hover" } else { "always" };
+    let f = file.to_path_buf();
+    marks.on_launcher_hover_picked(move |hover| save_str(&f, "card_launcher_shown", when(hover)));
+    let f = file.to_path_buf();
+    marks.on_rating_hover_picked(move |hover| save_str(&f, "card_rating_shown", when(hover)));
+    let f = file.to_path_buf();
     marks.on_picked(move |icons| {
-        save_str(
-            &file,
-            "card_launcher",
-            if icons { "icons" } else { "names" },
-        );
+        save_str(&f, "card_launcher", if icons { "icons" } else { "names" });
     });
 }
 
@@ -6781,10 +6785,41 @@ mod tests {
         wire_card_marks(&app, &file);
         assert!(!app.global::<Marks>().get_icons(), "names to start with");
         app.global::<Marks>().invoke_picked(true);
+        app.global::<Marks>().invoke_rating_hover_picked(true);
         let again = App::new().unwrap();
         wire_card_marks(&again, &file);
         assert!(again.global::<Marks>().get_icons());
+        assert!(again.global::<Marks>().get_rating_hover());
+        assert!(
+            !again.global::<Marks>().get_launcher_hover(),
+            "each is its own"
+        );
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_tools_tiles_scroll_in_a_small_window() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(960, 600));
+        app.set_screen(5);
+        let tile = || {
+            ElementHandle::find_by_accessible_label(&app, "Sound logging")
+                .next()
+                .expect("the tile")
+                .absolute_position()
+                .y
+        };
+        let before = tile();
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+                position: slint::LogicalPosition::new(600.0, 400.0),
+                delta_x: 0.0,
+                delta_y: -200.0,
+            });
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        assert!(tile() < before, "the page didn't scroll");
     }
 
     #[test]

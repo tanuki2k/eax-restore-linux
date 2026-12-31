@@ -84,7 +84,12 @@ export global Tip {
 export global Marks {
     // Covers carry the launcher's mark in place of its name.
     in-out property <bool> icons;
+    // Each badge on a card shows only while the pointer or the keyboard is on the card.
+    in-out property <bool> launcher-hover;
+    in-out property <bool> rating-hover;
     callback picked(bool);
+    callback launcher-hover-picked(bool);
+    callback rating-hover-picked(bool);
     public pure function icon(name: string) -> image {
         return name == "Steam" ? @image-url("icons/launcher-steam.svg")
             : name == "Heroic" ? @image-url("icons/launcher-heroic.png")
@@ -172,6 +177,8 @@ export component ScrollView inherits Rectangle {
     out property <length> visible-width <=> sv.visible-width;
     // Holds the scroll bar off the top and bottom; the content still runs the full height.
     in property <length> inset;
+    // A whole page's bar: in off the window's edge, and short of its bottom.
+    in property <bool> page;
     min-height: 50px;
     min-width: 50px;
     horizontal-stretch: 1;
@@ -186,9 +193,9 @@ export component ScrollView inherits Rectangle {
         @children
     }
     ThemedBar {
-        x: parent.width - self.width;
+        x: parent.width - self.width - (root.page ? 5px : 0px);
         y: root.inset;
-        height: parent.height - 2 * root.inset;
+        height: parent.height - 2 * root.inset - (root.page ? 8px : 0px);
         view: sv.visible-height;
         total: sv.content-height;
         pos <=> sv.content-y;
@@ -799,12 +806,16 @@ export component UnderHeading inherits VerticalLayout {
 // A heading over its content.
 export component Section inherits VerticalLayout {
     in property <string> title;
+    in property <string> icon;
     spacing: 10px;
-    Text {
-        text: root.title;
-        color: Theme.text;
-        font-size: 15px;
-        font-weight: 600;
+    IconHeading {
+        icon: root.icon;
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+        }
     }
     @children
 }
@@ -1049,16 +1060,42 @@ export component FitLink inherits LinkText {
     }
 }
 
-// The launcher on a cover: its name on a dark backing, or its mark alone.
+// A white mark with a shadow on each side, so it shows on a pale cover too.
+component CoverMark inherits Rectangle {
+    in property <image> mark;
+    height: 22px;
+    // A mark wider than it is tall (GOG's letters) gets the room.
+    width: 22px * min(2, max(1, root.mark.width / max(1, root.mark.height)));
+    for d in [{ x: -1px, y: 0px }, { x: 1px, y: 0px }, { x: 0px, y: -1px }, { x: 0px, y: 2px }]: Image {
+        x: d.x;
+        y: d.y;
+        width: parent.width;
+        height: parent.height;
+        source: root.mark;
+        image-fit: contain;
+        colorize: #000000;
+        opacity: 0.45;
+    }
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.mark;
+        image-fit: contain;
+        colorize: #ffffff;
+    }
+}
+
+// The launcher on a cover: its name on a dark backing, or its mark alone. A game that isn't on this PC names its
+// stores there instead, and one sold on both gets both marks.
 export component ViaBadge inherits Rectangle {
     in property <string> via;
-    property <image> mark: Marks.icon(root.via);
-    property <bool> as-icon: Marks.icons && root.mark.width > 0;
+    property <[string]> names: root.via == "Steam · GOG" || root.via == "GOG · Steam" ? ["Steam", "GOG"] : [root.via];
+    property <bool> as-icon: Marks.icons && Marks.icon(root.names[0]).width > 0;
     // The pointer is on the mark, which takes it from the cover underneath; so the click is passed on.
     out property <bool> over: ta.has-hover;
     callback clicked();
     height: 28px;
-    width: root.as-icon ? 28px : name.preferred-width + 20px;
+    width: root.as-icon ? marks.preferred-width : name.preferred-width + 20px;
     border-radius: 8px;
     background: root.as-icon ? transparent : Theme.overlay;
     accessible-role: text;
@@ -1073,25 +1110,15 @@ export component ViaBadge inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
-    // A shadow on each side, so a white mark shows on a pale cover too.
-    for d in (root.as-icon ? [{ x: -1px, y: 0px }, { x: 1px, y: 0px }, { x: 0px, y: -1px }, { x: 0px, y: 2px }] : []): Image {
-        x: 3px + d.x;
-        y: 3px + d.y;
-        width: 22px;
-        height: 22px;
-        source: root.mark;
-        image-fit: contain;
-        colorize: #000000;
-        opacity: 0.45;
-    }
-    if root.as-icon: Image {
-        x: 3px;
-        y: 3px;
-        width: 22px;
-        height: 22px;
-        source: root.mark;
-        image-fit: contain;
-        colorize: #ffffff;
+    marks := HorizontalLayout {
+        visible: root.as-icon;
+        x: 0px;
+        width: self.preferred-width;
+        padding: 3px;
+        spacing: 8px;
+        for n in root.names: CoverMark {
+            mark: Marks.icon(n);
+        }
     }
     ta := TouchArea {
         enabled: root.as-icon;

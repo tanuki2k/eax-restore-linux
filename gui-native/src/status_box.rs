@@ -239,7 +239,11 @@ pub fn status_box(
             _ => format!("Roll {name} back before installing"),
         };
         let mut b = stopped(title);
-        if gate == "not_rolled_back" {
+        if gate == "no_prefix" {
+            // Not a failure: the game only has to be run once.
+            b.tone = Tone::Warn;
+            b.mark = "▶";
+        } else if gate == "not_rolled_back" {
             // Drawn as an arrow going back, not as text.
             b.mark = "↺";
         } else if gate == "linux_build" {
@@ -430,7 +434,7 @@ mod tests {
         for (gate, mark) in [
             ("not_rolled_back", "↺"),
             ("linux_build", "⇄"),
-            ("no_prefix", "✕"),
+            ("no_prefix", "▶"),
         ] {
             let mut s = status();
             s.gate = Some(gate);

@@ -537,6 +537,7 @@ component ToolSplit inherits Rectangle {
     in property <[BulkCard]> cards;
     property <bool> wide: self.width >= 980px;
     ScrollView {
+        page: true;
         width: parent.width;
         height: parent.height;
         content-width: self.visible-width;
@@ -979,6 +980,10 @@ export component ToolsPage inherits Rectangle {
             }
         }
         if root.tool < 0: ScrollView {
+            page: true;
+            // Said outright: the tiles are placed by hand, so the view can't work their height out.
+            content-width: self.visible-width;
+            content-height: Math.ceil(root.tiles.length / root.cols) * (232px + root.gap) - root.gap + 48px;
             Rectangle {
                 y: 0px;
                 width: parent.width;
