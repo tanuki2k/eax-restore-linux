@@ -522,6 +522,11 @@ pgrep_shows() {
     ! launcher_running heroic
 }
 
+@test "heroic running: a helper left behind by a closed Heroic doesn't count" {
+    pgrep_shows "7 /usr/lib/electron/electron --type=renderer --app-path=/usr/lib/heroic-games-launcher/app.asar"
+    [ -z "$(heroic_pids)" ]
+}
+
 @test "heroic running: Heroic itself counts, beside comet" {
     pgrep_shows "7 /usr/lib/heroic-games-launcher/x/comet --from-heroic" "8 /usr/lib/electron/electron /usr/lib/heroic-games-launcher/app.asar"
     OVERRIDE_FILE=""

@@ -60,7 +60,8 @@ fn is_heroic(args: &str) -> bool {
     // Heroic's comet helper (GOG's overlay and achievements) stays on after
     // its window is closed for as long as a game runs.
     let program = args.split(' ').next().unwrap_or_default();
-    if program.rsplit('/').next() == Some("comet") {
+    // Electron's helpers (--type=…) can outlive Heroic itself, which never has the flag.
+    if program.rsplit('/').next() == Some("comet") || args.contains(" --type=") {
         return false;
     }
     if args.contains("heroic-games-launcher")
@@ -261,8 +262,7 @@ impl Control {
             }
             (Launcher::Heroic | Launcher::Faugus, false) => {
                 for p in processes(&self.proc_root) {
-                    // Electron's helpers (--type=…) go with the main process.
-                    if is_launcher(&p, self.launcher) && !p.flatpak && !p.args.contains("--type=") {
+                    if is_launcher(&p, self.launcher) && !p.flatpak {
                         let _ = crate::host_env::command("kill")
                             .args(["-TERM", &p.pid.to_string()])
                             .stderr(Stdio::null())
@@ -410,6 +410,16 @@ mod tests {
         // Heroic's helper stays on after the window closes, while a game runs.
         assert!(!is_heroic(
             "/usr/lib/heroic-games-launcher/app.asar.unpacked/build/bin/x64/linux/comet --from-heroic --quit"
+        ));
+    }
+
+    #[test]
+    fn a_helper_heroic_left_behind_is_not_heroic() {
+        assert!(is_heroic(
+            "/usr/lib/electron43/electron /usr/lib/heroic-games-launcher/app.asar"
+        ));
+        assert!(!is_heroic(
+            "/usr/lib/electron43/electron --type=renderer --app-path=/usr/lib/heroic-games-launcher/app.asar"
         ));
     }
 

@@ -51,10 +51,11 @@ launcher_kind() {
 }
 
 # Usage: heroic_pids
-# Heroic's processes, less its comet helper (GOG's overlay and achievements):
-# comet stays on after Heroic's window is closed for as long as a game runs.
+# Heroic's processes, less its comet helper (GOG's overlay and achievements),
+# which stays on for as long as a game runs, and Electron's helpers (--type=…),
+# which can outlive Heroic itself.
 heroic_pids() {
-    pgrep -af "$HEROIC_PROC_RE" 2>/dev/null | awk '$2 !~ /(^|\/)comet$/ { print $1 }'
+    pgrep -af "$HEROIC_PROC_RE" 2>/dev/null | awk '$2 !~ /(^|\/)comet$/ && !/ --type=/ { print $1 }'
 }
 
 # Usage: faugus_pids
