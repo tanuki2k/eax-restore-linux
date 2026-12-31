@@ -2702,6 +2702,9 @@ export component App inherits Window {
     callback g-choice(string, int);
     callback g-review();
     callback g-update-builds();
+    in property <bool> g-box-finish;
+    callback g-finish();
+    callback g-run-retry();
     callback g-prefix-delete();
     callback g-tab-shown(string);
     callback g-prefix-delete-confirm();
@@ -4099,6 +4102,7 @@ export component App inherits Window {
                     known-problem: root.g-known-problem;
                     known-fix: root.g-known-fix;
                     can-update: root.g-can-update;
+                    box-finish: root.g-box-finish;
                     can-uninstall: root.g-can-uninstall;
                             review-clicked => {
                         root.g-review();
@@ -4111,6 +4115,9 @@ export component App inherits Window {
                     }
                     update-builds-clicked => {
                         root.g-update-builds();
+                    }
+                    finish-clicked => {
+                        root.g-finish();
                     }
                     uninstall-clicked => {
                         root.g-uninstall();
@@ -4188,6 +4195,12 @@ export component App inherits Window {
                     }
                     back => {
                         root.g-run-back();
+                    }
+                    retry => {
+                        root.g-run-retry();
+                    }
+                    uninstall => {
+                        root.g-uninstall();
                     }
                 }
                 // Over everything on the page, in one place, so it doesn't scroll with the rail under it. The

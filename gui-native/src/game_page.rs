@@ -490,6 +490,7 @@ mod tests {
     fn dto(checks: &[(&'static str, &str, &str)]) -> StatusDto {
         StatusDto {
             unfinished: None,
+            missing: None,
             gate: None,
             gate_lines: vec![],
             on_rollback_build: false,

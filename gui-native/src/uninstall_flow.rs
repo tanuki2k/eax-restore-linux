@@ -225,7 +225,7 @@ pub fn finished(key: &str) {
 }
 
 /// Opens a session for the game and reads what its uninstall would take out, with the usual choices.
-fn review(key: &str, prefs: eax_restore::prefs::Prefs) -> Result<UninstallDto, String> {
+pub fn review(key: &str, prefs: eax_restore::prefs::Prefs) -> Result<UninstallDto, String> {
     let home = home();
     let db = crate::library_db();
     backend::install::open_install(

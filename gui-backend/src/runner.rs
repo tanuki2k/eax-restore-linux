@@ -225,6 +225,7 @@ pub fn begin(sessions: &Sessions, slot: &RunSlot, key: &str) -> Result<(), Strin
             Some(Pending::Uninstall(v)) => vec![v.job()],
             _ => return Err("There's nothing to apply yet. Review the changes first.".to_string()),
         };
+        s.last = jobs.clone();
         Ok(s.panel.start_run(jobs))
     })?;
     *run = Some(ActiveRun {

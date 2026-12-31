@@ -25,6 +25,8 @@ pub struct Box {
     /// The database's own extra steps, under a heading.
     pub extra: String,
     pub recheck: bool,
+    /// Offers "Finish setup".
+    pub finish: bool,
     /// The box already says what's wrong, so the notes leave it out.
     pub says_problem: bool,
 }
@@ -38,6 +40,7 @@ fn make(tone: Tone, mark: &'static str, title: impl Into<String>) -> Box {
         steps: Vec::new(),
         extra: String::new(),
         recheck: false,
+        finish: false,
         says_problem: false,
     }
 }
@@ -200,6 +203,13 @@ pub fn status_box(
     let Some(status) = status else {
         return make(Tone::None, "…", format!("Checking {name}…"));
     };
+    if let Some(missing) = status.missing.filter(|_| installed) {
+        let mut b = make(Tone::Catch, "!", "EAX is only partly set up");
+        b.text = vec![format!("{name} is missing {missing}.")];
+        b.recheck = true;
+        b.finish = true;
+        return b;
+    }
     if installed {
         let mut b = make(Tone::Ready, "✓", "EAX is set up");
         if !status.installed.is_empty() {
@@ -370,6 +380,7 @@ mod tests {
     fn status() -> StatusDto {
         StatusDto {
             unfinished: None,
+            missing: None,
             gate: None,
             gate_lines: vec![],
             on_rollback_build: false,
@@ -401,6 +412,17 @@ mod tests {
             let b = status_box(rating, st, &game(), None, None);
             assert_ne!(b.mark, "…");
         }
+    }
+
+    #[test]
+    fn a_partly_set_up_game_offers_to_finish() {
+        let mut s = status();
+        s.enabled = true;
+        s.missing = Some("the DLL override");
+        let b = status_box(0, ENABLED, &game(), Some(&s), None);
+        assert_eq!(b.title, "EAX is only partly set up");
+        assert_eq!(b.text, ["Test is missing the DLL override."]);
+        assert!(b.finish);
     }
 
     #[test]

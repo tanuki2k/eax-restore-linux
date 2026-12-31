@@ -3581,6 +3581,7 @@ fn show_box(a: &App) {
         a.set_g_box_steps(rich(b.steps));
         a.set_g_box_extra(b.extra.into());
         a.set_g_box_recheck(b.recheck);
+        a.set_g_box_finish(b.finish);
         // What the checks add to the page: the tabs that need them, their rows and the link to them.
         let ok = checked.and_then(|c| c.as_ref().ok());
         // Settings are only worth listing for a game an install can do something for.
@@ -5036,6 +5037,29 @@ fn main() {
         }
     });
     let weak = app.as_weak();
+    app.on_g_finish(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let key = GAME.with(|g| g.borrow().key.clone());
+        match backend::review::queue_finish(&SESSIONS, &key) {
+            Ok(()) => {
+                a.invoke_g_run_start();
+                if a.get_g_view() != 2 {
+                    a.set_g_open_error(a.get_g_review_error_action());
+                }
+            }
+            Err(why) => a.set_g_open_error(why.into()),
+        }
+    });
+    let weak = app.as_weak();
+    app.on_g_run_retry(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let key = GAME.with(|g| g.borrow().key.clone());
+        match backend::review::queue_retry(&SESSIONS, &key) {
+            Ok(()) => a.invoke_g_run_start(),
+            Err(why) => a.set_g_review_error_action(why.into()),
+        }
+    });
+    let weak = app.as_weak();
     app.on_g_run_back(move || {
         let key = GAME.with(|g| g.borrow().key.clone());
         uninstall_flow::finished(&key);
@@ -5080,11 +5104,21 @@ fn main() {
             ..Default::default()
         });
         a.set_g_review_error_action("".into());
+        // After a run, what it put in is only seen by reading the game afresh.
+        let after_run = a.get_g_view() == 2;
+        if after_run {
+            uninstall_flow::finished(&key);
+        }
+        let prefs = PREFS.with(|p| p.borrow().clone());
         a.set_g_view(3);
         std::thread::spawn({
             let weak = weak.clone();
             move || {
-                let r = backend::review::review_uninstall(&SESSIONS, &key, &home());
+                let r = if after_run {
+                    uninstall_flow::review(&key, prefs)
+                } else {
+                    backend::review::review_uninstall(&SESSIONS, &key, &home())
+                };
                 let _ = weak.upgrade_in_event_loop(move |a| {
                     if GAME.with(|g| g.borrow().key != key) {
                         return;
@@ -6151,8 +6185,11 @@ mod tests {
         settle(500);
         assert_eq!(shown(&app, "A line"), 1);
         assert_eq!(shown(&app, "!"), 0);
-        app.set_g_run(run(false, "No room"));
+        let mut failed = run(false, "No room");
+        failed.next = ModelRc::new(VecModel::from(vec![SharedString::from("Add this")]));
+        app.set_g_run(failed);
         settle(500);
+        assert_eq!(shown(&app, "•  Add this"), 1);
         assert_eq!(shown(&app, "That didn't finish"), 1);
         assert_eq!(shown(&app, "!"), 1);
     }

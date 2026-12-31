@@ -136,6 +136,8 @@ pub struct StatusDto {
     pub enabled: bool,
     /// The launcher still to be set up when the files are there for another one.
     pub unfinished: Option<String>,
+    /// What a partly set up game is missing.
+    pub missing: Option<&'static str>,
     /// What an installed fix put in, with versions when it recorded them.
     pub installed: Vec<String>,
     /// The newest builds, when swapping them in would change this install
@@ -247,6 +249,7 @@ pub fn of(
     let unfinished = p.facts.via.clone().filter(|_| p.unfinished);
     Ok(StatusDto {
         unfinished,
+        missing: p.missing(),
         gate: p.gate.map(|g| match g {
             Gate::NoPrefix => "no_prefix",
             Gate::LinuxBuild => "linux_build",

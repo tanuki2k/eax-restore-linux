@@ -175,7 +175,10 @@ impl RunView {
                 },
                 Msg::Note(n) => {
                     self.warned.extend(self.steps.len().checked_sub(1));
-                    self.notes.push(n);
+                    // Two jobs can hit the same open launcher.
+                    if !self.notes.contains(&n) {
+                        self.notes.push(n);
+                    }
                 }
                 m @ (Msg::Question(..) | Msg::Waiting(..) | Msg::WaitOver) => return Some(m),
                 Msg::Done(f) => self.result = Some(f),
@@ -315,6 +318,7 @@ pub fn start(
             answers: answer_rx,
             home,
             reopen: Vec::new(),
+            skipped: Vec::new(),
             next: Vec::new(),
             settings: Vec::new(),
             title: None,
@@ -416,6 +420,8 @@ struct Worker {
     answers: Receiver<Answer>,
     home: PathBuf,
     reopen: Vec<(String, Vec<String>)>,
+    /// Launchers the player chose to leave open, so a later job doesn't ask again.
+    skipped: Vec<&'static str>,
     /// The finish box's numbered steps and changed settings.
     next: Vec<String>,
     settings: Vec<(String, String)>,
@@ -485,6 +491,9 @@ impl Worker {
             return true;
         }
         let label = c.launcher.label();
+        if self.skipped.contains(&label) {
+            return false;
+        }
         let what = match c.launcher {
             Launcher::Steam => format!("Steam's launch options for {game}"),
             Launcher::Heroic => format!("Heroic's environment variables for {game}"),
@@ -507,6 +516,7 @@ impl Worker {
                 format!("Close {label}, {yes_does}, then reopen {label}?"),
             );
             if answer == Answer::No {
+                self.skipped.push(label);
                 self.note(left_alone);
                 return false;
             }
@@ -533,6 +543,7 @@ impl Worker {
             )
         };
         if !closed {
+            self.skipped.push(label);
             self.note(left_alone);
         }
         closed
@@ -684,6 +695,10 @@ impl Worker {
                         .collect();
                 }
                 if !r.failures.is_empty() {
+                    // "Just hit Play" would be wrong now; an override to add by hand still counts.
+                    if !matches!(over, install::Override::Manual) {
+                        self.next.clear();
+                    }
                     return Err(format!(
                         "EAX isn't fully restored, so {name} may run without it or fail to start. Fix what's listed under Warnings, then install again, or uninstall to remove what was put in."
                     ));
@@ -865,7 +880,12 @@ impl Worker {
                 };
                 let skip_does = "leave the sound log as it is";
                 if !self.launcher_closed(&t, &name, blocked, yes_does, skip_does) {
-                    return Err("Nothing was changed.".into());
+                    // Only this job: an install before it has already changed things.
+                    return Err(format!(
+                        "The sound log wasn't turned {}, because {} stayed open.",
+                        if level.is_some() { "on" } else { "off" },
+                        t.launcher.label()
+                    ));
                 }
                 self.step(if level.is_some() {
                     "Turning the sound log on"
@@ -1061,12 +1081,14 @@ mod wait_tests {
             Msg::Step("Writing alsoft.ini".into()),
             Msg::Step("Setting the DLL override in Heroic".into()),
             Msg::Note("Heroic stayed open.".into()),
+            Msg::Note("Heroic stayed open.".into()),
             Msg::Step("Changing the game's settings".into()),
         ] {
             tx.send(m).unwrap();
         }
         view.poll();
         assert_eq!(view.warned.iter().copied().collect::<Vec<_>>(), [1]);
+        assert_eq!(view.notes, ["Heroic stayed open."]);
     }
 
     #[test]
@@ -1121,6 +1143,7 @@ mod launcher_choice_tests {
             answers: answer_rx,
             home: PathBuf::from("/nonexistent"),
             reopen: Vec::new(),
+            skipped: Vec::new(),
             next: Vec::new(),
             settings: Vec::new(),
             title: None,
@@ -1172,6 +1195,28 @@ mod launcher_choice_tests {
             _ => {}
         });
         assert!(!closed && waited && left_alone);
+    }
+
+    #[test]
+    fn a_skipped_launcher_is_not_asked_about_again_in_the_same_run() {
+        let tmp = a_game_running();
+        let (mut w, rx, answers) = worker();
+        let c = Control::watching(Launcher::Steam, tmp.path());
+        let t = std::thread::spawn(move || {
+            let first = w.close_or_wait(&c, "G", "it can't be added to", "add it", "skip it");
+            let second = w.close_or_wait(&c, "G", "it can't be added to", "add it", "skip it");
+            (first, second)
+        });
+        let mut waits = 0;
+        while let Ok(m) = rx.recv_timeout(Duration::from_secs(10)) {
+            if matches!(m, Msg::Waiting(..)) {
+                waits += 1;
+                answers.send(Answer::No).unwrap();
+            }
+        }
+        drop(answers);
+        assert_eq!(t.join().unwrap(), (false, false));
+        assert_eq!(waits, 1);
     }
 
     #[test]

@@ -591,6 +591,19 @@ impl Panel {
                 None => line(Check::Fail, "Wine", "none found".into()),
             });
         }
+        if self.installed.as_ref().is_some_and(|i| !i.only_kept) {
+            use crate::engine::installed::{override_in_place, OverrideKind};
+            let found = override_in_place(f.launcher.as_ref(), f.prefix.as_deref());
+            out.push(match (found, &f.launcher) {
+                (Some(OverrideKind::Launcher), Some(t)) => line(
+                    Check::Ok,
+                    "DLL override",
+                    format!("in {}", crate::engine::install::override_where(t.launcher)),
+                ),
+                (Some(_), _) => line(Check::Ok, "DLL override", "in the prefix's registry".into()),
+                (None, _) => line(Check::Warn, "DLL override", "not set".into()),
+            });
+        }
         if !f.missing_tools.is_empty() {
             out.push(line(
                 Check::Fail,
@@ -1601,6 +1614,46 @@ impl Panel {
         }
     }
 
+    /// What an install on this PC is missing: a failed copy, a launcher left
+    /// open, or files a game update took out. `None` when it's whole.
+    pub fn missing(&self) -> Option<&'static str> {
+        let i = self.installed.as_ref().filter(|i| !i.only_kept)?;
+        let dll = match i.state.engine {
+            Engine::Dsoal => "dsound.dll",
+            Engine::OpenAlSoft => "OpenAL32.dll",
+        };
+        let files = !i.game_dir.join(dll).exists();
+        let over = crate::engine::installed::override_in_place(
+            self.facts.launcher.as_ref(),
+            self.facts.prefix.as_deref(),
+        )
+        .is_none();
+        match (files, over) {
+            (true, true) => Some("its files and the DLL override"),
+            (true, false) => Some("some of its files"),
+            (false, true) => Some("the DLL override"),
+            (false, false) => None,
+        }
+    }
+
+    /// Installs again with the choices as they are, to fill in what
+    /// [`Panel::missing`] found. An override left to the player is set here.
+    pub fn finish_job(&self) -> Job {
+        let mut plan = self.plan();
+        if plan.over == Override::Manual {
+            plan.over = match &self.facts.launcher {
+                Some(t) => Override::Launcher(t.clone()),
+                None => Override::Registry,
+            };
+            ops::companion_overrides(&mut plan, &self.home);
+        }
+        Job::Install {
+            plan: Box::new(plan),
+            revert: Vec::new(),
+            audio_done: self.audio_done(),
+        }
+    }
+
     /// What Apply shows for an installed game: a line per change, and the jobs.
     pub fn review_apply(&self) -> Review {
         let (lines, jobs) = self.changes();
@@ -2159,6 +2212,28 @@ mod tests {
             panic!("not an uninstall job");
         };
         assert!(!choices.remove.is_empty());
+    }
+
+    #[test]
+    fn a_partly_set_up_game_names_what_is_missing_and_finishes_with_an_override() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut p = installed(&tmp.path().join("home"));
+        assert_eq!(p.missing(), Some("the DLL override"));
+        let lines = p.status_lines();
+        let over = lines.iter().find(|l| l.label == "DLL override").unwrap();
+        assert_eq!((over.level, over.value.as_str()), (Check::Warn, "not set"));
+        p.set_row(
+            RowKind::Override,
+            usize::from(p.facts.launcher.is_some()) + 1,
+        );
+        assert_eq!(p.plan().over, Override::Manual);
+        let Job::Install { plan, .. } = p.finish_job() else {
+            panic!("not an install job");
+        };
+        assert_ne!(plan.over, Override::Manual);
+        let dir = p.installed.as_ref().unwrap().game_dir.clone();
+        std::fs::remove_file(dir.join("dsound.dll")).unwrap();
+        assert_eq!(p.missing(), Some("its files and the DLL override"));
     }
 
     #[test]

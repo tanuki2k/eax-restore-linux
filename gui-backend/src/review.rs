@@ -142,6 +142,28 @@ pub fn queue_update_builds(sessions: &Sessions, key: &str) -> Result<(), String>
     })
 }
 
+/// Lines up the last run's jobs again, after it failed.
+pub fn queue_retry(sessions: &Sessions, key: &str) -> Result<(), String> {
+    with_session(sessions, key, |s| {
+        if s.last.is_empty() {
+            return Err("There's nothing to try again.".to_string());
+        }
+        s.pending = Some(Pending::Jobs(s.last.clone()));
+        Ok(())
+    })
+}
+
+/// Lines up the install that fills in a partly set up game.
+pub fn queue_finish(sessions: &Sessions, key: &str) -> Result<(), String> {
+    with_session(sessions, key, |s| {
+        if s.panel.missing().is_none() {
+            return Err(format!("{} has nothing left to set up.", s.panel.name));
+        }
+        s.pending = Some(Pending::Jobs(vec![s.panel.finish_job()]));
+        Ok(())
+    })
+}
+
 fn also_in(p: &Panel, home: &Path) -> Vec<String> {
     let all = eax_restore::library::launchers_of_dir(home, &p.facts.game_dir);
     if all.len() < 2 {

@@ -310,6 +310,7 @@ pub fn queue_in(
             Session {
                 panel,
                 pending: Some(Pending::Jobs(vec![job])),
+                last: Vec::new(),
             },
         );
     Ok(())

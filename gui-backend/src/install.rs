@@ -24,6 +24,8 @@ pub enum Pending {
 pub struct Session {
     pub panel: Panel,
     pub pending: Option<Pending>,
+    /// The last run's jobs, for Try again.
+    pub last: Vec<eax_restore::panel::Job>,
 }
 
 pub type Sessions = Mutex<HashMap<String, Session>>;
@@ -308,6 +310,7 @@ fn start(
         Session {
             panel,
             pending: None,
+            last: Vec::new(),
         },
     );
     Ok(dto)

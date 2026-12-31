@@ -464,7 +464,7 @@ pub fn next_steps(
         )),
         Override::Manual => {
             out.push(format!(
-                "Add the DLL override, then launch {name}. {}",
+                "Add the DLL override, then launch {name}.\n{}",
                 manual_override_line(plan.engine, steam)
             ));
         }
@@ -480,7 +480,7 @@ pub fn next_steps(
                 c.name
             ),
             Override::Manual => format!(
-                "{}: add the same launch option to it. {}",
+                "{}: add the same launch option to it.\n{}",
                 c.name,
                 manual_override_line(plan.engine, true)
             ),
@@ -1253,7 +1253,7 @@ mod tests {
         let steps = next_steps(&p, &Override::Manual, "Thief Gold", true, true);
         assert_eq!(
             steps,
-            ["Add the DLL override, then launch Thief Gold. Steam launch options: WINEDLLOVERRIDES=\"dsound=n,b\" %command%"]
+            ["Add the DLL override, then launch Thief Gold.\nSteam launch options: WINEDLLOVERRIDES=\"dsound=n,b\" %command%"]
         );
         let steps = next_steps(&p, &Override::Manual, "Thief Gold", false, true);
         assert!(steps[0].ends_with("Heroic environment variable: WINEDLLOVERRIDES = dsound=n,b"));

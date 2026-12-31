@@ -727,9 +727,13 @@ component BoxActions inherits HorizontalLayout {
     in property <bool> recheck;
     in property <bool> busy;
     in property <string> more;
+    in property <bool> finish;
+    // "Finish setup" needs the page's session, as an update does.
+    in property <bool> can-finish;
     callback check-again();
     callback link-clicked();
     callback more-clicked();
+    callback finish-clicked();
     spacing: 12px;
     if root.link != "": VerticalLayout {
         alignment: center;
@@ -747,6 +751,14 @@ component BoxActions inherits HorizontalLayout {
                     root.link-clicked();
                 }
             }
+        }
+    }
+    if root.finish: Btn {
+        text: "Finish setup";
+        kind: 1;
+        disabled: !root.can-finish || root.busy;
+        clicked => {
+            root.finish-clicked();
         }
     }
     if root.more != "": Btn {
@@ -789,6 +801,8 @@ export component StatusBox inherits Rectangle {
     // The newer builds on offer; empty when there are none.
     in property <string> update;
     in property <bool> can-update;
+    in property <bool> finish;
+    callback finish-clicked();
     callback check-again();
     callback link-clicked();
     callback update-clicked();
@@ -802,7 +816,7 @@ export component StatusBox inherits Rectangle {
     // The buttons would squeeze the message, so they go under it. Set by the page: the card's own width depends on
     // what it holds.
     in property <bool> narrow;
-    property <bool> acts: root.link != "" || root.recheck || root.more != "";
+    property <bool> acts: root.link != "" || root.recheck || root.more != "" || root.finish;
     height: max(root.slim ? 56px : 70px, lay.preferred-height);
     opacity: root.blank ? 0 : 1;
     border-radius: 10px;
@@ -856,6 +870,8 @@ export component StatusBox inherits Rectangle {
                     color: Theme.text;
                     font-size: 15px;
                     font-weight: 600;
+                    // A game's name is in some titles, so a long one wraps rather than widening the card.
+                    wrap: word-wrap;
                     vertical-alignment: center;
                 }
                 Text {
@@ -864,7 +880,7 @@ export component StatusBox inherits Rectangle {
                     text: root.lines.length > 0 ? root.lines[0].plain : "";
                     color: Theme.mute;
                     font-size: 14px;
-                    overflow: elide;
+                    wrap: word-wrap;
                     vertical-alignment: center;
                 }
             }
@@ -930,6 +946,11 @@ export component StatusBox inherits Rectangle {
                         recheck: root.recheck;
                         busy: root.busy;
                         more: root.more;
+                        finish: root.finish;
+                        can-finish: root.can-update;
+                        finish-clicked => {
+                            root.finish-clicked();
+                        }
                         more-clicked => {
                             root.more-clicked();
                         }
@@ -949,6 +970,11 @@ export component StatusBox inherits Rectangle {
                     recheck: root.recheck;
                     busy: root.busy;
                     more: root.more;
+                    finish: root.finish;
+                    can-finish: root.can-update;
+                    finish-clicked => {
+                        root.finish-clicked();
+                    }
                     more-clicked => {
                         root.more-clicked();
                     }
@@ -1603,6 +1629,8 @@ export component RunPage inherits Rectangle {
     in property <length> page-width: 1000px;
     property <bool> wide: root.page-width > 900px;
     callback back();
+    callback retry();
+    callback uninstall();
     // In the game pop-up: no header bar, and the buttons pinned at the foot. The Tools page keeps its bar.
     in property <bool> popup;
     // The install steps that led here; empty for a run started some other way.
@@ -1685,6 +1713,17 @@ export component RunPage inherits Rectangle {
                                 }
                                 for l in root.data.lines: Text {
                                     text: l;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                                if root.data.next.length > 0: Text {
+                                    text: "What to do next";
+                                    color: Theme.mute;
+                                    font-size: 14px;
+                                }
+                                for n in root.data.next: Text {
+                                    text: "•  " + n;
                                     color: Theme.text;
                                     font-size: 14px;
                                     wrap: word-wrap;
@@ -1812,6 +1851,19 @@ export component RunPage inherits Rectangle {
                 text: "Open log folder";
                 clicked => {
                     root.open-log();
+                }
+            }
+            if !root.data.ok && !root.data.removing: Btn {
+                text: "Uninstall";
+                clicked => {
+                    root.uninstall();
+                }
+            }
+            if !root.data.ok: Btn {
+                text: "Try again";
+                kind: 1;
+                clicked => {
+                    root.retry();
                 }
             }
             if root.data.ok: Btn {

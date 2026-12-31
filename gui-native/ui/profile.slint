@@ -315,6 +315,8 @@ export component ProfilePage inherits Rectangle {
     in property <string> prefix-note;
     in property <string> update;
     in property <bool> can-update;
+    in property <bool> box-finish;
+    callback finish-clicked();
     in property <string> known-problem;
     in property <string> known-fix;
     in property <string> open-error;
@@ -359,9 +361,7 @@ export component ProfilePage inherits Rectangle {
     callback patch-clicked(int);
     callback source-clicked(int);
 
-    // "Your install" is hidden for now.
-    property <bool> show-install: false;
-    property <bool> has-install: root.show-install && root.rating != 2 && root.install-lines.length > 0;
+    property <bool> has-install: root.rating != 2 && root.install-lines.length > 0;
     property <length> full: root.width - 50px;
     // "Your install" goes under the page, and moves beside it when that would make the page scroll. Worked out
     // from a hidden copy at full width, so it can't depend on the choice it makes.
@@ -519,6 +519,10 @@ export component ProfilePage inherits Rectangle {
                     narrow: root.width < 756px;
                     update: root.update;
                     can-update: root.can-update;
+                    finish: root.box-finish;
+                    finish-clicked => {
+                        root.finish-clicked();
+                    }
                     link-clicked => {
                         root.active = "checks";
                     }
