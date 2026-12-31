@@ -194,8 +194,8 @@ export component ScrollView inherits Rectangle {
     }
     ThemedBar {
         x: parent.width - self.width - (root.page ? 5px : 0px);
-        y: root.inset;
-        height: parent.height - 2 * root.inset - (root.page ? 8px : 0px);
+        y: root.inset + (root.page ? 8px : 0px);
+        height: parent.height - 2 * root.inset - (root.page ? 16px : 0px);
         view: sv.visible-height;
         total: sv.content-height;
         pos <=> sv.content-y;

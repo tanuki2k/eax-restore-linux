@@ -3,7 +3,7 @@
 //! again just before it is deleted.
 
 use crate::status;
-use eax_restore::engine::{detect, manifest, roots, wine_launchers};
+use eax_restore::engine::{detect, irori, manifest, roots, wine_launchers};
 use eax_restore::games::Entry;
 use eax_restore::library;
 use serde::Serialize;
@@ -18,7 +18,7 @@ pub struct PrefixPlan {
     /// The folder that would be deleted, `~` for the home folder.
     pub path: Option<String>,
     pub bytes: u64,
-    /// "Steam", "Heroic", "Lutris" or "Faugus": which of them makes the new one.
+    /// "Steam", "Heroic", "Irori", "Lutris" or "Faugus": which of them makes the new one.
     pub launcher: &'static str,
     /// Why it can't be deleted; `None` when it can.
     pub blocked: Option<String>,
@@ -139,11 +139,39 @@ fn heroic_users(home: &Path, root: &Path) -> usize {
 }
 
 /// Proton keeps the Wine side in `pfx`; the folder above is the whole prefix.
+/// Only when that folder is Proton's: anyone can name a prefix `pfx`.
 fn whole_prefix(prefix: PathBuf) -> PathBuf {
     match (prefix.file_name(), prefix.parent()) {
-        (Some(n), Some(up)) if n == "pfx" => up.to_path_buf(),
+        (Some(n), Some(up))
+            if n == "pfx"
+                && (compat_id(up).is_some()
+                    || up.join("pfx.lock").exists()
+                    || up.join("config_info").exists()
+                    || canon(&prefix) == canon(up)) =>
+        {
+            up.to_path_buf()
+        }
         _ => prefix,
     }
+}
+
+/// How many Irori games launch with this prefix.
+fn irori_users(home: &Path, root: &Path) -> usize {
+    let real = canon(root);
+    irori::roots(home)
+        .iter()
+        .flat_map(|r| irori::record_files(r))
+        .flat_map(|(library, file)| irori::records(library, &file))
+        .filter(|r| !r.install_path.as_os_str().is_empty())
+        .filter_map(|r| irori::game(&r.install_path, home))
+        .filter(|g| {
+            g.prefix
+                .clone()
+                .is_some_and(|p| canon(&whole_prefix(p)) == real)
+        })
+        .map(|g| (g.library.key(), g.id))
+        .collect::<BTreeSet<_>>()
+        .len()
 }
 
 /// The AppID in `…/steamapps/compatdata/<AppID>`.
@@ -194,6 +222,18 @@ fn target(home: &Path, entry: &Entry) -> Result<Target, Refused> {
                 .and_then(|g| g.prefix)
                 .ok_or_else(none)?;
             (whole_prefix(prefix), via, None)
+        }
+        Some("Irori") => {
+            let game = irori::game(dir, home).ok_or_else(none)?;
+            let shown = status::shown_prefix(entry, home);
+            let root = whole_prefix(shown.or(game.prefix).ok_or_else(none)?);
+            if game.source == Some(irori::PrefixSource::Global) {
+                return Err(refuse(
+                    Some(&root),
+                    format!("{name} uses Irori's shared prefix, which other games use too."),
+                ));
+            }
+            (root, "Irori", None)
         }
         Some(via) => {
             return Err(refuse(
@@ -269,6 +309,23 @@ fn target(home: &Path, entry: &Entry) -> Result<Target, Refused> {
         if users > 1 {
             return no(format!(
                 "Another game in {launcher} uses the same prefix as {name}, so deleting it would break that game too."
+            ));
+        }
+    } else if launcher == "Irori" {
+        let inside = irori::roots(home).iter().any(|r| {
+            let base = irori::prefixes_root(&r.join("settings.json"), home);
+            let base = canon(Path::new(&base));
+            base.is_absolute() && real != base && real.starts_with(base)
+        });
+        if !inside {
+            return no(format!(
+                "{} prefix is outside Irori's prefix folder, so it can't be deleted here.",
+                owned(name)
+            ));
+        }
+        if irori_users(home, &root) > 1 {
+            return no(format!(
+                "Another game in Irori uses the same prefix as {name}, so deleting it would break that game too."
             ));
         }
     } else {
@@ -654,6 +711,98 @@ mod tests {
         delete_in(&quiet(&w), &w.home, &e).unwrap();
         assert!(!faugus.exists());
         assert!(lutris.join("drive_c").is_dir());
+    }
+
+    #[test]
+    fn a_lutris_prefix_merely_named_pfx_is_not_protons() {
+        let w = world();
+        let prefix = w.home.join("Games/quake/pfx");
+        let e = run_by(&w, "Lutris", "quake", &prefix);
+        symlink(".", prefix.join("pfx")).unwrap();
+        assert_eq!(plan_in(&quiet(&w), &w.home, &e).blocked, None);
+        delete_in(&quiet(&w), &w.home, &e).unwrap();
+        assert!(!prefix.exists());
+        assert!(w.home.join("Games/quake/game.exe").exists());
+    }
+
+    /// A GOG game in Irori, with `extra` added to Irori's settings.
+    fn irori(w: &World, prefix: &Path, extra: &str) -> Entry {
+        let game = w.home.join("Games/Irori/Delta");
+        fs::create_dir_all(&game).unwrap();
+        fs::create_dir_all(prefix.join("drive_c")).unwrap();
+        let config = w.home.join(".config/irori");
+        touch(
+            &config.join("settings.json"),
+            &format!(
+                r#"{{"defaultWinePrefixDir":"{}"{extra}}}"#,
+                w.home.join("Games/Irori/Prefixes").display()
+            ),
+        );
+        touch(
+            &config.join("stores/gog/installed.json"),
+            &format!(
+                r#"{{"installed":[{{"appName":"777","install_path":"{}"}}]}}"#,
+                game.display()
+            ),
+        );
+        touch(
+            &config.join("games/gog/777.json"),
+            &format!(r#"{{"winePrefix":"{}"}}"#, prefix.display()),
+        );
+        let mut e = entry(w);
+        e.name = "Delta".into();
+        e.path = Some(game);
+        e.game = None;
+        e.via = Some("Irori");
+        e
+    }
+
+    #[test]
+    fn deletes_an_irori_games_own_prefix() {
+        let w = world();
+        let prefix = w.home.join("Games/Irori/Prefixes/Delta");
+        let e = irori(&w, &prefix, "");
+        let plan = plan_in(&quiet(&w), &w.home, &e);
+        assert_eq!((plan.blocked, plan.launcher), (None, "Irori"));
+        delete_in(&quiet(&w), &w.home, &e).unwrap();
+        assert!(!prefix.exists());
+        assert!(prefix.parent().unwrap().is_dir());
+    }
+
+    #[test]
+    fn an_irori_prefix_outside_its_folder_or_shared_is_left_alone() {
+        let w = world();
+        let outside = w.home.join("Games/elsewhere");
+        let e = irori(&w, &outside, "");
+        assert_refused(&w, &quiet(&w), &e, "outside Irori's prefix folder");
+        assert!(outside.join("drive_c").is_dir());
+
+        let w = world();
+        let prefix = w.home.join("Games/Irori/Prefixes/Delta");
+        let e = irori(&w, &prefix, "");
+        let other = w.home.join("Games/Irori/Echo");
+        let config = w.home.join(".config/irori");
+        touch(
+            &config.join("stores/sideload/library.json"),
+            &format!(
+                r#"{{"apps":[{{"app_name":"e","install_folder":"{}"}}]}}"#,
+                other.display()
+            ),
+        );
+        touch(
+            &config.join("games/sideload/e.json"),
+            &format!(r#"{{"winePrefix":"{}"}}"#, prefix.display()),
+        );
+        assert_refused(&w, &quiet(&w), &e, "Another game in Irori");
+        assert!(prefix.join("drive_c").is_dir());
+
+        let w = world();
+        let prefix = w.home.join("Games/Irori/Prefixes/Shared");
+        let global = format!(r#","winePrefix":"{}""#, prefix.display());
+        let e = irori(&w, &prefix, &global);
+        fs::remove_file(w.home.join(".config/irori/games/gog/777.json")).unwrap();
+        assert_refused(&w, &quiet(&w), &e, "Irori's shared prefix");
+        assert!(prefix.join("drive_c").is_dir());
     }
 
     #[test]

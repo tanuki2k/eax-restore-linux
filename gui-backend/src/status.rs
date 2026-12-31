@@ -117,8 +117,8 @@ fn concerns(p: &Panel, lines: &[StatusLine], at: Check) -> Vec<Concern> {
     out
 }
 
-/// Only the launchers with a link for starting a game: Faugus, Bottles and
-/// Irori have none. Anything odd in an ID gives no link rather than a wrong one.
+/// Only the launchers with a link for starting a game: Faugus and Bottles
+/// have none. Anything odd in an ID gives no link rather than a wrong one.
 fn launch_url(f: &Facts) -> Option<String> {
     let plain = |s: &str| {
         !s.is_empty()
@@ -127,6 +127,9 @@ fn launch_url(f: &Facts) -> Option<String> {
     };
     if let Some(h) = &f.heroic {
         return plain(&h.id).then(|| format!("heroic://launch?appName={}", h.id));
+    }
+    if let Some(g) = &f.irori {
+        return plain(&g.id).then(|| format!("irori://launch/{}/{}", g.library.key(), g.id));
     }
     if let Some(l) = &f.wine_launcher {
         let (yml, _) = l.config.as_ref().filter(|_| l.launcher == "Lutris")?;
@@ -137,8 +140,7 @@ fn launch_url(f: &Facts) -> Option<String> {
             .trim();
         return plain(slug).then(|| format!("lutris:rungame/{slug}"));
     }
-    (f.irori.is_none() && f.store == Some(Store::Steam) && plain(&f.id))
-        .then(|| format!("steam://rungameid/{}", f.id))
+    (f.store == Some(Store::Steam) && plain(&f.id)).then(|| format!("steam://rungameid/{}", f.id))
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
@@ -386,6 +388,37 @@ mod tests {
         assert_eq!(s.prefix, None);
         let err = prefix_of(&w.home, Some(&w.db), &w.key).unwrap_err();
         assert!(err.contains("doesn't have a Wine prefix yet"), "{err}");
+    }
+
+    #[test]
+    fn an_irori_game_that_has_never_run_starts_from_iroris_link() {
+        let db = crate::testing::DB.replace(
+            r#""steam":{"id":424242}"#,
+            r#""steam":{"id":424242},"gog":{"id":777}"#,
+        );
+        let w = crate::testing::world_with(&db);
+        let game = w.home.join("Games/Irori/Delta");
+        fs::create_dir_all(&game).unwrap();
+        fs::copy(w.game_dir().join("game.exe"), game.join("delta.exe")).unwrap();
+        let config = w.home.join(".config/irori");
+        crate::testing::touch(
+            &config.join("stores/gog/installed.json"),
+            &format!(
+                r#"{{"installed":[{{"appName":"777","install_path":"{}"}}]}}"#,
+                game.display()
+            ),
+        );
+        let lib =
+            crate::state::library(&w.home, Some(&w.db), &w.tmp.path().join("p.json")).unwrap();
+        let key = &lib
+            .games
+            .iter()
+            .find(|g| g.via.as_deref() == Some("Irori"))
+            .unwrap()
+            .key;
+        let s = status(&w.home, Some(&w.db), Prefs::default(), key).unwrap();
+        assert_eq!(s.gate, Some("no_prefix"), "{:?}", s.gate_lines);
+        assert_eq!(s.launch.as_deref(), Some("irori://launch/gog/777"));
     }
 
     #[test]

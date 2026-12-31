@@ -63,15 +63,27 @@ const SYSTEM: usize = 1000;
 thread_local! {
     /// What the desktop last asked for; dark until it answers.
     static DESKTOP_DARK: Cell<bool> = const { Cell::new(true) };
+    /// The themes "Match my system" uses: (desktop dark, desktop light).
+    static PAIR: Cell<(usize, usize)> = Cell::new(default_pair());
 }
 
-/// The theme a saved choice stands for. "Match my system" is the pair its swatch draws.
-fn theme_for(index: usize, desktop_dark: bool) -> &'static T {
-    if index != SYSTEM {
-        return &THEMES[index];
+fn default_pair() -> (usize, usize) {
+    let light = THEMES.iter().position(|t| t.id == "profiler-light");
+    (0, light.unwrap_or(0))
+}
+
+/// The theme on screen for a saved choice; "Match my system" takes one of `pair`.
+fn theme_for(index: usize, desktop_dark: bool, pair: (usize, usize)) -> &'static T {
+    match index {
+        SYSTEM if desktop_dark => &THEMES[pair.0],
+        SYSTEM => &THEMES[pair.1],
+        i => &THEMES[i],
     }
-    let light = THEMES.iter().find(|t| t.id == "profiler-light");
-    light.filter(|_| !desktop_dark).unwrap_or(&THEMES[0])
+}
+
+/// The theme the window should be wearing now.
+fn current_theme() -> &'static T {
+    theme_for(THEME.get(), DESKTOP_DARK.get(), PAIR.get())
 }
 
 fn follow_desktop(app: &App) {
@@ -81,7 +93,7 @@ fn follow_desktop(app: &App) {
             DESKTOP_DARK.set(d.dark);
             a.global::<Motion>().set_on(!d.reduced_motion);
             if THEME.with(Cell::get) == SYSTEM {
-                apply_theme(&a, theme_for(SYSTEM, d.dark));
+                apply_theme(&a, current_theme());
             }
         });
     });
@@ -2792,6 +2804,7 @@ fn apply_theme(app: &App, t: &T) {
 
 fn swatch_models(app: &App) {
     let cur = THEME.with(Cell::get);
+    let pair = PAIR.get();
     let mk = |id: usize| {
         let t = &THEMES[id];
         Swatch {
@@ -2802,11 +2815,8 @@ fn swatch_models(app: &App) {
             accent: color(t.brass),
             text: color(t.text),
             on_accent: color(t.on_accent),
-            system: false,
-            light_bg: color(t.bg),
-            light_accent: color(t.brass),
-            light_on: color(t.on_accent),
-            selected: cur == id,
+            // Matching the system, each list has its own choice.
+            selected: cur == id || (cur == SYSTEM && (id == pair.0 || id == pair.1)),
         }
     };
     let sorted = |dark: bool| {
@@ -2816,29 +2826,9 @@ fn swatch_models(app: &App) {
         ids.sort_by_key(|i| THEMES[*i].name);
         ids
     };
-    let mut dark: Vec<Swatch> = sorted(true).into_iter().map(mk).collect();
-    let (d, l) = (
-        &THEMES[0],
-        THEMES
-            .iter()
-            .find(|t| t.id == "profiler-light")
-            .unwrap_or(&THEMES[0]),
-    );
-    dark.push(Swatch {
-        id: SYSTEM as i32,
-        name: "Match my system".into(),
-        bg: color(d.bg),
-        panel: color(d.panel),
-        accent: color(d.brass),
-        text: color(d.text),
-        on_accent: color(d.on_accent),
-        system: true,
-        light_bg: color(l.bg),
-        light_accent: color(l.brass),
-        light_on: color(l.on_accent),
-        selected: cur == SYSTEM,
-    });
+    let dark: Vec<Swatch> = sorted(true).into_iter().map(mk).collect();
     let light: Vec<Swatch> = sorted(false).into_iter().map(mk).collect();
+    app.set_match_system(cur == SYSTEM);
     app.set_dark_themes(ModelRc::new(VecModel::from(dark)));
     app.set_light_themes(ModelRc::new(VecModel::from(light)));
 }
@@ -4106,6 +4096,51 @@ fn save_theme(file: &Path, index: usize) {
     save_str(file, "theme", theme_key(index));
 }
 
+/// The saved pair, each half falling back to its default when nothing of its kind is saved.
+fn saved_pair(file: &Path) -> (usize, usize) {
+    let of = |key, dark, default| {
+        read_str(file, key)
+            .and_then(|id| THEMES.iter().position(|t| t.id == id && t.dark == dark))
+            .unwrap_or(default)
+    };
+    let (dark, light) = default_pair();
+    (
+        of("theme_dark", true, dark),
+        of("theme_light", false, light),
+    )
+}
+
+/// Picks a theme: the one worn, or, matching the system, the one for its half of the pair.
+fn pick_theme(file: &Path, id: usize) {
+    if THEME.get() != SYSTEM {
+        THEME.set(id);
+        save_theme(file, id);
+        return;
+    }
+    let (mut dark, mut light) = PAIR.get();
+    let key = if THEMES[id].dark {
+        dark = id;
+        "theme_dark"
+    } else {
+        light = id;
+        "theme_light"
+    };
+    PAIR.set((dark, light));
+    save_str(file, key, THEMES[id].id);
+}
+
+/// Turning "Match my system" off keeps the theme that is on screen.
+fn set_match_system(file: &Path, on: bool) {
+    let id = if on {
+        SYSTEM
+    } else {
+        let shown = current_theme().id;
+        THEMES.iter().position(|t| t.id == shown).unwrap_or(0)
+    };
+    THEME.set(id);
+    save_theme(file, id);
+}
+
 /// How covers show their badges, kept in `gui.json`.
 fn wire_card_marks(app: &App, file: &Path) {
     let marks = app.global::<Marks>();
@@ -4146,8 +4181,9 @@ fn wire_settings(app: &App, home: &Path) {
     if let Some(i) = saved_theme(&prefs_file(home)) {
         THEME.with(|t| t.set(i));
     }
+    PAIR.set(saved_pair(&file));
     // Applied even with none saved, or Slint's palette would follow the desktop while ours stays dark.
-    apply_theme(app, theme_for(THEME.get(), DESKTOP_DARK.get()));
+    apply_theme(app, current_theme());
     swatch_models(app);
     cache_models(app, home);
     // The release's number, or the commit count marked "(local)".
@@ -4181,13 +4217,14 @@ fn wire_settings(app: &App, home: &Path) {
         PREFS.with(|p| *p.borrow_mut() = reset_prefs(&f));
         SOURCE_ON.with(|s| *s.borrow_mut() = sources_on(&f));
         THEME.with(|t| t.set(saved_theme(&f).unwrap_or_default()));
+        PAIR.set(saved_pair(&f));
         let Some(a) = weak.upgrade() else { return };
         let view = PREFS.with(|p| view_index(p.borrow().view));
         STATE.with(|s| s.borrow_mut().view = view);
         a.set_view(view);
         setting_models(&a);
         source_model(&a);
-        apply_theme(&a, theme_for(THEME.get(), DESKTOP_DARK.get()));
+        apply_theme(&a, current_theme());
         swatch_models(&a);
         show_editor_settings(&a);
         a.set_unverified_on(PREFS.with(|p| p.borrow().unverified_settings));
@@ -4238,11 +4275,18 @@ fn wire_settings(app: &App, home: &Path) {
     let theme_file = prefs_file(home);
     let weak = app.as_weak();
     app.on_theme_picked(move |id| {
-        let id = id as usize;
-        THEME.with(|t| t.set(id));
-        save_theme(&theme_file, id);
+        pick_theme(&theme_file, id as usize);
         if let Some(a) = weak.upgrade() {
-            apply_theme(&a, theme_for(id, DESKTOP_DARK.get()));
+            apply_theme(&a, current_theme());
+            swatch_models(&a);
+        }
+    });
+    let theme_file = prefs_file(home);
+    let weak = app.as_weak();
+    app.on_match_system_toggled(move |on| {
+        set_match_system(&theme_file, on);
+        if let Some(a) = weak.upgrade() {
+            apply_theme(&a, current_theme());
             swatch_models(&a);
         }
     });
@@ -5933,11 +5977,13 @@ mod tests {
 
     #[test]
     fn match_my_system_follows_the_desktop_and_a_named_theme_does_not() {
-        use super::{theme_for, SYSTEM, THEMES};
-        assert_eq!(theme_for(SYSTEM, true).id, "brass");
-        assert_eq!(theme_for(SYSTEM, false).id, "profiler-light");
-        assert_eq!(theme_for(1, true).id, THEMES[1].id);
-        assert_eq!(theme_for(1, false).id, THEMES[1].id);
+        use super::{default_pair, theme_for, SYSTEM, THEMES};
+        let pair = default_pair();
+        assert_eq!(theme_for(SYSTEM, true, pair).id, "brass");
+        assert_eq!(theme_for(SYSTEM, false, pair).id, "profiler-light");
+        assert_eq!(theme_for(SYSTEM, false, (0, 1)).id, THEMES[1].id);
+        assert_eq!(theme_for(1, true, pair).id, THEMES[1].id);
+        assert_eq!(theme_for(1, false, pair).id, THEMES[1].id);
     }
 
     /// Presses Tab until `done`, for as many stops as a screen could have.
@@ -7686,6 +7732,34 @@ mod tests {
         };
         assert_eq!(size(shown_cover(&plain, true)), Some((2, 3)));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn matching_the_system_keeps_a_theme_for_each_side() {
+        use super::*;
+        let file = scratch("theme-pair").with_file_name("gui-native.json");
+        let at = |id| THEMES.iter().position(|t| t.id == id).unwrap();
+        assert_eq!(saved_pair(&file), default_pair());
+        let dark = (1..THEMES.len()).find(|i| THEMES[*i].dark).unwrap();
+        let light = (0..THEMES.len())
+            .find(|i| !THEMES[*i].dark && *i != default_pair().1)
+            .unwrap();
+        set_match_system(&file, true);
+        pick_theme(&file, dark);
+        pick_theme(&file, light);
+        assert_eq!(THEME.get(), SYSTEM);
+        assert_eq!(saved_pair(&file), (dark, light));
+        // Off keeps the theme on screen (the desktop is dark until it says otherwise).
+        set_match_system(&file, false);
+        assert_eq!(saved_theme(&file), Some(dark));
+        pick_theme(&file, at("brass"));
+        assert_eq!(
+            saved_pair(&file),
+            (dark, light),
+            "picking one theme leaves the pair"
+        );
+        backend::state::reset_settings(&file).unwrap();
+        assert_eq!(saved_pair(&file), default_pair());
     }
 
     #[test]

@@ -365,7 +365,7 @@ fn find_installed(root: &Path, target: &str) -> Option<(Library, Record)> {
 /// Where Irori creates a game's default prefix: `defaultWinePrefixDir` when
 /// set, else `<defaultInstallPath>/Prefixes` (its `prefixes_root()`). Empty
 /// when neither is configured or the file is missing.
-fn prefixes_root(settings: &Path, home: &Path) -> String {
+pub fn prefixes_root(settings: &Path, home: &Path) -> String {
     let Some(v) = read_json(settings) else {
         return String::new();
     };

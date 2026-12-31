@@ -344,7 +344,7 @@ pub fn set_sound_logging(prefs_file: &Path, on: bool) -> Result<(), String> {
 
 /// The keys Reset to defaults removes: a missing one reads as its default. Favourites, the artwork key,
 /// dismissed notices and anything unknown are the user's data and stay, so a new setting goes here.
-const SETTINGS_KEYS: [&str; 14] = [
+const SETTINGS_KEYS: [&str; 16] = [
     "view",
     "show", // what `view` was once saved as
     "dsoal_build",
@@ -356,6 +356,8 @@ const SETTINGS_KEYS: [&str; 14] = [
     "unverified_settings",
     "sound_logging",
     "theme",
+    "theme_dark",
+    "theme_light",
     "editor_panel",
     "editor_strip",
     "editor",

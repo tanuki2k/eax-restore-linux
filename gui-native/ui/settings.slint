@@ -20,10 +20,6 @@ export struct Swatch {
     accent: color,
     text: color,
     on-accent: color,
-    system: bool,
-    light-bg: color,
-    light-accent: color,
-    light-on: color,
     selected: bool,
 }
 export struct CacheRow { label: string, hint: string, size: string }
@@ -47,8 +43,8 @@ component SwatchView inherits Rectangle {
         width: parent.width - 16px;
         height: 64px;
         border-radius: 6px;
-        background: s.system ? @linear-gradient(115deg, s.bg 0%, s.bg 50%, s.light-bg 50%, s.light-bg 100%) : s.bg;
-        if !s.system: Rectangle {
+        background: s.bg;
+        Rectangle {
             x: 8px;
             y: 8px;
             width: parent.width * 0.6 - 8px;
@@ -75,7 +71,7 @@ component SwatchView inherits Rectangle {
             }
         }
         Rectangle {
-            x: s.system ? 10px : parent.width - 38px;
+            x: parent.width - 38px;
             y: parent.height - 28px;
             width: 28px;
             height: 20px;
@@ -84,22 +80,6 @@ component SwatchView inherits Rectangle {
             Text {
                 text: "Aa";
                 color: s.on-accent;
-                font-size: 12.5px;
-                font-weight: 600;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
-        if s.system: Rectangle {
-            x: parent.width - 38px;
-            y: parent.height - 28px;
-            width: 28px;
-            height: 20px;
-            border-radius: 4px;
-            background: s.light-accent;
-            Text {
-                text: "Aa";
-                color: s.light-on;
                 font-size: 12.5px;
                 font-weight: 600;
                 horizontal-alignment: center;
@@ -479,6 +459,8 @@ export component SettingsPage inherits Rectangle {
     callback picked(int, int);
     callback source-toggled(int);
     callback theme-picked(int);
+    in property <bool> match-system;
+    callback match-system-toggled(bool);
     callback reset();
 
     in-out property <int> section: 0;
@@ -664,7 +646,7 @@ export component SettingsPage inherits Rectangle {
                     }
                     if root.section == 0: Section {
                         title: "Library sources";
-                        icon: "M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z";
+                        icon: "M12 2.5c3 2.2 4.5 5.3 4.5 9 0 2-.5 3.8-1.2 5.5H8.7c-.7-1.7-1.2-3.5-1.2-5.5 0-3.7 1.5-6.8 4.5-9zM12 8a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6zM7.8 13.5L4.5 17v3.5L8.7 17M16.2 13.5l3.3 3.5v3.5L15.3 17M10.5 19.5v2M13.5 19.5v2";
                         Card {
                             Text {
                                 text: "Choose where the Library looks for games. A game that already has EAX installed stays listed either way.";
@@ -807,6 +789,18 @@ export component SettingsPage inherits Rectangle {
                         title: "Appearance";
                         icon: "M12 3a9 9 0 100 18c1.4 0 2-1 2-2 0-1.5-1-1.6-1-3 0-1 1-2 2.5-2H18a3 3 0 003-3c0-4.4-4-8-9-8zM7.5 11a.5.5 0 100 1 .5.5 0 000-1zM10 7a.5.5 0 100 1 .5.5 0 000-1zM15 7a.5.5 0 100 1 .5.5 0 000-1z";
                         Card {
+                            Row {
+                                first: true;
+                                label: "Match my system";
+                                hint: "Uses one theme when your desktop is dark and another when it's light.";
+                                Toggle {
+                                    label: "Match my system";
+                                    checked: root.match-system;
+                                    toggled => {
+                                        root.match-system-toggled(!root.match-system);
+                                    }
+                                }
+                            }
                             Text {
                                 text: "Dark";
                                 color: Theme.mute;
