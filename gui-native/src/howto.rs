@@ -138,9 +138,13 @@ fn acts(scene: Scene) -> Vec<Act> {
             }));
             a.push((3, Some("apply"), |s| {
                 s.modal = false;
+                s.download = 1;
+            }));
+            a.push((3, None, |s| s.download = 2));
+            a.push((4, None, |s| {
+                s.download = 0;
                 s.done = true;
             }));
-            a.push((4, None, |_| {}));
         }
         Scene::Irori => {
             a.push((0, Some("game"), |s| s.panel = true));
@@ -160,6 +164,11 @@ fn acts(scene: Scene) -> Vec<Act> {
             }));
             a.push((4, Some("save"), |s| {
                 s.modal = false;
+                s.download = 1;
+            }));
+            a.push((4, None, |s| s.download = 2));
+            a.push((4, None, |s| {
+                s.download = 0;
                 s.done = true;
             }));
         }
@@ -257,6 +266,21 @@ impl Canvas {
     fn dropdown(&mut self, x: f32, y: f32, w: f32, fill: u32, text: &str, id: &'static str) {
         self.put(x, y, w, 24.0, fill, |b| b.text(text, WHITE).id(id));
         self.put(x + w - 20.0, y, 14.0, 24.0, 0, |b| b.text("▾", WHITE));
+    }
+    /// The bar along the bottom: 1 while downloading, 2 when it's done, 0 for none.
+    fn download(&mut self, state: u8) {
+        if state == 0 {
+            return;
+        }
+        self.add(0.0, 272.0, 440.0, 28.0, 0x11151bff);
+        let said = if state == 2 {
+            "Download complete"
+        } else {
+            "Downloading"
+        };
+        self.label(16.0, 278.0, said, WHITE);
+        self.bar(160.0, 283.0, 260.0, BAR);
+        self.put(160.0, 283.0, 260.0, 6.0, 0x59d3a2ff, |b| b.id("progress"));
     }
     fn tick(&mut self, x: f32, y: f32, on: bool, fill: u32) {
         self.put(x, y, 14.0, 14.0, if on { fill } else { 0x00000044 }, |b| {
@@ -383,17 +407,7 @@ fn steam(s: State, branch: &str, no_beta: bool) -> Vec<B> {
             }
         }
     }
-    if s.download != 0 {
-        c.add(0.0, 272.0, 440.0, 28.0, 0x11151bff);
-        let said = if s.download == 2 {
-            "Download complete"
-        } else {
-            "Downloading"
-        };
-        c.label(16.0, 278.0, said, WHITE);
-        c.bar(160.0, 283.0, 260.0, BAR);
-        c.put(160.0, 283.0, 260.0, 6.0, 0x59d3a2ff, |b| b.id("progress"));
-    }
+    c.download(s.download);
     if s.play {
         c.put(108.0, 112.0, 58.0, 22.0, 0x59a52fff, |b| {
             b.text("▶ Play", WHITE).centred().id("play")
@@ -520,6 +534,7 @@ fn heroic(s: State, version: &str) -> Vec<B> {
             });
         }
     }
+    c.download(s.download);
     if s.done {
         c.put(250.0, 262.0, 182.0, 28.0, 0x1f4a3aff, |b| {
             b.text(format!("✓ Kept on version {number}"), WHITE)
@@ -630,6 +645,7 @@ fn irori(s: State, version: &str) -> Vec<B> {
             b.text("Save changes", WHITE).centred().id("save")
         });
     }
+    c.download(s.download);
     if s.done {
         c.put(240.0, 262.0, 192.0, 28.0, 0x1f3f55ff, |b| {
             b.text(format!("✓ Kept on {version}"), WHITE)
@@ -725,7 +741,8 @@ impl Player {
                 b.border = 0xffffffff;
             }
             if b.id == "progress" && state.download != 2 {
-                b.w *= ((local - MOVE).max(0.0) / (STEP * 1.5 - MOVE)).min(1.0);
+                let waiting = if target.is_none() { STEP } else { 0.0 };
+                b.w *= ((local - MOVE + waiting) / STEP).clamp(0.0, 1.0);
             }
         }
         let since = local - MOVE;
@@ -859,6 +876,25 @@ mod tests {
                 last + 2 >= step_count(p.scene) && last < step_count(p.scene),
                 "{scene}"
             );
+        }
+    }
+
+    #[test]
+    fn every_scene_downloads_and_the_bar_never_goes_back() {
+        for scene in SCENES {
+            let p = player(scene);
+            let (mut time, mut last, mut seen) = (0.0, 0.0, false);
+            while time < p.length() {
+                match p.frame(time).boxes.iter().find(|b| b.id == "progress") {
+                    Some(bar) => {
+                        assert!(bar.w >= last - 0.01, "{scene} {time}: {} < {last}", bar.w);
+                        (last, seen) = (bar.w, true);
+                    }
+                    None => last = 0.0,
+                }
+                time += TICK;
+            }
+            assert!(seen, "{scene}");
         }
     }
 
