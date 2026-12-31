@@ -1,6 +1,6 @@
 // The Settings screen and the setting components it holds.
 import { AboutSlint } from "std-widgets.slint";
-import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card, Section, Row, KeyRing, Locks, LinkText, ScrollView, Motion, Marks } from "common.slint";
+import { Theme, Responsive, Ico, Btn, Toggle, Segmented, Select, TextField, Card as BaseCard, Section, UnderHeading, Row, KeyRing, Locks, LinkText, ScrollView, Motion, Marks } from "common.slint";
 
 export struct SettingRow {
     title: string,
@@ -257,6 +257,11 @@ component SwatchGrid inherits Rectangle {
     }
 }
 
+// In line with the words of the heading above: past its icon.
+component Card inherits BaseCard {
+    pad-left: 24px;
+}
+
 component SettingsCard inherits Card {
     in property <[SettingRow]> rows;
     callback picked(int, int);
@@ -345,6 +350,7 @@ component SupportCard inherits Rectangle {
     background: Theme.panel;
     lay := VerticalLayout {
         padding: 18px;
+        padding-left: 24px;
         spacing: 10px;
         HorizontalLayout {
             Rectangle {
@@ -743,11 +749,13 @@ export component SettingsPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.art-error != "": Text {
-                            text: root.art-error;
-                            color: Theme.red;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        if root.art-error != "": UnderHeading {
+                            Text {
+                                text: root.art-error;
+                                color: Theme.red;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
                         }
                     }
 
@@ -755,11 +763,13 @@ export component SettingsPage inherits Rectangle {
                     if root.section == 1: Section {
                         title: "Builds";
                         icon: "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8";
-                        Text {
-                            text: "These are your defaults for new installs. A game that already has EAX set up keeps its current settings.";
-                            color: Theme.mute;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        UnderHeading {
+                            Text {
+                                text: "These are your defaults for new installs. A game that already has EAX set up keeps its current settings.";
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
                         }
                         SettingsCard {
                             rows: root.build-rows;
@@ -767,10 +777,12 @@ export component SettingsPage inherits Rectangle {
                                 root.picked(r, o);
                             }
                         }
-                        if root.looking-up: Text {
-                            text: "Looking up the available builds…";
-                            color: Theme.mute;
-                            font-size: 14px;
+                        if root.looking-up: UnderHeading {
+                            Text {
+                                text: "Looking up the available builds…";
+                                color: Theme.mute;
+                                font-size: 14px;
+                            }
                         }
                     }
                     if root.section == 1: Section {
@@ -881,11 +893,13 @@ export component SettingsPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.cache-note != "": Text {
-                            text: root.cache-note;
-                            color: Theme.mute;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        if root.cache-note != "": UnderHeading {
+                            Text {
+                                text: root.cache-note;
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
                         }
                     }
 
@@ -924,11 +938,13 @@ export component SettingsPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.place-error != "" && root.section == 3: Text {
-                            text: root.place-error;
-                            color: Theme.red;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        if root.place-error != "" && root.section == 3: UnderHeading {
+                            Text {
+                                text: root.place-error;
+                                color: Theme.red;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
                         }
                     }
                     if root.section == 6: Section {
@@ -976,11 +992,13 @@ export component SettingsPage inherits Rectangle {
                     if root.section == 6: Section {
                         title: "Acknowledgements";
                         icon: "M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1-4.5-4.3 6.1-.8z";
-                        Text {
-                            text: "EAX Restore is built on the work of these projects.";
-                            color: Theme.mute;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        UnderHeading {
+                            Text {
+                                text: "EAX Restore is built on the work of these projects.";
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
                         }
                         VerticalLayout {
                             spacing: 16px;
@@ -1051,21 +1069,25 @@ export component SettingsPage inherits Rectangle {
                             }
                         }
                         // A failed link says so here, under the cards, where the click was.
-                        if root.credit-error != "": Text {
-                            text: root.credit-error;
-                            color: Theme.red;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        if root.credit-error != "": UnderHeading {
+                            Text {
+                                text: root.credit-error;
+                                color: Theme.red;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
                         }
                     }
                     if root.section == 5: Section {
                         title: "Support the project";
                         icon: "M12 20s-7-4.6-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.4-7 10-7 10z";
-                        Text {
-                            text: "EAX Restore is free and open source. If it has helped you, a tip goes towards fixing bugs, buying more games to test and building a better app.";
-                            color: Theme.mute;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        UnderHeading {
+                            Text {
+                                text: "EAX Restore is free and open source. If it has helped you, a tip goes towards fixing bugs, buying more games to test and building a better app.";
+                                color: Theme.mute;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
                         }
                         HorizontalLayout {
                             spacing: 16px;
@@ -1131,17 +1153,21 @@ export component SettingsPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.sound-logging-error != "": Text {
-                            text: root.sound-logging-error;
-                            color: Theme.red;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        if root.sound-logging-error != "": UnderHeading {
+                            Text {
+                                text: root.sound-logging-error;
+                                color: Theme.red;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
                         }
-                        if root.unverified-error != "": Text {
-                            text: root.unverified-error;
-                            color: Theme.red;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        if root.unverified-error != "": UnderHeading {
+                            Text {
+                                text: root.unverified-error;
+                                color: Theme.red;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
                         }
                     }
                     if root.section == 4: Section {
@@ -1251,11 +1277,13 @@ export component SettingsPage inherits Rectangle {
                                 }
                             }
                         }
-                        if root.editor-error != "": Text {
-                            text: root.editor-error;
-                            color: Theme.red;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        if root.editor-error != "": UnderHeading {
+                            Text {
+                                text: root.editor-error;
+                                color: Theme.red;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
                         }
                     }
                         }

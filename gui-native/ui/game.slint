@@ -843,7 +843,9 @@ export component StatusBox inherits Rectangle {
                     // Shapes that stand on their own, with no ring: back for a rollback, two ways for a version switch, play for
                     // a game to run first.
                     property <bool> arrow: root.mark == "↺" || root.mark == "⇄" || root.mark == "▶";
-                    border-width: ring.arrow ? 0px : 2px;
+                    // "No EAX" is the unsupported rating's own icon, circle and all.
+                    property <bool> no: root.mark == "⊘";
+                    border-width: ring.arrow || ring.no ? 0px : 2px;
                     border-color: root.c;
                     if ring.arrow: Ico {
                         d: root.mark == "▶" ? "M7 5l12 7-12 7z" : root.mark == "↺" ? "M3 12a9 9 0 109-9 9.75 9.75 0 00-6.7 2.7L3 8M3 3v5h5" : "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4";
@@ -853,8 +855,17 @@ export component StatusBox inherits Rectangle {
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
                     }
+                    if ring.no: Ico {
+                        d: "M12 4a8 8 0 100 16 8 8 0 000-16zM8 8l8 8";
+                        // Drawn so its circle fills the 24px the rings do.
+                        size: 33px;
+                        weight: 1.45;
+                        color: root.c;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
                     Text {
-                        visible: root.mark != "…" && !ring.arrow;
+                        visible: root.mark != "…" && !ring.arrow && !ring.no;
                         text: root.mark;
                         color: root.c;
                         font-size: 12.5px;

@@ -177,7 +177,7 @@ pub fn status_box(
     let installed = installed && unfinished.is_none();
 
     if !installed && rating == UNSUPPORTED {
-        let mut b = make(Tone::None, "–", "No EAX to restore");
+        let mut b = make(Tone::None, "⊘", "No EAX to restore");
         b.text = if problem.is_empty() {
             vec![format!("{name} has no EAX, so there's nothing to install.")]
         } else {

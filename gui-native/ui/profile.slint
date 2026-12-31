@@ -639,11 +639,15 @@ export component ProfilePage inherits Rectangle {
                         vertical-alignment: center;
                     }
                 }
-                if root.active == "patches" && root.official.length > 0: LinkGrid {
-                    pairs: root.official;
-                    link: "Open download page";
-                    clicked(i) => {
-                        root.patch-clicked(i);
+                if root.active == "patches" && root.official.length > 0: VerticalLayout {
+                    // Under its heading's words, when it has a heading.
+                    padding-left: 24px;
+                    LinkGrid {
+                        pairs: root.official;
+                        link: "Open download page";
+                        clicked(i) => {
+                            root.patch-clicked(i);
+                        }
                     }
                 }
                 // Community patches on their own need no heading: the line says whose they are.
@@ -662,11 +666,15 @@ export component ProfilePage inherits Rectangle {
                         text: "Made by the community. You download and install these yourself.";
                     }
                 }
-                if root.active == "patches" && root.community.length > 0: LinkGrid {
-                    pairs: root.community;
-                    link: "Open download page";
-                    clicked(i) => {
-                        root.patch-clicked(i);
+                if root.active == "patches" && root.community.length > 0: VerticalLayout {
+                    // Under its heading's words, when it has a heading.
+                    padding-left: root.official.length > 0 ? 24px : 0px;
+                    LinkGrid {
+                        pairs: root.community;
+                        link: "Open download page";
+                        clicked(i) => {
+                            root.patch-clicked(i);
+                        }
                     }
                 }
                 if root.active == "sources": LinkGrid {

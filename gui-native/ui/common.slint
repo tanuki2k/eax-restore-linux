@@ -29,6 +29,11 @@ export global Theme {
     in-out property <color> warn: #d9825b;
     in-out property <color> yellow: #e8bc3a;
     in-out property <color> overlay: #0b0f12cc;
+    in-out property <bool> dark: true;
+    // Store and launcher marks: the text colour, tinted towards the cards' border.
+    out property <color> mark: root.text.mix(root.line, 0.85);
+    // On cover art a mark stays off-white in a light theme too.
+    out property <color> cover-mark: root.dark ? root.mark : root.line.mix(#ffffff, 0.5);
     in-out property <color> on-accent: #1a1405;
     // The Profile editor's badges: the blue accent and the faint fills tokens.css mixes from them.
     in-out property <color> blue: #6fa8ff;
@@ -522,7 +527,7 @@ component SelectMenu inherits Rectangle {
                     height: 16px;
                     source: Marks.icon(o);
                     image-fit: contain;
-                    colorize: Theme.text;
+                    colorize: Theme.mark;
                 }
                 Text {
                     x: root.rating-icons || (root.launcher-icons && Marks.icon(o).width > 0) ? 34px : 10px;
@@ -593,7 +598,7 @@ export component Select inherits Rectangle {
         height: 16px;
         source: Marks.icon(root.options[root.selected]);
         image-fit: contain;
-        colorize: Theme.text;
+        colorize: Theme.mark;
     }
     Text {
         x: root.lead ? 34px : 10px;
@@ -777,13 +782,14 @@ export component TextArea inherits Rectangle {
 
 // A panel with 18px 20px of padding around its rows.
 export component Card inherits Rectangle {
+    in property <length> pad-left: 20px;
     height: inner.preferred-height;
     border-radius: 10px;
     border-width: 1px;
     border-color: Theme.line;
     background: Theme.panel;
     inner := VerticalLayout {
-        padding-left: 20px;
+        padding-left: root.pad-left;
         padding-right: 20px;
         padding-top: 18px;
         padding-bottom: 18px;
@@ -873,7 +879,7 @@ export component Row inherits Rectangle {
                     alignment: center;
                     Image {
                         source: root.mark;
-                        colorize: Theme.text;
+                        colorize: Theme.mark;
                         width: 18px;
                         height: 18px;
                         image-fit: contain;
@@ -1067,7 +1073,7 @@ export component FitLink inherits LinkText {
     }
 }
 
-// A white mark with a shadow on each side, so it shows on a pale cover too.
+// An off-white mark with a shadow on each side, so it shows on a pale cover too.
 component CoverMark inherits Rectangle {
     in property <image> mark;
     height: 22px;
@@ -1087,7 +1093,7 @@ component CoverMark inherits Rectangle {
         height: parent.height;
         source: root.mark;
         image-fit: contain;
-        colorize: #ffffff;
+        colorize: Theme.cover-mark;
     }
 }
 

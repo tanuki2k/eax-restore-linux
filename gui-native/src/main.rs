@@ -2779,6 +2779,7 @@ fn apply_theme(app: &App, t: &T) {
     g.set_panel(color(t.panel));
     g.set_panel2(color(t.panel2));
     g.set_line(color(t.line));
+    g.set_dark(t.dark);
     g.set_text(color(t.text));
     g.set_mute(color(t.mute));
     g.set_brass(color(t.brass));
