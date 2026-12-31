@@ -196,15 +196,17 @@ export component Btn inherits Rectangle {
     property <bool> lit: (ta.has-hover || root.force-hover) && !root.disabled;
     // The bigger one, on the install steps.
     in property <bool> large;
+    // Inactive as an outline in the button's own colour, in place of the fade.
+    in property <bool> outline;
     callback clicked();
     height: root.large ? 38px : 34px;
     width: label.preferred-width + (root.large ? 38px : 28px) + (root.link ? 18px : 0px);
     border-radius: 8px;
     border-width: 1px;
-    border-color: kind == 1 ? Theme.brass : kind == 3 ? Theme.red.with-alpha(0.55) : root.large ? Theme.line-strong : Theme.line;
-    background: kind == 1 ? (lit ? Theme.brass.brighter(0.2) : Theme.brass) : kind == 2 ? (lit ? Theme.warn.with-alpha(0.16) : Theme.panel) : kind == 3 ? (lit ? Theme.red.with-alpha(0.16) : Theme.panel) : lit || root.large ? Theme.panel2 : Theme.panel;
+    border-color: root.outline ? Theme.brass : kind == 1 ? Theme.brass : kind == 3 ? Theme.red.with-alpha(0.55) : root.large ? Theme.line-strong : Theme.line;
+    background: root.outline ? transparent : kind == 1 ? (lit ? Theme.brass.brighter(0.2) : Theme.brass) : kind == 2 ? (lit ? Theme.warn.with-alpha(0.16) : Theme.panel) : kind == 3 ? (lit ? Theme.red.with-alpha(0.16) : Theme.panel) : lit || root.large ? Theme.panel2 : Theme.panel;
     animate background { duration: Motion.on ? 120ms : 0ms; }
-    opacity: disabled ? 0.5 : 1;
+    opacity: disabled && !root.outline ? 0.5 : 1;
     ta := TouchArea {
         enabled: !root.disabled && root.tier >= Locks.top;
         clicked => {
@@ -243,7 +245,7 @@ export component Btn inherits Rectangle {
         width: root.link ? self.preferred-width : parent.width;
         height: parent.height;
         text: root.text;
-        color: kind == 1 ? Theme.on-accent : kind == 2 ? Theme.warn : kind == 3 ? Theme.red : Theme.text;
+        color: root.outline ? Theme.brass : kind == 1 ? Theme.on-accent : kind == 2 ? Theme.warn : kind == 3 ? Theme.red : Theme.text;
         font-size: root.large ? 14px : 13px;
         font-weight: kind == 1 || root.large ? 600 : 500;
         horizontal-alignment: center;
@@ -780,6 +782,8 @@ export component Row inherits Rectangle {
     in property <bool> marked;
     // Moves the label in from the left, under a card heading that starts after its icon.
     in property <length> indent;
+    // A one-colour mark before the label.
+    in property <image> mark;
     // The label wants 280px beside a 16px gap; a control that doesn't fit with it wraps
     // underneath, still at the right.
     property <bool> stacked: ctl.preferred-width + 296px > Responsive.row-width;
@@ -800,6 +804,20 @@ export component Row inherits Rectangle {
         padding-left: root.indent;
         top := HorizontalLayout {
             spacing: 16px;
+            if root.mark.width > 0: HorizontalLayout {
+                // Closer to its label than the label is to the control.
+                padding-right: -6px;
+                VerticalLayout {
+                    alignment: center;
+                    Image {
+                        source: root.mark;
+                        colorize: Theme.text;
+                        width: 18px;
+                        height: 18px;
+                        image-fit: contain;
+                    }
+                }
+            }
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;

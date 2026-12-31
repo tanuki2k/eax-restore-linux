@@ -165,6 +165,7 @@ export struct RunData {
     lines: [string],
     next: [string],
     copies: [CopyRow],
+    can-uninstall: bool,   // a failed run left something installed
     log-path: string,
     steps: [RunStep],
     progress: float,
@@ -188,6 +189,7 @@ export struct GameTab {
     id: string,
     label: string,
     count: int,
+    tone: int,   // 0 as usual, 1 something to review, 2 something failed
 }
 
 // Text tabs with a brass underline under the one you're on.
@@ -224,6 +226,7 @@ export component TabBar inherits Rectangle {
             property <bool> on: t.id == root.active;
             // The pointer and the keyboard light a tab alike; only the keyboard also bolds it.
             property <bool> lit: fs.has-focus || tab-ta.has-hover;
+            property <color> alert: t.tone == 2 ? Theme.red : Theme.warn;
             accessible-role: AccessibleRole.tab;
             accessible-label: t.label;
             accessible-item-selected: tab.on;
@@ -247,22 +250,22 @@ export component TabBar inherits Rectangle {
                 alignment: start;
                 Ico {
                     y: (parent.height - self.height) / 2;
-                    d: root.tab-icon(t.id);
+                    d: t.tone > 0 ? "M12 3L2 21h20zM12 10v5M12 18h.01" : root.tab-icon(t.id);
                     size: 15px;
-                    color: tab.on || tab.lit ? Theme.text : Theme.mute;
+                    color: t.tone > 0 ? tab.alert : tab.on || tab.lit ? Theme.text : Theme.mute;
                 }
                 // Bold on the keyboard only: on hover it read as the label widening. The label keeps its bold width, so the tabs beside it don't move.
                 Text {
                     width: bold.preferred-width;
                     text: t.label;
-                    color: tab.on || tab.lit ? Theme.text : Theme.mute;
+                    color: t.tone > 0 ? tab.alert : tab.on || tab.lit ? Theme.text : Theme.mute;
                     font-size: root.small ? 13px : 14px;
                     font-weight: fs.has-focus ? 700 : 500;
                     vertical-alignment: center;
                 }
                 if t.count > 0: Text {
                     text: t.count;
-                    color: Theme.dim;
+                    color: t.tone > 0 ? tab.alert : Theme.dim;
                     font-size: root.small ? 13px : 14px;
                     vertical-alignment: center;
                 }
@@ -673,16 +676,16 @@ export component Hero inherits Rectangle {
                 kind: 1;
                 text: root.action;
                 disabled: !root.can-action;
+                outline: !root.can-action;
                 clicked => {
                     root.go();
                 }
             }
-            Btn {
+            if root.can-uninstall: Btn {
                 large: true;
                 kind: 3;
                 width: 170px;
                 text: "Uninstall";
-                disabled: !root.can-uninstall;
                 clicked => {
                     root.uninstall();
                 }
@@ -843,15 +846,16 @@ export component StatusBox inherits Rectangle {
             spacing: 12px;
             VerticalLayout {
                 alignment: root.inline ? center : start;
-                Rectangle {
+                ring := Rectangle {
                     width: 24px;
                     height: 24px;
                     border-radius: 12px;
-                    // The rollback arrow is round already, so it takes no ring.
-                    border-width: root.mark == "↺" ? 0px : 2px;
+                    // Arrows stand on their own, with no ring: back for a rollback, two ways for a version switch.
+                    property <bool> arrow: root.mark == "↺" || root.mark == "⇄";
+                    border-width: ring.arrow ? 0px : 2px;
                     border-color: root.c;
-                    if root.mark == "↺": Ico {
-                        d: "M3 12a9 9 0 109-9 9.75 9.75 0 00-6.7 2.7L3 8M3 3v5h5";
+                    if ring.arrow: Ico {
+                        d: root.mark == "↺" ? "M3 12a9 9 0 109-9 9.75 9.75 0 00-6.7 2.7L3 8M3 3v5h5" : "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4";
                         size: 22px;
                         weight: 2.2;
                         color: root.c;
@@ -859,7 +863,7 @@ export component StatusBox inherits Rectangle {
                         y: (parent.height - self.height) / 2;
                     }
                     Text {
-                        visible: root.mark != "…" && root.mark != "↺";
+                        visible: root.mark != "…" && !ring.arrow;
                         text: root.mark;
                         color: root.c;
                         font-size: 12.5px;
@@ -1065,16 +1069,29 @@ export component KnownIssue inherits Rectangle {
         padding-right: 21px;
         padding-top: 17px;
         padding-bottom: 17px;
-        Text {
-            text: root.heading;
-            color: Theme.warn;
-            font-size: 13.5px;
-            font-weight: 700;
-            line-height-factor: 1.115;
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            Ico {
+                y: (parent.height - self.height) / 2;
+                d: "M12 3L2 21h20zM12 10v5M12 18h.01";
+                color: Theme.warn;
+            }
+            Text {
+                text: root.heading;
+                color: Theme.warn;
+                font-size: 13.5px;
+                font-weight: 700;
+                line-height-factor: 1.115;
+                vertical-alignment: center;
+            }
         }
         Rectangle {
             height: 8px;
         }
+        // In line with the heading's words.
+        VerticalLayout {
+            padding-left: 24px;
         Text {
             text: root.problem;
             color: Theme.text;
@@ -1098,6 +1115,7 @@ export component KnownIssue inherits Rectangle {
                     root.link-clicked();
                 }
             }
+        }
         }
     }
 }
@@ -1925,7 +1943,7 @@ export component RunPage inherits Rectangle {
                     root.open-log();
                 }
             }
-            if !root.data.ok && !root.data.removing: Btn {
+            if !root.data.ok && !root.data.removing && root.data.can-uninstall: Btn {
                 text: "Uninstall";
                 clicked => {
                     root.uninstall();

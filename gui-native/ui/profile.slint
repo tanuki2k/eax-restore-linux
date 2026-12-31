@@ -8,6 +8,8 @@ import { EditsWindow, SettingGrid, SettingPair } from "wizard.slint";
 component Panel inherits Rectangle {
     in property <length> pad-x: 21px;
     in property <length> pad-y: 17px;
+    in property <length> pad-top: self.pad-y;
+    in property <length> pad-right: self.pad-x;
     in property <length> gap: 6px;
     border-radius: 10px;
     border-width: 1px;
@@ -15,8 +17,8 @@ component Panel inherits Rectangle {
     background: Theme.panel;
     VerticalLayout {
         padding-left: root.pad-x;
-        padding-right: root.pad-x;
-        padding-top: root.pad-y;
+        padding-right: root.pad-right;
+        padding-top: root.pad-top;
         padding-bottom: root.pad-y;
         spacing: root.gap;
         alignment: start;
@@ -236,7 +238,7 @@ component YourInstall inherits Panel {
         spacing: 10px;
         alignment: start;
         IconHeading {
-            icon: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4";
+            icon: "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8";
             Title {
                 text: "Your install";
             }
@@ -248,12 +250,15 @@ component YourInstall inherits Panel {
             vertical-alignment: bottom;
         }
     }
+    // The rows start under the heading's words, past its icon.
     if !root.across: VerticalLayout {
+        padding-left: 24px;
         for l in root.lines: InstallRow {
             line: l;
         }
     }
     if root.across: HorizontalLayout {
+        padding-left: 24px;
         spacing: 20px;
         for c in 3: VerticalLayout {
             horizontal-stretch: 1;
@@ -360,6 +365,9 @@ export component ProfilePage inherits Rectangle {
     callback uninstall-clicked();
     callback cover-clicked();
     callback open-folder(int);
+    // The launcher's link for a game with no prefix yet; empty when there is none.
+    in property <string> box-launch;
+    callback launch-clicked();
     callback recheck();
     callback star-clicked();
     callback patch-clicked(int);
@@ -516,7 +524,7 @@ export component ProfilePage inherits Rectangle {
                     lines: root.box-short ? root.box-lines : [];
                     steps: [];
                     extra: "";
-                    more: root.box-short || root.rating == 2 ? "" : root.box-steps.length > 0 ? "Show steps" : "Details";
+                    more: root.box-launch != "" ? "Launch game" : root.box-short || root.rating == 2 ? "" : root.box-steps.length > 0 ? "Show steps" : "Details";
                     recheck: root.box-recheck;
                     busy: root.box-busy;
                     blank: root.box-blank;
@@ -538,6 +546,10 @@ export component ProfilePage inherits Rectangle {
                         root.update-builds-clicked();
                     }
                     more-clicked => {
+                        if root.box-launch != "" {
+                            root.launch-clicked();
+                            return;
+                        }
                         root.said-open = true;
                     }
                 }
@@ -665,10 +677,14 @@ export component ProfilePage inherits Rectangle {
                     }
                 }
                 if root.active == "checks": Panel {
+                    // "Check again" sits where the status card has it, so it doesn't move between the two.
+                    pad-top: 11px;
+                    pad-right: 20px;
                     HorizontalLayout {
                         spacing: 12px;
                         VerticalLayout {
                             horizontal-stretch: 1;
+                            padding-top: 6px;
                             spacing: 4px;
                             alignment: start;
                             Title {

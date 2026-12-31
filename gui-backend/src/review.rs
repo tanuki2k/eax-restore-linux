@@ -142,6 +142,17 @@ pub fn queue_update_builds(sessions: &Sessions, key: &str) -> Result<(), String>
     })
 }
 
+/// Whether the game's folder has an install recorded in it, whole or not.
+pub fn left_installed(sessions: &Sessions, key: &str) -> bool {
+    use eax_restore::engine::manifest;
+    with_session(sessions, key, |s| {
+        Ok(manifest::is_live(&manifest::path_in(
+            &s.panel.facts.game_dir,
+        )))
+    })
+    .unwrap_or(false)
+}
+
 /// Lines up the last run's jobs again, after it failed.
 pub fn queue_retry(sessions: &Sessions, key: &str) -> Result<(), String> {
     with_session(sessions, key, |s| {

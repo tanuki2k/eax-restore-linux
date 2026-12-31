@@ -175,6 +175,7 @@ pub fn status(c: &Copy, state: State) -> (status_box::Box, bool) {
         missing: None,
         gate: None,
         gate_lines: Vec::new(),
+        launch: None,
         // Past the gate, a copy with a rollback is on that build.
         on_rollback_build: c.detail.rollback,
         problem: None,
@@ -196,6 +197,7 @@ pub fn status(c: &Copy, state: State) -> (status_box::Box, bool) {
         State::Never => {
             s.gate = Some("no_prefix");
             s.gate_lines = vec![checks::no_prefix_line(name)];
+            s.launch = Some("steam://rungameid/0".into());
         }
         State::Linux => {
             s.gate = Some("linux_build");
@@ -484,6 +486,7 @@ pub fn draw(a: &App) {
         p.set_tabs(model(
             tabs.into_iter()
                 .map(|(id, label, count)| GameTab {
+                tone: 0,
                     id: id.into(),
                     label: label.into(),
                     count: count as i32,
@@ -631,7 +634,7 @@ mod tests {
                 "You can install, but one setting will be skipped",
             ),
             (State::Look, "You can install, but check this first"),
-            (State::Never, "Run Q once before installing"),
+            (State::Never, "Launch Q once before installing"),
             (
                 State::Linux,
                 "Switch to the Windows version before installing",

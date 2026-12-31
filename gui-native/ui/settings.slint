@@ -199,8 +199,7 @@ component SideNav inherits Rectangle {
     }
 }
 
-// Slint's own attribution, which its Royalty-free licence asks for in an About screen, as a card that
-// looks like its neighbours. The widget opens the page itself, but shows no hand cursor or hover, so this
+// Slint's own attribution, as a card that looks like its neighbours. The widget opens the page itself, but shows no hand cursor or hover, so this
 // card's own area sits on top and opens it.
 component SlintCard inherits Rectangle {
     in property <int> tier: 1;
@@ -639,6 +638,13 @@ export component SettingsPage inherits Rectangle {
                             for s[i] in root.sources: Row {
                                 first: i == 0;
                                 label: s.label;
+                                mark: s.label == "Steam" ? @image-url("icons/launcher-steam.svg")
+                                    : s.label == "Heroic" ? @image-url("icons/launcher-heroic.png")
+                                    : s.label == "Irori" ? @image-url("icons/launcher-irori.svg")
+                                    : s.label == "Lutris" ? @image-url("icons/launcher-lutris.svg")
+                                    : s.label == "Faugus" ? @image-url("icons/launcher-faugus.svg")
+                                    : s.label == "Bottles" ? @image-url("icons/launcher-bottles.svg")
+                                    : @image-url("");
                                 // Beside the switch, not under the name, so the card keeps its height.
                                 if s.locked: Text {
                                     text: "At least one launcher needs to stay on.";

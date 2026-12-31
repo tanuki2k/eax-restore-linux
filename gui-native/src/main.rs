@@ -3470,8 +3470,10 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
     a.set_g_setup_message(message.into());
     let ready = g.setup.as_ref().and_then(|s| s.as_ref().ok());
     a.set_g_can_review(ready.is_some_and(|s| s.gate.is_none() && !s.stopped) && !blocked);
+    // Until the setup answers, the card says whether it's in, so nothing changes under the pointer.
+    let installed = ready.map_or(g.status == status_box::ENABLED, |s| s.installed);
     a.set_g_rail_action(
-        if ready.is_some_and(|s| s.installed) {
+        if installed {
             "Change setup"
         } else {
             "Restore EAX"
@@ -3497,7 +3499,6 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
         None => (vec![], vec![]),
     };
     // Not installed, nothing is on yet and there's nothing to switch: each setting just says so.
-    let installed = ready.is_some_and(|s| s.installed);
     let (audio, audio_line) = game_page::on_page(audio, ready.map(|s| s.installed));
     let (optional, optional_line) = game_page::on_page(optional, ready.map(|s| s.installed));
     a.set_g_audio_line(audio_line.into());
@@ -3585,6 +3586,13 @@ fn show_box(a: &App) {
         a.set_g_box_extra(b.extra.into());
         a.set_g_box_recheck(b.recheck);
         a.set_g_box_finish(b.finish);
+        a.set_g_box_launch(
+            checked
+                .and_then(|c| c.as_ref().ok())
+                .and_then(|s| s.launch.as_deref())
+                .unwrap_or_default()
+                .into(),
+        );
         // What the checks add to the page: the tabs that need them, their rows and the link to them.
         let ok = checked.and_then(|c| c.as_ref().ok());
         // Settings are only worth listing for a game an install can do something for.
@@ -3594,7 +3602,15 @@ fn show_box(a: &App) {
             if offers { d.optional_settings.len() } else { 0 },
             d.patches.len(),
             d.sources.len(),
-            ok.map(|s| s.checks.len()),
+            // Only the ones that need a look are counted.
+            // Shown from the start for a game that will be checked, so the tabs don't shift.
+            match checked {
+                Some(c) => c
+                    .as_ref()
+                    .ok()
+                    .map(|s| s.checks.iter().filter(|c| c.level != "ok").count()),
+                None => status_box::needs_check(g.rating, g.status).then_some(0),
+            },
             g.status != 3,
         );
         let now = a.get_g_active();
@@ -3611,6 +3627,12 @@ fn show_box(a: &App) {
                         id: id.into(),
                         label: label.into(),
                         count: count as i32,
+                        tone: match ok {
+                            Some(s) if id == "checks" && count > 0 => {
+                                1 + i32::from(s.checks.iter().any(|c| c.level == "fail"))
+                            }
+                            _ => 0,
+                        },
                     })
                     .collect::<Vec<_>>(),
             ))
@@ -3655,7 +3677,10 @@ fn show_run(a: &App, s: &backend::runner::RunSnapshot) {
         return;
     }
     let removing = a.get_g_run().removing;
-    a.set_g_run(uninstall_flow::run_data(s, removing));
+    let mut data = uninstall_flow::run_data(s, removing);
+    data.can_uninstall =
+        data.done && !data.ok && backend::review::left_installed(&SESSIONS, &s.key);
+    a.set_g_run(data);
     show_question(a, s.question.as_ref());
 }
 
@@ -4905,6 +4930,14 @@ fn main() {
                 move || prefetch(weak.clone(), key.clone()),
             )
         });
+    });
+    let weak = app.as_weak();
+    app.on_g_launch(move || {
+        let Some(a) = weak.upgrade() else { return };
+        let link = a.get_g_box_launch();
+        if let Err(why) = backend::folder::open_target(std::ffi::OsStr::new(link.as_str())) {
+            a.set_g_open_error(format!("The game couldn't be launched ({why}).").into());
+        }
     });
     let weak = app.as_weak();
     app.on_g_recheck(move || {
@@ -6522,6 +6555,7 @@ mod tests {
         let a = applied.clone();
         app.on_g_apply(move || a.set(a.get() + 1));
         app.set_g_tabs(ModelRc::new(VecModel::from(vec![GameTab {
+            tone: 0,
             id: "audio".into(),
             label: "Game settings".into(),
             count: 1,
@@ -6530,6 +6564,10 @@ mod tests {
         app.set_g_rail_action("Change setup".into());
         app.set_g_installed(true);
         app.set_g_open(true);
+        settle(500);
+        // Nothing to take out, no button.
+        assert_eq!(shown(&app, "Uninstall"), 0);
+        app.set_g_can_uninstall(true);
         settle(500);
         for label in ["Change setup", "Uninstall", "Apply changes"] {
             // A button answers to its name, and so does its text.
@@ -6565,7 +6603,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Your install is hidden for now"]
     fn your_install_sits_below_until_the_page_would_scroll() {
         use i_slint_backend_testing::ElementHandle;
         i_slint_backend_testing::init_no_event_loop();
@@ -6593,7 +6630,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Your install is hidden for now"]
     fn a_page_a_few_pixels_too_tall_moves_your_install_beside_it() {
         use i_slint_backend_testing::ElementHandle;
         i_slint_backend_testing::init_no_event_loop();
@@ -6615,6 +6651,7 @@ mod tests {
         )));
         app.set_g_active("overview".into());
         app.set_g_tabs(ModelRc::new(VecModel::from(vec![GameTab {
+            tone: 0,
             id: "overview".into(),
             label: "Overview".into(),
             count: 0,

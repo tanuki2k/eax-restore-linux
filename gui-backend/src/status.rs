@@ -8,6 +8,7 @@ use eax_restore::checks;
 use eax_restore::engine::detect::Api;
 use eax_restore::engine::identify::Store;
 use eax_restore::engine::install::Engine;
+use eax_restore::engine::prepare::Facts;
 use eax_restore::games::{Entry, Status};
 use eax_restore::panel::{Check, Gate, Panel, StatusLine};
 use eax_restore::prefs::Prefs;
@@ -116,11 +117,37 @@ fn concerns(p: &Panel, lines: &[StatusLine], at: Check) -> Vec<Concern> {
     out
 }
 
+/// Only the launchers with a link for starting a game: Faugus, Bottles and
+/// Irori have none. Anything odd in an ID gives no link rather than a wrong one.
+fn launch_url(f: &Facts) -> Option<String> {
+    let plain = |s: &str| {
+        !s.is_empty()
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    };
+    if let Some(h) = &f.heroic {
+        return plain(&h.id).then(|| format!("heroic://launch?appName={}", h.id));
+    }
+    if let Some(l) = &f.wine_launcher {
+        let (yml, _) = l.config.as_ref().filter(|_| l.launcher == "Lutris")?;
+        let yml = std::fs::read_to_string(yml).ok()?;
+        let slug = yml
+            .lines()
+            .find_map(|l| l.strip_prefix("game_slug:"))?
+            .trim();
+        return plain(slug).then(|| format!("lutris:rungame/{slug}"));
+    }
+    (f.irori.is_none() && f.store == Some(Store::Steam) && plain(&f.id))
+        .then(|| format!("steam://rungameid/{}", f.id))
+}
+
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct StatusDto {
     /// "no_prefix", "linux_build" or "not_rolled_back".
     pub gate: Option<&'static str>,
     pub gate_lines: Vec<String>,
+    /// The launcher's link that starts a game still without a prefix.
+    pub launch: Option<String>,
     /// The store says the game is on the build its rollback leads to (the
     /// beta branch, or a GOG build that keeps EAX), so the known issue is behind it.
     pub on_rollback_build: bool,
@@ -261,6 +288,9 @@ pub fn of(
             Gate::NotRolledBack => "not_rolled_back",
         }),
         gate_lines: p.gate_lines().unwrap_or_default(),
+        launch: (p.gate == Some(Gate::NoPrefix))
+            .then(|| launch_url(&p.facts))
+            .flatten(),
         on_rollback_build: p.game.as_ref().is_some_and(|g| {
             eax_restore::engine::prepare::on_rollback_build(
                 g,
@@ -346,6 +376,13 @@ mod tests {
         assert_eq!(s.gate, Some("no_prefix"));
         assert!(s.blocked);
         assert!(!s.gate_lines.is_empty());
+        assert!(
+            s.launch
+                .as_deref()
+                .is_some_and(|u| u.starts_with("steam://rungameid/")),
+            "{:?}",
+            s.launch
+        );
         assert_eq!(s.prefix, None);
         let err = prefix_of(&w.home, Some(&w.db), &w.key).unwrap_err();
         assert!(err.contains("doesn't have a Wine prefix yet"), "{err}");

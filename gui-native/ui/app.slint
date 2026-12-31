@@ -2698,6 +2698,8 @@ export component App inherits Window {
     in-out property <[LinkPair]> g-community;
     in-out property <[LinkPair]> g-sources;
     callback g-patch-clicked(int);
+    in property <string> g-box-launch;
+    callback g-launch();
     callback g-recheck();
     callback g-open-folder(int);
     callback g-choice(string, int);
@@ -2810,18 +2812,19 @@ export component App inherits Window {
 
                 HorizontalLayout {
                     height: 48px;
-                    padding-left: root.rail ? 0px : 10px;
+                    // The bigger speaker stays centred over the icons below it.
+                    padding-left: root.rail ? 0px : 6px;
                     spacing: 10px;
                     alignment: root.rail ? center : start;
                     Ico {
                         y: 0px;
-                        size: 26px;
+                        size: 34px;
                         d: "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11";
                         color: Theme.brass;
                     }
                     if !root.rail: Text {
                         y: 0px;
-                        height: 26px;
+                        height: 34px;
                         text: "EAX Restore";
                         color: Theme.text;
                         font-size: 15px;
@@ -2831,7 +2834,7 @@ export component App inherits Window {
                 }
                 NavItem {
                     label: "Library";
-                    icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z";
+                    icon: "M7 7h10a5 5 0 015 5v1a4.5 4.5 0 01-8 2.8h-4A4.5 4.5 0 012 13v-1a5 5 0 015-5zM7 10v4M5 12h4M15.5 11h.01M18 13h.01";
                     active: root.screen == 0;
                     rail: root.rail;
                     clicked => {
@@ -4129,6 +4132,10 @@ export component App inherits Window {
                             }
                             open-folder(which) => {
                                 root.g-open-folder(which);
+                            }
+                            box-launch: root.g-box-launch;
+                            launch-clicked => {
+                                root.g-launch();
                             }
                             recheck => {
                                 root.g-recheck();

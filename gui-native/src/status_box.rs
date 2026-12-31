@@ -47,7 +47,7 @@ fn make(tone: Tone, mark: &'static str, title: impl Into<String>) -> Box {
 
 /// The card's rating and status as the Library holds them (see `Meta`).
 const UNSUPPORTED: i32 = 2;
-const ENABLED: i32 = 0;
+pub const ENABLED: i32 = 0;
 const NOT_ON_PC: i32 = 3;
 const PLAYABLE: i32 = 1;
 
@@ -234,7 +234,7 @@ pub fn status_box(
         let first = lines.next();
         let rest: Vec<String> = lines.collect();
         let title = match gate {
-            "no_prefix" => format!("Run {name} once before installing"),
+            "no_prefix" => format!("Launch {name} once before installing"),
             "linux_build" => "Switch to the Windows version before installing".into(),
             _ => format!("Roll {name} back before installing"),
         };
@@ -242,6 +242,13 @@ pub fn status_box(
         if gate == "not_rolled_back" {
             // Drawn as an arrow going back, not as text.
             b.mark = "↺";
+        } else if gate == "linux_build" {
+            b.mark = "⇄";
+        }
+        // With a button that starts the game, only what to do (the last paragraph) is left to say.
+        if status.launch.is_some() {
+            b.text = paragraphs(&status.gate_lines).pop().into_iter().collect();
+            return b;
         }
         let rest = paragraphs(rest);
         // A single follow-on sentence reads as text; a list of one isn't a list.
@@ -387,6 +394,7 @@ mod tests {
             missing: None,
             gate: None,
             gate_lines: vec![],
+            launch: None,
             on_rollback_build: false,
             problem: None,
             blocked: false,
@@ -419,8 +427,12 @@ mod tests {
     }
 
     #[test]
-    fn only_the_rollback_gate_is_marked_with_the_arrow() {
-        for (gate, mark) in [("not_rolled_back", "↺"), ("linux_build", "✕")] {
+    fn a_gate_with_its_own_fix_is_marked_with_an_arrow() {
+        for (gate, mark) in [
+            ("not_rolled_back", "↺"),
+            ("linux_build", "⇄"),
+            ("no_prefix", "✕"),
+        ] {
             let mut s = status();
             s.gate = Some(gate);
             assert_eq!(status_box(0, 1, &game(), Some(&s), None).mark, mark);
@@ -518,12 +530,25 @@ mod tests {
     }
 
     #[test]
+    fn a_game_that_can_be_launched_says_only_what_to_do() {
+        let mut s = status();
+        s.gate = Some("no_prefix");
+        s.gate_lines = vec![eax_restore::checks::no_prefix_line("Test")];
+        s.launch = Some("steam://rungameid/1".into());
+        let b = status_box(0, 1, &game(), Some(&s), None);
+        assert_eq!(
+            b.text,
+            ["Please launch the game at least once, close it, and check again."]
+        );
+    }
+
+    #[test]
     fn a_gate_stops_the_install_and_a_long_list_becomes_steps() {
         let mut s = status();
         s.gate = Some("no_prefix");
         s.gate_lines = vec!["Do this:".into(), "one".into(), "two".into()];
         let b = status_box(0, 1, &game(), Some(&s), None);
-        assert_eq!(b.title, "Run Test once before installing");
+        assert_eq!(b.title, "Launch Test once before installing");
         assert_eq!(
             (b.text, b.steps),
             (

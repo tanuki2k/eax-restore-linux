@@ -493,6 +493,7 @@ mod tests {
             missing: None,
             gate: None,
             gate_lines: vec![],
+            launch: None,
             on_rollback_build: false,
             problem: None,
             blocked: false,
