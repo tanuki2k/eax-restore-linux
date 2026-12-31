@@ -239,6 +239,10 @@ pub fn status_box(
             _ => format!("Roll {name} back before installing"),
         };
         let mut b = stopped(title);
+        if gate == "not_rolled_back" {
+            // Drawn as an arrow going back, not as text.
+            b.mark = "↺";
+        }
         let rest = paragraphs(rest);
         // A single follow-on sentence reads as text; a list of one isn't a list.
         if rest.len() > 1 {
@@ -411,6 +415,15 @@ mod tests {
         for (rating, st) in [(UNSUPPORTED, 2), (0, NOT_ON_PC)] {
             let b = status_box(rating, st, &game(), None, None);
             assert_ne!(b.mark, "…");
+        }
+    }
+
+    #[test]
+    fn only_the_rollback_gate_is_marked_with_the_arrow() {
+        for (gate, mark) in [("not_rolled_back", "↺"), ("linux_build", "✕")] {
+            let mut s = status();
+            s.gate = Some(gate);
+            assert_eq!(status_box(0, 1, &game(), Some(&s), None).mark, mark);
         }
     }
 

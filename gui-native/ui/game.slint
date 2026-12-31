@@ -840,10 +840,19 @@ export component StatusBox inherits Rectangle {
                     width: 24px;
                     height: 24px;
                     border-radius: 12px;
-                    border-width: 2px;
+                    // The rollback arrow is round already, so it takes no ring.
+                    border-width: root.mark == "↺" ? 0px : 2px;
                     border-color: root.c;
+                    if root.mark == "↺": Ico {
+                        d: "M3 12a9 9 0 109-9 9.75 9.75 0 00-6.7 2.7L3 8M3 3v5h5";
+                        size: 22px;
+                        weight: 2.2;
+                        color: root.c;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
                     Text {
-                        visible: root.mark != "…";
+                        visible: root.mark != "…" && root.mark != "↺";
                         text: root.mark;
                         color: root.c;
                         font-size: 12.5px;
