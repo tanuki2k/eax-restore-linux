@@ -842,13 +842,13 @@ export component StatusBox inherits Rectangle {
                     border-radius: 12px;
                     // Shapes that stand on their own, with no ring: back for a rollback, two ways for a version switch, play for
                     // a game to run first.
-                    property <bool> arrow: root.mark == "↺" || root.mark == "⇄" || root.mark == "▶";
+                    property <bool> arrow: root.mark == "↺" || root.mark == "⤺" || root.mark == "⇄" || root.mark == "▶";
                     // "No EAX" is the unsupported rating's own icon, circle and all.
                     property <bool> no: root.mark == "⊘";
                     border-width: ring.arrow || ring.no ? 0px : 2px;
                     border-color: root.c;
                     if ring.arrow: Ico {
-                        d: root.mark == "▶" ? "M7 5l12 7-12 7z" : root.mark == "↺" ? "M3 12a9 9 0 109-9 9.75 9.75 0 00-6.7 2.7L3 8M3 3v5h5" : "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4";
+                        d: root.mark == "▶" ? "M7 5l12 7-12 7z" : root.mark == "↺" ? "M3 12a9 9 0 109-9 9.75 9.75 0 00-6.7 2.7L3 8M3 3v5h5" : root.mark == "⤺" ? "M3 12a9 9 0 109-9 9.75 9.75 0 00-6.7 2.7L3 8M3 3v5h5M8 8l8 8" : "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4";
                         size: 22px;
                         weight: 2.2;
                         color: root.c;

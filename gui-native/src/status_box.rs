@@ -238,14 +238,18 @@ pub fn status_box(
             "linux_build" => "Switch to the Windows version before installing".into(),
             _ => format!("Roll {name} back before installing"),
         };
-        let mut b = stopped(title);
+        let stuck = status.cant_roll_back;
+        let mut b = stopped(match stuck {
+            Some(launcher) => format!("{launcher} can't roll {name} back"),
+            None => title,
+        });
         if gate == "no_prefix" {
             // Not a failure: the game only has to be run once.
             b.tone = Tone::Warn;
             b.mark = "▶";
         } else if gate == "not_rolled_back" {
-            // Drawn as an arrow going back, not as text.
-            b.mark = "↺";
+            // Drawn as an arrow going back (struck through when it can't), not as text.
+            b.mark = if stuck.is_some() { "⤺" } else { "↺" };
         } else if gate == "linux_build" {
             b.mark = "⇄";
         }
@@ -255,7 +259,8 @@ pub fn status_box(
         }
         let rest = paragraphs(rest);
         // A single follow-on sentence reads as text; a list of one isn't a list.
-        if rest.len() > 1 {
+        // Where the launcher can't, these are ways round it, not steps to follow in turn.
+        if rest.len() > 1 && stuck.is_none() {
             b.text = paragraphs(first);
             b.steps = rest;
         } else {
@@ -398,6 +403,7 @@ mod tests {
             gate: None,
             gate_lines: vec![],
             how_to: None,
+            cant_roll_back: None,
             launch: None,
             on_rollback_build: false,
             problem: None,
@@ -441,6 +447,25 @@ mod tests {
             s.gate = Some(gate);
             assert_eq!(status_box(0, 1, &game(), Some(&s), None).mark, mark);
         }
+    }
+
+    #[test]
+    fn a_launcher_that_cant_roll_back_says_so_without_numbered_steps() {
+        let mut s = status();
+        s.gate = Some("not_rolled_back");
+        s.gate_lines = [
+            "No EAX.",
+            "Use Heroic.",
+            "Or add it yourself.",
+            "Then check again.",
+        ]
+        .map(String::from)
+        .to_vec();
+        s.cant_roll_back = Some("Faugus");
+        let b = status_box(0, 1, &game(), Some(&s), None);
+        assert_eq!(b.title, "Faugus can't roll Test back");
+        assert_eq!(b.mark, "⤺");
+        assert_eq!((b.text.len(), b.steps.len()), (4, 0));
     }
 
     #[test]

@@ -182,12 +182,37 @@ fn how_to(p: &Panel) -> Option<HowTo> {
     }
 }
 
+/// The launcher's name when it has no way back to an older version: one of those
+/// with a version list missing (Heroic and Irori have one), and no steps of its own.
+fn stuck_in<'a>(launcher: &str, gog: &eax_restore::db::Store) -> Option<&'a str> {
+    let name = match launcher {
+        "faugus" => "Faugus",
+        "lutris" => "Lutris",
+        "bottles" => "Bottles",
+        _ => return None,
+    };
+    let own = gog.rollback_steps_by_launcher.get(launcher);
+    own.is_none_or(|s| s.trim().is_empty()).then_some(name)
+}
+
+fn cant_roll_back(p: &Panel) -> Option<&'static str> {
+    if p.gate != Some(Gate::NotRolledBack) || p.facts.store != Some(Store::Gog) {
+        return None;
+    }
+    stuck_in(
+        p.facts.launcher_key()?,
+        p.game.as_ref()?.stores.gog.as_ref()?,
+    )
+}
+
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct StatusDto {
     /// "no_prefix", "linux_build" or "not_rolled_back".
     pub gate: Option<&'static str>,
     pub gate_lines: Vec<String>,
     pub how_to: Option<HowTo>,
+    /// The launcher that can't take the game back to the build with EAX.
+    pub cant_roll_back: Option<&'static str>,
     /// The launcher's link that starts a game still without a prefix.
     pub launch: Option<String>,
     /// The store says the game is on the build its rollback leads to (the
@@ -331,6 +356,7 @@ pub fn of(
         }),
         gate_lines: p.gate_lines().unwrap_or_default(),
         how_to: how_to(&p),
+        cant_roll_back: cant_roll_back(&p),
         launch: (p.gate == Some(Gate::NoPrefix))
             .then(|| launch_url(&p.facts))
             .flatten(),
@@ -484,6 +510,18 @@ mod tests {
             let how = s.how_to.unwrap();
             assert_eq!((how.scene, how.value.as_str()), (scene, value));
         }
+    }
+
+    #[test]
+    fn only_a_launcher_with_no_way_back_is_stuck() {
+        let gog: eax_restore::db::Store = serde_json::from_str(
+            r#"{"id":1,"rollback_steps_by_launcher":{"lutris":"Do this.","bottles":""}}"#,
+        )
+        .unwrap();
+        assert_eq!(stuck_in("faugus", &gog), Some("Faugus"));
+        assert_eq!(stuck_in("bottles", &gog), Some("Bottles"));
+        assert_eq!(stuck_in("lutris", &gog), None, "it has steps of its own");
+        assert_eq!(stuck_in("heroic", &gog), None);
     }
 
     #[test]

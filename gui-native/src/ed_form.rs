@@ -1449,7 +1449,7 @@ fn rollback_rows(v: &View, store: &str) -> Vec<Row> {
     }
     if store_has(store, "rollback_steps_by_launcher") {
         rows.push(note(
-            "For launchers that need different steps. Older scripts only show the steps above, so those must make sense on their own.",
+            "Use this for launchers that need different steps. Faugus, Lutris and Bottles can't roll a game back yet, so leave their steps empty. Older scripts only show the steps above, so those steps must make sense on their own.",
         ));
         for (l, name) in LAUNCHERS {
             let keys = ["stores", store, "rollback_steps_by_launcher", l];

@@ -250,7 +250,7 @@
           "type": "string"
         },
         "rollback_steps_by_launcher": {
-          "description": "Rollback steps for a launcher whose way back differs from rollback_steps: a text per launcher. Released scripts only read rollback_steps, so it must make sense on its own.",
+          "description": "Rollback steps for a launcher whose way back differs from rollback_steps: a text per launcher. faugus, lutris and bottles are placeholders: they can't roll a game back yet, so leave them empty. Released scripts only read rollback_steps, so it must make sense on its own.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

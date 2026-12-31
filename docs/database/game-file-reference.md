@@ -146,7 +146,7 @@ This store's own steps to roll back to a build where EAX works. The profile, the
 
 ### `stores.*.rollback_steps_by_launcher`
 
-Steps for a launcher whose way back differs from `rollback_steps`: a text each for `heroic`, `irori`, `faugus`, `lutris` and `bottles`. A launcher without an entry shows `rollback_steps`. The released script and app only read `rollback_steps`, so that text has to make sense on its own.
+Steps for a launcher whose way back differs from `rollback_steps`: a text each for `heroic`, `irori`, `faugus`, `lutris` and `bottles`. A launcher without an entry shows `rollback_steps`. The `faugus`, `lutris` and `bottles` fields are placeholders: those launchers can't roll a game back yet, so leave them empty, and the app says so in its own title. The released script and app only read `rollback_steps`, so that text has to make sense on its own.
 
 Irori holds a game on a build when its "Stay on a specific version" box is ticked, which it records as `pinnedVersion` in its `installed.json`. The install reads that flag and warns when a game is on a `rollback_builds` build without it, because Irori's next update would take EAX out again. Faugus and Lutris can't keep a game on an older version, so for them the text can only say which version is needed and where to get it.
 

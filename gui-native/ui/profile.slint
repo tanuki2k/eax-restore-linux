@@ -692,8 +692,12 @@ export component ProfilePage inherits Rectangle {
                     // "Check again" sits where the status card has it, so it doesn't move between the two.
                     pad-top: 11px;
                     pad-right: 20px;
+                    pad-y: 8px;
+                    // The rows space themselves, so ten fit without scrolling.
+                    gap: 0px;
                     HorizontalLayout {
                         spacing: 12px;
+                        padding-bottom: 6px;
                         VerticalLayout {
                             horizontal-stretch: 1;
                             padding-top: 6px;
@@ -729,20 +733,18 @@ export component ProfilePage inherits Rectangle {
                             padding-top: 5px;
                             padding-bottom: 5px;
                             spacing: 8px;
-                            Text {
+                            Body {
                                 width: 22px;
                                 text: c.level == 0 ? "✓" : c.level == 1 ? "!" : c.level == 2 ? "✕" : "–";
                                 color: c.level == 0 ? Theme.teal : c.level == 1 ? Theme.brass : c.level == 2 ? Theme.red : Theme.mute;
-                                font-size: 14px;
                                 font-weight: 700;
                                 horizontal-alignment: center;
                                 vertical-alignment: top;
                             }
-                            Text {
+                            Body {
                                 width: 120px;
                                 text: c.label;
                                 color: Theme.mute;
-                                font-size: 14px;
                                 vertical-alignment: top;
                             }
                             if c.link == 0: Body {
@@ -754,6 +756,7 @@ export component ProfilePage inherits Rectangle {
                                 horizontal-stretch: 1;
                                 alignment: start;
                                 LinkText {
+                                    line-factor: 1.115;
                                     text: c.value;
                                     clicked => {
                                         root.open-folder(c.link);

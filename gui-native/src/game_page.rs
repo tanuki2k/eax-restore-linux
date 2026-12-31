@@ -44,7 +44,14 @@ pub fn check_lines(s: &StatusDto) -> Vec<CheckLine> {
     });
     let checks = s.checks.iter().map(|c| CheckLine {
         level: level(c.level),
-        label: c.label.clone(),
+        // Written out here only: the engine's labels are short for the script's columns.
+        label: match c.label.as_str() {
+            "Exe" => "Executable",
+            "Arch" => "Architecture",
+            "Config" => "Configuration",
+            other => other,
+        }
+        .into(),
         value: c.value.clone(),
         link: match c.label.as_str() {
             "Location" => OPEN_GAME_FOLDER,
@@ -494,6 +501,7 @@ mod tests {
             gate: None,
             gate_lines: vec![],
             how_to: None,
+            cant_roll_back: None,
             launch: None,
             on_rollback_build: false,
             problem: None,

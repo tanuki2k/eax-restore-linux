@@ -172,6 +172,7 @@ pub fn status(c: &Copy, state: State) -> (status_box::Box, bool) {
     let launcher = (c.key == "gog").then_some("heroic");
     let mut s = StatusDto {
         how_to: None,
+        cant_roll_back: None,
         unfinished: None,
         missing: None,
         gate: None,

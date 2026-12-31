@@ -1023,6 +1023,8 @@ export component LinkText inherits Rectangle {
     in property <string> spoken: root.text;
     callback clicked();
     in property <color> tint: Theme.blue;
+    // For a link that has to share a baseline with body text.
+    in property <float> line-factor: 1;
     // The arrow a link out of the app wears. It stays the text colour, like other icons.
     in property <bool> arrow;
     height: t.preferred-height;
@@ -1040,6 +1042,7 @@ export component LinkText inherits Rectangle {
         text: root.text;
         color: ta.has-hover ? Theme.text : root.tint;
         font-size: 14px;
+        line-height-factor: root.line-factor;
         wrap: word-wrap;
     }
     ta := TouchArea {
