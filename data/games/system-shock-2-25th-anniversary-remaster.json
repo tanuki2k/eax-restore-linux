@@ -11,7 +11,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the 25th Anniversary Remaster, not the classic System Shock 2, and it has no EAX."
+    "problem": "This is the 25th Anniversary Remaster, not the classic System Shock 2, and it has no EAX to restore.",
+    "fix": "If you also own the classic 1999 System Shock 2, that one supports EAX. It's no longer sold, but existing owners keep it."
   },
   "sources": [
     {
@@ -22,6 +23,5 @@
       "title": "PCGamingWiki: System Shock 2: 25th Anniversary Remaster",
       "url": "https://www.pcgamingwiki.com/wiki/System_Shock_2:_25th_Anniversary_Remaster"
     }
-  ],
-  "notes": "If you also own the classic 1999 System Shock 2, that one has EAX. It's no longer sold, but existing owners keep it."
+  ]
 }

@@ -113,7 +113,7 @@ Switch between **Steam**, **GOG** and **Sideloaded** at the top. Add a store the
 | No longer on sale | The game was delisted. People who own it keep it. |
 | What's different about this listing | Shown to users of this store's copy |
 | Differences from other copies | Sets a different audio API, rating or problem for this store only |
-| Getting an EAX build back | For games where an update removed EAX: a beta branch or older version, the steps to roll back, and build IDs that still have EAX |
+| Getting an EAX build back | For games where an update removed EAX: a beta branch or older version, the steps to roll back, and build IDs that still support EAX |
 | Rarely needed | Extra program folders, other Steam apps that run the game, and how the ID was checked |
 
 The **Sideloaded** tab is for a copy no store sold. Name files only this game has, so the app can recognise it, and list any official patches it needs.

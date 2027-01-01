@@ -178,7 +178,7 @@ _locate_menu() {
 # or the list's [R]eturn asked for the main menu), 1 to show the menu again.
 _locate_scan() {
     print_note "the game database is a work in progress. If your game isn't listed, it may" \
-        "still have EAX — choose [M] under the list to type its path yourself."
+        "still support EAX. Choose [M] under the list to type its path yourself."
     # No goes back to the locate menu. EAX_RESTORE_GAME already
     # named the game, so there is nothing to scan blindly.
     if [ -z "$EAX_RESTORE_GAME" ] \

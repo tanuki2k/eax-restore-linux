@@ -10,7 +10,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the 2019 remake, not the original Resident Evil 2, and it has no EAX."
+    "problem": "This is the 2019 remake, not the original Resident Evil 2, and it has no EAX to restore.",
+    "fix": "If you also own the original Resident Evil 2, it's a separate GOG purchase, 'Resident Evil 2', and that one supports EAX."
   },
   "sources": [
     { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Resident_Evil_2_(2019)" },
@@ -18,6 +19,5 @@
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
     }
-  ],
-  "notes": "If you also own the original Resident Evil 2, it's a separate GOG purchase, 'Resident Evil 2', and that one has EAX."
+  ]
 }

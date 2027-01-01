@@ -3586,6 +3586,7 @@ fn show_box(a: &App) {
             b.text.len() <= 1
                 && b.text.iter().all(|t| t.chars().count() <= 95)
                 && b.steps.is_empty()
+                && b.choices.is_empty()
                 && b.extra.is_empty(),
         );
         a.set_g_box_tone(b.tone as i32);
@@ -3604,6 +3605,7 @@ fn show_box(a: &App) {
         howto::show(a, how, b.steps.len());
         a.set_g_box_lines(rich(b.text));
         a.set_g_box_steps(rich(b.steps));
+        a.set_g_box_choices(rich(b.choices));
         a.set_g_box_extra(b.extra.into());
         a.set_g_box_recheck(b.recheck);
         a.set_g_box_finish(b.finish);

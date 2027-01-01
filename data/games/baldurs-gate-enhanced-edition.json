@@ -11,7 +11,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the Enhanced Edition, not the classic Baldur's Gate, and it has no EAX."
+    "problem": "This is the Enhanced Edition, not the classic Baldur's Gate, and it has no EAX to restore.",
+    "fix": "Baldur's Gate: The Original Saga, a separate purchase on GOG, is the original 1998 release that still supports EAX."
   },
   "sources": [
     {
@@ -22,6 +23,5 @@
       "title": "PCGamingWiki: Baldur's Gate: Enhanced Edition",
       "url": "https://www.pcgamingwiki.com/wiki/Baldur's_Gate:_Enhanced_Edition"
     }
-  ],
-  "notes": "Baldur's Gate: The Original Saga, a separate purchase on GOG, is the original 1998 release that still supports EAX."
+  ]
 }

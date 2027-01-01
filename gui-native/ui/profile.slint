@@ -312,6 +312,8 @@ export component ProfilePage inherits Rectangle {
     in property <string> box-title;
     in property <[CardLine]> box-lines;
     in property <[CardLine]> box-steps;
+    // Ways round a launcher that can't roll back; the dialog gives each an icon.
+    in property <[CardLine]> box-choices;
     in property <string> box-extra;
     in property <bool> box-recheck;
     in property <bool> box-busy;
@@ -525,9 +527,10 @@ export component ProfilePage inherits Rectangle {
                     tone: root.box-tone;
                     mark: root.box-mark;
                     title: root.box-title;
-                    lines: root.box-short ? root.box-lines : [];
+                    // An unsupported game has no button to open the rest, so the card says it all.
+                    lines: root.box-short || root.rating == 2 ? root.box-lines : [];
                     steps: [];
-                    extra: "";
+                    extra: root.rating == 2 ? root.box-extra : "";
                     more: root.box-launch != "" ? "Launch game" : root.box-short || root.rating == 2 ? "" : root.box-steps.length > 0 ? "Show steps" : "Details";
                     recheck: root.box-recheck;
                     busy: root.box-busy;
@@ -867,11 +870,45 @@ export component ProfilePage inherits Rectangle {
                 said := VerticalLayout {
                     padding: 20px;
                     spacing: 10px;
-                    Title {
-                        text: root.box-title;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        // The rollback arrow, struck through.
+                        if root.box-choices.length > 0: VerticalLayout {
+                            alignment: center;
+                            Ico {
+                                d: "M3 12a9 9 0 109-9 9.75 9.75 0 00-6.7 2.7L3 8M3 3v5h5M8 8l8 8";
+                                size: 30px;
+                                weight: 2;
+                                color: Theme.red;
+                            }
+                        }
+                        Title {
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                            text: root.box-title;
+                        }
                     }
                     for l in root.box-lines: Body {
                         text: l.plain;
+                    }
+                    for l[i] in root.box-choices: HorizontalLayout {
+                        padding-left: 6px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            Ico {
+                                // Across to another launcher, or a download.
+                                d: i == 0 ? "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" : "M12 4v11M7 10l5 5 5-5M5 20h14";
+                                size: 18px;
+                                weight: 2;
+                                color: Theme.blue;
+                            }
+                        }
+                        Body {
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                            text: l.plain;
+                        }
                     }
                     HorizontalLayout {
                         spacing: 16px;
@@ -906,7 +943,7 @@ export component ProfilePage inherits Rectangle {
                         }
                     }
                     if root.box-extra != "": Title {
-                        text: "Additional steps";
+                        text: root.box-tone == 5 ? "Alternative" : "Additional steps";
                     }
                     if root.box-extra != "": Body {
                         text: root.box-extra;

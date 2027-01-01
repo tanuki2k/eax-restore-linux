@@ -180,7 +180,7 @@ Prose about what's specific to this store's listing, such as:
 
 A few rules apply:
 
-* A game that isn't an Enhanced Edition, remaster or remake never mentions one. That goes for `store_details`, `notes` and every other field, even to say it isn't one. Only the Enhanced Edition's or remaster's own `notes` may point back to the classic ("If you also own the classic...").
+* A game that isn't an Enhanced Edition, remaster or remake never mentions one. That goes for `store_details`, `notes` and every other field, even to say it isn't one. Only the Enhanced Edition's or remaster's own `eax.fix` may point back to the classic ("If you also own the classic...").
 * The exception is a store that sells them together. Its `store_details` may name everything in the bundle, remaster included: "DOOM 3 is sold as a bundle with Resurrection of Evil and DOOM 3: BFG Edition."
 * If a fact applies to more than one store, repeat the text in each store's block. Write each copy so it stands on its own and never refers to "the other store" or "the Steam version", because a user only sees one store's block.
 * Don't name the script's own parts (DSOAL, OpenAL Soft) or talk about "paths" or "intercepting". State the fact and let the script say what it will use. A `problem` may name DSOAL when the problem is something that goes wrong with it.
@@ -223,7 +223,7 @@ Every entry is a current store listing, so don't add "make sure you're patched t
 
 ### `eax.fix`
 
-How to get a build where EAX works, such as a retail or CD copy. It applies to the whole game. When the steps differ by store, put them in each store's own [`rollback_steps`](#storesrollback_steps) instead. Settings in the game's own config files belong in `game_config`, not here.
+How to get a build where EAX works, such as a retail or CD copy, or the original release of a remaster. It applies to the whole game. On an unsupported game it shows under "Alternative". When the steps differ by store, put them in each store's own [`rollback_steps`](#storesrollback_steps) instead. Settings in the game's own config files belong in `game_config`, not here.
 
 ## `install`
 

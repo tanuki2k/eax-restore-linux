@@ -10,7 +10,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the Enhanced Edition, not the classic Icewind Dale, and it has no EAX."
+    "problem": "This is the Enhanced Edition, not the classic Icewind Dale, and it has no EAX to restore.",
+    "fix": "If you also own the classic Icewind Dale, it's a separate GOG purchase, 'Icewind Dale Complete', and that one supports EAX."
   },
   "sources": [
     {
@@ -21,6 +22,5 @@
       "title": "PCGamingWiki: Icewind Dale: Enhanced Edition",
       "url": "https://www.pcgamingwiki.com/wiki/Icewind_Dale:_Enhanced_Edition"
     }
-  ],
-  "notes": "If you also own the classic Icewind Dale, it's a separate GOG purchase, 'Icewind Dale Complete', and that one has EAX."
+  ]
 }

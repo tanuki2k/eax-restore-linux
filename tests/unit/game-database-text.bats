@@ -60,7 +60,8 @@ plain() { sed 's/\x1b\[[0-9;]*m//g' <<< "$1"; }
     out="$(plain "$(print_game_profile_stores "" steam:3 gog:4)")"
     [[ "$out" == *"1.0 (not in this build)"* ]]
     [[ "$out" == *"Compatibility:"*"Unsupported"* ]]
-    [[ "$out" == *"Status:"*"There's no EAX in this build of Retail."*"Restore EAX:"*"Use the retail copy."* ]]
+    [[ "$out" == *"Status:"*"There's no EAX in this build of Retail."*"Alternative:"*"Use the retail copy."* ]]
+    [[ "$out" != *"Restore EAX"* ]]
     [[ "$out" != *"Restore on"* ]]
     [ "$(grep -c "Use the retail copy." <<< "$out")" -eq 1 ]
     out="$(plain "$(print_game_profile_stores "" steam:5)")"

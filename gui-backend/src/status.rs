@@ -195,14 +195,13 @@ fn stuck_in<'a>(launcher: &str, gog: &eax_restore::db::Store) -> Option<&'a str>
     own.is_none_or(|s| s.trim().is_empty()).then_some(name)
 }
 
-fn cant_roll_back(p: &Panel) -> Option<&'static str> {
+fn cant_roll_back(p: &Panel) -> Option<(&'static str, String)> {
     if p.gate != Some(Gate::NotRolledBack) || p.facts.store != Some(Store::Gog) {
         return None;
     }
-    stuck_in(
-        p.facts.launcher_key()?,
-        p.game.as_ref()?.stores.gog.as_ref()?,
-    )
+    let game = p.game.as_ref()?;
+    let name = stuck_in(p.facts.launcher_key()?, game.stores.gog.as_ref()?)?;
+    Some((name, game.rollback_version(Some("gog")).to_string()))
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
@@ -211,8 +210,9 @@ pub struct StatusDto {
     pub gate: Option<&'static str>,
     pub gate_lines: Vec<String>,
     pub how_to: Option<HowTo>,
-    /// The launcher that can't take the game back to the build with EAX.
-    pub cant_roll_back: Option<&'static str>,
+    /// The launcher that can't take the game back to the build with EAX, and
+    /// that build's version (empty when the database names none).
+    pub cant_roll_back: Option<(&'static str, String)>,
     /// The launcher's link that starts a game still without a prefix.
     pub launch: Option<String>,
     /// The store says the game is on the build its rollback leads to (the

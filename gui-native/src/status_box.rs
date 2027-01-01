@@ -12,6 +12,8 @@ pub enum Tone {
     Catch,
     Warn,
     Blocked,
+    /// An unsupported game: information, not a warning.
+    Info,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,6 +31,8 @@ pub struct Box {
     pub finish: bool,
     /// The box already says what's wrong, so the notes leave it out.
     pub says_problem: bool,
+    /// Ways round a launcher that can't roll back: through another, then by hand.
+    pub choices: Vec<String>,
 }
 
 fn make(tone: Tone, mark: &'static str, title: impl Into<String>) -> Box {
@@ -42,6 +46,7 @@ fn make(tone: Tone, mark: &'static str, title: impl Into<String>) -> Box {
         recheck: false,
         finish: false,
         says_problem: false,
+        choices: Vec::new(),
     }
 }
 
@@ -177,7 +182,7 @@ pub fn status_box(
     let installed = installed && unfinished.is_none();
 
     if !installed && rating == UNSUPPORTED {
-        let mut b = make(Tone::None, "⊘", "No EAX to restore");
+        let mut b = make(Tone::Info, "⊘", "No EAX to restore");
         b.text = if problem.is_empty() {
             vec![format!("{name} has no EAX, so there's nothing to install.")]
         } else {
@@ -238,9 +243,9 @@ pub fn status_box(
             "linux_build" => "Switch to the Windows version before installing".into(),
             _ => format!("Roll {name} back before installing"),
         };
-        let stuck = status.cant_roll_back;
+        let stuck = status.cant_roll_back.as_ref();
         let mut b = stopped(match stuck {
-            Some(launcher) => format!("{launcher} can't roll {name} back"),
+            Some((launcher, _)) => format!("{launcher} doesn't support rollback"),
             None => title,
         });
         if gate == "no_prefix" {
@@ -257,16 +262,28 @@ pub fn status_box(
         if status.launch.is_some() {
             return b;
         }
+        b.says_problem = gate == "not_rolled_back";
+        // Said once here, in place of the engine's longer lines, which the script prints.
+        if let Some((launcher, version)) = stuck {
+            let (need, that) = match version.as_str() {
+                "" => ("an older version".to_string(), "it"),
+                v => (format!("version {v}"), "that version"),
+            };
+            b.text = vec![format!("An update removed EAX. You need {need}.")];
+            b.choices = vec![
+                "Install the game through Heroic or Irori.".into(),
+                format!("Or download {that} yourself and add it to {launcher}."),
+            ];
+            return b;
+        }
         let rest = paragraphs(rest);
         // A single follow-on sentence reads as text; a list of one isn't a list.
-        // Where the launcher can't, these are ways round it, not steps to follow in turn.
-        if rest.len() > 1 && stuck.is_none() {
+        if rest.len() > 1 {
             b.text = paragraphs(first);
             b.steps = rest;
         } else {
             b.text = paragraphs(&status.gate_lines);
         }
-        b.says_problem = gate == "not_rolled_back";
         return b;
     }
     if status.blocked {
@@ -450,7 +467,7 @@ mod tests {
     }
 
     #[test]
-    fn a_launcher_that_cant_roll_back_says_so_without_numbered_steps() {
+    fn a_launcher_that_cant_roll_back_says_it_once_and_offers_two_ways_round() {
         let mut s = status();
         s.gate = Some("not_rolled_back");
         s.gate_lines = [
@@ -461,11 +478,16 @@ mod tests {
         ]
         .map(String::from)
         .to_vec();
-        s.cant_roll_back = Some("Faugus");
+        s.cant_roll_back = Some(("Faugus", "1.0b".into()));
         let b = status_box(0, 1, &game(), Some(&s), None);
-        assert_eq!(b.title, "Faugus can't roll Test back");
+        assert_eq!(b.title, "Faugus doesn't support rollback");
         assert_eq!(b.mark, "⤺");
-        assert_eq!((b.text.len(), b.steps.len()), (4, 0));
+        assert_eq!(b.text, ["An update removed EAX. You need version 1.0b."]);
+        assert!(b.steps.is_empty());
+        assert_eq!(
+            b.choices[1],
+            "Or download that version yourself and add it to Faugus."
+        );
     }
 
     #[test]
@@ -486,7 +508,7 @@ mod tests {
         let b = status_box(UNSUPPORTED, 2, &g, None, None);
         assert_eq!(
             (b.tone, b.title.as_str()),
-            (Tone::None, "No EAX to restore")
+            (Tone::Info, "No EAX to restore")
         );
         assert_eq!(b.text, ["It has none."]);
         assert!(b.says_problem);

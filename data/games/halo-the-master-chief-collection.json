@@ -7,7 +7,11 @@
   "stores": {
     "steam": { "id": 976730 }
   },
-  "eax": { "api": "directsound3d", "problem": "The Master Chief Collection has no EAX." },
+  "eax": {
+    "api": "directsound3d",
+    "problem": "The Master Chief Collection has no EAX to restore.",
+    "fix": "If you also own the original Halo: Combat Evolved, that one supports EAX."
+  },
   "sources": [
     {
       "title": "Steam: Halo: The Master Chief Collection",
@@ -17,6 +21,5 @@
       "title": "PCGamingWiki",
       "url": "https://www.pcgamingwiki.com/wiki/Halo:_The_Master_Chief_Collection"
     }
-  ],
-  "notes": "If you also own the original Halo: Combat Evolved, that one has EAX."
+  ]
 }

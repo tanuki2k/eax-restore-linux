@@ -10,7 +10,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX."
+    "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX to restore.",
+    "fix": "If you also own the original Ghost Master, that one supports EAX."
   },
   "sources": [
     {
@@ -21,6 +22,5 @@
       "title": "PCGamingWiki",
       "url": "https://www.pcgamingwiki.com/wiki/Ghost_Master:_Resurrection"
     }
-  ],
-  "notes": "If you also own the original Ghost Master, that one has EAX."
+  ]
 }

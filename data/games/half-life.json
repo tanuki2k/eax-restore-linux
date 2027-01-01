@@ -23,7 +23,11 @@
       "store_details": "The original retail release, from before Steam's 2013 update."
     }
   },
-  "eax": { "api": "directsound3d", "versions": ["1.0"] },
+  "eax": {
+    "api": "directsound3d",
+    "versions": ["1.0"],
+    "problem": "A 2013 update removed EAX from the Steam version, but the retail release from before that update still has it."
+  },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",

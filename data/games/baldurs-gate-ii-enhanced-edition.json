@@ -11,7 +11,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the Enhanced Edition, not the classic Baldur's Gate II, and it has no EAX."
+    "problem": "This is the Enhanced Edition, not the classic Baldur's Gate II, and it has no EAX to restore.",
+    "fix": "Baldur's Gate 2 Complete, a separate purchase on GOG, is the original 2000 release that still supports EAX."
   },
   "sources": [
     {
@@ -22,6 +23,5 @@
       "title": "PCGamingWiki: Baldur's Gate II: Enhanced Edition",
       "url": "https://www.pcgamingwiki.com/wiki/Baldur's_Gate_II:_Enhanced_Edition"
     }
-  ],
-  "notes": "Baldur's Gate 2 Complete, a separate purchase on GOG, is the original 2000 release that still supports EAX."
+  ]
 }

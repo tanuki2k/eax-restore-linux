@@ -12,7 +12,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is DICE's 2015 game, not the classic Battlefront from 2004, and it doesn't have EAX."
+    "problem": "This is DICE's 2015 game, not the classic Battlefront from 2004, and it has no EAX to restore.",
+    "fix": "If you also own Star Wars: Battlefront (Classic, 2004), that one supports EAX."
   },
   "sources": [
     {
@@ -23,6 +24,5 @@
       "title": "Steam: STAR WARS Battlefront",
       "url": "https://store.steampowered.com/app/1237980/"
     }
-  ],
-  "notes": "If you also own Star Wars: Battlefront (Classic, 2004), that one has EAX."
+  ]
 }

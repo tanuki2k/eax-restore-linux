@@ -10,11 +10,11 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX."
+    "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX to restore.",
+    "fix": "If you also own the original SiN, that one supports EAX."
   },
   "sources": [
     { "title": "Steam: SiN Reloaded", "url": "https://store.steampowered.com/app/632950/" },
     { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/SiN_Reloaded" }
-  ],
-  "notes": "If you also own the original SiN, that one has EAX."
+  ]
 }

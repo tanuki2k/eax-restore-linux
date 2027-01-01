@@ -1080,8 +1080,8 @@ scan_game_libraries() {
 
     if [ ${#names[@]} -eq 0 ]; then
         print_warning "No games from the game database were found in your Steam, Heroic, Irori, Lutris, Bottles or Faugus libraries."
-        print_note "your games may still have EAX even if the game database doesn't list them" \
-            "yet — choose [M] to type a game's path yourself."
+        print_note "your games may still support EAX even if the game database doesn't list them yet." \
+            "Choose [M] to type a game's path yourself."
         return 1
     fi
 
@@ -1393,7 +1393,10 @@ _gp_status_sections() {
     fi
     # The fix follows the problem, before the settings: the way back for a
     # build the stores sell without EAX, else any steps to take.
-    if [ -n "$any_rollback" ] || [ -n "$all_unsupported" ]; then
+    if [ -n "$all_unsupported" ]; then
+        # Nothing to restore here, only another release that has EAX.
+        _gp_fix_sections "Alternative" "Alternative for"
+    elif [ -n "$any_rollback" ]; then
         # Not once the install is on the build that keeps EAX, as the app's
         # Known issue goes away then.
         [ -n "${ROLLBACK_CONFIRMED:-}" ] || _gp_fix_sections "Restore EAX" "Restore on"

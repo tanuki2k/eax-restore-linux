@@ -9,7 +9,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is DICE's 2017 game, not the classic Battlefront II from 2005, and it doesn't have EAX."
+    "problem": "This is DICE's 2017 game, not the classic Battlefront II from 2005, and it has no EAX to restore.",
+    "fix": "If you also own Star Wars: Battlefront II (Classic, 2005), that one supports EAX."
   },
   "sources": [
     {
@@ -20,6 +21,5 @@
       "title": "Steam: STAR WARS Battlefront II",
       "url": "https://store.steampowered.com/app/1237950/"
     }
-  ],
-  "notes": "If you also own Star Wars: Battlefront II (Classic, 2005), that one has EAX."
+  ]
 }

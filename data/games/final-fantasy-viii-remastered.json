@@ -11,7 +11,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the remaster, not the original Final Fantasy VIII, and it isn't documented as having EAX."
+    "problem": "This is the remaster, not the original Final Fantasy VIII, and it isn't documented as having EAX.",
+    "fix": "If you also own the original Final Fantasy VIII, that one supports EAX."
   },
   "sources": [
     {
@@ -22,6 +23,5 @@
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
     }
-  ],
-  "notes": "If you also own the original Final Fantasy VIII, that one has EAX."
+  ]
 }

@@ -10,7 +10,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the 2017 remake, not the original 1999 Outcast, and it has no EAX."
+    "problem": "This is the 2017 remake, not the original 1999 Outcast, and it has no EAX to restore.",
+    "fix": "The original 1999 Outcast supports EAX."
   },
   "sources": [
     {
@@ -21,6 +22,5 @@
       "title": "PCGamingWiki: Outcast: Second Contact",
       "url": "https://www.pcgamingwiki.com/wiki/Outcast:_Second_Contact"
     }
-  ],
-  "notes": "The original 1999 Outcast supports EAX."
+  ]
 }

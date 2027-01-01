@@ -2670,6 +2670,7 @@ export component App inherits Window {
     in-out property <string> g-box-title;
     in-out property <[CardLine]> g-box-lines;
     in-out property <[CardLine]> g-box-steps;
+    in-out property <[CardLine]> g-box-choices;
     in-out property <string> g-box-extra;
     in-out property <bool> g-box-recheck;
     in-out property <bool> g-box-busy;
@@ -4079,6 +4080,7 @@ export component App inherits Window {
                             box-title: root.g-box-title;
                             box-lines: root.g-box-lines;
                             box-steps: root.g-box-steps;
+                            box-choices: root.g-box-choices;
                             animate-steps: true;
                             box-extra: root.g-box-extra;
                             box-recheck: root.g-box-recheck;

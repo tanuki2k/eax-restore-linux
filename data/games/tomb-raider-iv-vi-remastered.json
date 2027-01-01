@@ -10,7 +10,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX."
+    "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX to restore.",
+    "fix": "If you also own the original Tomb Raider: The Angel of Darkness, that one supports EAX."
   },
   "sources": [
     {
@@ -21,6 +22,5 @@
       "title": "PCGamingWiki",
       "url": "https://www.pcgamingwiki.com/wiki/Tomb_Raider_IV-VI_Remastered"
     }
-  ],
-  "notes": "If you also own the original Tomb Raider: The Angel of Darkness, that one has EAX."
+  ]
 }

@@ -784,7 +784,7 @@ export struct CardLine {
 
 // The status box: a mark, what the game's state is and what to do about it, the actions
 // that could change the answer, and under them the offer of newer builds. Tone: 0 none, 1 ready, 2 catch, 3 warn,
-// 4 blocked.
+// 4 blocked, 5 nothing to restore.
 export component StatusBox inherits Rectangle {
     in property <int> tone;
     in property <string> mark;
@@ -812,7 +812,7 @@ export component StatusBox inherits Rectangle {
     // The game's page: the title and a short line share one row.
     in property <bool> slim;
     property <bool> inline: root.slim && !root.narrow && root.steps.length == 0 && root.extra == "" && root.lines.length < 2;
-    property <color> c: root.tone == 1 ? Theme.teal : root.tone == 2 ? Theme.brass : root.tone == 3 ? Theme.warn : root.tone == 4 ? Theme.red : Theme.mute;
+    property <color> c: root.tone == 1 ? Theme.teal : root.tone == 2 ? Theme.brass : root.tone == 3 ? Theme.warn : root.tone == 4 ? Theme.red : root.tone == 5 ? Theme.blue : Theme.mute;
     // The buttons would squeeze the message, so they go under it. Set by the page: the card's own width depends on
     // what it holds.
     in property <bool> narrow;
@@ -822,7 +822,7 @@ export component StatusBox inherits Rectangle {
     border-radius: 10px;
     border-width: 1px;
     border-color: root.tone == 0 ? Theme.line-strong : root.c.with-alpha(0.4);
-    background: root.tone == 0 ? Theme.panel : root.tone == 1 ? Theme.teal-bg : root.tone == 2 ? Theme.brass-bg : root.c.with-alpha(0.09);
+    background: root.tone == 0 ? Theme.panel : root.tone == 1 ? Theme.teal-bg : root.tone == 2 ? Theme.brass-bg : root.tone == 5 ? Theme.blue-bg : root.c.with-alpha(0.09);
     // Not placed by x, y or width: the layout has to be given the card's width to know how tall wrapped text is.
     lay := VerticalLayout {
         padding-left: 20px;
@@ -949,7 +949,7 @@ export component StatusBox inherits Rectangle {
                     }
                 }
                 if root.extra != "": Text {
-                    text: "Additional steps";
+                    text: root.tone == 5 ? "Alternative" : "Additional steps";
                     color: Theme.mute;
                     font-size: 14px;
                     font-weight: 600;

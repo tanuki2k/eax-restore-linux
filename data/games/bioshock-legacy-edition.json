@@ -14,7 +14,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed (per PCGamingWiki)."
+    "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed.",
+    "fix": "If you also own the original 2007 BioShock, that one supports EAX."
   },
   "sources": [
     { "title": "Steam store page", "url": "https://store.steampowered.com/app/409710/" },
@@ -23,6 +24,5 @@
       "title": "Wikipedia: BioShock: The Collection",
       "url": "https://en.wikipedia.org/wiki/BioShock:_The_Collection"
     }
-  ],
-  "notes": "If you also own the original 2007 BioShock, that one has EAX."
+  ]
 }

@@ -11,7 +11,8 @@
   },
   "eax": {
     "api": "openal",
-    "problem": "This is the Remastered edition, not the classic Thief, and it runs on a new engine that the EAX fix doesn't work with."
+    "problem": "This is the Remastered edition, not the classic Thief, and it runs on a new engine that the EAX fix doesn't work with.",
+    "fix": "If you also own the classic Thief Gold, that one supports EAX."
   },
   "sources": [
     { "title": "Steam store page", "url": "https://store.steampowered.com/app/4200960/" },
@@ -19,6 +20,5 @@
       "title": "PCGamingWiki",
       "url": "https://www.pcgamingwiki.com/wiki/Thief:_The_Dark_Project_Remastered"
     }
-  ],
-  "notes": "If you also own the classic Thief Gold, that one has EAX."
+  ]
 }

@@ -9,11 +9,11 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the remaster, not the original MDK2, and it has no EAX."
+    "problem": "This is the remaster, not the original MDK2, and it has no EAX to restore.",
+    "fix": "If you also own the original MDK2, that one supports EAX."
   },
   "sources": [
     { "title": "Steam: MDK2 HD", "url": "https://store.steampowered.com/app/213350/" },
     { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/MDK2_HD" }
-  ],
-  "notes": "If you also own the original MDK2, that one has EAX."
+  ]
 }

@@ -9,7 +9,8 @@
   },
   "eax": {
     "api": "openal",
-    "problem": "This is the HD remake, not the original Serious Sam: The First Encounter, and it has no EAX."
+    "problem": "This is the HD remake, not the original Serious Sam: The First Encounter, and it has no EAX to restore.",
+    "fix": "If you also own the original Serious Sam: The First Encounter, that one supports EAX."
   },
   "sources": [
     {
@@ -20,6 +21,5 @@
       "title": "PCGamingWiki",
       "url": "https://www.pcgamingwiki.com/wiki/Serious_Sam_HD:_The_First_Encounter"
     }
-  ],
-  "notes": "If you also own the original Serious Sam: The First Encounter, that one has EAX."
+  ]
 }

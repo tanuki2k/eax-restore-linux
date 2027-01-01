@@ -17,7 +17,7 @@
       "id": 1421404581,
       "rollback_builds": ["52315880824487880", "50045579929191972"],
       "rollback_version": "1.0b · 2019-05-29",
-      "rollback_steps": "Only Heroic and Irori can switch a GOG game to an older version, so install KOTOR II through one of them.\nIf you can download version 1.0b · 2019-05-29 yourself, you can install that in your current launcher instead.",
+      "rollback_steps": "Install the game through Heroic or Irori.\nOr download version 1.0b · 2019-05-29 yourself and add it to your launcher.",
       "rollback_steps_by_launcher": {
         "heroic": "In Heroic, click the game in your Library.\nOpen the three-dot menu and choose Modify Installation.\nOn the Game Version tab, tick \"Keep the game at specific version\".\nChoose Version 1.0b - 29/05/2019, click Apply and wait for the download to finish.",
         "irori": "In Irori, click the game in your Library.\nClick the arrow beside Play, then Manage install and Modify installation.\nUnder More options, tick \"Stay on a specific version\".\nChoose 1.0b · 2019-05-29. Three versions are called 1.0b, so check the date.\nClick Save changes, then wait for the download to finish."

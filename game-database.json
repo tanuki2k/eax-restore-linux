@@ -559,17 +559,18 @@
         "steam": {
           "id": 257350,
           "compatibility": "unsupported",
-          "problem": "This is the Enhanced Edition, not the classic Baldur's Gate II, and it has no EAX."
+          "problem": "This is the Enhanced Edition, not the classic Baldur's Gate II, and it has no EAX to restore."
         },
         "gog": {
           "id": 1207666373,
           "compatibility": "unsupported",
-          "problem": "This is the Enhanced Edition, not the classic Baldur's Gate II, and it has no EAX."
+          "problem": "This is the Enhanced Edition, not the classic Baldur's Gate II, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the Enhanced Edition, not the classic Baldur's Gate II, and it has no EAX.",
+        "problem": "This is the Enhanced Edition, not the classic Baldur's Gate II, and it has no EAX to restore.",
+        "fix": "Baldur's Gate 2 Complete, a separate purchase on GOG, is the original 2000 release that still supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -581,8 +582,7 @@
           "title": "PCGamingWiki: Baldur's Gate II: Enhanced Edition",
           "url": "https://www.pcgamingwiki.com/wiki/Baldur's_Gate_II:_Enhanced_Edition"
         }
-      ],
-      "notes": "Baldur's Gate 2 Complete, a separate purchase on GOG, is the original 2000 release that still supports EAX."
+      ]
     },
     {
       "id": "baldurs-gate-enhanced-edition",
@@ -595,17 +595,18 @@
         "steam": {
           "id": 228280,
           "compatibility": "unsupported",
-          "problem": "This is the Enhanced Edition, not the classic Baldur's Gate, and it has no EAX."
+          "problem": "This is the Enhanced Edition, not the classic Baldur's Gate, and it has no EAX to restore."
         },
         "gog": {
           "id": 1207666353,
           "compatibility": "unsupported",
-          "problem": "This is the Enhanced Edition, not the classic Baldur's Gate, and it has no EAX."
+          "problem": "This is the Enhanced Edition, not the classic Baldur's Gate, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the Enhanced Edition, not the classic Baldur's Gate, and it has no EAX.",
+        "problem": "This is the Enhanced Edition, not the classic Baldur's Gate, and it has no EAX to restore.",
+        "fix": "Baldur's Gate: The Original Saga, a separate purchase on GOG, is the original 1998 release that still supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -617,8 +618,7 @@
           "title": "PCGamingWiki: Baldur's Gate: Enhanced Edition",
           "url": "https://www.pcgamingwiki.com/wiki/Baldur's_Gate:_Enhanced_Edition"
         }
-      ],
-      "notes": "Baldur's Gate: The Original Saga, a separate purchase on GOG, is the original 1998 release that still supports EAX."
+      ]
     },
     {
       "id": "baldurs-gate-the-original-saga",
@@ -915,18 +915,19 @@
           "id": 409710,
           "store_details": "Steam also gives you the original 2007 BioShock with this purchase (per PCGamingWiki).",
           "compatibility": "unsupported",
-          "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed (per PCGamingWiki)."
+          "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed."
         },
         "gog": {
           "id": 1269268081,
           "store_details": "GOG sells it as BioShock Remastered.",
           "compatibility": "unsupported",
-          "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed (per PCGamingWiki)."
+          "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed (per PCGamingWiki).",
+        "problem": "This is the remaster, not the 2007 BioShock, and its EAX and reverb have been removed.",
+        "fix": "If you also own the original 2007 BioShock, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -942,8 +943,7 @@
           "title": "Wikipedia: BioShock: The Collection",
           "url": "https://en.wikipedia.org/wiki/BioShock:_The_Collection"
         }
-      ],
-      "notes": "If you also own the original 2007 BioShock, that one has EAX."
+      ]
     },
     {
       "id": "blade-of-darkness",
@@ -2180,12 +2180,13 @@
         "steam": {
           "id": 2536520,
           "compatibility": "unsupported",
-          "problem": "This is the remaster, not the original Diablo II, and it has no EAX."
+          "problem": "This is the remaster, not the original Diablo II, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the remaster, not the original Diablo II, and it has no EAX.",
+        "problem": "This is the remaster, not the original Diablo II, and it has no EAX to restore.",
+        "fix": "If you also own the original Diablo II, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -2197,8 +2198,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Diablo_II:_Resurrected"
         }
-      ],
-      "notes": "If you also own the original Diablo II, that one has EAX."
+      ]
     },
     {
       "id": "doom-3",
@@ -2333,17 +2333,18 @@
         "steam": {
           "id": 208200,
           "compatibility": "unsupported",
-          "problem": "This is the 2012 BFG Edition, not the classic DOOM 3, and it has no EAX."
+          "problem": "This is the 2012 BFG Edition, not the classic DOOM 3, and it has no EAX to restore."
         },
         "gog": {
           "id": 1135892318,
           "compatibility": "unsupported",
-          "problem": "This is the 2012 BFG Edition, not the classic DOOM 3, and it has no EAX."
+          "problem": "This is the 2012 BFG Edition, not the classic DOOM 3, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "openal",
-        "problem": "This is the 2012 BFG Edition, not the classic DOOM 3, and it has no EAX.",
+        "problem": "This is the 2012 BFG Edition, not the classic DOOM 3, and it has no EAX to restore.",
+        "fix": "If you also own the classic DOOM 3, that one supports EAX. It comes with the same purchase.",
         "status": "not_implemented"
       },
       "sources": [
@@ -2351,8 +2352,7 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ],
-      "notes": "If you also own the classic DOOM 3, that one has EAX. It comes with the same purchase."
+      ]
     },
     {
       "id": "dreamfall-the-longest-journey",
@@ -3424,6 +3424,7 @@
       "eax": {
         "api": "directsound3d",
         "problem": "This is the remaster, not the original Final Fantasy VIII, and it isn't documented as having EAX.",
+        "fix": "If you also own the original Final Fantasy VIII, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -3435,8 +3436,7 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ],
-      "notes": "If you also own the original Final Fantasy VIII, that one has EAX."
+      ]
     },
     {
       "id": "freedom-fighters",
@@ -3775,12 +3775,13 @@
         "steam": {
           "id": 2523720,
           "compatibility": "unsupported",
-          "problem": "This is the 2025 remaster, not the original Gears of War, and it has no EAX."
+          "problem": "This is the 2025 remaster, not the original Gears of War, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2025 remaster, not the original Gears of War, and it has no EAX.",
+        "problem": "This is the 2025 remaster, not the original Gears of War, and it has no EAX to restore.",
+        "fix": "If you also own the original Gears of War, it's a separate purchase, 'Gears of War', and that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -3792,8 +3793,7 @@
           "title": "PCGamingWiki: Gears of War: Reloaded",
           "url": "https://www.pcgamingwiki.com/wiki/Gears_of_War:_Reloaded"
         }
-      ],
-      "notes": "If you also own the original Gears of War, it's a separate purchase, 'Gears of War', and that one has EAX."
+      ]
     },
     {
       "id": "ghost-master",
@@ -3838,17 +3838,18 @@
         "steam": {
           "id": 3289090,
           "compatibility": "unsupported",
-          "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX."
+          "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX to restore."
         },
         "gog": {
           "id": 1862870011,
           "compatibility": "unsupported",
-          "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX."
+          "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX.",
+        "problem": "This is the 2026 remake, not the original Ghost Master, and it has no EAX to restore.",
+        "fix": "If you also own the original Ghost Master, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -3860,8 +3861,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Ghost_Master:_Resurrection"
         }
-      ],
-      "notes": "If you also own the original Ghost Master, that one has EAX."
+      ]
     },
     {
       "id": "giants-citizen-kabuto",
@@ -3942,17 +3942,18 @@
         "steam": {
           "id": 1297900,
           "compatibility": "unsupported",
-          "problem": "This is the 2026 remake, not the original Gothic, and it has no EAX."
+          "problem": "This is the 2026 remake, not the original Gothic, and it has no EAX to restore."
         },
         "gog": {
           "id": 1537831577,
           "compatibility": "unsupported",
-          "problem": "This is the 2026 remake, not the original Gothic, and it has no EAX."
+          "problem": "This is the 2026 remake, not the original Gothic, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2026 remake, not the original Gothic, and it has no EAX.",
+        "problem": "This is the 2026 remake, not the original Gothic, and it has no EAX to restore.",
+        "fix": "If you also own the original Gothic, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -3964,8 +3965,7 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ],
-      "notes": "If you also own the original Gothic, that one has EAX."
+      ]
     },
     {
       "id": "gothic-ii-gold-edition",
@@ -4068,12 +4068,13 @@
         "steam": {
           "id": 1547000,
           "compatibility": "unsupported",
-          "problem": "This is the Definitive Edition, not the original Grand Theft Auto: San Andreas, and it has no EAX."
+          "problem": "This is the Definitive Edition, not the original Grand Theft Auto: San Andreas, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the Definitive Edition, not the original Grand Theft Auto: San Andreas, and it has no EAX.",
+        "problem": "This is the Definitive Edition, not the original Grand Theft Auto: San Andreas, and it has no EAX to restore.",
+        "fix": "If you also own the original Grand Theft Auto: San Andreas, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -4085,8 +4086,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Grand_Theft_Auto:_San_Andreas_–_The_Definitive_Edition"
         }
-      ],
-      "notes": "If you also own the original Grand Theft Auto: San Andreas, that one has EAX."
+      ]
     },
     {
       "id": "half-life",
@@ -4116,6 +4116,7 @@
         "versions": [
           "1.0"
         ],
+        "problem": "A 2013 update removed EAX from the Steam version, but the retail release from before that update still has it.",
         "status": "removed_by_patch"
       },
       "sources": [
@@ -4130,7 +4131,8 @@
       ],
       "non_store": {
         "compatibility": "verified",
-        "store_details": "The original retail release, from before Steam's 2013 update."
+        "store_details": "The original retail release, from before Steam's 2013 update.",
+        "problem": "A 2013 update removed EAX from the Steam version, but the retail release from before that update still has it."
       }
     },
     {
@@ -4209,12 +4211,13 @@
         "steam": {
           "id": 2806050,
           "compatibility": "unsupported",
-          "problem": "This is the 2026 remake, not the original Halo: Combat Evolved, and it has no EAX."
+          "problem": "This is the 2026 remake, not the original Halo: Combat Evolved, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2026 remake, not the original Halo: Combat Evolved, and it has no EAX.",
+        "problem": "This is the 2026 remake, not the original Halo: Combat Evolved, and it has no EAX to restore.",
+        "fix": "If you also own the original Halo: Combat Evolved, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -4226,8 +4229,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Halo:_Campaign_Evolved"
         }
-      ],
-      "notes": "If you also own the original Halo: Combat Evolved, that one has EAX."
+      ]
     },
     {
       "id": "halo-combat-evolved",
@@ -4274,12 +4276,13 @@
         "steam": {
           "id": 976730,
           "compatibility": "unsupported",
-          "problem": "The Master Chief Collection has no EAX."
+          "problem": "The Master Chief Collection has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "The Master Chief Collection has no EAX.",
+        "problem": "The Master Chief Collection has no EAX to restore.",
+        "fix": "If you also own the original Halo: Combat Evolved, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -4291,8 +4294,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Halo:_The_Master_Chief_Collection"
         }
-      ],
-      "notes": "If you also own the original Halo: Combat Evolved, that one has EAX."
+      ]
     },
     {
       "id": "hellgate-london",
@@ -4844,17 +4846,18 @@
         "steam": {
           "id": 321800,
           "compatibility": "unsupported",
-          "problem": "This is the Enhanced Edition, not the classic Icewind Dale, and it has no EAX."
+          "problem": "This is the Enhanced Edition, not the classic Icewind Dale, and it has no EAX to restore."
         },
         "gog": {
           "id": 1207666683,
           "compatibility": "unsupported",
-          "problem": "This is the Enhanced Edition, not the classic Icewind Dale, and it has no EAX."
+          "problem": "This is the Enhanced Edition, not the classic Icewind Dale, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the Enhanced Edition, not the classic Icewind Dale, and it has no EAX.",
+        "problem": "This is the Enhanced Edition, not the classic Icewind Dale, and it has no EAX to restore.",
+        "fix": "If you also own the classic Icewind Dale, it's a separate GOG purchase, 'Icewind Dale Complete', and that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -4866,8 +4869,7 @@
           "title": "PCGamingWiki: Icewind Dale: Enhanced Edition",
           "url": "https://www.pcgamingwiki.com/wiki/Icewind_Dale:_Enhanced_Edition"
         }
-      ],
-      "notes": "If you also own the classic Icewind Dale, it's a separate GOG purchase, 'Icewind Dale Complete', and that one has EAX."
+      ]
     },
     {
       "id": "il-2-sturmovik-1946",
@@ -5160,17 +5162,18 @@
         "steam": {
           "id": 1030840,
           "compatibility": "unsupported",
-          "problem": "This is the 2020 remake, not the original 2002 Mafia, and it has no EAX."
+          "problem": "This is the 2020 remake, not the original 2002 Mafia, and it has no EAX to restore."
         },
         "gog": {
           "id": 1993581340,
           "compatibility": "unsupported",
-          "problem": "This is the 2020 remake, not the original 2002 Mafia, and it has no EAX."
+          "problem": "This is the 2020 remake, not the original 2002 Mafia, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2020 remake, not the original 2002 Mafia, and it has no EAX.",
+        "problem": "This is the 2020 remake, not the original 2002 Mafia, and it has no EAX to restore.",
+        "fix": "The original 2002 Mafia, sold on GOG as 'Mafia Classic', supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -5182,8 +5185,7 @@
           "title": "PCGamingWiki: Mafia: Definitive Edition",
           "url": "https://www.pcgamingwiki.com/wiki/Mafia:_Definitive_Edition"
         }
-      ],
-      "notes": "The original 2002 Mafia, sold on GOG as 'Mafia Classic', supports EAX."
+      ]
     },
     {
       "id": "manhunt",
@@ -5298,12 +5300,13 @@
         "steam": {
           "id": 213350,
           "compatibility": "unsupported",
-          "problem": "This is the remaster, not the original MDK2, and it has no EAX."
+          "problem": "This is the remaster, not the original MDK2, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the remaster, not the original MDK2, and it has no EAX.",
+        "problem": "This is the remaster, not the original MDK2, and it has no EAX to restore.",
+        "fix": "If you also own the original MDK2, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -5315,8 +5318,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/MDK2_HD"
         }
-      ],
-      "notes": "If you also own the original MDK2, that one has EAX."
+      ]
     },
     {
       "id": "medal-of-honor-allied-assault",
@@ -5653,17 +5655,18 @@
         "steam": {
           "id": 2738630,
           "compatibility": "unsupported",
-          "problem": "This is the 2025 Enhanced Edition, not the classic Neverwinter Nights 2, and it has no EAX."
+          "problem": "This is the 2025 Enhanced Edition, not the classic Neverwinter Nights 2, and it has no EAX to restore."
         },
         "gog": {
           "id": 1993442013,
           "compatibility": "unsupported",
-          "problem": "This is the 2025 Enhanced Edition, not the classic Neverwinter Nights 2, and it has no EAX."
+          "problem": "This is the 2025 Enhanced Edition, not the classic Neverwinter Nights 2, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2025 Enhanced Edition, not the classic Neverwinter Nights 2, and it has no EAX.",
+        "problem": "This is the 2025 Enhanced Edition, not the classic Neverwinter Nights 2, and it has no EAX to restore.",
+        "fix": "GOG still sells the classic edition of Neverwinter Nights 2, which supports EAX, as Neverwinter Nights 2 Complete.",
         "status": "not_implemented"
       },
       "sources": [
@@ -5675,8 +5678,7 @@
           "title": "PCGamingWiki: Neverwinter Nights 2: Enhanced Edition",
           "url": "https://www.pcgamingwiki.com/wiki/Neverwinter_Nights_2:_Enhanced_Edition"
         }
-      ],
-      "notes": "GOG still sells the classic edition of Neverwinter Nights 2, which supports EAX, as Neverwinter Nights 2 Complete."
+      ]
     },
     {
       "id": "neverwinter-nights-diamond",
@@ -5857,17 +5859,18 @@
         "steam": {
           "id": 704450,
           "compatibility": "unsupported",
-          "problem": "This is the Enhanced Edition, not the classic Neverwinter Nights, and it has no EAX."
+          "problem": "This is the Enhanced Edition, not the classic Neverwinter Nights, and it has no EAX to restore."
         },
         "gog": {
           "id": 1097893768,
           "compatibility": "unsupported",
-          "problem": "This is the Enhanced Edition, not the classic Neverwinter Nights, and it has no EAX."
+          "problem": "This is the Enhanced Edition, not the classic Neverwinter Nights, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the Enhanced Edition, not the classic Neverwinter Nights, and it has no EAX.",
+        "problem": "This is the Enhanced Edition, not the classic Neverwinter Nights, and it has no EAX to restore.",
+        "fix": "If you also own the classic Neverwinter Nights, it's a separate GOG purchase, 'Neverwinter Nights Diamond', and that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -5875,8 +5878,7 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ],
-      "notes": "If you also own the classic Neverwinter Nights, it's a separate GOG purchase, 'Neverwinter Nights Diamond', and that one has EAX."
+      ]
     },
     {
       "id": "outcast-second-contact",
@@ -5888,17 +5890,18 @@
         "steam": {
           "id": 618970,
           "compatibility": "unsupported",
-          "problem": "This is the 2017 remake, not the original 1999 Outcast, and it has no EAX."
+          "problem": "This is the 2017 remake, not the original 1999 Outcast, and it has no EAX to restore."
         },
         "gog": {
           "id": 2109390794,
           "compatibility": "unsupported",
-          "problem": "This is the 2017 remake, not the original 1999 Outcast, and it has no EAX."
+          "problem": "This is the 2017 remake, not the original 1999 Outcast, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2017 remake, not the original 1999 Outcast, and it has no EAX.",
+        "problem": "This is the 2017 remake, not the original 1999 Outcast, and it has no EAX to restore.",
+        "fix": "The original 1999 Outcast supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -5910,8 +5913,7 @@
           "title": "PCGamingWiki: Outcast: Second Contact",
           "url": "https://www.pcgamingwiki.com/wiki/Outcast:_Second_Contact"
         }
-      ],
-      "notes": "The original 1999 Outcast supports EAX."
+      ]
     },
     {
       "id": "outcast-1-1",
@@ -5923,17 +5925,18 @@
         "steam": {
           "id": 336610,
           "compatibility": "unsupported",
-          "problem": "This is the 2014 Outcast 1.1, not the original 1999 Outcast, and it has no EAX."
+          "problem": "This is the 2014 Outcast 1.1, not the original 1999 Outcast, and it has no EAX to restore."
         },
         "gog": {
           "id": 1207658853,
           "compatibility": "unsupported",
-          "problem": "This is the 2014 Outcast 1.1, not the original 1999 Outcast, and it has no EAX."
+          "problem": "This is the 2014 Outcast 1.1, not the original 1999 Outcast, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2014 Outcast 1.1, not the original 1999 Outcast, and it has no EAX.",
+        "problem": "This is the 2014 Outcast 1.1, not the original 1999 Outcast, and it has no EAX to restore.",
+        "fix": "The original 1999 Outcast supports EAX, and GOG includes it as a separate download among the extras.",
         "status": "not_implemented"
       },
       "sources": [
@@ -5945,8 +5948,7 @@
           "title": "PCGamingWiki: Outcast 1.1",
           "url": "https://www.pcgamingwiki.com/wiki/Outcast_1.1"
         }
-      ],
-      "notes": "The original 1999 Outcast supports EAX, and GOG includes it as a separate download among the extras."
+      ]
     },
     {
       "id": "painkiller-gold-edition",
@@ -5987,12 +5989,13 @@
         "steam": {
           "id": 214870,
           "compatibility": "unsupported",
-          "problem": "This is the 2012 remake, not the original Painkiller, and it has no EAX."
+          "problem": "This is the 2012 remake, not the original Painkiller, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2012 remake, not the original Painkiller, and it has no EAX.",
+        "problem": "This is the 2012 remake, not the original Painkiller, and it has no EAX to restore.",
+        "fix": "If you also own Painkiller: Gold Edition, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -6004,8 +6007,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Painkiller:_Hell_%26_Damnation"
         }
-      ],
-      "notes": "If you also own Painkiller: Gold Edition, that one has EAX."
+      ]
     },
     {
       "id": "painkiller-overdose",
@@ -6175,17 +6177,18 @@
         "steam": {
           "id": 466300,
           "compatibility": "unsupported",
-          "problem": "This is the Enhanced Edition, not the original Planescape: Torment, and it has no EAX."
+          "problem": "This is the Enhanced Edition, not the original Planescape: Torment, and it has no EAX to restore."
         },
         "gog": {
           "id": 1203613131,
           "compatibility": "unsupported",
-          "problem": "This is the Enhanced Edition, not the original Planescape: Torment, and it has no EAX."
+          "problem": "This is the Enhanced Edition, not the original Planescape: Torment, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the Enhanced Edition, not the original Planescape: Torment, and it has no EAX.",
+        "problem": "This is the Enhanced Edition, not the original Planescape: Torment, and it has no EAX to restore.",
+        "fix": "If you still own the original 1999 Planescape: Torment, which GOG stopped selling on its own in April 2017, that one still supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -6197,8 +6200,7 @@
           "title": "PCGamingWiki: Planescape: Torment Enhanced Edition",
           "url": "https://www.pcgamingwiki.com/wiki/Planescape:_Torment_Enhanced_Edition"
         }
-      ],
-      "notes": "If you still own the original 1999 Planescape: Torment, which GOG stopped selling on its own in April 2017, that one still supports EAX."
+      ]
     },
     {
       "id": "populous-the-beginning",
@@ -7041,12 +7043,13 @@
         "steam": {
           "id": 883710,
           "compatibility": "unsupported",
-          "problem": "This is the 2019 remake, not the original Resident Evil 2, and it has no EAX."
+          "problem": "This is the 2019 remake, not the original Resident Evil 2, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2019 remake, not the original Resident Evil 2, and it has no EAX.",
+        "problem": "This is the 2019 remake, not the original Resident Evil 2, and it has no EAX to restore.",
+        "fix": "If you also own the original Resident Evil 2, it's a separate GOG purchase, 'Resident Evil 2', and that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -7058,8 +7061,7 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ],
-      "notes": "If you also own the original Resident Evil 2, it's a separate GOG purchase, 'Resident Evil 2', and that one has EAX."
+      ]
     },
     {
       "id": "revenant",
@@ -7148,7 +7150,6 @@
           "2.0"
         ],
         "problem": "Rune Classic has a broken implementation of OpenAL and lacks environmental reverb (EFX), occlusion, and proper positional sound tracking. ",
-        "fix": "Further investigation is required to see how community patches could fix this and how to incorporate them into the script.",
         "status": "removed_by_patch"
       },
       "sources": [
@@ -7581,12 +7582,13 @@
         "steam": {
           "id": 41000,
           "compatibility": "unsupported",
-          "problem": "This is the HD remake, not the original Serious Sam: The First Encounter, and it has no EAX."
+          "problem": "This is the HD remake, not the original Serious Sam: The First Encounter, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "openal",
-        "problem": "This is the HD remake, not the original Serious Sam: The First Encounter, and it has no EAX.",
+        "problem": "This is the HD remake, not the original Serious Sam: The First Encounter, and it has no EAX to restore.",
+        "fix": "If you also own the original Serious Sam: The First Encounter, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -7598,8 +7600,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Serious_Sam_HD:_The_First_Encounter"
         }
-      ],
-      "notes": "If you also own the original Serious Sam: The First Encounter, that one has EAX."
+      ]
     },
     {
       "id": "serious-sam-hd-the-second-encounter",
@@ -7611,12 +7612,13 @@
         "steam": {
           "id": 41014,
           "compatibility": "unsupported",
-          "problem": "This is the HD remake, not the original Serious Sam: The Second Encounter, and it has no EAX."
+          "problem": "This is the HD remake, not the original Serious Sam: The Second Encounter, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "openal",
-        "problem": "This is the HD remake, not the original Serious Sam: The Second Encounter, and it has no EAX.",
+        "problem": "This is the HD remake, not the original Serious Sam: The Second Encounter, and it has no EAX to restore.",
+        "fix": "If you also own the original Serious Sam: The Second Encounter, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -7628,8 +7630,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Serious_Sam_HD:_The_Second_Encounter"
         }
-      ],
-      "notes": "If you also own the original Serious Sam: The Second Encounter, that one has EAX."
+      ]
     },
     {
       "id": "shadow-ops-red-mercury",
@@ -7878,17 +7879,18 @@
         "steam": {
           "id": 632950,
           "compatibility": "unsupported",
-          "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX."
+          "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX to restore."
         },
         "gog": {
           "id": 1627068096,
           "compatibility": "unsupported",
-          "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX."
+          "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX.",
+        "problem": "This is the 2026 remaster, not the original SiN, and it has no EAX to restore.",
+        "fix": "If you also own the original SiN, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -7900,8 +7902,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/SiN_Reloaded"
         }
-      ],
-      "notes": "If you also own the original SiN, that one has EAX."
+      ]
     },
     {
       "id": "sniper-art-of-victory",
@@ -7994,7 +7995,7 @@
           "url": "https://www.pcgamingwiki.com/wiki/Soldier_of_Fortune_II:_Double_Helix"
         }
       ],
-      "notes": "Only single-player has EAX. Multiplayer (SoF2MP.exe) has none."
+      "notes": "Only single-player supports EAX. Multiplayer (SoF2MP.exe) has none."
     },
     {
       "id": "soldier-of-fortune-platinum-edition",
@@ -8865,12 +8866,13 @@
           "id": 1237980,
           "store_details": "Steam sells this as the Ultimate Edition, which includes the Deluxe Edition and the Season Pass.",
           "compatibility": "unsupported",
-          "problem": "This is DICE's 2015 game, not the classic Battlefront from 2004, and it doesn't have EAX."
+          "problem": "This is DICE's 2015 game, not the classic Battlefront from 2004, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is DICE's 2015 game, not the classic Battlefront from 2004, and it doesn't have EAX.",
+        "problem": "This is DICE's 2015 game, not the classic Battlefront from 2004, and it has no EAX to restore.",
+        "fix": "If you also own Star Wars: Battlefront (Classic, 2004), that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -8882,8 +8884,7 @@
           "title": "Steam: STAR WARS Battlefront",
           "url": "https://store.steampowered.com/app/1237980/"
         }
-      ],
-      "notes": "If you also own Star Wars: Battlefront (Classic, 2004), that one has EAX."
+      ]
     },
     {
       "id": "star-wars-battlefront-classic-2004",
@@ -8931,12 +8932,13 @@
         "steam": {
           "id": 2446550,
           "compatibility": "unsupported",
-          "problem": "This is Aspyr's 2024 collection, not the original 2004 and 2005 Battlefront games, and it has no EAX."
+          "problem": "This is Aspyr's 2024 collection, not the original 2004 and 2005 Battlefront games, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is Aspyr's 2024 collection, not the original 2004 and 2005 Battlefront games, and it has no EAX.",
+        "problem": "This is Aspyr's 2024 collection, not the original 2004 and 2005 Battlefront games, and it has no EAX to restore.",
+        "fix": "If you also own Star Wars: Battlefront (Classic, 2004) or Star Wars: Battlefront II (Classic, 2005), those support EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -8948,8 +8950,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Star_Wars:_Battlefront_Classic_Collection"
         }
-      ],
-      "notes": "If you also own Star Wars: Battlefront (Classic, 2004) or Star Wars: Battlefront II (Classic, 2005), those have EAX."
+      ]
     },
     {
       "id": "star-wars-battlefront-ii",
@@ -8962,12 +8963,13 @@
           "id": 1237950,
           "store_details": "Steam sells this as the Celebration Edition.",
           "compatibility": "unsupported",
-          "problem": "This is DICE's 2017 game, not the classic Battlefront II from 2005, and it doesn't have EAX."
+          "problem": "This is DICE's 2017 game, not the classic Battlefront II from 2005, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is DICE's 2017 game, not the classic Battlefront II from 2005, and it doesn't have EAX.",
+        "problem": "This is DICE's 2017 game, not the classic Battlefront II from 2005, and it has no EAX to restore.",
+        "fix": "If you also own Star Wars: Battlefront II (Classic, 2005), that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -8979,8 +8981,7 @@
           "title": "Steam: STAR WARS Battlefront II",
           "url": "https://store.steampowered.com/app/1237950/"
         }
-      ],
-      "notes": "If you also own Star Wars: Battlefront II (Classic, 2005), that one has EAX."
+      ]
     },
     {
       "id": "star-wars-battlefront-ii-classic-2005",
@@ -9134,7 +9135,7 @@
             "50045579929191972"
           ],
           "rollback_version": "1.0b · 2019-05-29",
-          "rollback_steps": "Only Heroic and Irori can switch a GOG game to an older version, so install KOTOR II through one of them.\nIf you can download version 1.0b · 2019-05-29 yourself, you can install that in your current launcher instead.",
+          "rollback_steps": "Install the game through Heroic or Irori.\nOr download version 1.0b · 2019-05-29 yourself and add it to your launcher.",
           "rollback_steps_by_launcher": {
             "heroic": "In Heroic, click the game in your Library.\nOpen the three-dot menu and choose Modify Installation.\nOn the Game Version tab, tick \"Keep the game at specific version\".\nChoose Version 1.0b - 29/05/2019, click Apply and wait for the download to finish.",
             "irori": "In Irori, click the game in your Library.\nClick the arrow beside Play, then Manage install and Modify installation.\nUnder More options, tick \"Stay on a specific version\".\nChoose 1.0b · 2019-05-29. Three versions are called 1.0b, so check the date.\nClick Save changes, then wait for the download to finish."
@@ -9378,12 +9379,13 @@
         "steam": {
           "id": 2140020,
           "compatibility": "unsupported",
-          "problem": "This is the 2023 remaster, not the original Stronghold, and it has no EAX."
+          "problem": "This is the 2023 remaster, not the original Stronghold, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2023 remaster, not the original Stronghold, and it has no EAX.",
+        "problem": "This is the 2023 remaster, not the original Stronghold, and it has no EAX to restore.",
+        "fix": "If you also own the original Stronghold, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -9395,8 +9397,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Stronghold:_Definitive_Edition"
         }
-      ],
-      "notes": "If you also own the original Stronghold, that one has EAX."
+      ]
     },
     {
       "id": "stubbs-the-zombie-in-rebel-without-a-pulse",
@@ -9639,17 +9640,18 @@
         "steam": {
           "id": 866570,
           "compatibility": "unsupported",
-          "problem": "This is the 25th Anniversary Remaster, not the classic System Shock 2, and it has no EAX."
+          "problem": "This is the 25th Anniversary Remaster, not the classic System Shock 2, and it has no EAX to restore."
         },
         "gog": {
           "id": 1448370350,
           "compatibility": "unsupported",
-          "problem": "This is the 25th Anniversary Remaster, not the classic System Shock 2, and it has no EAX."
+          "problem": "This is the 25th Anniversary Remaster, not the classic System Shock 2, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 25th Anniversary Remaster, not the classic System Shock 2, and it has no EAX.",
+        "problem": "This is the 25th Anniversary Remaster, not the classic System Shock 2, and it has no EAX to restore.",
+        "fix": "If you also own the classic 1999 System Shock 2, that one supports EAX. It's no longer sold, but existing owners keep it.",
         "status": "not_implemented"
       },
       "sources": [
@@ -9661,8 +9663,7 @@
           "title": "PCGamingWiki: System Shock 2: 25th Anniversary Remaster",
           "url": "https://www.pcgamingwiki.com/wiki/System_Shock_2:_25th_Anniversary_Remaster"
         }
-      ],
-      "notes": "If you also own the classic 1999 System Shock 2, that one has EAX. It's no longer sold, but existing owners keep it."
+      ]
     },
     {
       "id": "the-chronicles-of-riddick-assault-on-dark-athena",
@@ -10248,6 +10249,7 @@
       "eax": {
         "api": "openal",
         "problem": "This is the Remastered edition, not the classic Thief, and it runs on a new engine that the EAX fix doesn't work with.",
+        "fix": "If you also own the classic Thief Gold, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -10259,8 +10261,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Thief:_The_Dark_Project_Remastered"
         }
-      ],
-      "notes": "If you also own the classic Thief Gold, that one has EAX."
+      ]
     },
     {
       "id": "timeshift",
@@ -10908,17 +10909,18 @@
         "steam": {
           "id": 2525380,
           "compatibility": "unsupported",
-          "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX."
+          "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX to restore."
         },
         "gog": {
           "id": 1288534304,
           "compatibility": "unsupported",
-          "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX."
+          "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX.",
+        "problem": "This is the 2025 remaster, not the original Tomb Raider IV, V and VI, and it has no EAX to restore.",
+        "fix": "If you also own the original Tomb Raider: The Angel of Darkness, that one supports EAX.",
         "status": "not_implemented"
       },
       "sources": [
@@ -10930,8 +10932,7 @@
           "title": "PCGamingWiki",
           "url": "https://www.pcgamingwiki.com/wiki/Tomb_Raider_IV-VI_Remastered"
         }
-      ],
-      "notes": "If you also own the original Tomb Raider: The Angel of Darkness, that one has EAX."
+      ]
     },
     {
       "id": "tomb-raider-the-angel-of-darkness",
@@ -11958,17 +11959,17 @@
         "steam": {
           "id": 3556750,
           "compatibility": "unsupported",
-          "problem": "This is the 2025 remaster, not the original Warhammer 40,000: Dawn of War, and it has no EAX."
+          "problem": "This is the 2025 remaster, not the original Warhammer 40,000: Dawn of War, and it has no EAX to restore."
         },
         "gog": {
           "id": 1296823600,
           "compatibility": "unsupported",
-          "problem": "This is the 2025 remaster, not the original Warhammer 40,000: Dawn of War, and it has no EAX."
+          "problem": "This is the 2025 remaster, not the original Warhammer 40,000: Dawn of War, and it has no EAX to restore."
         }
       },
       "eax": {
         "api": "directsound3d",
-        "problem": "This is the 2025 remaster, not the original Warhammer 40,000: Dawn of War, and it has no EAX.",
+        "problem": "This is the 2025 remaster, not the original Warhammer 40,000: Dawn of War, and it has no EAX to restore.",
         "status": "not_implemented"
       },
       "sources": [

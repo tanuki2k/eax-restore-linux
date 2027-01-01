@@ -9,7 +9,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the remaster, not the original Diablo II, and it has no EAX."
+    "problem": "This is the remaster, not the original Diablo II, and it has no EAX to restore.",
+    "fix": "If you also own the original Diablo II, that one supports EAX."
   },
   "sources": [
     {
@@ -17,6 +18,5 @@
       "url": "https://store.steampowered.com/app/2536520/"
     },
     { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Diablo_II:_Resurrected" }
-  ],
-  "notes": "If you also own the original Diablo II, that one has EAX."
+  ]
 }

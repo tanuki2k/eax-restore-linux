@@ -83,7 +83,8 @@ for what belongs in which field):
 - A game that isn't itself an Enhanced Edition, remaster or remake never
   mentions one (or a same-named remake on another store) in any field, not even
   "not the Enhanced Edition" — the user is looking at the classic. Only an
-  EE/remaster entry's `notes` may point back to the classic build. The
+  EE/remaster entry's `eax.fix` may point back to the classic build (shown
+  under "Alternative" on an unsupported game). The
   exception is a store that sells them as one bundle: its `store_details` may
   name every game in it, the EE/remaster included ("DOOM 3 is sold as a
   bundle with Resurrection of Evil and DOOM 3: BFG Edition.").
@@ -353,6 +354,10 @@ something similar, copy the shape of the "after".
 - `Brothers in Arms ships with EAX and 3D sound off and loads its bundled DefOpenAL32.dll instead of the OpenAL32.dll this script installs.`
   Concrete file names are wanted. Don't swap them for a vague plain-language
   version ("uses its own audio library").
+
+**A game "supports EAX", it doesn't "have" it**
+- Before: `If you also own the original Gothic, that one has EAX.`
+- After: `If you also own the original Gothic, that one supports EAX.`
 
 ## Adding to this list
 

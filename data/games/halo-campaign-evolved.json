@@ -9,7 +9,8 @@
   },
   "eax": {
     "api": "directsound3d",
-    "problem": "This is the 2026 remake, not the original Halo: Combat Evolved, and it has no EAX."
+    "problem": "This is the 2026 remake, not the original Halo: Combat Evolved, and it has no EAX to restore.",
+    "fix": "If you also own the original Halo: Combat Evolved, that one supports EAX."
   },
   "sources": [
     {
@@ -17,6 +18,5 @@
       "url": "https://store.steampowered.com/app/2806050/"
     },
     { "title": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/wiki/Halo:_Campaign_Evolved" }
-  ],
-  "notes": "If you also own the original Halo: Combat Evolved, that one has EAX."
+  ]
 }
