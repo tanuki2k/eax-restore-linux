@@ -304,7 +304,10 @@ pub fn choices(s: &SetupDto) -> Vec<(String, Vec<Choice>)> {
     for ((_, rows), section) in sections.iter_mut().zip(&s.sections) {
         for (choice, row) in rows.iter_mut().zip(&section.rows) {
             choice.title = row.title.clone();
-            let option = row.options.get(row.chosen).map_or("", |o| o.label.as_str());
+            let option = row
+                .options
+                .get(row.chosen)
+                .map_or("", |o| game_page::latest_only(&o.label));
             // Which .exe it is was read from the game, so the row can say what the other one does.
             let hint = match row.title.as_str() {
                 "Architecture" if row.detected && row.chosen == row.original => {

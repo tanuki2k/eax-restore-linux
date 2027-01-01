@@ -2644,10 +2644,8 @@ fn ed_thumb(path: &Path, grey: bool) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
 
 /// The segmented choices' short names. Dropdowns say only "Latest".
 fn short(field: Field, label: &str, segmented: bool) -> String {
-    if label.starts_with("Latest") {
-        return "Latest".into();
-    }
-    if !segmented {
+    let label = game_page::latest_only(label);
+    if !segmented || label == "Latest" {
         return label.into();
     }
     match (field, label) {

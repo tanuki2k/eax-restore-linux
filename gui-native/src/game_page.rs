@@ -90,6 +90,15 @@ pub struct Choice {
     pub selected: usize,
 }
 
+/// A "Latest" build choice names no version, in the setup's dropdowns as in Settings.
+pub fn latest_only(label: &str) -> &str {
+    if label.starts_with("Latest") {
+        "Latest"
+    } else {
+        label
+    }
+}
+
 /// The tab's cards: each section's title and its choices.
 pub fn choice_sections(s: &SetupDto) -> Vec<(String, Vec<Choice>)> {
     s.sections
@@ -116,11 +125,15 @@ pub fn choice_sections(s: &SetupDto) -> Vec<(String, Vec<Choice>)> {
                         widest: r
                             .options
                             .iter()
-                            .map(|o| o.label.as_str())
+                            .map(|o| latest_only(&o.label))
                             .max_by_key(|l| l.len())
                             .unwrap_or("")
                             .to_string(),
-                        options: r.options.iter().map(|o| o.label.clone()).collect(),
+                        options: r
+                            .options
+                            .iter()
+                            .map(|o| latest_only(&o.label).into())
+                            .collect(),
                         selected: r.chosen,
                     }
                 })
@@ -695,6 +708,12 @@ mod tests {
             ("short", "the longest help")
         );
         assert_eq!((rows[0].widest.as_str(), rows[1].selected), ("Longer", 1));
+    }
+
+    #[test]
+    fn latest_names_no_version() {
+        assert_eq!(latest_only("Latest 1.25.2-33cf14b8 (2026-12-28)"), "Latest");
+        assert_eq!(latest_only("DSOAL r697"), "DSOAL r697");
     }
 
     #[test]
