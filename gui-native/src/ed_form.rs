@@ -30,22 +30,23 @@ fn prune_changes(v: &Value) -> Value {
     )
 }
 
-/// An empty store block is dropped, unless it is the only one: `{ "non_store": {} }` is how a profile says it has a
-/// copy but no store.
+/// An empty store block is dropped, unless it is the only one, or it is `non_store`: `{ "non_store": {} }` is how a
+/// profile says a copy from no store has been looked at.
 fn prune_stores(v: &Value) -> Value {
     let Value::Object(o) = v else {
         return v.clone();
     };
-    let kept = prune_value(v);
-    if kept.as_object().is_some_and(|m| !m.is_empty()) {
-        return kept;
+    let Value::Object(mut kept) = prune_value(v) else {
+        return v.clone();
+    };
+    let none_left = kept.is_empty();
+    for (k, x) in o {
+        if x.is_object() && (none_left || k == "non_store") {
+            kept.entry(k.clone())
+                .or_insert_with(|| Value::Object(Map::new()));
+        }
     }
-    Value::Object(
-        o.iter()
-            .filter(|(_, x)| x.is_object())
-            .map(|(k, _)| (k.clone(), Value::Object(Map::new())))
-            .collect(),
-    )
+    Value::Object(kept)
 }
 
 fn prune_value(v: &Value) -> Value {
@@ -1071,8 +1072,8 @@ fn rating_title(id: &str) -> &'static str {
 /// The files a copy with no store ID is recognised by, and the button that picks them.
 fn marker_rows(v: &View) -> Vec<Row> {
     let mut rows = vec![heading(
-        "Recognising this copy",
-        "A copy no store sold is recognised by these files, and by the game's program file on the General tab.",
+        "Listing",
+        "Copies not bought from Steam or GOG are found by the files below and by the program file on the General tab.",
     )];
     rows.extend(list_rows(
         v,
@@ -1142,10 +1143,6 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
         rows.push(note(&format!(
             "This profile has no {name} entry for this game."
         )));
-        // Marker files are the profile's own, so they show whether or not it has this entry.
-        if store == "non_store" {
-            rows.extend(marker_rows(v));
-        }
         rows.push(action(
             &["stores", store],
             &format!("Add {name}"),
@@ -1231,14 +1228,19 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
                     ),
                 ]
             };
-            let mut r = v.choice(&key(k), label, opts);
+            let mut opts = opts.to_vec();
+            if k == "compatibility" && store == "non_store" {
+                opts.insert(0, ("unknown", "Unknown", "Nobody has verified it yet."));
+            }
+            let mut r = v.choice(&key(k), label, &opts);
             r.cols = 2;
             if k == "compatibility" {
                 for o in &mut r.options {
                     o.icon = match o.id.as_str() {
                         "verified" => 0,
                         "playable" => 1,
-                        _ => 2,
+                        "unsupported" => 2,
+                        _ => 3,
                     };
                 }
             }
@@ -3062,13 +3064,19 @@ pub fn choose(game: &mut Value, revealed: &mut HashSet<String>, path: &[String],
         "add" => {
             // An empty block is a real answer (a copy with no details yet), which set_at would drop.
             if let Some((last, parents)) = path.split_last() {
+                // A copy from no store is unrated until someone has tried one.
+                let block = if last == "non_store" {
+                    serde_json::json!({"compatibility": "unknown"})
+                } else {
+                    Value::Object(Map::new())
+                };
                 if let Some(Value::Object(o)) = parent_mut(game, parents) {
-                    o.insert(last.clone(), Value::Object(Map::new()));
+                    o.insert(last.clone(), block);
                 } else if get_at(game, parents).is_none() {
                     set_at(game, parents, serde_json::json!({ last.as_str(): {} }));
                     // set_at drops an object holding only an empty one; put it back by hand.
                     if let Some(Value::Object(o)) = parent_mut(game, parents) {
-                        o.entry(last.clone()).or_insert(Value::Object(Map::new()));
+                        o.insert(last.clone(), block);
                     }
                 }
             }
@@ -3254,6 +3262,11 @@ mod tests {
         assert_eq!(
             prune(&json!({"stores": {"non_store": {}}})),
             json!({"stores": {"non_store": {}}})
+        );
+        // So does one beside a store: it says a copy from no store has been looked at.
+        assert_eq!(
+            prune(&json!({"stores": {"gog": {"id": 5}, "non_store": {}}})),
+            json!({"stores": {"gog": {"id": 5}, "non_store": {}}})
         );
     }
 
@@ -3497,6 +3510,23 @@ mod tests {
         choose(&mut game, &mut revealed, &p(&["stores", "gog"]), "add");
         assert_eq!(game["stores"]["gog"], json!({}));
         assert_eq!(prune(&game)["stores"]["gog"], Value::Null);
+        // A copy from no store starts unrated, and the page can say so.
+        choose(
+            &mut game,
+            &mut revealed,
+            &p(&["stores", "non_store"]),
+            "add",
+        );
+        assert_eq!(
+            game["stores"]["non_store"],
+            json!({"compatibility": "unknown"})
+        );
+        assert!(
+            rows(&game, &revealed, "non_store")
+                .iter()
+                .any(|r| r.kind == Kind::Choice
+                    && r.options.iter().any(|o| o.id == "unknown" && o.on))
+        );
         // A store's ID is a number once it reads as one.
         assert_eq!(typed(&p(&["stores", "steam", "id"]), " 77 "), json!(77));
         assert_eq!(typed(&p(&["stores", "steam", "id"]), "x7"), json!("x7"));
@@ -3939,7 +3969,7 @@ mod tests {
     }
 
     #[test]
-    fn marker_files_show_with_no_sideloaded_entry() {
+    fn marker_files_wait_for_the_sideloaded_entry() {
         let game = json!({"stores": {"gog": {"id": 1}}, "marker_files": ["a/b.dat"]});
         let (errors, schema) = (HashMap::new(), json!({}));
         let (revealed, adding) = (HashSet::new(), String::new());
@@ -3959,10 +3989,9 @@ mod tests {
             crows: &[],
             adding: &adding,
         });
-        assert!(rows
+        assert!(!rows
             .iter()
-            .any(|r| r.kind == Kind::Source && r.value == "a/b.dat"));
-        assert!(rows.iter().any(|r| r.label == "Browse…"));
+            .any(|r| r.value == "a/b.dat" || r.label == "Browse…"));
         assert!(rows.iter().any(|r| r.label == "Add Sideloaded"));
     }
 
