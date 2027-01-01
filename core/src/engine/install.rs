@@ -103,6 +103,8 @@ pub struct Plan {
     pub advanced_limits: bool,
     /// DirectSound's COM objects routed to dsound.dll in the registry.
     pub com_routing: bool,
+    /// DLLs the profile has Wine load from the game folder, beside the engine's.
+    pub dll_overrides: Vec<String>,
     pub over: Override,
     pub vcrun: Vcrun,
     pub eax_unified: bool,
@@ -298,7 +300,7 @@ fn launcher_override(
     let game_dir = plan.game_dir.display().to_string();
     let w = changes::write_override(
         t,
-        plan.engine.primary_dll(),
+        &plan.override_dlls(),
         cpu_env(plan),
         &prev.launcher,
         &game_dir,
@@ -353,6 +355,14 @@ fn cpu_env(plan: &Plan) -> Option<(&'static str, &'static str)> {
 
 /// Runs the install. `eax_unified` names the installer and its checksums.
 impl Plan {
+    /// The DLLs the install overrides, comma-separated: its own first.
+    pub fn override_dlls(&self) -> String {
+        std::iter::once(self.engine.primary_dll())
+            .chain(self.dll_overrides.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
     /// Points the plan's prefixes at the run log, so what Wine, winetricks
     /// and protontricks print goes in it.
     pub fn log_to(&mut self, log: Option<&Path>) {
@@ -434,15 +444,15 @@ impl Plan {
 
 /// The line a player adds by hand when the override couldn't be written: a
 /// Steam launch option, or a Heroic environment variable.
-pub fn manual_override_line(engine: Engine, by: ByHand) -> String {
-    let dll = engine.primary_dll();
+pub fn manual_override_line(dlls: &str, by: ByHand) -> String {
+    let rules = options::merge_dll_override("", dlls);
     match by {
         ByHand::Steam => {
-            format!("Steam launch options: WINEDLLOVERRIDES=\"{dll}=n,b\" %command%")
+            format!("Steam launch options: WINEDLLOVERRIDES=\"{rules}\" %command%")
         }
-        ByHand::Heroic => format!("Heroic environment variable: WINEDLLOVERRIDES = {dll}=n,b"),
+        ByHand::Heroic => format!("Heroic environment variable: WINEDLLOVERRIDES = {rules}"),
         ByHand::Irori => {
-            format!("Irori's DLL overrides (under Compatibility layer): {dll}, mode n,b")
+            format!("Irori's DLL overrides (under Compatibility layer): {dlls}, mode n,b")
         }
     }
 }
@@ -457,20 +467,20 @@ pub enum ByHand {
 
 /// What to paste, field by field, as (what it is, text): the override when
 /// it's left to the player, and the CPU limit when it couldn't be written.
-pub fn copy_rows(engine: Engine, by: ByHand, over: bool, cpu_limit: bool) -> Vec<(String, String)> {
+pub fn copy_rows(dlls: &str, by: ByHand, over: bool, cpu_limit: bool) -> Vec<(String, String)> {
     let mut out: Vec<(&str, String)> = Vec::new();
-    let dll = engine.primary_dll();
+    let rules = options::merge_dll_override("", dlls);
     if over {
         match by {
             ByHand::Steam => out.push((
                 "Launch options",
-                format!("WINEDLLOVERRIDES=\"{dll}=n,b\" %command%"),
+                format!("WINEDLLOVERRIDES=\"{rules}\" %command%"),
             )),
             ByHand::Heroic => out.extend([
                 ("Variable name", "WINEDLLOVERRIDES".to_string()),
-                ("Variable value", format!("{dll}=n,b")),
+                ("Variable value", rules),
             ]),
-            ByHand::Irori => out.push(("DLL name", dll.to_string())),
+            ByHand::Irori => out.extend(dlls.split(',').map(|d| ("DLL name", d.to_string()))),
         }
     }
     if cpu_limit {
@@ -508,7 +518,7 @@ pub fn next_steps(
         Override::Manual => {
             out.push(format!(
                 "Add the DLL override, then launch {name}.\n{}",
-                manual_override_line(plan.engine, by)
+                manual_override_line(&plan.override_dlls(), by)
             ));
         }
     }
@@ -525,7 +535,7 @@ pub fn next_steps(
             Override::Manual => format!(
                 "{}: add the same launch option to it.\n{}",
                 c.name,
-                manual_override_line(plan.engine, ByHand::Steam)
+                manual_override_line(plan.engine.primary_dll(), ByHand::Steam)
             ),
         });
     }
@@ -864,7 +874,11 @@ pub fn execute(plan: &Plan, cache: &Cache, eax: &Installer, host: &mut dyn Insta
             append(&m, line.as_bytes());
         }
         let status = match &plan.prefix {
-            Some(p) => prefix::apply_registry(p, game_dir, plan.com_routing, registry_override),
+            Some(p) => {
+                let all = plan.override_dlls();
+                let all = registry_override.map(|_| all.as_str());
+                prefix::apply_registry(p, game_dir, plan.com_routing, all)
+            }
             None => RegStatus::Failed,
         };
         if status != RegStatus::Ok {
@@ -1304,14 +1318,14 @@ mod tests {
 
     #[test]
     fn copy_rows_give_each_field_to_paste() {
-        let rows = copy_rows(Engine::Dsoal, ByHand::Heroic, true, false);
+        let rows = copy_rows("dsound", ByHand::Heroic, true, false);
         let values: Vec<&str> = rows.iter().map(|r| r.1.as_str()).collect();
         assert_eq!(values, ["WINEDLLOVERRIDES", "dsound=n,b"]);
         assert_eq!(
-            copy_rows(Engine::Dsoal, ByHand::Steam, true, false)[0].1,
+            copy_rows("dsound", ByHand::Steam, true, false)[0].1,
             "WINEDLLOVERRIDES=\"dsound=n,b\" %command%"
         );
-        assert!(copy_rows(Engine::Dsoal, ByHand::Steam, false, false).is_empty());
+        assert!(copy_rows("dsound", ByHand::Steam, false, false).is_empty());
     }
 
     #[test]

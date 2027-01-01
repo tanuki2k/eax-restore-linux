@@ -11,7 +11,7 @@ Only three things are required: `name`, `stores` and `eax` (with `api`). Steam a
 | [Basics](#basics) | `name`, `description`, `released`, `exe`, `marker_files`, `compatibility` | Who the game is, how to find it, and how well EAX works |
 | [`stores`](#stores) | `id`, `delisted`, `compatibility`, `problem`, `api`, `rollback_steps`, `store_details`, `patches`, `official_patches`, ... | What's specific to the Steam, GOG or sideloaded copy |
 | [`eax`](#eax) | `api`, `sound_system`, `versions`, `built_in`, `problem`, `fix` | How the game does 3D audio |
-| [`install`](#install) | `tweaks`, `alsoft_ini`, `alsoft_verified` | What the install does differently |
+| [`install`](#install) | `tweaks`, `dll_overrides`, `alsoft_ini`, `alsoft_verified` | What the install does differently |
 | [`game_config`](#game_config) | `files`, `audio_settings`, `optional_settings` | Edits to the game's own config files |
 | [`patches`](#patches) | `title`, `description`, `url` | Community patches and mods worth knowing about |
 | [`sources`](#sources) | | Pages that back up the entry's claims |
@@ -241,6 +241,12 @@ A list drawn from the values below. Each one turns the matching Advanced Compati
 | `"com_registry_routing"` | A game independently verified to need it, like Grand Theft Auto: San Andreas. |
 | `"limit_cpu_threads"` | A game that crashes or hangs on a CPU with more than 8 threads, like TimeShift. Only offered on such a PC. The install adds `WINE_CPU_TOPOLOGY=8:0,1,2,3,4,5,6,7` to the game's Steam launch options, Heroic environment variables, Faugus launch arguments or Lutris environment variables, beside the DLL override, and uninstall takes it out again. Anywhere else (the override in the registry or set by hand, or a game run from Bottles or a plain prefix), the install says what to add by hand. |
 
+### `install.dll_overrides`
+
+DLLs the game ships that Wine would otherwise replace with its own. GOG's Alien Nations is an example: its `winmm.dll` plays the music from `.ogg` files, so it has `["winmm"]`. Write each name in lower case without `.dll`. Only names are accepted, and each is loaded from the game's folder first, then Wine's own.
+
+The install adds them beside its own DLL override, in the launcher or the prefix's registry. Uninstall restores the launcher's old value. An override in the registry is left in place.
+
 ### `install.alsoft_ini`
 
 OpenAL Soft settings offered for this game in the Game Audio Settings step (phase 3), written as section, key, value strings. Only these keys are allowed:
@@ -362,7 +368,7 @@ The shape depends on the file's format:
 
 For `registry`, give the key path as the `.reg` file shows it below its hive: `{ "system.reg": { "Software\\Wow6432Node\\Outrage\\Descent3": { "Name": "3" } } }`. The script also finds it without `Wow6432Node\` in a 32-bit prefix.
 
-Values can use letters, digits, spaces and the characters `. _ ( ) -`. Section, key and registry-key names can use the same, except the brackets. Anything else fails the schema. `true` and `false` switch a `key_value` flag, and `null` removes the key. Every file you mention must be listed in `files`.
+Values can use letters, digits, spaces and the characters `. _ ( ) -`. Section, key and registry-key names can use the same, except the brackets. A registry key path may also use `&`, as in `Beyond Good & Evil`. Anything else fails the schema. `true` and `false` switch a `key_value` flag, and `null` removes the key. Every file you mention must be listed in `files`.
 
 #### `only_if`
 

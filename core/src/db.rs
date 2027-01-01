@@ -353,6 +353,9 @@ pub struct Install {
     /// Named fixes, such as `eax_unified`.
     #[serde(default)]
     pub tweaks: Vec<String>,
+    /// DLLs the game ships that Wine must load from its folder.
+    #[serde(default)]
+    pub dll_overrides: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

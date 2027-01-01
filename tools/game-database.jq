@@ -31,7 +31,7 @@ def normalize_eax:
 
 def normalize_install:
     drop_empty
-    | order_keys(["tweaks", "alsoft_ini", "alsoft_verified"]);
+    | order_keys(["tweaks", "dll_overrides", "alsoft_ini", "alsoft_verified"]);
 
 def normalize_fix:
     (.changes // {}) as $changes

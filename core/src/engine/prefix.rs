@@ -26,10 +26,12 @@ pub fn patch_text(com: bool, override_dll: Option<&str>) -> String {
             }
         }
     }
-    if let Some(dll) = override_dll {
-        out.push_str(&format!(
-            "[HKEY_CURRENT_USER\\Software\\Wine\\DllOverrides]\n\"{dll}\"=\"native,builtin\"\n\n"
-        ));
+    if let Some(dlls) = override_dll {
+        out.push_str("[HKEY_CURRENT_USER\\Software\\Wine\\DllOverrides]\n");
+        for dll in dlls.split(',') {
+            out.push_str(&format!("\"{dll}\"=\"native,builtin\"\n"));
+        }
+        out.push('\n');
     }
     out
 }
@@ -178,7 +180,8 @@ pub fn apply_registry(
     if import(prefix, game_dir, "master-patch", &text) != Some(0) {
         return RegStatus::Failed;
     }
-    match override_dll {
+    // The first is the install's own, the one EAX needs.
+    match override_dll.and_then(|d| d.split(',').next()) {
         Some(dll) if verify_dll_override(prefix, dll) == Some(false) => RegStatus::Missing,
         _ => RegStatus::Ok,
     }
@@ -222,4 +225,13 @@ pub fn deploy_prefix_dlls(
         }
     }
     (copied, failed)
+}
+
+#[cfg(test)]
+mod patch_tests {
+    #[test]
+    fn the_registry_patch_names_each_overridden_dll() {
+        assert!(super::patch_text(false, Some("dsound,winmm"))
+            .contains("\"dsound\"=\"native,builtin\"\n\"winmm\"=\"native,builtin\"\n"));
+    }
 }

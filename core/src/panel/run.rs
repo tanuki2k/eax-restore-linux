@@ -699,8 +699,12 @@ impl Worker {
                 };
                 self.next = install::next_steps(&plan, &over, &name, by, audio_done);
                 let manual = matches!(over, install::Override::Manual);
-                self.copies =
-                    install::copy_rows(plan.engine, by, manual, plan.cpu_limit && !r.cpu_limit_set);
+                self.copies = install::copy_rows(
+                    &plan.override_dlls(),
+                    by,
+                    manual,
+                    plan.cpu_limit && !r.cpu_limit_set,
+                );
                 if let Some(s) = &r.settings {
                     self.settings = s
                         .applied

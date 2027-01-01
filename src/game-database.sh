@@ -1118,11 +1118,16 @@ resolve_recommended_tweaks() {
     RECOMMENDED_COM_ROUTING=""
     RECOMMENDED_CPU_LIMIT=""
     RECOMMENDED_DIRECTMUSIC=""
+    EXTRA_DLL_OVERRIDES=""
     RECOMMENDED_TWEAKS_RESOLVED=1
     [ -z "$1" ] && return
     ensure_game_database || return
     local store="steam"
     [[ "$2" == gog || "$2" == non_store ]] && store="$2"
+    # Names only: the database is downloaded, and these go into launch options
+    # and a .reg file.
+    EXTRA_DLL_OVERRIDES=$(gdb_jq "$1" "$store" 'entry0 | .install.dll_overrides // [] | .[]' \
+        | grep -xE '[a-z0-9_-]+' | paste -sd, -)
     local tweaks
     tweaks=$(gdb_jq "$1" "$store" 'entry0 | .install.tweaks // [] | .[]')
     [ -z "$tweaks" ] && return

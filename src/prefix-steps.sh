@@ -386,8 +386,13 @@ EOF
             cat <<EOF
 [HKEY_CURRENT_USER\Software\Wine\DllOverrides]
 "${PRIMARY_DLL_NAME}"="native,builtin"
-
 EOF
+            # The profile's own DLLs aren't recorded, so uninstall leaves
+            # them: they're the game's files, right with or without the fix.
+            for dll in ${EXTRA_DLL_OVERRIDES//,/ }; do
+                echo "\"$dll\"=\"native,builtin\""
+            done
+            echo ""
         fi
     } > "$reg_file"
 

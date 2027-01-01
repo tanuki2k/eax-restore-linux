@@ -96,6 +96,13 @@
           "items": { "enum": ["eax_unified", "expand_audio_limits", "com_registry_routing", "limit_cpu_threads", "directmusic"] },
           "default": []
         },
+        "dll_overrides": {
+          "description": "DLLs the game ships that Wine must load from the game's folder, such as a music helper's winmm.dll. Names without .dll. The install adds them to its own DLL override.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9_-]+(?!\\n)$" },
+          "default": []
+        },
         "alsoft_ini": {
           "description": "Extra OpenAL Soft settings to offer on top of the generated alsoft.ini, as section, key, value. Only the keys the editor lists are accepted.",
           "type": "object",
@@ -317,7 +324,7 @@
     "registry_key": {
       "description": "A registry path, written with single backslashes as it appears under its hive in the prefix's .reg file, for example Software\\Wow6432Node\\Outrage\\Descent3.",
       "type": "string",
-      "pattern": "^[A-Za-z0-9._ ()-]+(\\\\[A-Za-z0-9._ ()-]+)+(?!\\n)$",
+      "pattern": "^[A-Za-z0-9._ ()&-]+(\\\\[A-Za-z0-9._ ()&-]+)+(?!\\n)$",
       "not": { "pattern": "\\.\\." }
     },
     "value_string": {

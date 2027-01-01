@@ -20,6 +20,17 @@ setup() {
     [ "$output" == "false" ]
 }
 
+@test "install.dll_overrides: names are joined, anything else is dropped" {
+    GAME_DATABASE_FILE="$BATS_TEST_TMPDIR/db.json"
+    echo '{"games":[{"id":"g","stores":{"gog":{"id":1}},"install":{"dll_overrides":["winmm","a\"b","x=n,b","binkw32"]}},
+                    {"id":"h","stores":{"gog":{"id":2}}}]}' > "$GAME_DATABASE_FILE"
+    ensure_game_database() { :; }
+    resolve_recommended_tweaks 1 gog
+    [ "$EXTRA_DLL_OVERRIDES" == "winmm,binkw32" ]
+    resolve_recommended_tweaks 2 gog
+    [ -z "$EXTRA_DLL_OVERRIDES" ]
+}
+
 @test "games_sharing_prefix: other installs with files in the same prefix" {
     local g
     mkdir -p "$BATS_TEST_TMPDIR/a" "$BATS_TEST_TMPDIR/b" "$BATS_TEST_TMPDIR/c"

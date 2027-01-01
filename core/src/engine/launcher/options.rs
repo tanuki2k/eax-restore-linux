@@ -88,6 +88,10 @@ fn find_assignment(text: &str, names: &[&str], lead_run: bool) -> Option<Found> 
 /// rule for the same DLL (including from grouped `a,b=mode` entries) and
 /// leaving every other rule as it was.
 pub fn merge_dll_override(list: &str, dll: &str) -> String {
+    // "dsound,winmm" adds a rule for each, kept apart so uninstall finds its own.
+    if let Some((first, rest)) = dll.split_once(',') {
+        return merge_dll_override(&merge_dll_override(list, first), rest);
+    }
     let dll = dll.to_lowercase();
     let dll = dll.strip_suffix(".dll").unwrap_or(&dll).to_string();
     // `read` stops at the first line break.
@@ -166,12 +170,15 @@ pub fn with_override(opts: &str, dll: &str) -> String {
             &opts[..f.name],
             &opts[f.end..]
         )
-    } else if opts.contains("%command%") {
-        format!("WINEDLLOVERRIDES=\"{dll}=n,b\" {opts}")
-    } else if blank(opts) {
-        format!("WINEDLLOVERRIDES=\"{dll}=n,b\" %command%")
     } else {
-        format!("WINEDLLOVERRIDES=\"{dll}=n,b\" %command% {opts}")
+        let ours = merge_dll_override("", dll);
+        if opts.contains("%command%") {
+            format!("WINEDLLOVERRIDES=\"{ours}\" {opts}")
+        } else if blank(opts) {
+            format!("WINEDLLOVERRIDES=\"{ours}\" %command%")
+        } else {
+            format!("WINEDLLOVERRIDES=\"{ours}\" %command% {opts}")
+        }
     };
     chomp(out)
 }
@@ -326,6 +333,14 @@ mod tests {
 
     #[test]
     fn quoted_and_unquoted_values() {
+        assert_eq!(
+            merge_dll_override("d3d9=n;winmm=b", "dsound,winmm"),
+            "d3d9=n;dsound=n,b;winmm=n,b"
+        );
+        assert_eq!(
+            with_override("", "dsound,winmm"),
+            "WINEDLLOVERRIDES=\"dsound=n,b;winmm=n,b\" %command%"
+        );
         let o = |s: &str| with_override(s, "dsound");
         assert_eq!(
             o("WINEDLLOVERRIDES=\"ab\""),

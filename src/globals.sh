@@ -140,6 +140,8 @@ RECOMMENDED_DIRECTMUSIC=""
 # directmusic_parts adds dsound for an OpenAL Soft install.
 DIRECTMUSIC_PARTS=(dmband dmcompos dmime dmloader dmscript dmstyle dmsynth dmusic dmusic32 dswave)
 RECOMMENDED_CPU_LIMIT=""
+# The game profile's install.dll_overrides, comma-separated.
+EXTRA_DLL_OVERRIDES=""
 # The CPU thread limit: chosen in the tweaks step ("y"), and set once the
 # install has put it in the launcher (1).
 ADVANCED_CPU_LIMIT="n"

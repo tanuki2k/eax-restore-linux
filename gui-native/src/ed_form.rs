@@ -2526,7 +2526,7 @@ pub fn tab_count(game: &Value, section: Section) -> usize {
                             .count()
                     })
         }
-        Section::Compat => tweaks.len() - limits,
+        Section::Compat => tweaks.len() - limits + len("/install/dll_overrides"),
         Section::Openal => {
             limits
                 + [
@@ -2631,6 +2631,15 @@ pub fn compat_rows(v: &View) -> Vec<Row> {
     ));
     rows.push(tweak_row(v, "com_registry_routing"));
     rows.push(tweak_row(v, "limit_cpu_threads"));
+    rows.extend(list_rows(
+        v,
+        &["install", "dll_overrides"],
+        "DLLs to load from the game folder",
+        "Add a DLL the game ships with that Wine would otherwise replace with its own copy. Leave off .dll, e.g. winmm.",
+        "winmm",
+        "Add",
+        ListKind::Plain,
+    ));
     // Its own untitled section, so the note spans the page under a divider.
     rows.push(heading("", ""));
     rows.push(note(
@@ -2946,6 +2955,9 @@ pub fn changed_sections(game: &Value, saved: &Value) -> Vec<Section> {
                 Section::Compat
             });
         }
+    }
+    if differs(game, saved, &path_of(&["install", "dll_overrides"])) {
+        mark(Section::Compat);
     }
     for k in ["alsoft_ini", "alsoft_verified"] {
         if differs(game, saved, &path_of(&["install", k])) {

@@ -278,13 +278,23 @@ reopen_launchers() {
     LAUNCHERS_TO_REOPEN=()
 }
 
-# Usage: merge_dll_override <WINEDLLOVERRIDES value> <dll>
+# The DLLs the install overrides: its own, then the game profile's.
+override_dlls() {
+    echo "${PRIMARY_DLL_NAME}${EXTRA_DLL_OVERRIDES:+,$EXTRA_DLL_OVERRIDES}"
+}
+
+# Usage: merge_dll_override <WINEDLLOVERRIDES value> <dll[,dll...]>
 # Adds "<dll>=n,b" to a ;-separated override list, dropping any earlier rule
 # for the same DLL (including from grouped "a,b=mode" entries) and leaving
 # every other rule as it was.
 merge_dll_override() {
     local list="$1" dll="${2,,}" entry names mode name name_l kept out=""
     local -a entries parts
+    # "dsound,winmm" adds a rule for each, kept apart so uninstall finds its own.
+    if [[ "$dll" == *,* ]]; then
+        merge_dll_override "$(merge_dll_override "$list" "${dll%%,*}")" "${dll#*,}"
+        return
+    fi
     dll="${dll%.dll}"
     IFS=';' read -ra entries <<< "$list"
     for entry in "${entries[@]}"; do
@@ -314,12 +324,15 @@ launch_options_with_override() {
         # an & in the replacement as "the matched text".
         local before="${opts%%"${BASH_REMATCH[0]}"*}" after="${opts#*"${BASH_REMATCH[0]}"}"
         echo "${before}${BASH_REMATCH[1]}WINEDLLOVERRIDES=\"$merged\"${after}"
-    elif [[ "$opts" == *%command%* ]]; then
-        echo "WINEDLLOVERRIDES=\"$dll=n,b\" $opts"
-    elif [ -z "${opts//[[:space:]]/}" ]; then
-        echo "WINEDLLOVERRIDES=\"$dll=n,b\" %command%"
     else
-        echo "WINEDLLOVERRIDES=\"$dll=n,b\" %command% $opts"
+        merged="$(merge_dll_override "" "$dll")"
+        if [[ "$opts" == *%command%* ]]; then
+            echo "WINEDLLOVERRIDES=\"$merged\" $opts"
+        elif [ -z "${opts//[[:space:]]/}" ]; then
+            echo "WINEDLLOVERRIDES=\"$merged\" %command%"
+        else
+            echo "WINEDLLOVERRIDES=\"$merged\" %command% $opts"
+        fi
     fi
 }
 
@@ -1352,13 +1365,13 @@ _write_launcher_override() {
         al_level="$(launch_options_log_value "$old" ALSOFT LEVEL)"
         al_file="$(launch_options_log_value "$old" ALSOFT FILE)"
         [ -n "$log_level$al_level" ] && old="$(launch_options_without_dsoal_log "$old")"
-        new="$(launch_options_with_override "$( [ "$old" == "__ABSENT__" ] || echo "$old")" "$PRIMARY_DLL_NAME")"
+        new="$(launch_options_with_override "$( [ "$old" == "__ABSENT__" ] || echo "$old")" "$(override_dlls)")"
         # Part of the recorded value, so uninstall's "still as installed"
         # check and its restore of the old launch options cover it too.
         [ "${ADVANCED_CPU_LIMIT:-n}" == "y" ] && new="$(launch_options_with_env "$new" "$CPU_LIMIT_VAR" "$CPU_LIMIT_VALUE")"
         [ -e "$OVERRIDE_FILE.eax-restore.bak" ] || cp -p "$OVERRIDE_FILE" "$OVERRIDE_FILE.eax-restore.bak" 2>/dev/null
     else
-        new="$(merge_dll_override "$( [ "$old" == "__ABSENT__" ] || echo "$old")" "$PRIMARY_DLL_NAME")"
+        new="$(merge_dll_override "$( [ "$old" == "__ABSENT__" ] || echo "$old")" "$(override_dlls)")"
     fi
     # Heroic's and Irori's files are re-serialised by jq, so they get the same
     # one-time copy as Steam's.

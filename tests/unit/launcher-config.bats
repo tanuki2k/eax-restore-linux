@@ -30,7 +30,15 @@ setup() {
     [ "$(merge_dll_override "dsound,winmm=n,b" dsound)" == "winmm=n,b;dsound=n,b" ]
 }
 
+@test "merge_dll_override: a comma list adds one rule for each DLL" {
+    [ "$(merge_dll_override "d3d9=n;winmm=b" dsound,winmm)" == "d3d9=n;dsound=n,b;winmm=n,b" ]
+}
+
 # ---- launch_options_with_override ------------------------------------------
+
+@test "launch options: a comma list into empty options" {
+    [ "$(launch_options_with_override "" dsound,winmm)" == 'WINEDLLOVERRIDES="dsound=n,b;winmm=n,b" %command%' ]
+}
 
 @test "launch options: empty becomes override plus %command%" {
     [ "$(launch_options_with_override "" dsound)" == 'WINEDLLOVERRIDES="dsound=n,b" %command%' ]

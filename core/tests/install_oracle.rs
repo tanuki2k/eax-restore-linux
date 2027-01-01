@@ -218,6 +218,7 @@ fn plan(kind: &Kind, w: &World) -> Plan {
         alsoft_overrides: Vec::new(),
         advanced_limits: false,
         com_routing: false,
+        dll_overrides: Vec::new(),
         over,
         vcrun: Vcrun::Skip,
         eax_unified: false,

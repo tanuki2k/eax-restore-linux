@@ -114,7 +114,10 @@ fn normalize_eax(v: &Value) -> Value {
 
 fn normalize_install(v: &Value) -> Value {
     with_obj(v, |o| {
-        order_keys(drop_empty(o), &["tweaks", "alsoft_ini", "alsoft_verified"])
+        order_keys(
+            drop_empty(o),
+            &["tweaks", "dll_overrides", "alsoft_ini", "alsoft_verified"],
+        )
     })
 }
 

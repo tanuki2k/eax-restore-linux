@@ -66,6 +66,8 @@ pub struct Facts {
     pub wants_directmusic: bool,
     /// The profile flags the CPU thread limit, and this PC has more than 8.
     pub wants_cpu_limit: bool,
+    /// The profile's `install.dll_overrides`.
+    pub dll_overrides: Vec<String>,
     /// Folders the install writes to that can't be written: the game's,
     /// its extra exe folders, the prefixes' system32.
     pub unwritable: Vec<PathBuf>,
@@ -236,6 +238,7 @@ pub fn gather_via(
         wants_eax_unified: false,
         wants_directmusic: false,
         wants_cpu_limit: false,
+        dll_overrides: Vec::new(),
         unwritable: Vec::new(),
         missing_tools: Vec::new(),
         game_mount: files::mount_of(game_dir),
@@ -379,6 +382,15 @@ pub fn gather_via(
         f.wants_eax_unified = g.install.tweaks.iter().any(|t| t == "eax_unified")
             && !eax_unified::game_ships_eax_dll(game_dir);
         f.wants_directmusic = g.install.tweaks.iter().any(|t| t == "directmusic");
+        // Names only: the database is downloaded, and these go into launch
+        // options and a .reg file.
+        f.dll_overrides = g
+            .install
+            .dll_overrides
+            .iter()
+            .filter(|d| is_dll_name(d))
+            .cloned()
+            .collect();
         f.wants_cpu_limit =
             g.install.tweaks.iter().any(|t| t == "limit_cpu_threads") && cpu_threads() > 8;
     }
@@ -534,6 +546,7 @@ impl Facts {
             eax_unified: self.wants_eax_unified,
             directmusic: self.wants_directmusic,
             cpu_limit: self.wants_cpu_limit,
+            dll_overrides: self.dll_overrides.clone(),
             game_settings: Vec::new(),
             crash_markers: HashMap::new(),
             companions: self
@@ -672,6 +685,12 @@ impl Facts {
     }
 }
 
+fn is_dll_name(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -684,6 +703,14 @@ mod tests {
     /// KOTOR II on GOG: rolling back to a build the database lists means
     /// the update's no-EAX warning no longer applies; any other build, or
     /// one GOG didn't record, keeps it.
+    #[test]
+    fn only_plain_names_count_as_dll_overrides() {
+        assert!(is_dll_name("winmm"));
+        assert!(!is_dll_name("x=n,b"));
+        assert!(!is_dll_name("a\"b"));
+        assert!(!is_dll_name(""));
+    }
+
     #[test]
     fn a_gog_install_already_rolled_back_gets_no_eax_warning() {
         let tmp = tempfile::tempdir().unwrap();

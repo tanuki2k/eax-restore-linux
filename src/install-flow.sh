@@ -448,11 +448,11 @@ EOF
             "script again, or choose (u)ninstall to remove what was deployed."
         if [ -n "${OVERRIDE_PATCH_FAILED:-}" ]; then
             if [ "$LAUNCHER_TYPE" == "1" ]; then
-                manual_override="Steam Launch Options: WINEDLLOVERRIDES=\"${PRIMARY_DLL_NAME}=n,b\" %command%"
+                manual_override="Steam Launch Options: WINEDLLOVERRIDES=\"$(merge_dll_override "" "$(override_dlls)")\" %command%"
             elif [ "$LAUNCHER_TYPE" == "3" ]; then
-                manual_override="Irori's DLL overrides (Compatibility layer -> DLL overrides): ${PRIMARY_DLL_NAME}, mode n,b"
+                manual_override="Irori's DLL overrides (Compatibility layer -> DLL overrides): $(override_dlls), mode n,b"
             else
-                manual_override="Heroic Environment Variable: WINEDLLOVERRIDES = ${PRIMARY_DLL_NAME}=n,b"
+                manual_override="Heroic Environment Variable: WINEDLLOVERRIDES = $(merge_dll_override "" "$(override_dlls)")"
             fi
             print_paragraph "Until then, you can set the DLL override by hand:" "  $manual_override"
         fi
@@ -484,14 +484,16 @@ EOF
             || print_final_step 3 "In-Game Settings:" "Go to Audio settings and enable 'EAX', '3D Sound', or 'Hardware Acceleration'."
         echo ""
 
-        OVERRIDE_VALUE="${PRIMARY_DLL_NAME}=n,b"
+        OVERRIDE_VALUE="$(merge_dll_override "" "$(override_dlls)")"
         if [ "$LAUNCHER_TYPE" == "1" ]; then
             print_copy_heading "Steam Launch Options"
             print_copy_value "WINEDLLOVERRIDES=\"$OVERRIDE_VALUE\" %command%"
         elif [ "$LAUNCHER_TYPE" == "3" ]; then
             print_copy_heading "Irori's DLL overrides" "(Compatibility layer -> DLL overrides)"
-            print_copy_value "DLL:" "$PRIMARY_DLL_NAME"
-            print_copy_value "Mode:" "n,b"
+            for dll in $(override_dlls | tr , ' '); do
+                print_copy_value "DLL:" "$dll"
+                print_copy_value "Mode:" "n,b"
+            done
         else
             print_copy_heading "Heroic Environment Variable"
             print_copy_value "Name:" "WINEDLLOVERRIDES"
