@@ -7,7 +7,8 @@
   "marker_files": ["D00_0230_ROSESALLTHEWAY.int", "D00_1630_THREEPATROLACTION.int"],
   "stores": {
     "steam": { "id": 19800 },
-    "gog": { "id": 1239584357 }
+    "gog": { "id": 1239584357 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "openal", "versions": ["2.0", "3.0", "4.0"] },
   "game_config": {

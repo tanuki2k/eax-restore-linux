@@ -7,7 +7,8 @@
   "marker_files": ["Data/levels/L04/L04.TgDx", "Data/levels/L08/L08.TgDx"],
   "stores": {
     "steam": { "id": 4280930 },
-    "gog": { "id": 1394528466 }
+    "gog": { "id": 1394528466 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["3.0"] },
   "sources": [

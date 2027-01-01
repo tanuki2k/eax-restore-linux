@@ -10,7 +10,8 @@
     "steam": {
       "id": 21090,
       "store_details": "Steam lists the Extraction Point and Perseus Mandate expansions as separate games in the library, so each one is set up on its own."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
   "install": {

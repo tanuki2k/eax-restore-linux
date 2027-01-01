@@ -6,7 +6,8 @@
   "exe": "Titan Quest.exe",
   "marker_files": ["Titan Quest.exe", "Resources/SceneryOlympus.arc"],
   "stores": {
-    "steam": { "id": 4540, "delisted": true }
+    "steam": { "id": 4540, "delisted": true },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "sound_system": "miles" },
   "sources": [

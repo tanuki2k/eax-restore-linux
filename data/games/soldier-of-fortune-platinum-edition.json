@@ -7,7 +7,8 @@
   "marker_files": ["base/pak0.pak", "base/gs.pak"],
   "compatibility": "verified",
   "stores": {
-    "gog": { "id": 1828104558 }
+    "gog": { "id": 1828104558 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
   "install": {

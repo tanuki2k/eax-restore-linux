@@ -288,7 +288,7 @@
       "properties": {
         "api": { "$ref": "#/$defs/store/properties/api" },
         "extra_exe_folders": { "$ref": "#/$defs/store/properties/extra_exe_folders" },
-        "compatibility": { "$ref": "#/$defs/compatibility", "description": "Set only when a non-store copy rates differently from the game's compatibility." },
+        "compatibility": { "enum": ["verified", "playable", "unsupported", "unknown"], "description": "Set only when a non-store copy rates differently from the game's compatibility. \"unknown\": nobody has verified such a copy, even if the game is rated." },
         "problem": { "$ref": "#/$defs/store/properties/problem" },
         "store_details": { "type": "string", "maxLength": 300, "description": "What's different about this copy: which release it is, or where a community build comes from." },
         "patches": { "$ref": "#/$defs/patches", "description": "Community patches shown only for non-store copies, in place of the game's patches. An empty list hides the game's patches." },

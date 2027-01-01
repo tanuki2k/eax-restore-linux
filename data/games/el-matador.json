@@ -7,7 +7,8 @@
   "marker_files": ["data_textures.dat", "localized.dat"],
   "stores": {
     "steam": { "id": 289280 },
-    "gog": { "id": 1651577736 }
+    "gog": { "id": 1651577736 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "openal", "versions": ["3.0", "4.0", "5.0"] },
   "sources": [

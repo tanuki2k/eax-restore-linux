@@ -7,7 +7,8 @@
   "marker_files": ["Mods/Origmiss/Video/m12.avi", "Data/Video/logoredstorm.avi"],
   "stores": {
     "steam": { "id": 15300 },
-    "gog": { "id": 1207658751 }
+    "gog": { "id": 1207658751 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
   "sources": [

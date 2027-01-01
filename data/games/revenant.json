@@ -6,7 +6,8 @@
   "exe": "Revenant.exe",
   "marker_files": ["imagery.rvi", "Modules/Ahkuilon.rvm"],
   "stores": {
-    "gog": { "id": 1207665803 }
+    "gog": { "id": 1207665803 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
   "sources": [

@@ -6,7 +6,7 @@
   "exe": "halo.exe",
   "marker_files": ["bungie.bik", "MAPS/bitmaps.map", "MAPS/gephyrophobia.map"],
   "stores": {
-    "non_store": {}
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
   "sources": [

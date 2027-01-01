@@ -23,7 +23,8 @@
         "irori": "In Irori, click the game in your Library.\nClick the arrow beside Play, then Manage install and Modify installation.\nUnder More options, tick \"Stay on a specific version\".\nChoose 1.0b · 2019-05-29. Three versions are called 1.0b, so check the date.\nClick Save changes, then wait for the download to finish."
       },
       "store_details": "GOG's default install is Aspyr's May 2022 update, which has no EAX. The original is the older Version 1.0b from 2019."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": {
     "api": "directsound3d",

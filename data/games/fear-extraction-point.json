@@ -7,7 +7,8 @@
   "marker_files": ["FEAR_XP.Arch00", "FEARXP_Manual.pdf"],
   "compatibility": "verified",
   "stores": {
-    "steam": { "id": 21110 }
+    "steam": { "id": 21110 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["2.0", "4.0"] },
   "install": {

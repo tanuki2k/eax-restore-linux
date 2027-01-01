@@ -11,7 +11,8 @@
       "id": 1207658893,
       "delisted": true,
       "store_details": "This is the original 2000 Baldur's Gate II: Shadows of Amn with its Throne of Bhaal expansion. GOG stopped selling it by November 2016 (per GOG's forums), but it's still an ideal candidate for restoring EAX sound."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
   "game_config": {

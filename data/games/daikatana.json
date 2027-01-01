@@ -7,7 +7,8 @@
   "marker_files": ["data/aidata.vsc", "data/mapnames.vsc"],
   "stores": {
     "steam": { "id": 242980 },
-    "gog": { "id": 1207659168 }
+    "gog": { "id": 1207659168 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d" },
   "sources": [

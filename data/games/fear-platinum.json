@@ -11,7 +11,8 @@
       "id": 1423058413,
       "extra_exe_folders": ["FEARXP", "FEARXP2"],
       "store_details": "This bundles F.E.A.R. with its Extraction Point and Perseus Mandate expansions in one install, each with its own exe."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
   "install": {

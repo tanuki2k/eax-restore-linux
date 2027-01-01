@@ -7,7 +7,8 @@
   "marker_files": ["gamedata.vfs", "launcherData.vfs"],
   "stores": {
     "steam": { "id": 292160 },
-    "gog": { "id": 1207658815 }
+    "gog": { "id": 1207658815 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
   "sources": [

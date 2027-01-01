@@ -7,7 +7,8 @@
   "marker_files": ["MP2_Data.ras", "MP2_Levels_A.ras"],
   "compatibility": "verified",
   "stores": {
-    "steam": { "id": 12150 }
+    "steam": { "id": 12150 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
   "install": {

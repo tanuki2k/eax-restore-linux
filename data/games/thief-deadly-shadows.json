@@ -8,7 +8,8 @@
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 6980 },
-    "gog": { "id": 1207659036 }
+    "gog": { "id": 1207659036 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["3.0", "4.0"] },
   "install": {

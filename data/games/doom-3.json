@@ -16,7 +16,8 @@
       "id": 1492054092,
       "id_source": "local_install_verified",
       "store_details": "DOOM 3 is sold as a bundle with Resurrection of Evil and DOOM 3: BFG Edition. Heroic shows the bundle as two library entries."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "openal", "versions": ["4.0"] },
   "game_config": {

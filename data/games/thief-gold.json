@@ -22,7 +22,8 @@
       "api": "openal",
       "extra_exe_folders": ["game_root:Thief Gold", "game_root:Thief The Dark Project"],
       "store_details": "GOG sells Thief Gold with the original Thief: The Dark Project, and the game's launcher asks which one to start. Both come with the NewDark engine pre-installed."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
   "game_config": {

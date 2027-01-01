@@ -11,7 +11,8 @@
       "delisted": true,
       "store_details": "Delisted in July 2013 (per Delisted Games)."
     },
-    "gog": { "id": 1207659011 }
+    "gog": { "id": 1207659011 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["5.0"] },
   "sources": [

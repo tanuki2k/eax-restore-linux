@@ -7,7 +7,8 @@
   "marker_files": ["base/locpak1.pk3", "base/pak32.pk3"],
   "compatibility": "verified",
   "stores": {
-    "gog": { "id": 2125201406 }
+    "gog": { "id": 2125201406 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["1.0", "2.0", "3.0"] },
   "game_config": {

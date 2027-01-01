@@ -16,7 +16,8 @@
       "id": 1207658677,
       "delisted": true,
       "store_details": "Delisted in December 2022, when Epic pulled the entire classic Unreal series from sale."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "openal", "versions": ["1.0", "2.0", "3.0"] },
   "install": {

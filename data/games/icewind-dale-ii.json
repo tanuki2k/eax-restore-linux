@@ -7,7 +7,8 @@
   "marker_files": ["Data/ANMchar.bif", "Data/SNDsfx.bif"],
   "compatibility": "verified",
   "stores": {
-    "gog": { "id": 1207658891, "store_details": "Sold as 'Icewind Dale 2 Complete'." }
+    "gog": { "id": 1207658891, "store_details": "Sold as 'Icewind Dale 2 Complete'." },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
   "game_config": {

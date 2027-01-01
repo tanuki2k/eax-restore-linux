@@ -11,7 +11,8 @@
       "id": 1207658887,
       "delisted": true,
       "store_details": "This is the original 1999 Planescape: Torment. GOG stopped selling it on its own in April 2017 (per GOG's forums), but it's still an ideal candidate for restoring EAX sound."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
   "game_config": {

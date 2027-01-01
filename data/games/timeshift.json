@@ -7,7 +7,8 @@
   "marker_files": ["TimeShift.exe"],
   "stores": {
     "steam": { "id": 10130 },
-    "gog": { "id": 1460032883 }
+    "gog": { "id": 1460032883 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["4.0", "5.0"] },
   "install": {

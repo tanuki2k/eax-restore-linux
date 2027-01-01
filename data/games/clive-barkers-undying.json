@@ -7,7 +7,8 @@
   "marker_files": ["Aeons.u", "Cutscenes.u"],
   "compatibility": "verified",
   "stores": {
-    "gog": { "id": 1207659191 }
+    "gog": { "id": 1207659191 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
   "game_config": {

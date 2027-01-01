@@ -11,7 +11,8 @@
     "gog": {
       "id": 1185868626,
       "store_details": "GOG sells this only in the 'Dungeon Siege Collection', together with Dungeon Siege II and Dungeon Siege III."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["1.0"] },
   "game_config": {

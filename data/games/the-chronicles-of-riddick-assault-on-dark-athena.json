@@ -7,7 +7,8 @@
   "marker_files": ["DarkAthena.exe", "MCCDyn.dll"],
   "stores": {
     "steam": { "id": 9860 },
-    "gog": { "id": 1207659070 }
+    "gog": { "id": 1207659070 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d" },
   "sources": [

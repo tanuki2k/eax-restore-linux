@@ -7,7 +7,8 @@
   "marker_files": ["Models.za", "Maps.za"],
   "stores": {
     "steam": { "id": 514150 },
-    "gog": { "id": 1939711261 }
+    "gog": { "id": 1939711261 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
   "sources": [

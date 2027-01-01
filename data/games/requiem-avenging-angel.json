@@ -8,7 +8,8 @@
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 493310 },
-    "gog": { "id": 1449581489 }
+    "gog": { "id": 1449581489 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["1.0"] },
   "game_config": {

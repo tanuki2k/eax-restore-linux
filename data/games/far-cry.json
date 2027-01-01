@@ -7,7 +7,8 @@
   "marker_files": ["FarCry_WinSV.exe", "CryGame.dll"],
   "stores": {
     "steam": { "id": 13520 },
-    "gog": { "id": 1207658750 }
+    "gog": { "id": 1207658750 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["2.0"] },
   "sources": [

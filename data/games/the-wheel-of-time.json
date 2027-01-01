@@ -7,7 +7,8 @@
   "marker_files": ["Angreal.u", "WOT.u"],
   "compatibility": "playable",
   "stores": {
-    "gog": { "id": 1584652180 }
+    "gog": { "id": 1584652180 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": {
     "api": "directsound3d",

@@ -81,7 +81,7 @@ An object with a `"steam"` key, a `"gog"` key, a `"non_store"` key, or any of th
 
 ### `stores.non_store`
 
-The copies of the game that didn't come from a digital store: a disc, or a free community build such as OldUnreal's. The database doesn't tell retail and community copies apart. Add the block where someone has checked such a copy, and give it its own rating if that differs from the game's. An empty `"non_store": {}` takes the game's rating.
+The copies of the game that didn't come from a digital store: a disc, or a free community build such as OldUnreal's. The database doesn't tell retail and community copies apart. Until someone has verified such a copy, give the block `"compatibility": "unknown"`, which only `non_store` can set. Without a `compatibility` of its own the block takes the game's rating.
 
 A game with the block needs `exe`, and one with no Steam or GOG block also needs `marker_files`, since a copy with no store ID is found by its files. Don't make up an ID. A copy of a game that has no `non_store` block shows as Unknown, because nobody has checked it.
 

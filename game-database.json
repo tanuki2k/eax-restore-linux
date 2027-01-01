@@ -34,6 +34,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Alien_Nations"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -139,7 +142,10 @@
           "title": "PCGamingWiki: Sid Meier's Alpha Centauri",
           "url": "https://www.pcgamingwiki.com/wiki/Sid_Meier's_Alpha_Centauri"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "alpha-prime",
@@ -311,6 +317,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Anachronox"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -436,6 +445,17 @@
         }
       ],
       "notes": "On Linux, the Arx Libertatis engine reimplementation (arx-libertatis.org) is a strong alternative: it runs natively without Wine or Proton, reuses your Arx Fatalis data files and plays the game's environmental reverb out of the box. Use it or EAX, not both.",
+      "non_store": {
+        "compatibility": "unknown",
+        "patch_list": [
+          {
+            "title": "Arx Libertatis",
+            "url": "https://arx-libertatis.org/",
+            "description": "Arx Libertatis is an improved, cross-platform and open source engine for Arx Fatalis."
+          }
+        ],
+        "patches": "Arx Libertatis: Arx Libertatis is an improved, cross-platform and open source engine for Arx Fatalis. (https://arx-libertatis.org/)"
+      },
       "tested": false
     },
     {
@@ -520,6 +540,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Avencast:_Rise_of_the_Mage"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -586,7 +609,10 @@
           "title": "PCGamingWiki: Baldur's Gate II: Shadows of Amn",
           "url": "https://www.pcgamingwiki.com/wiki/Baldur's_Gate_II:_Shadows_of_Amn"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "baldurs-gate-ii-enhanced-edition",
@@ -723,7 +749,10 @@
           "title": "PCGamingWiki: Baldur's Gate",
           "url": "https://www.pcgamingwiki.com/wiki/Baldur's_Gate"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "battlestations-midway",
@@ -793,6 +822,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Beyond_Good_%26_Evil"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -946,7 +978,10 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "bioshock-legacy-edition",
@@ -1079,6 +1114,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Brothers_in_Arms:_Earned_in_Blood"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -1118,6 +1156,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Brothers_in_Arms:_Hell's_Highway"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -1221,6 +1262,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Brothers_in_Arms:_Road_to_Hill_30"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -1297,6 +1341,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Call_of_Juarez"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -1373,7 +1420,10 @@
           "title": "PCGamingWiki: Chrome",
           "url": "https://www.pcgamingwiki.com/wiki/Chrome"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "chrome-specforce",
@@ -1416,7 +1466,10 @@
           "title": "PCGamingWiki: Chrome SpecForce",
           "url": "https://www.pcgamingwiki.com/wiki/Chrome_SpecForce"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "civilization-iv",
@@ -1654,7 +1707,10 @@
           "title": "PCGamingWiki: Clive Barker's Undying",
           "url": "https://www.pcgamingwiki.com/wiki/Clive_Barker's_Undying"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "command-conquer-renegade",
@@ -1905,6 +1961,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Crime_Cities"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -1949,6 +2008,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Cryostasis"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -1984,6 +2046,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Daikatana"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -2095,7 +2160,10 @@
           "title": "PCGamingWiki: Descent 3",
           "url": "https://www.pcgamingwiki.com/wiki/Descent_3"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "deus-ex",
@@ -2242,7 +2310,10 @@
           "url": "https://www.pcgamingwiki.com/wiki/Deus_Ex"
         }
       ],
-      "notes": "Reverb is quiet by default, so the install offers to boost it. Stay on the default Galaxy driver: the community ALAudio mod doesn't pass the game's EAX reverb through."
+      "notes": "Reverb is quiet by default, so the install offers to boost it. Stay on the default Galaxy driver: the community ALAudio mod doesn't pass the game's EAX reverb through.",
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "diablo-ii-resurrected",
@@ -2394,7 +2465,10 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "doom-3-bfg-edition",
@@ -2525,6 +2599,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Driver:_Parallel_Lines"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -2563,6 +2640,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Dungeon_Keeper_2"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -2624,7 +2704,10 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "dungeon-siege-ii",
@@ -2688,7 +2771,10 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "dungeons-and-dragons-dragonshard",
@@ -2724,7 +2810,10 @@
           "url": "https://www.pcgamingwiki.com/wiki/Dungeons_%26_Dragons:_Dragonshard"
         }
       ],
-      "notes": "Turn on 'Creative EAX' in the game's Audio Settings (per the Vogons Wiki)."
+      "notes": "Turn on 'Creative EAX' in the game's Audio Settings (per the Vogons Wiki).",
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "el-matador",
@@ -2764,6 +2853,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/El_Matador"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -2926,6 +3018,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Expendable"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -2994,7 +3089,10 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "fear-extraction-point",
@@ -3079,7 +3177,18 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "patch_list": [
+          {
+            "title": "F.E.A.R. Extraction Point EAX Fix",
+            "description": "Brings back the radio voices the English version loses when hardware sound is on.",
+            "url": "https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix"
+          }
+        ],
+        "patches": "F.E.A.R. Extraction Point EAX Fix: Brings back the radio voices the English version loses when hardware sound is on. (https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix)"
+      }
     },
     {
       "id": "fear-perseus-mandate",
@@ -3145,7 +3254,10 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "fear-platinum",
@@ -3275,7 +3387,18 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "patch_list": [
+          {
+            "title": "F.E.A.R. Extraction Point EAX Fix",
+            "description": "Brings back the radio voices the English version of Extraction Point loses when hardware sound is on.",
+            "url": "https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix"
+          }
+        ],
+        "patches": "F.E.A.R. Extraction Point EAX Fix: Brings back the radio voices the English version of Extraction Point loses when hardware sound is on. (https://community.pcgamingwiki.com/files/file/2600-fear-extraction-point-eax-fix)"
+      }
     },
     {
       "id": "fallout-tactics-classic",
@@ -3331,7 +3454,10 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "fallout-tactics-brotherhood-of-steel",
@@ -3424,6 +3550,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Far_Cry"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -3584,7 +3713,10 @@
           "title": "PCGamingWiki: Freedom Fighters",
           "url": "https://www.pcgamingwiki.com/wiki/Freedom_Fighters"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "freedom-force",
@@ -3773,6 +3905,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/FreeSpace_2"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -4008,6 +4143,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Giants:_Citizen_Kabuto"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -4512,7 +4650,10 @@
           "title": "PCGamingWiki: Hidden & Dangerous 2",
           "url": "https://www.pcgamingwiki.com/wiki/Hidden_%26_Dangerous_2"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "hitman-2-silent-assassin",
@@ -4605,7 +4746,10 @@
           "title": "PCGamingWiki: Hitman 2: Silent Assassin",
           "url": "https://www.pcgamingwiki.com/wiki/Hitman_2:_Silent_Assassin"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "hitman-blood-money",
@@ -4668,7 +4812,10 @@
           "title": "PCGamingWiki: Hitman: Blood Money",
           "url": "https://www.pcgamingwiki.com/wiki/Hitman:_Blood_Money"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "hitman-codename-47",
@@ -4738,7 +4885,10 @@
           "title": "PCGamingWiki: Hitman: Codename 47",
           "url": "https://www.pcgamingwiki.com/wiki/Hitman:_Codename_47"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "hitman-contracts",
@@ -4834,7 +4984,10 @@
           "title": "PCGamingWiki: Hitman: Contracts",
           "url": "https://www.pcgamingwiki.com/wiki/Hitman:_Contracts"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "icewind-dale-complete",
@@ -4899,7 +5052,10 @@
           "title": "PCGamingWiki: Icewind Dale",
           "url": "https://www.pcgamingwiki.com/wiki/Icewind_Dale"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "icewind-dale-ii",
@@ -4959,7 +5115,10 @@
           "title": "PCGamingWiki: Icewind Dale II",
           "url": "https://www.pcgamingwiki.com/wiki/Icewind_Dale_II"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "icewind-dale-enhanced-edition",
@@ -5069,6 +5228,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Incoming_Forces"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -5245,6 +5407,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Line_of_Sight:_Vietnam"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -5290,6 +5455,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Mafia"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -5395,7 +5563,10 @@
           "title": "PCGamingWiki: Max Payne 2: The Fall of Max Payne",
           "url": "https://www.pcgamingwiki.com/wiki/Max_Payne_2:_The_Fall_of_Max_Payne"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "mdk2",
@@ -5433,6 +5604,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/MDK2"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -5501,6 +5675,9 @@
         }
       ],
       "notes": "Medal of Honor: Allied Assault GOG release ships only the software Miles provider, so EAX can't be turned on without adding the missing provider files.",
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -5537,6 +5714,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Medal_of_Honor:_Pacific_Assault"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -5597,7 +5777,10 @@
           "title": "PCGamingWiki: Messiah",
           "url": "https://www.pcgamingwiki.com/wiki/Messiah"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "myst-v-end-of-ages",
@@ -5638,6 +5821,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Myst_V:_End_of_Ages"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -5806,7 +5992,10 @@
           "title": "PCGamingWiki: Neverwinter Nights 2",
           "url": "https://www.pcgamingwiki.com/wiki/Neverwinter_Nights_2"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "neverwinter-nights-2-enhanced-edition",
@@ -6011,7 +6200,10 @@
           "title": "PCGamingWiki: Neverwinter Nights",
           "url": "https://www.pcgamingwiki.com/wiki/Neverwinter_Nights"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "neverwinter-nights-enhanced-edition",
@@ -6334,7 +6526,10 @@
           "title": "PCGamingWiki: Planescape: Torment",
           "url": "https://www.pcgamingwiki.com/wiki/Planescape:_Torment"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "planescape-torment-enhanced-edition",
@@ -6666,7 +6861,10 @@
           "title": "PCGamingWiki: Project Eden",
           "url": "https://www.pcgamingwiki.com/wiki/Project_Eden"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "project-igi-2-covert-strike",
@@ -6702,6 +6900,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/I.G.I.-2:_Covert_Strike"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -6766,6 +6967,9 @@
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -6896,7 +7100,10 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "race-driver-grid",
@@ -6936,6 +7143,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Race_Driver:_Grid"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -7118,7 +7328,19 @@
           "title": "PCGamingWiki: Red Faction",
           "url": "https://www.pcgamingwiki.com/wiki/Red_Faction"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "problem": "With EAX on, every sound plays in mono (per a bug report on GitHub).",
+        "patch_list": [
+          {
+            "title": "Dash Faction",
+            "description": "Fixes many of Red Faction's bugs and adds widescreen support. It positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub), and its installer swaps in the 1.20 North American RF.exe it needs.",
+            "url": "https://github.com/rafalh/dashfaction"
+          }
+        ],
+        "patches": "Dash Faction: Fixes many of Red Faction's bugs and adds widescreen support. It positions sounds itself, so they move between left and right with EAX on (per a bug report on GitHub), and its installer swaps in the 1.20 North American RF.exe it needs. (https://github.com/rafalh/dashfaction)"
+      }
     },
     {
       "id": "requiem-avenging-angel",
@@ -7180,7 +7402,10 @@
           "title": "PCGamingWiki: Requiem: Avenging Angel",
           "url": "https://www.pcgamingwiki.com/wiki/Requiem:_Avenging_Angel"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "resident-evil-2",
@@ -7279,6 +7504,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Revenant"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -7424,7 +7652,11 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "problem": "Stalker's X-Ray engine supports EAX via OpenAL. However the game's map data lacks environmental audio effects."
+      }
     },
     {
       "id": "stalker-call-of-prypiat-enhanced-edition",
@@ -7530,7 +7762,11 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "problem": "Stalker's X-Ray engine supports EAX via OpenAL. However the game's map data lacks environmental audio effects."
+      }
     },
     {
       "id": "stalker-clear-sky-enhanced-edition",
@@ -7629,7 +7865,11 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "problem": "Stalker's X-Ray engine supports EAX via OpenAL. However the game's map data lacks environmental audio effects."
+      }
     },
     {
       "id": "stalker-shadow-of-chornobyl-enhanced-edition",
@@ -7861,6 +8101,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Shadow_Ops:_Red_Mercury"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -7935,7 +8178,10 @@
           "title": "PCGamingWiki: Shogo: Mobile Armor Division",
           "url": "https://www.pcgamingwiki.com/wiki/Shogo:_Mobile_Armor_Division"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "sid-meiers-pirates",
@@ -8193,7 +8439,11 @@
           "url": "https://www.pcgamingwiki.com/wiki/Soldier_of_Fortune_II:_Double_Helix"
         }
       ],
-      "notes": "Only single-player supports EAX. Multiplayer (SoF2MP.exe) has none."
+      "notes": "Only single-player supports EAX. Multiplayer (SoF2MP.exe) has none.",
+      "non_store": {
+        "compatibility": "unknown",
+        "problem": "After restoring EAX Soldier of Fortune II's in-game music stops working."
+      }
     },
     {
       "id": "soldier-of-fortune-platinum-edition",
@@ -8256,7 +8506,10 @@
           "title": "PCGamingWiki: Soldier of Fortune",
           "url": "https://www.pcgamingwiki.com/wiki/Soldier_of_Fortune"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "spacewar",
@@ -8704,7 +8957,10 @@
           "url": "https://www.pcgamingwiki.com/wiki/Star_Trek:_Bridge_Commander"
         }
       ],
-      "notes": "Also supports A3D, per the Vogons Wiki citation for this title."
+      "notes": "Also supports A3D, per the Vogons Wiki citation for this title.",
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "star-trek-deep-space-nine-the-fallen",
@@ -8895,7 +9151,10 @@
           "title": "PCGamingWiki: Star Trek: Elite Force II",
           "url": "https://www.pcgamingwiki.com/wiki/Star_Trek:_Elite_Force_II"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "star-wars-jedi-knight-ii-jedi-outcast",
@@ -8972,7 +9231,11 @@
           "title": "PCGamingWiki: Star Wars: Jedi Knight II - Jedi Outcast",
           "url": "https://www.pcgamingwiki.com/wiki/Star_Wars:_Jedi_Knight_II_-_Jedi_Outcast"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "problem": "After restoring EAX Jedi Outcast's in-game music stops working."
+      }
     },
     {
       "id": "star-wars-jedi-knight-jedi-academy",
@@ -9051,7 +9314,11 @@
           "url": "https://www.pcgamingwiki.com/wiki/Star_Wars:_Jedi_Knight_-_Jedi_Academy"
         }
       ],
-      "notes": "Game's default graphical settings are low. These could be maxed out by updating the game's profile with its higher settings."
+      "notes": "Game's default graphical settings are low. These could be maxed out by updating the game's profile with its higher settings.",
+      "non_store": {
+        "compatibility": "unknown",
+        "problem": "After restoring EAX Jedi Academy's in-game music stops working."
+      }
     },
     {
       "id": "star-wars-battlefront",
@@ -9304,7 +9571,10 @@
           "title": "PCGamingWiki: Star Wars: Knights of the Old Republic",
           "url": "https://www.pcgamingwiki.com/wiki/Star_Wars:_Knights_of_the_Old_Republic"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "star-wars-knights-of-the-old-republic-ii-the-sith-lords",
@@ -9397,7 +9667,11 @@
           "title": "PCGamingWiki: Star Wars: Knights of the Old Republic II - The Sith Lords",
           "url": "https://www.pcgamingwiki.com/wiki/Star_Wars:_Knights_of_the_Old_Republic_II_-_The_Sith_Lords"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "problem": "The original release used DirectSound3D. An update replaced it with a newer audio engine that has no EAX."
+      }
     },
     {
       "id": "star-wars-republic-commando",
@@ -9495,7 +9769,10 @@
           "title": "PCGamingWiki: Star Wars: Republic Commando",
           "url": "https://www.pcgamingwiki.com/wiki/Star_Wars:_Republic_Commando"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "street-racing-syndicate",
@@ -9745,7 +10022,10 @@
           "url": "https://www.pcgamingwiki.com/wiki/SWAT_4"
         }
       ],
-      "notes": "With EAX on, the radio chatter at the start of an instant action mission is silent, but the Latest OpenAL Soft build fixes it."
+      "notes": "With EAX on, the radio chatter at the start of an instant action mission is silent, but the Latest OpenAL Soft build fixes it.",
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "system-shock-2",
@@ -9825,7 +10105,10 @@
           "title": "PCGamingWiki: System Shock 2",
           "url": "https://www.pcgamingwiki.com/wiki/System_Shock_2"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "system-shock-2-25th-anniversary-remaster",
@@ -9896,6 +10179,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/The_Chronicles_of_Riddick:_Assault_on_Dark_Athena"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -9991,6 +10277,9 @@
         }
       ],
       "notes": "The Vogons Wiki confirms an 'Enable EAX' option in the game's configuration utility but doesn't record which EAX version(s) it covers.",
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -10101,7 +10390,11 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "problem": "With EAX Restored, random sounds in The Wheel of Time start looping at full volume and don't stop. The fault is in the restored EAX sound, but the exact cause hasn't been tracked down yet."
+      }
     },
     {
       "id": "the-witcher",
@@ -10141,7 +10434,10 @@
           "title": "PCGamingWiki: The Witcher",
           "url": "https://www.pcgamingwiki.com/wiki/The_Witcher"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "thief-gold",
@@ -10254,6 +10550,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Thief:_The_Dark_Project"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -10341,6 +10640,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Thief_II:_The_Metal_Age"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -10438,7 +10740,18 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "patch_list": [
+          {
+            "title": "Sneaky Upgrade",
+            "description": "An unofficial patch with bug fixes and game improvements such as widescreen support.",
+            "url": "https://www.moddb.com/mods/thief-3-sneaky-upgrade"
+          }
+        ],
+        "patches": "Sneaky Upgrade: An unofficial patch with bug fixes and game improvements such as widescreen support. (https://www.moddb.com/mods/thief-3-sneaky-upgrade)"
+      }
     },
     {
       "id": "thief-the-dark-project-remastered",
@@ -10548,6 +10861,9 @@
         }
       ],
       "notes": "TimeShift plays most of its 3D sound in software, so the EAX fix may not reach it. This needs further investigation.",
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -10585,6 +10901,9 @@
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -10628,6 +10947,9 @@
         }
       ],
       "notes": "Both stores now sell only this 2016 Anniversary Edition; no separate classic 2006 listing remains to compare against, and whether its audio path changed from the original hasn't been independently verified here.",
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -10666,6 +10988,9 @@
         }
       ],
       "notes": "New purchases get Titan Quest Anniversary Edition instead, which is a separate game.",
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -10705,6 +11030,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Tom_Clancy's_Ghost_Recon"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -11056,7 +11384,18 @@
           "title": "PCGamingWiki: Tom Clancy's Splinter Cell",
           "url": "https://www.pcgamingwiki.com/wiki/Tom_Clancy's_Splinter_Cell"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "patch_list": [
+          {
+            "title": "Enhanced Splinter Cell",
+            "description": "A community patch that fixes bugs and restores the Xbox version's lighting and textures.",
+            "url": "https://github.com/Joshhhuaaa/EnhancedSC"
+          }
+        ],
+        "patches": "Enhanced Splinter Cell: A community patch that fixes bugs and restores the Xbox version's lighting and textures. (https://github.com/Joshhhuaaa/EnhancedSC)"
+      }
     },
     {
       "id": "tom-clancys-splinter-cell-chaos-theory",
@@ -11217,7 +11556,10 @@
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "trackmania-nations-forever",
@@ -11349,7 +11691,11 @@
           "title": "PCGamingWiki: Tron 2.0",
           "url": "https://www.pcgamingwiki.com/wiki/Tron_2.0"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "problem": "The main menu has no music with EAX Restore, even when DirectMusic is installed."
+      }
     },
     {
       "id": "tzar-the-burden-of-the-crown",
@@ -11423,6 +11769,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/UFO:_Aftermath"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -11463,6 +11812,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/UFO:_Aftershock"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -11501,6 +11853,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Ultima_IX:_Ascension"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -11688,7 +12043,18 @@
           "title": "PCGamingWiki: Unreal",
           "url": "https://www.pcgamingwiki.com/wiki/Unreal"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown",
+        "patch_list": [
+          {
+            "title": "OldUnreal's 227 patch",
+            "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+            "url": "https://www.oldunreal.com/downloads/unreal/oldunreal-patches"
+          }
+        ],
+        "patches": "OldUnreal's 227 patch: Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other. (https://www.oldunreal.com/downloads/unreal/oldunreal-patches)"
+      }
     },
     {
       "id": "unreal-ii-the-awakening",
@@ -11768,7 +12134,10 @@
           "title": "PCGamingWiki: Unreal II: The Awakening",
           "url": "https://www.pcgamingwiki.com/wiki/Unreal_II:_The_Awakening"
         }
-      ]
+      ],
+      "non_store": {
+        "compatibility": "unknown"
+      }
     },
     {
       "id": "unreal-tournament-2004",
@@ -11863,6 +12232,17 @@
           "url": "https://www.pcgamingwiki.com/wiki/Unreal_Tournament_2004"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown",
+        "patch_list": [
+          {
+            "title": "OldUnreal's UT2004 patch",
+            "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+            "url": "https://github.com/OldUnreal/UT2004Patches"
+          }
+        ],
+        "patches": "OldUnreal's UT2004 patch: Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other. (https://github.com/OldUnreal/UT2004Patches)"
+      },
       "tested": false
     },
     {
@@ -12115,6 +12495,17 @@
           "url": "https://www.pcgamingwiki.com/wiki/Unreal_Tournament"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown",
+        "patch_list": [
+          {
+            "title": "OldUnreal's Unreal Tournament patch",
+            "description": "Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other.",
+            "url": "https://github.com/OldUnreal/UnrealTournamentPatches"
+          }
+        ],
+        "patches": "OldUnreal's Unreal Tournament patch: Adds a modern 'ALAudio' sound renderer, a strong alternative worth trying. It replaces the game's original EAX sound, so use one or the other. (https://github.com/OldUnreal/UnrealTournamentPatches)"
+      },
       "tested": false
     },
     {
@@ -12218,6 +12609,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Vampire:_The_Masquerade_-_Redemption"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -12290,6 +12684,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Warhammer_40,000:_Fire_Warrior"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -12363,6 +12760,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/Wizardry_8"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {
@@ -12519,6 +12919,9 @@
           "url": "https://www.pcgamingwiki.com/wiki/X2:_The_Threat"
         }
       ],
+      "non_store": {
+        "compatibility": "unknown"
+      },
       "tested": false
     },
     {

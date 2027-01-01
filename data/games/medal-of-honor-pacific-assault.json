@@ -6,7 +6,8 @@
   "exe": "mohpa.exe",
   "marker_files": ["main/pak1.rez", "main/pak2.rez"],
   "stores": {
-    "gog": { "id": 1176929400 }
+    "gog": { "id": 1176929400 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
   "sources": [

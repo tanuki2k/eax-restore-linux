@@ -7,7 +7,8 @@
   "marker_files": ["dat/Descent_Textures.prp", "dat/Laki_Textures.prp"],
   "stores": {
     "steam": { "id": 208110 },
-    "gog": { "id": 1207659029 }
+    "gog": { "id": 1207659029 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0", "4.0"] },
   "sources": [

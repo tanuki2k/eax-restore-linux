@@ -6,7 +6,8 @@
   "exe": "AN.exe",
   "marker_files": ["AN.exe", "music/Track02.ogg"],
   "stores": {
-    "gog": { "id": 1207658717 }
+    "gog": { "id": 1207658717 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
   "sources": [

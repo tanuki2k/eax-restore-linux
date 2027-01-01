@@ -10,7 +10,8 @@
     "gog": {
       "id": 3,
       "store_details": "This is the older 'Classic' GOG product some existing owners' libraries still show, from before GOG relisted the game. It's the same game, with the same EAX support."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["1.0", "2.0"] },
   "game_config": {

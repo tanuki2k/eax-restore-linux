@@ -7,7 +7,8 @@
   "marker_files": ["Bin/xx_kabutolev1.gzp", "Bin/xx_mecclev1.gzp"],
   "stores": {
     "steam": { "id": 557750 },
-    "gog": { "id": 1207658650 }
+    "gog": { "id": 1207658650 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
   "sources": [

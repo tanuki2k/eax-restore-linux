@@ -11,7 +11,8 @@
       "id": 1409964317,
       "extra_exe_folders": ["game_root:ContentExpansion/System"],
       "store_details": "Sold as 'SWAT 4: Gold Edition'."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "openal", "versions": ["1.0", "2.0", "3.0"] },
   "game_config": {

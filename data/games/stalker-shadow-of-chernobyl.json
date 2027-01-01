@@ -8,7 +8,8 @@
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 4500 },
-    "gog": { "id": 1207660573 }
+    "gog": { "id": 1207660573 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": {
     "api": "openal",

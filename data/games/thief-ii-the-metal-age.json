@@ -21,7 +21,8 @@
       "id": 1207659001,
       "api": "openal",
       "store_details": "It comes with the NewDark engine patch pre-installed."
-    }
+    },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
   "game_config": {

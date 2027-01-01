@@ -7,7 +7,8 @@
   "marker_files": ["Data/DATA.SLF", "Levels/LEVELS.SLF"],
   "stores": {
     "steam": { "id": 245450 },
-    "gog": { "id": 1207659230 }
+    "gog": { "id": 1207659230 },
+    "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["2.0"] },
   "sources": [
