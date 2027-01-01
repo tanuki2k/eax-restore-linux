@@ -22,8 +22,14 @@
       }
     ]
   },
+  "patches": [
+    {
+      "title": "Arx Libertatis",
+      "url": "https://arx-libertatis.org/",
+      "description": "Arx Libertatis is an improved, cross-platform and open source engine for Arx Fatalis."
+    }
+  ],
   "sources": [
-    { "title": "Arx Libertatis", "url": "https://arx-libertatis.org/" },
     {
       "title": "Vogons Wiki: List of games with EAX support",
       "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"

@@ -7,6 +7,7 @@
       "name": "Alien Nations",
       "description": "Alien Nations is a singleplayer real-time strategy game.",
       "released": "1999-07-01",
+      "exe": "AN.exe",
       "stores": {
         "gog": {
           "id": 1207658717,
@@ -343,11 +344,27 @@
       "stores": {
         "steam": {
           "id": 1700,
-          "compatibility": "unknown"
+          "compatibility": "unknown",
+          "patch_list": [
+            {
+              "title": "Arx Libertatis",
+              "url": "https://arx-libertatis.org/",
+              "description": "Arx Libertatis is an improved, cross-platform and open source engine for Arx Fatalis."
+            }
+          ],
+          "patches": "Arx Libertatis: Arx Libertatis is an improved, cross-platform and open source engine for Arx Fatalis. (https://arx-libertatis.org/)"
         },
         "gog": {
           "id": 1207658680,
-          "compatibility": "unknown"
+          "compatibility": "unknown",
+          "patch_list": [
+            {
+              "title": "Arx Libertatis",
+              "url": "https://arx-libertatis.org/",
+              "description": "Arx Libertatis is an improved, cross-platform and open source engine for Arx Fatalis."
+            }
+          ],
+          "patches": "Arx Libertatis: Arx Libertatis is an improved, cross-platform and open source engine for Arx Fatalis. (https://arx-libertatis.org/)"
         }
       },
       "eax": {
@@ -385,11 +402,14 @@
           }
         ]
       },
-      "sources": [
+      "patches": [
         {
           "title": "Arx Libertatis",
-          "url": "https://arx-libertatis.org/"
-        },
+          "url": "https://arx-libertatis.org/",
+          "description": "Arx Libertatis is an improved, cross-platform and open source engine for Arx Fatalis."
+        }
+      ],
+      "sources": [
         {
           "title": "Vogons Wiki: List of games with EAX support",
           "url": "https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support"
