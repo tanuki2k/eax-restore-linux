@@ -3,6 +3,8 @@
   "name": "Crime Cities",
   "description": "Crime Cities is a singleplayer and multiplayer vehicle combat game.",
   "released": "2000-12-01",
+  "exe": "CRIMECITIES.EXE",
+  "marker_files": ["city01.pak", "city02.pak"],
   "stores": {
     "steam": { "id": 1112570 },
     "gog": { "id": 1485600994 }

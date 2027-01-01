@@ -4,6 +4,7 @@
   "description": "Cryostasis is a singleplayer first-person adventure game.",
   "released": "2008-12-05",
   "exe": "Cryostasis.exe",
+  "marker_files": ["Data/Sounds/hero.fsb", "Data/Sounds/shipmoves_winds_stream.fsb"],
   "stores": {
     "steam": {
       "id": 7850,

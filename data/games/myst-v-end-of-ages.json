@@ -3,6 +3,8 @@
   "name": "Myst V: End of Ages",
   "description": "Myst V: End of Ages is a singleplayer first-person adventure puzzle game and the fifth in the Myst series.",
   "released": "2012-03-16",
+  "exe": "eoa.exe",
+  "marker_files": ["dat/Descent_Textures.prp", "dat/Laki_Textures.prp"],
   "stores": {
     "steam": { "id": 208110 },
     "gog": { "id": 1207659029 }

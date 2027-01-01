@@ -3,6 +3,8 @@
   "name": "Psychonauts",
   "description": "Psychonauts is a singleplayer third-person platform and action-adventure game and the first in the Psychonauts series.",
   "released": "2005-04-19",
+  "exe": "Psychonauts.exe",
+  "marker_files": ["Psychonautsdata2.pkg", "WorkResource/Sounds/thvoice.isb"],
   "stores": {
     "steam": { "id": 3830 },
     "gog": { "id": 1207658807 }

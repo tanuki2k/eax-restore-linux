@@ -8,6 +8,10 @@
       "description": "Alien Nations is a singleplayer real-time strategy game.",
       "released": "1999-07-01",
       "exe": "AN.exe",
+      "marker_files": [
+        "AN.exe",
+        "music/Track02.ogg"
+      ],
       "stores": {
         "gog": {
           "id": 1207658717,
@@ -77,6 +81,10 @@
       "description": "Alpha Centauri is a singleplayer and multiplayer turn-based 4X strategy game.",
       "released": "1999-02-09",
       "exe": "terran.exe",
+      "marker_files": [
+        "movies/opening.wve",
+        "movies/voiceOfPlanet.wve"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -273,6 +281,10 @@
       "description": "Anachronox is a singleplayer third-person role-playing game.",
       "released": "2001-06-27",
       "exe": "anox.exe",
+      "marker_files": [
+        "anoxdata/MODELS.dat",
+        "anoxdata/GAMEFLOW.dat"
+      ],
       "stores": {
         "steam": {
           "id": 242940,
@@ -341,6 +353,10 @@
       "description": "Arx Fatalis is a singleplayer first-person action role-playing game.",
       "released": "2002-06-28",
       "exe": "arx.exe",
+      "marker_files": [
+        "speech.pak",
+        "SFX.pak"
+      ],
       "stores": {
         "steam": {
           "id": 1700,
@@ -470,6 +486,11 @@
       "name": "Avencast: Rise of the Mage",
       "description": "Avencast: Rise of the Mage is a singleplayer third-person action role-playing game.",
       "released": "2007-11-14",
+      "exe": "Avencast.exe",
+      "marker_files": [
+        "sequences/Seq1_Intro.wmv",
+        "sequences/Seq3_Megi1.wmv"
+      ],
       "stores": {
         "steam": {
           "id": 46410,
@@ -739,6 +760,11 @@
       "name": "Beyond Good & Evil",
       "description": "Beyond Good & Evil is a singleplayer third-person action-adventure game.",
       "released": "2003-12-14",
+      "exe": "BGE.exe",
+      "marker_files": [
+        "sally_clean.bf",
+        "jade.spe"
+      ],
       "stores": {
         "steam": {
           "id": 15130,
@@ -996,6 +1022,10 @@
       "description": "Brothers in Arms: Earned in Blood is a singleplayer and multiplayer first-person tactical shooter game and the second in the Brothers in Arms series.",
       "released": "2005-10-06",
       "exe": "EiB.exe",
+      "marker_files": [
+        "D00_0230_ROSESALLTHEWAY.int",
+        "D00_1630_THREEPATROLACTION.int"
+      ],
       "stores": {
         "steam": {
           "id": 19800,
@@ -1057,6 +1087,10 @@
       "description": "Brothers in Arms: Hell's Highway is a singleplayer and multiplayer first-person tactical shooter game and the third in the Brothers in Arms series.",
       "released": "2008-10-07",
       "exe": "biahh.exe",
+      "marker_files": [
+        "biahh.exe",
+        "biahh.com"
+      ],
       "stores": {
         "steam": {
           "id": 15390,
@@ -1092,6 +1126,10 @@
       "description": "Brothers in Arms: Road to Hill 30 is a singleplayer and multiplayer first-person tactical shooter game and the first in the Brothers in Arms series.",
       "released": "2005-03-08",
       "exe": "bia.exe",
+      "marker_files": [
+        "D0_0130_EAGLES.int",
+        "GUIDemo.u"
+      ],
       "stores": {
         "steam": {
           "id": 15190,
@@ -1222,6 +1260,10 @@
       "description": "Call of Juarez is a singleplayer and multiplayer first-person shooter game and the first in the Call of Juarez series.",
       "released": "2006-09-15",
       "exe": "CoJ.exe",
+      "marker_files": [
+        "Data_DX10_0.pak",
+        "Data5.pak"
+      ],
       "stores": {
         "steam": {
           "id": 3020,
@@ -1832,6 +1874,11 @@
       "name": "Crime Cities",
       "description": "Crime Cities is a singleplayer and multiplayer vehicle combat game.",
       "released": "2000-12-01",
+      "exe": "CRIMECITIES.EXE",
+      "marker_files": [
+        "city01.pak",
+        "city02.pak"
+      ],
       "stores": {
         "steam": {
           "id": 1112570,
@@ -1866,6 +1913,10 @@
       "description": "Cryostasis is a singleplayer first-person adventure game.",
       "released": "2008-12-05",
       "exe": "Cryostasis.exe",
+      "marker_files": [
+        "Data/Sounds/hero.fsb",
+        "Data/Sounds/shipmoves_winds_stream.fsb"
+      ],
       "stores": {
         "steam": {
           "id": 7850,
@@ -1906,6 +1957,10 @@
       "description": "Daikatana is a singleplayer and multiplayer first-person shooter game.",
       "released": "2000-05-23",
       "exe": "daikatana.exe",
+      "marker_files": [
+        "data/aidata.vsc",
+        "data/mapnames.vsc"
+      ],
       "stores": {
         "steam": {
           "id": 242980,
@@ -2347,6 +2402,10 @@
       "description": "DOOM 3: BFG Edition is a singleplayer and multiplayer first-person shooter and survival horror game, a remaster of 2004's DOOM 3.",
       "released": "2012-10",
       "exe": "Doom3BFG.exe",
+      "marker_files": [
+        "base/_sound_pc.resources",
+        "base/maps/phobos1.resources"
+      ],
       "compatibility": "unsupported",
       "stores": {
         "steam": {
@@ -2435,6 +2494,11 @@
       "name": "Driver: Parallel Lines",
       "description": "Driver: Parallel Lines is a singleplayer third-person open-world driving game.",
       "released": "2007-07-17",
+      "exe": "DriverParallelLines.exe",
+      "marker_files": [
+        "Cities/nyc_now_pc.d4c",
+        "Cities/nyc_then_pc.d4c"
+      ],
       "stores": {
         "steam": {
           "id": 21780,
@@ -2468,6 +2532,11 @@
       "name": "Dungeon Keeper II",
       "description": "Dungeon Keeper II is a singleplayer and multiplayer real-time strategy and dungeon management game and the second in the Dungeon Keeper series.",
       "released": "1999-06-25",
+      "exe": "DKII.EXE",
+      "marker_files": [
+        "Data/Meshes.WAD",
+        "Data/FrontEnd.WAD"
+      ],
       "stores": {
         "steam": {
           "id": 2616460,
@@ -2662,6 +2731,11 @@
       "name": "El Matador",
       "description": "El Matador is a singleplayer third-person shooter game.",
       "released": "2006-09-29",
+      "exe": "pc_matador.exe",
+      "marker_files": [
+        "data_textures.dat",
+        "localized.dat"
+      ],
       "stores": {
         "steam": {
           "id": 289280,
@@ -2821,6 +2895,11 @@
       "name": "Expendable",
       "description": "Expendable is a singleplayer third-person shooter game.",
       "released": "1999-05-15",
+      "exe": "Expendable.exe",
+      "marker_files": [
+        "master.bdf",
+        "sfx/sbk0.bdf"
+      ],
       "stores": {
         "steam": {
           "id": 804000,
@@ -3314,6 +3393,11 @@
       "name": "Far Cry",
       "description": "Far Cry is a singleplayer first-person shooter game and the first in the Far Cry series.",
       "released": "2004-03-23",
+      "exe": "FarCry.exe",
+      "marker_files": [
+        "FarCry_WinSV.exe",
+        "CryGame.dll"
+      ],
       "stores": {
         "steam": {
           "id": 13520,
@@ -3658,6 +3742,11 @@
       "name": "Freespace 2",
       "description": "Freespace 2 is a singleplayer and multiplayer space combat simulation game and the second in the FreeSpace series.",
       "released": "1999-09-30",
+      "exe": "FS2.exe",
+      "marker_files": [
+        "sparky_fs2.vp",
+        "tango1_fs2.vp"
+      ],
       "stores": {
         "steam": {
           "id": 273620,
@@ -3887,6 +3976,11 @@
       "name": "Giants: Citizen Kabuto",
       "description": "Giants: Citizen Kabuto is a singleplayer and multiplayer third-person shooter and real-time strategy game.",
       "released": "2000-12-07",
+      "exe": "Giants.exe",
+      "marker_files": [
+        "Bin/xx_kabutolev1.gzp",
+        "Bin/xx_mecclev1.gzp"
+      ],
       "stores": {
         "steam": {
           "id": 557750,
@@ -4113,6 +4207,10 @@
       "description": "Half-Life is a singleplayer and multiplayer first-person shooter game and the first in the Half-Life series.",
       "released": "1998-11-19",
       "exe": "hl.exe",
+      "marker_files": [
+        "valve/halflife.wad",
+        "valve/xeno.wad"
+      ],
       "compatibility": "unsupported",
       "stores": {
         "steam": {
@@ -4384,6 +4482,10 @@
       "description": "Hidden & Dangerous 2 is a singleplayer and multiplayer first- and third-person tactical shooter game and the second in the Hidden & Dangerous series.",
       "released": "2003-10-23",
       "exe": "hd2.exe",
+      "marker_files": [
+        "missions.dta",
+        "Gamemovie/D_InBurgundy1.bik"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -4740,6 +4842,10 @@
       "description": "Icewind Dale Complete is a singleplayer and multiplayer isometric role-playing game.",
       "released": "2000-06-29",
       "exe": "IDMain.exe",
+      "marker_files": [
+        "Data/CHRanim.bif",
+        "Data/CREmgfr.bif"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -4860,6 +4966,7 @@
       "name": "Icewind Dale: Enhanced Edition",
       "description": "Icewind Dale: Enhanced Edition is a singleplayer and multiplayer isometric role-playing game, an enhanced edition of 2000's Icewind Dale.",
       "released": "2014-10-30",
+      "exe": "Icewind.exe",
       "compatibility": "unsupported",
       "stores": {
         "steam": {
@@ -4930,6 +5037,11 @@
       "name": "Incoming Forces",
       "description": "Incoming Forces is a singleplayer and multiplayer vehicle combat shooter game and the second in the Incoming series.",
       "released": "2002-03-08",
+      "exe": "forces.exe",
+      "marker_files": [
+        "maps/menu/briefing.tga",
+        "maps/frontend/nebula03.tga"
+      ],
       "stores": {
         "steam": {
           "id": 283390,
@@ -5100,6 +5212,11 @@
       "name": "Line of Sight: Vietnam",
       "description": "Line of Sight: Vietnam is a singleplayer and multiplayer first-person tactical shooter game set in the Vietnam War.",
       "released": "2003-03-05",
+      "exe": "Vietnam.exe",
+      "marker_files": [
+        "Models.za",
+        "Maps.za"
+      ],
       "stores": {
         "steam": {
           "id": 514150,
@@ -5136,6 +5253,10 @@
       "description": "Mafia is a singleplayer third-person action-adventure game and the first in the Mafia series.",
       "released": "2002-08-29",
       "exe": "Game.exe",
+      "marker_files": [
+        "a1.dta",
+        "a6.dta"
+      ],
       "stores": {
         "steam": {
           "id": 40990,
@@ -5281,6 +5402,11 @@
       "name": "MDK2",
       "description": "MDK2 is a singleplayer third-person action game.",
       "released": "2009-09-17",
+      "exe": "MDK2.exe",
+      "marker_files": [
+        "Music/Track01/track01a.acm",
+        "data/base.zip"
+      ],
       "stores": {
         "steam": {
           "id": 38460,
@@ -5345,6 +5471,10 @@
       "description": "Medal of Honor: Allied Assault is a singleplayer and multiplayer first-person shooter game and the third in the Medal of Honor series.",
       "released": "2002-01-22",
       "exe": "MOHAA.exe",
+      "marker_files": [
+        "main/Pak0.pk3",
+        "mainta/pak1.pk3"
+      ],
       "stores": {
         "gog": {
           "id": 1207659126,
@@ -5378,6 +5508,11 @@
       "name": "Medal of Honor: Pacific Assault",
       "description": "Medal of Honor: Pacific Assault is a singleplayer and multiplayer first-person shooter game set in the Pacific theatre of the Second World War.",
       "released": "2004-11-04",
+      "exe": "mohpa.exe",
+      "marker_files": [
+        "main/pak1.rez",
+        "main/pak2.rez"
+      ],
       "stores": {
         "gog": {
           "id": 1176929400,
@@ -5410,6 +5545,10 @@
       "description": "Messiah is a singleplayer third-person action-adventure game.",
       "released": "2000-03-29",
       "exe": "MessiahGlide3x.exe",
+      "marker_files": [
+        "Messiah.cmp",
+        "pc/sound/espeek.dta"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -5465,6 +5604,11 @@
       "name": "Myst V: End of Ages",
       "description": "Myst V: End of Ages is a singleplayer first-person adventure puzzle game and the fifth in the Myst series.",
       "released": "2012-03-16",
+      "exe": "eoa.exe",
+      "marker_files": [
+        "dat/Descent_Textures.prp",
+        "dat/Laki_Textures.prp"
+      ],
       "stores": {
         "steam": {
           "id": 208110,
@@ -5669,6 +5813,7 @@
       "name": "Neverwinter Nights 2: Enhanced Edition",
       "description": "Neverwinter Nights 2: Enhanced Edition is a singleplayer and multiplayer third-person role-playing game, an enhanced edition of 2006's Neverwinter Nights 2.",
       "released": "2025-07-15",
+      "exe": "nwn2.exe",
       "compatibility": "unsupported",
       "stores": {
         "steam": {
@@ -5873,6 +6018,7 @@
       "name": "Neverwinter Nights: Enhanced Edition",
       "description": "Neverwinter Nights: Enhanced Edition is a singleplayer and multiplayer third-person role-playing game, an enhanced edition of 2002's Neverwinter Nights.",
       "released": "2018-03-27",
+      "exe": "nwmain.exe",
       "compatibility": "unsupported",
       "stores": {
         "steam": {
@@ -6131,6 +6277,10 @@
       "description": "Planescape: Torment is a singleplayer isometric role-playing game.",
       "released": "1999-12-10",
       "exe": "Torment.exe",
+      "marker_files": [
+        "data/jrnlpic.bif",
+        "data/genmovA.bif"
+      ],
       "compatibility": "verified",
       "stores": {
         "gog": {
@@ -6523,6 +6673,11 @@
       "name": "Project I.G.I.-2: Covert Strike",
       "description": "Project I.G.I.-2: Covert Strike is a singleplayer and multiplayer first-person tactical shooter game and the second in the I.G.I. series.",
       "released": "2003-02-21",
+      "exe": "igi2.exe",
+      "marker_files": [
+        "COMPUTER/computer.res",
+        "MENUSYSTEM/ingamemenu.res"
+      ],
       "stores": {
         "gog": {
           "id": 1207658666,
@@ -6554,6 +6709,11 @@
       "name": "Psychonauts",
       "description": "Psychonauts is a singleplayer third-person platform and action-adventure game and the first in the Psychonauts series.",
       "released": "2005-04-19",
+      "exe": "Psychonauts.exe",
+      "marker_files": [
+        "Psychonautsdata2.pkg",
+        "WorkResource/Sounds/thvoice.isb"
+      ],
       "stores": {
         "steam": {
           "id": 3830,
@@ -6743,6 +6903,11 @@
       "name": "Race Driver: GRID",
       "description": "Race Driver: GRID is a singleplayer and multiplayer racing game and the first in the Grid series.",
       "released": "2008-05-30",
+      "exe": "GRID.exe",
+      "marker_files": [
+        "tracks/japan/haruna/tracksplit.pssg",
+        "tracks/usa/detroit/tracksplit.pssg"
+      ],
       "stores": {
         "steam": {
           "id": 12750,
@@ -7087,6 +7252,11 @@
       "name": "Revenant",
       "description": "Revenant is a singleplayer action role-playing game.",
       "released": "1999-10-26",
+      "exe": "Revenant.exe",
+      "marker_files": [
+        "imagery.rvi",
+        "Modules/Ahkuilon.rvm"
+      ],
       "stores": {
         "gog": {
           "id": 1207665803,
@@ -7150,6 +7320,10 @@
       "description": "Rune Classic is a singleplayer and multiplayer third-person action-adventure game.",
       "released": "2000-10-27",
       "exe": "Rune.exe",
+      "marker_files": [
+        "HallsOfValhalla.u",
+        "RuneI.u"
+      ],
       "compatibility": "unsupported",
       "stores": {
         "steam": {
@@ -7656,6 +7830,11 @@
       "name": "Shadow Ops: Red Mercury",
       "description": "Shadow Ops: Red Mercury is a singleplayer first-person shooter game.",
       "released": "2004-09-17",
+      "exe": "RM.exe",
+      "marker_files": [
+        "ZombieGame.u",
+        "ZombieAI.u"
+      ],
       "stores": {
         "steam": {
           "id": 286770,
@@ -9690,6 +9869,10 @@
       "description": "The Chronicles of Riddick: Assault on Dark Athena is a singleplayer and multiplayer first-person stealth action game.",
       "released": "2009-06-16",
       "exe": "DarkAthena.exe",
+      "marker_files": [
+        "DarkAthena.exe",
+        "MCCDyn.dll"
+      ],
       "stores": {
         "steam": {
           "id": 9860,
@@ -9782,6 +9965,10 @@
       "description": "The Suffering: Ties That Bind is a singleplayer first- and third-person shooter and survival horror game and the second in The Suffering series.",
       "released": "2005-09-26",
       "exe": "SufferingTTB.exe",
+      "marker_files": [
+        "Levels/03_Streets_South/03_Streets.sdu",
+        "Levels/09_Slums_Grouphome/09_Slums_Grouphome.vdu"
+      ],
       "stores": {
         "gog": {
           "id": 1578481504,
@@ -9962,6 +10149,10 @@
       "description": "Thief Gold is a singleplayer first-person stealth and immersive sim game, an expanded edition of Thief: The Dark Project.",
       "released": "1998-12-01",
       "exe": "THIEF.EXE",
+      "marker_files": [
+        "miss17.mis",
+        "miss18.mis"
+      ],
       "stores": {
         "steam": {
           "id": 211600,
@@ -10071,6 +10262,10 @@
       "description": "Thief II: The Metal Age is a singleplayer first-person stealth and immersive sim game and the second in the Thief series.",
       "released": "2000-03-23",
       "exe": "Thief2.exe",
+      "marker_files": [
+        "miss15.osm",
+        "MOVIES/CS16.AVI"
+      ],
       "stores": {
         "steam": {
           "id": 211740,
@@ -10251,6 +10446,10 @@
       "description": "Thief: The Dark Project Remastered is a singleplayer first-person stealth and immersive sim game, a remaster of 1998's Thief: The Dark Project.",
       "released": "2026-12-03",
       "exe": "Thief1Remastered.exe",
+      "marker_files": [
+        "t1vault.kpf",
+        "thief.kpf"
+      ],
       "compatibility": "unsupported",
       "stores": {
         "steam": {
@@ -10288,6 +10487,9 @@
       "description": "TimeShift is a singleplayer and multiplayer first-person shooter game.",
       "released": "2007-10-30",
       "exe": "TimeShift.Exe",
+      "marker_files": [
+        "TimeShift.exe"
+      ],
       "stores": {
         "steam": {
           "id": 10130,
@@ -10354,6 +10556,10 @@
       "description": "Titan Quest is a singleplayer and multiplayer isometric action role-playing game in the Titan Quest series.",
       "released": "2006-06-26",
       "exe": "Titan Quest.exe",
+      "marker_files": [
+        "Titan Quest.exe",
+        "Resources/SceneryOlympus.arc"
+      ],
       "stores": {
         "steam": {
           "id": 4540,
@@ -10387,6 +10593,10 @@
       "description": "Titan Quest Anniversary Edition is a singleplayer and multiplayer isometric action role-playing game, an updated edition of the first in the Titan Quest series that includes its Immortal Throne expansion.",
       "released": "2016-08-31",
       "exe": "TQ.exe",
+      "marker_files": [
+        "TQ.exe",
+        "Resources/XPack2/Music.arc"
+      ],
       "stores": {
         "steam": {
           "id": 475150,
@@ -10426,6 +10636,11 @@
       "description": "Titan Quest: Immortal Throne is a singleplayer and multiplayer isometric action role-playing expansion for Titan Quest.",
       "released": "2007-03-02",
       "exe": "Tqit.exe",
+      "marker_files": [
+        "Tqit.exe",
+        "Resources/XPack/SceneryHades.arc",
+        "Resources/Music.arc"
+      ],
       "stores": {
         "steam": {
           "id": 4550,
@@ -10458,6 +10673,11 @@
       "name": "Tom Clancy's Ghost Recon",
       "description": "Tom Clancy's Ghost Recon is a singleplayer and multiplayer first-person tactical shooter game and the first in the Ghost Recon series.",
       "released": "2001-11-13",
+      "exe": "GhostRecon.exe",
+      "marker_files": [
+        "Mods/Origmiss/Video/m12.avi",
+        "Data/Video/logoredstorm.avi"
+      ],
       "stores": {
         "steam": {
           "id": 15300,
@@ -10959,6 +11179,10 @@
       "description": "Tomb Raider: The Angel of Darkness is a singleplayer third-person action-adventure game and the sixth in the Tomb Raider series.",
       "released": "2003-07-01",
       "exe": "TRAOD.exe",
+      "marker_files": [
+        "Data/Maps/PARIS1.GMX.CLZ",
+        "Data/Maps/PRAGUE1.GMX.CLZ"
+      ],
       "compatibility": "verified",
       "stores": {
         "steam": {
@@ -11166,6 +11390,11 @@
       "name": "UFO: Aftermath",
       "description": "UFO: Aftermath is a singleplayer real-time tactics and strategy game and the first in the UFO series.",
       "released": "2003-10-03",
+      "exe": "UFO.exe",
+      "marker_files": [
+        "gamedata.vfs",
+        "launcherData.vfs"
+      ],
       "stores": {
         "steam": {
           "id": 292160,
@@ -11201,6 +11430,11 @@
       "name": "UFO: Aftershock",
       "description": "UFO: Aftershock is a singleplayer real-time tactics and strategy game and the second in the UFO series.",
       "released": "2005-10-21",
+      "exe": "UFO.exe",
+      "marker_files": [
+        "mod_gamedata2.vfs",
+        "mod_voiceover.vfs"
+      ],
       "stores": {
         "steam": {
           "id": 289500,
@@ -11236,6 +11470,11 @@
       "name": "Ultima 9: Ascension",
       "description": "Ultima 9: Ascension is a singleplayer third-person role-playing game and the ninth in the Ultima series.",
       "released": "1999-11-23",
+      "exe": "u9.exe",
+      "marker_files": [
+        "static/bitmap16.flx",
+        "sound/Speech.flx"
+      ],
       "stores": {
         "steam": {
           "id": 3067560,
@@ -11537,6 +11776,10 @@
       "description": "Unreal Tournament 2004 is a singleplayer and multiplayer first-person arena shooter game and the third in the Unreal Tournament series.",
       "released": "2004-03-16",
       "exe": "UT2004.exe",
+      "marker_files": [
+        "Onslaught.u",
+        "UT2k4Assault.u"
+      ],
       "stores": {
         "steam": {
           "id": 13230,
@@ -11703,6 +11946,10 @@
       "description": "Unreal Tournament: Game of the Year Edition is a singleplayer and multiplayer first-person arena shooter game and the first in the Unreal Tournament series.",
       "released": "1999-11-22",
       "exe": "UnrealTournament.exe",
+      "marker_files": [
+        "BotPack.u",
+        "relics.u"
+      ],
       "stores": {
         "steam": {
           "id": 13240,
@@ -11939,6 +12186,11 @@
       "name": "Vampire: The Masquerade - Redemption",
       "description": "Vampire: The Masquerade - Redemption is a singleplayer and multiplayer third-person role-playing game and the first in the Vampire: The Masquerade series.",
       "released": "2000-06-07",
+      "exe": "Vampire.exe",
+      "marker_files": [
+        "Levels.nob",
+        "LMaterials.nob"
+      ],
       "stores": {
         "steam": {
           "id": 559680,
@@ -12007,6 +12259,11 @@
       "name": "Warhammer 40,000: Fire Warrior",
       "description": "Warhammer 40,000: Fire Warrior is a singleplayer and multiplayer first-person shooter game in the Warhammer 40,000 series.",
       "released": "2003-09-24",
+      "exe": "FireWarrior.exe",
+      "marker_files": [
+        "Data/levels/L04/L04.TgDx",
+        "Data/levels/L08/L08.TgDx"
+      ],
       "stores": {
         "steam": {
           "id": 4280930,
@@ -12075,6 +12332,11 @@
       "name": "Wizardry 8",
       "description": "Wizardry 8 is a singleplayer first-person party-based role-playing game and the eighth in the Wizardry series.",
       "released": "2001-11-15",
+      "exe": "Wiz8.exe",
+      "marker_files": [
+        "Data/DATA.SLF",
+        "Levels/LEVELS.SLF"
+      ],
       "stores": {
         "steam": {
           "id": 245450,
@@ -12226,6 +12488,11 @@
       "name": "X2: The Threat",
       "description": "X2: The Threat is a singleplayer space trading and combat simulation game and the second in the X series.",
       "released": "2003-12-01",
+      "exe": "X2.exe",
+      "marker_files": [
+        "mov/00144.dat",
+        "soundtrack/06300.mp3"
+      ],
       "stores": {
         "steam": {
           "id": 2800,

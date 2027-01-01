@@ -3,6 +3,8 @@
   "name": "Vampire: The Masquerade - Redemption",
   "description": "Vampire: The Masquerade - Redemption is a singleplayer and multiplayer third-person role-playing game and the first in the Vampire: The Masquerade series.",
   "released": "2000-06-07",
+  "exe": "Vampire.exe",
+  "marker_files": ["Levels.nob", "LMaterials.nob"],
   "stores": {
     "steam": { "id": 559680 },
     "gog": { "id": 1207658831 }

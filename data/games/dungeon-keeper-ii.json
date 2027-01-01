@@ -3,6 +3,8 @@
   "name": "Dungeon Keeper II",
   "description": "Dungeon Keeper II is a singleplayer and multiplayer real-time strategy and dungeon management game and the second in the Dungeon Keeper series.",
   "released": "1999-06-25",
+  "exe": "DKII.EXE",
+  "marker_files": ["Data/Meshes.WAD", "Data/FrontEnd.WAD"],
   "stores": {
     "steam": { "id": 2616460 },
     "gog": { "id": 1207658959 }

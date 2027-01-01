@@ -3,6 +3,8 @@
   "name": "Project I.G.I.-2: Covert Strike",
   "description": "Project I.G.I.-2: Covert Strike is a singleplayer and multiplayer first-person tactical shooter game and the second in the I.G.I. series.",
   "released": "2003-02-21",
+  "exe": "igi2.exe",
+  "marker_files": ["COMPUTER/computer.res", "MENUSYSTEM/ingamemenu.res"],
   "stores": {
     "gog": { "id": 1207658666 }
   },

@@ -4,6 +4,7 @@
   "description": "Unreal Tournament 2004 is a singleplayer and multiplayer first-person arena shooter game and the third in the Unreal Tournament series.",
   "released": "2004-03-16",
   "exe": "UT2004.exe",
+  "marker_files": ["Onslaught.u", "UT2k4Assault.u"],
   "stores": {
     "steam": {
       "id": 13230,

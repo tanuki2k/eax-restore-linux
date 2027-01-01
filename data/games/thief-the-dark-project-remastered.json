@@ -4,6 +4,7 @@
   "description": "Thief: The Dark Project Remastered is a singleplayer first-person stealth and immersive sim game, a remaster of 1998's Thief: The Dark Project.",
   "released": "2026-12-03",
   "exe": "Thief1Remastered.exe",
+  "marker_files": ["t1vault.kpf", "thief.kpf"],
   "compatibility": "unsupported",
   "stores": {
     "steam": { "id": 4200960, "id_source": "local_install_verified" },

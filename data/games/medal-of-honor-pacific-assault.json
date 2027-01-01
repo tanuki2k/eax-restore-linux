@@ -3,6 +3,8 @@
   "name": "Medal of Honor: Pacific Assault",
   "description": "Medal of Honor: Pacific Assault is a singleplayer and multiplayer first-person shooter game set in the Pacific theatre of the Second World War.",
   "released": "2004-11-04",
+  "exe": "mohpa.exe",
+  "marker_files": ["main/pak1.rez", "main/pak2.rez"],
   "stores": {
     "gog": { "id": 1176929400 }
   },

@@ -4,6 +4,7 @@
   "description": "Brothers in Arms: Road to Hill 30 is a singleplayer and multiplayer first-person tactical shooter game and the first in the Brothers in Arms series.",
   "released": "2005-03-08",
   "exe": "bia.exe",
+  "marker_files": ["D0_0130_EAGLES.int", "GUIDemo.u"],
   "stores": {
     "steam": { "id": 15190 },
     "gog": { "id": 1993805983 }

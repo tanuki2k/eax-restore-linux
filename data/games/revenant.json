@@ -3,6 +3,8 @@
   "name": "Revenant",
   "description": "Revenant is a singleplayer action role-playing game.",
   "released": "1999-10-26",
+  "exe": "Revenant.exe",
+  "marker_files": ["imagery.rvi", "Modules/Ahkuilon.rvm"],
   "stores": {
     "gog": { "id": 1207665803 }
   },

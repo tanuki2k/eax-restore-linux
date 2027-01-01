@@ -4,6 +4,7 @@
   "description": "Icewind Dale Complete is a singleplayer and multiplayer isometric role-playing game.",
   "released": "2000-06-29",
   "exe": "IDMain.exe",
+  "marker_files": ["Data/CHRanim.bif", "Data/CREmgfr.bif"],
   "compatibility": "verified",
   "stores": {
     "gog": {

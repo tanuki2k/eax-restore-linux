@@ -4,6 +4,7 @@
   "description": "Titan Quest Anniversary Edition is a singleplayer and multiplayer isometric action role-playing game, an updated edition of the first in the Titan Quest series that includes its Immortal Throne expansion.",
   "released": "2016-08-31",
   "exe": "TQ.exe",
+  "marker_files": ["TQ.exe", "Resources/XPack2/Music.arc"],
   "stores": {
     "steam": { "id": 475150 },
     "gog": { "id": 1196955511 }

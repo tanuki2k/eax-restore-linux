@@ -3,6 +3,8 @@
   "name": "UFO: Aftershock",
   "description": "UFO: Aftershock is a singleplayer real-time tactics and strategy game and the second in the UFO series.",
   "released": "2005-10-21",
+  "exe": "UFO.exe",
+  "marker_files": ["mod_gamedata2.vfs", "mod_voiceover.vfs"],
   "stores": {
     "steam": { "id": 289500 },
     "gog": { "id": 1207658816 }

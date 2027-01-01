@@ -3,6 +3,8 @@
   "name": "Expendable",
   "description": "Expendable is a singleplayer third-person shooter game.",
   "released": "1999-05-15",
+  "exe": "Expendable.exe",
+  "marker_files": ["master.bdf", "sfx/sbk0.bdf"],
   "stores": {
     "steam": { "id": 804000 },
     "gog": { "id": 1207658789 }

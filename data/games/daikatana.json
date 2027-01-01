@@ -4,6 +4,7 @@
   "description": "Daikatana is a singleplayer and multiplayer first-person shooter game.",
   "released": "2000-05-23",
   "exe": "daikatana.exe",
+  "marker_files": ["data/aidata.vsc", "data/mapnames.vsc"],
   "stores": {
     "steam": { "id": 242980 },
     "gog": { "id": 1207659168 }

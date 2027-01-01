@@ -4,6 +4,7 @@
   "description": "Planescape: Torment is a singleplayer isometric role-playing game.",
   "released": "1999-12-10",
   "exe": "Torment.exe",
+  "marker_files": ["data/jrnlpic.bif", "data/genmovA.bif"],
   "compatibility": "verified",
   "stores": {
     "gog": {

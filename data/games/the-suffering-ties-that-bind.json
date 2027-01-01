@@ -4,6 +4,10 @@
   "description": "The Suffering: Ties That Bind is a singleplayer first- and third-person shooter and survival horror game and the second in The Suffering series.",
   "released": "2005-09-26",
   "exe": "SufferingTTB.exe",
+  "marker_files": [
+    "Levels/03_Streets_South/03_Streets.sdu",
+    "Levels/09_Slums_Grouphome/09_Slums_Grouphome.vdu"
+  ],
   "stores": {
     "gog": {
       "id": 1578481504,

@@ -4,6 +4,7 @@
   "description": "Call of Juarez is a singleplayer and multiplayer first-person shooter game and the first in the Call of Juarez series.",
   "released": "2006-09-15",
   "exe": "CoJ.exe",
+  "marker_files": ["Data_DX10_0.pak", "Data5.pak"],
   "stores": {
     "steam": { "id": 3020 },
     "gog": { "id": 1909524379 }

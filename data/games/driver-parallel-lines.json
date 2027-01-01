@@ -3,6 +3,8 @@
   "name": "Driver: Parallel Lines",
   "description": "Driver: Parallel Lines is a singleplayer third-person open-world driving game.",
   "released": "2007-07-17",
+  "exe": "DriverParallelLines.exe",
+  "marker_files": ["Cities/nyc_now_pc.d4c", "Cities/nyc_then_pc.d4c"],
   "stores": {
     "steam": { "id": 21780 },
     "gog": { "id": 1207658825 }

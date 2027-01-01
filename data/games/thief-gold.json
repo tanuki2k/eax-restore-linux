@@ -4,6 +4,7 @@
   "description": "Thief Gold is a singleplayer first-person stealth and immersive sim game, an expanded edition of Thief: The Dark Project.",
   "released": "1998-12-01",
   "exe": "THIEF.EXE",
+  "marker_files": ["miss17.mis", "miss18.mis"],
   "stores": {
     "steam": {
       "id": 211600,

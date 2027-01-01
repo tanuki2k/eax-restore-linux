@@ -3,6 +3,8 @@
   "name": "Tom Clancy's Ghost Recon",
   "description": "Tom Clancy's Ghost Recon is a singleplayer and multiplayer first-person tactical shooter game and the first in the Ghost Recon series.",
   "released": "2001-11-13",
+  "exe": "GhostRecon.exe",
+  "marker_files": ["Mods/Origmiss/Video/m12.avi", "Data/Video/logoredstorm.avi"],
   "stores": {
     "steam": { "id": 15300 },
     "gog": { "id": 1207658751 }

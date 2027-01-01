@@ -3,6 +3,7 @@
   "name": "Neverwinter Nights: Enhanced Edition",
   "description": "Neverwinter Nights: Enhanced Edition is a singleplayer and multiplayer third-person role-playing game, an enhanced edition of 2002's Neverwinter Nights.",
   "released": "2018-03-27",
+  "exe": "nwmain.exe",
   "compatibility": "unsupported",
   "stores": {
     "steam": { "id": 704450 },

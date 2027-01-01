@@ -4,6 +4,7 @@
   "description": "Tomb Raider: The Angel of Darkness is a singleplayer third-person action-adventure game and the sixth in the Tomb Raider series.",
   "released": "2003-07-01",
   "exe": "TRAOD.exe",
+  "marker_files": ["Data/Maps/PARIS1.GMX.CLZ", "Data/Maps/PRAGUE1.GMX.CLZ"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 225020 },

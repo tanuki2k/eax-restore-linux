@@ -3,6 +3,8 @@
   "name": "MDK2",
   "description": "MDK2 is a singleplayer third-person action game.",
   "released": "2009-09-17",
+  "exe": "MDK2.exe",
+  "marker_files": ["Music/Track01/track01a.acm", "data/base.zip"],
   "stores": {
     "steam": { "id": 38460 },
     "gog": { "id": 1207658645 }

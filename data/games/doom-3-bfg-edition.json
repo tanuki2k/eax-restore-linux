@@ -4,6 +4,7 @@
   "description": "DOOM 3: BFG Edition is a singleplayer and multiplayer first-person shooter and survival horror game, a remaster of 2004's DOOM 3.",
   "released": "2012-10",
   "exe": "Doom3BFG.exe",
+  "marker_files": ["base/_sound_pc.resources", "base/maps/phobos1.resources"],
   "compatibility": "unsupported",
   "stores": {
     "steam": { "id": 208200 },

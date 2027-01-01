@@ -4,6 +4,7 @@
   "description": "TimeShift is a singleplayer and multiplayer first-person shooter game.",
   "released": "2007-10-30",
   "exe": "TimeShift.Exe",
+  "marker_files": ["TimeShift.exe"],
   "stores": {
     "steam": { "id": 10130 },
     "gog": { "id": 1460032883 }

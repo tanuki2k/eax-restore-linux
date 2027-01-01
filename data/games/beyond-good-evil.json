@@ -3,6 +3,8 @@
   "name": "Beyond Good & Evil",
   "description": "Beyond Good & Evil is a singleplayer third-person action-adventure game.",
   "released": "2003-12-14",
+  "exe": "BGE.exe",
+  "marker_files": ["sally_clean.bf", "jade.spe"],
   "stores": {
     "steam": { "id": 15130 },
     "gog": { "id": 1207658746 }

@@ -4,6 +4,7 @@
   "description": "Brothers in Arms: Earned in Blood is a singleplayer and multiplayer first-person tactical shooter game and the second in the Brothers in Arms series.",
   "released": "2005-10-06",
   "exe": "EiB.exe",
+  "marker_files": ["D00_0230_ROSESALLTHEWAY.int", "D00_1630_THREEPATROLACTION.int"],
   "stores": {
     "steam": { "id": 19800 },
     "gog": { "id": 1239584357 }

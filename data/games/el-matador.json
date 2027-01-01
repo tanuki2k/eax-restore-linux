@@ -3,6 +3,8 @@
   "name": "El Matador",
   "description": "El Matador is a singleplayer third-person shooter game.",
   "released": "2006-09-29",
+  "exe": "pc_matador.exe",
+  "marker_files": ["data_textures.dat", "localized.dat"],
   "stores": {
     "steam": { "id": 289280 },
     "gog": { "id": 1651577736 }

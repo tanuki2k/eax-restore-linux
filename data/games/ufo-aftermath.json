@@ -3,6 +3,8 @@
   "name": "UFO: Aftermath",
   "description": "UFO: Aftermath is a singleplayer real-time tactics and strategy game and the first in the UFO series.",
   "released": "2003-10-03",
+  "exe": "UFO.exe",
+  "marker_files": ["gamedata.vfs", "launcherData.vfs"],
   "stores": {
     "steam": { "id": 292160 },
     "gog": { "id": 1207658815 }

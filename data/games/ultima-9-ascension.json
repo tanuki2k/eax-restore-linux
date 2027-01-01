@@ -3,6 +3,8 @@
   "name": "Ultima 9: Ascension",
   "description": "Ultima 9: Ascension is a singleplayer third-person role-playing game and the ninth in the Ultima series.",
   "released": "1999-11-23",
+  "exe": "u9.exe",
+  "marker_files": ["static/bitmap16.flx", "sound/Speech.flx"],
   "stores": {
     "steam": { "id": 3067560 },
     "gog": { "id": 1207659093 }

@@ -4,6 +4,7 @@
   "description": "Half-Life is a singleplayer and multiplayer first-person shooter game and the first in the Half-Life series.",
   "released": "1998-11-19",
   "exe": "hl.exe",
+  "marker_files": ["valve/halflife.wad", "valve/xeno.wad"],
   "compatibility": "unsupported",
   "stores": {
     "steam": {

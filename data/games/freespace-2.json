@@ -3,6 +3,8 @@
   "name": "Freespace 2",
   "description": "Freespace 2 is a singleplayer and multiplayer space combat simulation game and the second in the FreeSpace series.",
   "released": "1999-09-30",
+  "exe": "FS2.exe",
+  "marker_files": ["sparky_fs2.vp", "tango1_fs2.vp"],
   "stores": {
     "steam": { "id": 273620 },
     "gog": { "id": 5 }

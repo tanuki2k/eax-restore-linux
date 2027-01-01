@@ -4,6 +4,7 @@
   "description": "Anachronox is a singleplayer third-person role-playing game.",
   "released": "2001-06-27",
   "exe": "anox.exe",
+  "marker_files": ["anoxdata/MODELS.dat", "anoxdata/GAMEFLOW.dat"],
   "stores": {
     "steam": { "id": 242940 },
     "gog": { "id": 1207659012 }

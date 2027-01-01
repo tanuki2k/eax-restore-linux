@@ -4,6 +4,7 @@
   "description": "Alpha Centauri is a singleplayer and multiplayer turn-based 4X strategy game.",
   "released": "1999-02-09",
   "exe": "terran.exe",
+  "marker_files": ["movies/opening.wve", "movies/voiceOfPlanet.wve"],
   "compatibility": "verified",
   "stores": {
     "steam": {

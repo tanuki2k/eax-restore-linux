@@ -4,6 +4,7 @@
   "description": "Messiah is a singleplayer third-person action-adventure game.",
   "released": "2000-03-29",
   "exe": "MessiahGlide3x.exe",
+  "marker_files": ["Messiah.cmp", "pc/sound/espeek.dta"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 577980 },

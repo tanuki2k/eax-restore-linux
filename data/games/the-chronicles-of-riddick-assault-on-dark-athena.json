@@ -4,6 +4,7 @@
   "description": "The Chronicles of Riddick: Assault on Dark Athena is a singleplayer and multiplayer first-person stealth action game.",
   "released": "2009-06-16",
   "exe": "DarkAthena.exe",
+  "marker_files": ["DarkAthena.exe", "MCCDyn.dll"],
   "stores": {
     "steam": { "id": 9860 },
     "gog": { "id": 1207659070 }

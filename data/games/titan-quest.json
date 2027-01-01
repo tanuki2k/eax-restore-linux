@@ -4,6 +4,7 @@
   "description": "Titan Quest is a singleplayer and multiplayer isometric action role-playing game in the Titan Quest series.",
   "released": "2006-06-26",
   "exe": "Titan Quest.exe",
+  "marker_files": ["Titan Quest.exe", "Resources/SceneryOlympus.arc"],
   "stores": {
     "steam": { "id": 4540, "delisted": true }
   },

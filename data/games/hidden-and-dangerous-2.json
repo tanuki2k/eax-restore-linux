@@ -4,6 +4,7 @@
   "description": "Hidden & Dangerous 2 is a singleplayer and multiplayer first- and third-person tactical shooter game and the second in the Hidden & Dangerous series.",
   "released": "2003-10-23",
   "exe": "hd2.exe",
+  "marker_files": ["missions.dta", "Gamemovie/D_InBurgundy1.bik"],
   "compatibility": "verified",
   "stores": {
     "steam": { "id": 703320 },

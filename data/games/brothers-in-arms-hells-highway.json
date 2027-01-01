@@ -4,6 +4,7 @@
   "description": "Brothers in Arms: Hell's Highway is a singleplayer and multiplayer first-person tactical shooter game and the third in the Brothers in Arms series.",
   "released": "2008-10-07",
   "exe": "biahh.exe",
+  "marker_files": ["biahh.exe", "biahh.com"],
   "stores": {
     "steam": { "id": 15390 },
     "gog": { "id": 1796017250 }

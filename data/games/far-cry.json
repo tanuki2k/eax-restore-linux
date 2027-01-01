@@ -3,6 +3,8 @@
   "name": "Far Cry",
   "description": "Far Cry is a singleplayer first-person shooter game and the first in the Far Cry series.",
   "released": "2004-03-23",
+  "exe": "FarCry.exe",
+  "marker_files": ["FarCry_WinSV.exe", "CryGame.dll"],
   "stores": {
     "steam": { "id": 13520 },
     "gog": { "id": 1207658750 }
