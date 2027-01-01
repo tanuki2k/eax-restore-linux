@@ -33,15 +33,29 @@ fn lines(v: &[(String, String)]) -> ModelRc<ReviewLine> {
     )
 }
 
+/// One layer of the speaker diagram, cropped to what the widest setup uses. Only its shape and opacity
+/// matter: the window paints it. An SVG because Slint's own paths draw thin curves jagged.
+fn layer(d: &str, paint: &str) -> slint::Image {
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="254" height="252" viewBox="24 14 254 252"><path d="{d}" {paint} stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>"#
+    );
+    slint::Image::load_from_svg_data(svg.as_bytes()).unwrap_or_default()
+}
+
 fn diagram(choice: usize) -> Diagram {
+    const LINE: &str = r##"fill="none" stroke="#000""##;
+    const FILL: &str = r##"fill="#000""##;
+    let faint = |a: f32| format!(r##"{LINE} stroke-opacity="{a}""##);
     let d = wizard::diagram(choice);
     Diagram {
-        speakers: d.speakers.into(),
-        ghosts: d.ghosts.into(),
-        guide: d.guide.into(),
-        rings: d.rings.into(),
-        head: d.head.into(),
-        cups: d.cups.into(),
+        guide: layer(&d.guide, &faint(0.6)),
+        rings: layer(&d.rings, &faint(0.7)),
+        speakers_fill: layer(&d.speakers, FILL),
+        speakers: layer(&d.speakers, LINE),
+        ghosts: layer(&d.ghosts, &faint(0.4)),
+        head_fill: layer(&d.head, FILL),
+        head: layer(&d.head, LINE),
+        cups: layer(&d.cups, LINE),
     }
 }
 
@@ -57,6 +71,19 @@ fn speaker(s: &SetupDto) -> usize {
     chosen
         .and_then(|o| all.iter().position(|c| c.0 == o.label))
         .unwrap_or(0)
+}
+
+/// The game page's Speakers card: the diagram, name and help. None for a setup that has no diagram.
+pub fn speaker_card(s: &SetupDto) -> Option<(Diagram, String, String)> {
+    let chosen = s
+        .sections
+        .iter()
+        .flat_map(|sec| &sec.rows)
+        .find(|r| r.kind == "speakers")
+        .and_then(|r| r.options.get(r.chosen))?;
+    let all = eax_restore::panel::speaker_choices();
+    let at = all.iter().position(|c| c.0 == chosen.label)?;
+    Some((diagram(at), all[at].0.into(), all[at].1.into()))
 }
 
 fn card(c: &wizard::Card) -> WizCard {
@@ -533,6 +560,16 @@ pub fn wire(app: &App) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_speaker_diagram_layer_loads_as_an_svg() {
+        for choice in 0..9 {
+            let d = super::diagram(choice);
+            for image in [d.guide, d.rings, d.speakers, d.head_fill, d.cups] {
+                assert_eq!(image.size().width, 254, "{choice}");
+            }
+        }
+    }
+
     use super::*;
 
     #[test]

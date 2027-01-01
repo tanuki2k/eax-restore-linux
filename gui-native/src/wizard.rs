@@ -247,9 +247,12 @@ pub fn diagram(choice: usize) -> Diagram {
     if choice >= 6 {
         d.speakers += "M275 30 A13 13 0 1 1 249 30 A13 13 0 1 1 275 30 M267 30 A5 5 0 1 1 257 30 A5 5 0 1 1 267 30";
     }
-    for i in 0..36 {
-        let (a, b) = (at(i as f32 * 10.0, 105.0), at(i as f32 * 10.0 + 5.0, 105.0));
-        d.guide += &format!("M {:.1} {:.1} L {:.1} {:.1} ", a.0, a.1, b.0, b.1);
+    // The globe draws this circle itself, and dashes over it look jagged.
+    if choice != 0 {
+        for i in 0..36 {
+            let (a, b) = (at(i as f32 * 10.0, 105.0), at(i as f32 * 10.0 + 5.0, 105.0));
+            d.guide += &format!("M {:.1} {:.1} L {:.1} {:.1} ", a.0, a.1, b.0, b.1);
+        }
     }
     if choice == 0 {
         d.rings = "M255 140 A105 105 0 1 1 45 140 A105 105 0 1 1 255 140 \
@@ -507,6 +510,7 @@ mod tests {
         assert_eq!(count(&diagram(8).speakers), 7);
         assert_eq!(count(&diagram(3).ghosts), 2);
         assert!(diagram(0).speakers.is_empty() && !diagram(0).rings.is_empty());
+        assert!(diagram(0).guide.is_empty());
         assert!(!diagram(1).cups.is_empty() && diagram(2).cups.is_empty());
         // The front left one is left of the middle, and ahead of it.
         let (x, y) = at(-30.0, 105.0);

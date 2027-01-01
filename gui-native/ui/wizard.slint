@@ -4,12 +4,14 @@ import { Theme, Btn, Select, Toggle, ScrollView, FitLink, IconHeading, UnderHead
 import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper, UnData } from "game.slint";
 
 export struct Diagram {
-    speakers: string,
-    ghosts: string,
-    guide: string,
-    rings: string,
-    head: string,
-    cups: string,
+    guide: image,
+    rings: image,
+    speakers-fill: image,
+    speakers: image,
+    ghosts: image,
+    head-fill: image,
+    head: image,
+    cups: image,
 }
 
 export struct WizCard {
@@ -76,57 +78,46 @@ export struct WizData {
     busy: bool,
 }
 
-// Seen from above; every part is a path in the same 300 by 280 box.
-component Part inherits Path {
-    in property <string> d;
-    in property <bool> tight;
+// Seen from above. Each layer is an SVG of one colour, painted here so it follows the theme.
+component Part inherits Image {
     width: 100%;
     height: 100%;
-    viewbox-x: root.tight ? 24 : 0;
-    viewbox-y: root.tight ? 14 : 0;
-    viewbox-width: root.tight ? 254 : 300;
-    viewbox-height: root.tight ? 252 : 280;
-    commands: root.d;
-    fill: transparent;
-    stroke: Theme.brass;
-    stroke-width: 1.5px;
-    stroke-line-join: round;
-    stroke-line-cap: round;
+    image-fit: contain;
 }
 
 export component SpeakerMap inherits Rectangle {
     in property <Diagram> data;
-    // Cropped closer, for the side column.
-    in property <bool> tight;
     Part {
-        tight: root.tight;
-        d: root.data.guide;
-        stroke: Theme.mute.with-alpha(0.6);
+        source: root.data.guide;
+        colorize: Theme.mute;
     }
     Part {
-        tight: root.tight;
-        d: root.data.rings;
-        stroke: Theme.brass.with-alpha(0.7);
+        source: root.data.rings;
+        colorize: Theme.brass;
     }
     Part {
-        tight: root.tight;
-        d: root.data.speakers;
-        fill: Theme.brass-bg;
+        source: root.data.speakers-fill;
+        colorize: Theme.brass-bg;
     }
     Part {
-        tight: root.tight;
-        d: root.data.ghosts;
-        stroke: Theme.brass.with-alpha(0.4);
+        source: root.data.speakers;
+        colorize: Theme.brass;
     }
     Part {
-        tight: root.tight;
-        d: root.data.head;
-        stroke: Theme.text;
-        fill: Theme.panel2;
+        source: root.data.ghosts;
+        colorize: Theme.brass;
     }
     Part {
-        tight: root.tight;
-        d: root.data.cups;
+        source: root.data.head-fill;
+        colorize: Theme.panel2;
+    }
+    Part {
+        source: root.data.head;
+        colorize: Theme.text;
+    }
+    Part {
+        source: root.data.cups;
+        colorize: Theme.brass;
     }
 }
 
@@ -939,7 +930,6 @@ export component WizardPage inherits Rectangle {
                             SpeakerMap {
                                 vertical-stretch: 1;
                                 min-height: root.compact ? 130px : 200px;
-                                tight: true;
                                 data: root.data.diagram;
                             }
                         // The invisible longest pair takes the room; the chosen one is laid over it.

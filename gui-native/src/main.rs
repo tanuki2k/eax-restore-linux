@@ -3527,10 +3527,26 @@ fn show_setup(a: &App, g: &Open, name: &str, blocked: bool) {
     } else {
         "DSOAL build"
     };
+    // The Speakers card says this in place of its row.
+    let speakers = ready
+        .filter(|s| s.gate.is_none())
+        .and_then(wizard_flow::speaker_card);
+    let carded = speakers.is_some();
+    let (diagram, name, help) = speakers.unwrap_or_default();
+    a.set_g_speaker_diagram(diagram);
+    a.set_g_speaker_name(name.into());
+    a.set_g_speaker_help(help.into());
+    // A table with nothing to say isn't worth scrolling to.
+    let any = rows.iter().any(|r| r.enabled);
     a.set_g_rail_lines(ModelRc::new(VecModel::from(
         rows.into_iter()
-            .filter(|r| r.title != unused)
+            .filter(|r| any && r.title != unused && !(carded && r.title == "Speakers"))
             .map(|r| RailLine {
+                mark: if r.enabled {
+                    game_page::mark(&r.value)
+                } else {
+                    0
+                },
                 title: r.title.into(),
                 value: r.value.into(),
                 changed: r.changed,

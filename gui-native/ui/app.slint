@@ -2685,6 +2685,9 @@ export component App inherits Window {
     in-out property <[SettingPair]> g-audio;
     in-out property <[SettingPair]> g-optional;
     in-out property <[RailLine]> g-rail-lines;
+    in-out property <Diagram> g-speaker-diagram;
+    in-out property <string> g-speaker-name;
+    in-out property <string> g-speaker-help;
     in-out property <string> g-rail-action;
     in-out property <string> g-name;
     in-out property <string> g-via;
@@ -4032,7 +4035,7 @@ export component App inherits Window {
                 width: min(1024px, root.width * 0.92);
                 // One height for every screen in the pop-up: enough for the game page's whole rail with a two-line
                 // message under its buttons. A new rail row means raising it.
-                height: min(root.height * 0.96, 768px);
+                height: min(root.height * 0.96, 800px);
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2 + (1 - root.g-t) * (root.g-open ? 40px : 16px);
                 opacity: root.g-t;
@@ -4098,6 +4101,9 @@ export component App inherits Window {
                             audio-line: root.g-audio-line;
                             optional-line: root.g-optional-line;
                             install-lines: root.g-rail-lines;
+                            speaker-diagram: root.g-speaker-diagram;
+                            speaker-name: root.g-speaker-name;
+                            speaker-help: root.g-speaker-help;
                             action: root.g-rail-action;
                             installed: root.g-installed;
                             can-review: root.g-can-review;

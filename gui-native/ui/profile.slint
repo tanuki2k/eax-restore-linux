@@ -1,9 +1,9 @@
 // The game's page in the pop-up: the header with its two buttons and the tabs stay put, and the tab's content
 // scrolls under them.
 import { HowToStage, HowToView } from "howto.slint";
-import { Theme, Ico, Btn, ScrollView, LinkText, FitLink, IconHeading, UnderHeading } from "common.slint";
+import { Theme, Ico, Tip, Btn, ScrollView, LinkText, FitLink, IconHeading, UnderHeading } from "common.slint";
 import { CardLine, CheckRow, GameFactRow, GameTab, Hero, KnownIssue, RailLine, SettingItem, StatusBox, TabBar } from "game.slint";
-import { EditsWindow, SettingGrid, SettingPair } from "wizard.slint";
+import { Diagram, EditsWindow, SettingGrid, SettingPair, SpeakerMap } from "wizard.slint";
 
 // Paddings are the mock-up's plus the 1px border, which Slint draws inside the card.
 component Panel inherits Rectangle {
@@ -212,7 +212,35 @@ component InstallRow inherits VerticalLayout {
             font-size: 13px;
             vertical-alignment: center;
         }
-        Text {
+        if root.line.mark != 0: Rectangle {
+            horizontal-stretch: 1;
+        }
+        if root.line.mark != 0: Rectangle {
+            width: 16px;
+            accessible-role: text;
+            accessible-label: root.line.title + ": " + root.line.value;
+            Ico {
+                // Centred where "–" is in the other rows; the drawing has blank space around it.
+                x: parent.width - 4px - self.width / 2;
+                y: (parent.height - self.height) / 2;
+                size: 14px;
+                weight: 2;
+                d: root.line.mark == 1 ? "M5 12l5 5 9-10" : root.line.mark == 2 ? "M7 7l10 10M17 7L7 17" : "M12 4v11M7 11l5 5 5-5M5 20h14";
+                color: root.line.mark == 1 ? Theme.teal : root.line.mark == 2 ? Theme.mute : Theme.brass;
+            }
+            TouchArea {
+                changed has-hover => {
+                    if (self.has-hover) {
+                        Tip.text = root.line.value;
+                        Tip.wrap = false;
+                        Tip.x = self.absolute-position.x + self.width / 2;
+                        Tip.y = self.absolute-position.y;
+                    }
+                    Tip.on = self.has-hover;
+                }
+            }
+        }
+        if root.line.mark == 0: Text {
             horizontal-stretch: 1;
             text: root.line.enabled ? root.line.value : "–";
             color: root.line.enabled ? Theme.mute : Theme.dim;
@@ -255,7 +283,8 @@ component YourInstall inherits Panel {
         padding-left: 24px;
         spacing: 20px;
         for c in 3: VerticalLayout {
-            horizontal-stretch: 1;
+            // The first column holds the longest values, such as the audio engine's.
+            horizontal-stretch: c == 0 ? 1.15 : c == 1 ? 0.9 : 1;
             preferred-width: 0;
             min-width: 0;
             alignment: start;
@@ -268,6 +297,39 @@ component YourInstall inherits Panel {
                 }
             }
         }
+    }
+}
+
+// The speaker setup as a diagram and its name; pointing at the diagram describes it.
+component Speakers inherits Panel {
+    in property <Diagram> diagram;
+    in property <string> name;
+    in property <string> help;
+    gap: 8px;
+    pad-x: 14px;
+    Rectangle {
+        height: 110px;
+        accessible-role: image;
+        accessible-label: root.name + ". " + root.help;
+        SpeakerMap {
+            data: root.diagram;
+        }
+        TouchArea {
+            changed has-hover => {
+                if (self.has-hover) {
+                    Tip.text = root.help;
+                    Tip.wrap = true;
+                    Tip.x = self.absolute-position.x + self.width / 2;
+                    // A wrapping tip goes below the point it's given; this keeps it clear above the diagram.
+                    Tip.y = self.absolute-position.y - 90px;
+                }
+                Tip.on = self.has-hover;
+            }
+        }
+    }
+    Title {
+        text: root.name;
+        horizontal-alignment: center;
     }
 }
 
@@ -334,6 +396,9 @@ export component ProfilePage inherits Rectangle {
     in property <string> audio-line;
     in property <string> optional-line;
     in property <[RailLine]> install-lines;
+    in property <Diagram> speaker-diagram;
+    in property <string> speaker-name;
+    in property <string> speaker-help;
     in property <string> action;
     in property <bool> installed;
     in property <bool> can-review;
@@ -374,6 +439,7 @@ export component ProfilePage inherits Rectangle {
     property <bool> has-install: root.rating != 2 && root.install-lines.length > 0;
     VerticalLayout {
         padding: 25px;
+        padding-bottom: 12px;
         // The scroll bar sits in most of this margin; everything inside adds the other 20px.
         padding-right: 5px;
         spacing: 10px;
@@ -518,9 +584,19 @@ export component ProfilePage inherits Rectangle {
                         notes: root.notes;
                         no-notes: root.no-notes;
                     }
-                    if root.has-install: YourInstall {
-                        lines: root.install-lines;
-                        installed: root.installed;
+                    if root.has-install: HorizontalLayout {
+                        spacing: 10px;
+                        YourInstall {
+                            horizontal-stretch: 1;
+                            lines: root.install-lines;
+                            installed: root.installed;
+                        }
+                        if root.speaker-name != "": Speakers {
+                            width: 180px;
+                            diagram: root.speaker-diagram;
+                            name: root.speaker-name;
+                            help: root.speaker-help;
+                        }
                     }
                 }
                 if root.active == "audio" || root.active == "optional": HorizontalLayout {

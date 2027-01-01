@@ -142,6 +142,16 @@ pub struct RailLine {
     pub tab: String,
 }
 
+/// The icon that stands for a row's value, as `RailLine.mark` numbers them; 0 keeps the words.
+pub fn mark(value: &str) -> i32 {
+    match value {
+        "On" | "Use them" | "Already there" => 1,
+        "Off" | "Skip" | "Leave it alone" | "Leave them out" => 2,
+        "Install it" => 3,
+        _ => 0,
+    }
+}
+
 /// Every row the engine can offer for an install, in the order the setup lists them. The rail shows all of them
 /// for every game, so its size never depends on the game; the ones a game doesn't use are greyed out.
 const ALL_ROWS: [&str; 15] = [
@@ -685,6 +695,14 @@ mod tests {
             ("short", "the longest help")
         );
         assert_eq!((rows[0].widest.as_str(), rows[1].selected), ("Longer", 1));
+    }
+
+    #[test]
+    fn a_yes_or_no_value_gets_an_icon_and_the_rest_keep_their_words() {
+        assert_eq!(
+            ["Use them", "Skip", "Install it", "32-bit", "N/A"].map(mark),
+            [1, 2, 3, 0, 0]
+        );
     }
 
     #[test]

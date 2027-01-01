@@ -749,7 +749,7 @@ impl Player {
         Frame {
             boxes,
             pointer: (from.0 + (to.0 - from.0) * k, from.1 + (to.1 - from.1) * k),
-            ripple: (target.is_some() && (0.0..0.35).contains(&since)).then(|| since / 0.35),
+            ripple: (target.is_some() && (0.0..0.35).contains(&since)).then_some(since / 0.35),
             step,
         }
     }
