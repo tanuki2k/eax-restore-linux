@@ -117,3 +117,17 @@ JSON
     _env_find_steam_appid > /dev/null
     [ "$APPID" == "2" ]
 }
+
+@test "_exe_collect_candidates: a folder with only an uninstaller doesn't beat the game below it" {
+    local root="$BATS_TEST_TMPDIR/Alien Nations" exe_hint="" launcher_exe="" root_norm="aliennations"
+    local cand_dirs=()
+    local -A cand_exe_name=()
+    mkdir -p "$root/Bin"
+    touch "$root/unins000.exe"
+    _exe_collect_candidates
+    [ "${cand_dirs[*]}" == "$root" ]
+    touch "$root/Bin/AN.exe"
+    cand_dirs=(); cand_exe_name=()
+    _exe_collect_candidates
+    [ "${#cand_dirs[@]}" -eq 1 ] && [ "${cand_dirs[0]}" == "$root/Bin" ]
+}

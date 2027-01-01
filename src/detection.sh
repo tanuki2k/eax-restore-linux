@@ -1981,7 +1981,9 @@ _exe_collect_candidates() {
     # The scanned root itself, if it directly holds a real (non-junk) .exe.
     # Pick a representative name to show: prefer one that isn't on the junk
     # list and resembles the folder's own name, falling back to whatever's
-    # there so this never reports nothing.
+    # there so this never reports nothing. A root holding only an uninstaller
+    # or the like is offered last, when nothing else turns up.
+    local junk_root=""
     if [ -z "${cand_exe_name[$root]:-}" ] && find "$root" -maxdepth 1 -type f -iname "*.exe" -print -quit 2>/dev/null | grep -q .; then
         local root_exes=() root_exe_name=""
         while IFS= read -r f; do root_exes+=("$f"); done < <(find "$root" -maxdepth 1 -type f -iname "*.exe" 2>/dev/null)
@@ -1993,9 +1995,12 @@ _exe_collect_candidates() {
                 break
             fi
         done
-        [ -z "$root_exe_name" ] && root_exe_name="$(basename "${root_exes[0]}")"
-        cand_dirs+=("$root")
-        cand_exe_name["$root"]="$root_exe_name"
+        if [ -n "$root_exe_name" ]; then
+            cand_dirs+=("$root")
+            cand_exe_name["$root"]="$root_exe_name"
+        else
+            junk_root="$(basename "${root_exes[0]}")"
+        fi
     fi
 
     # Then nested folders below the root, ranked name-match first -- e.g. a
@@ -2023,7 +2028,7 @@ _exe_collect_candidates() {
     # either -- otherwise a game whose real .exe is in the root but which
     # also ships junk installers in subfolders would wrongly become a
     # multi-candidate pick instead of a clean single-candidate confirm.
-    [ ${#candidates[@]} -eq 0 ] && [ ${#cand_dirs[@]} -eq 0 ] && candidates=("${all_exes[@]}")
+    [ ${#candidates[@]} -eq 0 ] && [ ${#cand_dirs[@]} -eq 0 ] && [ -z "$junk_root" ] && candidates=("${all_exes[@]}")
 
     local -A dir_seen=()
     local ordered_dirs=() d
@@ -2065,6 +2070,11 @@ _exe_collect_candidates() {
         cand_dirs+=("$d")
         cand_exe_name["$d"]="${dir_exe_name[$d]}"
     done
+
+    if [ ${#cand_dirs[@]} -eq 0 ] && [ -n "$junk_root" ]; then
+        cand_dirs+=("$root")
+        cand_exe_name["$root"]="$junk_root"
+    fi
 
     # A folder whose own files name an audio API is the engine's; one that
     # doesn't (a launcher or setup program next to it) goes after, however

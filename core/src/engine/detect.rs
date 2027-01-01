@@ -293,11 +293,7 @@ pub fn exe_folder_with(
     if let Some((d, e)) = cands.iter().find(|(d, _)| d == dir) {
         return (d.clone(), Some(e.clone()));
     }
-    if let Some(e) = exes
-        .iter()
-        .find(|e| !exe_is_junk(&dir.join(e)))
-        .or(exes.first())
-    {
+    if let Some(e) = exes.iter().find(|e| !exe_is_junk(&dir.join(e))) {
         return (dir.to_path_buf(), Some(e.clone()));
     }
     match cands.into_iter().next() {
@@ -367,7 +363,9 @@ pub fn exe_candidates_with(
     }
 
     // The root itself, when it holds a real .exe: shown by one that isn't an
-    // installer and resembles the folder's own name.
+    // installer and resembles the folder's own name. A root holding only an
+    // uninstaller or the like is offered last, when nothing else turns up.
+    let mut junk_root: Option<String> = None;
     let root_exes: Vec<PathBuf> = files_at(root, 1, 1, &|p| has_ext(p, "exe"))
         .into_iter()
         .map(|(_, p)| p)
@@ -384,16 +382,17 @@ pub fn exe_candidates_with(
             }
         }
         if name.is_empty() {
-            name = file_name_of(&root_exes[0]);
+            junk_root = Some(file_name_of(&root_exes[0]));
+        } else {
+            cands.push((root.to_path_buf(), name));
         }
-        cands.push((root.to_path_buf(), name));
     }
 
     // Nested folders, shallowest first, the ones whose exe resembles the
     // root's name ahead of the rest.
     let all = by_level(files_below(root, 2, 4, &|p| has_ext(p, "exe"), &junk_dir));
     let mut chosen: Vec<PathBuf> = all.iter().filter(|f| !exe_is_junk(f)).cloned().collect();
-    if chosen.is_empty() && cands.is_empty() {
+    if chosen.is_empty() && cands.is_empty() && junk_root.is_none() {
         chosen = all;
     }
     let mut dirs: Vec<PathBuf> = Vec::new();
@@ -427,6 +426,10 @@ pub fn exe_candidates_with(
         if !has(&cands, &d) {
             cands.push((d, name));
         }
+    }
+
+    if let (true, Some(name)) = (cands.is_empty(), junk_root) {
+        cands.push((root.to_path_buf(), name));
     }
 
     // A folder whose own files name an audio API is the engine's; one that
@@ -1133,6 +1136,22 @@ mod tests {
         assert!(contains_ci(b"\xffDIRECTSOUND\xfe", "DirectSound"));
     }
     use super::*;
+
+    #[test]
+    fn a_folder_with_only_an_uninstaller_does_not_beat_the_game_below_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("Alien Nations");
+        std::fs::create_dir_all(root.join("Bin")).unwrap();
+        std::fs::write(root.join("unins000.exe"), "x").unwrap();
+        // With nothing below, the folder is still offered.
+        assert_eq!(exe_folder(&root, "").0, root);
+        std::fs::write(root.join("Bin/AN.exe"), "x").unwrap();
+        assert_eq!(
+            exe_folder(&root, ""),
+            (root.join("Bin"), Some("AN.exe".into()))
+        );
+        assert_eq!(exe_candidates(&root, "").len(), 1);
+    }
 
     #[test]
     fn names() {
