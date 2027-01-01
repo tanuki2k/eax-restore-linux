@@ -429,6 +429,7 @@ mod tests {
             how_to: None,
             cant_roll_back: None,
             launch: None,
+            exe: String::new(),
             on_rollback_build: false,
             problem: None,
             blocked: false,

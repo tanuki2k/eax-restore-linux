@@ -179,6 +179,7 @@ pub fn status(c: &Copy, state: State) -> (status_box::Box, bool) {
         gate: None,
         gate_lines: Vec::new(),
         launch: None,
+        exe: String::new(),
         // Past the gate, a copy with a rollback is on that build.
         on_rollback_build: c.detail.rollback,
         problem: None,

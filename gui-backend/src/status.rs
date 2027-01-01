@@ -215,6 +215,8 @@ pub struct StatusDto {
     pub cant_roll_back: Option<(&'static str, String)>,
     /// The launcher's link that starts a game still without a prefix.
     pub launch: Option<String>,
+    /// The game's .exe, to tell when a game launched from here has run.
+    pub exe: String,
     /// The store says the game is on the build its rollback leads to (the
     /// beta branch, or a GOG build that keeps EAX), so the known issue is behind it.
     pub on_rollback_build: bool,
@@ -363,6 +365,7 @@ pub fn of(
         launch: (p.gate == Some(Gate::NoPrefix))
             .then(|| launch_url(&p.facts))
             .flatten(),
+        exe: p.facts.exe.clone().unwrap_or_default(),
         on_rollback_build: p.game.as_ref().is_some_and(|g| {
             eax_restore::engine::prepare::on_rollback_build(
                 g,

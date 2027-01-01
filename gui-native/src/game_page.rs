@@ -529,6 +529,7 @@ mod tests {
             how_to: None,
             cant_roll_back: None,
             launch: None,
+            exe: String::new(),
             on_rollback_build: false,
             problem: None,
             blocked: false,
@@ -658,6 +659,7 @@ mod tests {
         use crate::backend::install::{OptionDto, RowDto, SectionDto};
         SetupDto {
             extras_on: None,
+            paths: Vec::new(),
             launcher: None,
             key: "k".into(),
             name: "G".into(),

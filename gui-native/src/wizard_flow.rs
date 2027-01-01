@@ -219,8 +219,10 @@ pub fn show(a: &App, g: &Open) {
     if step == wizard::CHOOSE {
         let (left, right): (Vec<_>, Vec<_>) = wizard::choices(s)
             .into_iter()
-            .partition(|(title, _)| title == "Audio engine" || title == "Runtimes");
+            .partition(|(title, _)| title == "Audio engine" || title == "Speakers");
         w.left = model(choice_models(left));
+        let rows = right.iter().filter(|(title, _)| title != "DLL override");
+        w.right_rows = rows.map(|(_, r)| r.len() as i32).sum();
         w.right = model(choice_models(right));
         if let Some(on) = s
             .sound_log
@@ -242,11 +244,13 @@ pub fn show(a: &App, g: &Open) {
         let at = speaker(s);
         w.speaker = at as i32;
         w.diagram = diagram(at);
-        w.speaker_names = strings(&all.iter().map(|c| c.0).collect::<Vec<_>>());
+        w.paths = card(&wizard::paths_card(s));
         w.speaker_helps = strings(&all.iter().map(|c| c.1).collect::<Vec<_>>());
-        let longest = |v: Vec<&'static str>| v.into_iter().max_by_key(|t| t.len()).unwrap_or("");
-        w.longest_name = longest(all.iter().map(|c| c.0).collect()).into();
-        w.longest_help = longest(all.iter().map(|c| c.1).collect()).into();
+        let longest = all.iter().map(|c| c.1).max_by_key(|t| t.len());
+        w.longest_help = longest.unwrap_or("").into();
+        w.speaker_names = strings(&all.iter().map(|c| c.0).collect::<Vec<_>>());
+        let longest = all.iter().map(|c| c.0).max_by_key(|t| t.len());
+        w.longest_name = longest.unwrap_or("").into();
         w.name = d.name.as_str().into();
         w.delisted = d.delisted;
         w.rating = g.rating;

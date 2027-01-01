@@ -50,6 +50,10 @@ export struct WizData {
     log: int,
     log-options: [string],
     diagram: Diagram,
+    // How many rows the right column has, which sets every row's height.
+    right-rows: int,
+    // Restore EAX's folder and prefix.
+    paths: WizCard,
     speaker: int,
     speaker-names: [string],
     speaker-helps: [string],
@@ -180,10 +184,22 @@ global Lit {
     in-out property <int> found;
 }
 
+// Every list on Restore EAX is this wide: room for the longest entry, "Headphones or speakers, automatic".
+global Lists {
+    out property <length> width: 270px;
+}
+
 component ChoiceCard inherits Box {
     in property <ChoiceSection> section;
     in property <bool> compact;
+    in property <Diagram> diagram;
+    in property <string> speaker-help;
+    in property <string> longest-help;
+    in property <length> pitch;
     callback picked(string, int);
+    property <bool> speakers: root.section.title == "Speakers";
+    // Its one list sits beside the heading, which saves the card a row.
+    property <bool> inline: root.section.title == "DLL override";
     // These two have one row, which the heading already names. The diagram says what the speakers choice does.
     property <bool> bare: root.section.title == "Speakers" || root.section.title == "DLL override";
     property <bool> lit: Lit.title == root.section.title;
@@ -200,55 +216,78 @@ component ChoiceCard inherits Box {
             Lit.found += 1;
         }
     }
-    fill: true;
-    // A card with more rows takes more of the spare height.
-    vertical-stretch: root.section.rows.length;
+    // Rows keep their height, so spare room falls below them, or to the diagram.
+    fill: root.speakers;
+    // A card with more rows takes more of the spare height. The audio engine leaves it to the diagram.
+    vertical-stretch: root.section.title == "Audio engine" || root.section.title == "DLL override" ? 0 : root.section.rows.length;
     pad-y: root.compact ? 10px : 16px;
     VerticalLayout {
-        IconHeading {
+        HorizontalLayout {
             vertical-stretch: 0;
-            icon: root.section.title == "Audio engine" ? "M3 12h2M8 7v10M12 4v16M16 8v8M20 11v2"
-                : root.section.title == "Runtimes" ? "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"
-                : root.section.title == "Speakers" ? "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 010 6"
-                : root.section.title == "Compatibility tweaks" ? "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"
-                : root.section.title == "DLL override" ? "M4 8h15l-4-4M20 16H5l4 4"
-                : "";
-            Heading {
-                text: root.section.title;
-                vertical-alignment: center;
+            spacing: 12px;
+            IconHeading {
+                vertical-stretch: 0;
+                icon: root.section.title == "Audio engine" ? "M3 12h2M8 7v10M12 4v16M16 8v8M20 11v2"
+                    : root.section.title == "Runtimes" ? "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"
+                    : root.section.title == "Speakers" ? "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 010 6"
+                    : root.section.title == "Compatibility tweaks" ? "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"
+                    : root.section.title == "DLL override" ? "M4 8h15l-4-4M20 16H5l4 4"
+                    : "";
+                Heading {
+                    text: root.section.title;
+                    vertical-alignment: center;
+                }
+                if root.bare && root.section.rows[0].about != "": VerticalLayout {
+                    alignment: center;
+                    HelpMark {
+                        text: root.section.rows[0].about;
+                    }
+                }
             }
-            if root.bare && root.section.rows[0].about != "": VerticalLayout {
-                alignment: center;
-                HelpMark {
-                    text: root.section.rows[0].about;
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            if root.inline: Select {
+                raised: true;
+                width: max(Lists.width, self.fits);
+                height: 34px;
+                accessible-label: root.section.rows[0].title;
+                widest: root.section.rows[0].widest;
+                options: root.section.rows[0].options;
+                selected: root.section.rows[0].selected;
+                picked(o) => {
+                    root.picked(root.section.rows[0].kind, o);
                 }
             }
         }
-        UnderHeading {
+        if !root.inline: UnderHeading {
             vertical-stretch: 1;
             for r[i] in root.section.rows: VerticalLayout {
                 vertical-stretch: 1;
+                // The same on every card. The Speakers row is the diagram and takes what it's given.
+                min-height: root.speakers ? 0px : root.pitch;
+                max-height: root.speakers ? 10000px : root.pitch;
                 if i > 0: Rectangle {
                     height: 1px;
                     background: Theme.line;
                 }
                 // On a card that names its one row, the list takes the whole width.
-                if root.bare: VerticalLayout {
+                if root.speakers: VerticalLayout {
                     vertical-stretch: 1;
-                    alignment: center;
-                    padding-top: root.section.title == "Speakers" ? (root.compact ? 8px : 16px) : 8px;
-                    spacing: root.compact ? 8px : 20px;
-                    if root.section.title != "Speakers" && r.hint != "": Note {
-                        text: r.hint;
-                        font-size: 13px;
+                    padding-top: 4px;
+                    spacing: root.compact ? 4px : 8px;
+                    SpeakerMap {
+                        min-height: root.compact ? 80px : 90px;
+                        vertical-stretch: 1;
+                        data: root.diagram;
                     }
                     Rectangle {
                         height: 36px;
                         Select {
                             raised: true;
-                            x: 0;
+                            x: (parent.width - self.width) / 2;
                             height: 36px;
-                            width: parent.width;
+                            width: min(parent.width, max(Lists.width, self.fits));
                             accessible-label: r.title;
                             widest: r.widest;
                             options: r.options;
@@ -258,12 +297,25 @@ component ChoiceCard inherits Box {
                             }
                         }
                     }
+                    // The invisible longest one keeps the room, so the diagram stays put.
+                    Rectangle {
+                        VerticalLayout {
+                            opacity: 0;
+                            SpeakerHelp {
+                                text: root.longest-help;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: start;
+                            SpeakerHelp {
+                                text: root.speaker-help;
+                            }
+                        }
+                    }
                 }
-                if !root.bare: HorizontalLayout {
+                if !root.speakers: HorizontalLayout {
                     vertical-stretch: 1;
                     spacing: 12px;
-                    padding-top: root.compact ? 5px : 9px;
-                    padding-bottom: root.compact ? 5px : 9px;
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
@@ -284,7 +336,7 @@ component ChoiceCard inherits Box {
                                 }
                             }
                         }
-                        Note {
+                        if r.hint != "": Note {
                             text: r.hint;
                             font-size: 13px;
                         }
@@ -293,8 +345,8 @@ component ChoiceCard inherits Box {
                         alignment: center;
                         Select {
                             raised: true;
-                            width: max(210px, self.fits);
-                            height: 36px;
+                            width: max(Lists.width, self.fits);
+                            height: 34px;
                             accessible-label: r.title;
                             widest: r.widest;
                             options: r.options;
@@ -329,9 +381,10 @@ component LogCard inherits Box {
             Lit.found += 1;
         }
     }
-    pad-y: root.compact ? 10px : 16px;
-    VerticalLayout {
-        spacing: 6px;
+    vertical-stretch: 0;
+    pad-y: root.compact ? 8px : 12px;
+    HorizontalLayout {
+        spacing: 12px;
         IconHeading {
             icon: "M4 6h16M4 12h16M4 18h10";
             Heading {
@@ -341,30 +394,22 @@ component LogCard inherits Box {
             VerticalLayout {
                 alignment: center;
                 HelpMark {
-                    text: "Writes log files that show whether the game is loading the sound fix.";
+                    text: "Writes log files that show whether the game is loading the sound fix. For bug reports.";
                 }
             }
         }
-        UnderHeading {
-            HorizontalLayout {
-                spacing: 12px;
-                Note {
-                    horizontal-stretch: 1;
-                    text: "For bug reports.";
-                    font-size: 13px;
-                    vertical-alignment: center;
-                }
-                Select {
-                    raised: true;
-                    width: 210px;
-                    height: 36px;
-                    accessible-label: "Sound logging";
-                    options: root.options;
-                    selected: root.selected;
-                    picked(o) => {
-                        root.picked(o);
-                    }
-                }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        Select {
+            raised: true;
+            width: Lists.width;
+            height: 34px;
+            accessible-label: "Sound logging";
+            options: root.options;
+            selected: root.selected;
+            picked(o) => {
+                root.picked(o);
             }
         }
     }
@@ -373,10 +418,18 @@ component LogCard inherits Box {
 component ChoiceColumn inherits VerticalLayout {
     in property <[ChoiceSection]> sections;
     in property <bool> compact;
+    in property <Diagram> diagram;
+    in property <string> speaker-help;
+    in property <string> longest-help;
+    in property <length> pitch;
     spacing: root.compact ? 8px : 14px;
     callback picked(string, int);
     for sec in root.sections: ChoiceCard {
         section: sec;
+        pitch: root.pitch;
+        diagram: root.diagram;
+        speaker-help: root.speaker-help;
+        longest-help: root.longest-help;
         compact: root.compact;
         picked(k, o) => {
             root.picked(k, o);
@@ -468,7 +521,7 @@ component ReviewCard inherits Box {
     vertical-stretch: root.paths || root.card.title == "Compatibility tweaks" || root.card.title == "DLL override" ? 0 : 1;
     VerticalLayout {
         spacing: root.compact ? 1px : 4px;
-        HorizontalLayout {
+        if root.card.title != "": HorizontalLayout {
             vertical-stretch: 0;
             padding-bottom: root.compact ? 2px : 3px;
             Heading {
@@ -495,14 +548,14 @@ component ReviewCard inherits Box {
             vertical-stretch: 0;
             spacing: root.compact ? 1px : (root.paths ? 1.5px : 4.5px);
             // "Nothing turned on." sits under the heading on its own.
-            if !root.speakers && !(l.label == "" && (root.card.step == 1 || root.card.step == 2)): Rectangle {
+            if !root.speakers && !root.paths && !(l.label == "" && (root.card.step == 1 || root.card.step == 2)): Rectangle {
                 height: 1px;
                 background: Theme.line;
             }
             HorizontalLayout {
                 spacing: 14px;
                 if (l.label != "" && !root.speakers) || root.paths: Text {
-                    width: root.paths ? 110px : self.preferred-width;
+                    width: root.paths ? 130px : self.preferred-width;
                     text: l.label;
                     color: Theme.mute;
                     font-size: root.size;
@@ -639,6 +692,8 @@ export component WizardPage inherits Rectangle {
     property <bool> compact: root.page-height < 768px;
     // The Sound logging card has to fit too, so the choice cards close up while it shows.
     property <bool> snug: root.compact || root.data.log >= 0;
+    // One height for every choice row: roomy, closing up only when a game has many.
+    property <length> pitch: max(40px, min(50px, (root.page-height - (root.compact ? 442px : 508px)) / max(1, root.data.right-rows)));
     // The speaker diagram and facts beside the choices are hidden for now.
     property <bool> show-rail: false;
     // Restore EAX's choices go in two columns from this width; the rail needs room of its own.
@@ -737,14 +792,32 @@ export component WizardPage inherits Rectangle {
                     }
                     if root.data.step == 0 && root.page-width >= root.columns-from: HorizontalLayout {
                         spacing: root.snug ? 8px : 14px;
+                            ChoiceColumn {
+                                horizontal-stretch: 1;
+                                preferred-width: 0;
+                                min-width: 0;
+                                sections: root.data.left;
+                                pitch: root.pitch;
+                                compact: root.snug;
+                                diagram: root.data.diagram;
+                                speaker-help: root.data.speaker-helps[root.data.speaker];
+                                longest-help: root.data.longest-help;
+                                picked(k, o) => {
+                                    root.choice-picked(k, o);
+                                }
+                            }
                         VerticalLayout {
                             horizontal-stretch: 1;
                             preferred-width: 0;
                             min-width: 0;
                             spacing: root.snug ? 8px : 14px;
                             ChoiceColumn {
-                                sections: root.data.left;
+                                sections: root.data.right;
+                                pitch: root.pitch;
                                 compact: root.snug;
+                                diagram: root.data.diagram;
+                                speaker-help: root.data.speaker-helps[root.data.speaker];
+                                longest-help: root.data.longest-help;
                                 picked(k, o) => {
                                     root.choice-picked(k, o);
                                 }
@@ -758,41 +831,43 @@ export component WizardPage inherits Rectangle {
                                 }
                             }
                         }
-                        ChoiceColumn {
-                            horizontal-stretch: 1;
-                            preferred-width: 0;
-                            min-width: 0;
-                            sections: root.data.right;
-                            compact: root.snug;
-                            picked(k, o) => {
-                                root.choice-picked(k, o);
-                            }
-                        }
                     }
                     if root.data.step == 0 && root.page-width < root.columns-from: VerticalLayout {
                         spacing: root.snug ? 8px : 14px;
                         ChoiceColumn {
                             sections: root.data.left;
+                            pitch: root.pitch;
                             compact: root.snug;
+                            diagram: root.data.diagram;
+                            speaker-help: root.data.speaker-helps[root.data.speaker];
+                            longest-help: root.data.longest-help;
+                            picked(k, o) => {
+                                root.choice-picked(k, o);
+                            }
+                        }
+                        ChoiceColumn {
+                            sections: root.data.right;
+                            pitch: root.pitch;
+                            compact: root.snug;
+                            diagram: root.data.diagram;
+                            speaker-help: root.data.speaker-helps[root.data.speaker];
+                            longest-help: root.data.longest-help;
                             picked(k, o) => {
                                 root.choice-picked(k, o);
                             }
                         }
                         if root.data.log >= 0: LogCard {
-                                compact: root.snug;
+                            compact: root.snug;
                             options: root.data.log-options;
                             selected: root.data.log;
                             picked(o) => {
                                 root.log-picked(o);
                             }
                         }
-                        ChoiceColumn {
-                            sections: root.data.right;
-                            compact: root.snug;
-                            picked(k, o) => {
-                                root.choice-picked(k, o);
-                            }
-                        }
+                    }
+                    if root.data.step == 0 && root.data.message == "": ReviewCard {
+                        card: root.data.paths;
+                        compact: root.compact;
                     }
                     if root.data.lead != "": HorizontalLayout {
                         alignment: start;

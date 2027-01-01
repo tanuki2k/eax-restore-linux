@@ -244,7 +244,7 @@ export component Btn inherits Rectangle {
     width: label.preferred-width + (root.large ? 38px : 28px) + (root.link ? 18px : 0px);
     border-radius: 8px;
     border-width: 1px;
-    border-color: root.outline ? Theme.brass : kind == 1 ? Theme.brass : kind == 3 ? Theme.red.with-alpha(0.55) : root.large ? Theme.line-strong : Theme.line;
+    border-color: root.outline ? Theme.brass : kind == 1 ? Theme.brass : kind == 3 ? Theme.red.with-alpha(0.55) : lit ? Theme.mute : root.large ? Theme.line-strong : Theme.line;
     background: root.outline ? transparent : kind == 1 ? (lit ? Theme.brass.brighter(0.2) : Theme.brass) : kind == 2 ? (lit ? Theme.warn.with-alpha(0.16) : Theme.panel) : kind == 3 ? (lit ? Theme.red.with-alpha(0.16) : Theme.panel) : lit || root.large ? Theme.panel2 : Theme.panel;
     animate background { duration: Motion.on ? 120ms : 0ms; }
     opacity: disabled ? 0.5 : 1;
@@ -573,7 +573,7 @@ export component Select inherits Rectangle {
     width: max(180px, root.fits);
     border-radius: 8px;
     border-width: 1px;
-    border-color: root.changed ? Theme.brass : ta.has-hover || root.raised ? Theme.line-strong : Theme.line;
+    border-color: root.changed ? Theme.brass : ta.has-hover ? Theme.mute : root.raised ? Theme.line-strong : Theme.line;
     background: ta.has-hover ? (root.changed ? Theme.brass-bg.brighter(0.2) : Theme.panel2) : root.changed ? Theme.brass-bg : root.raised ? Theme.panel2 : Theme.panel;
     animate background { duration: Motion.on ? 120ms : 0ms; }
     function open() {

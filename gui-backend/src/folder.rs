@@ -43,11 +43,40 @@ pub fn open_target(target: &std::ffi::OsStr) -> std::io::Result<()> {
         .map(|_| ())
 }
 
+/// Returns once `running` has been true and then false again; false if it was never true within
+/// `tries` looks. `pause` runs between looks.
+pub fn ran_and_closed(
+    tries: u32,
+    mut running: impl FnMut() -> bool,
+    mut pause: impl FnMut(),
+) -> bool {
+    for _ in 0..tries {
+        if running() {
+            while running() {
+                pause();
+            }
+            return true;
+        }
+        pause();
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::*;
     use std::fs;
+
+    #[test]
+    fn a_game_counts_once_it_has_started_and_closed() {
+        let looks = |seen: &[bool]| {
+            let mut seen = seen.iter().copied();
+            ran_and_closed(3, || seen.next().unwrap_or(false), || {})
+        };
+        assert!(looks(&[false, true, true, false]));
+        assert!(!looks(&[false, false, false, true]));
+    }
 
     #[test]
     fn folder_of_finds_the_games_folder() {

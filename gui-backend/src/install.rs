@@ -110,6 +110,8 @@ pub struct SetupDto {
     pub caution: bool,
     /// For an installed game.
     pub extras_on: Option<ExtrasOn>,
+    /// The folder and prefix rows of the install's summary.
+    pub paths: Vec<(String, String)>,
 }
 
 const KINDS: [(&str, RowKind); 13] = [
@@ -174,6 +176,12 @@ fn setup(key: &str, p: &mut Panel) -> SetupDto {
         changed: p.installed.is_some() && p.has_changes(),
         caution: p.installed.is_none() && p.gate.is_none() && p.eax_caution_text().is_some(),
         extras_on: p.extras_on(),
+        paths: p
+            .plan()
+            .summary(&p.home)
+            .into_iter()
+            .take_while(|(label, _)| label != "Architecture")
+            .collect(),
         gate: p.gate_lines(),
         problem: p.problem.clone(),
         stopped: crate::review::stopped(p),

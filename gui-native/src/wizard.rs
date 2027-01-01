@@ -59,6 +59,26 @@ const SECTIONS: [&str; 5] = [
 /// Cards whose heading already names their only row.
 const BARE: [&str; 4] = ["Speakers", "DLL override", "Sound logging", "Reinstall"];
 
+const GAME_FOLDER: &str = "Game .exe folder:";
+const WINE_PREFIX: &str = "Wine prefix:";
+
+/// Restore EAX's paths card, worded as Review's is.
+pub fn paths_card(s: &SetupDto) -> Card {
+    let rows = s.paths.iter().map(|(label, value)| {
+        let name = match label.as_str() {
+            "Folder" => GAME_FOLDER,
+            "Prefix" => WINE_PREFIX,
+            _ => "",
+        };
+        (name.to_string(), value.clone())
+    });
+    Card {
+        title: String::new(),
+        step: -1,
+        rows: rows.collect(),
+    }
+}
+
 /// Sorts the engine's review lines into cards. A first install reads its choices from the setup, and takes
 /// only where it goes and the sound log from the lines; a change takes everything from the lines. A line
 /// nothing claims lands in "Also", so none can disappear.
@@ -137,10 +157,10 @@ pub fn review_cards(s: &SetupDto, lines: &[(String, String)]) -> Vec<Card> {
             }
             match last {
                 "Folder" => {
-                    let name = if label.is_empty() { "" } else { "Game folder" };
+                    let name = if label.is_empty() { "" } else { GAME_FOLDER };
                     add("Where it goes", -1, name, value)
                 }
-                "Prefix" => add("Where it goes", -1, "Wine prefix", value),
+                "Prefix" => add("Where it goes", -1, WINE_PREFIX, value),
                 "Sound log" => add("Sound logging", CHOOSE, label, value),
                 "Also" => add(OTHER, -1, "", value),
                 l if section_of(l).is_some()
@@ -340,6 +360,14 @@ pub fn choices(s: &SetupDto) -> Vec<(String, Vec<Choice>)> {
             if let Some(hint) = hint {
                 choice.hint = hint;
             }
+            // The step has no room for hints, so each goes in its row's "?". A warning stays in view.
+            let warning = row.title == "Architecture" && row.detected && row.chosen != row.original;
+            if !warning {
+                let hint = std::mem::take(&mut choice.hint);
+                if !choice.about.is_empty() && !hint.is_empty() {
+                    choice.about = format!("{}\n\n{hint}", choice.about);
+                }
+            }
         }
     }
     sections
@@ -368,6 +396,7 @@ mod tests {
         };
         SetupDto {
             extras_on: None,
+            paths: Vec::new(),
             key: "k".into(),
             name: "G".into(),
             launcher: None,
@@ -459,11 +488,57 @@ mod tests {
                 "Sound logging||On",
                 "DLL override||Steam",
                 "Game settings|Enable EAX|On",
-                "Where it goes|Game folder|~/g",
+                "Where it goes|Game .exe folder:|~/g",
                 "Where it goes||~/g/Bin",
-                "Where it goes|Wine prefix|~/p",
+                "Where it goes|Wine prefix:|~/p",
                 "Also set up||Expansion",
                 "Also set up|Something new|kept",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_hint_goes_in_the_question_mark_unless_it_warns_of_a_crash() {
+        let mut s = setup();
+        let row = |title: &str, chosen| RowDto {
+            kind: title.into(),
+            title: title.into(),
+            options: ["32-bit", "64-bit"]
+                .map(|l| OptionDto {
+                    label: l.into(),
+                    help: String::new(),
+                })
+                .into(),
+            chosen,
+            original: 0,
+            detected: true,
+        };
+        s.sections = vec![SectionDto {
+            title: "Audio engine".into(),
+            rows: vec![row("Architecture", 0)],
+        }];
+        let got = &choices(&s)[0].1[0];
+        assert_eq!(got.hint, "");
+        assert!(got.about.ends_with("\n\nMatches the game's .exe."));
+        s.sections[0].rows = vec![row("Architecture", 1)];
+        assert_eq!(choices(&s)[0].1[0].hint, "Crashes this 32-bit game.");
+    }
+
+    #[test]
+    fn the_paths_card_names_the_exe_folder_and_the_prefix() {
+        let mut s = setup();
+        let row = |l: &str, v: &str| (l.to_string(), v.to_string());
+        s.paths = vec![
+            row("Folder", "~/g"),
+            row("", "~/g/Bin"),
+            row("Prefix", "~/p"),
+        ];
+        assert_eq!(
+            paths_card(&s).rows,
+            [
+                row("Game .exe folder:", "~/g"),
+                row("", "~/g/Bin"),
+                row("Wine prefix:", "~/p"),
             ]
         );
     }

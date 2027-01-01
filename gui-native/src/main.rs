@@ -4480,6 +4480,33 @@ fn layers(out: Option<&str>) {
     slint::run_event_loop().expect("the loop runs");
 }
 
+/// Checks the game again once it has been run and closed, which is when its prefix exists.
+fn check_after_run(weak: slint::Weak<App>, key: String, exe: String) {
+    // Only the latest launch is watched.
+    static LATEST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    use std::sync::atomic::Ordering::SeqCst;
+    let this = LATEST.fetch_add(1, SeqCst) + 1;
+    std::thread::spawn(move || {
+        let ran = backend::folder::ran_and_closed(
+            // Five minutes for the launcher to start it.
+            150,
+            || {
+                LATEST.load(SeqCst) == this
+                    && eax_restore::engine::process::exe_running_even_ours(&exe)
+            },
+            || std::thread::sleep(Duration::from_secs(2)),
+        );
+        if ran && LATEST.load(SeqCst) == this {
+            let _ = weak.upgrade_in_event_loop(move |a| {
+                // Another game's page, or none, reads itself afresh when opened.
+                if a.get_g_open() && GAME.with(|g| g.borrow().key == key) {
+                    a.invoke_g_recheck();
+                }
+            });
+        }
+    });
+}
+
 fn main() {
     if std::env::args().any(|a| a == "--bench") {
         return bench();
@@ -5075,7 +5102,17 @@ fn main() {
         let link = a.get_g_box_launch();
         if let Err(why) = backend::folder::open_target(std::ffi::OsStr::new(link.as_str())) {
             a.set_g_open_error(format!("The game couldn't be launched ({why}).").into());
+            return;
         }
+        let (key, exe) = GAME.with(|g| {
+            let g = g.borrow();
+            let exe = match &g.check {
+                Some(Ok(s)) => s.exe.clone(),
+                _ => String::new(),
+            };
+            (g.key.clone(), exe)
+        });
+        check_after_run(a.as_weak(), key, exe);
     });
     let weak = app.as_weak();
     app.on_g_recheck(move || {

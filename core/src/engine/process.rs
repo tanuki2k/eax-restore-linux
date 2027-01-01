@@ -53,6 +53,12 @@ pub fn exe_running(exe: &str) -> bool {
     exe_running_in(&root, std::process::id(), exe)
 }
 
+/// [`exe_running`], counting this program's children too: a launcher it opened
+/// starts the game under it.
+pub fn exe_running_even_ours(exe: &str) -> bool {
+    exe_running_in(Path::new("/proc"), 1, exe)
+}
+
 /// [`exe_running`] against another `/proc`, for tests of what it guards.
 pub fn exe_running_under(proc_root: &Path, exe: &str) -> bool {
     exe_running_in(proc_root, std::process::id(), exe)
