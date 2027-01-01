@@ -1788,3 +1788,40 @@ mod tests {
         assert_eq!(at("/stores"), None);
     }
 }
+
+#[cfg(test)]
+mod layout_tests {
+    use crate::{App, FormRow, FormSection};
+    use i_slint_backend_testing::ElementHandle;
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    /// Released and Program file sit side by side in a layout of their own, which once dropped the button's click.
+    #[test]
+    fn browse_beside_the_program_file_reaches_the_window() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        let row = FormRow {
+            kind: 1,
+            cols: 6,
+            value2: "browse".into(),
+            ..Default::default()
+        };
+        let section = FormSection {
+            card: ModelRc::new(VecModel::from(vec![row])),
+            ..Default::default()
+        };
+        app.set_screen(2);
+        app.set_ed_form_open(true);
+        app.set_ed_form_loaded(true);
+        app.set_ed_form_sections(ModelRc::new(VecModel::from(vec![section])));
+        let chosen = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+        let c = chosen.clone();
+        app.on_ed_form_choose(move |p, id| *c.borrow_mut() = format!("{p} {id}"));
+        ElementHandle::find_by_accessible_label(&app, "Browse…")
+            .next()
+            .expect("the Browse button")
+            .invoke_accessible_default_action();
+        assert_eq!(*chosen.borrow(), "/browse exe");
+    }
+}

@@ -1068,6 +1068,30 @@ fn rating_title(id: &str) -> &'static str {
     }
 }
 
+/// The files a copy with no store ID is recognised by, and the button that picks them.
+fn marker_rows(v: &View) -> Vec<Row> {
+    let mut rows = vec![heading(
+        "Recognising this copy",
+        "A copy no store sold is recognised by these files, and by the game's program file on the General tab.",
+    )];
+    rows.extend(list_rows(
+        v,
+        &["marker_files"],
+        "Files only this game has",
+        "Required for a game no store sells. Start each path from the program's folder.",
+        "folder/file.dat",
+        "Add",
+        ListKind::Plain,
+    ));
+    let mut browse = Row::new(Kind::Action);
+    browse.path = "/browse".into();
+    browse.value = "markers".into();
+    browse.label = "Browse…".into();
+    browse.error = error_for(v.errors, "/browse_markers");
+    rows.push(browse);
+    rows
+}
+
 /// The Stores tab: a picker for the store, then what's special about this game's listing there.
 pub fn stores_rows(v: &View) -> Vec<Row> {
     let present = |s: &str| get_at(v.game, &path_of(&["stores", s])).is_some();
@@ -1118,6 +1142,10 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
         rows.push(note(&format!(
             "This profile has no {name} entry for this game."
         )));
+        // Marker files are the profile's own, so they show whether or not it has this entry.
+        if store == "non_store" {
+            rows.extend(marker_rows(v));
+        }
         rows.push(action(
             &["stores", store],
             &format!("Add {name}"),
@@ -1136,25 +1164,7 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
     rows[0].value2 = pointer(&path_of(&["stores", store]));
     let key = |k: &'static str| -> [&str; 3] { ["stores", store, k] };
     if store == "non_store" {
-        rows.push(heading(
-            "Recognising this copy",
-            "A copy no store sold is recognised by these files, and by the game's program file on the General tab.",
-        ));
-        rows.extend(list_rows(
-            v,
-            &["marker_files"],
-            "Files only this game has",
-            "Required for a game no store sells. Start each path from the program's folder.",
-            "folder/file.dat",
-            "Add",
-            ListKind::Plain,
-        ));
-        let mut browse = Row::new(Kind::Action);
-        browse.path = "/browse".into();
-        browse.value = "markers".into();
-        browse.label = "Browse…".into();
-        browse.error = error_for(v.errors, "/browse_markers");
-        rows.push(browse);
+        rows.extend(marker_rows(v));
         rows.push(v.text(
             Kind::Long,
             &key("store_details"),
@@ -3926,6 +3936,34 @@ mod tests {
             .expect("a marker file");
         assert_eq!(marker.value, "a/b.dat");
         assert!(!side.iter().any(|r| r.label.contains("Steps to roll back")));
+    }
+
+    #[test]
+    fn marker_files_show_with_no_sideloaded_entry() {
+        let game = json!({"stores": {"gog": {"id": 1}}, "marker_files": ["a/b.dat"]});
+        let (errors, schema) = (HashMap::new(), json!({}));
+        let (revealed, adding) = (HashSet::new(), String::new());
+        let rows = stores_rows(&View {
+            game: &game,
+            saved: &game,
+            schema: &schema,
+            errors: &errors,
+            revealed: &revealed,
+            store: "non_store",
+            pick: "game",
+            confirm: false,
+            confirm_path: "",
+            gsub: "files",
+            gfile: "",
+            gpick: 0,
+            crows: &[],
+            adding: &adding,
+        });
+        assert!(rows
+            .iter()
+            .any(|r| r.kind == Kind::Source && r.value == "a/b.dat"));
+        assert!(rows.iter().any(|r| r.label == "Browse…"));
+        assert!(rows.iter().any(|r| r.label == "Add Sideloaded"));
     }
 
     #[test]
