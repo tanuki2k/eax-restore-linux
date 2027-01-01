@@ -2,6 +2,7 @@
   "$schema": "../schema.json",
   "name": "DiRT 2",
   "stores": {
+    "steam": { "id": 12840, "delisted": true, "id_source": "steamdb_historical" },
     "non_store": {}
   },
   "eax": { "api": "directsound3d", "versions": ["5.0"] },

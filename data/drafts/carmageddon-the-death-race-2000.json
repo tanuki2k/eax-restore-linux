@@ -2,6 +2,8 @@
   "$schema": "../schema.json",
   "name": "Carmageddon TDR 2000",
   "stores": {
+    "steam": { "id": 331650 },
+    "gog": { "id": 1146738698 },
     "non_store": {}
   },
   "eax": { "api": "directsound3d", "versions": ["2.0"] },

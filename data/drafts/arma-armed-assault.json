@@ -2,6 +2,8 @@
   "$schema": "../schema.json",
   "name": "ArmA: Armed Assault",
   "stores": {
+    "steam": { "id": 2780, "delisted": true },
+    "gog": { "id": 1207658975 },
     "non_store": {}
   },
   "eax": { "api": "directsound3d", "versions": ["4.0"] },

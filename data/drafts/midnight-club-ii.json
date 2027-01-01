@@ -2,6 +2,7 @@
   "$schema": "../schema.json",
   "name": "Midnight Club II",
   "stores": {
+    "steam": { "id": 12160, "delisted": true },
     "non_store": {}
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
