@@ -6729,7 +6729,7 @@ mod tests {
     }
 
     #[test]
-    fn your_install_sits_below_until_the_page_would_scroll() {
+    fn your_install_stays_below_a_page_that_scrolls() {
         use i_slint_backend_testing::ElementHandle;
         i_slint_backend_testing::init_no_event_loop();
         let app = App::new().unwrap();
@@ -6752,55 +6752,7 @@ mod tests {
         assert!(left_edge() < 700.0, "below: {}", left_edge());
         app.set_g_notes("A note that goes on. ".repeat(150).into());
         settle(500);
-        assert!(left_edge() > 700.0, "beside: {}", left_edge());
-    }
-
-    #[test]
-    fn a_page_a_few_pixels_too_tall_moves_your_install_beside_it() {
-        use i_slint_backend_testing::ElementHandle;
-        i_slint_backend_testing::init_no_event_loop();
-        let app = App::new().unwrap();
-        app.window().set_size(slint::PhysicalSize::new(1280, 768));
-        let fact = || GameFact {
-            label: "ID".into(),
-            value: "1700".into(),
-            ..Default::default()
-        };
-        app.set_g_fact_rows(ModelRc::new(VecModel::from(
-            (0..3)
-                .map(|_| GameFactRow {
-                    a: fact(),
-                    b: fact(),
-                    has_b: true,
-                })
-                .collect::<Vec<_>>(),
-        )));
-        app.set_g_active("overview".into());
-        app.set_g_tabs(ModelRc::new(VecModel::from(vec![GameTab {
-            tone: 0,
-            id: "overview".into(),
-            label: "Overview".into(),
-            count: 0,
-        }])));
-        app.set_g_box_shown(true);
-        app.set_g_box_title("Ready to install".into());
-        app.set_g_description("A short description.".into());
-        app.set_g_notes("A note of two lines. ".repeat(10).into());
-        app.set_g_rail_lines(ModelRc::new(VecModel::from(
-            (0..14)
-                .map(|_| RailLine {
-                    title: "Speakers".into(),
-                    enabled: true,
-                    ..Default::default()
-                })
-                .collect::<Vec<_>>(),
-        )));
-        app.set_g_open(true);
-        settle(500);
-        let left_edge = ElementHandle::find_by_accessible_label(&app, "Your install")
-            .map(|e| e.absolute_position().x)
-            .fold(0.0, f32::max);
-        assert!(left_edge > 700.0, "beside: {left_edge}");
+        assert!(left_edge() < 700.0, "still below: {}", left_edge());
     }
 
     /// The update bar slides shut; once closed, its buttons must not answer.

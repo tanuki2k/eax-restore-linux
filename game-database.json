@@ -8446,7 +8446,7 @@
           "url": "https://example.com/spacewar/eax"
         }
       ],
-      "notes": "This is a test profile built on Steam's Spacewar sample app. It sets every field the database has, so the editor, the build and the game page can be tried against one complete game. Most of its values are made up.",
+      "notes": "A test profile that fills in every database field.",
       "non_store": {
         "compatibility": "unsupported",
         "problem": "This disc copy of Spacewar is a version that never had EAX.",

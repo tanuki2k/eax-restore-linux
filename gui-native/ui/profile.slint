@@ -228,10 +228,9 @@ component InstallRow inherits VerticalLayout {
     }
 }
 
-// What Restore EAX will use: one column beside the page, or three across the bottom of it.
+// What Restore EAX will use, in three columns under the page.
 component YourInstall inherits Panel {
     in property <[RailLine]> lines;
-    in property <bool> across;
     in property <bool> installed;
     property <int> per: ceil(root.lines.length / 3);
     gap: 8px;
@@ -252,13 +251,7 @@ component YourInstall inherits Panel {
         }
     }
     // The rows start under the heading's words, past its icon.
-    if !root.across: VerticalLayout {
-        padding-left: 24px;
-        for l in root.lines: InstallRow {
-            line: l;
-        }
-    }
-    if root.across: HorizontalLayout {
+    HorizontalLayout {
         padding-left: 24px;
         spacing: 20px;
         for c in 3: VerticalLayout {
@@ -349,7 +342,6 @@ export component ProfilePage inherits Rectangle {
     in property <bool> can-apply;
     in property <bool> busy;
     in property <length> page-width: 1000px;
-    in property <length> page-height: 700px;
     // The window over the page: what a setting edits, or the whole of what the status card says.
     property <SettingItem> edits;
     property <bool> edits-open;
@@ -380,58 +372,6 @@ export component ProfilePage inherits Rectangle {
     callback source-clicked(int);
 
     property <bool> has-install: root.rating != 2 && root.install-lines.length > 0;
-    property <length> full: root.width - 50px;
-    // "Your install" goes under the page, and moves beside it when that would make the page scroll. Worked out
-    // from a hidden copy at full width, so it can't depend on the choice it makes.
-    // The status and known-issue cards set their own height, so it's `height` that is read: they have no
-    // preferred one. 105px is the page's margins, the tabs and the gaps around them.
-    property <length> below: hero.height + 105px
-        + (root.box-shown ? status-probe.height + 10px : 0px)
-        + (root.known-problem != "" ? issue-probe.height + 10px : 0px)
-        // Messages over the page: a line each.
-        + (root.open-error != "" ? 30px : 0px)
-        + (root.setup-state == 3 ? 30px : 0px)
-        + probe.preferred-height
-        + (root.has-install ? install-probe.preferred-height + 10px : 0px);
-    property <bool> bottom: !root.has-install || root.below <= root.page-height;
-
-    Rectangle {
-        width: 0;
-        height: 0;
-        clip: true;
-        probe := About {
-            width: root.full;
-            visible: false;
-            description: root.description;
-            store-details: root.store-details;
-            store-heading: root.store-heading;
-            notes: root.notes;
-            no-notes: root.no-notes;
-        }
-        status-probe := StatusBox {
-            width: root.full;
-            visible: false;
-            slim: true;
-            title: root.box-title;
-            lines: root.box-short ? root.box-lines : [];
-            narrow: root.width < 756px;
-            update: root.update;
-        }
-        issue-probe := KnownIssue {
-            width: root.full;
-            visible: false;
-            problem: root.known-problem;
-            fix: root.known-fix;
-        }
-        install-probe := YourInstall {
-            width: root.full;
-            visible: false;
-            across: true;
-            lines: root.install-lines;
-            installed: root.installed;
-        }
-    }
-
     VerticalLayout {
         padding: 25px;
         // The scroll bar sits in most of this margin; everything inside adds the other 20px.
@@ -439,7 +379,7 @@ export component ProfilePage inherits Rectangle {
         spacing: 10px;
         HorizontalLayout {
           padding-right: 20px;
-          hero := Hero {
+          Hero {
             name: root.name;
             via: root.via;
             rating: root.rating;
@@ -560,43 +500,27 @@ export component ProfilePage inherits Rectangle {
                         root.said-open = true;
                     }
                 }
-                if root.active == "overview": HorizontalLayout {
+                if root.active == "overview": VerticalLayout {
                     spacing: 10px;
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        preferred-width: 0;
-                        min-width: 0;
-                        spacing: 10px;
-                        alignment: start;
-                        if root.known-problem != "": KnownIssue {
-                            heading: root.known-heading;
-                            problem: root.known-problem;
-                            fix: root.known-fix;
-                            link: root.rating == 2 && root.community.length > 0 ? "See the community patches" : "";
-                            link-clicked => {
-                                root.active = "patches";
-                            }
-                        }
-                        About {
-                            description: root.description;
-                            store-details: root.store-details;
-                            store-heading: root.store-heading;
-                            notes: root.notes;
-                            no-notes: root.no-notes;
-                        }
-                        if root.has-install && root.bottom: YourInstall {
-                            across: true;
-                            lines: root.install-lines;
-                            installed: root.installed;
+                    if root.known-problem != "": KnownIssue {
+                        heading: root.known-heading;
+                        problem: root.known-problem;
+                        fix: root.known-fix;
+                        link: root.rating == 2 && root.community.length > 0 ? "See the community patches" : "";
+                        link-clicked => {
+                            root.active = "patches";
                         }
                     }
-                    if root.has-install && !root.bottom: VerticalLayout {
-                        width: max(300px, (root.full - 10px) / 2.9);
-                        alignment: start;
-                        YourInstall {
-                            lines: root.install-lines;
-                            installed: root.installed;
-                        }
+                    About {
+                        description: root.description;
+                        store-details: root.store-details;
+                        store-heading: root.store-heading;
+                        notes: root.notes;
+                        no-notes: root.no-notes;
+                    }
+                    if root.has-install: YourInstall {
+                        lines: root.install-lines;
+                        installed: root.installed;
                     }
                 }
                 if root.active == "audio" || root.active == "optional": HorizontalLayout {
