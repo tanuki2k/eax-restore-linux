@@ -939,7 +939,7 @@ config_row_is_safe() {
     local fmt="$1" locations="$2" sec="$3" key="$4" value="$5" loc
     local -a locs
     local name_re='^[A-Za-z0-9._ -]+$' value_re='^[A-Za-z0-9._ ()-]*$'
-    local reg_key_re='^[A-Za-z0-9._ ()-]+(\\[A-Za-z0-9._ ()-]+)*$'
+    local reg_key_re='^[A-Za-z0-9._ ()&-]+(\\[A-Za-z0-9._ ()&-]+)*$'
     [[ "$fmt" =~ $CONFIG_FORMATS_RE ]] || return 1
     [ -n "$locations" ] || return 1
     IFS='|' read -ra locs <<< "$locations"

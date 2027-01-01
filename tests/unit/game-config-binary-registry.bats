@@ -148,3 +148,15 @@ REG
     _wine_reg_set "$f" 'Software\Test' Name 'a"b\c'
     grep -qF '"Name"="a\"b\\c"' "$f"
 }
+
+@test "registry: a key path may contain &, and is read and written" {
+    make_reg
+    local s='Software\Beyond Good & Evil\Sound'
+    config_row_is_safe registry prefix:user.reg "$s" "Sound FX" 2
+    ! config_row_is_safe registry prefix:user.reg "$s" "a&b" 2
+    config_set_key "$F" registry "$s" "Sound FX" 2
+    grep -q '^\[Software\\\\Beyond Good & Evil\\\\Sound\] [0-9]' "$F"
+    [ "$(config_get_key "$F" registry "$s" "Sound FX")" == "2" ]
+    config_set_key "$F" registry "$s" "Sound FX" 1
+    [ "$(config_get_key "$F" registry "$s" "Sound FX")" == "1" ]
+}

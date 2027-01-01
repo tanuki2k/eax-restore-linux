@@ -97,7 +97,8 @@ pub fn row_is_safe(format: Format, locations: &str, sec: &str, key: &str, value:
         // A registry key path, backslash-separated.
         Format::Registry => {
             sec.split(|&b| b == b'\\')
-                .all(|part| !part.is_empty() && part.iter().all(|&c| value_char(c)))
+                // Keys like "Beyond Good & Evil" are real; "&" means nothing to the reader or writer.
+                .all(|part| !part.is_empty() && part.iter().all(|&c| value_char(c) || c == b'&'))
                 && !sec.windows(2).any(|w| w == b"..")
         }
         Format::BinaryOffset => binary::offset(key).is_some() && is_byte(value),
@@ -131,6 +132,21 @@ pub fn row_is_safe(format: Format, locations: &str, sec: &str, key: &str, value:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_registry_key_path_may_contain_an_ampersand() {
+        let ok = |key| {
+            row_is_safe(
+                Format::Registry,
+                "prefix:user.reg",
+                r"Software\Beyond Good & Evil\Sound",
+                key,
+                "2",
+            )
+        };
+        assert!(ok("Sound FX"));
+        assert!(!ok("a&b"));
+    }
 
     #[test]
     fn locations() {
