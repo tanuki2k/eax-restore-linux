@@ -215,6 +215,12 @@ pub fn status_box(
         b.finish = true;
         return b;
     }
+    if installed && status.misplaced {
+        let mut b = make(Tone::Catch, "!", "EAX is in the wrong folder");
+        b.text = paragraphs(status.problem.as_ref());
+        b.recheck = true;
+        return b;
+    }
     if installed {
         let mut b = make(Tone::Ready, "✓", "EAX is set up");
         if !status.installed.is_empty() {
@@ -416,6 +422,7 @@ mod tests {
     fn status() -> StatusDto {
         StatusDto {
             unfinished: None,
+            misplaced: false,
             missing: None,
             gate: None,
             gate_lines: vec![],

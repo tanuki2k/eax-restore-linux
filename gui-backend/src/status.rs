@@ -230,6 +230,8 @@ pub struct StatusDto {
     pub enabled: bool,
     /// The launcher still to be set up when the files are there for another one.
     pub unfinished: Option<String>,
+    /// The install is in a folder the game doesn't run from; `problem` says so.
+    pub misplaced: bool,
     /// What a partly set up game is missing.
     pub missing: Option<&'static str>,
     /// What an installed fix put in, with versions when it recorded them.
@@ -348,6 +350,7 @@ pub fn of(
     let unfinished = p.facts.via.clone().filter(|_| p.unfinished);
     Ok(StatusDto {
         unfinished,
+        misplaced: p.misplaced.is_some(),
         missing: p.missing(),
         gate: p.gate.map(|g| match g {
             Gate::NoPrefix => "no_prefix",

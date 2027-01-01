@@ -568,7 +568,9 @@ export component Select inherits Rectangle {
     in property <bool> raised;
     callback picked(int);
     height: 34px;
-    width: max(180px, measure.preferred-width + (root.launcher-icons ? 64px : 40px));
+    // Wide enough for the longest entry; a caller with a fixed width takes at least this.
+    out property <length> fits: measure.preferred-width + (root.launcher-icons ? 64px : 40px);
+    width: max(180px, root.fits);
     border-radius: 8px;
     border-width: 1px;
     border-color: root.changed ? Theme.brass : ta.has-hover || root.raised ? Theme.line-strong : Theme.line;

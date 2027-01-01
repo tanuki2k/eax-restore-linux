@@ -375,7 +375,7 @@ export struct FormTab {
 }
 
 // The "?" beside a label: hover it for the schema's full description.
-component HelpMark inherits Rectangle {
+export component HelpMark inherits Rectangle {
     in property <string> text;
     property <bool> over: ta.has-hover || key.focused;
     function tip(on: bool) {

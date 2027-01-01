@@ -396,6 +396,21 @@ mod tests {
     }
 
     #[test]
+    fn an_install_above_the_exe_folder_is_still_found_and_said_to_be_misplaced() {
+        let w = world();
+        w.mark_installed();
+        // The profile's exe turns out to be a folder below the install.
+        let bin = w.game_dir().join("Bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::rename(w.game_dir().join("game.exe"), bin.join("game.exe")).unwrap();
+        assert_eq!(states(Tool::Vcrun, &w), [("lack", None)]);
+        let e = &state::entries(&w.home, Some(&w.db)).unwrap()[0];
+        let s = crate::status::of(e, &w.home, Prefs::default(), None).unwrap();
+        assert!(s.misplaced);
+        assert!(s.problem.unwrap().contains("its Bin folder"));
+    }
+
+    #[test]
     fn eax_unified_lists_only_a_game_whose_profile_asks() {
         let w = world();
         w.mark_installed();

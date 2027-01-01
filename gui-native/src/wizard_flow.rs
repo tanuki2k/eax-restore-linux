@@ -161,13 +161,20 @@ fn before(ids: &[i32], step: i32) -> Option<i32> {
 
 /// Draws the step on show from the open game's setup.
 pub fn show(a: &App, g: &Open) {
-    // The store tells two copies of one game apart.
+    // The store and launcher tell two copies of one game apart.
+    let via = a.get_g_via();
+    let store = g.detail.as_ref().and_then(|d| d.store.as_deref());
+    let from = match store.map(store_name) {
+        Some(store) if store != via.as_str() && !via.is_empty() => format!("{store}, {via}"),
+        Some(store) => store.to_string(),
+        None => via.to_string(),
+    };
     let name = g
         .detail
         .as_ref()
-        .map(|d| match d.store.as_deref() {
-            Some(store) => format!("{} ({})", d.name, store_name(store)),
-            None => d.name.clone(),
+        .map(|d| match from.as_str() {
+            "" => d.name.clone(),
+            from => format!("{} ({from})", d.name),
         })
         .unwrap_or_default();
     let mut w = WizData {
@@ -243,13 +250,6 @@ pub fn show(a: &App, g: &Open) {
         w.name = d.name.as_str().into();
         w.delisted = d.delisted;
         w.rating = g.rating;
-        let via = a.get_g_via();
-        let store = d.store.as_deref().map(store_name).unwrap_or_default();
-        let from = if store.is_empty() || via == store {
-            via.to_string()
-        } else {
-            format!("{store}, {via}")
-        };
         let mut facts: Vec<ReviewLine> = game_facts(g.rating, d)
             .into_iter()
             .map(|f| ReviewLine {

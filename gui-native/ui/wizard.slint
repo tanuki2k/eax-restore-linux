@@ -2,6 +2,7 @@
 // The run that follows is RunPage. Which steps a game gets is decided in wizard.rs.
 import { Theme, Btn, Select, Toggle, ScrollView, FitLink, IconHeading, UnderHeading } from "common.slint";
 import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper, UnData } from "game.slint";
+import { HelpMark } from "editor_form.slint";
 
 export struct Diagram {
     guide: image,
@@ -216,6 +217,12 @@ component ChoiceCard inherits Box {
                 text: root.section.title;
                 vertical-alignment: center;
             }
+            if root.bare && root.section.rows[0].about != "": VerticalLayout {
+                alignment: center;
+                HelpMark {
+                    text: root.section.rows[0].about;
+                }
+            }
         }
         UnderHeading {
             vertical-stretch: 1;
@@ -261,11 +268,21 @@ component ChoiceCard inherits Box {
                         horizontal-stretch: 1;
                         alignment: center;
                         spacing: 2px;
-                        Text {
-                            text: r.title;
-                            color: Theme.text;
-                            font-size: 14px;
-                            wrap: word-wrap;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 6px;
+                            Text {
+                                text: r.title;
+                                color: Theme.text;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                            if r.about != "": VerticalLayout {
+                                alignment: center;
+                                HelpMark {
+                                    text: r.about;
+                                }
+                            }
                         }
                         Note {
                             text: r.hint;
@@ -276,7 +293,7 @@ component ChoiceCard inherits Box {
                         alignment: center;
                         Select {
                             raised: true;
-                            width: 210px;
+                            width: max(210px, self.fits);
                             height: 36px;
                             accessible-label: r.title;
                             widest: r.widest;
@@ -320,6 +337,12 @@ component LogCard inherits Box {
             Heading {
                 text: "Sound logging";
                 vertical-alignment: center;
+            }
+            VerticalLayout {
+                alignment: center;
+                HelpMark {
+                    text: "Writes log files that show whether the game is loading the sound fix.";
+                }
             }
         }
         UnderHeading {

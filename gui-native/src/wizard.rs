@@ -298,12 +298,30 @@ fn short_hint(title: &str, option: &str) -> Option<String> {
     Some(text.to_string())
 }
 
+/// What a setting is, for the "?" beside it. The builds and Speakers say enough on their own.
+fn about(title: &str) -> &'static str {
+    match title {
+        "Audio engine" => "Which sound fix goes into the game. DSOAL with OpenAL Soft suits games that use DirectSound3D, which covers most classic games. OpenAL Soft on its own suits games that use OpenAL.",
+        "Architecture" => "Whether the game's .exe is 32-bit or 64-bit. The sound files have to match it, or the game can crash without showing an error message.",
+        "Profile's sound values" => "Extra sound settings from this game's profile, added to alsoft.ini (OpenAL Soft's settings file).",
+        "VC++ runtime" => "These are Microsoft's C++ runtime files. Proton and Wine 9 and below need them to load the sound fix.",
+        "EAX Unified" => "Creative's EAX Unified is for games that ask Windows for it instead of using DirectSound3D directly.",
+        "DirectMusic" => "Some games play their music through Microsoft's DirectMusic, which Wine doesn't fully provide. Once installed, it stays in the prefix even if you uninstall.",
+        "COM routing" => "Points the prefix's registry at the dsound.dll EAX Restore installs, for games that ask Windows for DirectSound by name.",
+        "Max sources" => "How many sounds can play at once. 256 can stop sounds dropping out in busy games such as F.E.A.R., but uses more CPU.",
+        "CPU thread limit" => "Limits the game to 8 CPU threads, for games that crash or hang at startup when they can see more.",
+        "DLL override" => "Tells Wine to load the sound file EAX Restore installs instead of its built-in one. This picks where that override is set.",
+        _ => "",
+    }
+}
+
 /// The Restore EAX step's cards: the engine's rows under their plain names, with the short hints.
 pub fn choices(s: &SetupDto) -> Vec<(String, Vec<Choice>)> {
     let mut sections = game_page::choice_sections(s);
     for ((_, rows), section) in sections.iter_mut().zip(&s.sections) {
         for (choice, row) in rows.iter_mut().zip(&section.rows) {
             choice.title = row.title.clone();
+            choice.about = about(&row.title).to_string();
             let option = row
                 .options
                 .get(row.chosen)
@@ -501,6 +519,27 @@ mod tests {
                 "Reinstall||With the choices above",
             ]
         );
+    }
+
+    #[test]
+    fn every_setting_but_the_builds_and_speakers_says_what_it_is() {
+        for title in [
+            "Audio engine",
+            "Architecture",
+            "Profile's sound values",
+            "VC++ runtime",
+            "EAX Unified",
+            "DirectMusic",
+            "COM routing",
+            "Max sources",
+            "CPU thread limit",
+            "DLL override",
+        ] {
+            assert_ne!(about(title), "", "{title}");
+        }
+        for title in ["DSOAL build", "OpenAL Soft build", "Speakers"] {
+            assert_eq!(about(title), "", "{title}");
+        }
     }
 
     #[test]

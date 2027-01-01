@@ -110,7 +110,7 @@ pub fn speaker_choices() -> Vec<(&'static str, &'static str, Speakers)> {
             Speakers::stereo(Listening::Headphones, true),
         ),
         (
-            "Headphones, without 3D positioning",
+            "Headphones",
             "Plain stereo for headphones.",
             Speakers::stereo(Listening::Headphones, false),
         ),
@@ -291,6 +291,9 @@ pub struct Panel {
     pub unfinished: bool,
     /// A Linux build or a missing prefix: there's nothing to choose yet.
     pub problem: Option<String>,
+    /// The folder the game runs from, when the install is in one above it
+    /// (made before the profile named the exe).
+    pub misplaced: Option<String>,
     /// The page has nothing to choose yet, so the window says why
     /// instead of it.
     pub gate: Option<Gate>,
@@ -378,11 +381,28 @@ impl Panel {
         // A library hands over the install's top folder; the game's files
         // go next to its exe, which can be folders below it.
         let launcher_exe = crate::engine::wine_launchers::launcher_exe_for_root(home, dir);
-        let (dir, _) = crate::engine::detect::exe_folder_with(
+        let root = dir;
+        let (mut dir, _) = crate::engine::detect::exe_folder_with(
             dir,
             game.as_ref().map_or("", |g| g.exe.as_str()),
             launcher_exe.as_deref(),
         );
+        // An install made in a folder above the exe's is still this game's,
+        // so it can be seen and uninstalled.
+        let mut misplaced = None;
+        let live =
+            |d: &Path| crate::engine::manifest::is_live(&crate::engine::manifest::path_in(d));
+        if !live(&dir) {
+            let above = dir
+                .ancestors()
+                .skip(1)
+                .take_while(|a| a.starts_with(root))
+                .find(|a| live(a));
+            if let Some(above) = above.map(Path::to_path_buf) {
+                misplaced = dir.file_name().map(|n| n.to_string_lossy().into_owned());
+                dir = above;
+            }
+        }
         let facts = prepare::gather_via(&dir, game.as_ref(), home, &pt, launcher);
         let read = Installed::read(&facts.game_dir, home);
         // The files are shared by every launcher of the folder; the override isn't.
@@ -407,6 +427,7 @@ impl Panel {
             kept,
             unfinished,
             problem: None,
+            misplaced,
             gate: None,
             sections: Vec::new(),
             fixes: Vec::new(),
@@ -824,7 +845,9 @@ impl Panel {
         let f = &self.facts;
         let name = &self.name;
         self.gate = None;
-        self.problem = if !f.shared.is_empty() {
+        self.problem = if let Some(folder) = &self.misplaced {
+            Some(format!("{name} runs from its {folder} folder, but the EAX files aren't in it, so uninstall EAX and then restore it again."))
+        } else if !f.shared.is_empty() {
             Some(format!(
                 "{name} is set up in {}, so start the install from the card for the launcher you play it in.",
                 f.shared.join(" and ")
@@ -2397,7 +2420,7 @@ mod tests {
             .iter()
             .map(|o| o.label.clone())
             .collect();
-        assert_eq!(labels, ["Latest r697", "DSOAL r697", "DSOAL r690"]);
+        assert_eq!(labels, ["Latest r697", "r697", "r690"]);
         // An exact build goes to the install as that version.
         assert_eq!(p.plan().dsoal_build, Build::Exact("r690".into()));
         // A newer list keeps r690 chosen, still a change from the default.
@@ -2409,7 +2432,7 @@ mod tests {
             ..BuildInfo::default()
         });
         let r = p.row(RowKind::DsoalBuild).unwrap();
-        assert_eq!(r.value(), "DSOAL r690");
+        assert_eq!(r.value(), "r690");
         assert!(r.changed());
     }
 

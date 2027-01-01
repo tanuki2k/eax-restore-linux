@@ -240,10 +240,13 @@ pub fn options(comp: Comp, info: Option<&BuildInfo>, also: Option<&str>) -> Vec<
                 .push_str(" Couldn't reach GitHub, so only downloaded builds are listed.");
         }
     }
-    // Each numbered build: its name and version, and under it when it came out.
-    let name = match comp {
-        Comp::Dsoal => "DSOAL",
-        Comp::Openal => "OpenAL Soft",
+    // The row is already titled with the component, so an entry is its version and date.
+    let label = |tag: &str, date: &str| {
+        if date.is_empty() {
+            tag.to_string()
+        } else {
+            format!("{tag} ({date})")
+        }
     };
     let released = |date: &str| {
         if date.is_empty() {
@@ -258,14 +261,14 @@ pub fn options(comp: Comp, info: Option<&BuildInfo>, also: Option<&str>) -> Vec<
         if let Some(r) = &i.oal_latest {
             out.push(opt(
                 &r.tag,
-                format!("{name} {}", r.tag),
+                label(&r.tag, &r.date),
                 prerelease_help(&r.date, false),
             ));
         }
         for r in &i.kept_pre {
             out.push(opt(
                 &r.tag,
-                format!("{name} {}", r.tag),
+                label(&r.tag, &r.date),
                 prerelease_help(&r.date, true),
             ));
         }
@@ -275,11 +278,11 @@ pub fn options(comp: Comp, info: Option<&BuildInfo>, also: Option<&str>) -> Vec<
         Comp::Openal => &i.catalog.openal,
     };
     for r in listed {
-        out.push(opt(&r.tag, format!("{name} {}", r.tag), released(&r.date)));
+        out.push(opt(&r.tag, label(&r.tag, &r.date), released(&r.date)));
     }
     if let Some(v) = also.filter(|v| builds::safe_name(v)) {
         if !out.iter().any(|o| o.key == v) {
-            out.push(opt(v, format!("{name} {v}"), String::new()));
+            out.push(opt(v, v.to_string(), String::new()));
         }
     }
     out
@@ -378,9 +381,9 @@ mod tests {
         };
         assert_eq!(
             labels(Comp::Dsoal),
-            ["Latest r697", "DSOAL r697", "DSOAL r696"]
+            ["Latest r697", "r697 (2026-11-17)", "r696"]
         );
-        assert_eq!(labels(Comp::Openal), ["Latest", "OpenAL Soft 1.25.2"]);
+        assert_eq!(labels(Comp::Openal), ["Latest", "1.25.2 (2026-05-12)"]);
         // Under each: when it came out, or nothing when that isn't known.
         let helps: Vec<String> = options(Comp::Dsoal, Some(&info), None)
             .into_iter()
@@ -417,9 +420,9 @@ mod tests {
             labels,
             [
                 "Latest 1.25.2-650d5b81 (2026-11-26)",
-                "OpenAL Soft 1.25.2-650d5b81",
-                "OpenAL Soft 1.25.2-2a6c1a6a",
-                "OpenAL Soft 1.25.2",
+                "1.25.2-650d5b81 (2026-11-26)",
+                "1.25.2-2a6c1a6a (2026-11-20)",
+                "1.25.2 (2026-05-12)",
             ]
         );
         assert_eq!(opts[1].help, "Pre-released on 2026-11-26.");

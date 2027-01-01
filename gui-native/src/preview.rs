@@ -174,6 +174,7 @@ pub fn status(c: &Copy, state: State) -> (status_box::Box, bool) {
         how_to: None,
         cant_roll_back: None,
         unfinished: None,
+        misplaced: false,
         missing: None,
         gate: None,
         gate_lines: Vec::new(),

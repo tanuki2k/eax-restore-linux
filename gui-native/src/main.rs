@@ -3419,6 +3419,7 @@ fn choice_models(sections: Vec<(String, Vec<game_page::Choice>)>) -> Vec<ChoiceS
                         title: c.title.into(),
                         hint: c.hint.into(),
                         hint_longest: c.hint_longest.into(),
+                        about: c.about.into(),
                         widest: c.widest.into(),
                         options: ModelRc::new(VecModel::from(
                             c.options
@@ -7017,7 +7018,7 @@ mod tests {
             }])),
             speaker_names: strs(&["Headphones, with 3D positioning"]),
             speaker_helps: strs(&["Sounds come from all around you, including above and below."]),
-            longest_name: "Headphones, without 3D positioning".into(),
+            longest_name: "Headphones or speakers, automatic".into(),
             longest_help: "Front left, centre and right, two surrounds and a subwoofer.".into(),
             name: "Game".into(),
             delisted: true,

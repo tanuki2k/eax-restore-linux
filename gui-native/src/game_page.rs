@@ -85,6 +85,7 @@ pub struct Choice {
     pub title: String,
     pub hint: String,
     pub hint_longest: String,
+    pub about: String,
     pub widest: String,
     pub options: Vec<String>,
     pub selected: usize,
@@ -122,6 +123,7 @@ pub fn choice_sections(s: &SetupDto) -> Vec<(String, Vec<Choice>)> {
                             .map(|o| o.help.clone())
                             .unwrap_or_default(),
                         hint_longest: helps().max_by_key(|h| h.len()).unwrap_or("").to_string(),
+                        about: String::new(),
                         widest: r
                             .options
                             .iter()
@@ -520,6 +522,7 @@ mod tests {
     fn dto(checks: &[(&'static str, &str, &str)]) -> StatusDto {
         StatusDto {
             unfinished: None,
+            misplaced: false,
             missing: None,
             gate: None,
             gate_lines: vec![],
