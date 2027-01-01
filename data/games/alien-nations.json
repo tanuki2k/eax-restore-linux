@@ -10,6 +10,9 @@
     "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0"] },
+  "install": {
+    "dll_overrides": ["winmm"]
+  },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",

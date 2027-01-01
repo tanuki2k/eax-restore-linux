@@ -12,6 +12,9 @@
     "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["1.0"] },
+  "install": {
+    "dll_overrides": ["winmm"]
+  },
   "game_config": {
     "files": {
       "latest.cfg": { "format": "binary_offset", "locations": ["game_exe:Gamers/latest.cfg"] }

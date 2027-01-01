@@ -5,12 +5,110 @@
   "released": "2003-12-14",
   "exe": "BGE.exe",
   "marker_files": ["sally_clean.bf", "jade.spe"],
+  "compatibility": "playable",
   "stores": {
     "steam": { "id": 15130 },
-    "gog": { "id": 1207658746 },
-    "non_store": { "compatibility": "unknown" }
+    "gog": {
+      "id": 1207658746,
+      "patches": [
+        {
+          "title": "Widescreen fix (Hor+) - 2016",
+          "url": "https://community.pcgamingwiki.com/files/file/2164-gog-version-beyond-good-evil-widescreen-fix-by-nemesis2000/#bge",
+          "description": "Custom Resolution, HUD Positioning, PillarBoxing & Gameplay FOV"
+        },
+        {
+          "title": "Widescreen fix (Hor+) - 2019",
+          "url": "https://mega.nz/#!q8hWVKyI!eyDyd92xUXX-y2z5oCmC4egTHlGJth0h47mnYScg1yY",
+          "description": "Archive password: bge"
+        }
+      ]
+    },
+    "non_store": {
+      "compatibility": "unknown",
+      "patches": [
+        {
+          "title": " Patch v1.01",
+          "url": "https://community.pcgamingwiki.com/files/file/1075-beyond-good-evil-patch/",
+          "description": "Official Patch for Beyond Good & Evil."
+        }
+      ]
+    }
   },
-  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
+  "eax": {
+    "api": "directsound3d",
+    "versions": ["1.0", "2.0", "3.0"],
+    "problem": "Some of the game's reverb settings are outside the range EAX allows, so some areas may sound wrong."
+  },
+  "install": {
+    "tweaks": ["eax_unified"]
+  },
+  "game_config": {
+    "files": { "user.reg": { "format": "registry", "locations": ["prefix:user.reg"] } },
+    "audio_settings": [
+      {
+        "title": "Enable EAX",
+        "reason": "Automatically enables EAX in Beyond Good & Evil's configuration.",
+        "changes": {
+          "user.reg": {
+            "Software\\Ubisoft\\Beyond Good & Evil\\SettingsApplication.INI\\Sound": {
+              "Sound FX": "2"
+            }
+          }
+        },
+        "verified": true
+      }
+    ],
+    "optional_settings": [
+      {
+        "title": "Set water detail to High",
+        "reason": "Sets Beyond Good & Evil's water detail to High.",
+        "changes": {
+          "user.reg": {
+            "Software\\Ubisoft\\Beyond Good & Evil\\SettingsApplication.INI\\Basic video": {
+              "Water quality": "2"
+            }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Turn antialiasing on",
+        "reason": "Turns Beyond Good & Evil's antialiasing on.",
+        "changes": {
+          "user.reg": {
+            "Software\\Ubisoft\\Beyond Good & Evil\\SettingsApplication.INI\\Basic video": {
+              "Blurryness": "10"
+            }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Turn flare on",
+        "reason": "Turns Beyond Good & Evil's flare on.",
+        "changes": {
+          "user.reg": {
+            "Software\\Ubisoft\\Beyond Good & Evil\\SettingsApplication.INI\\Basic video": {
+              "Flare": "1"
+            }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Set shadows quality to High",
+        "reason": "Sets Beyond Good & Evil's shadows quality to High.",
+        "changes": {
+          "user.reg": {
+            "Software\\Ubisoft\\Beyond Good & Evil\\SettingsApplication.INI\\Basic video": {
+              "Shadows Quality": "512"
+            }
+          }
+        },
+        "verified": true
+      }
+    ]
+  },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",
