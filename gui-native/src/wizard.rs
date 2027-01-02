@@ -231,9 +231,9 @@ fn speaker(deg: f32) -> String {
         }
         d
     };
-    shape(&[(-15.0, -7.0), (15.0, -7.0), (15.0, 7.0), (-15.0, 7.0)])
+    shape(&[(-8.0, -10.0), (8.0, -10.0), (8.0, 0.0), (-8.0, 0.0)])
         + "Z "
-        + &shape(&[(-7.0, -7.0), (-11.0, -14.0), (11.0, -14.0), (7.0, -7.0)])
+        + &shape(&[(-6.0, 0.0), (-15.0, 12.0), (15.0, 12.0), (6.0, 0.0)])
 }
 
 /// The diagram for a choice of the Speakers row, numbered as `speaker_choices` lists them.
@@ -630,6 +630,8 @@ mod tests {
         assert!(diagram(0).speakers.is_empty() && !diagram(0).rings.is_empty());
         assert!(diagram(0).guide.is_empty());
         assert!(!diagram(1).cups.is_empty() && diagram(2).cups.is_empty());
+        // The centre speaker's cone is on the listener's side of its box.
+        assert!(speaker(0.0).contains("47.0") && !speaker(0.0).contains("23.0"));
         // The front left one is left of the middle, and ahead of it.
         let (x, y) = at(-30.0, 105.0);
         assert!(x < 150.0 && y < 140.0);

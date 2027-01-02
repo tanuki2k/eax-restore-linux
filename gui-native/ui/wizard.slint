@@ -280,10 +280,16 @@ component ChoiceCard inherits Box {
                     vertical-stretch: 1;
                     padding-top: 4px;
                     spacing: root.compact ? 4px : 8px;
-                    SpeakerMap {
-                        min-height: root.compact ? 80px : 90px;
+                    // The heading is short, so the diagram rises into the empty middle of its row: without this
+                    // there's twice the space above it as below.
+                    Rectangle {
+                        min-height: root.compact ? 60px : 70px;
                         vertical-stretch: 1;
-                        data: root.diagram;
+                        SpeakerMap {
+                            y: -20px;
+                            height: parent.height + 20px;
+                            data: root.diagram;
+                        }
                     }
                     Rectangle {
                         height: 36px;
