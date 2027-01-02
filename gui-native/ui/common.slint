@@ -704,29 +704,44 @@ export component TextField inherits Rectangle {
     animate background { duration: Motion.on ? 120ms : 0ms; }
     // Around the input, not over it: TextInput can't say it is hovered, and an area on top would take its clicks.
     hover := TouchArea {
-        ti := TextInput {
-            accessible-label: root.placeholder;
-            enabled: root.tier >= Locks.top;
+        // A TextInput doesn't scroll by itself, so a long value is clipped and follows the cursor.
+        Rectangle {
             x: 10px;
             width: parent.width - 20px;
-            height: parent.height;
-            vertical-alignment: center;
-            // Slint draws a password's dots as a big solid ●, which looks huge beside 14px text.
-            font-size: root.password ? 6px : 14px;
-            font-family: root.mono ? Theme.mono : "";
-            color: Theme.text;
-            input-type: root.password ? InputType.password : InputType.text;
-            selection-background-color: #c8a24a59;
-            edited => {
-                root.edited(self.text);
-            }
-            accepted => {
-                root.accepted(self.text);
-                root.committed(self.text);
-            }
-            changed has-focus => {
-                if (!self.has-focus) {
+            clip: true;
+            ti := TextInput {
+                property <length> scrolled;
+                accessible-label: root.placeholder;
+                enabled: root.tier >= Locks.top;
+                // Never past the end, so deleting brings the start back into view.
+                x: min(0px, max(parent.width - self.width, self.scrolled));
+                width: max(parent.width, self.preferred-width + self.text-cursor-width);
+                height: parent.height;
+                vertical-alignment: center;
+                // Slint draws a password's dots as a big solid ●, which looks huge beside 14px text.
+                font-size: root.password ? 6px : 14px;
+                font-family: root.mono ? Theme.mono : "";
+                color: Theme.text;
+                input-type: root.password ? InputType.password : InputType.text;
+                selection-background-color: #c8a24a59;
+                cursor-position-changed(at) => {
+                    if (at.x + self.x < 0px) {
+                        self.scrolled = -at.x;
+                    } else if (at.x + self.x > parent.width - self.text-cursor-width) {
+                        self.scrolled = parent.width - at.x - self.text-cursor-width;
+                    }
+                }
+                edited => {
+                    root.edited(self.text);
+                }
+                accepted => {
+                    root.accepted(self.text);
                     root.committed(self.text);
+                }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        root.committed(self.text);
+                    }
                 }
             }
         }

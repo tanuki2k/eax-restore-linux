@@ -82,7 +82,7 @@ The buttons at the top:
 | First released on Windows | The earliest date in any region |
 | Program file | The `.exe` name with its exact capitals. **Browse…** picks it from a folder. |
 | Notes | Anything the other tabs don't cover, shown to users |
-| Where this came from | The pages that back up the profile. Add, reorder or remove them. |
+| Where this came from | The pages that back up the profile. Add, reorder or remove them, or open one in your browser. |
 
 **Fill from PCGamingWiki** reads the game's wiki page and offers a description, a release date and the Steam and GOG IDs. Tick what you want and press **Apply**. It also shows what the wiki says about EAX, for you to read. Check the release date against a second source.
 
