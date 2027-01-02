@@ -5,6 +5,7 @@
   "released": "2004-03-23",
   "exe": "FarCry.exe",
   "marker_files": ["FarCry_WinSV.exe", "CryGame.dll"],
+  "compatibility": "verified",
   "stores": {
     "steam": { "id": 13520 },
     "gog": { "id": 1207658750 },
@@ -64,6 +65,11 @@
         "verified": true
       },
       {
+        "title": "Set anti-aliasing to High",
+        "reason": "Sets Far Cry's anti-aliasing to High.",
+        "changes": { "system.cfg": { "r_FSAA": "1", "r_FSAA_samples": "6", "r_FSAA_quality": "0" } }
+      },
+      {
         "title": "Set texture quality to Very High",
         "reason": "Sets Far Cry's texture quality to Very High.",
         "changes": {
@@ -91,10 +97,9 @@
         "verified": true
       },
       {
-        "title": "Set anisotropic filtering to 4x",
-        "reason": "Sets Far Cry's anisotropic filtering to 4x.",
-        "changes": { "system.cfg": { "r_Texture_Anisotropic_Level": "4" } },
-        "verified": true
+        "title": "Set anisotropic filtering to 8x",
+        "reason": "Sets Far Cry's anisotropic filtering to 8x.",
+        "changes": { "system.cfg": { "r_Texture_Anisotropic_Level": "8" } }
       },
       {
         "title": "Set particle count to Very High",
@@ -165,19 +170,18 @@
         "verified": true
       },
       {
-        "title": "Set water quality to Very High",
-        "reason": "Sets Far Cry's water quality to Very High.",
+        "title": "Set water quality to Ultra High",
+        "reason": "Sets Far Cry's water quality to Ultra High.",
         "changes": {
           "system.cfg": {
             "r_WaterRefractions": "1",
             "r_WaterReflections": "1",
             "r_WaterUpdateFactor": "0.001",
-            "r_Quality_Reflection": "0",
+            "r_Quality_Reflection": "1",
             "e_beach": "1",
             "e_use_global_fog_in_fog_volumes": "0"
           }
-        },
-        "verified": true
+        }
       },
       {
         "title": "Set lighting quality to Very High",

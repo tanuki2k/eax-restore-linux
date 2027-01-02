@@ -2868,12 +2868,12 @@
       ],
       "non_store": {
         "compatibility": "unknown",
-        "patches": "Patch 1.7: The latest official patch for Dungeon Keeper II. Install it before the level fix. (https://keeperklan.com/downloads.php?do=cat&id=6)",
+        "patches": "Patch 1.7: The latest official patch for Dungeon Keeper II. (https://keeperklan.com/downloads.php?do=cat&id=6)",
         "patch_list": [
           {
             "title": "Patch 1.7",
             "url": "https://keeperklan.com/downloads.php?do=cat&id=6",
-            "description": "The latest official patch for Dungeon Keeper II. Install it before the level fix.",
+            "description": "The latest official patch for Dungeon Keeper II.",
             "official": true
           }
         ]
@@ -3758,14 +3758,15 @@
         "FarCry_WinSV.exe",
         "CryGame.dll"
       ],
+      "compatibility": "verified",
       "stores": {
         "steam": {
           "id": 13520,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         },
         "gog": {
           "id": 1207658750,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         }
       },
       "eax": {
@@ -3883,6 +3884,17 @@
             "tested": true
           },
           {
+            "title": "Set anti-aliasing to High",
+            "reason": "Sets Far Cry's anti-aliasing to High.",
+            "changes": {
+              "system.cfg": {
+                "r_FSAA": "1",
+                "r_FSAA_samples": "6",
+                "r_FSAA_quality": "0"
+              }
+            }
+          },
+          {
             "title": "Set texture quality to Very High",
             "reason": "Sets Far Cry's texture quality to Very High.",
             "changes": {
@@ -3912,15 +3924,13 @@
             "tested": true
           },
           {
-            "title": "Set anisotropic filtering to 4x",
-            "reason": "Sets Far Cry's anisotropic filtering to 4x.",
+            "title": "Set anisotropic filtering to 8x",
+            "reason": "Sets Far Cry's anisotropic filtering to 8x.",
             "changes": {
               "system.cfg": {
-                "r_Texture_Anisotropic_Level": "4"
+                "r_Texture_Anisotropic_Level": "8"
               }
-            },
-            "verified": true,
-            "tested": true
+            }
           },
           {
             "title": "Set particle count to Very High",
@@ -4000,20 +4010,18 @@
             "tested": true
           },
           {
-            "title": "Set water quality to Very High",
-            "reason": "Sets Far Cry's water quality to Very High.",
+            "title": "Set water quality to Ultra High",
+            "reason": "Sets Far Cry's water quality to Ultra High.",
             "changes": {
               "system.cfg": {
                 "r_WaterRefractions": "1",
                 "r_WaterReflections": "1",
                 "r_WaterUpdateFactor": "0.001",
-                "r_Quality_Reflection": "0",
+                "r_Quality_Reflection": "1",
                 "e_beach": "1",
                 "e_use_global_fog_in_fog_volumes": "0"
               }
-            },
-            "verified": true,
-            "tested": true
+            }
           },
           {
             "title": "Set lighting quality to Very High",
@@ -4051,8 +4059,7 @@
       ],
       "non_store": {
         "compatibility": "unknown"
-      },
-      "tested": false
+      }
     },
     {
       "id": "far-cry-2",
