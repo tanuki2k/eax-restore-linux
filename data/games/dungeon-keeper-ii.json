@@ -17,11 +17,6 @@
           "url": "https://keeperklan.com/downloads.php?do=cat&id=6",
           "description": "The latest official patch for Dungeon Keeper II. Install it before the level fix.",
           "official": true
-        },
-        {
-          "title": "Level fix for version 1.7",
-          "url": "https://community.pcgamingwiki.com/files/file/2099-dungeon-keeper-2-version-17-gog-level-fix/",
-          "description": "Fixes creatures such as Dark Angels not coming through your portal on many levels. Extract it into the game's folder and overwrite the existing files."
         }
       ]
     }
