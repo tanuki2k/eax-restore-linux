@@ -625,6 +625,50 @@ fn schema_node<'a>(schema: &'a Value, keys: &[&str]) -> Option<&'a Value> {
     Some(cur)
 }
 
+/// The choices of the schema's `enum` at `at` (a JSON pointer), as value, label and help, in the schema's
+/// order. `x-labels` names each one, as a label or a [label, help] pair; a value without one shows as itself.
+/// A `""` label is the "not set" choice, which also stands for the schema's default.
+pub fn enum_opts(schema: &Value, at: &str) -> Vec<(String, String, String)> {
+    let Some(node) = schema.pointer(at) else {
+        return Vec::new();
+    };
+    let words = |value: &str| {
+        let label = &node["x-labels"][value];
+        let text = |v: &Value| v.as_str().map(String::from);
+        (
+            value.to_string(),
+            text(label)
+                .or_else(|| text(&label[0]))
+                .unwrap_or_else(|| value.to_string()),
+            text(&label[1]).unwrap_or_default(),
+        )
+    };
+    let blank = node["x-labels"].get("").is_some();
+    let values = node["enum"].as_array().into_iter().flatten();
+    blank
+        .then(|| words(""))
+        .into_iter()
+        .chain(
+            values
+                .filter_map(Value::as_str)
+                .filter(|v| !(blank && node["default"] == *v))
+                .map(words),
+        )
+        .collect()
+}
+
+/// What the schema calls `value`, or the value itself.
+pub fn enum_label(schema: &Value, at: &str, value: &str) -> String {
+    enum_opts(schema, at)
+        .into_iter()
+        .find(|o| o.0 == value)
+        .map_or_else(|| value.to_string(), |o| o.1)
+}
+
+const API: &str = "/$defs/api";
+const SPEAKER: &str = "/$defs/speaker_choice";
+const ONLY_IF_STORES: &str = "/$defs/setting/properties/only_if/properties/stores/items";
+
 /// Whether the schema lists the field at `keys` among its parent's required properties.
 pub fn is_required(schema: &Value, keys: &[&str]) -> bool {
     let Some((last, parent)) = keys.split_last() else {
@@ -834,7 +878,7 @@ impl View<'_> {
     }
 
     /// Cards for one pick out of several; an unset field is the option whose id is empty.
-    fn choice(&self, keys: &[&str], label: &str, opts: &[(&str, &str, &str)]) -> Row {
+    fn choice(&self, keys: &[&str], label: &str, opts: &[(String, String, String)]) -> Row {
         let mut r = text_row(
             self.game,
             self.saved,
@@ -849,9 +893,9 @@ impl View<'_> {
         r.options = opts
             .iter()
             .map(|(id, title, help)| Opt {
-                id: (*id).into(),
-                title: (*title).into(),
-                help: (*help).into(),
+                id: id.into(),
+                title: title.into(),
+                help: help.into(),
                 on: r.value == *id,
                 icon: -1,
                 dot: 0,
@@ -896,24 +940,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
     let mut rating_row = v.choice(
         &["compatibility"],
         "",
-        &[
-            ("", "Unknown", "Nobody has verified it yet."),
-            (
-                "verified",
-                "Verified",
-                "Verified on a real install. EAX works.",
-            ),
-            (
-                "playable",
-                "Playable",
-                "Works, but something sounds wrong with EAX on.",
-            ),
-            (
-                "unsupported",
-                "Unsupported",
-                "EAX can't be restored, so users can't install.",
-            ),
-        ],
+        &enum_opts(v.schema, "/$defs/compatibility"),
     );
     rating_row.cols = 2;
     for o in &mut rating_row.options {
@@ -958,18 +985,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
         "How the game plays sound",
         "This decides which files the install adds.",
     ));
-    let mut api = v.choice(
-        &["eax", "api"],
-        "Audio API",
-        &[
-            (
-                "directsound3d",
-                "DirectSound3D",
-                "Installs DSOAL and OpenAL Soft.",
-            ),
-            ("openal", "OpenAL", "Installs OpenAL Soft only."),
-        ],
-    );
+    let mut api = v.choice(&["eax", "api"], "Audio API", &enum_opts(v.schema, API));
     api.cols = 2;
     rows.push(api);
     let mut versions = v.text(
@@ -979,13 +995,13 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
         "From a source you can check.",
     );
     let on = list_of(v.game, &["eax", "versions"]);
-    versions.options = ["1.0", "2.0", "3.0", "4.0", "5.0"]
-        .iter()
-        .map(|n| Opt {
-            id: (*n).into(),
-            title: (*n).into(),
-            help: String::new(),
-            on: on.iter().any(|x| x == n),
+    versions.options = enum_opts(v.schema, "/properties/eax/properties/versions/items")
+        .into_iter()
+        .map(|(id, title, help)| Opt {
+            on: on.contains(&id),
+            id,
+            title,
+            help,
             icon: -1,
             dot: 0,
         })
@@ -1008,7 +1024,7 @@ pub fn eax_rows(v: &View) -> Vec<Row> {
     let mut middleware = v.choice(
         &["eax", "sound_system"],
         "Sound system",
-        &[("", "Unknown", ""), ("miles", "Miles Sound System", "")],
+        &enum_opts(v.schema, "/properties/eax/properties/sound_system"),
     );
     middleware.kind = Kind::Dropdown;
     rows.push(middleware);
@@ -1058,15 +1074,6 @@ fn action(path: &[&str], label: &str, id: &str, danger: bool) -> Row {
         r.placeholder = "danger".into();
     }
     r
-}
-
-fn rating_title(id: &str) -> &'static str {
-    match id {
-        "verified" => "Verified",
-        "playable" => "Playable",
-        "unsupported" => "Unsupported",
-        _ => "Unknown",
-    }
 }
 
 /// The files a copy with no store ID is recognised by, and the button that picks them.
@@ -1200,38 +1207,16 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
         let own = v.keeps(&key(k));
         let label = if k == "api" { "Audio API" } else { "Rating" };
         if own {
-            let opts: &[(&str, &str, &str)] = if k == "api" {
-                &[
-                    (
-                        "directsound3d",
-                        "DirectSound3D",
-                        "Installs DSOAL and OpenAL Soft.",
-                    ),
-                    ("openal", "OpenAL", "Installs OpenAL Soft only."),
-                ]
+            let opts = if k == "api" {
+                enum_opts(v.schema, API)
+            } else if store == "non_store" {
+                enum_opts(v.schema, "/$defs/non_store/properties/compatibility")
             } else {
-                &[
-                    (
-                        "verified",
-                        "Verified",
-                        "Verified on a real install. EAX works.",
-                    ),
-                    (
-                        "playable",
-                        "Playable",
-                        "Works, but something sounds wrong with EAX on.",
-                    ),
-                    (
-                        "unsupported",
-                        "Unsupported",
-                        "EAX can't be restored, so users can't install.",
-                    ),
-                ]
+                let mut o = enum_opts(v.schema, "/$defs/compatibility");
+                // A store that says nothing takes the game's rating, so it has no "Unknown".
+                o.retain(|o| !o.0.is_empty());
+                o
             };
-            let mut opts = opts.to_vec();
-            if k == "compatibility" && store == "non_store" {
-                opts.insert(0, ("unknown", "Unknown", "Nobody has verified it yet."));
-            }
             let mut r = v.choice(&key(k), label, &opts);
             r.cols = 2;
             if k == "compatibility" {
@@ -1254,12 +1239,15 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
         } else {
             let inherited = if k == "api" {
                 match text_at(v.game, &["eax", "api"]).as_str() {
-                    "directsound3d" => "DirectSound3D".to_string(),
-                    "openal" => "OpenAL".to_string(),
-                    _ => "not set".to_string(),
+                    "" => "not set".to_string(),
+                    api => enum_label(v.schema, API, api),
                 }
             } else {
-                rating_title(&text_at(v.game, &["compatibility"])).to_string()
+                enum_label(
+                    v.schema,
+                    "/$defs/compatibility",
+                    &text_at(v.game, &["compatibility"]),
+                )
             };
             let mut r = Row::new(Kind::Inherit);
             r.path = pointer(&path_of(&key(k)));
@@ -1524,11 +1512,7 @@ fn rare_rows(v: &View, store: &str) -> Vec<Row> {
                 let mut r = v.choice(
                     &key(k),
                     "How the ID was checked",
-                    &[
-                        ("", "On the store", ""),
-                        ("local_install_verified", "On an installed copy", ""),
-                        ("steamdb_historical", "From SteamDB's history", ""),
-                    ],
+                    &enum_opts(v.schema, "/$defs/store/properties/id_source"),
                 );
                 r.kind = Kind::Dropdown;
                 rows.push(r);
@@ -1758,19 +1742,6 @@ fn list_len(game: &Value, keys: &[&str]) -> usize {
         .map_or(0, Vec::len)
 }
 
-/// The formats a config file can have, in the schema's order.
-fn file_formats(schema: &Value) -> Vec<String> {
-    schema
-        .pointer("/$defs/config_file/properties/format/enum")
-        .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| x.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
 /// The format a new config file starts with, from its name; it can be changed after.
 pub fn format_for(name: &str) -> &'static str {
     if name.ends_with(".reg") {
@@ -1955,7 +1926,7 @@ pub fn game_rows(v: &View) -> Vec<Row> {
     if files.is_empty() {
         rows.push(note("No config files yet."));
     }
-    let formats = file_formats(v.schema);
+    let opts = enum_opts(v.schema, "/$defs/config_file/properties/format");
     let bases = location_bases(v.schema);
     // The files are listed at the left and the one picked is shown at the right, as the audio settings are.
     let shown = files
@@ -2011,10 +1982,6 @@ pub fn game_rows(v: &View) -> Vec<Row> {
             "Remove".into()
         };
         rows.push(head);
-        let opts: Vec<(&str, &str, &str)> = formats
-            .iter()
-            .map(|f| (f.as_str(), f.as_str(), ""))
-            .collect();
         let mut format = v.choice(&[base[0], base[1], base[2], "format"], "Format", &opts);
         format.kind = Kind::Dropdown;
         rows.push(format);
@@ -2087,11 +2054,7 @@ pub fn game_rows(v: &View) -> Vec<Row> {
             let mut missing = v.choice(
                 &[base[0], base[1], base[2], "if_missing"],
                 "If the file isn't there",
-                &[
-                    ("", "Ask the user to start the game once", ""),
-                    ("skip", "Leave this file out", ""),
-                    ("create", "Create the file", ""),
-                ],
+                &enum_opts(v.schema, "/$defs/config_file/properties/if_missing"),
             );
             missing.kind = Kind::Dropdown;
             rows.push(missing);
@@ -2179,15 +2142,14 @@ fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
             .map(|a| {
                 a.iter()
                     .filter_map(Value::as_str)
-                    .map(|x| if x == "gog" { "GOG" } else { "Steam" }.to_string())
+                    .map(|x| enum_label(v.schema, ONLY_IF_STORES, x))
                     .collect()
             })
             .unwrap_or_default();
         when.extend(
             ed_settings::speakers_of(s)
                 .iter()
-                .filter_map(|x| ed_settings::SPEAKERS.iter().find(|(id, _)| id == x))
-                .map(|(_, n)| (*n).to_string()),
+                .map(|x| enum_label(v.schema, SPEAKER, x)),
         );
         r.hint = if when.is_empty() {
             "Always offered".into()
@@ -2346,9 +2308,9 @@ fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
         rows.push(chips(
             "speakers",
             "Speakers the user picked",
-            ed_settings::SPEAKERS
-                .iter()
-                .map(|(i, n)| ((*i).to_string(), (*n).to_string()))
+            enum_opts(v.schema, SPEAKER)
+                .into_iter()
+                .map(|(id, title, _)| (id, title))
                 .collect(),
             ed_settings::speakers_of(s),
         ));
@@ -2366,10 +2328,10 @@ fn settings_rows(v: &View, kind: &str) -> Vec<Row> {
             rows.push(chips(
                 "stores",
                 "Store the copy came from",
-                vec![
-                    ("steam".into(), "Steam".into()),
-                    ("gog".into(), "GOG".into()),
-                ],
+                enum_opts(v.schema, ONLY_IF_STORES)
+                    .into_iter()
+                    .map(|(id, title, _)| (id, title))
+                    .collect(),
                 on_stores,
             ));
         }
@@ -2557,28 +2519,6 @@ pub const TWEAK_ORDER: [&str; 5] = [
     "directmusic",
 ];
 
-fn tweak_words(name: &str) -> (&'static str, &'static str) {
-    match name {
-        "eax_unified" => (
-            "EAX Unified",
-            "Creative's package, for games that ask Windows for it.",
-        ),
-        "directmusic" => ("DirectMusic", "For games whose music is silent without it."),
-        "com_registry_routing" => (
-            "COM registry routing",
-            "For older games that ignore a dsound.dll in their folder.",
-        ),
-        "limit_cpu_threads" => (
-            "Limit to 8 CPU threads",
-            "For games that crash on bigger processors.",
-        ),
-        _ => (
-            "Expand audio limits",
-            "256 sounds at once at 48 kHz. Uses more of the processor.",
-        ),
-    }
-}
-
 fn ticked(game: &Value) -> Vec<String> {
     list_of(game, &["install", "tweaks"])
 }
@@ -2592,17 +2532,20 @@ fn uses_direct_sound(game: &Value) -> bool {
 }
 
 fn tweak_row(v: &View, name: &str) -> Row {
-    let (title, help) = tweak_words(name);
+    let (title, help) = enum_opts(v.schema, "/properties/install/properties/tweaks/items")
+        .into_iter()
+        .find(|o| o.0 == name)
+        .map_or_else(|| (name.to_string(), String::new()), |o| (o.1, o.2));
     let on = ticked(v.game).iter().any(|t| t == name);
     let ds_only = name == "eax_unified" || name == "com_registry_routing";
     let useless = ds_only && !uses_direct_sound(v.game);
     let mut r = Row::new(Kind::Tick);
     r.path = pointer(&path_of(&["install", "tweaks", name]));
-    r.label = title.into();
+    r.label = title;
     r.hint = if useless {
         "Only for DirectSound3D games.".into()
     } else {
-        help.into()
+        help
     };
     r.value = if on { "true".into() } else { String::new() };
     // A tick that's already there can still be taken off.
@@ -3460,12 +3403,31 @@ mod tests {
         assert_eq!(g[2].1.last().unwrap().kind, Kind::Add);
     }
 
+    fn real_schema() -> Value {
+        serde_json::from_str(include_str!("../../data/schema.json")).unwrap()
+    }
+
+    #[test]
+    fn a_value_added_to_the_schema_is_offered_by_its_label_or_as_itself() {
+        let schema = json!({"x": {"enum": ["a", "b", "c"], "default": "a",
+            "x-labels": {"": "Unset", "b": ["Bee", "Help."]}}});
+        let opt = |v: &str, l: &str, h: &str| (v.to_string(), l.to_string(), h.to_string());
+        assert_eq!(
+            enum_opts(&schema, "/x"),
+            [
+                opt("", "Unset", ""),
+                opt("b", "Bee", "Help."),
+                opt("c", "c", "")
+            ]
+        );
+    }
+
     #[test]
     fn the_stores_tab_follows_the_store_picked_and_can_add_and_drop_one() {
         let mut game = json!({"name": "A", "compatibility": "verified", "eax": {"api": "openal"},
             "stores": {"steam": {"id": 12}}});
         let saved = game.clone();
-        let (schema, errors) = (json!({}), HashMap::new());
+        let (schema, errors) = (real_schema(), HashMap::new());
         let mut revealed = HashSet::new();
         let rows = |game: &Value, revealed: &HashSet<String>, store: &str| {
             stores_rows(&View {
@@ -4015,7 +3977,7 @@ mod tests {
             {"title": "Enable EAX", "reason": "r", "verified": true, "changes": {"a.cfg": {"k": "1"}}},
             {"title": "Enable 5.1", "reason": "r", "only_if": {"speakers": "surround51"}, "changes": {"a.cfg": {"s": "6"}}},
         ]}});
-        let (errors, schema) = (HashMap::new(), json!({}));
+        let (errors, schema) = (HashMap::new(), real_schema());
         let (revealed, adding) = (HashSet::new(), String::new());
         let crows = ed_settings::changes_to_rows(
             &game["game_config"]["audio_settings"][1]["changes"],

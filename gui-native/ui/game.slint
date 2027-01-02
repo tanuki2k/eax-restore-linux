@@ -1722,7 +1722,23 @@ export component RunPage inherits Rectangle {
     // The install steps that led here; empty for a run started some other way.
     in property <[string]> wizard;
     callback open-log();
-    property <bool> changes-open;
+    // The list of what changed starts open, and closes itself only if it would bring up a scrollbar.
+    property <bool> changes-open: true;
+    property <bool> changes-picked;
+    property <length> spill: run-scroll.content-height - run-scroll.visible-height;
+    property <bool> done: root.data.done;
+    changed spill => {
+        if (root.popup && root.done && !root.changes-picked && root.spill > 1px) {
+            root.changes-open = false;
+        }
+    }
+    // "Try again" starts over.
+    changed done => {
+        if (!root.done) {
+            root.changes-open = true;
+            root.changes-picked = false;
+        }
+    }
     VerticalLayout {
         if !root.popup: Rectangle {
             height: 62px;
@@ -1754,7 +1770,7 @@ export component RunPage inherits Rectangle {
                 }
             }
         }
-        ScrollView {
+        run-scroll := ScrollView {
             inset: root.popup ? 20px : 0px;
             VerticalLayout {
                 padding: 24px;
@@ -1834,6 +1850,7 @@ export component RunPage inherits Rectangle {
                                     FitLink {
                                         text: (root.changes-open ? "⌄ Hide" : "› Show") + " what changed (" + root.data.steps.length + (root.data.steps.length == 1 ? " step)" : " steps)");
                                         clicked => {
+                                            root.changes-picked = true;
                                             root.changes-open = !root.changes-open;
                                         }
                                     }

@@ -435,7 +435,7 @@ fn show(a: &App, rows: bool) {
                     .collect::<Vec<_>>(),
             )));
         }
-        crate::preview::refresh(a, &o.folder, &o.id, &o.game);
+        crate::preview::refresh(a, &o.folder, &o.id, &o.game, &o.schema);
     });
 }
 

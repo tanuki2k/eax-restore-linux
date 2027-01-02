@@ -10,8 +10,8 @@ Game Settings step.
 
 **Design rule: anything specific to a game or engine lives in the database, never
 as a special case in the script's code.** The script only knows how to read and
-edit the eleven config formats (`ini`, `ini_braces`, `set_commands`, `key_value`,
-`braced_pairs`, `quoted_pairs`, `xml_attributes`, `binary_offset`, `binary_text`,
+edit the twelve config formats (`ini`, `ini_braces`, `set_commands`, `key_value`,
+`braced_pairs`, `quoted_pairs`, `xml_attributes`, `struct_keys`, `binary_offset`, `binary_text`,
 `binary_switches`, `registry`), not which game needs what.
 
 ## Generated files — never edit these by hand

@@ -306,15 +306,20 @@ pub fn problems(f: &str, g: &Value) -> Result<Vec<String>, String> {
                     "{f}: \"{title_text}\" uses true or false for {file}, which is {}, not key_value — write the value as text",
                     format_text()
                 ));
-            } else if is_format(&["ini_braces", "xml_attributes", "registry"])
+            } else if is_format(&["ini_braces", "xml_attributes", "struct_keys", "registry"])
                 && items.iter().any(|i| !i.is_object())
             {
                 out.push(format!(
                     "{f}: \"{title_text}\" changes {file} without a section: {} needs file, section, key, value",
                     format_text()
                 ));
-            } else if !is_format(&["ini", "ini_braces", "xml_attributes", "registry"])
-                && items.iter().any(|i| i.is_object())
+            } else if !is_format(&[
+                "ini",
+                "ini_braces",
+                "xml_attributes",
+                "struct_keys",
+                "registry",
+            ]) && items.iter().any(|i| i.is_object())
             {
                 out.push(format!(
                     "{f}: \"{title_text}\" changes {file} with a section: {} takes file, key, value",
@@ -519,8 +524,33 @@ pub fn build(root: &Path) -> Result<String, String> {
     let mut db = Obj::new();
     db.insert("schema_version".into(), 3.into());
     db.insert("_readme".into(), README.into());
+    // As in the shell build: no schema enum, no `labels`.
+    let schema = std::fs::read(root.join("data/schema.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+    if let Some(labels) = schema.as_ref().and_then(labels) {
+        db.insert("labels".into(), labels);
+    }
     db.insert("games".into(), Value::Array(entries));
     Ok(format!("{}\n", pretty(&Value::Object(db))))
+}
+
+/// The names for the schema's sound systems, which the database carries for the
+/// script and app: full, and short where `x-short` gives one.
+pub fn labels(schema: &Value) -> Option<Value> {
+    let node = schema.pointer("/properties/eax/properties/sound_system")?;
+    let names: Obj = node["enum"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .map(|v| {
+            let name = node["x-labels"][v].as_str().unwrap_or(v);
+            let short = node["x-short"][v].as_str().unwrap_or(name);
+            let both = serde_json::json!({"name": name, "short": short});
+            (v.to_string(), both)
+        })
+        .collect();
+    (!names.is_empty()).then(|| serde_json::json!({"sound_system": names}))
 }
 
 /// Builds and writes `game-database.json` whole or not at all.

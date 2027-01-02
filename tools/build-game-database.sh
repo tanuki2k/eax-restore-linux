@@ -57,9 +57,9 @@ for f in "${all_files[@]}"; do
           then "\($f): \"\($title)\" changes \($file), which isn'\''t defined in game_config.files"
           elif ([$v | .. | booleans] | length) > 0 and ($files[$file].format != "key_value")
           then "\($f): \"\($title)\" uses true or false for \($file), which is \($files[$file].format), not key_value — write the value as text"
-          elif ($files[$file].format | IN("ini_braces", "xml_attributes", "registry")) and ([$v[] | select(type != "object")] | length) > 0
+          elif ($files[$file].format | IN("ini_braces", "xml_attributes", "struct_keys", "registry")) and ([$v[] | select(type != "object")] | length) > 0
           then "\($f): \"\($title)\" changes \($file) without a section: \($files[$file].format) needs file, section, key, value"
-          elif ($files[$file].format | IN("ini", "ini_braces", "xml_attributes", "registry") | not) and ([$v[] | select(type == "object")] | length) > 0
+          elif ($files[$file].format | IN("ini", "ini_braces", "xml_attributes", "struct_keys", "registry") | not) and ([$v[] | select(type == "object")] | length) > 0
           then "\($f): \"\($title)\" changes \($file) with a section: \($files[$file].format) takes file, key, value"
           else empty end),
         (if .eax.status != null or .eax.fix_in_place != null then "\($f): eax.status and eax.fix_in_place are replaced by compatibility, eax.built_in and the stores'\'' rollback fields" else empty end),
@@ -93,9 +93,17 @@ for f in "${game_files[@]}"; do
         || { echo "$f: couldn't be built" >&2; exit 1; }
     entries+="$entry"$'\n'
 done
-built="$(printf '%s' "$entries" | jq -s '{
+# The script and app never download the schema, so the names they show for a
+# sound system travel in the database.
+labels='{}'
+[ ! -f data/schema.json ] || labels="$(jq -c '.properties.eax.properties.sound_system // {}
+    | . as $s | [(.enum // [])[] | {key: ., value: {name: ($s["x-labels"][.] // .),
+        short: ($s["x-short"][.] // $s["x-labels"][.] // .)}}]
+    | if . == [] then {} else {labels: {sound_system: from_entries}} end' data/schema.json)"
+built="$(printf '%s' "$entries" | jq -s --argjson labels "$labels" '{
     schema_version: 3,
-    _readme: "Generated from data/games/*.json by tools/build-game-database.sh; do not edit by hand. Each store carries its worked-out compatibility (verified, playable, unsupported or unknown). tested, eax.status, eax.fix_in_place and the settings'"'"' tested are kept for older scripts. Field reference: data/schema.json and docs/database/game-file-reference.md.",
+    _readme: "Generated from data/games/*.json by tools/build-game-database.sh; do not edit by hand. Each store carries its worked-out compatibility (verified, playable, unsupported or unknown). tested, eax.status, eax.fix_in_place and the settings'"'"' tested are kept for older scripts. Field reference: data/schema.json and docs/database/game-file-reference.md."
+} + $labels + {
     games: sort_by(.name | ascii_downcase)
 }')"
 

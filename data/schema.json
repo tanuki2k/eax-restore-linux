@@ -57,8 +57,10 @@
       "properties": {
         "api": { "$ref": "#/$defs/api" },
         "sound_system": {
-          "description": "The audio middleware the game is built on, when you can check it (for example from its mss32.dll, or its manual). Leave it out when unknown.\nmiles: the Miles Sound System.",
-          "enum": ["miles"]
+          "description": "The audio middleware the game is built on, when you can check it (for example from its mss32.dll, or its manual). Leave it out when unknown.\nmiles: the Miles Sound System.\nqsound: QSound's QMixer (qmixer.dll).",
+          "enum": ["miles", "qsound"],
+          "x-labels": {"": "Unknown", "miles": "Miles Sound System", "qsound": "QSound"},
+          "x-short": {"miles": "Miles"}
         },
         "versions": {
           "description": "The EAX versions the game supports, from a source you can check.",
@@ -93,7 +95,7 @@
           "description": "Advanced Compatibility Tweaks the install recommends for this game.\nEach is asked as a Yes/No question that defaults to Yes.",
           "type": "array",
           "uniqueItems": true,
-          "items": { "enum": ["eax_unified", "expand_audio_limits", "com_registry_routing", "limit_cpu_threads", "directmusic"] },
+          "items": { "enum": ["eax_unified", "expand_audio_limits", "com_registry_routing", "limit_cpu_threads", "directmusic"], "x-labels": {"eax_unified": ["EAX Unified", "Creative's package, for games that ask Windows for it."], "expand_audio_limits": ["Expand audio limits", "256 sounds at once at 48 kHz. Uses more of the processor."], "com_registry_routing": ["COM registry routing", "For older games that ignore a dsound.dll in their folder."], "limit_cpu_threads": ["Limit to 8 CPU threads", "For games that crash on bigger processors."], "directmusic": ["DirectMusic", "For games whose music is silent without it."]} },
           "default": []
         },
         "dll_overrides": {
@@ -206,14 +208,17 @@
     },
     "compatibility": {
       "description": "How well EAX works with the fix installed. Leave it unset until someone has verified the game. Verified: EAX works. Playable: something sounds wrong that sounds right without EAX. Unsupported: EAX can't be restored, so give the reason. A bug the game has without EAX Restore, or a step the install does for the user, doesn't make a game playable.",
-      "enum": ["verified", "playable", "unsupported"]
+      "enum": ["verified", "playable", "unsupported"],
+      "x-labels": {"": ["Unknown", "Nobody has verified it yet."], "verified": ["Verified", "Verified on a real install. EAX works."], "playable": ["Playable", "Works, but something sounds wrong with EAX on."], "unsupported": ["Unsupported", "EAX can't be restored, so users can't install."]}
     },
     "speaker_choice": {
-      "enum": ["stereo", "headphones", "surround", "matrix", "quad", "surround51", "surround61", "surround71"]
+      "enum": ["stereo", "headphones", "matrix", "surround", "quad", "surround51", "surround61", "surround71"],
+      "x-labels": {"stereo": "Stereo", "headphones": "Headphones", "matrix": "Pro Logic", "surround": "Any surround", "quad": "4.0", "surround51": "5.1", "surround61": "6.1", "surround71": "7.1"}
     },
     "api": {
       "description": "How the game plays its 3D sound:\ndirectsound3d: through DirectSound3D, so the install adds DSOAL on top of OpenAL Soft.\nopenal: through OpenAL, so the install adds OpenAL Soft on its own.",
-      "enum": ["directsound3d", "openal"]
+      "enum": ["directsound3d", "openal"],
+      "x-labels": {"directsound3d": ["DirectSound3D", "Installs DSOAL and OpenAL Soft."], "openal": ["OpenAL", "Installs OpenAL Soft only."]}
     },
     "store": {
       "type": "object",
@@ -231,6 +236,7 @@
         },
         "id_source": {
           "enum": ["storefront_verified", "local_install_verified", "steamdb_historical"],
+          "x-labels": {"": "On the store", "local_install_verified": "On an installed copy", "steamdb_historical": "From SteamDB's history"},
           "default": "storefront_verified"
         },
         "api": {
@@ -295,7 +301,7 @@
       "properties": {
         "api": { "$ref": "#/$defs/store/properties/api" },
         "extra_exe_folders": { "$ref": "#/$defs/store/properties/extra_exe_folders" },
-        "compatibility": { "enum": ["verified", "playable", "unsupported", "unknown"], "description": "Set only when a non-store copy rates differently from the game's compatibility. \"unknown\": nobody has verified such a copy, even if the game is rated." },
+        "compatibility": { "enum": ["unknown", "verified", "playable", "unsupported"], "x-labels": {"unknown": ["Unknown", "Nobody has verified it yet."], "verified": ["Verified", "Verified on a real install. EAX works."], "playable": ["Playable", "Works, but something sounds wrong with EAX on."], "unsupported": ["Unsupported", "EAX can't be restored, so users can't install."]}, "description": "Set only when a non-store copy rates differently from the game's compatibility. \"unknown\": nobody has verified such a copy, even if the game is rated." },
         "problem": { "$ref": "#/$defs/store/properties/problem" },
         "store_details": { "type": "string", "maxLength": 300, "description": "What's different about this copy: which release it is, or where a community build comes from." },
         "patches": { "$ref": "#/$defs/patches", "description": "Community patches shown only for non-store copies, in place of the game's patches. An empty list hides the game's patches." },
@@ -349,8 +355,8 @@
       "additionalProperties": false,
       "properties": {
         "format": {
-          "description": "How the file is laid out:\nini: [Section] then key=value. A change without a section is for lines before the first [Section], or a file with no sections.\nini_braces: [section], then key = value; lines between { and } (Dungeon Siege's prefs.gas).\nset_commands: set key \"value\" or seta key \"value\" lines.\nkey_value: key value lines, with no sections (S.T.A.L.K.E.R.'s user.ltx). A bare key is a flag that's on, and ;key turns it off.\nbraced_pairs: {key} = {value} lines.\nquoted_pairs: \"key\" \"value\" lines.\nxml_attributes: a tag with its attributes on one line, like <Sound UseEAX=\"1\" />. A section is the tag's name and a key an attribute's name. It can only change a tag the file already has.\nbinary_offset: a binary file with no key names. A key is a byte position counted from 0 (decimal or 0x hex) and the value is that byte as a number from 0 to 255. It can only change a byte the file already has.\nbinary_text: a binary file that stores text as a 4-byte length followed by the characters. A key is the hex bytes just before that length, like 0000803f, and the value is the new text, up to 64 characters. The text can change length. A key like 0000803f+46 is instead the single byte 47 bytes past the end of that text, with a value from 0 to 255. It can only change text or a byte the file already has.\nbinary_switches: a binary file of named on/off settings (F.E.A.R.'s Profile000.gdb). A key is the setting's name. It can only switch an existing setting, so values are \"0\" or \"1\".\nregistry: the prefix's system.reg or user.reg, for a game that keeps its options in the registry. Only numbers and text can be changed, a number as a decimal.",
-          "enum": ["ini", "ini_braces", "set_commands", "key_value", "braced_pairs", "quoted_pairs", "xml_attributes", "binary_offset", "binary_text", "binary_switches", "registry"]
+          "description": "How the file is laid out:\nini: [Section] then key=value. A change without a section is for lines before the first [Section], or a file with no sections.\nini_braces: [section], then key = value; lines between { and } (Dungeon Siege's prefs.gas).\nset_commands: set key \"value\" or seta key \"value\" lines.\nkey_value: key value lines, with no sections (S.T.A.L.K.E.R.'s user.ltx). A bare key is a flag that's on, and ;key turns it off.\nbraced_pairs: {key} = {value} lines.\nquoted_pairs: \"key\" \"value\" lines.\nxml_attributes: a tag with its attributes on one line, like <Sound UseEAX=\"1\" />. A section is the tag's name and a key an attribute's name. It can only change a tag the file already has.\nstruct_keys: KEY \"name\" TYPE value lines inside STRUCT \"name\" blocks. A section is the innermost block's name. It can only change a line the file already has.\nbinary_offset: a binary file with no key names. A key is a byte position counted from 0 (decimal or 0x hex) and the value is that byte as a number from 0 to 255. It can only change a byte the file already has.\nbinary_text: a binary file that stores text as a 4-byte length followed by the characters. A key is the hex bytes just before that length, like 0000803f, and the value is the new text, up to 64 characters. The text can change length. A key like 0000803f+46 is instead the single byte 47 bytes past the end of that text, with a value from 0 to 255. It can only change text or a byte the file already has.\nbinary_switches: a binary file of named on/off settings (F.E.A.R.'s Profile000.gdb). A key is the setting's name. It can only switch an existing setting, so values are \"0\" or \"1\".\nregistry: the prefix's system.reg or user.reg, for a game that keeps its options in the registry. Only numbers and text can be changed, a number as a decimal.",
+          "enum": ["ini", "ini_braces", "set_commands", "key_value", "braced_pairs", "quoted_pairs", "xml_attributes", "struct_keys", "binary_offset", "binary_text", "binary_switches", "registry"]
         },
         "locations": {
           "description": "Where to look for the file, in order, written as \"base:path\". The first one that exists is used. The base is one of:\ngame_exe: the folder the game's .exe runs from.\ngame_root: the game's top-level install folder.\nprefix_documents, prefix_appdata, prefix_localappdata: the matching user folder inside the game's Wine prefix.\nprefix_public_documents: the Public Documents folder inside the Wine prefix.\nprefix: only for a registry file, as prefix:system.reg or prefix:user.reg.",
@@ -371,7 +377,8 @@
         },
         "if_missing": {
           "description": "What to do when no location has the file. Empty: ask users to start the game once, then look again. skip: leave this file out and tell them. create: create it.",
-          "enum": ["skip", "create"]
+          "enum": ["skip", "create"],
+          "x-labels": {"": "Ask the user to start the game once", "skip": "Leave this file out", "create": "Create the file"}
         },
         "crash_marker": {
           "description": "A file in the same folder that the game creates while it runs and deletes when it quits normally. If it's left behind, the game resets this config file the next time it starts, so the install removes it (when the game isn't running) before changing this file. It isn't put back on uninstall.",
@@ -411,7 +418,7 @@
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
-              "items": { "enum": ["steam", "gog"] }
+              "items": { "enum": ["steam", "gog"], "x-labels": {"steam": "Steam", "gog": "GOG"} }
             },
             "speakers": {
               "description": "Offer only for these answers to the Speaker Configuration question:\nstereo (also covers headphones, unless the game has its own headphones setting)\nheadphones (Stereo, then Headphones)\nmatrix\nsurround (any surround layout)\nor one exact layout: quad, surround51, surround61 or surround71.\nA list matches any of its values.",

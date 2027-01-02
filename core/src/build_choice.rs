@@ -53,9 +53,11 @@ pub const FORMAT: u32 = 1;
 /// a lookup takes about five, so asking on every page open ran out quickly.
 pub const FRESH_SECS: u64 = 60 * 60;
 
+const SAVED_FILE: &str = "build-lists.json";
+
 /// Where the last lookup is kept, beside the downloaded builds.
 pub fn saved_path(home: &std::path::Path) -> PathBuf {
-    Cache::new(home).root.join("build-lists.json")
+    Cache::new(home).root.join(SAVED_FILE)
 }
 
 fn now() -> u64 {
@@ -85,8 +87,18 @@ fn bare(v: &str) -> &str {
     v.split(" (").next().unwrap_or(v)
 }
 
+/// Whether the installed build is more recent than the listed one, as happens
+/// when a list was read before a newer build was downloaded. DSOAL revisions
+/// count up; pre-releases are only ordered by their dates.
+fn newer_than_listed(had: &str, listed: &str) -> bool {
+    let rev = |v: &str| v.strip_prefix('r')?.parse::<u32>().ok();
+    let date = |v: &str| Some(v.split_once(" (")?.1.trim_end_matches(')').to_string());
+    matches!((rev(had), rev(listed)), (Some(h), Some(l)) if h > l)
+        || matches!((date(had), date(listed)), (Some(h), Some(l)) if h > l)
+}
+
 /// Whether an update would change anything for a game with these versions
-/// recorded. A version that wasn't recorded counts as changing; one the
+/// recorded. A build newer than the listed one stays. A version that wasn't recorded counts as changing; one the
 /// lookup doesn't know can't be judged, so it doesn't. OpenAL Soft on its own
 /// has no DSOAL to compare.
 pub fn update_wanted(
@@ -96,7 +108,7 @@ pub fn update_wanted(
 ) -> bool {
     let differs = |had: Option<&str>, now: &Option<String>| {
         now.as_deref()
-            .is_some_and(|n| had.is_none_or(|h| bare(h) != bare(n)))
+            .is_some_and(|n| had.is_none_or(|h| bare(h) != bare(n) && !newer_than_listed(h, n)))
     };
     (dsoal_engine && differs(had.0, &newest.0)) || differs(had.1, &newest.1)
 }
@@ -104,7 +116,8 @@ pub fn update_wanted(
 /// The last lookup that was saved, however old, for a page that must not
 /// wait on GitHub.
 pub fn saved(home: &std::path::Path) -> Option<BuildInfo> {
-    load_saved(home)
+    let cache = Cache::new(home);
+    load_saved(home).map(|i| with_kept(&cache, i))
 }
 
 fn load_saved(home: &std::path::Path) -> Option<BuildInfo> {
@@ -113,16 +126,45 @@ fn load_saved(home: &std::path::Path) -> Option<BuildInfo> {
 }
 
 fn save(home: &std::path::Path, info: &BuildInfo) {
-    let path = saved_path(home);
+    write_saved(&saved_path(home), info);
+}
+
+fn write_saved(path: &std::path::Path, info: &BuildInfo) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
     if let Ok(text) = serde_json::to_string_pretty(info) {
         let tmp = path.with_extension("json.tmp");
         if std::fs::write(&tmp, text).is_ok() {
-            let _ = std::fs::rename(&tmp, &path);
+            let _ = std::fs::rename(&tmp, path);
         }
     }
+}
+
+/// Adds the downloaded pre-releases that can still be picked.
+fn with_kept(cache: &Cache, mut i: BuildInfo) -> BuildInfo {
+    let current = i.oal_latest.as_ref().map(|r| r.tag.clone());
+    i.kept_pre = builds::kept_prereleases(cache)
+        .into_iter()
+        .filter(|r| Some(&r.tag) != current.as_ref())
+        .collect();
+    i
+}
+
+/// Puts the pre-release just downloaded into the saved lookup, which may have
+/// been read before it was published. The lookup keeps its age.
+pub(crate) fn note_prerelease(cache: &Cache) {
+    let path = cache.root.join(SAVED_FILE);
+    let (Some(mut info), Some(latest)) = (
+        std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|t| serde_json::from_str::<BuildInfo>(&t).ok()),
+        builds::current_prerelease(cache, None),
+    ) else {
+        return;
+    };
+    info.oal_latest = Some(latest);
+    write_saved(&path, &info);
 }
 
 /// The build lists: the saved lookup while it's under an hour old, else a
@@ -131,14 +173,7 @@ fn save(home: &std::path::Path, info: &BuildInfo) {
 pub fn load(home: &std::path::Path, net: &mut dyn Net, at: u64) -> BuildInfo {
     let saved = load_saved(home);
     let cache = Cache::new(home);
-    let kept = |mut i: BuildInfo| {
-        let current = i.oal_latest.as_ref().map(|r| r.tag.clone());
-        i.kept_pre = builds::kept_prereleases(&cache)
-            .into_iter()
-            .filter(|r| Some(&r.tag) != current.as_ref())
-            .collect();
-        i
-    };
+    let kept = |i: BuildInfo| with_kept(&cache, i);
     // A lookup saved before the pre-release was recorded is looked up again.
     if let Some(s) = saved
         .as_ref()
@@ -538,6 +573,26 @@ mod tests {
     }
 
     #[test]
+    fn a_downloaded_pre_release_replaces_the_saved_latest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        save(
+            home,
+            &BuildInfo {
+                fetched_at: 7,
+                ..BuildInfo::default()
+            },
+        );
+        let pre = Cache::new(home).openal_prerelease();
+        std::fs::create_dir_all(&pre).unwrap();
+        std::fs::write(pre.join(".version"), "x\n1.25.2-e5bceff7 (2027-01-02)\n").unwrap();
+        note_prerelease(&Cache::new(home));
+        let s = saved(home).unwrap();
+        assert_eq!(s.oal_latest.unwrap().tag, "1.25.2-e5bceff7");
+        assert_eq!(s.fetched_at, 7);
+    }
+
+    #[test]
     fn an_update_is_wanted_when_a_recorded_build_differs_or_is_unknown() {
         let mut info = BuildInfo::default();
         info.catalog.dsoal = vec![Release {
@@ -571,6 +626,14 @@ mod tests {
             "older OpenAL Soft"
         );
         assert!(update_wanted(true, (None, None), &n), "nothing recorded");
+        assert!(
+            !update_wanted(
+                true,
+                (Some("r700"), Some("1.25.2-e5bceff7 (2026-12-01)")),
+                &n
+            ),
+            "installed builds are newer than a list read before them"
+        );
         assert!(
             !update_wanted(false, (Some("r650"), now.1), &n),
             "OpenAL Soft alone has no DSOAL"

@@ -56,7 +56,10 @@ pub struct ChangeRow {
 
 /// These formats keep their keys under a section (or a registry key).
 pub fn is_sectioned(format: &str) -> bool {
-    matches!(format, "ini" | "ini_braces" | "xml_attributes" | "registry")
+    matches!(
+        format,
+        "ini" | "ini_braces" | "xml_attributes" | "struct_keys" | "registry"
+    )
 }
 
 /// `changes` (file, then section, then key, then value) as one row per value.
@@ -191,21 +194,21 @@ pub fn speakers_of(setting: &Value) -> Vec<String> {
     }
 }
 
-pub const SPEAKERS: [(&str, &str); 8] = [
-    ("stereo", "Stereo"),
-    ("headphones", "Headphones"),
-    ("matrix", "Pro Logic"),
-    ("surround", "Any surround"),
-    ("quad", "4.0"),
-    ("surround51", "5.1"),
-    ("surround61", "6.1"),
-    ("surround71", "7.1"),
+pub const SPEAKERS: [&str; 8] = [
+    "stereo",
+    "headphones",
+    "matrix",
+    "surround",
+    "quad",
+    "surround51",
+    "surround61",
+    "surround71",
 ];
 
 /// Writes the speakers: one is text and several a list, as the files already do, so an untouched file stays as it was.
 pub fn set_speakers(setting: &mut Value, list: &[String]) {
     let mut next: Vec<&String> = list.iter().collect();
-    next.sort_by_key(|s| SPEAKERS.iter().position(|(id, _)| id == s));
+    next.sort_by_key(|s| SPEAKERS.iter().position(|id| id == s));
     set_only_if(
         setting,
         "speakers",

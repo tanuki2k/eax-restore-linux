@@ -1328,7 +1328,9 @@ _gp_detail_rows() {
         done
         detail_row "Audio API" "$value"
     fi
-    [ "$sound_system" == "miles" ] && detail_row "Sound system" "${WHITE}Miles Sound System${NC}"
+    # The database carries the names; one built without them shows the value.
+    [ -n "$sound_system" ] && detail_row "Sound system" "${WHITE}$(jq -r --arg s "$sound_system" \
+        '.labels.sound_system[$s].name // $s' "$GAME_DATABASE_FILE")${NC}"
     [ "$eax_unified" == "true" ] && detail_row "EAX Unified" "${WHITE}Yes${NC}"
     [ "$directmusic" == "true" ] && detail_row "DirectMusic" "${WHITE}Yes${NC}"
     # Always shown, even at 0, so the label column keeps one width from game

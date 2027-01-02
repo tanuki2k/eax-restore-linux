@@ -117,6 +117,23 @@ fn concerns(p: &Panel, lines: &[StatusLine], at: Check) -> Vec<Concern> {
     out
 }
 
+/// Any of these may be the one a launcher starts, whatever the database names: GOG runs
+/// Dungeon Keeper II's DKII-DX.exe, not DKII.EXE.
+fn runnable(dir: &Path) -> Vec<String> {
+    let Ok(files) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    files
+        .flatten()
+        .map(|f| f.path())
+        .filter(|p| {
+            p.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe"))
+                && !eax_restore::engine::detect::exe_is_junk(p)
+        })
+        .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
+        .collect()
+}
+
 /// Only the launchers with a link for starting a game: Faugus and Bottles
 /// have none. Anything odd in an ID gives no link rather than a wrong one.
 fn launch_url(f: &Facts) -> Option<String> {
@@ -215,8 +232,8 @@ pub struct StatusDto {
     pub cant_roll_back: Option<(&'static str, String)>,
     /// The launcher's link that starts a game still without a prefix.
     pub launch: Option<String>,
-    /// The game's .exe, to tell when a game launched from here has run.
-    pub exe: String,
+    /// The .exes in the game's folder, to tell when a game launched from here has run.
+    pub exes: Vec<String>,
     /// The store says the game is on the build its rollback leads to (the
     /// beta branch, or a GOG build that keeps EAX), so the known issue is behind it.
     pub on_rollback_build: bool,
@@ -350,6 +367,11 @@ pub fn of(
         }
     });
     let unfinished = p.facts.via.clone().filter(|_| p.unfinished);
+    // The card's "EAX is set up".
+    let set_up = unfinished.is_none()
+        && p.missing().is_none()
+        && p.misplaced.is_none()
+        && (enabled || !installed.is_empty());
     Ok(StatusDto {
         unfinished,
         misplaced: p.misplaced.is_some(),
@@ -362,10 +384,10 @@ pub fn of(
         gate_lines: p.gate_lines().unwrap_or_default(),
         how_to: how_to(&p),
         cant_roll_back: cant_roll_back(&p),
-        launch: (p.gate == Some(Gate::NoPrefix))
+        launch: (set_up || p.gate == Some(Gate::NoPrefix))
             .then(|| launch_url(&p.facts))
             .flatten(),
-        exe: p.facts.exe.clone().unwrap_or_default(),
+        exes: runnable(&p.facts.game_dir),
         on_rollback_build: p.game.as_ref().is_some_and(|g| {
             eax_restore::engine::prepare::on_rollback_build(
                 g,
@@ -560,12 +582,33 @@ mod tests {
     }
 
     #[test]
+    fn every_real_exe_in_the_folder_can_be_the_running_game() {
+        let w = world();
+        for name in ["game-dx.EXE", "unins000.exe", "notes.txt"] {
+            crate::testing::touch(&w.game_dir().join(name), "");
+        }
+        let mut got = status(&w.home, Some(&w.db), Prefs::default(), &w.key)
+            .unwrap()
+            .exes;
+        got.sort();
+        assert_eq!(got, ["game-dx.EXE", "game.exe"]);
+    }
+
+    #[test]
     fn an_installed_game_lists_what_it_has() {
         let w = world();
         w.mark_installed();
         let s = status(&w.home, Some(&w.db), Prefs::default(), &w.key).unwrap();
         assert_eq!(s.installed, ["DSOAL", "OpenAL Soft"]);
         assert!(s.enabled);
+        // No button while the DLL override is missing.
+        assert_eq!(s.launch, None);
+        crate::testing::touch(
+            &w.prefix().join("pfx/user.reg"),
+            "[Software\\\\Wine\\\\DllOverrides]\n\"dsound\"=\"native,builtin\"\n",
+        );
+        let s = status(&w.home, Some(&w.db), Prefs::default(), &w.key).unwrap();
+        assert_eq!(s.launch.as_deref(), Some("steam://rungameid/424242"));
     }
 
     fn retail(json: &str, store: Option<eax_restore::library::StoreKind>) -> Entry {

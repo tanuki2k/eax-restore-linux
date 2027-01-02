@@ -529,7 +529,7 @@ mod tests {
             how_to: None,
             cant_roll_back: None,
             launch: None,
-            exe: String::new(),
+            exes: Vec::new(),
             on_rollback_build: false,
             problem: None,
             blocked: false,

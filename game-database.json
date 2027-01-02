@@ -1,6 +1,18 @@
 {
   "schema_version": 3,
   "_readme": "Generated from data/games/*.json by tools/build-game-database.sh; do not edit by hand. Each store carries its worked-out compatibility (verified, playable, unsupported or unknown). tested, eax.status, eax.fix_in_place and the settings' tested are kept for older scripts. Field reference: data/schema.json and docs/database/game-file-reference.md.",
+  "labels": {
+    "sound_system": {
+      "miles": {
+        "name": "Miles Sound System",
+        "short": "Miles"
+      },
+      "qsound": {
+        "name": "QSound",
+        "short": "QSound"
+      }
+    }
+  },
   "games": [
     {
       "id": "alien-nations",
@@ -2733,22 +2745,112 @@
         "Data/Meshes.WAD",
         "Data/FrontEnd.WAD"
       ],
+      "compatibility": "verified",
       "stores": {
         "steam": {
           "id": 2616460,
-          "compatibility": "unknown"
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "Level fix for version 1.7",
+              "url": "https://community.pcgamingwiki.com/files/file/2099-dungeon-keeper-2-version-17-gog-level-fix/",
+              "description": "Fixes creatures such as Dark Angels not coming through your portal on many levels. Extract it into the game's folder and overwrite the existing files."
+            }
+          ],
+          "patches": "Level fix for version 1.7: Fixes creatures such as Dark Angels not coming through your portal on many levels. Extract it into the game's folder and overwrite the existing files. (https://community.pcgamingwiki.com/files/file/2099-dungeon-keeper-2-version-17-gog-level-fix/)"
         },
         "gog": {
           "id": 1207658959,
-          "compatibility": "unknown"
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "Level fix for version 1.7",
+              "url": "https://community.pcgamingwiki.com/files/file/2099-dungeon-keeper-2-version-17-gog-level-fix/",
+              "description": "Fixes creatures such as Dark Angels not coming through your portal on many levels. Extract it into the game's folder and overwrite the existing files."
+            }
+          ],
+          "patches": "Level fix for version 1.7: Fixes creatures such as Dark Angels not coming through your portal on many levels. Extract it into the game's folder and overwrite the existing files. (https://community.pcgamingwiki.com/files/file/2099-dungeon-keeper-2-version-17-gog-level-fix/)"
         }
       },
       "eax": {
         "api": "directsound3d",
+        "sound_system": "qsound",
         "versions": [
           "1.0"
         ]
       },
+      "game_config": {
+        "files": {
+          "user.reg": {
+            "format": "registry",
+            "locations": [
+              "prefix:user.reg"
+            ]
+          },
+          "config.ini": {
+            "format": "ini",
+            "locations": [
+              "prefix_appdata:GOG/DungeonKeeper2/config.ini"
+            ]
+          }
+        },
+        "audio_settings": [
+          {
+            "title": "Enable EAX",
+            "reason": "Automatically enables EAX in Dungeon Keeper II's configuration.",
+            "changes": {
+              "user.reg": {
+                "Software\\Bullfrog Productions Ltd\\Dungeon Keeper II\\Configuration\\Sound": {
+                  "EnvironmentalEffects": "1"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Enable headphones",
+            "reason": "Sets Dungeon Keeper II's mixer to headphones.",
+            "only_if": {
+              "speakers": "headphones"
+            },
+            "changes": {
+              "user.reg": {
+                "Software\\Bullfrog Productions Ltd\\Dungeon Keeper II\\Configuration\\Sound": {
+                  "Headphones": "1"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          }
+        ],
+        "optional_settings": [
+          {
+            "title": "Enable bump mapping",
+            "reason": "Turns on bump mapping for Dungeon Keeper II's water and lava.",
+            "only_if": {
+              "stores": [
+                "gog"
+              ]
+            },
+            "changes": {
+              "config.ini": {
+                "Video": {
+                  "Bumpmap": "1"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "patches": [
+        {
+          "title": "Level fix for version 1.7",
+          "url": "https://community.pcgamingwiki.com/files/file/2099-dungeon-keeper-2-version-17-gog-level-fix/",
+          "description": "Fixes creatures such as Dark Angels not coming through your portal on many levels. Extract it into the game's folder and overwrite the existing files."
+        }
+      ],
       "sources": [
         {
           "title": "Vogons Wiki: List of games with EAX support",
@@ -2757,12 +2859,23 @@
         {
           "title": "PCGamingWiki: Dungeon Keeper 2",
           "url": "https://www.pcgamingwiki.com/wiki/Dungeon_Keeper_2"
+        },
+        {
+          "title": "Steam Community: Dungeon Keeper 2 guide",
+          "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=2564916086"
         }
       ],
       "non_store": {
-        "compatibility": "unknown"
-      },
-      "tested": false
+        "compatibility": "unknown",
+        "patches": "Official patch 1.7: The latest official patch for Dungeon Keeper II. Install it before the level fix. (https://keeperklan.com/downloads.php?do=cat&id=6)",
+        "patch_list": [
+          {
+            "title": "Official patch 1.7",
+            "url": "https://keeperklan.com/downloads.php?do=cat&id=6",
+            "description": "The latest official patch for Dungeon Keeper II. Install it before the level fix."
+          }
+        ]
+      }
     },
     {
       "id": "dungeon-siege",
@@ -6702,6 +6815,7 @@
       },
       "eax": {
         "api": "directsound3d",
+        "sound_system": "qsound",
         "versions": [
           "1.0"
         ]
@@ -11883,6 +11997,31 @@
           "3.0"
         ]
       },
+      "game_config": {
+        "files": {
+          "UFOOptions.txt": {
+            "format": "struct_keys",
+            "locations": [
+              "game_exe:Profiles/Default/UFOOptions.txt"
+            ]
+          }
+        },
+        "audio_settings": [
+          {
+            "title": "Enable EAX",
+            "reason": "Automatically enables EAX in UFO: Aftermath's configuration.",
+            "changes": {
+              "UFOOptions.txt": {
+                "Sound": {
+                  "hardware_sound_filters": "TRUE"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          }
+        ]
+      },
       "sources": [
         {
           "title": "Vogons Wiki: List of games with EAX support",
@@ -12706,21 +12845,301 @@
         "Levels.nob",
         "LMaterials.nob"
       ],
+      "compatibility": "verified",
       "stores": {
         "steam": {
           "id": 559680,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         },
         "gog": {
           "id": 1207658831,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         }
       },
       "eax": {
         "api": "directsound3d",
+        "sound_system": "miles",
         "versions": [
           "1.0",
           "2.0"
+        ]
+      },
+      "game_config": {
+        "files": {
+          "masquerade.ini": {
+            "format": "ini",
+            "locations": [
+              "game_exe:masquerade.ini"
+            ]
+          }
+        },
+        "audio_settings": [
+          {
+            "title": "Enable EAX",
+            "reason": "Automatically enables EAX in Vampire: The Masquerade - Redemption's configuration.",
+            "changes": {
+              "masquerade.ini": {
+                "mixer": {
+                  "soundProvider": "Creative Labs EAX 2 (TM)"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Enable stereo sound",
+            "reason": "Sets Vampire: The Masquerade - Redemption's mixer to stereo sound.",
+            "only_if": {
+              "speakers": "stereo"
+            },
+            "changes": {
+              "masquerade.ini": {
+                "mixer": {
+                  "speakerType": "0"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Enable headphones",
+            "reason": "Sets Vampire: The Masquerade - Redemption's mixer to headphones.",
+            "only_if": {
+              "speakers": "headphones"
+            },
+            "changes": {
+              "masquerade.ini": {
+                "mixer": {
+                  "speakerType": "1"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Enable Pro Logic surround sound",
+            "reason": "Sets Vampire: The Masquerade - Redemption's mixer to Pro Logic surround sound.",
+            "only_if": {
+              "speakers": "matrix"
+            },
+            "changes": {
+              "masquerade.ini": {
+                "mixer": {
+                  "speakerType": "2"
+                }
+              }
+            },
+            "follow_up": "Don't forget to set your AV receiver or Soundbar to Dolby Pro Logic.",
+            "verified": false
+          },
+          {
+            "title": "Enable 4.0 surround sound",
+            "reason": "Sets Vampire: The Masquerade - Redemption's mixer to 4.0 surround sound.",
+            "only_if": {
+              "speakers": "quad"
+            },
+            "changes": {
+              "masquerade.ini": {
+                "mixer": {
+                  "speakerType": "3"
+                }
+              }
+            },
+            "verified": false
+          }
+        ],
+        "optional_settings": [
+          {
+            "title": "Raise model detail",
+            "reason": "Sets Vampire: The Masquerade - Redemption's \"model LOD\" slider to its highest.",
+            "changes": {
+              "masquerade.ini": {
+                "render": {
+                  "curDetailLevel": "4",
+                  "modelLODIndex": "9",
+                  "modelLODScale": "6F12833A3E",
+                  "modelLODMinDist": "00007A44BE",
+                  "modelLODMin": "0000803FBF",
+                  "modelLODMax": "0000803FBF"
+                },
+                "renderCustom": {
+                  "modelLODIndex": "9",
+                  "modelLODScale": "6F12833A3E",
+                  "modelLODMinDist": "00007A44BE",
+                  "modelLODMin": "0000803FBF",
+                  "modelLODMax": "0000803FBF"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Raise UI head detail",
+            "reason": "Sets Vampire: The Masquerade - Redemption's \"UI head LOD\" slider to its highest.",
+            "changes": {
+              "masquerade.ini": {
+                "render": {
+                  "curDetailLevel": "4",
+                  "uiHeadLOD": "0000803FBF"
+                },
+                "renderCustom": {
+                  "uiHeadLOD": "0000803FBF"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Raise particle detail",
+            "reason": "Sets Vampire: The Masquerade - Redemption's \"particle LOD\" slider to its highest.",
+            "changes": {
+              "masquerade.ini": {
+                "render": {
+                  "curDetailLevel": "4",
+                  "particleLOD": "0000803FBF"
+                },
+                "renderCustom": {
+                  "particleLOD": "0000803FBF"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Raise decals",
+            "reason": "Sets Vampire: The Masquerade - Redemption's \"decals\" slider to its highest.",
+            "changes": {
+              "masquerade.ini": {
+                "render": {
+                  "curDetailLevel": "4",
+                  "maxDecals": "500"
+                },
+                "renderCustom": {
+                  "maxDecals": "500"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Raise mip levels",
+            "reason": "Sets Vampire: The Masquerade - Redemption's \"# automatic mip levels\" slider to its highest.",
+            "changes": {
+              "masquerade.ini": {
+                "render": {
+                  "curDetailLevel": "4",
+                  "maxMips": "6"
+                },
+                "renderCustom": {
+                  "maxMips": "6"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Raise mip selection",
+            "reason": "Sets Vampire: The Masquerade - Redemption's \"mip selection\" slider to its highest.",
+            "changes": {
+              "masquerade.ini": {
+                "render": {
+                  "curDetailLevel": "4",
+                  "maxMipSize": "512"
+                },
+                "renderCustom": {
+                  "maxMipSize": "512"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Raise character lights",
+            "reason": "Sets Vampire: The Masquerade - Redemption's \"# char dynamic lights\" slider to its highest.",
+            "changes": {
+              "masquerade.ini": {
+                "render": {
+                  "curDetailLevel": "4",
+                  "maxThingLights": "8"
+                },
+                "renderCustom": {
+                  "maxThingLights": "8"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Raise character shadows",
+            "reason": "Sets Vampire: The Masquerade - Redemption's \"# char shadows\" slider to its highest.",
+            "changes": {
+              "masquerade.ini": {
+                "render": {
+                  "curDetailLevel": "4",
+                  "maxThingShadows": "4"
+                },
+                "renderCustom": {
+                  "maxThingShadows": "4"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Raise shadow detail",
+            "reason": "Sets Vampire: The Masquerade - Redemption's \"shadow detail\" slider to its highest.",
+            "changes": {
+              "masquerade.ini": {
+                "render": {
+                  "curDetailLevel": "4",
+                  "shadowDetailIndex": "9",
+                  "shadowDetail": "0000803FBF",
+                  "shadowHeight": "00008040C0",
+                  "shadowMaxDist": "0080BB4580",
+                  "shadowFullDist": "00803B4500"
+                },
+                "renderCustom": {
+                  "shadowDetailIndex": "9",
+                  "shadowDetail": "0000803FBF",
+                  "shadowHeight": "00008040C0",
+                  "shadowMaxDist": "0080BB4580",
+                  "shadowFullDist": "00803B4500"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Raise texture quality",
+            "reason": "Sets Vampire: The Masquerade - Redemption's \"texture bit depth\" to 32 bit and \"texture filtering\" to trilinear.",
+            "changes": {
+              "masquerade.ini": {
+                "render": {
+                  "curDetailLevel": "4",
+                  "optionFlags": "2",
+                  "detailFlags": "32"
+                },
+                "renderCustom": {
+                  "optionFlags": "2",
+                  "detailFlags": "32"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          }
         ]
       },
       "sources": [
@@ -12735,8 +13154,7 @@
       ],
       "non_store": {
         "compatibility": "unknown"
-      },
-      "tested": false
+      }
     },
     {
       "id": "warhammer-40-000-dawn-of-war-definitive-edition",

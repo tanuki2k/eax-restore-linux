@@ -11,6 +11,20 @@ use std::path::Path;
 #[derive(Debug, Clone, Deserialize)]
 pub struct Database {
     pub games: Vec<Game>,
+    /// Names for values the games use, from the schema the database was built with.
+    #[serde(default)]
+    labels: Labels,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+struct Labels {
+    #[serde(default)]
+    sound_system: std::collections::HashMap<String, SoundName>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct SoundName {
+    short: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -168,8 +182,11 @@ pub struct Eax {
     pub api: String,
     #[serde(default)]
     pub versions: Vec<String>,
-    /// The audio middleware the game is built on: `miles`, or absent.
+    /// The audio middleware the game is built on: `miles`, `qsound`, or absent.
     pub sound_system: Option<String>,
+    /// What the game page calls it; [`Database::parse`] fills it from `labels`.
+    #[serde(skip)]
+    pub sound_system_name: Option<String>,
     /// EAX already works in this build without the fix, so an install asks first.
     #[serde(default)]
     pub built_in: bool,
@@ -439,6 +456,15 @@ impl Database {
     pub fn parse(text: &str) -> Result<Self> {
         let mut db: Self = serde_json::from_str(text)?;
         db.games.iter_mut().for_each(Game::upgrade);
+        for g in &mut db.games {
+            // A database without the names shows the value as it is.
+            g.eax.sound_system_name = g.eax.sound_system.as_ref().map(|v| {
+                db.labels
+                    .sound_system
+                    .get(v)
+                    .map_or_else(|| v.clone(), |n| n.short.clone())
+            });
+        }
         Ok(db)
     }
 }
@@ -456,6 +482,17 @@ mod tests {
         .unwrap();
         assert_eq!(db.games[0].stores.steam.as_ref().unwrap().id, 5);
         assert!(db.games[0].stores.gog.is_none());
+    }
+
+    #[test]
+    fn sound_systems_take_their_names_from_the_database() {
+        let db = Database::parse(
+            r#"{"labels":{"sound_system":{"miles":{"name":"Miles Sound System","short":"Miles"}}},
+            "games":[{"name":"A","eax":{"sound_system":"miles"}},{"name":"B","eax":{"sound_system":"new"}}]}"#,
+        )
+        .unwrap();
+        let name = |i: usize| db.games[i].eax.sound_system_name.as_deref();
+        assert_eq!((name(0), name(1)), (Some("Miles"), Some("new")));
     }
 
     #[test]

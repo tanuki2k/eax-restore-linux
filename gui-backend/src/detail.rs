@@ -238,7 +238,7 @@ pub fn detail(e: &Entry) -> GameDetail {
         }),
         eax_api: Some(api).filter(|a| !a.is_empty()),
         eax_versions: g.eax.versions.clone(),
-        sound_system: g.eax.sound_system.clone(),
+        sound_system: g.eax.sound_system_name.clone(),
         store: shown.map(str::to_string),
         sold_on: sold_on(e),
         store_id: store

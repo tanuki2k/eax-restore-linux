@@ -7,7 +7,7 @@
     "steam": { "id": 2616430 },
     "gog": { "id": 1207659027 }
   },
-  "eax": { "api": "directsound3d", "versions": ["1.0"] },
+  "eax": { "api": "directsound3d", "sound_system": "qsound", "versions": ["1.0"] },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",

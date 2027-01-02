@@ -302,8 +302,8 @@ _lenstr_set() {
 # reader). Edit these when a format is added or renamed; the usage comments
 # of config_get_key and config_set_key, upgrade_format_name and the schema
 # list the names too.
-CONFIG_FORMATS_RE='^(ini|set_commands|key_value|braced_pairs|ini_braces|quoted_pairs|xml_attributes|binary_offset|binary_text|binary_switches|registry)$'
-CONFIG_TEXT_FORMATS_RE='^(ini|set_commands|key_value|braced_pairs|ini_braces|quoted_pairs|xml_attributes)$'
+CONFIG_FORMATS_RE='^(ini|set_commands|key_value|braced_pairs|ini_braces|quoted_pairs|xml_attributes|struct_keys|binary_offset|binary_text|binary_switches|registry)$'
+CONFIG_TEXT_FORMATS_RE='^(ini|set_commands|key_value|braced_pairs|ini_braces|quoted_pairs|xml_attributes|struct_keys)$'
 
 # Usage: config_format_unreadable <format>
 # True for a record's format that is named but not one this script knows (a
@@ -401,7 +401,24 @@ _CONFIG_AWK_XML='
             return 0
         }'
 
-# Usage: config_get_key <file> <ini|set_commands|key_value|braced_pairs|ini_braces|quoted_pairs|xml_attributes|binary_offset|binary_text|binary_switches|registry> <section> <key>
+# awk shared by config_get_key and config_set_key for struct_keys: tracks the
+# innermost STRUCT "name" block, and reads a KEY "name" TYPE value line into
+# sk_name, sk_head (everything before the value) and sk_value.
+_CONFIG_AWK_STRUCT='
+        function sk_line(   h, w, rest) {
+            if (match(tolower($0), /^[ \t]*end_of_struct([ \t]|$)/)) { if (depth > 0) depth--; return 0 }
+            if (!match($0, /^[ \t]*[^ \t"]+[ \t]+"[^"]*"/)) return 0
+            h = substr($0, 1, RLENGTH); rest = substr($0, RLENGTH + 1)
+            w = h; sub(/^[ \t]*/, "", w); sub(/[ \t].*$/, "", w); w = tolower(w)
+            sk_name = h; sub(/^[^"]*"/, "", sk_name); sub(/"$/, "", sk_name); sk_name = tolower(sk_name)
+            if (w == "struct") { st[++depth] = sk_name; return 0 }
+            if (w != "key" || !match(rest, /^[ \t]+[^ \t]+[ \t]+/)) return 0
+            sk_head = h substr(rest, 1, RLENGTH); sk_value = substr(rest, RLENGTH + 1)
+            sub(/[ \t]+$/, "", sk_value)
+            return 1
+        }'
+
+# Usage: config_get_key <file> <ini|set_commands|key_value|braced_pairs|ini_braces|quoted_pairs|xml_attributes|struct_keys|binary_offset|binary_text|binary_switches|registry> <section> <key>
 # Prints the key's current value, __ABSENT__ if it isn't set, or (key_value
 # only) __TRUE__ for an active bare flag and __FALSE__ for a flag that's only
 # present commented out. Section and key names match case-insensitively, like
@@ -432,7 +449,7 @@ config_get_key() {
     # The names reach awk through ENVIRON: -v would read a backslash in them
     # as the start of an escape.
     CFG_SEC="$sec" CFG_KEY="$key" LC_ALL=C awk -v fmt="$fmt" '
-'"$_CONFIG_AWK_IS_HEADER$_CONFIG_AWK_XML"'
+'"$_CONFIG_AWK_IS_HEADER$_CONFIG_AWK_XML$_CONFIG_AWK_STRUCT"'
         BEGIN { sec = ENVIRON["CFG_SEC"]; key = ENVIRON["CFG_KEY"]
             lsec = tolower(sec); lkey = tolower(key); insec = (fmt != "ini" && fmt != "ini_braces") || (fmt == "ini" && sec == ""); found = 0; commented = 0 }
         { sub(/\r$/, "") }
@@ -467,6 +484,11 @@ config_get_key() {
             sub(/^[ \t]*"/, "", k); sub(/"[ \t]*$/, "", k)
             if (tolower(k) != lkey) next
             sub(/[ \t]+$/, "", v); gsub(/^"|"$/, "", v)
+            print v; found = 1; exit
+        }
+        fmt == "struct_keys" {
+            if (!sk_line() || st[depth] != lsec || sk_name != lkey) next
+            v = sk_value; gsub(/^"|"$/, "", v)
             print v; found = 1; exit
         }
         fmt == "xml_attributes" {
@@ -516,13 +538,14 @@ _gadb_set() {
     return 1
 }
 
-# Usage: config_set_key <file> <ini|set_commands|key_value|braced_pairs|ini_braces|quoted_pairs|xml_attributes|binary_offset|binary_text|binary_switches|registry> <section> <key> <value>
+# Usage: config_set_key <file> <ini|set_commands|key_value|braced_pairs|ini_braces|quoted_pairs|xml_attributes|struct_keys|binary_offset|binary_text|binary_switches|registry> <section> <key> <value>
 # Sets (or with __DELETE__ removes) one key, keeping everything else in the
 # file as it was — including CRLF line endings, the original spelling of an
 # existing key, and "key = value" spacing. A missing ini key goes at the end
 # of its section (or a new section at the end of the file); a missing key in
 # any other format is appended (xml_attributes: added to its tag, and the call
-# fails when the file has no such tag). Section "" is the top of an ini file, before its
+# fails when the file has no such tag; struct_keys only changes a KEY line the
+# file already has, in the innermost STRUCT the section names). Section "" is the top of an ini file, before its
 # first [header], or a whole file with no headers.
 # quoted_pairs is "key" "value" lines, both quoted. xml_attributes is <Tag Key="value"/> on one line: the section is the tag, the key an attribute. An existing braced_pairs key only has the text between
 # its value's braces replaced. For key_value, a commented-out example line is left in place and
@@ -558,7 +581,7 @@ config_set_key() {
         }
         function out(line) { outl(line, eol) }
         function flush_blanks(   i) { for (i = 1; i <= nb; i++) outl("", beol[i]); nb = 0 }
-'"$_CONFIG_AWK_IS_HEADER$_CONFIG_AWK_XML"'
+'"$_CONFIG_AWK_IS_HEADER$_CONFIG_AWK_XML$_CONFIG_AWK_STRUCT"'
         function ini_line() { return key "=" val }
         function braces_line() { return "\t" key " = " val ";" }
         # Rewrites or drops the line when it is the key (spacing around the = and
@@ -656,6 +679,13 @@ config_set_key() {
             }
             out($0); next
         }
+        fmt == "struct_keys" {
+            if (sk_line() && !done && st[depth] == lsec && sk_name == lkey) {
+                done = 1; if (del) next
+                out(sk_head (sk_value ~ /^"/ ? "\"" val "\"" : val)); next
+            }
+            out($0); next
+        }
         fmt == "xml_attributes" {
             if (!done && xml_tag($0, lsec)) {
                 tag = substr($0, xs, xe - xs + 1); done = 1
@@ -694,8 +724,9 @@ config_set_key() {
                     if (NR > 0) out("")
                     out("[" sec "]"); out(ini_line())
                 }
-            } else if (fmt == "xml_attributes") {
-                # Only a tag the file already has can take an attribute.
+            } else if (fmt == "xml_attributes" || fmt == "struct_keys") {
+                # Only a tag the file already has can take an attribute, and a
+                # new struct key would have no type.
                 if (!done && !del) exit 1
             } else if (!done && !del && val != "__FALSE__") {
                 if (fmt == "set_commands") out("seta " key " \"" val "\"")
@@ -916,7 +947,7 @@ load_game_config_rows() {
         | select('"$with_unverified"' or .f.verified == true)
         | .cat as $cat | .i as $i | .f as $f
         | $f.changes | to_entries[] | .key as $file | ($files[$file] // {}) as $def
-        | (if $def.format == "ini" or $def.format == "ini_braces" or $def.format == "xml_attributes" or $def.format == "registry"
+        | (if $def.format == "ini" or $def.format == "ini_braces" or $def.format == "xml_attributes" or $def.format == "struct_keys" or $def.format == "registry"
              then (.value | to_entries[]
                    | if (.value | type) == "object"
                      then .key as $sec | .value | to_entries[] | [$sec, .key, .value]
@@ -979,7 +1010,7 @@ config_row_is_safe() {
 
 # Usage: print_config_rows <rows>
 # Prints a fix's changes as a tree: the file on its own line, its [section]
-# under it (ini, ini_braces, xml_attributes and registry), then one "key  old → new" line per change, with the
+# under it (ini, ini_braces, xml_attributes, struct_keys and registry), then one "key  old → new" line per change, with the
 # keys lined up. A file or section line is only printed when it differs from
 # the row above. <rows> is newline-separated \x1f rows of
 # file, section, key, old, new. An old value of __SET__ prints

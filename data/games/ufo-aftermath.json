@@ -11,6 +11,22 @@
     "non_store": { "compatibility": "unknown" }
   },
   "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
+  "game_config": {
+    "files": {
+      "UFOOptions.txt": {
+        "format": "struct_keys",
+        "locations": ["game_exe:Profiles/Default/UFOOptions.txt"]
+      }
+    },
+    "audio_settings": [
+      {
+        "title": "Enable EAX",
+        "reason": "Automatically enables EAX in UFO: Aftermath's configuration.",
+        "changes": { "UFOOptions.txt": { "Sound": { "hardware_sound_filters": "TRUE" } } },
+        "verified": true
+      }
+    ]
+  },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",

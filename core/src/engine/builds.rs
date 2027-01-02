@@ -1246,6 +1246,7 @@ pub fn ensure_openal(
         };
     };
     if a.updated == local && cached(&pre) {
+        crate::build_choice::note_prerelease(cache);
         return Got::UpToDate;
     }
     // The one being replaced stays pickable under its own version.
@@ -1258,6 +1259,7 @@ pub fn ensure_openal(
             let _ = std::fs::write(&version_file, format!("{}\n{}\n", a.updated, v.oal_latest));
             let _ = std::fs::remove_file(&zip);
             keep_prerelease(cache);
+            crate::build_choice::note_prerelease(cache);
             return Got::Downloaded;
         }
         Ok(()) => Why::Unpack,

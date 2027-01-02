@@ -237,6 +237,13 @@ fn builds() -> Option<eax_restore::build_choice::BuildInfo> {
     lock(&BUILDS).clone()
 }
 
+/// Takes up the saved lookup again: a download since it was read may have brought a newer build.
+fn reread_builds() {
+    if let Some(info) = eax_restore::build_choice::saved(&home()) {
+        *lock(&BUILDS) = Some(info);
+    }
+}
+
 /// What an update would install, or None while the lookup is unknown (so no update is offered on a guess).
 fn newest() -> Option<backend::bulk::Newest> {
     builds()
@@ -1023,6 +1030,7 @@ fn bulk_load(weak: slint::Weak<App>) {
                 return Ok::<_, String>((games, m.parts));
             };
             let newest = if tool == backend::bulk::Tool::UpdateBuilds {
+                reread_builds();
                 Some(newest().ok_or(
                     "The newest builds aren't known yet, so connect to the internet and check again.",
                 )?)
@@ -2979,11 +2987,10 @@ fn game_facts(rating: i32, d: &backend::detail::GameDetail) -> Vec<GameFact> {
             "openal" => "OpenAL",
             other => other,
         };
-        let system = match d.sound_system.as_deref() {
-            Some("miles") => " (Miles)".to_string(),
-            Some(other) => format!(" ({other})"),
-            None => String::new(),
-        };
+        let system = d
+            .sound_system
+            .as_ref()
+            .map_or_else(String::new, |name| format!(" ({name})"));
         list.push(fact("Audio", format!("{api}{system}"), "", -1));
     }
     if let Some(with) = &d.restore_with {
@@ -4481,7 +4488,7 @@ fn layers(out: Option<&str>) {
 }
 
 /// Checks the game again once it has been run and closed, which is when its prefix exists.
-fn check_after_run(weak: slint::Weak<App>, key: String, exe: String) {
+fn check_after_run(weak: slint::Weak<App>, key: String, exes: Vec<String>) {
     // Only the latest launch is watched.
     static LATEST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     use std::sync::atomic::Ordering::SeqCst;
@@ -4492,7 +4499,9 @@ fn check_after_run(weak: slint::Weak<App>, key: String, exe: String) {
             150,
             || {
                 LATEST.load(SeqCst) == this
-                    && eax_restore::engine::process::exe_running_even_ours(&exe)
+                    && exes
+                        .iter()
+                        .any(|e| eax_restore::engine::process::exe_running_even_ours(e))
             },
             || std::thread::sleep(Duration::from_secs(2)),
         );
@@ -5104,15 +5113,15 @@ fn main() {
             a.set_g_open_error(format!("The game couldn't be launched ({why}).").into());
             return;
         }
-        let (key, exe) = GAME.with(|g| {
+        let (key, exes) = GAME.with(|g| {
             let g = g.borrow();
-            let exe = match &g.check {
-                Some(Ok(s)) => s.exe.clone(),
-                _ => String::new(),
+            let exes = match &g.check {
+                Some(Ok(s)) => s.exes.clone(),
+                _ => Vec::new(),
             };
-            (g.key.clone(), exe)
+            (g.key.clone(), exes)
         });
-        check_after_run(a.as_weak(), key, exe);
+        check_after_run(a.as_weak(), key, exes);
     });
     let weak = app.as_weak();
     app.on_g_recheck(move || {
@@ -6170,6 +6179,41 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_runs_changes_are_open_unless_they_would_scroll() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        for (count, want) in [(2, "⌄ Hide"), (40, "› Show")] {
+            let app = App::new().unwrap();
+            app.window().set_size(slint::PhysicalSize::new(1280, 820));
+            let steps: Vec<RunStep> = (0..count)
+                .map(|i| RunStep {
+                    title: format!("Step {i}").into(),
+                    ..Default::default()
+                })
+                .collect();
+            app.set_g_open(true);
+            app.set_g_view(2);
+            app.set_g_run(RunData {
+                done: true,
+                ok: true,
+                steps: ModelRc::new(VecModel::from(steps)),
+                ..Default::default()
+            });
+            app.show().unwrap();
+            let label = format!("{want} what changed ({count} steps)");
+            // Laying out and the change handlers each take a turn.
+            for _ in 0..3 {
+                let _ = ElementHandle::find_by_accessible_label(&app, &label).count();
+                i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(100));
+            }
+            assert!(
+                ElementHandle::find_by_accessible_label(&app, &label).count() > 0,
+                "{count} steps"
+            );
+        }
+    }
+
+    #[test]
     fn a_failed_load_says_why_and_keeps_any_games_listed() {
         use slint::Model;
         i_slint_backend_testing::init_no_event_loop();
@@ -6410,7 +6454,7 @@ mod tests {
     }
 
     #[test]
-    fn a_run_in_the_pop_up_folds_what_changed_and_keeps_the_log_behind_a_button() {
+    fn a_run_in_the_pop_up_shows_what_changed_and_keeps_the_log_behind_a_button() {
         i_slint_backend_testing::init_no_event_loop();
         let app = App::new().unwrap();
         app.window().set_size(slint::PhysicalSize::new(1280, 900));
@@ -6429,8 +6473,8 @@ mod tests {
         settle(500);
         assert!(shown(&app, "Open log folder") > 0);
         assert_eq!(shown(&app, "Full log: /logs/run.log"), 0);
-        assert!(shown(&app, "› Show what changed (1 step)") > 0);
-        assert_eq!(shown(&app, "Copy the files"), 0);
+        assert!(shown(&app, "⌄ Hide what changed (1 step)") > 0);
+        assert!(shown(&app, "Copy the files") > 0);
         assert_eq!(shown(&app, "Install log"), 0);
     }
 
@@ -7636,7 +7680,7 @@ mod tests {
             released: "2001-11-07".into(),
             eax_versions: vec!["1.0".into(), "2.0".into()],
             eax_api: Some("directsound3d".into()),
-            sound_system: Some("miles".into()),
+            sound_system: Some("Miles".into()),
             restore_with: Some("DSOAL".into()),
             store: Some("steam".into()),
             store_id: "70".into(),

@@ -520,6 +520,16 @@ const FAMILIES: &[Family] = &[
         keys: &["sound", "music volume", "eax", "open", "missing"],
     },
     Family {
+        format: Format::StructKeys,
+        files: &[
+            "#!TXT#CFG_FILE#\r\nSTRUCT \"Opts\"\r\n    STRUCT \"Sound\"\r\n        KEY \"eax\" BOOL FALSE\r\n        KEY \"Name\" STRING \"a b\"  \r\n    END_OF_STRUCT \"Sound\"\r\n    KEY \"eax\" INT 2\r\nEND_OF_STRUCT \"Opts\"\r\n",
+            "KEY \"eax\" BOOL FALSE\nSTRUCT \"Sound\"\nKEY \"bare\"\nKEY \"k\" FLOAT\n",
+            "",
+        ],
+        secs: &["", "Sound", "opts", "Missing"],
+        keys: &["eax", "name", "bare", "k", "missing"],
+    },
+    Family {
         format: Format::XmlAttributes,
         files: &[
             "<?xml version=\"1.0\"?>\n<Config>\n  <Sound UseEAX=\"1\" NumBuffers=\"8\"/>\n  <SoundFX Vol = \"3\" >\n  <Video a=\"1\"><Sound2/></Video> <sound useeax=\"0\" />\n<Open x=\"1\"\n</Config>\n",
@@ -600,6 +610,7 @@ corpus_test!(corpus_key_value, Format::KeyValue);
 corpus_test!(corpus_quoted_pairs, Format::QuotedPairs);
 corpus_test!(corpus_braced_pairs, Format::BracedPairs);
 corpus_test!(corpus_xml_attributes, Format::XmlAttributes);
+corpus_test!(corpus_struct_keys, Format::StructKeys);
 
 #[test]
 fn a_missing_file_and_a_utf16_file_match() {
@@ -962,6 +973,10 @@ fn every_database_setting_applies_and_reverts_the_same() {
                 "0",
             ),
             Format::Registry => (b"WINE REGISTRY Version 2\n\n".to_vec(), "0"),
+            Format::StructKeys => (
+                format!("STRUCT \"{sec}\"\n  KEY \"{key}\" INT 1\n").into(),
+                "0",
+            ),
             Format::KeyValue => (b"other 1\r\n".to_vec(), "__FALSE__"),
             _ => (b"other=1\r\n".to_vec(), "0"),
         };

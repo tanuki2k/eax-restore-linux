@@ -231,6 +231,7 @@ pub fn finished(key: &str) {
     lock(&CHECKS).remove(key);
     lock(&PLANS).forget(key);
     SCAN.forget();
+    crate::reread_builds();
 }
 
 /// Opens a session for the game and reads what its uninstall would take out, with the usual choices.

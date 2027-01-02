@@ -72,7 +72,10 @@ fn encode(v: &Json) -> Value {
 
 /// The formats whose changes nest section → key → value.
 fn sectioned(format: &str) -> bool {
-    matches!(format, "ini" | "ini_braces" | "xml_attributes" | "registry")
+    matches!(
+        format,
+        "ini" | "ini_braces" | "xml_attributes" | "struct_keys" | "registry"
+    )
 }
 
 /// Every key the game's settings change, audio settings first, in the

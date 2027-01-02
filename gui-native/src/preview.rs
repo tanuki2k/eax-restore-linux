@@ -85,9 +85,14 @@ pub fn stores(game: &Value) -> Vec<&'static str> {
 }
 
 /// `None` while the profile is too unfinished to read.
-pub fn load(id: &str, profile: &Value, key: &'static str) -> Option<Copy> {
+pub fn load(id: &str, profile: &Value, labels: &Value, key: &'static str) -> Option<Copy> {
     let built = database::built_entry(id, &ed_form::prune(profile)).ok()?;
-    let db = Database::parse(&json!({ "games": [built] }).to_string()).ok()?;
+    // No labels is left out: `null` wouldn't parse.
+    let mut db = json!({ "labels": labels, "games": [built] });
+    if labels.is_null() {
+        db.as_object_mut()?.remove("labels");
+    }
+    let db = Database::parse(&db.to_string()).ok()?;
     let game = db.games.into_iter().next()?;
     let entry = Entry {
         status: Status::OnThisPc,
@@ -179,7 +184,7 @@ pub fn status(c: &Copy, state: State) -> (status_box::Box, bool) {
         gate: None,
         gate_lines: Vec::new(),
         launch: None,
-        exe: String::new(),
+        exes: Vec::new(),
         // Past the gate, a copy with a rollback is on that build.
         on_rollback_build: c.detail.rollback,
         problem: None,
@@ -266,6 +271,8 @@ struct Shown {
     profile: Value,
     store: &'static str,
     state: State,
+    /// The schema's sound system names, which the preview's game is read with.
+    labels: Value,
     /// The last copy that could be read, kept while the profile is half typed.
     last: Option<Copy>,
     /// The file's text as last drawn and at what width, so an edit that changes neither redraws nothing.
@@ -279,13 +286,14 @@ thread_local! {
         profile: Value::Null,
         store: "steam",
         state: State::Done,
+        labels: Value::Null,
         last: None,
         json: (String::new(), 0),
     }) };
 }
 
 /// The form calls this whenever the profile may have changed.
-pub fn refresh(a: &App, folder: &str, id: &str, profile: &Value) {
+pub fn refresh(a: &App, folder: &str, id: &str, profile: &Value, schema: &Value) {
     SHOWN.with(|s| {
         let mut s = s.borrow_mut();
         if s.folder != folder || s.id != id {
@@ -297,6 +305,7 @@ pub fn refresh(a: &App, folder: &str, id: &str, profile: &Value) {
         s.folder = folder.into();
         s.id = id.into();
         s.profile = profile.clone();
+        s.labels = database::labels(schema).unwrap_or_default();
     });
     draw(a);
 }
@@ -401,7 +410,7 @@ pub fn draw(a: &App) {
             p.set_note("Add a store on the Stores tab to preview it.".into());
             return;
         }
-        match load(&s.id, &s.profile, s.store) {
+        match load(&s.id, &s.profile, &s.labels, s.store) {
             Some(c) => {
                 s.last = Some(c);
                 p.set_note("".into());
@@ -629,7 +638,7 @@ mod tests {
 
     #[test]
     fn each_state_says_what_the_library_would() {
-        let c = load("q", &profile(), "steam").unwrap();
+        let c = load("q", &profile(), &Value::Null, "steam").unwrap();
         for (s, want) in [
             (State::NotOnPc, "Not on this PC"),
             (State::Checking, "Checking Q…"),
@@ -662,9 +671,9 @@ mod tests {
 
     #[test]
     fn the_states_and_rating_follow_the_store() {
-        let steam = load("q", &profile(), "steam").unwrap();
-        let gog = load("q", &profile(), "gog").unwrap();
-        let side = load("q", &profile(), "non_store").unwrap();
+        let steam = load("q", &profile(), &Value::Null, "steam").unwrap();
+        let gog = load("q", &profile(), &Value::Null, "gog").unwrap();
+        let side = load("q", &profile(), &Value::Null, "non_store").unwrap();
         assert!(states(&steam).contains(&State::Rollback));
         assert!(!states(&gog).contains(&State::Rollback));
         assert_eq!(title(&gog, State::Ready), "Ready to install, with a catch");
@@ -680,7 +689,7 @@ mod tests {
     fn built_in_eax_is_never_plainly_ready() {
         let mut p = profile();
         p["eax"]["built_in"] = json!(true);
-        let gog = load("q", &p, "gog").unwrap();
+        let gog = load("q", &p, &Value::Null, "gog").unwrap();
         assert_eq!(
             title(&gog, State::Ready),
             "You can install, but check this first"
@@ -698,9 +707,12 @@ mod tests {
     fn unsaved_edits_show_and_an_unreadable_profile_gives_nothing() {
         let mut p = profile();
         p["name"] = json!("Renamed");
-        assert_eq!(load("q", &p, "steam").unwrap().detail.name, "Renamed");
+        assert_eq!(
+            load("q", &p, &Value::Null, "steam").unwrap().detail.name,
+            "Renamed"
+        );
         assert_eq!(stores(&p), ["steam", "gog", "non_store"]);
         p["stores"] = json!("nonsense");
-        assert!(load("q", &p, "steam").is_none());
+        assert!(load("q", &p, &Value::Null, "steam").is_none());
     }
 }

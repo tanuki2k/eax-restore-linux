@@ -354,6 +354,18 @@ config_find_text_end() {  # <file> -> byte position just past the anchored text
     [ "$(cat "$F")" == $'[prefs]\n{\n\tb = 2;\n}' ]
 }
 
+# ---- struct_keys -------------------------------------------------------------
+
+@test "struct_keys: changes the value in the named block, and never adds a key" {
+    write_file "$F" 'STRUCT "Globe"\n    KEY "eax" BOOL TRUE\nEND_OF_STRUCT "Globe"\nSTRUCT "Sound"\n    KEY "eax" BOOL FALSE\nEND_OF_STRUCT "Sound"\n'
+    [ "$(config_get_key "$F" struct_keys Sound eax)" == "FALSE" ]
+    config_set_key "$F" struct_keys Sound eax TRUE
+    [ "$(config_get_key "$F" struct_keys Sound eax)" == "TRUE" ]
+    grep -qx '    KEY "eax" BOOL TRUE' "$F"
+    run config_set_key "$F" struct_keys Sound missing 1
+    [ "$status" -ne 0 ]
+}
+
 # ---- cross-format ----------------------------------------------------------
 
 @test "a set then get round-trips for every text format" {

@@ -5,12 +5,193 @@
   "released": "2000-06-07",
   "exe": "Vampire.exe",
   "marker_files": ["Levels.nob", "LMaterials.nob"],
+  "compatibility": "verified",
   "stores": {
     "steam": { "id": 559680 },
     "gog": { "id": 1207658831 },
     "non_store": { "compatibility": "unknown" }
   },
-  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0"] },
+  "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["1.0", "2.0"] },
+  "game_config": {
+    "files": { "masquerade.ini": { "format": "ini", "locations": ["game_exe:masquerade.ini"] } },
+    "audio_settings": [
+      {
+        "title": "Enable EAX",
+        "reason": "Automatically enables EAX in Vampire: The Masquerade - Redemption's configuration.",
+        "changes": {
+          "masquerade.ini": { "mixer": { "soundProvider": "Creative Labs EAX 2 (TM)" } }
+        },
+        "verified": true
+      },
+      {
+        "title": "Enable stereo sound",
+        "reason": "Sets Vampire: The Masquerade - Redemption's mixer to stereo sound.",
+        "only_if": { "speakers": "stereo" },
+        "changes": { "masquerade.ini": { "mixer": { "speakerType": "0" } } },
+        "verified": true
+      },
+      {
+        "title": "Enable headphones",
+        "reason": "Sets Vampire: The Masquerade - Redemption's mixer to headphones.",
+        "only_if": { "speakers": "headphones" },
+        "changes": { "masquerade.ini": { "mixer": { "speakerType": "1" } } },
+        "verified": true
+      },
+      {
+        "title": "Enable Pro Logic surround sound",
+        "reason": "Sets Vampire: The Masquerade - Redemption's mixer to Pro Logic surround sound.",
+        "only_if": { "speakers": "matrix" },
+        "changes": { "masquerade.ini": { "mixer": { "speakerType": "2" } } },
+        "follow_up": "Don't forget to set your AV receiver or Soundbar to Dolby Pro Logic.",
+        "verified": false
+      },
+      {
+        "title": "Enable 4.0 surround sound",
+        "reason": "Sets Vampire: The Masquerade - Redemption's mixer to 4.0 surround sound.",
+        "only_if": { "speakers": "quad" },
+        "changes": { "masquerade.ini": { "mixer": { "speakerType": "3" } } },
+        "verified": false
+      }
+    ],
+    "optional_settings": [
+      {
+        "title": "Raise model detail",
+        "reason": "Sets Vampire: The Masquerade - Redemption's \"model LOD\" slider to its highest.",
+        "changes": {
+          "masquerade.ini": {
+            "render": {
+              "curDetailLevel": "4",
+              "modelLODIndex": "9",
+              "modelLODScale": "6F12833A3E",
+              "modelLODMinDist": "00007A44BE",
+              "modelLODMin": "0000803FBF",
+              "modelLODMax": "0000803FBF"
+            },
+            "renderCustom": {
+              "modelLODIndex": "9",
+              "modelLODScale": "6F12833A3E",
+              "modelLODMinDist": "00007A44BE",
+              "modelLODMin": "0000803FBF",
+              "modelLODMax": "0000803FBF"
+            }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Raise UI head detail",
+        "reason": "Sets Vampire: The Masquerade - Redemption's \"UI head LOD\" slider to its highest.",
+        "changes": {
+          "masquerade.ini": {
+            "render": { "curDetailLevel": "4", "uiHeadLOD": "0000803FBF" },
+            "renderCustom": { "uiHeadLOD": "0000803FBF" }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Raise particle detail",
+        "reason": "Sets Vampire: The Masquerade - Redemption's \"particle LOD\" slider to its highest.",
+        "changes": {
+          "masquerade.ini": {
+            "render": { "curDetailLevel": "4", "particleLOD": "0000803FBF" },
+            "renderCustom": { "particleLOD": "0000803FBF" }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Raise decals",
+        "reason": "Sets Vampire: The Masquerade - Redemption's \"decals\" slider to its highest.",
+        "changes": {
+          "masquerade.ini": {
+            "render": { "curDetailLevel": "4", "maxDecals": "500" },
+            "renderCustom": { "maxDecals": "500" }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Raise mip levels",
+        "reason": "Sets Vampire: The Masquerade - Redemption's \"# automatic mip levels\" slider to its highest.",
+        "changes": {
+          "masquerade.ini": {
+            "render": { "curDetailLevel": "4", "maxMips": "6" },
+            "renderCustom": { "maxMips": "6" }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Raise mip selection",
+        "reason": "Sets Vampire: The Masquerade - Redemption's \"mip selection\" slider to its highest.",
+        "changes": {
+          "masquerade.ini": {
+            "render": { "curDetailLevel": "4", "maxMipSize": "512" },
+            "renderCustom": { "maxMipSize": "512" }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Raise character lights",
+        "reason": "Sets Vampire: The Masquerade - Redemption's \"# char dynamic lights\" slider to its highest.",
+        "changes": {
+          "masquerade.ini": {
+            "render": { "curDetailLevel": "4", "maxThingLights": "8" },
+            "renderCustom": { "maxThingLights": "8" }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Raise character shadows",
+        "reason": "Sets Vampire: The Masquerade - Redemption's \"# char shadows\" slider to its highest.",
+        "changes": {
+          "masquerade.ini": {
+            "render": { "curDetailLevel": "4", "maxThingShadows": "4" },
+            "renderCustom": { "maxThingShadows": "4" }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Raise shadow detail",
+        "reason": "Sets Vampire: The Masquerade - Redemption's \"shadow detail\" slider to its highest.",
+        "changes": {
+          "masquerade.ini": {
+            "render": {
+              "curDetailLevel": "4",
+              "shadowDetailIndex": "9",
+              "shadowDetail": "0000803FBF",
+              "shadowHeight": "00008040C0",
+              "shadowMaxDist": "0080BB4580",
+              "shadowFullDist": "00803B4500"
+            },
+            "renderCustom": {
+              "shadowDetailIndex": "9",
+              "shadowDetail": "0000803FBF",
+              "shadowHeight": "00008040C0",
+              "shadowMaxDist": "0080BB4580",
+              "shadowFullDist": "00803B4500"
+            }
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Raise texture quality",
+        "reason": "Sets Vampire: The Masquerade - Redemption's \"texture bit depth\" to 32 bit and \"texture filtering\" to trilinear.",
+        "changes": {
+          "masquerade.ini": {
+            "render": { "curDetailLevel": "4", "optionFlags": "2", "detailFlags": "32" },
+            "renderCustom": { "optionFlags": "2", "detailFlags": "32" }
+          }
+        },
+        "verified": true
+      }
+    ]
+  },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",

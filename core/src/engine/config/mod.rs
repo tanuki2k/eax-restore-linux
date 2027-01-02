@@ -20,6 +20,7 @@ mod registry;
 mod revert;
 mod safety;
 mod set_commands;
+mod struct_keys;
 mod text;
 mod value;
 mod xml;
@@ -42,6 +43,7 @@ pub enum Format {
     IniBraces,
     QuotedPairs,
     XmlAttributes,
+    StructKeys,
     BinaryOffset,
     BinaryText,
     BinarySwitches,
@@ -49,7 +51,7 @@ pub enum Format {
 }
 
 impl Format {
-    pub const ALL: [Format; 11] = [
+    pub const ALL: [Format; 12] = [
         Format::Ini,
         Format::SetCommands,
         Format::KeyValue,
@@ -57,6 +59,7 @@ impl Format {
         Format::IniBraces,
         Format::QuotedPairs,
         Format::XmlAttributes,
+        Format::StructKeys,
         Format::BinaryOffset,
         Format::BinaryText,
         Format::BinarySwitches,
@@ -73,6 +76,7 @@ impl Format {
             Format::IniBraces => "ini_braces",
             Format::QuotedPairs => "quoted_pairs",
             Format::XmlAttributes => "xml_attributes",
+            Format::StructKeys => "struct_keys",
             Format::BinaryOffset => "binary_offset",
             Format::BinaryText => "binary_text",
             Format::BinarySwitches => "binary_switches",
@@ -127,6 +131,7 @@ pub fn get(format: Format, data: &[u8], sec: &str, key: &str) -> Value {
         Format::QuotedPairs => pairs::get_quoted(&doc, &lkey),
         Format::BracedPairs => pairs::get_braced(&doc, &lkey),
         Format::XmlAttributes => xml::get(&doc, &lsec, &lkey),
+        Format::StructKeys => struct_keys::get(&doc, &lsec, &lkey),
         _ => unreachable!("handled above"),
     };
     // A value that happens to spell a marker reads as that marker, as it
@@ -189,6 +194,11 @@ pub fn set_at(
         Format::XmlAttributes => {
             if !xml::set(&doc, &mut w, &e) {
                 bail!("the file has no <{sec}> tag to add the attribute to");
+            }
+        }
+        Format::StructKeys => {
+            if !struct_keys::set(&doc, &mut w, &e) {
+                bail!("the file has no \"{key}\" setting to change");
             }
         }
         _ => unreachable!("handled above"),
