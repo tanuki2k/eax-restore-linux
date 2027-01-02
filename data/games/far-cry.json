@@ -10,7 +10,198 @@
     "gog": { "id": 1207658750 },
     "non_store": { "compatibility": "unknown" }
   },
-  "eax": { "api": "directsound3d", "versions": ["2.0"] },
+  "eax": { "api": "directsound3d", "versions": ["3.0"] },
+  "game_config": {
+    "files": { "system.cfg": { "format": "ini", "locations": ["game_root:system.cfg"] } },
+    "audio_settings": [
+      {
+        "title": "Enable EAX",
+        "reason": "Automatically enables EAX in Far Cry's configuration.",
+        "changes": { "system.cfg": { "s_EnableSoundFX": "1", "s_MaxHWChannels": "28" } },
+        "verified": true
+      },
+      {
+        "title": "Enable stereo sound",
+        "reason": "Sets Far Cry's mixer to stereo sound.",
+        "only_if": { "speakers": "stereo" },
+        "changes": { "system.cfg": { "s_SpeakerConfig": "5" } },
+        "verified": true
+      },
+      {
+        "title": "Enable headphones",
+        "reason": "Sets Far Cry's mixer to headphones.",
+        "only_if": { "speakers": "headphones" },
+        "changes": { "system.cfg": { "s_SpeakerConfig": "2" } },
+        "verified": true
+      },
+      {
+        "title": "Enable Pro Logic surround sound",
+        "reason": "Sets Far Cry's mixer to Pro Logic surround sound.",
+        "only_if": { "speakers": "matrix" },
+        "changes": { "system.cfg": { "s_SpeakerConfig": "6" } },
+        "follow_up": "Don't forget to set your AV receiver or Soundbar to Dolby Pro Logic."
+      },
+      {
+        "title": "Enable 4.0 surround sound",
+        "reason": "Sets Far Cry's mixer to 4.0 surround sound.",
+        "only_if": { "speakers": "quad" },
+        "changes": { "system.cfg": { "s_SpeakerConfig": "4" } },
+        "verified": true
+      },
+      {
+        "title": "Enable 5.1 surround sound",
+        "reason": "Sets Far Cry's mixer to 5.1 surround sound.",
+        "only_if": { "speakers": ["surround51", "surround61", "surround71"] },
+        "changes": { "system.cfg": { "s_SpeakerConfig": "1" } },
+        "verified": true
+      }
+    ],
+    "optional_settings": [
+      {
+        "title": "Set machine spec to Very High",
+        "reason": "Sets Far Cry's machine spec to Very High.",
+        "changes": { "system.cfg": { "sys_spec": "3" } },
+        "verified": true
+      },
+      {
+        "title": "Set texture quality to Very High",
+        "reason": "Sets Far Cry's texture quality to Very High.",
+        "changes": {
+          "system.cfg": {
+            "r_TexResolution": "0",
+            "r_TexSkyResolution": "0",
+            "r_TexBumpResolution": "0",
+            "e_detail_texture_quality": "1",
+            "r_DetailTextures": "1",
+            "r_DetailNumLayers": "2",
+            "r_DetailDistance": "16"
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Set texture filtering to Trilinear",
+        "reason": "Sets Far Cry's texture filtering to Trilinear.",
+        "changes": {
+          "system.cfg": {
+            "d3d9_TextureFilter": "TRILINEAR",
+            "GL_TextureFilter": "GL_LINEAR_MIPMAP_LINEAR"
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Set anisotropic filtering to 4x",
+        "reason": "Sets Far Cry's anisotropic filtering to 4x.",
+        "changes": { "system.cfg": { "r_Texture_Anisotropic_Level": "4" } },
+        "verified": true
+      },
+      {
+        "title": "Set particle count to Very High",
+        "reason": "Sets Far Cry's particle count to Very High.",
+        "changes": { "system.cfg": { "e_particles_max_count": "8192", "e_particles_lod": "1.0" } },
+        "verified": true
+      },
+      {
+        "title": "Set special effects to Very High",
+        "reason": "Sets Far Cry's special effects to Very High.",
+        "changes": {
+          "system.cfg": {
+            "r_MotionBlur": "1",
+            "r_Glare": "1",
+            "r_GlareQuality": "2",
+            "r_Flares": "1",
+            "r_checkSunVis": "2",
+            "r_Coronas": "1",
+            "r_CoronaFade": "0.125",
+            "r_HeatHaze": "1",
+            "r_ScopeLens_fx": "1",
+            "r_ProcFlares": "1",
+            "r_CryvisionType": "0",
+            "r_DisableSfx": "0",
+            "r_Beams": "1",
+            "es_EnableCloth": "1"
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Set environment quality to Very High",
+        "reason": "Sets Far Cry's environment quality to Very High.",
+        "changes": {
+          "system.cfg": {
+            "r_VolumetricFog": "1",
+            "r_EnvCMResolution": "2",
+            "r_EnvCMupdateInterval": "0.05",
+            "r_EnvTexResolution": "3",
+            "r_EnvTexUpdateInterval": "0.001",
+            "e_decals": "1",
+            "e_decals_life_time_scale": "3.0",
+            "ca_EnableDecals": "1",
+            "e_overlay_geometry": "1",
+            "e_obj_lod_ratio": "10",
+            "e_vegetation_sprites_distance_ratio": "1.0",
+            "e_cgf_load_lods": "0",
+            "e_vegetation_min_size": "0",
+            "e_flocks": "1",
+            "e_EntitySuppressionLevel": "0",
+            "sys_skiponlowspec": "0"
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Set shadow quality to Very High",
+        "reason": "Sets Far Cry's shadow quality to Very High.",
+        "changes": {
+          "system.cfg": {
+            "e_stencil_shadows": "1",
+            "e_shadow_maps": "1",
+            "e_active_shadow_maps_receving": "2",
+            "r_ShadowBlur": "2",
+            "e_shadow_maps_view_dist_ratio": "20"
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Set water quality to Very High",
+        "reason": "Sets Far Cry's water quality to Very High.",
+        "changes": {
+          "system.cfg": {
+            "r_WaterRefractions": "1",
+            "r_WaterReflections": "1",
+            "r_WaterUpdateFactor": "0.001",
+            "r_Quality_Reflection": "0",
+            "e_beach": "1",
+            "e_use_global_fog_in_fog_volumes": "0"
+          }
+        },
+        "verified": true
+      },
+      {
+        "title": "Set lighting quality to Very High",
+        "reason": "Sets Far Cry's lighting quality to Very High.",
+        "changes": {
+          "system.cfg": {
+            "r_Quality_BumpMapping": "3",
+            "r_Vegetation_PerpixelLight": "1",
+            "e_light_maps_quality": "2",
+            "ca_ambient_light_intensity": "0.2",
+            "ca_ambient_light_range": "10",
+            "e_max_entity_lights": "4",
+            "e_stencil_shadows_only_from_strongest_light": "0",
+            "p_lightrange": "15",
+            "r_EnvLightCMSize": "16",
+            "r_EnvLCMupdateInterval": "0.05",
+            "cl_projectile_light": "1",
+            "cl_weapon_light": "2"
+          }
+        },
+        "verified": true
+      }
+    ]
+  },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",

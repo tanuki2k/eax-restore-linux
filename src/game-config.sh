@@ -516,6 +516,7 @@ config_get_key() {
             k = substr($0, 1, p - 1); gsub(/^[ \t]+|[ \t]+$/, "", k)
             if (tolower(k) != lkey) next
             v = substr($0, p + 1); gsub(/^[ \t]+|[ \t]+$/, "", v)
+            if (v ~ /^".*"$/) v = substr(v, 2, length(v) - 2)
             print v; found = 1; exit
         }
         fmt == "set_commands" {
@@ -642,7 +643,7 @@ config_set_key() {
         # Rewrites or drops the line when it is the key (spacing around the = and
         # the key spelling kept; suffix is the closing ";" ini_braces lines
         # carry). Returns 1 when it handled the line.
-        function replace_key(suffix,   p, k, kt, sp) {
+        function replace_key(suffix,   p, k, kt, sp, old, q) {
             p = index($0, "=")
             if (p <= 0) return 0
             k = substr($0, 1, p - 1); kt = k; gsub(/^[ \t]+|[ \t]+$/, "", kt)
@@ -650,7 +651,10 @@ config_set_key() {
             done = 1
             if (del) return 1
             sp = (substr($0, p + 1, 1) == " ") ? " " : ""
-            out(k "=" sp val suffix)
+            # An ini value that was in quotes (Far Cry) stays in them.
+            old = substr($0, p + 1); gsub(/^[ \t]+|[ \t]+$/, "", old)
+            q = (fmt == "ini" && old ~ /^".*"$/) ? "\"" : ""
+            out(k "=" sp q val q suffix)
             return 1
         }
         BEGIN {

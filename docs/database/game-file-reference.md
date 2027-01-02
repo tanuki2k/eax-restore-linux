@@ -277,7 +277,7 @@ The config files, each keyed by file name. A file has the fields below.
 
 | Value | Layout | Example |
 | --- | --- | --- |
-| `"ini"` | `[Section]` headers with `key=value` lines. Leave the section out for a file with no headers, or for lines above the first one. | Unreal Tournament's `UnrealTournament.ini`, Thief: Deadly Shadows' `options.ini` (no sections) |
+| `"ini"` | `[Section]` headers with `key=value` lines. Leave the section out for a file with no headers, or for lines above the first one. A value the file has in quotes (`key = "5"`) stays in them, so write it without. | Unreal Tournament's `UnrealTournament.ini`, Thief: Deadly Shadows' `options.ini` (no sections) |
 | `"ini_braces"` | A `[section]` with `key = value;` lines between `{` and `}` | Dungeon Siege's `prefs.gas` |
 | `"set_commands"` | `set key "value"` and `seta key "value"` lines | DOOM 3's `DoomConfig.cfg` |
 | `"key_value"` | `key value` lines with no sections. A bare `key` turns a flag on and `;key` turns it off. | S.T.A.L.K.E.R.'s `user.ltx`, Thief Gold's `cam_ext.cfg` |

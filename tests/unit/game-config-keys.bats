@@ -42,6 +42,13 @@ setup() {
     [ "$(grep -c $'\r$' "$F")" -eq 2 ]
 }
 
+@test "ini: a value in quotes is read without them and stays in them" {
+    write_file "$F" 's_SpeakerConfig = "5"\r\n'
+    [ "$(config_get_key "$F" ini "" s_SpeakerConfig)" == "5" ]
+    config_set_key "$F" ini "" s_SpeakerConfig 2
+    [ "$(cat "$F")" == $'s_SpeakerConfig = "2"\r' ]
+}
+
 @test "ini: adds a missing key at the end of its section" {
     write_file "$F" '[general]\na=1\n\n[other]\nb=2\n'
     config_set_key "$F" ini general c 3

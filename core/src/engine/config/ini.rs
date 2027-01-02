@@ -12,6 +12,11 @@ fn value_of<'a>(line: &'a [u8], lkey: &[u8]) -> Option<&'a [u8]> {
         .then_some(&line[p + 1..])
 }
 
+/// What's inside a value's quotes, when it has them (Far Cry's `key = "5"`).
+fn quoted(v: &[u8]) -> Option<&[u8]> {
+    v.strip_prefix(b"\"")?.strip_suffix(b"\"")
+}
+
 pub fn get(doc: &Document, braces: bool, lsec: &[u8], lkey: &[u8]) -> Option<Vec<u8>> {
     let mut insec = !braces && lsec.is_empty();
     for line in &doc.lines {
@@ -26,7 +31,8 @@ pub fn get(doc: &Document, braces: bool, lsec: &[u8], lkey: &[u8]) -> Option<Vec
             continue;
         };
         if !braces {
-            return Some(trim(v).to_vec());
+            let v = trim(v);
+            return Some(quoted(v).unwrap_or(v).to_vec());
         }
         // The closing ";" and the spaces after it go; spaces before it stay.
         let v = trim_start(v);
@@ -56,7 +62,10 @@ fn replace_key(w: &mut Writer, line: &[u8], e: &Edit, suffix: &[u8]) -> bool {
         } else {
             b""
         };
-        w.line(&cat(&[&line[..p], b"=", space, e.val, suffix]));
+        // Only `ini` (no suffix) keeps a value's quotes.
+        let keep = suffix.is_empty() && quoted(trim(&line[p + 1..])).is_some();
+        let q: &[u8] = if keep { b"\"" } else { b"" };
+        w.line(&cat(&[&line[..p], b"=", space, q, e.val, q, suffix]));
     }
     true
 }
