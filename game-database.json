@@ -5753,14 +5753,15 @@
         "a1.dta",
         "a6.dta"
       ],
+      "compatibility": "verified",
       "stores": {
         "steam": {
           "id": 40990,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         },
         "gog": {
           "id": 1595659240,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         }
       },
       "eax": {
@@ -5776,6 +5777,29 @@
           "eax_unified"
         ]
       },
+      "game_config": {
+        "files": {
+          "user.reg": {
+            "format": "registry",
+            "locations": [
+              "prefix:user.reg"
+            ]
+          }
+        },
+        "audio_settings": [
+          {
+            "title": "Enable EAX",
+            "reason": "Automatically enables EAX in Mafia's configuration.",
+            "changes": {
+              "user.reg": {
+                "Software\\Illusion Softworks\\Mafia": {
+                  "LS3D_setup+30": "0"
+                }
+              }
+            }
+          }
+        ]
+      },
       "sources": [
         {
           "title": "Vogons Wiki: List of games with EAX support",
@@ -5788,8 +5812,7 @@
       ],
       "non_store": {
         "compatibility": "unknown"
-      },
-      "tested": false
+      }
     },
     {
       "id": "mafia-definitive-edition",

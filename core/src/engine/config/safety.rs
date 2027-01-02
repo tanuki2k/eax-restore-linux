@@ -84,7 +84,9 @@ pub fn row_is_safe(format: Format, locations: &str, sec: &str, key: &str, value:
     let plus = key.iter().position(|&b| b == b'+');
     let key_ok = match (format, plus) {
         // A binary_text key may carry one "+" before its byte distance.
-        (Format::BinaryText, Some(p)) => is_name(&[&key[..p], &key[p + 1..]].concat()),
+        (Format::BinaryText | Format::Registry, Some(p)) => {
+            is_name(&[&key[..p], &key[p + 1..]].concat())
+        }
         _ => is_name(key),
     };
     if !key_ok {
@@ -96,9 +98,14 @@ pub fn row_is_safe(format: Format, locations: &str, sec: &str, key: &str, value:
         Format::IniBraces => is_name(sec),
         // A registry key path, backslash-separated.
         Format::Registry => {
-            sec.split(|&b| b == b'\\')
-                // Keys like "Beyond Good & Evil" are real; "&" means nothing to the reader or writer.
-                .all(|part| !part.is_empty() && part.iter().all(|&c| value_char(c) || c == b'&'))
+            // A +N key is one byte of a binary value.
+            (plus.is_none() || (super::registry::byte_key(key).is_some() && is_byte(value)))
+                && sec
+                    .split(|&b| b == b'\\')
+                    // Keys like "Beyond Good & Evil" are real; "&" means nothing to the reader or writer.
+                    .all(|part| {
+                        !part.is_empty() && part.iter().all(|&c| value_char(c) || c == b'&')
+                    })
                 && !sec.windows(2).any(|w| w == b"..")
         }
         Format::BinaryOffset => binary::offset(key).is_some() && is_byte(value),

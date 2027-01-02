@@ -293,7 +293,8 @@ The config files, each keyed by file name. A file has the fields below.
 A `"registry"` file works differently from the rest:
 
 * The "file" is the prefix's `system.reg` (for `HKEY_LOCAL_MACHINE`) or `user.reg` (for `HKEY_CURRENT_USER`), and it is keyed `"system.reg"` or `"user.reg"`.
-* Only number (dword) and text values can be changed, and numbers are written in decimal.
+* Number (dword) and text values can be changed, and numbers are written in decimal. A binary value can only be changed one byte at a time (below).
+* A value name ending in `+N` changes one byte of a binary (`REG_BINARY`) value: `"LS3D_setup+30": "0"` sets byte 30, counted from 0, to 0. Only a byte the value already has can be changed, so the user is asked to start the game once if the value isn't there yet. To find a byte, change one option in the game and compare the `.reg` file before and after.
 * The script waits for Wine to save the registry and exit before it changes anything, and it won't do that while the game is running.
 
 #### `locations`

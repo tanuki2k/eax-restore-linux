@@ -347,6 +347,12 @@ pub fn survey(game: &Game, s: &Survey) -> Vec<Fix> {
 
         for path in paths {
             let old = config::get_file(&path, format, &row.section, &row.key);
+            // A binary value the game hasn't written yet has no byte to change.
+            if format == Format::Registry && old == Value::Absent && row.key.contains('+') {
+                fix.status = Status::Missing;
+                fix.missing_file = Some(row.file.clone());
+                break;
+            }
             let nothing_to_remove =
                 old == Value::Absent && matches!(row.value, Value::False | Value::Delete);
             if nothing_to_remove {

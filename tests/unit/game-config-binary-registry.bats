@@ -160,3 +160,20 @@ REG
     config_set_key "$F" registry "$s" "Sound FX" 1
     [ "$(config_get_key "$F" registry "$s" "Sound FX")" == "1" ]
 }
+
+@test "registry: a name ending +N is one byte of a binary value, over its lines" {
+    write_file "$F" '[Software\\\\A] 1\n"Setup"=hex:14,00,\\\n  01,ff\n"Name"="x"\n'
+    [ "$(config_get_key "$F" registry 'Software\A' Setup+2)" == "1" ]
+    [ "$(config_get_key "$F" registry 'Software\A' Setup+3)" == "255" ]
+    [ "$(config_get_key "$F" registry 'Software\A' Setup+4)" == "__ABSENT__" ]
+    [ "$(config_get_key "$F" registry 'Software\A' Name+0)" == "__RAW__" ]
+    config_set_key "$F" registry 'Software\A' Setup+2 0
+    grep -qx '  00,ff' "$F"
+    grep -qx '"Setup"=hex:14,00,\\' "$F"
+    cp "$F" "$F.orig"
+    run config_set_key "$F" registry 'Software\A' Setup+4 0
+    [ "$status" -ne 0 ]
+    run config_set_key "$F" registry 'Software\A' Setup+2 256
+    [ "$status" -ne 0 ]
+    cmp "$F" "$F.orig"
+}

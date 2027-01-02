@@ -50,7 +50,9 @@ _gadb_find() {
 # "Name"="text" lines. The section is the key's path with single
 # backslashes, the key a value name, both matched case-insensitively like
 # Windows. A dword reads and is written as a decimal number. Any other type
-# (hex:, str(2):, ...) reads as __RAW__ and is never changed.
+# (hex:, str(2):, ...) reads as __RAW__ and is never changed, except one byte
+# at a time: a value name ending in +N is byte N, counted from 0, of the binary
+# (hex:) value of that name. Only a byte the value already has can be changed.
 
 # Usage: _wine_reg_section <file> <key path>
 # The key path to use: the given one, or when the file doesn't have it, the
@@ -76,11 +78,54 @@ _wine_reg_has_key() {
         END { exit !found }' "$1"
 }
 
+# Usage: _wine_reg_byte <file> <key path> <value name> <position> [new value]
+# One byte of a hex: value, which runs over several lines, each but the last
+# ending in a backslash. Without a new value, prints what _wine_reg_read does.
+# With one, prints the whole file with that byte changed and fails when the
+# value has no such byte.
+_wine_reg_byte() {
+    local sec
+    sec="$(_wine_reg_section "$1" "$2")"
+    SEC="${sec//\\/\\\\}" NAME="$3" AT="$4" NEW="${5:-}" LC_ALL=C awk '
+        BEGIN { want = "[" tolower(ENVIRON["SEC"]) "]"; pre = tolower("\"" ENVIRON["NAME"] "\"=")
+            at = ENVIRON["AT"] + 0; new = ENVIRON["NEW"] }
+        function hex2dec(h) { h = tolower(h)
+            return (index("0123456789abcdef", substr(h, 1, 1)) - 1) * 16 + index("0123456789abcdef", substr(h, 2, 1)) - 1 }
+        { line[NR] = $0 }
+        /^\[/ { h = $0; sub(/\][^]]*$/, "]", h); insec = (tolower(h) == want); next }
+        insec && !start && tolower(substr($0, 1, length(pre))) == pre { start = NR }
+        END {
+            state = "absent\t__ABSENT__"
+            if (start && tolower(substr(line[start], length(pre) + 1, 4)) != "hex:") state = "raw\t__RAW__"
+            else if (start) {
+                from = length(pre) + 5
+                for (i = start; i <= NR && !found; i++) {
+                    while (match(substr(line[i], from), /[0-9a-fA-F][0-9a-fA-F]/)) {
+                        p = from + RSTART - 1
+                        if (n++ == at) { found = 1; row = i; col = p; break }
+                        from = p + 2
+                    }
+                    if (line[i] !~ /\\$/) break
+                    from = 1
+                }
+                if (found) state = "byte\t" hex2dec(substr(line[row], col, 2))
+            }
+            if (new == "") { print state; exit }
+            if (!found) exit 1
+            line[row] = substr(line[row], 1, col - 1) sprintf("%02x", new) substr(line[row], col + 2)
+            for (i = 1; i <= NR; i++) print line[i]
+        }' "$1"
+}
+
 # Usage: _wine_reg_read <file> <key path> <value name>
 # Prints "<type><TAB><value>": dword (as a decimal number), string,
 # raw (any other type; value __RAW__) or absent (value __ABSENT__).
 _wine_reg_read() {
     local sec
+    if [[ "$3" =~ ^(.+)\+([0-9]{1,5})$ ]]; then
+        _wine_reg_byte "$1" "$2" "${BASH_REMATCH[1]}" "$((10#${BASH_REMATCH[2]}))"
+        return
+    fi
     sec="$(_wine_reg_section "$1" "$2")"
     SEC="${sec//\\/\\\\}" NAME="$3" LC_ALL=C awk '
         BEGIN { want = "[" tolower(ENVIRON["SEC"]) "]"; pre = tolower("\"" ENVIRON["NAME"] "\"=") }
@@ -119,6 +164,16 @@ _wine_reg_read() {
 _wine_reg_set() {
     local file="$1" sec key="$3" value="$4" type now tmp
     [ -f "$file" ] || return 1
+    if [[ "$key" =~ ^(.+)\+([0-9]{1,5})$ ]]; then
+        # Kept now: the next =~ overwrites BASH_REMATCH.
+        local name="${BASH_REMATCH[1]}" at="$((10#${BASH_REMATCH[2]}))"
+        [[ "$value" =~ ^[0-9]{1,3}$ ]] && [ "$((10#$value))" -le 255 ] || return 1
+        tmp="$(mktemp "$(dirname "$file")/.eax-restore-cfg.XXXXXX" 2>/dev/null)" || return 1
+        _wine_reg_byte "$file" "$2" "$name" "$at" "$((10#$value))" > "$tmp" \
+            || { rm -f "$tmp"; return 1; }
+        swap_in "$tmp" "$file"
+        return
+    fi
     sec="$(_wine_reg_section "$file" "$2")"
     type="$(_wine_reg_read "$file" "$sec" "$key")"; type="${type%%$'\t'*}"
     [ "$type" == "raw" ] && return 1
@@ -982,7 +1037,11 @@ config_row_is_safe() {
         [[ "$loc" =~ ^(game_exe|game_root|game|install|prefix_documents|prefix_appdata|prefix_localappdata|prefix_public_documents):[^/\\] ]] || return 1
         [[ "$loc" == *..* || "$loc" == *\\* ]] && return 1
     done
-    if [ "$fmt" == "binary_text" ]; then [[ "${key/+/}" =~ $name_re ]] || return 1; else [[ "$key" =~ $name_re ]] || return 1; fi
+    if [ "$fmt" == "binary_text" ] || [ "$fmt" == "registry" ]; then [[ "${key/+/}" =~ $name_re ]] || return 1; else [[ "$key" =~ $name_re ]] || return 1; fi
+    # A registry +N key is one byte of a binary value.
+    if [ "$fmt" == "registry" ] && [[ "$key" == *+* ]]; then
+        [[ "$key" =~ \+[0-9]{1,5}$ ]] && [[ "$value" =~ ^[0-9]{1,3}$ ]] && [ "$((10#$value))" -le 255 ] || return 1
+    fi
     # An ini file's own top, before its first [header], has no section name.
     if [ "$fmt" == "ini" ]; then [ -z "$sec" ] || [[ "$sec" =~ $name_re ]] || return 1; fi
     if [ "$fmt" == "ini_braces" ]; then [[ "$sec" =~ $name_re ]] || return 1; fi
@@ -1440,6 +1499,10 @@ _gs_build_plan() {
         mapfile -t paths <<< "${file_path[$file]}"
         for path in "${paths[@]}"; do
             old="$(config_get_key "$path" "$fmt" "$sec" "$key")"
+            # A binary value the game hasn't written yet has no byte to change.
+            if [ "$fmt" == "registry" ] && [[ "$key" == *+* ]] && [ "$old" == "__ABSENT__" ]; then
+                fix_status[$id]="missing"; fix_missing_file[$id]="$file"; continue 2
+            fi
             if [ "$value" == "__FALSE__" ] && [ "$old" == "__ABSENT__" ]; then continue; fi
             if [ "$value" == "__DELETE__" ] && [ "$old" == "__ABSENT__" ]; then continue; fi
             # A key that already has its value still shows (ticked) under a setting

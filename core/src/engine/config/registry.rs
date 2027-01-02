@@ -4,7 +4,9 @@
 //! The section is the key's path with single backslashes and the key a value
 //! name, both matched without case, like Windows. A dword reads and is
 //! written as a decimal number; any other type (hex:, str(2):, ...) reads as
-//! `__RAW__` and is never changed.
+//! `__RAW__` and is never changed, except one byte at a time: a value name
+//! ending in `+N` is byte N, counted from 0, of the binary (`hex:`) value of
+//! that name. Only a byte the value already has can be changed.
 //!
 //! Only safe to write while Wine isn't running in the prefix: wineserver
 //! writes the file back from memory when it exits.
@@ -126,7 +128,94 @@ fn read(data: &[u8], sec: &[u8], name: &[u8]) -> Kind {
     Kind::Absent
 }
 
+/// `LS3D_setup+30` is the value's name and the byte's position.
+pub(crate) fn byte_key(name: &[u8]) -> Option<(&[u8], usize)> {
+    let plus = name.iter().rposition(|&b| b == b'+')?;
+    let (name, n) = (&name[..plus], &name[plus + 1..]);
+    if name.is_empty() || n.is_empty() || n.len() > 5 || !n.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    Some((name, std::str::from_utf8(n).ok()?.parse().ok()?))
+}
+
+enum Byte {
+    /// Where its two hex digits start in the file, and what they say.
+    At(usize, u8),
+    Raw,
+    Absent,
+}
+
+/// Byte `n` of a `hex:` value, which runs over several lines, each but the
+/// last ending in a backslash.
+fn byte(data: &[u8], sec: &[u8], name: &[u8], n: usize) -> Byte {
+    let want = wanted(&section(data, sec));
+    let prefix = name_prefix(name);
+    let (mut insec, mut left, mut inside, mut offset) = (false, n, false, 0);
+    for raw in data.split_inclusive(|&b| b == b'\n') {
+        let start = offset;
+        offset += raw.len();
+        let line = raw.strip_suffix(b"\n").unwrap_or(raw);
+        let mut from = 0;
+        if !inside {
+            if let Some(h) = header(line) {
+                insec = h.eq_ignore_ascii_case(&want);
+                continue;
+            }
+            if !insec || !has_prefix(line, &prefix) {
+                continue;
+            }
+            if !has_prefix(&line[prefix.len()..], b"hex:") {
+                return Byte::Raw;
+            }
+            from = prefix.len() + 4;
+            inside = true;
+        }
+        while from + 1 < line.len() {
+            let pair = &line[from..from + 2];
+            if !pair.iter().all(u8::is_ascii_hexdigit) {
+                from += 1;
+                continue;
+            }
+            if left == 0 {
+                let value = std::str::from_utf8(pair)
+                    .ok()
+                    .and_then(|s| u8::from_str_radix(s, 16).ok());
+                return value.map_or(Byte::Raw, |v| Byte::At(start + from, v));
+            }
+            left -= 1;
+            from += 2;
+        }
+        if !line.ends_with(b"\\") {
+            break;
+        }
+    }
+    Byte::Absent
+}
+
+fn set_byte(data: &[u8], sec: &[u8], name: &[u8], n: usize, value: &[u8]) -> Result<Vec<u8>> {
+    let new = std::str::from_utf8(value)
+        .ok()
+        .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|v| v.parse::<u8>().ok());
+    let Some(new) = new else {
+        bail!("a byte takes a number from 0 to 255");
+    };
+    let Byte::At(at, _) = byte(data, sec, name, n) else {
+        bail!("the registry value has no byte {n}");
+    };
+    let mut out = data.to_vec();
+    out[at..at + 2].copy_from_slice(format!("{new:02x}").as_bytes());
+    Ok(out)
+}
+
 pub fn get(data: &[u8], sec: &[u8], name: &[u8]) -> Value {
+    if let Some((name, n)) = byte_key(name) {
+        return match byte(data, sec, name, n) {
+            Byte::At(_, v) => Value::Text(v.to_string().into_bytes()),
+            Byte::Raw => Value::Raw,
+            Byte::Absent => Value::Absent,
+        };
+    }
     match read(data, &section(data, sec), name) {
         Kind::Dword(n) => Value::Text(n.to_string().into_bytes()),
         Kind::Text(t) => Value::Text(t),
@@ -140,6 +229,9 @@ pub fn get(data: &[u8], sec: &[u8], name: &[u8]) -> Value {
 /// number, else a string; a new key goes at the end of the file with Wine's
 /// own header lines, stamped with `now` (seconds since 1970).
 pub fn set(data: &[u8], sec: &[u8], name: &[u8], value: &[u8], now: u64) -> Result<Vec<u8>> {
+    if let Some((name, n)) = byte_key(name) {
+        return set_byte(data, sec, name, n, value);
+    }
     let sec = section(data, sec);
     let kind = read(data, &sec, name);
     if matches!(kind, Kind::Raw) {
@@ -233,4 +325,27 @@ pub fn set(data: &[u8], sec: &[u8], name: &[u8], value: &[u8], now: u64) -> Resu
         print(&new_line);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_byte_of_a_binary_value_is_read_and_changed_in_place() {
+        let reg =
+            b"[Software\\\\Wow6432Node\\\\A] 1\n\"Setup\"=hex:14,00,\\\n  01,ff\n\"Name\"=\"x\"\n";
+        let sec = b"Software\\A";
+        assert_eq!(get(reg, sec, b"Setup+2"), Value::Text(b"1".to_vec()));
+        assert_eq!(get(reg, sec, b"setup+3"), Value::Text(b"255".to_vec()));
+        assert_eq!(get(reg, sec, b"Setup+4"), Value::Absent);
+        assert_eq!(get(reg, sec, b"Name+0"), Value::Raw);
+        let out = set(reg, sec, b"Setup+2", b"0", 0).unwrap();
+        let mut expected = reg.to_vec();
+        let at = expected.windows(5).position(|w| w == b"01,ff").unwrap();
+        expected[at + 1] = b'0';
+        assert_eq!(out, expected);
+        assert!(set(reg, sec, b"Setup+4", b"0", 0).is_err());
+        assert!(set(reg, sec, b"Setup+2", b"256", 0).is_err());
+    }
 }
