@@ -144,6 +144,7 @@ struct State {
     rating: Vec<i32>,
     store: Vec<String>,
     launcher: Vec<String>,
+    api: Vec<i32>,
     sort: i32,
     descending: bool,
     list: bool,
@@ -169,6 +170,7 @@ struct EdState {
     group: i32,
     store: Vec<&'static str>,
     database: Vec<i32>,
+    api: Vec<i32>,
     sort: i32,
     descending: bool,
     list: bool,
@@ -634,6 +636,13 @@ fn sync_choices(app: &App, s: &mut State) {
             .map(|l| tick(l, s.launcher.contains(l)))
             .collect(),
     ));
+    app.set_f_api_ticks(ticks(
+        library_view::APIS
+            .iter()
+            .zip(0..)
+            .map(|((_, label), i)| tick(label, s.api.contains(&i)))
+            .collect(),
+    ));
     s.store_ids = stores.into_iter().map(|(id, _)| id).collect();
     s.launcher_ids = launchers;
 }
@@ -656,6 +665,7 @@ fn regroup(app: &App) {
             rating: s.rating.clone(),
             store: s.store.clone(),
             launcher: s.launcher.clone(),
+            api: s.api.clone(),
         };
         // The chips count what each view would show with the panel's choices and the search kept.
         let count = |v: i32| {
@@ -1024,7 +1034,7 @@ fn bulk_load(weak: slint::Weak<App>) {
                             installed: Some(g.engine.to_string()),
                             newest: None,
                         };
-                        (row, next)
+                        (row, next, g.needed)
                     })
                     .collect::<Vec<_>>();
                 return Ok::<_, String>((games, m.parts));
@@ -1039,7 +1049,7 @@ fn bulk_load(weak: slint::Weak<App>) {
             };
             let games =
                 backend::bulk::survey_in(tool, &entries, &home, &newest.unwrap_or_default());
-            Ok((games.into_iter().map(|g| (g, None)).collect(), vec![]))
+            Ok((games.into_iter().map(|g| (g, None, true)).collect(), vec![]))
         })();
         let mut parts: Vec<&'static str> = vec![];
         let mut lines = vec![];
@@ -1047,7 +1057,7 @@ fn bulk_load(weak: slint::Weak<App>) {
         let error = match found {
             Ok((games, found_parts)) => {
                 parts = found_parts;
-                for (g, own_next) in games {
+                for (g, own_next, wanted) in games {
                     let Some((name, via, art)) = metas.get(&g.key) else {
                         continue;
                     };
@@ -1062,8 +1072,11 @@ fn bulk_load(weak: slint::Weak<App>) {
                     } else {
                         String::new()
                     };
-                    let (detail, next) =
+                    let (mut detail, next) =
                         bulk_lines(state, g.why, via, g.installed.as_deref(), next);
+                    if text.tool.is_none() && wanted {
+                        detail.push_str(" · Needs DirectMusic for music");
+                    }
                     let thumb = art
                         .as_ref()
                         .and_then(|p| open_image(p))
@@ -1072,6 +1085,7 @@ fn bulk_load(weak: slint::Weak<App>) {
                         key: g.key,
                         name: name.clone(),
                         state,
+                        wanted,
                         level: g.level,
                         has_levels: g.levels,
                     });
@@ -1117,6 +1131,7 @@ fn bulk_load(weak: slint::Weak<App>) {
                         title: "Good to know".into(),
                         items: bulk_models(vec![
                             "DirectMusic can't be removed once it's added. It stays in the game's prefix even if you uninstall the EAX restore.".into(),
+                            "The box at the top of the list only ticks the games known to need it.".into(),
                         ]),
                         plain: false,
                     },
@@ -1220,7 +1235,7 @@ fn bulk_show(weak: &slint::Weak<App>) {
         let lacking: Vec<&bulk_page::Line> = shown
             .iter()
             .map(|&i| &b.lines[i])
-            .filter(|l| l.state == bulk_page::State::Lack)
+            .filter(|l| l.state == bulk_page::State::Lack && l.wanted)
             .collect();
         a.set_bulk_empty(
             if b.loading {
@@ -2484,6 +2499,7 @@ fn regroup_ed(app: &App) {
                 query: e.filter.clone(),
                 store: e.store.clone(),
                 database: e.database.clone(),
+                api: e.api.clone(),
             };
             let kept = e
                 .items
@@ -2514,7 +2530,14 @@ fn regroup_ed(app: &App) {
             tick("Built", e.database.contains(&1)),
             tick("Needs rebuild", e.database.contains(&2)),
         ])));
-        app.set_ed_f_active((e.store.len() + e.database.len()) as i32);
+        app.set_ed_f_api_ticks(ModelRc::new(VecModel::from(
+            library_view::APIS
+                .iter()
+                .zip(0..)
+                .map(|((_, label), i)| tick(label, e.api.contains(&i)))
+                .collect::<Vec<_>>(),
+        )));
+        app.set_ed_f_active((e.store.len() + e.database.len() + e.api.len()) as i32);
         app.set_ed_sort_key(e.sort);
         app.set_ed_sort_desc(e.descending);
         app.set_ed_list_layout(e.list);
@@ -2523,6 +2546,7 @@ fn regroup_ed(app: &App) {
             query: e.filter.clone(),
             store: e.store.clone(),
             database: e.database.clone(),
+            api: e.api.clone(),
         };
         let kept = e
             .items
@@ -4606,12 +4630,20 @@ fn main() {
         }
     });
     let weak = app.as_weak();
+    app.on_filter_api(move |ix| {
+        STATE.with(|s| flip(&mut s.borrow_mut().api, ix));
+        if let Some(a) = weak.upgrade() {
+            regroup(&a);
+        }
+    });
+    let weak = app.as_weak();
     app.on_filter_reset(move || {
         STATE.with(|s| {
             let mut s = s.borrow_mut();
             s.rating.clear();
             s.store.clear();
             s.launcher.clear();
+            s.api.clear();
         });
         if let Some(a) = weak.upgrade() {
             regroup(&a);
@@ -4686,11 +4718,19 @@ fn main() {
         }
     });
     let weak = app.as_weak();
+    app.on_ed_filter_api(move |ix| {
+        ED.with(|e| flip(&mut e.borrow_mut().api, ix));
+        if let Some(a) = weak.upgrade() {
+            regroup_ed(&a);
+        }
+    });
+    let weak = app.as_weak();
     app.on_ed_filter_reset(move || {
         ED.with(|e| {
             let mut e = e.borrow_mut();
             e.store.clear();
             e.database.clear();
+            e.api.clear();
         });
         if let Some(a) = weak.upgrade() {
             regroup_ed(&a);
@@ -5045,7 +5085,7 @@ fn main() {
                 .shown
                 .iter()
                 .map(|&i| &b.lines[i])
-                .filter(|l| l.state == bulk_page::State::Lack)
+                .filter(|l| l.state == bulk_page::State::Lack && l.wanted)
                 .map(|l| l.key.clone())
                 .collect();
             for k in keys {

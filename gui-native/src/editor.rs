@@ -347,6 +347,8 @@ pub struct Filter {
     pub store: Vec<&'static str>,
     /// 1 built into the game database, 2 needs a rebuild (changed or not built). Drafts are neither.
     pub database: Vec<i32>,
+    /// `library_view::APIS` ticked, by position.
+    pub api: Vec<i32>,
 }
 
 /// The Filters panel's Store boxes, in order.
@@ -360,6 +362,10 @@ pub fn keep(p: &Profile, f: &Filter) -> bool {
                 1 => p.state == 1,
                 _ => p.state == 2 || p.state == 3,
             }))
+        && (f.api.is_empty()
+            || f.api
+                .iter()
+                .any(|&i| crate::library_view::APIS[i as usize].1 == p.api))
         && (f.store.is_empty()
             || f.store.iter().any(|s| match *s {
                 "steam" => p.steam.is_some(),
@@ -653,6 +659,17 @@ mod tests {
         assert_eq!(on(&["gog"]), [false, true, false]);
         assert_eq!(on(&["non_store"]), [false, false, true]);
         assert_eq!(on(&["steam", "non_store"]), [true, false, true]);
+    }
+
+    #[test]
+    fn the_api_ticks_keep_the_profiles_with_a_ticked_api() {
+        let dsound = p("a", |p| p.api = "DirectSound3D".into());
+        let openal = p("b", |p| p.api = "OpenAL".into());
+        let f = Filter {
+            api: vec![1],
+            ..Filter::default()
+        };
+        assert_eq!([&dsound, &openal].map(|x| keep(x, &f)), [false, true]);
     }
 
     #[test]

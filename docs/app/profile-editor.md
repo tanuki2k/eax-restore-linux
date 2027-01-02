@@ -34,7 +34,7 @@ Your changes here don't touch your installed games unless you turn on **Use my p
 | Refresh | Reads the profile files again |
 | **+** | Adds a game |
 | All profiles, Verified, Playable, Unknown, Unsupported, Draft | Shows one group, with its count |
-| Filters | Narrows by store, and by whether a profile is built into the database |
+| Filters | Narrows by store, audio API, and whether a profile is built into the database |
 | Grid and list buttons | Switch between cards and a table |
 | Rebuild database | Regenerates `game-database.json` from the game files |
 | Send changes | Sends your changed profiles to the project |

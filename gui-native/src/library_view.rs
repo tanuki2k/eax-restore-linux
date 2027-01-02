@@ -6,6 +6,9 @@ use crate::{Item, Meta};
 /// Game, Rating, Year, Status, Store, API.
 pub const COLUMN_SORT: [i32; 6] = [0, 2, 4, 5, 1, 3];
 
+/// The API boxes, in order: what the database calls each, and what the app does.
+pub const APIS: [(&str, &str); 2] = [("directsound3d", "DirectSound3D"), ("openal", "OpenAL")];
+
 #[derive(Clone, Default)]
 pub struct Filter {
     pub view: i32,
@@ -15,12 +18,14 @@ pub struct Filter {
     pub rating: Vec<i32>,
     pub store: Vec<String>,
     pub launcher: Vec<String>,
+    /// `APIS` ticked, by position.
+    pub api: Vec<i32>,
 }
 
 impl Filter {
     /// How many of the Filters panel's boxes are ticked.
     pub fn active(&self) -> i32 {
-        (self.rating.len() + self.store.len() + self.launcher.len()) as i32
+        (self.rating.len() + self.store.len() + self.launcher.len() + self.api.len()) as i32
     }
 }
 
@@ -44,6 +49,7 @@ pub fn keep(m: &Meta, f: &Filter) -> bool {
         && (f.rating.is_empty() || f.rating.contains(&m.rating))
         && (f.store.is_empty() || store_keys(m).iter().any(|k| f.store.iter().any(|s| s == k)))
         && (f.launcher.is_empty() || f.launcher.contains(&m.via))
+        && (f.api.is_empty() || f.api.iter().any(|&i| APIS[i as usize].0 == m.api))
 }
 
 /// The scan answered and none of its games is on this PC. No games at all means it hasn't answered yet, or failed.
@@ -158,6 +164,25 @@ mod tests {
     }
 
     #[test]
+    fn the_api_ticks_match_any_of_the_apis_ticked() {
+        let of = |api: &str| Meta {
+            api: api.into(),
+            ..Meta::default()
+        };
+        let games = [of("directsound3d"), of("openal"), of("")];
+        let on = |api: &[i32]| {
+            let f = Filter {
+                api: api.to_vec(),
+                ..Filter::default()
+            };
+            games.each_ref().map(|m| keep(m, &f))
+        };
+        assert_eq!(on(&[]), [true, true, true]);
+        assert_eq!(on(&[1]), [false, true, false]);
+        assert_eq!(on(&[0, 1]), [true, true, false]);
+    }
+
+    #[test]
     fn a_game_not_on_this_pc_is_under_every_store_that_sells_it() {
         let away = Meta {
             sold_on: vec!["steam".into(), "gog".into()],
@@ -172,6 +197,7 @@ mod tests {
                     rating: vec![],
                     store: vec![store.into()],
                     launcher: vec![],
+                    api: vec![],
                 },
             )
         };

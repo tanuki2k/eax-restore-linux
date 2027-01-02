@@ -1,5 +1,5 @@
-//! The Tools page's DirectMusic table: every game on this PC whose profile asks
-//! for it, what its prefix has now, and the job that adds it. Like `status.rs`
+//! The Tools page's DirectMusic table: every game on this PC, what its prefix
+//! has now, whether its profile asks for DirectMusic, and the job that adds it. Like `status.rs`
 //! it opens a panel with no build lookup, so nothing here goes to the network.
 
 use crate::install::{Pending, Session, Sessions};
@@ -27,6 +27,8 @@ pub struct MusicGame {
     pub parts: usize,
     /// Microsoft's DirectSound is one of them.
     pub dsound: bool,
+    /// Its profile says the music is silent without DirectMusic.
+    pub needed: bool,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
@@ -40,22 +42,12 @@ fn key_of(e: &Entry) -> String {
     model::card(e, &BTreeSet::new(), None, None).key
 }
 
-/// The panel for a game that asks for DirectMusic and is on this PC.
+/// The panel for a game on this PC that runs through Wine.
 fn panel(e: &Entry, home: &Path, prefs: Prefs) -> Option<Panel> {
-    let game = e.game.as_ref()?;
-    if !game.install.tweaks.iter().any(|t| t == "directmusic") {
-        return None;
-    }
     let dir = e.path.as_deref().filter(|p| p.is_dir())?;
-    Some(Panel::open_via(
-        &e.name,
-        dir,
-        e.game.clone(),
-        home,
-        prefs,
-        false,
-        e.via,
-    ))
+    let p = Panel::open_via(&e.name, dir, e.game.clone(), home, prefs, false, e.via);
+    // A Linux build has no prefix to add it to.
+    (!p.facts.linux_build).then_some(p)
 }
 
 fn row(key: String, p: &Panel) -> MusicGame {
@@ -85,6 +77,10 @@ fn row(key: String, p: &Panel) -> MusicGame {
         state,
         parts: adds.len(),
         dsound: adds.contains(&"dsound"),
+        needed: p
+            .game
+            .as_ref()
+            .is_some_and(|g| g.install.tweaks.iter().any(|t| t == "directmusic")),
     }
 }
 
@@ -161,9 +157,11 @@ mod tests {
         "install":{"tweaks":["directmusic"]}}]}"#;
 
     #[test]
-    fn only_a_game_whose_profile_asks_is_listed() {
+    fn every_game_is_listed_and_one_whose_profile_asks_is_marked() {
         let w = world();
-        assert!(survey(&w.home, Some(&w.db)).unwrap().games.is_empty());
+        let other = survey(&w.home, Some(&w.db)).unwrap().games;
+        assert_eq!((other.len(), other[0].needed), (1, false));
+        queue(&w.home, Some(&w.db), Prefs::default(), &sessions(), &w.key).unwrap();
 
         let w = world_with(MUSIC);
         let found = survey(&w.home, Some(&w.db)).unwrap();
@@ -177,6 +175,7 @@ mod tests {
                 // No DSOAL in the game yet, so DirectSound comes too.
                 parts: 11,
                 dsound: true,
+                needed: true,
             }]
         );
     }

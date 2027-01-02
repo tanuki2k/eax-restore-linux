@@ -2172,6 +2172,7 @@ export component App inherits Window {
     in property <[FilterTick]> f-rating-ticks;
     in property <[FilterTick]> f-store-ticks;
     in property <[FilterTick]> f-launcher-ticks;
+    in property <[FilterTick]> f-api-ticks;
     in-out property <int> f-active;
     in-out property <int> sort-key;
     in-out property <bool> sort-desc;
@@ -2195,6 +2196,7 @@ export component App inherits Window {
     callback filter-rating(int);
     callback filter-store(int);
     callback filter-launcher(int);
+    callback filter-api(int);
     callback filter-reset();
     callback sort-picked(int);
     callback sort-clicked(int);
@@ -2637,6 +2639,7 @@ export component App inherits Window {
     callback ed-fill-open-page();
     in property <[FilterTick]> ed-f-store-ticks;
     in property <[FilterTick]> ed-f-database-ticks;
+    in property <[FilterTick]> ed-f-api-ticks;
     in property <bool> ed-has-builds;
     in property <int> ed-f-active;
     in-out property <int> ed-sort-key;
@@ -2651,6 +2654,7 @@ export component App inherits Window {
     callback ed-group-changed(int);
     callback ed-filter-store(int);
     callback ed-filter-database(int);
+    callback ed-filter-api(int);
     callback ed-filter-reset();
     callback ed-sort-picked(int);
     callback ed-sort-clicked(int);
@@ -3917,6 +3921,13 @@ export component App inherits Window {
                                 root.filter-launcher(i);
                             }
                         }
+                        FilterGroup {
+                            label: "API";
+                            ticks: root.f-api-ticks;
+                            toggled(i) => {
+                                root.filter-api(i);
+                            }
+                        }
                         if !root.list-layout: FilterField {
                             label: "Sort by";
                             Select {
@@ -3941,6 +3952,13 @@ export component App inherits Window {
                         ticks: root.ed-f-database-ticks;
                         toggled(i) => {
                             root.ed-filter-database(i);
+                        }
+                    }
+                    if root.screen == 2: FilterGroup {
+                        label: "API";
+                        ticks: root.ed-f-api-ticks;
+                        toggled(i) => {
+                            root.ed-filter-api(i);
                         }
                     }
                     if root.screen == 2 && !root.ed-list-layout: FilterField {

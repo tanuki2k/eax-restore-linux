@@ -29,7 +29,7 @@ When a newer version is out, a banner offers **Update now**. The app downloads i
 
 ## Library
 
-The Library shows your games as cover cards or as a list, with each game's rating and whether EAX is restored on it. **All games**, **My library**, **Patched** and **Favourites** sit above the list, and **Filters** narrows it by rating, store and launcher (Steam, Heroic, Irori, Lutris, Bottles or Faugus). The search allows for a typo, a skipped letter or initials, so "theif", "bshock" and "kotor" still find their games.
+The Library shows your games as cover cards or as a list, with each game's rating and whether EAX is restored on it. **All games**, **My library**, **Patched** and **Favourites** sit above the list, and **Filters** narrows it by rating, store, launcher (Steam, Heroic, Irori, Lutris, Bottles or Faugus) and audio API (DirectSound3D or OpenAL). The search allows for a typo, a skipped letter or initials, so "theif", "bshock" and "kotor" still find their games.
 
 The **+** button adds a game the database doesn't know. Steam and GOG games don't need it. Add any other game to a launcher first, and the app lists it there. An install needs the game's Wine prefix, so launch the game once if the app asks you to.
 
@@ -68,7 +68,7 @@ On a game with EAX restored, **Change setup** takes you back through the steps. 
 | Sound logging | Turns the sound log on or off per game, and deletes log files |
 | Uninstall | Uninstalls EAX from the games you tick, or deletes a game's Wine prefix |
 
-Each tool lists the games it applies to. EAX Unified and DirectMusic can't be removed from their tool pages. Uninstalling from a game removes EAX Unified, but DirectMusic stays. Removing the VC++ runtime also removes a copy that was in the prefix before.
+Each tool lists the games it applies to. DirectMusic lists every game on the PC, with the ones known to need it first, and the box at the top of its list ticks only those. EAX Unified and DirectMusic can't be removed from their tool pages. Uninstalling from a game removes EAX Unified, but DirectMusic stays. Removing the VC++ runtime also removes a copy that was in the prefix before.
 
 Steam, Heroic, Irori and Faugus have to be closed while the sound log changes. The app asks you to close an open one and reopens it afterwards.
 

@@ -160,9 +160,9 @@ pub const SOUND_LOG: Text = Text {
 pub const DIRECT_MUSIC: Text = Text {
     tool: None,
     mode: Mode::Ticks,
-    game: "Games that need it",
-    lead: "Some games play their menu and level music through Microsoft's DirectMusic, which Wine doesn't fully provide, so the music is silent. This adds it to a game's Wine prefix. You don't need to restore EAX first.",
-    none: "None of the games on this PC need DirectMusic.",
+    game: "Game",
+    lead: "Some games play their menu and level music through Microsoft's DirectMusic, which Wine doesn't fully provide, so the music is silent. This adds it to a game's Wine prefix. You don't need to restore EAX first. Games known to need DirectMusic are listed first.",
+    none: "No games were found on this PC.",
     have: "Installed",
     lack: "Not installed",
     will_do: "",
@@ -242,6 +242,9 @@ pub struct Line {
     pub key: String,
     pub name: String,
     pub state: State,
+    /// The game is one the tool is for. Only DirectMusic lists others, and the box that ticks
+    /// everything leaves those alone, since DirectMusic can't be removed.
+    pub wanted: bool,
     /// The sound log's level while it's on.
     pub level: Option<Level>,
     /// The game has DSOAL's log, so the level can be chosen.
@@ -296,11 +299,9 @@ pub fn shown(
             (if descending { o.reverse() } else { o }).then_with(|| by_name(a, b))
         } else {
             let o = by_name(a, b);
-            if descending {
-                o.reverse()
-            } else {
-                o
-            }
+            let o = if descending { o.reverse() } else { o };
+            // The games the tool is for stay on top either way.
+            lines[*b].wanted.cmp(&lines[*a].wanted).then(o)
         }
     });
     out
@@ -350,6 +351,7 @@ mod tests {
             key: key.into(),
             name: name.into(),
             state,
+            wanted: true,
             level: None,
             has_levels: false,
         }
@@ -371,6 +373,14 @@ mod tests {
         // Lack, blocked, have; ties by name.
         assert_eq!(shown(&l, "", 0, true, false), [1, 3, 2, 0]);
         assert_eq!(shown(&l, "", 0, true, true), [0, 2, 1, 3]);
+    }
+
+    #[test]
+    fn games_the_tool_is_for_sort_first() {
+        let mut l = sample();
+        l[1].wanted = false;
+        assert_eq!(shown(&l, "", 0, false, false), [0, 2, 3, 1]);
+        assert_eq!(shown(&l, "", 0, false, true), [3, 2, 0, 1]);
     }
 
     #[test]
