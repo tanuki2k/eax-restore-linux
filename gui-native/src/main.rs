@@ -171,6 +171,7 @@ struct EdState {
     store: Vec<&'static str>,
     database: Vec<i32>,
     api: Vec<i32>,
+    has: [i32; 4],
     sort: i32,
     descending: bool,
     list: bool,
@@ -2500,6 +2501,7 @@ fn regroup_ed(app: &App) {
                 store: e.store.clone(),
                 database: e.database.clone(),
                 api: e.api.clone(),
+                has: e.has,
             };
             let kept = e
                 .items
@@ -2537,7 +2539,9 @@ fn regroup_ed(app: &App) {
                 .map(|((_, label), i)| tick(label, e.api.contains(&i)))
                 .collect::<Vec<_>>(),
         )));
-        app.set_ed_f_active((e.store.len() + e.database.len() + e.api.len()) as i32);
+        app.set_ed_f_has(ModelRc::new(VecModel::from(e.has.to_vec())));
+        let contents = e.has.iter().filter(|&&want| want != 0).count();
+        app.set_ed_f_active((e.store.len() + e.database.len() + e.api.len() + contents) as i32);
         app.set_ed_sort_key(e.sort);
         app.set_ed_sort_desc(e.descending);
         app.set_ed_list_layout(e.list);
@@ -2547,6 +2551,7 @@ fn regroup_ed(app: &App) {
             store: e.store.clone(),
             database: e.database.clone(),
             api: e.api.clone(),
+            has: e.has,
         };
         let kept = e
             .items
@@ -4723,12 +4728,24 @@ fn main() {
         }
     });
     let weak = app.as_weak();
+    app.on_ed_filter_has(move |row, choice| {
+        ED.with(|e| {
+            if let Some(want) = e.borrow_mut().has.get_mut(row as usize) {
+                *want = choice;
+            }
+        });
+        if let Some(a) = weak.upgrade() {
+            regroup_ed(&a);
+        }
+    });
+    let weak = app.as_weak();
     app.on_ed_filter_reset(move || {
         ED.with(|e| {
             let mut e = e.borrow_mut();
             e.store.clear();
             e.database.clear();
             e.api.clear();
+            e.has = [0; 4];
         });
         if let Some(a) = weak.upgrade() {
             regroup_ed(&a);

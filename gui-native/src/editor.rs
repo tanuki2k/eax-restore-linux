@@ -44,6 +44,8 @@ pub struct Profile {
     pub api: String,
     pub settings: usize,
     pub unverified: usize,
+    /// Has settings, patches, a rollback and marker files, in the Filters panel's Contents order.
+    pub has: [bool; 4],
     /// Seconds since 1970, where they can be told.
     pub created: Option<u64>,
     pub edited: Option<u64>,
@@ -323,6 +325,12 @@ pub fn from_rows(rows: Vec<crate::backend::editor::store::Row>) -> Vec<Profile> 
                 api,
                 settings: r.settings,
                 unverified: r.unverified,
+                has: [
+                    r.badges.audio.total + r.badges.optional.total > 0,
+                    r.badges.patches > 0,
+                    r.badges.rollback,
+                    r.badges.finds == 2,
+                ],
                 created: r.created,
                 edited: r.edited,
                 state,
@@ -349,6 +357,8 @@ pub struct Filter {
     pub database: Vec<i32>,
     /// `library_view::APIS` ticked, by position.
     pub api: Vec<i32>,
+    /// For each of `Profile::has`: 0 any, 1 only with it, 2 only without. All must hold.
+    pub has: [i32; 4],
 }
 
 /// The Filters panel's Store boxes, in order.
@@ -362,6 +372,11 @@ pub fn keep(p: &Profile, f: &Filter) -> bool {
                 1 => p.state == 1,
                 _ => p.state == 2 || p.state == 3,
             }))
+        && f.has.iter().zip(p.has).all(|(&want, has)| match want {
+            1 => has,
+            2 => !has,
+            _ => true,
+        })
         && (f.api.is_empty()
             || f.api
                 .iter()
@@ -478,6 +493,28 @@ fn format_day(seconds: u64) -> String {
     format!("{day} {} {year}", MONTHS[(month - 1) as usize])
 }
 
+/// `Profile::has`, read from a profile's own file.
+fn has(g: &Value) -> [bool; 4] {
+    let settings = |key: &str| len(g.get("game_config").and_then(|c| c.get(key)));
+    let stores = || {
+        g.get("stores")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .map(|(_, st)| st)
+    };
+    [
+        settings("audio_settings") + settings("optional_settings") > 0,
+        len(g.get("patches")) > 0 || stores().any(|st| len(st.get("patches")) > 0),
+        stores().any(|st| {
+            truthy(st.get("beta_branch"))
+                || len(st.get("rollback_builds")) > 0
+                || len(st.get("rollback_steps")) > 0
+        }),
+        len(g.get("marker_files")) > 0,
+    ]
+}
+
 fn profile(folder: &str, id: &str, g: &Value) -> Profile {
     let store_id = |s: &str| {
         g.get("stores")
@@ -543,6 +580,7 @@ fn profile(folder: &str, id: &str, g: &Value) -> Profile {
         steam,
         gog,
         badges: badges(g, compat == "unsupported"),
+        has: has(g),
         build_tip: String::new(),
         year,
         api: api.into(),
@@ -670,6 +708,30 @@ mod tests {
             ..Filter::default()
         };
         assert_eq!([&dsound, &openal].map(|x| keep(x, &f)), [false, true]);
+    }
+
+    #[test]
+    fn each_contents_row_keeps_those_with_or_without_and_all_rows_must_hold() {
+        let all = [
+            serde_json::json!({}),
+            serde_json::json!({"patches": [{}], "marker_files": ["a"]}),
+            serde_json::json!({"game_config": {"optional_settings": [{}]},
+                "stores": {"steam": {"beta_branch": "old"}}}),
+        ]
+        .map(|g| profile("games", "a", &g));
+        let on = |has: [i32; 4]| {
+            let f = Filter {
+                has,
+                ..Filter::default()
+            };
+            all.each_ref().map(|x| keep(x, &f))
+        };
+        assert_eq!(on([0; 4]), [true, true, true]);
+        assert_eq!(on([1, 0, 0, 0]), [false, false, true]);
+        assert_eq!(on([0, 2, 0, 0]), [true, false, true]);
+        assert_eq!(on([0, 0, 1, 0]), [false, false, true]);
+        assert_eq!(on([0, 0, 0, 1]), [false, true, false]);
+        assert_eq!(on([2, 2, 2, 2]), [true, false, false]);
     }
 
     #[test]

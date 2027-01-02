@@ -7,7 +7,7 @@ import "fonts/IBMPlexSans-Medium.ttf";
 import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { TickBox } from "submit.slint";
-import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar, Motion, Marks, ViaBadge } from "common.slint";
+import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar, Motion, Marks, ViaBadge, Segmented } from "common.slint";
 import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { CardLine, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, UnGroup, UnData, RunData, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { LinkPair, ProfilePage } from "profile.slint";
@@ -2655,6 +2655,9 @@ export component App inherits Window {
     callback ed-filter-store(int);
     callback ed-filter-database(int);
     callback ed-filter-api(int);
+    // A Contents row and its choice: 0 any, 1 has, 2 none.
+    in property <[int]> ed-f-has: [0, 0, 0, 0];
+    callback ed-filter-has(int, int);
     callback ed-filter-reset();
     callback ed-sort-picked(int);
     callback ed-sort-clicked(int);
@@ -3958,6 +3961,29 @@ export component App inherits Window {
                         ticks: root.ed-f-api-ticks;
                         toggled(i) => {
                             root.ed-filter-api(i);
+                        }
+                    }
+                    if root.screen == 2: FilterField {
+                        label: "Contents";
+                        for name[row] in ["Settings", "Patches", "Rollback", "Marker files"]: HorizontalLayout {
+                            // Set in under the group's label, as a tick group is.
+                            padding-left: 10px;
+                            spacing: 8px;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: name;
+                                color: Theme.text;
+                                font-size: 14.5px;
+                                vertical-alignment: center;
+                            }
+                            Segmented {
+                                spoken: name;
+                                options: ["Any", "Has", "None"];
+                                selected: root.ed-f-has[row];
+                                picked(i) => {
+                                    root.ed-filter-has(row, i);
+                                }
+                            }
                         }
                     }
                     if root.screen == 2 && !root.ed-list-layout: FilterField {

@@ -367,6 +367,8 @@ export component Segmented inherits Rectangle {
     // One icon per option, drawn instead of its text; the text is then its hover tip.
     in property <[string]> icons;
     in property <int> selected;
+    // What a screen reader says before each option, where the options alone don't say what they set.
+    in property <string> spoken;
     callback picked(int);
     height: 32px;
     width: row.preferred-width;
@@ -383,7 +385,7 @@ export component Segmented inherits Rectangle {
             background: i == root.selected ? (seg-ta.has-hover ? Theme.brass.brighter(0.2) : Theme.brass) : seg-ta.has-hover ? Theme.panel2 : transparent;
             animate background { duration: Motion.on ? 120ms : 0ms; }
             accessible-role: button;
-            accessible-label: o;
+            accessible-label: root.spoken == "" ? o : root.spoken + ": " + o;
             if i > 0: Rectangle {
                 x: 0px;
                 width: 1px;
