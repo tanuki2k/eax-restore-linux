@@ -5,12 +5,24 @@
   "released": "2001-11-15",
   "exe": "Wiz8.exe",
   "marker_files": ["Data/DATA.SLF", "Levels/LEVELS.SLF"],
+  "compatibility": "verified",
   "stores": {
     "steam": { "id": 245450 },
     "gog": { "id": 1207659230 },
     "non_store": { "compatibility": "unknown" }
   },
-  "eax": { "api": "directsound3d", "versions": ["2.0"] },
+  "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["2.0"] },
+  "game_config": {
+    "files": { "Wiz8.CFG": { "format": "binary_offset", "locations": ["game_exe:Wiz8.CFG"] } },
+    "audio_settings": [
+      {
+        "title": "Enable EAX",
+        "reason": "Automatically enables EAX in Wizardry 8's configuration.",
+        "changes": { "Wiz8.CFG": { "104": "0" } },
+        "verified": true
+      }
+    ]
+  },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",

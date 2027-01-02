@@ -1458,7 +1458,7 @@ _gp_settings_sections() {
 
 # Usage: _gp_fix_sections <heading> <per-store heading prefix>
 # Each store's own fix, or the game's: one section when they're all the same,
-# as the community patches, else one per store with the store's name.
+# as the patches, else one per store with the store's name.
 _gp_fix_sections() {
     local i
     if [ "$n" -eq 1 ] || { [ -n "${fixes[0]}" ] && _gp_same_for_all fixes; }; then
@@ -1475,29 +1475,22 @@ _gp_fix_sections() {
     fi
 }
 
-# Notes and suggested community patches. Patches that differ by store get a
-# section each.
+# Notes and patches. Patches that differ by store get a section each.
 _gp_closing_sections() {
     if [ -n "$notes" ]; then
         print_subheading "Notes"
         WRAP_COLOUR="$prose_colour" print_wrapped "$notes"
     fi
     local i
-    for i in "${!stores[@]}"; do
-        [ -n "${officials[i]}" ] || continue
-        if [ "$n" -eq 1 ]; then print_subheading "Official patches"
-        else print_subheading "Official patches for ${labels[i]}"; fi
-        WRAP_COLOUR="$prose_colour" print_official_patch_records "${officials[i]}"
-    done
     if [ "$n" -eq 1 ] || { [ -n "${patches[0]}" ] && _gp_same_for_all patches; }; then
         if [ -n "${patches[0]}" ]; then
-            print_subheading "Suggested community patches"
+            print_subheading "Patches"
             WRAP_COLOUR="$prose_colour" print_patch_records "${patches[0]}"
         fi
     else
         for i in "${!stores[@]}"; do
             [ -n "${patches[i]}" ] || continue
-            print_subheading "Suggested community patches for ${labels[i]}"
+            print_subheading "Patches for ${labels[i]}"
             WRAP_COLOUR="$prose_colour" print_patch_records "${patches[i]}"
         done
     fi
@@ -1518,7 +1511,7 @@ print_game_profile_stores() {
     # settings lists gives each setting's follow-up.
     local location="$1"; shift
     local -a stores=() ids=() labels=() apis=() listings=() id_sources=() details=() patches=() fixes=() counts=()
-    local -a compats=() problems=() rollbacks=() officials=()
+    local -a compats=() problems=() rollbacks=()
     local entry
     for entry in "$@"; do
         stores+=("${entry%%:*}"); ids+=("${entry#*:}")
@@ -1553,7 +1546,6 @@ print_game_profile_stores() {
         [ "${compats[i]}" == "unsupported" ] || all_unsupported=""
         [ -n "${rollbacks[i]}" ] && any_rollback=1
         patches[i]=$(game_patch_records "${ids[i]}" "${stores[i]}")
-        officials[i]=$(game_official_patch_records "${ids[i]}" "${stores[i]}")
         # This store's own way back to EAX, else the game's. A profile shown
         # on its own isn't tied to a copy, so it has no launcher and gives the
         # store's default steps.
@@ -1574,57 +1566,39 @@ print_game_profile_stores() {
 }
 
 # Usage: game_patch_records <id> <steam|gog|non_store>
-# The community patches for one game as this store sees them, one per line:
-# title, description and address joined by \x1f. The store's own list (the
-# build's patch_list, even when empty) wins over the game's, as its problem
-# text does.
+# The patches for one game as this store sees them, official ones first, one
+# per line: title, description, address, version and "official" (or nothing)
+# joined by \x1f. The store's own list (the build's patch_list, even when
+# empty) wins over the game's, as its problem text does.
 game_patch_records() {
     gdb_jq "$1" "$2" 'entry0
         | ((.stores[$store] // {}) | if has("patch_list") then .patch_list else null end) as $own
         | ($own // .patches // [])
-        | .[] | [.title, (.description // ""), .url] | join("\u001f")'
-}
-
-# Usage: game_official_patch_records <id> <steam|gog|non_store>
-# The publisher's own updates for one store's copy, one per line: title,
-# version and address joined by \x1f. Only a non-store copy has any.
-game_official_patch_records() {
-    gdb_jq "$1" "$2" 'entry0 | (.stores[$store].official_patches // [])[]
-        | [.title, .version, .url] | join("\u001f")'
-}
-
-# Usage: print_official_patch_records <records from game_official_patch_records>
-# Each patch as a link with its address under it.
-print_official_patch_records() {
-    local title version url first=1
-    while IFS=$'\x1f' read -r title version url; do
-        [ -n "$url" ] || continue
-        [ "$first" -eq 1 ] || echo ""
-        first=0
-        print_link "$title (version $version)" "$url"
-    done <<< "$1"
+        | sort_by(.official != true)
+        | .[] | [.title, (.description // ""), .url, (.version // ""), (if .official then "official" else "" end)]
+        | join("\u001f")'
 }
 
 # Usage: print_patch_records <records from game_patch_records>
 # Each patch as a link with its address under it, then what it does.
 print_patch_records() {
-    local title desc url first=1
-    while IFS=$'\x1f' read -r title desc url; do
+    local title desc url version official first=1 about
+    while IFS=$'\x1f' read -r title desc url version official; do
         [ -n "$url" ] || continue
         [ "$first" -eq 1 ] || echo ""
         first=0
-        print_link "$title" "$url"
+        about="$official${version:+${official:+, }version $version}"
+        print_link "$title${about:+ ($about)}" "$url"
         [ -n "$desc" ] && print_wrapped "$desc"
     done <<< "$1"
 }
 
-# Usage: print_community_patches_summary
-# INSTALLATION COMPLETE's "Suggested community patches" section: the same text
-# the GAME PROFILE block showed, repeated where the player will still
-# see it when they go to play.
-print_community_patches_summary() {
+# Usage: print_patches_summary
+# INSTALLATION COMPLETE's "Patches" section: the same text the GAME PROFILE
+# block showed, repeated where the user will still see it when they go to play.
+print_patches_summary() {
     [ -n "$PROFILE_PATCHES" ] || return 0
-    print_result "${BOLD}Suggested community patches:" "$YELLOW"
+    print_result "${BOLD}Patches:" "$YELLOW"
     print_patch_records "$PROFILE_PATCHES"
 }
 

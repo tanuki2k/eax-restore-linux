@@ -44,7 +44,7 @@ Click a game to open its page. It says whether the game is ready to install and 
 | Overview | Whether the game is ready, any known problem with your store's copy, and what the game is |
 | Game settings | Changes to the game's own config files, such as switching EAX on |
 | Optional | Extras that aren't needed for EAX |
-| Patches | Official and community patches for the game |
+| Patches | Patches for the game. The publisher's own are marked Official |
 | Sources | The pages the profile is based on |
 | Checks | What the app checked on your PC |
 | Files | Opens the game folder or Wine prefix, or deletes the prefix after you type the game's name |

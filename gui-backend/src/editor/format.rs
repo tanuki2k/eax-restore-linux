@@ -86,7 +86,6 @@ fn normalize_store(v: &Value) -> Value {
                 "companion_apps",
                 "store_details",
                 "patches",
-                "official_patches",
             ],
         )
     })

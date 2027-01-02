@@ -4019,11 +4019,10 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
     a.set_g_delisted(delisted_line(&d).into());
     a.set_g_notes(d.notes.as_str().into());
     a.set_g_no_notes(format!("No notes for {} yet.", d.name).into());
-    let patches = |official: bool| {
+    a.set_g_patches(link_pairs(
         d.patches
             .iter()
             .enumerate()
-            .filter(|(_, p)| p.official == official)
             .map(|(i, p)| LinkCard {
                 title: match p.version.as_str() {
                     "" => p.title.as_str().into(),
@@ -4032,11 +4031,10 @@ fn show_detail(a: &App, key: &str, detail: Result<backend::detail::GameDetail, S
                 description: p.description.as_str().into(),
                 spoken: format!("Open the download page for {}", p.title).into(),
                 index: i as i32,
+                official: p.official,
             })
-            .collect()
-    };
-    a.set_g_official(link_pairs(patches(true)));
-    a.set_g_community(link_pairs(patches(false)));
+            .collect(),
+    ));
     a.set_g_sources(link_pairs(
         d.sources
             .iter()

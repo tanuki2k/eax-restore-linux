@@ -27,9 +27,10 @@
       "compatibility": "unknown",
       "patches": [
         {
-          "title": " Patch v1.01",
+          "title": "Patch v1.01",
           "url": "https://community.pcgamingwiki.com/files/file/1075-beyond-good-evil-patch/",
-          "description": "Official Patch for Beyond Good & Evil."
+          "description": "Official Patch for Beyond Good & Evil.",
+          "official": true
         }
       ]
     }

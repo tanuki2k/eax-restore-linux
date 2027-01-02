@@ -521,8 +521,6 @@ pub fn draw(a: &App) {
         p.set_delisted(crate::delisted_line(d).into());
         p.set_notes(d.notes.as_str().into());
         p.set_no_notes(format!("No notes for {} yet.", d.name).into());
-        p.set_has_official(d.patches.iter().any(|x| x.official));
-        p.set_has_community(d.patches.iter().any(|x| !x.official));
         p.set_patches(model(
             d.patches
                 .iter()

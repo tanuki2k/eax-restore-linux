@@ -134,6 +134,7 @@ export struct LinkCard {
     description: string,
     spoken: string,
     index: int,
+    official: bool,
 }
 export struct LinkPair {
     a: LinkCard,
@@ -150,9 +151,32 @@ component LinkBox inherits Panel {
     horizontal-stretch: 1;
     preferred-width: 0;
     min-width: 0;
-    Body {
-        text: root.card.title;
-        font-weight: 500;
+    HorizontalLayout {
+        spacing: 10px;
+        Body {
+            horizontal-stretch: 1;
+            text: root.card.title;
+            font-weight: 500;
+        }
+        if root.card.official: VerticalLayout {
+            alignment: start;
+            Rectangle {
+                height: 22px;
+                width: tag.preferred-width + 18px;
+                border-radius: 11px;
+                border-width: 1px;
+                border-color: Theme.brass-line;
+                background: Theme.brass-bg;
+                tag := Text {
+                    text: "Official";
+                    color: Theme.warn;
+                    font-size: 12px;
+                    font-weight: 500;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
     }
     if root.card.description != "": Body {
         color: Theme.mute;
@@ -358,8 +382,7 @@ export component ProfilePage inherits Rectangle {
     in property <string> delisted;
     in property <string> notes;
     in property <string> no-notes;
-    in property <[LinkPair]> official;
-    in property <[LinkPair]> community;
+    in property <[LinkPair]> patches;
     in property <[LinkPair]> sources;
     in property <bool> box-shown;
     in property <int> box-tone;
@@ -572,7 +595,7 @@ export component ProfilePage inherits Rectangle {
                         heading: root.known-heading;
                         problem: root.known-problem;
                         fix: root.known-fix;
-                        link: root.rating == 2 && root.community.length > 0 ? "See the community patches" : "";
+                        link: root.rating == 2 && root.patches.length > 0 ? "See the patches" : "";
                         link-clicked => {
                             root.active = "patches";
                         }
@@ -639,49 +662,18 @@ export component ProfilePage inherits Rectangle {
                         root.edits-open = true;
                     }
                 }
-                if root.active == "patches" && root.official.length > 0: IconHeading {
-                    icon: "M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5";
-                    Title {
-                        text: "Official patches";
-                        vertical-alignment: center;
-                    }
-                }
-                if root.active == "patches" && root.official.length > 0: VerticalLayout {
-                    // Under its heading's words, when it has a heading.
-                    padding-left: 24px;
-                    LinkGrid {
-                        pairs: root.official;
-                        link: "Open download page";
-                        clicked(i) => {
-                            root.patch-clicked(i);
-                        }
-                    }
-                }
-                // Community patches on their own need no heading: the line says whose they are.
-                if root.active == "patches" && root.community.length > 0 && root.official.length > 0: IconHeading {
-                    icon: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3.5 2.8 3.5 5.5";
-                    Title {
-                        text: "Community patches";
-                        vertical-alignment: center;
-                    }
-                }
-                if root.active == "patches" && root.community.length > 0: VerticalLayout {
-                    padding-left: root.official.length > 0 ? 24px : 0px;
+                if root.active == "patches" && root.patches.length > 0: VerticalLayout {
                     padding-bottom: 12px;
                     Body {
                         color: Theme.mute;
-                        text: "Made by the community. You download and install these yourself.";
+                        text: "You download and install these yourself.";
                     }
                 }
-                if root.active == "patches" && root.community.length > 0: VerticalLayout {
-                    // Under its heading's words, when it has a heading.
-                    padding-left: root.official.length > 0 ? 24px : 0px;
-                    LinkGrid {
-                        pairs: root.community;
-                        link: "Open download page";
-                        clicked(i) => {
-                            root.patch-clicked(i);
-                        }
+                if root.active == "patches" && root.patches.length > 0: LinkGrid {
+                    pairs: root.patches;
+                    link: "Open download page";
+                    clicked(i) => {
+                        root.patch-clicked(i);
                     }
                 }
                 if root.active == "sources": LinkGrid {

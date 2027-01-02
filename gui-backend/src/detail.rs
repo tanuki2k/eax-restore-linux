@@ -18,10 +18,9 @@ pub struct PatchInfo {
     pub title: String,
     pub description: String,
     pub url: String,
-    /// The version an official patch brings the game to; empty for a community one.
+    /// The version it brings the game to; often empty.
     pub version: String,
-    /// The publisher's own update, which a non-store copy lists apart from the
-    /// community patches.
+    /// The publisher's own patch rather than the community's.
     pub official: bool,
 }
 
@@ -247,25 +246,23 @@ pub fn detail(e: &Entry) -> GameDetail {
             .unwrap_or_default(),
         delisted: store.is_some_and(|s| s.delisted),
         store_details: store.map(|s| s.store_details.clone()).unwrap_or_default(),
-        patches: store
-            .into_iter()
-            .flat_map(|s| s.official_patches.iter())
-            .map(|p| PatchInfo {
-                title: p.title.clone(),
-                description: String::new(),
-                url: p.url.clone(),
-                version: p.version.clone(),
-                official: true,
-            })
-            .chain(g.patches(shown).iter().map(|p| PatchInfo {
-                title: p.title.clone(),
-                description: p.description.clone(),
-                url: p.url.clone(),
-                version: String::new(),
-                official: false,
-            }))
-            .filter(|p| !p.url.is_empty())
-            .collect(),
+        patches: {
+            let mut all: Vec<PatchInfo> = g
+                .patches(shown)
+                .iter()
+                .filter(|p| !p.url.is_empty())
+                .map(|p| PatchInfo {
+                    title: p.title.clone(),
+                    description: p.description.clone(),
+                    url: p.url.clone(),
+                    version: p.version.clone(),
+                    official: p.official,
+                })
+                .collect();
+            // Official ones first: the community's often need them.
+            all.sort_by_key(|p| !p.official);
+            all
+        },
         problem: g.problem(shown).to_string(),
         // The page isn't tied to one copy, so no launcher: the store's default steps.
         fix: match g.rollback_version(shown) {
@@ -322,8 +319,9 @@ mod tests {
           "steam":{"id":6910,"store_details":"Steam copy.",
             "patch_list":[{"title":"1.112fm","description":"Fixes the Steam build.","url":"https://example.org/f"}]},
           "gog":{"id":1207658,"problem":"GOG-only problem.","delisted":true,"api":"openal"}},
-        "non_store":{"compatibility":"verified","patch_list":[],
-          "official_patches":[{"title":"Patch 1.1","version":"1.1.1.0","url":"https://example.org/o"}]},
+        "non_store":{"compatibility":"verified","patch_list":[
+          {"title":"Level fix","url":"https://example.org/l"},
+          {"title":"Patch 1.1","version":"1.1.1.0","official":true,"url":"https://example.org/o"}]},
         "install":{"tweaks":["directmusic"],"alsoft_ini":{"reverb":{"boost":"6"}}},
         "game_config":{
           "files":{"a.ini":{"format":"ini","locations":["game_exe:a.ini"]}},
@@ -365,12 +363,12 @@ mod tests {
     }
 
     #[test]
-    fn a_non_store_copy_shows_its_official_patches_and_not_the_games_community_list() {
+    fn a_non_store_copy_shows_its_own_list_with_the_official_patch_first() {
         let d = detail(&entry(Some(StoreKind::NonStore)));
         assert_eq!(d.store.as_deref(), Some("non_store"));
         assert_eq!(d.store_id, "", "a non-store copy has no ID to show");
-        assert_eq!(d.patches.len(), 1, "its empty list hides the game's");
-        assert!(d.patches[0].official);
+        assert_eq!(d.patches.len(), 2, "its own list, not the game's");
+        assert!(d.patches[0].official && !d.patches[1].official);
         assert_eq!(d.patches[0].version, "1.1.1.0");
     }
 

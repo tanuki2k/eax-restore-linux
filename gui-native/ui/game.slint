@@ -1348,10 +1348,8 @@ export component AboutCard inherits Card {
     in property <string> notes;
     in property <string> no-notes;
     in property <[GamePatch]> patches;
-    in property <bool> has-official;
-    in property <bool> has-community;
     callback patch-clicked(int);
-    property <bool> about-empty: root.description == "" && root.store-details == "" && root.notes == "" && !root.has-official && !root.has-community;
+    property <bool> about-empty: root.description == "" && root.store-details == "" && root.notes == "" && root.patches.length == 0;
     VerticalLayout {
         spacing: 4px;
         Text {
@@ -1396,54 +1394,29 @@ export component AboutCard inherits Card {
                 wrap: word-wrap;
             }
         }
-        if root.has-official: Kv {
+        if root.patches.length > 0: Kv {
             first: root.description == "" && root.store-details == "";
-            label: "Official patches";
-            icon: "M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5";
+            label: "Patches";
+            icon: "M12 4v11M7 11l5 5 5-5M5 20h14";
             for p[i] in root.patches: VerticalLayout {
-                if p.official: VerticalLayout {
-                    spacing: 2px;
-                    LinkText {
-                        arrow: true;
-                        text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
-                        clicked => {
-                            root.patch-clicked(i);
-                        }
-                    }
-                    if p.description != "": Text {
-                        text: p.description;
-                        color: Theme.text;
-                        font-size: 14px;
-                        wrap: word-wrap;
+                spacing: 2px;
+                LinkText {
+                    arrow: true;
+                    text: p.title + (p.official ? (p.version != "" ? " (official, version " + p.version + ")" : " (official)") : p.version != "" ? " (version " + p.version + ")" : "");
+                    clicked => {
+                        root.patch-clicked(i);
                     }
                 }
-            }
-        }
-        if root.has-community: Kv {
-            first: root.description == "" && root.store-details == "" && !root.has-official;
-            label: "Community patches";
-            icon: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3.5 2.8 3.5 5.5";
-            for p[i] in root.patches: VerticalLayout {
-                if !p.official: VerticalLayout {
-                    spacing: 2px;
-                    LinkText {
-                        arrow: true;
-                        text: p.title + (p.version != "" ? " (version " + p.version + ")" : "");
-                        clicked => {
-                            root.patch-clicked(i);
-                        }
-                    }
-                    if p.description != "": Text {
-                        text: p.description;
-                        color: Theme.text;
-                        font-size: 14px;
-                        wrap: word-wrap;
-                    }
+                if p.description != "": Text {
+                    text: p.description;
+                    color: Theme.text;
+                    font-size: 14px;
+                    wrap: word-wrap;
                 }
             }
         }
         if root.notes != "": Kv {
-            first: root.description == "" && root.store-details == "" && !root.has-official && !root.has-community;
+            first: root.description == "" && root.store-details == "" && root.patches.length == 0;
             label: "Notes";
             icon: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3";
             Text {

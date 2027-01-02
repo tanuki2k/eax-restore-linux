@@ -39,7 +39,7 @@ Your changes here don't touch your installed games unless you turn on **Use my p
 | Rebuild database | Regenerates `game-database.json` from the game files |
 | Send changes | Sends your changed profiles to the project |
 
-The icons under a card stand for audio settings, optional settings, community patches, rollback steps and how the game is found (its program file or marker files). A number counts the entries, and amber means some aren't verified yet. An orange frame means the profile has changed since the database was last built, or isn't in it yet.
+The icons under a card stand for audio settings, optional settings, patches, rollback steps and how the game is found (its program file or marker files). A number counts the entries, and amber means some aren't verified yet. An orange frame means the profile has changed since the database was last built, or isn't in it yet.
 
 The list view adds columns for settings, unverified settings, rating, last edit, creation date and tags. Click a column heading to sort by it.
 
@@ -116,7 +116,7 @@ Switch between **Steam**, **GOG** and **Sideloaded** at the top. Add a store the
 | Getting an EAX build back | For games where an update removed EAX: a beta branch or older version, the steps to roll back, and build IDs that still support EAX |
 | Rarely needed | Extra program folders, other Steam apps that run the game, and how the ID was checked |
 
-The **Sideloaded** tab is for a copy no store sold. Name files only this game has, so the app can recognise it, and list any official patches it needs.
+The **Sideloaded** tab is for a copy no store sold. Name files only this game has, so the app can recognise it.
 
 ### Compatibility
 
@@ -155,7 +155,9 @@ Turn **Verified in the game** on only once you've seen the change work. Until th
 
 ![The Patches tab](https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/main/docs/images/profile-editor/editor-patches.png)
 
-Community patches and mods worth trying, each with a name, address and short description. The **Every copy** list applies to all copies. A store can have its own list, which replaces it, or show none.
+Patches and mods worth trying, each with a name, address and short description. The **Every copy** list applies to all copies. A store can have its own list, which replaces it, or show none.
+
+On the **Sideloaded** list, turn on **Official** for the publisher's own patches and add the version they bring the game to. Each other patch has a **Move or copy…** menu for putting it on another list. A store that was using the Every copy list gets its own copy of that list first.
 
 ## The preview panel
 

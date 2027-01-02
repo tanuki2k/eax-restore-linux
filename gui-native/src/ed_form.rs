@@ -744,10 +744,53 @@ pub fn patch_value(title: &str, url: &str, description: &str) -> Value {
 pub fn blank_item(path: &[String]) -> Value {
     if path.last().is_some_and(|k| k == "patches") {
         patch_value("", "", "")
-    } else if path.last().is_some_and(|k| k == "official_patches") {
-        official_value("", "", "")
     } else {
         Value::String(String::new())
+    }
+}
+
+/// Sets one key of a patch and leaves the rest. An empty or false optional key is dropped.
+pub fn set_patch_key(item: &mut Value, key: &str, value: Value) {
+    let Some(o) = item.as_object_mut() else {
+        return;
+    };
+    let empty = value == Value::Bool(false) || value.as_str() == Some("");
+    if empty && !matches!(key, "title" | "url") {
+        o.shift_remove(key);
+    } else {
+        o.insert(key.into(), value);
+    }
+}
+
+/// Moves or copies the patch at `path` to the list of `to` ("game" or a store). A store still using the
+/// game's list gets its own copy first, so what it shows doesn't vanish. A list never gets the same name
+/// and address twice.
+pub fn send_patch(game: &mut Value, path: &[String], to: &str, moving: bool) {
+    let Some(item) = get_at(game, path).cloned() else {
+        return;
+    };
+    let list = match to {
+        "game" => path_of(&["patches"]),
+        store => path_of(&["stores", store, "patches"]),
+    };
+    if path[..path.len() - 1] == list[..] {
+        return;
+    }
+    let mut items = get_at(game, &list)
+        .or_else(|| get_at(game, &path_of(&["patches"])))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let same = |p: &Value| {
+        let (a, b) = (patch_parts(p), patch_parts(&item));
+        (a.0, a.1) == (b.0, b.1)
+    };
+    if !items.iter().any(same) {
+        items.push(item.clone());
+    }
+    set_at(game, &list, Value::Array(items));
+    if moving {
+        remove_at(game, path);
     }
 }
 
@@ -1275,15 +1318,6 @@ pub fn stores_rows(v: &View) -> Vec<Row> {
     }
     if store != "non_store" {
         rows.extend(rollback_rows(v, store));
-    } else {
-        rows.push(heading(
-            "Official patches",
-            "The publisher's own updates that a sideloaded copy needs. The profile lists each with its version and where to get it.",
-        ));
-        rows.extend(official_rows(
-            v,
-            &["stores", "non_store", "official_patches"],
-        ));
     }
     rows.extend(rare_rows(v, store));
     rows
@@ -1524,6 +1558,21 @@ fn rare_rows(v: &View, store: &str) -> Vec<Row> {
 
 /// The patches in the list at `list`, each a row, then the link that adds one.
 fn patch_rows(v: &View, list: &[&str]) -> Vec<Row> {
+    // The lists a patch here can go to: every other list the game has room for.
+    let here = match list {
+        ["stores", store, _] => store,
+        _ => "game",
+    };
+    let targets: Vec<(&str, &str)> = [("game", "Every copy")]
+        .into_iter()
+        .chain(
+            ["steam", "gog", "non_store"]
+                .into_iter()
+                .filter(|s| get_at(v.game, &path_of(&["stores", s])).is_some())
+                .map(|s| (s, store_name(s))),
+        )
+        .filter(|(id, _)| *id != here)
+        .collect();
     let items = get_at(v.game, &path_of(list))
         .and_then(Value::as_array)
         .cloned()
@@ -1535,7 +1584,7 @@ fn patch_rows(v: &View, list: &[&str]) -> Vec<Row> {
         at.push(i.to_string());
         let mut r = Row::new(Kind::Patch);
         r.path = pointer(&at);
-        r.error = ["", "url", "title", "description"]
+        r.error = ["", "url", "title", "description", "version", "official"]
             .iter()
             .map(|k| {
                 let mut p = at.clone();
@@ -1554,6 +1603,38 @@ fn patch_rows(v: &View, list: &[&str]) -> Vec<Row> {
         r.value = title;
         r.value2 = url;
         r.value3 = description;
+        let official = item.get("official") == Some(&Value::Bool(true));
+        // Only a copy from outside a store can need the publisher's patches.
+        if here == "non_store" {
+            r.cols = 7;
+            r.help = if official { "on".into() } else { String::new() };
+            r.hint = item
+                .get("version")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .into();
+        }
+        // An official patch can't go to a store's list, so it stays where it is.
+        if !official && !targets.is_empty() {
+            let choice = |id: String, title: String| Opt {
+                id,
+                title,
+                help: String::new(),
+                on: false,
+                icon: -1,
+                dot: 0,
+            };
+            r.options =
+                std::iter::once(choice(String::new(), "Move or copy…".into()))
+                    .chain([("move", "Move"), ("copy", "Copy")].into_iter().flat_map(
+                        |(act, word)| {
+                            targets.iter().map(move |(id, name)| {
+                                choice(format!("{act}:{id}"), format!("{word} to {name}"))
+                            })
+                        },
+                    ))
+                    .collect();
+        }
         r.edited = differs(v.game, v.saved, &at);
         r.index = i as i32;
         r.last = i + 1 == items.len();
@@ -1561,7 +1642,7 @@ fn patch_rows(v: &View, list: &[&str]) -> Vec<Row> {
     }
     if items.is_empty() {
         rows.push(note(
-            "No patches yet. Add a fix or mod that's worth trying with this game.",
+            "No patches yet. Add a patch or mod that's worth trying with this game.",
         ));
     }
     let mut add = Row::new(Kind::Add);
@@ -1569,62 +1650,6 @@ fn patch_rows(v: &View, list: &[&str]) -> Vec<Row> {
     add.label = "+ Add a patch".into();
     rows.push(add);
     rows
-}
-
-/// The publisher's own updates a sideloaded copy needs: each with a name, a version and an address.
-fn official_rows(v: &View, list: &[&str]) -> Vec<Row> {
-    let items = get_at(v.game, &path_of(list))
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let mut rows = vec![];
-    for (i, item) in items.iter().enumerate() {
-        let (title, version, url) = official_parts(item);
-        let mut at = path_of(list);
-        at.push(i.to_string());
-        let mut r = Row::new(Kind::Patch);
-        r.cols = 7;
-        r.path = pointer(&at);
-        r.error = ["", "url", "title", "version"]
-            .iter()
-            .map(|k| {
-                let mut p = at.clone();
-                if !k.is_empty() {
-                    p.push((*k).into());
-                }
-                error_for(v.errors, &pointer(&p))
-            })
-            .filter(|e| !e.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ");
-        if r.error.is_empty() && !url.is_empty() && !is_url(&url) {
-            r.error =
-                "Enter a web address that starts with http:// or https://, without spaces.".into();
-        }
-        r.value = title;
-        r.value2 = url;
-        r.value3 = version;
-        r.edited = differs(v.game, v.saved, &at);
-        r.index = i as i32;
-        r.last = i + 1 == items.len();
-        rows.push(r);
-    }
-    let mut add = Row::new(Kind::Add);
-    add.path = pointer(&path_of(list));
-    add.label = "+ Add an official patch".into();
-    rows.push(add);
-    rows
-}
-
-/// An official patch's name, version and address.
-pub fn official_parts(v: &Value) -> (String, String, String) {
-    let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-    (s("title"), s("version"), s("url"))
-}
-
-/// An official patch from its three boxes.
-pub fn official_value(title: &str, version: &str, url: &str) -> Value {
-    serde_json::json!({ "title": title, "version": version, "url": url })
 }
 
 /// The Patches tab: the game's own list, and a store's list that replaces it for that store.
@@ -1680,8 +1705,8 @@ pub fn patches_rows(v: &View) -> Vec<Row> {
     }
     if pick == "game" {
         rows.push(heading(
-            "Community patches",
-            "Fixes and mods worth trying with this game. Every copy gets this list, including sideloaded ones, unless its store has a list of its own.",
+            "Patches",
+            "Patches and mods worth trying with this game. Every copy gets this list, including sideloaded ones, unless its store has a list of its own.",
         ));
         rows.extend(patch_rows(v, &["patches"]));
         return rows;
@@ -1689,7 +1714,11 @@ pub fn patches_rows(v: &View) -> Vec<Row> {
     let name = store_name(pick);
     rows.push(heading(
         &format!("Patches for {name}"),
-        &format!("Only {name} gets this list. It replaces the Every copy list for {name}."),
+        &if pick == "non_store" {
+            format!("Only {name} gets this list. It replaces the Every copy list for {name}. Turn on Official for the publisher's own patches.")
+        } else {
+            format!("Only {name} gets this list. It replaces the Every copy list for {name}.")
+        },
     ));
     let key = ["stores", pick, "patches"];
     let own_list = get_at(v.game, &path_of(&key)).is_some_and(Value::is_array);
@@ -1713,7 +1742,7 @@ pub fn patches_rows(v: &View) -> Vec<Row> {
             .unwrap_or_default();
         let mut r = Row::new(Kind::Inherit);
         r.path = pointer(&path_of(&key));
-        r.label = "Community patches".into();
+        r.label = "Patches".into();
         r.hint = format!(
             "Same as Every copy: {}",
             if titles.is_empty() {
@@ -4084,21 +4113,35 @@ mod tests {
     }
 
     #[test]
-    fn an_official_patch_has_a_name_a_version_and_an_address() {
-        let path = path_of(&["stores", "non_store", "official_patches"]);
+    fn moving_a_patch_seeds_a_store_and_never_doubles_it() {
+        let a = serde_json::json!({"title": "A", "url": "https://example.com/a"});
+        let b = serde_json::json!({"title": "B", "url": "https://example.com/b"});
+        let mut game = serde_json::json!({"patches": [a, b], "stores": {"steam": {}, "gog": {}}});
+        // Copying to a store that used the game's list keeps that list and adds nothing twice.
+        send_patch(&mut game, &path_of(&["patches", "0"]), "steam", false);
         assert_eq!(
-            blank_item(&path),
-            json!({"title": "", "version": "", "url": ""})
+            game["stores"]["steam"]["patches"],
+            serde_json::json!([a, b])
         );
-        let item = official_value("Patch 1.3", "1.3", "https://example.com/p");
+        // Moving to another leaves it there once, and takes it from where it was.
+        send_patch(&mut game, &path_of(&["patches", "0"]), "gog", true);
+        assert_eq!(game["stores"]["gog"]["patches"], serde_json::json!([a, b]));
+        assert_eq!(game["patches"], serde_json::json!([b]));
+    }
+
+    #[test]
+    fn a_patch_keeps_its_other_keys_when_one_is_edited() {
+        let mut item = patch_value("A", "https://example.com/a", "");
+        set_patch_key(&mut item, "official", Value::Bool(true));
+        set_patch_key(&mut item, "version", "1.1".into());
+        set_patch_key(&mut item, "title", "B".into());
         assert_eq!(
-            official_parts(&item),
-            (
-                "Patch 1.3".into(),
-                "1.3".into(),
-                "https://example.com/p".into()
-            )
+            item,
+            serde_json::json!({"title": "B", "url": "https://example.com/a", "official": true, "version": "1.1"})
         );
+        set_patch_key(&mut item, "official", Value::Bool(false));
+        set_patch_key(&mut item, "version", "".into());
+        assert_eq!(item, patch_value("B", "https://example.com/a", ""));
     }
 
     #[test]

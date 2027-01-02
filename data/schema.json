@@ -182,7 +182,7 @@
       }
     },
     "patches": {
-      "description": "Community patches and mods worth knowing about for this game, shown under \"Suggested community patches\". Each has a name, a web address and, if it helps, a sentence on what it does. A store's own patches list replaces this one for that store, and an empty one hides it.",
+      "description": "Patches and mods worth knowing about for this game, shown under \"Patches\". Each has a name, a web address and, if it helps, a sentence on what it does. A store's own patches list replaces this one for that store, and an empty one hides it.",
       "$ref": "#/$defs/patches"
     },
     "notes": {
@@ -203,6 +203,23 @@
           "title": { "type": "string", "minLength": 1, "maxLength": 80, "description": "The patch's name, as its own page calls it." },
           "description": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^[^\\n]+$", "description": "What it does for users, in a sentence or two." },
           "url": { "type": "string", "pattern": "^https?://[^\\s]+(?!\\n)$", "description": "The page to get it from." }
+        }
+      }
+    },
+    "sideloaded_patches": {
+      "description": "Patches for a copy that didn't come from a store. Only these can be official: a store keeps its own build patched.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["title", "url"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "$ref": "#/$defs/patches/items/properties/title" },
+          "description": { "$ref": "#/$defs/patches/items/properties/description" },
+          "url": { "$ref": "#/$defs/patches/items/properties/url" },
+          "version": { "type": "string", "minLength": 1, "maxLength": 40, "description": "The version it brings the game to, e.g. 1.1.1.0." },
+          "official": { "type": "boolean", "default": false, "description": "Released by the publisher or developer." }
         }
       }
     },
@@ -291,7 +308,7 @@
         "compatibility": { "$ref": "#/$defs/compatibility", "description": "Set only when this store's copy rates differently from the game's compatibility, for example when only one store's copy was verified." },
         "problem": { "type": "string", "maxLength": 300, "description": "This store's own problem text, shown in place of eax.problem for this store. Set it with a store compatibility of playable or unsupported when the problem differs." },
         "store_details": { "type": "string", "maxLength": 300, "description": "What's different about this store's listing.\nDon't mention an Enhanced Edition, remaster or remake of a game that isn't one, unless the store sells them together. Then name every game in it." },
-        "patches": { "$ref": "#/$defs/patches", "description": "This store's own community patches, shown in place of the game's patches for this store. Set it when the stores' builds need different patches. An empty list hides the game's patches for this store." }
+        "patches": { "$ref": "#/$defs/patches", "description": "This store's own patches, shown in place of the game's patches for this store. Set it when the stores' builds need different patches. An empty list hides the game's patches for this store." }
       }
     },
     "non_store": {
@@ -304,22 +321,7 @@
         "compatibility": { "enum": ["unknown", "verified", "playable", "unsupported"], "x-labels": {"unknown": ["Unknown", "Nobody has verified it yet."], "verified": ["Verified", "Verified on a real install. EAX works."], "playable": ["Playable", "Works, but something sounds wrong with EAX on."], "unsupported": ["Unsupported", "EAX can't be restored, so users can't install."]}, "description": "Set only when a non-store copy rates differently from the game's compatibility. \"unknown\": nobody has verified such a copy, even if the game is rated." },
         "problem": { "$ref": "#/$defs/store/properties/problem" },
         "store_details": { "type": "string", "maxLength": 300, "description": "What's different about this copy: which release it is, or where a community build comes from." },
-        "patches": { "$ref": "#/$defs/patches", "description": "Community patches shown only for non-store copies, in place of the game's patches. An empty list hides the game's patches." },
-        "official_patches": {
-          "description": "The publisher's own updates a disc copy needs to reach the current build, shown under Official patches. A store keeps its own build patched, so only non-store copies have them.",
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "object",
-            "required": ["title", "version", "url"],
-            "additionalProperties": false,
-            "properties": {
-              "title": { "type": "string", "minLength": 1, "maxLength": 80, "description": "The patch's name, as its own page calls it." },
-              "version": { "type": "string", "minLength": 1, "maxLength": 40, "description": "The version it brings the game to, e.g. 1.1.1.0." },
-              "url": { "type": "string", "pattern": "^https?://[^\\s]+(?!\\n)$", "description": "The page to get it from." }
-            }
-          }
-        }
+        "patches": { "$ref": "#/$defs/sideloaded_patches", "description": "Patches shown only for non-store copies, in place of the game's patches. An empty list hides the game's patches." }
       }
     },
     "name_part": {

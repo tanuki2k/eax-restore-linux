@@ -59,7 +59,7 @@ pub struct Game {
     pub(crate) tested: bool,
     #[serde(default)]
     pub notes: String,
-    /// Community patches worth knowing about, for every copy of the game
+    /// Patches worth knowing about, for every copy of the game
     /// that has no list of its own; see [`Game::patches`].
     #[serde(default)]
     pub patches: Vec<Patch>,
@@ -92,13 +92,10 @@ pub struct Store {
     pub id_source: Option<String>,
     #[serde(default)]
     pub store_details: String,
-    /// This store's own community patches as the build writes them: present
+    /// This store's own patches as the build writes them: present
     /// when the store has a list of its own (an empty one hides the game's),
     /// absent when it takes the game's.
     pub patch_list: Option<Vec<Patch>>,
-    /// The publisher's own updates for a non-store copy.
-    #[serde(default)]
-    pub official_patches: Vec<OfficialPatch>,
     /// This store's own audio API, when it differs from the game's.
     pub api: Option<String>,
     /// More exe folders that need the same files (`game_root:` for one
@@ -269,7 +266,7 @@ impl Game {
             .unwrap_or(&self.eax.problem)
     }
 
-    /// This store's own community patches when it has a list (an empty one
+    /// This store's own patches when it has a list (an empty one
     /// hides the game's), else the game's.
     pub fn patches(&self, store: Option<&str>) -> &[Patch] {
         self.store(store)
@@ -334,21 +331,19 @@ impl Game {
     }
 }
 
-/// A community patch or mod, with the page to get it from.
+/// A patch or mod, with the page to get it from.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Patch {
     pub title: String,
     #[serde(default)]
     pub description: String,
     pub url: String,
-}
-
-/// A publisher's update a disc copy needs, with the page to get it from.
-#[derive(Debug, Clone, Deserialize)]
-pub struct OfficialPatch {
-    pub title: String,
+    /// The version it brings the game to, when that's worth saying.
+    #[serde(default)]
     pub version: String,
-    pub url: String,
+    /// The publisher's own patch. Only a non-store copy's list marks them.
+    #[serde(default)]
+    pub official: bool,
 }
 
 /// A page behind the entry's claims: a bare address, or a titled one.
@@ -545,18 +540,15 @@ mod tests {
         let db = Database::parse(
             r#"{"games":[
             {"id":"a","name":"A","compatibility":"unsupported","stores":{"steam":{"id":1,"compatibility":"unsupported"}},
-             "non_store":{"compatibility":"verified","official_patches":[{"title":"P","version":"1.1","url":"https://example.org/p"}]}},
+             "non_store":{"compatibility":"verified","patches":"","patch_list":[{"title":"P","version":"1.1","official":true,"url":"https://example.org/p"}]}},
             {"id":"b","name":"B","compatibility":"verified","stores":{"steam":{"id":2,"compatibility":"verified"}}}]}"#,
         )
         .unwrap();
         assert_eq!(db.games[0].compat(Some("non_store")), Compat::Verified);
         assert_eq!(db.games[0].compat(Some("steam")), Compat::Unsupported);
         assert_eq!(db.games[1].compat(Some("non_store")), Compat::Unknown);
-        let p = &db.games[0]
-            .store(Some("non_store"))
-            .unwrap()
-            .official_patches;
-        assert_eq!((p[0].title.as_str(), p[0].version.as_str()), ("P", "1.1"));
+        let p = db.games[0].patches(Some("non_store"));
+        assert_eq!((p[0].official, p[0].version.as_str()), (true, "1.1"));
         assert!(db.games[0]
             .store_list()
             .iter()

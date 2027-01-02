@@ -2715,8 +2715,7 @@ export component App inherits Window {
     in-out property <string> g-delisted;
     in-out property <string> g-notes;
     in-out property <string> g-no-notes;
-    in-out property <[LinkPair]> g-official;
-    in-out property <[LinkPair]> g-community;
+    in-out property <[LinkPair]> g-patches;
     in-out property <[LinkPair]> g-sources;
     callback g-patch-clicked(int);
     in property <string> g-box-launch;
@@ -4092,8 +4091,7 @@ export component App inherits Window {
                             delisted: root.g-delisted;
                             notes: root.g-notes;
                             no-notes: root.g-no-notes;
-                            official: root.g-official;
-                            community: root.g-community;
+                            patches: root.g-patches;
                             sources: root.g-sources;
                             box-shown: root.g-box-shown;
                             box-tone: root.g-box-tone;

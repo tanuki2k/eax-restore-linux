@@ -1264,20 +1264,55 @@ component FormRowView inherits Rectangle {
                 VerticalLayout {
                     spacing: 4px;
                     Text {
-                        text: root.r.cols == 7 ? "Version" : "What it does (optional)";
+                        text: "What it does (optional)";
                         color: Theme.mute;
                         font-size: 12.5px;
                     }
-                    if root.r.cols != 7: TextArea {
+                    TextArea {
                         text: root.r.value3;
                         edited(t) => {
                             root.text3-edited(root.r.path, t);
                         }
                     }
+                }
+                // cols 7 is a patch on a list that can hold the publisher's own.
+                if root.r.cols == 7 || root.r.names.length > 0: HorizontalLayout {
+                    spacing: 8px;
+                    if root.r.cols == 7: VerticalLayout {
+                        alignment: center;
+                        Toggle {
+                            label: "Official";
+                            checked: root.r.help != "";
+                            toggled => {
+                                root.choose(root.r.path, "official");
+                            }
+                        }
+                    }
+                    if root.r.cols == 7: Text {
+                        text: "Official";
+                        color: Theme.text;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                    }
                     if root.r.cols == 7: TextField {
-                        text: root.r.value3;
+                        width: 200px;
+                        placeholder: "Version (optional)";
+                        text: root.r.hint;
                         edited(t) => {
-                            root.text3-edited(root.r.path, t);
+                            root.text-edited(root.r.path + "/version", t);
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    if root.r.names.length > 0: Select {
+                        width: 220px;
+                        options: root.r.names;
+                        selected: 0;
+                        picked(i) => {
+                            if (i > 0) {
+                                root.choose(root.r.path, root.r.options[i].id);
+                            }
                         }
                     }
                 }

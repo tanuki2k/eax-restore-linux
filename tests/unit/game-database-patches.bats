@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Community patches: a list per game, with a store's own list replacing it.
+# Patches: a list per game, with a store's own list replacing it.
 
 load ../helpers
 
@@ -19,11 +19,11 @@ setup() {
 # Colours and the terminal-link escapes (OSC 8) removed.
 plain() { sed -e 's/\x1b\[[0-9;]*m//g' -e 's/\x1b]8;;[^\x07]*\x07//g' <<< "$1"; }
 
-@test "game_patch_records gives title, description and address for each patch" {
+@test "game_patch_records gives title, description, address, version and who made each patch" {
     run game_patch_records 424242 steam
     [ "${#lines[@]}" -eq 2 ]
-    [ "${lines[0]}" == "Alpha Fix"$'\x1f'"Fixes the menus."$'\x1f'"https://example.org/alpha" ]
-    [ "${lines[1]}" == "Beta Mod"$'\x1f'$'\x1f'"https://example.org/beta" ]
+    [ "${lines[0]}" == "Alpha Fix"$'\x1f'"Fixes the menus."$'\x1f'"https://example.org/alpha"$'\x1f'$'\x1f' ]
+    [ "${lines[1]}" == "Beta Mod"$'\x1f'$'\x1f'"https://example.org/beta"$'\x1f'$'\x1f' ]
 }
 
 @test "a store's own patches replace the game's for that store" {
@@ -33,17 +33,17 @@ plain() { sed -e 's/\x1b\[[0-9;]*m//g' -e 's/\x1b]8;;[^\x07]*\x07//g' <<< "$1"; 
     GAME_DATABASE_FILE="$BATS_TEST_TMPDIR/own.json"
     run game_patch_records 424242 steam
     [ "${#lines[@]}" -eq 1 ]
-    [ "$output" == "Steam Only"$'\x1f'$'\x1f'"https://example.org/steam" ]
+    [ "$output" == "Steam Only"$'\x1f'$'\x1f'"https://example.org/steam"$'\x1f'$'\x1f' ]
 }
 
 @test "a non-store copy takes the game's patches" {
     run game_patch_records retail-only non_store
-    [ "$output" == "Retail Fix"$'\x1f'$'\x1f'"https://example.org/retail" ]
+    [ "$output" == "Retail Fix"$'\x1f'$'\x1f'"https://example.org/retail"$'\x1f'$'\x1f' ]
 }
 
 @test "the profile lists each patch as a link with what it does under it" {
     out="$(plain "$(print_game_profile_stores "" steam:424242)")"
-    grep -qx "  Suggested community patches:" <<< "$out"
+    grep -qx "  Patches:" <<< "$out"
     grep -qx "  Alpha Fix" <<< "$out"
     grep -qx "    https://example.org/alpha" <<< "$out"
     grep -qx "  Fixes the menus." <<< "$out"
@@ -56,7 +56,7 @@ plain() { sed -e 's/\x1b\[[0-9;]*m//g' -e 's/\x1b]8;;[^\x07]*\x07//g' <<< "$1"; 
         "$GAME_DATABASE_FILE" > "$BATS_TEST_TMPDIR/none.json"
     GAME_DATABASE_FILE="$BATS_TEST_TMPDIR/none.json"
     out="$(plain "$(print_game_profile_stores "" steam:424242)")"
-    ! grep -q "community patches" <<< "$out"
+    ! grep -q "Patches" <<< "$out"
 }
 
 @test "a store's empty patch list hides the game's list for that store" {
@@ -67,16 +67,16 @@ plain() { sed -e 's/\x1b\[[0-9;]*m//g' -e 's/\x1b]8;;[^\x07]*\x07//g' <<< "$1"; 
     [ -z "$output" ]
 }
 
-@test "official patches give title, version and address, and print as links" {
-    jq '(.games[] | select(.id == "retail-only") | .non_store.official_patches) =
-            [{"title": "Patch 1.1", "version": "1.1.1.0", "url": "https://example.org/official"}]' \
+@test "official patches come first, marked with their version" {
+    jq '(.games[] | select(.id == "retail-only") | .patches) +=
+            [{"title": "Patch 1.1", "version": "1.1.1.0", "official": true, "url": "https://example.org/official"}]' \
         "$GAME_DATABASE_FILE" > "$BATS_TEST_TMPDIR/off.json"
     GAME_DATABASE_FILE="$BATS_TEST_TMPDIR/off.json"
-    run game_official_patch_records retail-only non_store
-    [ "$output" == "Patch 1.1"$'\x1f'"1.1.1.0"$'\x1f'"https://example.org/official" ]
+    run game_patch_records retail-only non_store
+    [ "${lines[0]}" == "Patch 1.1"$'\x1f'$'\x1f'"https://example.org/official"$'\x1f'"1.1.1.0"$'\x1f'"official" ]
     out="$(plain "$(print_game_profile_stores "" non_store:retail-only)")"
-    grep -qx "  Official patches:" <<< "$out"
-    grep -q "Patch 1.1 (version 1.1.1.0)" <<< "$out"
+    grep -qx "  Patches:" <<< "$out"
+    grep -qx "  Patch 1.1 (official, version 1.1.1.0)" <<< "$out"
     grep -qx "    https://example.org/official" <<< "$out"
 }
 

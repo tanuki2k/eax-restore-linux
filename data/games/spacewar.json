@@ -61,16 +61,15 @@
       "store_details": "This is the 2004 retail disc of Spacewar, version 1.0, in a folder with SpacewarTest.exe next to Data and Maps.",
       "patches": [
         {
+          "title": "Patch 1.1",
+          "version": "1.1.0.0",
+          "official": true,
+          "url": "https://example.com/spacewar/patch-1-1"
+        },
+        {
           "title": "Disc copy community patch",
           "description": "A community patch for the disc copy of Spacewar.",
           "url": "https://example.com/spacewar/disc-patch"
-        }
-      ],
-      "official_patches": [
-        {
-          "title": "Patch 1.1",
-          "version": "1.1.0.0",
-          "url": "https://example.com/spacewar/patch-1-1"
         }
       ]
     }

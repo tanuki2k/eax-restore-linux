@@ -9,11 +9,11 @@ Only three things are required: `name`, `stores` and `eax` (with `api`). Steam a
 | Section | Fields | What it holds |
 | --- | --- | --- |
 | [Basics](#basics) | `name`, `description`, `released`, `exe`, `marker_files`, `compatibility` | Who the game is, how to find it, and how well EAX works |
-| [`stores`](#stores) | `id`, `delisted`, `compatibility`, `problem`, `api`, `rollback_steps`, `store_details`, `patches`, `official_patches`, ... | What's specific to the Steam, GOG or sideloaded copy |
+| [`stores`](#stores) | `id`, `delisted`, `compatibility`, `problem`, `api`, `rollback_steps`, `store_details`, `patches`, ... | What's specific to the Steam, GOG or sideloaded copy |
 | [`eax`](#eax) | `api`, `sound_system`, `versions`, `built_in`, `problem`, `fix` | How the game does 3D audio |
 | [`install`](#install) | `tweaks`, `dll_overrides`, `alsoft_ini`, `alsoft_verified` | What the install does differently |
 | [`game_config`](#game_config) | `files`, `audio_settings`, `optional_settings` | Edits to the game's own config files |
-| [`patches`](#patches) | `title`, `description`, `url` | Community patches and mods worth knowing about |
+| [`patches`](#patches) | `title`, `description`, `url` | Patches and mods worth knowing about |
 | [`sources`](#sources) | | Pages that back up the entry's claims |
 | [`notes`](#notes) | | Caveats that fit nowhere else |
 
@@ -85,11 +85,11 @@ The copies of the game that didn't come from a digital store: a disc, or a free 
 
 A game with the block needs `exe`, and one with no Steam or GOG block also needs `marker_files`, since a copy with no store ID is found by its files. Don't make up an ID. A copy of a game that has no `non_store` block shows as Unknown, because nobody has checked it.
 
-The block takes `compatibility`, `problem`, `api`, `store_details`, `patches`, `extra_exe_folders` and `official_patches`, with the same meaning as for a store. It has no `id`, `delisted`, `id_source` or `companion_apps`, and nothing to roll back: no `rollback_steps`, `beta_branch` or `rollback_builds`. Half-Life is an example. Its Steam block is unsupported, and its `non_store` block is verified, for the pre-2013 release.
+The block takes `compatibility`, `problem`, `api`, `store_details`, `patches` and `extra_exe_folders`, with the same meaning as for a store. It has no `id`, `delisted`, `id_source` or `companion_apps`, and nothing to roll back: no `rollback_steps`, `beta_branch` or `rollback_builds`. Half-Life is an example. Its Steam block is unsupported, and its `non_store` block is verified, for the pre-2013 release.
 
-### `stores.non_store.official_patches`
+### `stores.non_store.patches`
 
-The publisher's own updates a disc copy needs to reach the current build. A store keeps its own build patched, so only `non_store` has the field. Each entry is `{ "title": "Patch 1.1.1.0", "version": "1.1.1.0", "url": "https://example.org/patch" }`, and all three are required. The profile lists them under "Official patches" and doesn't check which version is installed. Link the publisher's own page for the patch, never a mirror. Community patches go in [`patches`](#storespatches) instead.
+Works like [`stores.*.patches`](#storespatches), and its entries can take two more fields. Set `"official": true` on the publisher's own patches, such as the updates a disc copy needs to reach the current build, and `version` to the version a patch brings the game to: `{ "title": "Patch 1.1.1.0", "version": "1.1.1.0", "official": true, "url": "https://example.org/patch" }`. A store keeps its own build patched, so only this list allows them. Official patches are shown first and marked as such, and the installed version isn't checked. Link the publisher's own page for an official patch, never a mirror.
 
 ### `stores.*.id`
 
@@ -396,7 +396,7 @@ Optional. Set it to `true` once the setting is verified on a real install, and i
 
 ## `patches`
 
-Community patches and mods worth knowing about, shown under "Suggested community patches:" with a link to each. They apply to every copy that has no list of its own, including a sideloaded copy. A store or sideloaded block whose build needs different patches sets its own [`stores.*.patches`](#storespatches) instead, and an empty one hides this list for that block.
+Patches and mods worth knowing about, shown under "Patches:" with a link to each. They apply to every copy that has no list of its own, including a sideloaded copy. A store or sideloaded block whose build needs different patches sets its own [`stores.*.patches`](#storespatches) instead, and an empty one hides this list for that block. The publisher's own patches can only be marked as official in [`stores.non_store.patches`](#storesnon_storepatches).
 
 Each patch is `{ "title": "TFix", "description": "Bundles the NewDark engine with a range of modern-system fixes.", "url": "https://www.moddb.com/mods/tfix" }`. The `title` and `url` are required. The `description` is optional, one or two sentences on what it does for the user, with no line breaks.
 

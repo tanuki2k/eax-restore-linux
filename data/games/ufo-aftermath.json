@@ -5,6 +5,7 @@
   "released": "2003-10-03",
   "exe": "UFO.exe",
   "marker_files": ["gamedata.vfs", "launcherData.vfs"],
+  "compatibility": "verified",
   "stores": {
     "steam": { "id": 292160 },
     "gog": { "id": 1207658815 },

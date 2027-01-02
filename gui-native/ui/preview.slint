@@ -60,8 +60,6 @@ export global Preview {
     in property <string> notes;
     in property <string> no-notes;
     in property <[GamePatch]> patches;
-    in property <bool> has-official;
-    in property <bool> has-community;
     in property <[GameLink]> sources;
     callback shown-toggled(bool);
     callback store-picked(int);
@@ -235,8 +233,6 @@ export component PreviewPanel inherits Rectangle {
                             notes: Preview.notes;
                             no-notes: Preview.no-notes;
                             patches: Preview.patches;
-                            has-official: Preview.has-official;
-                            has-community: Preview.has-community;
                             patch-clicked(i) => {
                                 Preview.patch-clicked(i);
                             }

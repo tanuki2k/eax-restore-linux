@@ -190,7 +190,7 @@ _db_workdir() {
 
 @test "the schema accepts a non_store block, and refuses an id or rollback field in one" {
     local w="$BATS_TEST_TMPDIR"
-    echo '{"name":"Ok","exe":"o.exe","stores":{"non_store":{"compatibility":"verified","official_patches":[{"title":"Patch","version":"1.1","url":"https://example.org/p"}]}},"eax":{"api":"openal"}}' > "$w/ok.json"
+    echo '{"name":"Ok","exe":"o.exe","stores":{"non_store":{"compatibility":"verified","patches":[{"title":"Patch","version":"1.1","official":true,"url":"https://example.org/p"}]}},"eax":{"api":"openal"}}' > "$w/ok.json"
     echo '{"name":"Bad","exe":"o.exe","stores":{"non_store":{"id":5,"rollback_steps":"x"}},"eax":{"api":"openal"}}' > "$w/bad.json"
     check() { python3 -I - "$REPO_ROOT/data/schema.json" "$1" <<'PY'
 import json, sys

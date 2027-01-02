@@ -942,13 +942,14 @@
       ],
       "non_store": {
         "compatibility": "unknown",
-        "patches": " Patch v1.01: Official Patch for Beyond Good & Evil. (https://community.pcgamingwiki.com/files/file/1075-beyond-good-evil-patch/)",
+        "patches": "Patch v1.01: Official Patch for Beyond Good & Evil. (https://community.pcgamingwiki.com/files/file/1075-beyond-good-evil-patch/)",
         "problem": "Some of the game's reverb settings are outside the range EAX allows, so some areas may sound wrong.",
         "patch_list": [
           {
-            "title": " Patch v1.01",
+            "title": "Patch v1.01",
             "url": "https://community.pcgamingwiki.com/files/file/1075-beyond-good-evil-patch/",
-            "description": "Official Patch for Beyond Good & Evil."
+            "description": "Official Patch for Beyond Good & Evil.",
+            "official": true
           }
         ]
       }
@@ -2867,12 +2868,18 @@
       ],
       "non_store": {
         "compatibility": "unknown",
-        "patches": "Official patch 1.7: The latest official patch for Dungeon Keeper II. Install it before the level fix. (https://keeperklan.com/downloads.php?do=cat&id=6)",
+        "patches": "Patch 1.7: The latest official patch for Dungeon Keeper II. Install it before the level fix. (https://keeperklan.com/downloads.php?do=cat&id=6)\n\nLevel fix for version 1.7: Fixes creatures such as Dark Angels not coming through your portal on many levels. Extract it into the game's folder and overwrite the existing files. (https://community.pcgamingwiki.com/files/file/2099-dungeon-keeper-2-version-17-gog-level-fix/)",
         "patch_list": [
           {
-            "title": "Official patch 1.7",
+            "title": "Patch 1.7",
             "url": "https://keeperklan.com/downloads.php?do=cat&id=6",
-            "description": "The latest official patch for Dungeon Keeper II. Install it before the level fix."
+            "description": "The latest official patch for Dungeon Keeper II. Install it before the level fix.",
+            "official": true
+          },
+          {
+            "title": "Level fix for version 1.7",
+            "url": "https://community.pcgamingwiki.com/files/file/2099-dungeon-keeper-2-version-17-gog-level-fix/",
+            "description": "Fixes creatures such as Dark Angels not coming through your portal on many levels. Extract it into the game's folder and overwrite the existing files."
           }
         ]
       }
@@ -9241,15 +9248,14 @@
           "Bin"
         ],
         "store_details": "This is the 2004 retail disc of Spacewar, version 1.0, in a folder with SpacewarTest.exe next to Data and Maps.",
-        "patches": "Disc copy community patch: A community patch for the disc copy of Spacewar. (https://example.com/spacewar/disc-patch)",
-        "official_patches": [
+        "patches": "Patch 1.1 (https://example.com/spacewar/patch-1-1)\n\nDisc copy community patch: A community patch for the disc copy of Spacewar. (https://example.com/spacewar/disc-patch)",
+        "patch_list": [
           {
             "title": "Patch 1.1",
             "version": "1.1.0.0",
+            "official": true,
             "url": "https://example.com/spacewar/patch-1-1"
-          }
-        ],
-        "patch_list": [
+          },
           {
             "title": "Disc copy community patch",
             "description": "A community patch for the disc copy of Spacewar.",
@@ -9334,20 +9340,23 @@
         }
       ],
       "non_store": {
-        "official_patches": [
+        "patches": "US/EU Retail Patch (https://community.pcgamingwiki.com/files/file/42-star-trek-ds9-the-fallen-useu-retail-patch/)\n\nMini Code Patch (https://community.pcgamingwiki.com/files/file/41-star-trek-ds9-the-fallen-mini-code-patch/)",
+        "compatibility": "playable",
+        "problem": "The game installs only a basic audio driver for its Miles Sound System.",
+        "patch_list": [
           {
             "title": "US/EU Retail Patch",
             "version": "112100",
+            "official": true,
             "url": "https://community.pcgamingwiki.com/files/file/42-star-trek-ds9-the-fallen-useu-retail-patch/"
           },
           {
             "title": "Mini Code Patch",
             "version": "112100",
+            "official": true,
             "url": "https://community.pcgamingwiki.com/files/file/41-star-trek-ds9-the-fallen-mini-code-patch/"
           }
-        ],
-        "compatibility": "playable",
-        "problem": "The game installs only a basic audio driver for its Miles Sound System."
+        ]
       }
     },
     {
@@ -12076,14 +12085,15 @@
         "gamedata.vfs",
         "launcherData.vfs"
       ],
+      "compatibility": "verified",
       "stores": {
         "steam": {
           "id": 292160,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         },
         "gog": {
           "id": 1207658815,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         }
       },
       "eax": {
@@ -12131,8 +12141,7 @@
       ],
       "non_store": {
         "compatibility": "unknown"
-      },
-      "tested": false
+      }
     },
     {
       "id": "ufo-aftershock",
@@ -13373,20 +13382,45 @@
         "Data/DATA.SLF",
         "Levels/LEVELS.SLF"
       ],
+      "compatibility": "verified",
       "stores": {
         "steam": {
           "id": 245450,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         },
         "gog": {
           "id": 1207659230,
-          "compatibility": "unknown"
+          "compatibility": "verified"
         }
       },
       "eax": {
         "api": "directsound3d",
+        "sound_system": "miles",
         "versions": [
           "2.0"
+        ]
+      },
+      "game_config": {
+        "files": {
+          "Wiz8.CFG": {
+            "format": "binary_offset",
+            "locations": [
+              "game_exe:Wiz8.CFG"
+            ]
+          }
+        },
+        "audio_settings": [
+          {
+            "title": "Enable EAX",
+            "reason": "Automatically enables EAX in Wizardry 8's configuration.",
+            "changes": {
+              "Wiz8.CFG": {
+                "104": "0"
+              }
+            },
+            "verified": true,
+            "tested": true
+          }
         ]
       },
       "sources": [
@@ -13401,8 +13435,7 @@
       ],
       "non_store": {
         "compatibility": "unknown"
-      },
-      "tested": false
+      }
     },
     {
       "id": "x-com-enforcer",

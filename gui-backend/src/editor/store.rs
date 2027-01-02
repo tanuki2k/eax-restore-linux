@@ -113,7 +113,7 @@ pub struct Tally {
 pub struct Badges {
     pub audio: Tally,
     pub optional: Tally,
-    /// Community patches (the game's list and each store's own) plus a non-store copy's official ones.
+    /// Patches: the game's list and each store's own.
     pub patches: usize,
     /// Any store has a beta branch, builds or steps to get back to a version with EAX.
     pub rollback: bool,
@@ -149,7 +149,7 @@ fn badges(g: &Value) -> Badges {
     let mut patches = len(g.get("patches"));
     let mut rollback = false;
     for (_, st) in stores.into_iter().flatten() {
-        patches += len(st.get("patches")) + len(st.get("official_patches"));
+        patches += len(st.get("patches"));
         rollback |= truthy(st.get("beta_branch"))
             || len(st.get("rollback_builds")) > 0
             || len(st.get("rollback_steps")) > 0;
@@ -487,7 +487,7 @@ mod tests {
             },
             "stores": {
                 "steam": {"id": 1, "patches": [{"title": "q"}], "beta_branch": "old"},
-                "non_store": {"official_patches": [{"title": "o"}]}
+                "non_store": {"patches": [{"title": "o"}]}
             }
         });
         let b = badges(&g);

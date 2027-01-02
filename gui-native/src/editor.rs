@@ -134,7 +134,7 @@ fn badges(g: &Value, unsupported: bool) -> Vec<Badge> {
         .into_iter()
         .flatten()
     {
-        patches += len(st.get("patches")) + len(st.get("official_patches"));
+        patches += len(st.get("patches"));
         rollback |= truthy(st.get("beta_branch"))
             || len(st.get("rollback_builds")) > 0
             || len(st.get("rollback_steps")) > 0;

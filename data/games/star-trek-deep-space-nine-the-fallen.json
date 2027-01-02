@@ -8,15 +8,17 @@
   "compatibility": "playable",
   "stores": {
     "non_store": {
-      "official_patches": [
+      "patches": [
         {
           "title": "US/EU Retail Patch",
           "version": "112100",
+          "official": true,
           "url": "https://community.pcgamingwiki.com/files/file/42-star-trek-ds9-the-fallen-useu-retail-patch/"
         },
         {
           "title": "Mini Code Patch",
           "version": "112100",
+          "official": true,
           "url": "https://community.pcgamingwiki.com/files/file/41-star-trek-ds9-the-fallen-mini-code-patch/"
         }
       ]

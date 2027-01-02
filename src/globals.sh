@@ -160,8 +160,8 @@ RECOMMENDED_TWEAKS_RESOLVED=""
 # of re-deriving it from scratch.
 PROFILE_API=""
 
-# Set by show_game_details_block to the entry's "Suggested community patches"
-# for this store (game_patch_records lines), "" when there's none. print_community_patches_summary
+# Set by show_game_details_block to the entry's "Patches"
+# for this store (game_patch_records lines), "" when there's none. print_patches_summary
 # shows it again at INSTALLATION COMPLETE, since the details block is long
 # scrolled away by then.
 PROFILE_PATCHES=""
