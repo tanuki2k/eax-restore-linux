@@ -12486,14 +12486,31 @@
         "static/bitmap16.flx",
         "sound/Speech.flx"
       ],
+      "compatibility": "verified",
       "stores": {
         "steam": {
           "id": 3067560,
-          "compatibility": "unknown"
+          "patches": "U9 Revival: A fan-made Direct3D 11 renderer with widescreen and engine fixes, including those of unofficial patch 1.19h. (https://fabiano-gelain.github.io/U9Revival/)",
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "U9 Revival",
+              "description": "A fan-made Direct3D 11 renderer with widescreen and engine fixes, including those of unofficial patch 1.19h.",
+              "url": "https://fabiano-gelain.github.io/U9Revival/"
+            }
+          ]
         },
         "gog": {
           "id": 1207659093,
-          "compatibility": "unknown"
+          "patches": "U9 Revival: A fan-made Direct3D 11 renderer with widescreen and engine fixes, including those of unofficial patch 1.19h. (https://fabiano-gelain.github.io/U9Revival/)",
+          "compatibility": "verified",
+          "patch_list": [
+            {
+              "title": "U9 Revival",
+              "description": "A fan-made Direct3D 11 renderer with widescreen and engine fixes, including those of unofficial patch 1.19h.",
+              "url": "https://fabiano-gelain.github.io/U9Revival/"
+            }
+          ]
         }
       },
       "eax": {
@@ -12502,6 +12519,99 @@
           "1.0"
         ]
       },
+      "install": {
+        "dll_overrides": [
+          "ddraw"
+        ]
+      },
+      "game_config": {
+        "files": {
+          "Options.ini": {
+            "format": "ini",
+            "locations": [
+              "game_exe:Options.ini"
+            ]
+          }
+        },
+        "audio_settings": [
+          {
+            "title": "Enable EAX",
+            "reason": "Automatically enables EAX in Ultima 9: Ascension's configuration.",
+            "changes": {
+              "Options.ini": {
+                "Sound": {
+                  "EnableAcoustics": "1"
+                }
+              }
+            },
+            "verified": true,
+            "tested": true
+          },
+          {
+            "title": "Enable stereo sound",
+            "reason": "Sets Ultima 9: Ascension's mixer to stereo sound.",
+            "only_if": {
+              "speakers": "stereo"
+            },
+            "changes": {
+              "Options.ini": {
+                "Sound": {
+                  "SpeakerConfig": "4"
+                }
+              }
+            }
+          },
+          {
+            "title": "Enable headphones",
+            "reason": "Sets Ultima 9: Ascension's mixer to headphones.",
+            "only_if": {
+              "speakers": "headphones"
+            },
+            "changes": {
+              "Options.ini": {
+                "Sound": {
+                  "SpeakerConfig": "1"
+                }
+              }
+            }
+          },
+          {
+            "title": "Enable Pro Logic surround sound",
+            "reason": "Sets Ultima 9: Ascension's mixer to Pro Logic surround sound.",
+            "only_if": {
+              "speakers": "matrix"
+            },
+            "changes": {
+              "Options.ini": {
+                "Sound": {
+                  "SpeakerConfig": "5"
+                }
+              }
+            },
+            "follow_up": "Don't forget to set your AV receiver or Soundbar to Dolby Pro Logic."
+          },
+          {
+            "title": "Enable 4.0 surround sound",
+            "reason": "Sets Ultima 9: Ascension's mixer to 4.0 surround sound.",
+            "only_if": {
+              "speakers": "surround"
+            },
+            "changes": {
+              "Options.ini": {
+                "Sound": {
+                  "SpeakerConfig": "3"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "patches": [
+        {
+          "title": "Patch 1.18f",
+          "url": "https://forgottenworld.ultimacodex.com/category/downloads/"
+        }
+      ],
       "sources": [
         {
           "title": "Vogons Wiki: List of games with EAX support",
@@ -12513,9 +12623,29 @@
         }
       ],
       "non_store": {
-        "compatibility": "unknown"
-      },
-      "tested": false
+        "compatibility": "unknown",
+        "patches": "Patch 1.05f (https://www.gamers.org/pub/idgames2/planetquake/rpgplanet/ultima9/u9patch105.exe)\n\nPatch 1.07f (https://archive.org/details/u9patch107)\n\nPatch 1.18f (https://forgottenworld.ultimacodex.com/category/downloads/)",
+        "patch_list": [
+          {
+            "title": "Patch 1.05f",
+            "url": "https://www.gamers.org/pub/idgames2/planetquake/rpgplanet/ultima9/u9patch105.exe",
+            "version": "1.05f",
+            "official": true
+          },
+          {
+            "title": "Patch 1.07f",
+            "url": "https://archive.org/details/u9patch107",
+            "version": "1.07f",
+            "official": true
+          },
+          {
+            "title": "Patch 1.18f",
+            "url": "https://forgottenworld.ultimacodex.com/category/downloads/",
+            "version": "1.18f",
+            "official": true
+          }
+        ]
+      }
     },
     {
       "id": "unreal-gold",
