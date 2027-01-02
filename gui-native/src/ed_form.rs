@@ -1,5 +1,6 @@
 //! The Profile editor's form, apart from the window: a profile as JSON, how a field is read and changed, how a problem
 //! finds its field, and the rows each tab draws.
+use crate::backend::editor::sniff::Found;
 use crate::ed_settings::{self, ChangeRow};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -498,6 +499,10 @@ pub enum Kind {
     Fold,
     /// The box and button that add a config file.
     AddFile,
+    /// What a config format looks like: a sentence and a sample.
+    Sample,
+    /// Every format's sample, one of which is picked.
+    Formats,
     /// A config file in the list beside the one showing.
     ListItem,
     /// A setting in the Audio or Optional list.
@@ -886,8 +891,8 @@ pub struct View<'a> {
     pub gpick: usize,
     /// The table of what that setting changes.
     pub crows: &'a [ChangeRow],
-    /// The file name typed into the box that adds a config file.
-    pub adding: &'a str,
+    /// What browsing for a config file last turned up; with no name, why it couldn't.
+    pub sniffed: Option<&'a Found>,
 }
 
 impl View<'_> {
@@ -1796,6 +1801,34 @@ pub fn new_file(name: &str) -> Value {
     serde_json::json!({ "format": format_for(name), "locations": [format!("{place}:{name}")] })
 }
 
+/// Adds the file browsing turned up, with its format and place. False when the profile already lists it.
+pub fn add_found(game: &mut Value, found: &Found) -> bool {
+    let at = path_of(&["game_config", "files", &found.name]);
+    if get_at(game, &at).is_some() {
+        return false;
+    }
+    let mut file = new_file(&found.name);
+    file["locations"] = serde_json::json!([found.location]);
+    if let Some(format) = found.format {
+        file["format"] = format.into();
+    }
+    set_at(game, &at, file);
+    true
+}
+
+/// Why the pop-up that adds a config file couldn't: the typed name is taken, or browsing failed.
+pub fn add_file_error(game: &Value, adding: &str, sniffed: Option<&Found>) -> String {
+    let name = adding.trim();
+    if let Some(failed) = sniffed.filter(|f| f.name.is_empty()) {
+        failed.note.clone()
+    } else if !name.is_empty() && get_at(game, &path_of(&["game_config", "files", name])).is_some()
+    {
+        format!("{name} is already in this profile.")
+    } else {
+        String::new()
+    }
+}
+
 /// Where a config file can be looked for, from the schema's pattern.
 fn location_bases(schema: &Value) -> Vec<String> {
     let mut out: Vec<String> = schema
@@ -1984,10 +2017,6 @@ pub fn game_rows(v: &View) -> Vec<Row> {
     }
     let mut adding = Row::new(Kind::AddFile);
     adding.path = "/adding".into();
-    adding.value = v.adding.trim().into();
-    if !v.adding.trim().is_empty() && files.iter().any(|f| f == v.adding.trim()) {
-        adding.error = format!("{} is already in this profile.", v.adding.trim());
-    }
     adding.cols = 3;
     rows.push(adding);
     for name in files
@@ -2011,9 +2040,70 @@ pub fn game_rows(v: &View) -> Vec<Row> {
             "Remove".into()
         };
         rows.push(head);
-        let mut format = v.choice(&[base[0], base[1], base[2], "format"], "Format", &opts);
+        // The drop-down names each format by its id; its sentence goes under it.
+        let names: Vec<_> = opts
+            .iter()
+            .map(|(id, _, _)| (id.clone(), id.clone(), String::new()))
+            .collect();
+        let mut format = v.choice(&[base[0], base[1], base[2], "format"], "Format", &names);
         format.kind = Kind::Dropdown;
+        format.help = String::new();
+        let format_path = format.path.clone();
         rows.push(format);
+        let chosen = text_at(v.game, &[base[0], base[1], base[2], "format"]);
+        let example = |id: &str| {
+            v.schema
+                .pointer(&format!(
+                    "/$defs/config_file/properties/format/x-examples/{id}"
+                ))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        };
+        let mut sample = Row::new(Kind::Sample);
+        sample.path = format_path.clone();
+        sample.label = opts
+            .iter()
+            .find(|o| o.0 == chosen)
+            .map(|o| o.1.clone())
+            .unwrap_or_default();
+        sample.value = example(&chosen);
+        // The user's own lines stand in for the sample while the format is the one they showed.
+        if let Some(found) = v.sniffed.filter(|f| f.name == *name) {
+            sample.placeholder = found.note.clone();
+            if found.format == Some(chosen.as_str()) && !found.lines.is_empty() {
+                sample.hint = "These lines from your file matched:".into();
+                sample.value = found.lines.join("\n");
+            }
+        }
+        rows.push(sample);
+        let compare = format!("{ptr}/compare");
+        let comparing = fold_open(v.revealed, &compare, false);
+        let mut fold = Row::new(Kind::Fold);
+        fold.path = compare;
+        fold.label = "Compare formats".into();
+        fold.value = if comparing {
+            "open".into()
+        } else {
+            String::new()
+        };
+        rows.push(fold);
+        if comparing {
+            let mut all = Row::new(Kind::Formats);
+            all.path = format_path;
+            all.options = opts
+                .iter()
+                .map(|(id, _, _)| Opt {
+                    id: id.clone(),
+                    title: id.clone(),
+                    help: example(id),
+                    on: *id == chosen,
+                    icon: -1,
+                    dot: 0,
+                })
+                .collect();
+            rows.push(all);
+        }
         let registry = get_at(v.game, &field("format")) == Some(&Value::String("registry".into()));
         let mut label = Row::new(Kind::Label);
         label.label = "Where to look".into();
@@ -3381,7 +3471,7 @@ mod tests {
                 gfile: "",
                 gpick: 0,
                 crows: &[],
-                adding: "",
+                sniffed: None,
             })
             .iter()
             .map(|r| r.kind)
@@ -3473,7 +3563,7 @@ mod tests {
                 gfile: "",
                 gpick: 0,
                 crows: &[],
-                adding: "",
+                sniffed: None,
             })
         };
         let steam = rows(&game, &revealed, "steam");
@@ -3554,7 +3644,7 @@ mod tests {
             gfile: "",
             gpick: 0,
             crows: &[],
-            adding: "",
+            sniffed: None,
         });
         let kinds: Vec<Kind> = rows.iter().map(|r| r.kind).collect();
         assert_eq!(kinds, [Kind::Heading, Kind::Note, Kind::Add]);
@@ -3582,7 +3672,7 @@ mod tests {
                 gfile: "",
                 gpick: 0,
                 crows: &[],
-                adding: "",
+                sniffed: None,
             })
         };
         let all = rows(&game, &revealed, "game");
@@ -3714,7 +3804,7 @@ mod tests {
                 gfile: "",
                 gpick: 0,
                 crows: &[],
-                adding: "",
+                sniffed: None,
             },
             false,
         );
@@ -3741,7 +3831,7 @@ mod tests {
                 gfile: "",
                 gpick: 0,
                 crows: &[],
-                adding: "",
+                sniffed: None,
             },
             false,
         );
@@ -3789,7 +3879,7 @@ mod tests {
         }}});
         let schema = json!({"$defs": {"config_file": {"properties": {"format": {"enum": ["ini", "registry"]}}}}});
         let errors = HashMap::new();
-        let (revealed, adding) = (HashSet::new(), String::new());
+        let revealed = HashSet::new();
         let v = View {
             game: &game,
             saved: &game,
@@ -3804,7 +3894,7 @@ mod tests {
             gfile: "",
             gpick: 0,
             crows: &[],
-            adding: &adding,
+            sniffed: None,
         };
         let rows = game_rows(&v);
         let format = rows
@@ -3937,7 +4027,7 @@ mod tests {
     fn the_stores_tab_offers_rollback_rare_and_marker_files() {
         let game = json!({"stores": {"gog": {"id": 1, "rollback_version": "1.0"}, "non_store": {}}, "marker_files": ["a/b.dat"]});
         let (errors, schema) = (HashMap::new(), json!({}));
-        let (revealed, adding) = (HashSet::new(), String::new());
+        let revealed = HashSet::new();
         let mk = |store: &'static str| View {
             game: &game,
             saved: &game,
@@ -3952,7 +4042,7 @@ mod tests {
             gfile: "",
             gpick: 0,
             crows: &[],
-            adding: &adding,
+            sniffed: None,
         };
         let gog = stores_rows(&mk("gog"));
         // Something is set, so the fold is open and shows the GOG-only fields.
@@ -3975,7 +4065,7 @@ mod tests {
     fn marker_files_wait_for_the_sideloaded_entry() {
         let game = json!({"stores": {"gog": {"id": 1}}, "marker_files": ["a/b.dat"]});
         let (errors, schema) = (HashMap::new(), json!({}));
-        let (revealed, adding) = (HashSet::new(), String::new());
+        let revealed = HashSet::new();
         let rows = stores_rows(&View {
             game: &game,
             saved: &game,
@@ -3990,7 +4080,7 @@ mod tests {
             gfile: "",
             gpick: 0,
             crows: &[],
-            adding: &adding,
+            sniffed: None,
         });
         assert!(!rows
             .iter()
@@ -4007,7 +4097,7 @@ mod tests {
             {"title": "Enable 5.1", "reason": "r", "only_if": {"speakers": "surround51"}, "changes": {"a.cfg": {"s": "6"}}},
         ]}});
         let (errors, schema) = (HashMap::new(), real_schema());
-        let (revealed, adding) = (HashSet::new(), String::new());
+        let revealed = HashSet::new();
         let crows = ed_settings::changes_to_rows(
             &game["game_config"]["audio_settings"][1]["changes"],
             &|_| "set_commands".into(),
@@ -4026,7 +4116,7 @@ mod tests {
             gfile: "",
             gpick: 1,
             crows: &crows,
-            adding: &adding,
+            sniffed: None,
         };
         let rows = game_rows(&v);
         let items: Vec<_> = rows
@@ -4209,5 +4299,35 @@ mod tests {
         let orphan = serde_json::json!({"game_config": {"optional_settings": [{}]}});
         assert!(!game_sub_locked(&orphan, "optional"));
         assert!(game_sub_locked(&orphan, "audio"));
+    }
+
+    #[test]
+    fn a_browsed_file_is_added_once_with_its_format_and_place() {
+        let found = Found {
+            name: "a.cfg".into(),
+            format: Some("set_commands"),
+            lines: vec![],
+            note: String::new(),
+            location: "prefix_documents:G/a.cfg".into(),
+        };
+        let mut game = serde_json::json!({});
+        assert!(add_found(&mut game, &found));
+        assert_eq!(
+            game["game_config"]["files"]["a.cfg"],
+            serde_json::json!({"format": "set_commands", "locations": ["prefix_documents:G/a.cfg"]})
+        );
+        assert!(!add_found(&mut game, &found));
+        // The pop-up says why it stayed open: a taken name, or browsing that failed.
+        assert_eq!(add_file_error(&game, "new.ini", None), "");
+        let taken = format!("{} is already in this profile.", found.name);
+        assert_eq!(add_file_error(&game, &found.name, None), taken);
+        let failed = Found {
+            name: String::new(),
+            format: None,
+            lines: Vec::new(),
+            note: "No file picker.".into(),
+            location: String::new(),
+        };
+        assert_eq!(add_file_error(&game, "", Some(&failed)), "No file picker.");
     }
 }

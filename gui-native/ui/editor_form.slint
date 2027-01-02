@@ -509,6 +509,8 @@ component FieldFoot inherits VerticalLayout {
 
 component OptCard inherits Rectangle {
     in property <FormOpt> o;
+    // The help is a sample of a file, so it keeps its columns.
+    in property <bool> mono;
     callback picked();
     horizontal-stretch: 1;
     preferred-width: 1px;
@@ -546,6 +548,7 @@ component OptCard inherits Rectangle {
         }
         if root.o.help != "": Text {
             text: root.o.help;
+            font-family: root.mono ? Theme.mono : "";
             color: Theme.mute;
             font-size: 12.5px;
             min-height: 18px;
@@ -1832,30 +1835,61 @@ component FormRowView inherits Rectangle {
                 }
             }
         }
-        if root.r.kind == 20: VerticalLayout {
-            spacing: 8px;
-            TextField {
-                changed: root.r.edited;
-                text: root.r.value;
-                placeholder: "File name, such as game.ini";
-                edited(t) => {
-                    root.text-edited(root.r.path, t);
-                }
-                accepted(t) => {
-                    root.choose("", "add-file");
-                }
+        if root.r.kind == 20: LinkText {
+            text: "+ Add a config file";
+            clicked => {
+                root.choose(root.r.path, "open-add");
             }
-            Btn {
-                text: "Add a config file";
-                clicked => {
-                    root.choose("", "add-file");
-                }
-            }
-            if root.r.error != "": Text {
-                text: root.r.error;
-                color: Theme.red;
+        }
+        if root.r.kind == 26: VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: root.r.label;
+                color: Theme.mute;
                 font-size: 12.5px;
                 wrap: word-wrap;
+            }
+            if root.r.placeholder != "": Text {
+                text: root.r.placeholder;
+                color: Theme.warn;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+            if root.r.hint != "": Text {
+                text: root.r.hint;
+                color: Theme.mute;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+            if root.r.value != "": Rectangle {
+                height: sample.preferred-height;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.line;
+                background: Theme.panel;
+                sample := VerticalLayout {
+                    padding: 10px;
+                    Text {
+                        text: root.r.value;
+                        color: Theme.text;
+                        font-family: Theme.mono;
+                        font-size: 13px;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+        if root.r.kind == 27: VerticalLayout {
+            spacing: 8px;
+            for line in ceil(root.r.options.length / 2): HorizontalLayout {
+                spacing: 8px;
+                for col in min(2, root.r.options.length - line * 2): OptCard {
+                    mono: true;
+                    o: root.r.options[line * 2 + col];
+                    picked => {
+                        root.choose(root.r.path, root.r.options[line * 2 + col].id);
+                    }
+                }
             }
         }
         if root.r.kind == 13: Text {
@@ -2026,6 +2060,115 @@ export component AlertDialog inherits EdModal {
             alignment: end;
             Btn {
                 text: "Close";
+                clicked => {
+                    root.cancel();
+                }
+            }
+        }
+    }
+}
+
+/// Adding a config file: browse to it, type its name, or pick one of the prefix's registry files.
+export component AddFileDialog inherits EdModal {
+    in-out property <string> name;
+    in property <string> error;
+    // "add-file", "browse-file", "browse-reg" or "add-reg:user|system".
+    callback add(string);
+    callback name-edited(string);
+    property <bool> registry;
+    VerticalLayout {
+        spacing: 12px;
+        Text {
+            text: "Add a config file";
+            color: Theme.text;
+            font-size: 17px;
+            font-weight: 600;
+        }
+        HorizontalLayout {
+            alignment: start;
+            Segmented {
+                spoken: "Add a config file from";
+                options: ["File", "Registry"];
+                selected: root.registry ? 1 : 0;
+                picked(i) => {
+                    root.registry = i == 1;
+                }
+            }
+        }
+        if !root.registry: VerticalLayout {
+            spacing: 10px;
+            HorizontalLayout {
+                alignment: start;
+                Btn {
+                    kind: 1;
+                    text: "Browse for the file…";
+                    clicked => {
+                        root.add("browse-file");
+                    }
+                }
+            }
+            Text {
+                text: "Or type its name.";
+                color: Theme.mute;
+                font-size: 13px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                TextField {
+                    horizontal-stretch: 1;
+                    text <=> root.name;
+                    placeholder: "File name, such as game.ini";
+                    edited(t) => {
+                        root.name-edited(t);
+                    }
+                    accepted(t) => {
+                        root.add("add-file");
+                    }
+                }
+                Btn {
+                    text: "Add";
+                    clicked => {
+                        root.add("add-file");
+                    }
+                }
+            }
+        }
+        if root.registry: HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Btn {
+                text: "Current user (user.reg)";
+                clicked => {
+                    root.add("add-reg:user");
+                }
+            }
+            Btn {
+                text: "Local machine (system.reg)";
+                clicked => {
+                    root.add("add-reg:system");
+                }
+            }
+        }
+        if root.registry: HorizontalLayout {
+            alignment: start;
+            Btn {
+                kind: 1;
+                text: "Browse for the file…";
+                clicked => {
+                    root.add("browse-reg");
+                }
+            }
+        }
+        if root.error != "": Text {
+            text: root.error;
+            color: Theme.red;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: end;
+            Btn {
+                text: "Cancel";
                 clicked => {
                     root.cancel();
                 }

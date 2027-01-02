@@ -10,5 +10,6 @@ pub mod format;
 pub mod igdb;
 pub mod pcgw;
 pub mod plain;
+pub mod sniff;
 pub mod store;
 pub mod validate;

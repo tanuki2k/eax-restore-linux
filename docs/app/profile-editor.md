@@ -141,7 +141,7 @@ Tick what the game needs. Ticked ones are offered to the user with Yes already c
 
 This tab changes the game's own config files. It has three parts.
 
-**Config files** names each file, its format and where to look for it. The places are tried in order. **More options** covers a missing file, several copies and files left by a crash.
+**Config files** names each file, its format and where to look for it. **+ Add a config file** opens a pop-up; choose **File** or **Registry** there. **Browse for the file…** fills in the name, works out the format from what's in the file and suggests where to look, so check all three. Under the format is a sample of what it looks like, and **Compare formats** shows every sample. The places are tried in order. **More options** covers a missing file, several copies and files left by a crash.
 
 ![The Config files part of Game settings](https://raw.githubusercontent.com/tanuki2k/eax-restore-linux/main/docs/images/profile-editor/editor-config-files.png)
 

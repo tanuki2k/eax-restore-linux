@@ -8,7 +8,7 @@ import "fonts/IBMPlexSans-SemiBold.ttf";
 
 import { TickBox } from "submit.slint";
 import { Theme, Ico, IconButton, Btn, KeyRing, Locks, Select, LinkText, RatingIcon, Tip, ThemedBar, Motion, Marks, ViaBadge, Segmented } from "common.slint";
-import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
+import { EditorFormPage, LeaveDialog, AskDialog, AddDialog, AddFileDialog, AddRow, AlertDialog, AlertRow, FormRow, FormSection, FormTab, FillRow, PcgwDialog, EditorFootBar, DiffLine } from "editor_form.slint";
 import { CardLine, CheckRow, ChoiceRow, ChoiceSection, RailLine, ReviewLine, RunPage, RunStep, LogLine, PrefixDialog, CoverPicker, CoverChoice, DelNote, DelRow, UninstallPage, UninstallFile, UninstallOpt, UnGroup, UnData, RunData, SettingItem, SettingFile, GameFact, GameFactRow, GamePatch, GameLink, GameTab } from "game.slint";
 import { LinkPair, ProfilePage } from "profile.slint";
 import { SettingPair } from "wizard.slint";
@@ -2519,6 +2519,9 @@ export component App inherits Window {
     callback upd-later();
     callback upd-notes();
     // A question over the form (delete a setting): its words, the button, and what that button confirms.
+    in-out property <bool> ed-file-open;
+    in-out property <string> ed-file-name;
+    in property <string> ed-file-error;
     in-out property <string> ed-ask-message;
     in-out property <string> ed-ask-path;
     in-out property <bool> ed-form-leaving;
@@ -4434,6 +4437,21 @@ export component App inherits Window {
         }
         cancel => {
             root.ed-add-open = false;
+        }
+    }
+    if root.ed-file-open: AddFileDialog {
+        width: root.width;
+        height: root.height;
+        name <=> root.ed-file-name;
+        error: root.ed-file-error;
+        add(what) => {
+            root.ed-form-choose("", what);
+        }
+        name-edited(t) => {
+            root.ed-form-text("/adding", t);
+        }
+        cancel => {
+            root.ed-file-open = false;
         }
     }
     if root.ed-ask-message != "": AskDialog {

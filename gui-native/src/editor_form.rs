@@ -62,6 +62,8 @@ struct Open {
     crows_for: String,
     /// The file name typed into the box that adds a config file.
     adding: String,
+    /// What browsing for a config file last turned up.
+    sniffed: Option<backend::editor::sniff::Found>,
     /// Why Browse for marker files couldn't use what was picked.
     browse_error: String,
     /// The build tools are there to move the profile between the database and drafts.
@@ -106,6 +108,8 @@ fn to_slint(r: &Row) -> FormRow {
             Kind::SettingBar => 23,
             Kind::BlockHead => 24,
             Kind::KvGroup => 25,
+            Kind::Sample => 26,
+            Kind::Formats => 27,
         },
         path: SharedString::from(r.path.as_str()),
         label: SharedString::from(r.label.as_str()),
@@ -160,7 +164,7 @@ fn view<'a>(o: &'a Open, errors: &'a std::collections::HashMap<String, String>) 
         gfile: &o.gfile,
         gpick: o.gpick,
         crows: &o.crows,
-        adding: &o.adding,
+        sniffed: o.sniffed.as_ref(),
     }
 }
 
@@ -245,6 +249,8 @@ fn show(a: &App, rows: bool) {
                 .into(),
         );
         a.set_ed_form_draft(o.folder == "drafts");
+        a.set_ed_file_name(o.adding.as_str().into());
+        a.set_ed_file_error(ed_form::add_file_error(&o.game, &o.adding, o.sniffed.as_ref()).into());
         a.set_ed_form_file(format!("{}.json", o.id).into());
         let dirty = ed_form::unsaved(&o.game, &o.saved);
         a.set_ed_form_dirty(dirty);
@@ -496,6 +502,7 @@ pub fn open(weak: slint::Weak<App>, key: String) {
                         crows: vec![],
                         crows_for: String::new(),
                         adding: String::new(),
+                        sniffed: None,
                         browse_error: String::new(),
                         can_move,
                         cleared: false,
@@ -997,6 +1004,83 @@ fn settings_choose(o: &mut Open, p: &str, id: &str) -> bool {
         _ => return false,
     }
     true
+}
+
+fn registry_file(name: &str) -> backend::editor::sniff::Found {
+    backend::editor::sniff::Found {
+        name: name.into(),
+        format: Some("registry"),
+        lines: Vec::new(),
+        note: String::new(),
+        location: format!("prefix:{name}"),
+    }
+}
+
+/// Browse on the Config files page: picks a file, works out what it is and adds it.
+fn browse_config(weak: slint::Weak<App>, registry: bool) {
+    let Some(exe) = with_open(|o| {
+        o.sniffed = None;
+        o.adding.clear();
+        o.game
+            .get("exe")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    }) else {
+        return;
+    };
+    std::thread::spawn(move || {
+        let title = if registry {
+            "Choose user.reg or system.reg"
+        } else {
+            "Choose the game's config file"
+        };
+        let found = match editor_settings::pick_files(title, false, false) {
+            editor_settings::PickedFiles::Cancelled => return,
+            editor_settings::PickedFiles::Missing => Err(editor_settings::NO_FILE_PICKER.into()),
+            editor_settings::PickedFiles::Files(files) => {
+                let Some(file) = files.first() else { return };
+                if registry {
+                    match file.file_name().and_then(|n| n.to_str()) {
+                        Some(n @ ("user.reg" | "system.reg")) => Ok(registry_file(n)),
+                        _ => Err("Choose user.reg or system.reg from the game's prefix.".into()),
+                    }
+                } else {
+                    backend::editor::sniff::sniff(file, &exe)
+                }
+            }
+        };
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            with_open(|o| match found {
+                Ok(found) => {
+                    if !ed_form::add_found(&mut o.game, &found) {
+                        // The box shows that it's already listed.
+                        o.adding = found.name.clone();
+                    } else if found.format.is_none() {
+                        let at = ed_form::path_of(&["game_config", "files", &found.name]);
+                        o.revealed
+                            .insert(format!("{}/compare", ed_form::pointer(&at)));
+                    }
+                    o.gfile = found.name.clone();
+                    // Still open when the file was already listed, which the pop-up says.
+                    if o.adding.is_empty() {
+                        a.set_ed_file_open(false);
+                    }
+                    o.sniffed = Some(found);
+                }
+                Err(note) => {
+                    o.sniffed = Some(backend::editor::sniff::Found {
+                        name: String::new(),
+                        format: None,
+                        lines: Vec::new(),
+                        note,
+                        location: String::new(),
+                    });
+                }
+            });
+            edited(&a, true);
+        });
+    });
 }
 
 /// Browse beside the program file, or under the marker files: the system's file dialog, off the window's thread.
@@ -1631,10 +1715,27 @@ pub fn install(app: &App) {
             look(weak.clone());
             return;
         }
+        if &*id == "open-add" {
+            with_open(|o| {
+                o.adding.clear();
+                o.sniffed = None;
+            });
+            if let Some(a) = weak.upgrade() {
+                show(&a, false);
+                a.set_ed_file_open(true);
+            }
+            return;
+        }
+        if p.is_empty() && (&*id == "browse-file" || &*id == "browse-reg") {
+            browse_config(weak.clone(), &*id == "browse-reg");
+            return;
+        }
         if &*p == "/browse" {
             browse(weak.clone(), id.to_string());
             return;
         }
+        // The pop-up that adds a config file closes once it has.
+        let mut added = false;
         with_open(|o| {
             let path = ed_form::from_pointer(&p);
             if &*p == "/ask" {
@@ -1661,6 +1762,11 @@ pub fn install(app: &App) {
             } else if p == "/gfile" {
                 o.gfile = id.to_string();
                 o.confirm = false;
+            } else if p.is_empty() && id.starts_with("add-reg:") {
+                let found = registry_file(&format!("{}.reg", &id[8..]));
+                ed_form::add_found(&mut o.game, &found);
+                o.gfile = found.name;
+                added = true;
             } else if p.is_empty() && &*id == "add-file" {
                 let name = o.adding.trim().to_string();
                 let at = ed_form::path_of(&["game_config", "files", &name]);
@@ -1668,6 +1774,7 @@ pub fn install(app: &App) {
                     ed_form::set_at(&mut o.game, &at, ed_form::new_file(&name));
                     o.gfile = name;
                     o.adding.clear();
+                    added = true;
                 }
             } else if p == "/patches" {
                 o.pick = ["game", "steam", "gog", "non_store"]
@@ -1696,6 +1803,10 @@ pub fn install(app: &App) {
             } else {
                 o.confirm = false;
                 ed_form::choose(&mut o.game, &mut o.revealed, &path, &id);
+                // Picking a format from the cards closes them.
+                if let Some(file) = p.strip_suffix("/format") {
+                    o.revealed.remove(&format!("{file}/compare"));
+                }
                 // Changing a value means the old check no longer covers it.
                 let verified = ed_form::path_of(&["install", "alsoft_verified"]);
                 if path.get(1).is_some_and(|k| k == "alsoft_ini")
@@ -1709,6 +1820,9 @@ pub fn install(app: &App) {
             }
         });
         if let Some(a) = weak.upgrade() {
+            if added {
+                a.set_ed_file_open(false);
+            }
             // Rows that come or go with the pick are still rebuilt: `show` compares them.
             let rebuild = !is_picker(&a, &p);
             edited(&a, rebuild);
