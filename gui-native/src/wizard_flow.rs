@@ -245,6 +245,13 @@ pub fn show(a: &App, g: &Open) {
         w.speaker = at as i32;
         w.diagram = diagram(at);
         w.paths = card(&wizard::paths_card(s));
+        if let Some((found, said)) = s.api_conflict {
+            w.mismatch = format!("Profile mismatch: {found} detected, not {said}").into();
+            w.mismatch_why = format!(
+                "The game's files point to {found}, but {said} is the default for this game. You can change it under Audio engine."
+            )
+            .into();
+        }
         w.speaker_helps = strings(&all.iter().map(|c| c.1).collect::<Vec<_>>());
         let longest = all.iter().map(|c| c.1).max_by_key(|t| t.len());
         w.longest_help = longest.unwrap_or("").into();

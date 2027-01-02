@@ -52,7 +52,7 @@ pub enum Concern {
     },
 }
 
-fn api_name(openal: bool) -> &'static str {
+pub(crate) fn api_name(openal: bool) -> &'static str {
     if openal {
         "OpenAL"
     } else {

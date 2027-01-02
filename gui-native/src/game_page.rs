@@ -658,6 +658,7 @@ mod tests {
     fn setup(rows: Vec<(&str, usize, usize, bool)>) -> SetupDto {
         use crate::backend::install::{OptionDto, RowDto, SectionDto};
         SetupDto {
+            api_conflict: None,
             extras_on: None,
             paths: Vec::new(),
             launcher: None,

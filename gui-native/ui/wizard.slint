@@ -1,7 +1,7 @@
 // The install steps in the game's pop-up: Restore EAX, Game settings, Optional and Review.
 // The run that follows is RunPage. Which steps a game gets is decided in wizard.rs.
 import { Theme, Btn, Select, Toggle, ScrollView, FitLink, IconHeading, UnderHeading } from "common.slint";
-import { ChoiceSection, ReviewLine, SettingItem, SettingView, Stepper, UnData } from "game.slint";
+import { ChoiceSection, ReviewLine, SettingItem, SettingView, StatusBox, Stepper, UnData } from "game.slint";
 import { HelpMark } from "editor_form.slint";
 
 export struct Diagram {
@@ -35,6 +35,9 @@ export struct SettingPair {
 
 export struct WizData {
     title: string,
+    // The game's files point to a different audio API than its profile; both empty when they agree.
+    mismatch: string,
+    mismatch-why: string,
     steps: [string],
     ids: [int],
     current: int,
@@ -265,7 +268,8 @@ component ChoiceCard inherits Box {
             for r[i] in root.section.rows: VerticalLayout {
                 vertical-stretch: 1;
                 // The same on every card. The Speakers row is the diagram and takes what it's given.
-                min-height: root.speakers ? 0px : root.pitch;
+                // The diagram, its list and the line under it: without this the card can close to its heading.
+                min-height: root.speakers ? (root.compact ? 160px : 170px) : root.pitch;
                 max-height: root.speakers ? 10000px : root.pitch;
                 if i > 0: Rectangle {
                     height: 1px;
@@ -691,9 +695,11 @@ export component WizardPage inherits Rectangle {
     in property <length> page-height: 700px;
     property <bool> compact: root.page-height < 768px;
     // The Sound logging card has to fit too, so the choice cards close up while it shows.
-    property <bool> snug: root.compact || root.data.log >= 0;
+    property <bool> snug: root.compact || root.data.log >= 0 || root.data.mismatch != "";
     // One height for every choice row: roomy, closing up only when a game has many.
-    property <length> pitch: max(40px, min(50px, (root.page-height - (root.compact ? 442px : 508px)) / max(1, root.data.right-rows)));
+    // The mismatch card takes its room from the rows and the speaker diagram, so nothing has to scroll.
+    property <length> pitch: max(40px, min(root.data.mismatch != "" ? 44px : 50px, (root.page-height - (root.compact ? 442px : 508px)) / max(1, root.data.right-rows)));
+    property <bool> why-open;
     // The speaker diagram and facts beside the choices are hidden for now.
     property <bool> show-rail: false;
     // Restore EAX's choices go in two columns from this width; the rail needs room of its own.
@@ -712,6 +718,7 @@ export component WizardPage inherits Rectangle {
     callback window-closed();
     function close-window() {
         root.edits-open = false;
+        root.why-open = false;
         root.window-closed();
     }
     in property <bool> busy;
@@ -789,6 +796,17 @@ export component WizardPage inherits Rectangle {
                         color: root.data.failed ? Theme.red : Theme.mute;
                         font-size: 14px;
                         wrap: word-wrap;
+                    }
+                    if root.data.step == 0 && root.data.mismatch != "": StatusBox {
+                        vertical-stretch: 0;
+                        slim: true;
+                        tone: 3;
+                        mark: "!";
+                        title: root.data.mismatch;
+                        more: "Details";
+                        more-clicked => {
+                            root.why-open = true;
+                        }
                     }
                     if root.data.step == 0 && root.page-width >= root.columns-from: HorizontalLayout {
                         spacing: root.snug ? 8px : 14px;
@@ -1139,7 +1157,7 @@ export component WizardPage inherits Rectangle {
             }
         }
     }
-    if root.edits-open: Rectangle {
+    if root.edits-open || root.why-open: Rectangle {
         x: 0;
         y: 0;
         width: parent.width;
@@ -1164,12 +1182,47 @@ export component WizardPage inherits Rectangle {
                 }
                 return reject;
             }
-            EditsWindow {
+            if root.edits-open: EditsWindow {
                 width: min(560px, root.width - 40px);
                 height: min(self.wanted, root.height - 40px);
                 item: root.edits;
                 close => {
                     root.close-window();
+                }
+            }
+            if root.why-open: Rectangle {
+                width: min(560px, root.width - 40px);
+                height: min(why.preferred-height, root.height - 40px);
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.line-strong;
+                background: Theme.panel;
+                TouchArea { }
+                why := VerticalLayout {
+                    padding: 20px;
+                    spacing: 10px;
+                    Text {
+                        text: root.data.mismatch;
+                        color: Theme.text;
+                        font-size: 15px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: root.data.mismatch-why;
+                        color: Theme.text;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        Btn {
+                            text: "Close";
+                            clicked => {
+                                root.close-window();
+                            }
+                        }
+                    }
                 }
             }
         }

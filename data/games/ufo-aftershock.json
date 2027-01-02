@@ -10,7 +10,7 @@
     "gog": { "id": 1207658816 },
     "non_store": { "compatibility": "unknown" }
   },
-  "eax": { "api": "directsound3d", "versions": ["2.0", "3.0", "4.0"] },
+  "eax": { "api": "openal", "versions": ["2.0", "3.0", "4.0"] },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",

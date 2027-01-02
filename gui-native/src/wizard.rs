@@ -395,6 +395,7 @@ mod tests {
             rows,
         };
         SetupDto {
+            api_conflict: None,
             extras_on: None,
             paths: Vec::new(),
             key: "k".into(),

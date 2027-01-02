@@ -6529,10 +6529,28 @@ mod tests {
                 ..Default::default()
             }]))
         };
+        let speakers = ChoiceSection {
+            title: "Speakers".into(),
+            rows: ModelRc::new(VecModel::from(vec![ChoiceRow {
+                title: "Speaker setup".into(),
+                ..Default::default()
+            }])),
+        };
+        let below = ChoiceSection {
+            title: "Runtimes".into(),
+            ..Default::default()
+        };
         app.set_g_open(true);
         app.set_g_view(4);
         app.set_g_wiz(WizData {
-            left: section("Audio engine"),
+            left: ModelRc::new(VecModel::from(vec![
+                ChoiceSection {
+                    title: "Audio engine".into(),
+                    ..Default::default()
+                },
+                speakers,
+                below,
+            ])),
             right: section("Compatibility tweaks"),
             // Without steps the empty stepper takes the spare height.
             steps: ModelRc::new(VecModel::from(vec![
@@ -6553,7 +6571,79 @@ mod tests {
             settle(500);
             let (a, b) = (at("Audio engine"), at("Compatibility tweaks"));
             assert_eq!(a.y == b.y, side_by_side, "{w}x{h}: {a:?} {b:?}");
+            // The next card starts under the speakers list, not over it.
+            let (list, next) = (at("Speaker setup"), at("Runtimes"));
+            assert!(next.y > list.y + 36.0, "{w}x{h}: {list:?} {next:?}");
         }
+    }
+
+    #[test]
+    fn restore_eax_fits_without_scrolling_at_the_default_size_with_the_mismatch_card() {
+        use i_slint_backend_testing::ElementHandle;
+        i_slint_backend_testing::init_no_event_loop();
+        let app = App::new().unwrap();
+        let section = |title: &str, rows: &[&str]| ChoiceSection {
+            title: title.into(),
+            rows: ModelRc::new(VecModel::from(
+                rows.iter()
+                    .map(|r| ChoiceRow {
+                        title: (*r).into(),
+                        ..Default::default()
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+        };
+        let sections = |s: Vec<ChoiceSection>| ModelRc::new(VecModel::from(s));
+        app.set_g_open(true);
+        app.set_g_view(4);
+        app.set_g_wiz(WizData {
+            title: "Restore EAX".into(),
+            mismatch: "Profile mismatch".into(),
+            left: sections(vec![
+                section("Audio engine", &["Engine", "DSOAL", "OpenAL", "Arch"]),
+                section("Speakers", &["Speaker setup"]),
+            ]),
+            right: sections(vec![
+                section("Runtimes", &["VC++", "DirectMusic"]),
+                section("Compatibility tweaks", &["COM", "Sources"]),
+                section("DLL override", &["Override"]),
+            ]),
+            right_rows: 4,
+            paths: WizCard {
+                lines: ModelRc::new(VecModel::from(vec![
+                    ReviewLine {
+                        label: "Game folder".into(),
+                        value: "~/g".into(),
+                    },
+                    ReviewLine {
+                        label: "Wine prefix".into(),
+                        value: "~/last-line".into(),
+                    },
+                ])),
+                ..Default::default()
+            },
+            steps: ModelRc::new(VecModel::from(vec![
+                SharedString::from("Restore EAX"),
+                SharedString::from("Install"),
+            ])),
+            next: "Onwards".into(),
+            log: -1,
+            ..Default::default()
+        });
+        app.window().set_size(slint::PhysicalSize::new(1280, 820));
+        settle(500);
+        let at = |label: &str| {
+            let e = ElementHandle::find_by_accessible_label(&app, label)
+                .next()
+                .unwrap_or_else(|| panic!("no {label}"));
+            (e.absolute_position().y, e.size().height)
+        };
+        let ((last, high), (button, _)) = (at("~/last-line"), at("Onwards"));
+        assert!(
+            last + high < button,
+            "the folder card ends at {} and the button starts at {button}",
+            last + high
+        );
     }
 
     fn list_is_on(app: &App, label: &str) -> bool {

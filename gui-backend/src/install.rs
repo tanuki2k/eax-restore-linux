@@ -3,8 +3,10 @@
 //! for the plan. The panel is `core`'s model, so the rows, the checks
 //! and the plan come from the same code in both apps.
 
+use crate::status::api_name;
 use crate::{model, state};
 use eax_restore::build_choice::BuildInfo;
+use eax_restore::engine::detect::Api;
 use eax_restore::engine::game_settings::{Category, Status};
 use eax_restore::engine::launcher::changes::LogLevel;
 use eax_restore::panel::{Check, Panel, RowKind};
@@ -108,6 +110,8 @@ pub struct SetupDto {
     pub changed: bool,
     /// A fresh install has a warning to show, so Review can't be skipped.
     pub caution: bool,
+    /// What the game's files point to and what its profile says, when they differ.
+    pub api_conflict: Option<(&'static str, &'static str)>,
     /// For an installed game.
     pub extras_on: Option<ExtrasOn>,
     /// The folder and prefix rows of the install's summary.
@@ -175,6 +179,17 @@ fn setup(key: &str, p: &mut Panel) -> SetupDto {
         },
         changed: p.installed.is_some() && p.has_changes(),
         caution: p.installed.is_none() && p.gate.is_none() && p.eax_caution_text().is_some(),
+        api_conflict: p
+            .facts
+            .files_api
+            .as_ref()
+            .filter(|_| p.facts.api_disagrees())
+            .map(|e| {
+                (
+                    api_name(e.api == Api::OpenAl),
+                    api_name(p.facts.profile_api.as_deref() == Some("openal")),
+                )
+            }),
         extras_on: p.extras_on(),
         paths: p
             .plan()
@@ -816,6 +831,27 @@ mod tests {
         );
         let sp = row(&s, "speakers");
         assert!(sp.options.len() > 3 && sp.chosen < sp.options.len());
+    }
+
+    #[test]
+    fn files_that_disagree_with_the_profile_are_reported() {
+        let w = world();
+        let open = || {
+            open_install(
+                &w.home,
+                Some(&w.db),
+                Prefs::default(),
+                offline(),
+                &sessions(),
+                &w.key,
+            )
+            .unwrap()
+            .api_conflict
+        };
+        crate::testing::touch(&w.game_dir().join("game.exe"), "MZ dsound.dll");
+        assert_eq!(open(), None);
+        crate::testing::touch(&w.game_dir().join("game.exe"), "MZ OpenAL32.dll");
+        assert_eq!(open(), Some(("OpenAL", "DirectSound3D")));
     }
 
     #[test]

@@ -5,12 +5,59 @@
   "released": "2003-03-05",
   "exe": "Vietnam.exe",
   "marker_files": ["Models.za", "Maps.za"],
+  "compatibility": "verified",
   "stores": {
     "steam": { "id": 514150 },
     "gog": { "id": 1939711261 },
     "non_store": { "compatibility": "unknown" }
   },
-  "eax": { "api": "directsound3d", "versions": ["1.0", "2.0", "3.0"] },
+  "eax": { "api": "directsound3d", "sound_system": "miles", "versions": ["1.0", "2.0", "3.0"] },
+  "game_config": {
+    "files": { "vietnam.cfg": { "format": "binary_offset", "locations": ["game_exe:vietnam.cfg"] } },
+    "audio_settings": [
+      {
+        "title": "Enable EAX",
+        "reason": "Automatically enables EAX in Line of Sight: Vietnam's configuration.",
+        "changes": { "vietnam.cfg": { "96": "4" } },
+        "verified": true
+      },
+      {
+        "title": "Enable stereo sound",
+        "reason": "Sets Line of Sight: Vietnam's mixer to stereo sound.",
+        "only_if": { "speakers": "stereo" },
+        "changes": { "vietnam.cfg": { "112": "0" } },
+        "verified": true
+      },
+      {
+        "title": "Enable headphones",
+        "reason": "Sets Line of Sight: Vietnam's mixer to headphones.",
+        "only_if": { "speakers": "headphones" },
+        "changes": { "vietnam.cfg": { "112": "1" } },
+        "verified": true
+      },
+      {
+        "title": "Enable 4.0 surround sound",
+        "reason": "Sets Line of Sight: Vietnam's mixer to 4.0 surround sound.",
+        "only_if": { "speakers": "quad" },
+        "changes": { "vietnam.cfg": { "112": "3" } },
+        "verified": true
+      },
+      {
+        "title": "Enable 5.1 surround sound",
+        "reason": "Sets Line of Sight: Vietnam's mixer to 5.1 surround sound.",
+        "only_if": { "speakers": ["surround51", "surround61"] },
+        "changes": { "vietnam.cfg": { "112": "4" } },
+        "verified": true
+      },
+      {
+        "title": "Enable 7.1 surround sound",
+        "reason": "Sets Line of Sight: Vietnam's mixer to 7.1 surround sound.",
+        "only_if": { "speakers": "surround71" },
+        "changes": { "vietnam.cfg": { "112": "5" } },
+        "verified": true
+      }
+    ]
+  },
   "sources": [
     {
       "title": "Vogons Wiki: List of games with EAX support",
